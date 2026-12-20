@@ -1,18 +1,18 @@
 # Halogen
 
-Halogen is an admin panel framework for two Laravel editions, [Laravel for Rust](https://laravel.com/rust) (crate `laravel-rust`) and [Laravel for Go](https://laravel.com/go) (module `go.laravel.com`): "Filament, but type-safe and a real SPA". It is one product with one design (D62):
+Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust) (crate `laravel-rust`) and [Laravel for Go](https://laravel.com/go) (module `go.laravel.com`). Its aim is "Filament, but type-safe and a real SPA". Both editions share one product design (D62).
 
-- A resource is declared with fluent builders, over a Rust model's typed columns or a Go model's field pointers.
-- The builders write one versioned JSON schema, which reaches the client as Inertia props. A renderer draws it.
-- `contract/v1` describes everything on the wire, as JSON Schema. Each language's types are tested against it, and the frontend's are generated from it.
-- `conformance/` is the neutral data that every backend and renderer must satisfy.
-- A renderer is an npm package whose prebuilt bundle each backend embeds, so a host needs no Node. React is the only one (`@halogenhq/react`, the crate `halogen-react`, the Go package `halogenhq.dev/halogen/react`). A Rust panel names it with `.renderer::<React>()` and a Go panel with `.Renderer(react.New())`, and the panel registers it. What isn't tied to a framework lives in `@halogenhq/core` (D57).
+- Declare a resource with fluent builders. Bind it to a Rust model's typed columns or a Go model's field pointers.
+- Both sets of builders produce the same versioned JSON schema. Inertia delivers it as props and a renderer draws the panel.
+- `contract/v1` defines everything on the wire in JSON Schema. Test each backend's types against it and generate the frontend types from it.
+- Every backend and renderer must pass the cases in `conformance/`. The data is independent of the language and renderer.
+- Each backend embeds a renderer's prebuilt npm bundle so the host can serve the panel without Node. React is the only renderer shipped (`@halogenhq/react`, the crate `halogen-react` and the Go package `halogenhq.dev/halogen/react`). Select it with `.renderer::<React>()` in Rust or `.Renderer(react.New())` in Go. The panel registers it. Put framework-independent code in `@halogenhq/core` (D57).
 
-1.0 ships the Rust edition. The Go edition reaches its level in P70, beside the 1.0 gate, and stays untagged until then (D8). `roadmap/decisions.md` is the source of truth for every decision (D-number), and `roadmap/README.md` for the phases (P-number).
+Rust sets the schedule for 1.0. P70 brings Go to parity alongside the 1.0 gate. The Go module stays untagged until Halogen 0.5.0, when `go/v0.5.0` and `v0.5.0` tag the same commit (D8). Use `roadmap/decisions.md` as the authority for decisions (D-numbers) and `roadmap/README.md` for phases (P-numbers).
 
 ## Layout
 
-One root per toolchain, beside the neutral files that they all read where they live. A package that must carry a neutral file holds a [copy](#copies).
+Each toolchain has its own root. All three read the neutral files in place. A package that needs to ship one of those files carries a [copy](#copies).
 
 | Path | Contents |
 |---|---|
@@ -51,7 +51,7 @@ One root per toolchain, beside the neutral files that they all read where they l
 
 ## Commands
 
-Cargo runs in `rust/`, Go in each module's directory, npm at the root. These reproduce CI's jobs. On the maintainer's machine an agent runs [the checks before a push](#before-a-push) and one test of what it changed, and leaves builds and suites to CI (D72).
+Run Cargo in `rust/`, Go in the relevant module and npm at the repository root. The table lists the commands that reproduce CI. On the maintainer's machine, run the [checks before a push](#before-a-push) for your changes and one test that exercises them. Leave builds and suites to CI (D72).
 
 | Area | Command |
 |---|---|
@@ -68,7 +68,7 @@ Cargo runs in `rust/`, Go in each module's directory, npm at the root. These rep
 
 ### Copies
 
-A published package carries only its own directory, so each backend holds copies of the files that it embeds.
+Published packages contain only their own directories. Each backend therefore keeps a copy of every file it embeds from elsewhere in the repository.
 
 | Source | Copies | Who writes them |
 |---|---|---|
@@ -85,11 +85,11 @@ A published package carries only its own directory, so each backend holds copies
 | `rust/examples/demo/resources/lang`, The Forge's catalogs: its Vietnamese messages of Halogen's and its own words | `go/examples/demo/resources/lang` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |
 
-`npm run copies` builds the frontend and the docs and writes CI's copies, `npm run copies:check` compares each with its source, and `npm run copies:restore` puts the committed ones back. Build them to try a change, and restore them before you commit: a pull request contains no build output and none of CI's copies. After a merge that changes their sources, `build.yml` commits them to `main` as Halogen Bot.
+Run `npm run copies` to build the frontend and the docs and write CI's copies for local testing. Use `npm run copies:check` to compare them with their sources. Run `npm run copies:restore` before committing to restore the committed files. Keep build output and all CI-managed copies out of pull requests. When a change to their sources merges, `build.yml` commits the copies to `main` as Halogen Bot.
 
 ### Before a push
 
-Formats, lints and types are cheap here and cost a whole run in CI, so check what you changed first:
+Check formatting, lints and types for the areas you touched. Catching a failure here saves a full CI run.
 
 | Changed | Run |
 |---|---|
@@ -100,44 +100,46 @@ Formats, lints and types are cheap here and cost a whole run in CI, so check wha
 
 ### CI
 
-One check, `ci`, is required, and a pull request merges by auto-merge once it passes (D72, D73).
+The only required check is `ci`. Auto-merge lands the pull request when it passes (D72, D73).
 
-- **A pull request** runs the jobs of the areas that it changes: the frontend, which builds the copies that every backend job uses; Rust's lints and tests, with The Forge on PostgreSQL; Go's lints and tests, with The Forge on SQLite and PostgreSQL; the docs' links and pages.
-- **A push to `main`** runs every job, one run at a time: the one in progress goes to its end, and the newest push runs next. Never cancel a run on `main`, since only a finished one tells whether `main` is sound.
-- **The `e2e` label** adds the browser suite, WebKit's screenshots and the trace, against both Forges on PostgreSQL. The `update snapshots` label retakes the screenshots and commits them, and the run on that commit compares them.
-- **The full round** is `ci.yml` with `full.yml`, on one commit: each night on `main`, on a release branch, and by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other engines, each framework's latest patch, the browser suite with WebKit, a first install on each edition's skeleton, a generated plugin, the crates on their oldest toolchain and as packages, and the web's links.
-- **Each week**, `laravel.yml` runs both editions on the frameworks' `0.x` branches, where red means that the next minor's port can start and holds no release, and `bench.yml` compares each edition's benchmark with its last passing report.
-- **Each day**, `deploy.yml` deploys The Forge.
+- **Pull requests** run the jobs for the affected areas. The frontend job builds the copies used by every backend job. Rust runs lints and tests with The Forge on PostgreSQL. Go runs lints and tests with The Forge on SQLite and PostgreSQL. The docs job checks links and pages.
+- **Pushes to `main`** run every job, one run at a time. Never cancel a run on `main`. Let it finish so its result tells us whether `main` is sound. The most recent push runs next.
+- **The `e2e` label** adds the browser suite, WebKit screenshots and a trace against both Forges on PostgreSQL. The `update snapshots` label retakes the screenshots and commits them. CI compares them on the resulting commit.
+- **The full round** runs `ci.yml` and `full.yml` on the same commit each night on `main` and on pushes to release branches. Trigger it by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other database engines, each framework's latest patch, the browser suite with WebKit, a first install on each edition's skeleton, a generated plugin, checks of the crates on their oldest toolchain and as packages, and checks of links on the web.
+- **Weekly**, `laravel.yml` tests both editions on the frameworks' `0.x` branches. A failure signals work for the next minor's port and never blocks a release. `bench.yml` compares each edition's benchmark with its last passing report.
+- **Daily**, `deploy.yml` deploys The Forge.
 
 ## Rules
 
-- **Facts come from primary sources, never memory.** Check every version, API and feature in the registries, GitHub, the Go module proxy and the latest official docs.
-  - Laravel for Rust's docs for the resolved version: `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs` in `rust/`. Its source is under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*/`.
-  - Laravel for Go's: `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh` in `go/`, beside the module's source.
-  - Before designing a feature, read how others do it in `.claude/references/`: Filament 5.x and 6.x, its closed `feat/inertia-pages` experiment, both Laravel frameworks and their skeletons, the Laravel React starter kit, Inertia 3.x, shadcn/ui, TanStack Table, Refine and React-Admin. `git -C <dir> pull --depth 1` refreshes one.
-- **Standard over custom.** Solve a problem as the framework or library documents it, with its public APIs, build options and tooling. No hand-rolled build plugin, generated map or script where a standard way exists, even to save bytes. Performance comes from the same mechanisms: code splitting, the framework's cache, indexes, partial reloads.
-- **The contract is the wire.** A change to what a backend emits or a renderer reads changes `contract/v1` in the same commit (D31).
-- **Expected values come from the contract and its rules,** never from one language's output. A difference kept on purpose is data, with its reason.
-- **No framework internals.** In Rust, no `#[doc(hidden)]` or `__`-prefixed item of laravel-rust. In Go, no `go.laravel.com/internal/...`, `//go:linkname` or reflection into unexported fields.
-- **Halogen's minor is Laravel's (D75).** Halogen 0.4 requires `laravel-rust = "0.4.0"` by caret and `go.laravel.com v0.4.0`. Before Laravel tags a minor, `main` builds on its `0.x` branch, at the commit that `rust/Cargo.lock` and `go/go.mod` hold, and the tag replaces it before Halogen's release. A pull request tests the minimum, the full matrix the latest patch and `laravel.yml` the `0.x` branch each week. What a Laravel release covers goes from Halogen in the same minor.
-- **The newest release of everything else (D76),** once it is a week old, with no fallback to an older one.
-- **A panel runs Halogen's own middleware stack, never the host's web group:** `routing().routes()` in Rust and `app.Bare` in Go. Two nested Inertia middlewares disagree on the asset version and answer every visit with a 409 (LG1).
-- **No UI framework outside a renderer (D57).** The contract, the conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` and `@halogenhq/conformance` name none, in code, comments, data or tests. `npm run neutrality:check` greps them. Outside its paths are the renderers' own packages, the examples, the browser suite, the vendored skills, the READMEs of `halogen` and the Go module, and the docs that `halogen:mcp` serves (`rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json`), which hold the edition pages and so name the React renderer. Code with no framework in it moves to core, with no alias left behind.
-- **Halogen names no database driver.** The host's feature (`database-postgres`, `database-mysql` or `database-sqlite`) or its `laravel.Options.Drivers` supplies one. In Rust, database code lives in what the macros generate in the host's crate; in Go, Halogen branches on the connection's dialect.
+- **Verify facts at the source.** Never rely on memory for a version, API or feature. Check the registries, GitHub, the Go module proxy and the latest official docs.
+  - In `rust/`, run `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs` to locate the docs for the resolved Laravel for Rust version. Read the source under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*/`.
+  - In `go/`, run `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh` to find the resolved Laravel for Go docs beside the module source.
+  - Before designing a feature, study the implementations in `.claude/references/`. Check Filament 5.x and 6.x, its closed `feat/inertia-pages` experiment, both Laravel frameworks and their skeletons, the Laravel React starter kit, Inertia 3.x, shadcn/ui, TanStack Table, Refine and React-Admin. Refresh a checkout with `git -C <dir> pull --depth 1`.
+- **Use the standard tools.** Follow the framework's or library's documentation and use its public APIs, build options and tooling. Never write a custom build plugin, generated map or script where a standard solution exists, even to save bytes. Use code splitting, the framework's cache, indexes and partial reloads for performance.
+- **The contract defines the wire.** When you change what a backend emits or a renderer reads, change `contract/v1` in the same commit (D31).
+- **Derive expected values from the contract and its rules.** Never take them from one language's output. Record each intentional difference in the data with its reason.
+- **Stay out of framework internals.** In Rust, never use a `#[doc(hidden)]` or `__`-prefixed item from laravel-rust. In Go, never use `go.laravel.com/internal/...`, `//go:linkname` or reflection into unexported fields.
+- **Each Halogen minor names the Laravel minor it requires (D75, D83).** Support exactly one Laravel minor per Halogen minor and name it in the upgrade guide and compatibility pages. Halogen 0.4 and 0.5 run on Laravel 0.4. Halogen 0.5.0 ships from `release/0.5`, which builds on `laravel-rust = "0.4.0"` by caret and `go.laravel.com v0.4.0`. Halogen 0.6.0 moves to Laravel 0.5.
+  - `main` builds on Laravel's `0.x` at the commits in `rust/Cargo.lock` and `go/go.mod`. Use Laravel's release tags for the version you ship. If `main` has moved ahead, pin those tags on the release branch and leave `main` on `0.x`. Pull requests test the minimum, the full matrix tests the latest patch and `laravel.yml` tests `0.x` weekly.
+  - Moving to another Laravel minor starts a Halogen minor. Set its development version in the same commit (D81). Keep patches compatible. When Laravel adds a facility, remove Halogen's equivalent in the first minor that requires that Laravel release. Keep the user-facing parts Laravel lacks.
+- **Use the newest stable release of everything else (D76)** once it's a week old. Never fall back to an older release.
+- **Run the panel on Halogen's own middleware stack.** Use `routing().routes()` in Rust and `app.Bare` in Go. Never use the host's web group. Nested Inertia middlewares disagree on the asset version and return a 409 for every visit (LG1).
+- **Keep UI frameworks inside renderers (D57).** Never name one in code, comments, data or tests in the contract, conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` or `@halogenhq/conformance`. Run `npm run neutrality:check` to check these paths. It excludes renderer packages, examples, the browser suite, vendored skills, the READMEs of `halogen` and the Go module, and the docs served by `halogen:mcp` (`rust/halogen/resources/dev-mcp/docs.json` and `go/internal/devmcp/resources/docs.json`). Those docs include edition pages that name the React renderer. Move framework-independent code to core and leave no alias behind.
+- **Never name a database driver in Halogen.** The host supplies one through a feature (`database-postgres`, `database-mysql` or `database-sqlite`) or `laravel.Options.Drivers`. In Rust, have the macros generate database code in the host crate. In Go, branch on the connection's dialect.
 
 ## Conventions
 
 ### Design
 
-- One design, in each language's idiom. Take the best of each source, and say in the phase's spec why it differs from Filament, which is a reference for coverage and names and not a spec to copy.
-- On the frontend, reach for Inertia 3's primitives first: optimistic visits, cache tags, `optional` props with `<WhenVisible>`, remembered forms, live props and Precognition (D33).
+- Give both editions one design and express it in each language's idiom. Use the best ideas from each source. Use Filament as a reference for coverage and names. Never copy it as a spec. Explain differences in the phase spec.
+- Start frontend work with Inertia 3's primitives. Use optimistic visits, cache tags, `optional` props with `<WhenVisible>`, remembered forms, live props and Precognition (D33).
 
 ### Names
 
-`.agents/skills/halogen-components/references/vocabulary.md` lists Halogen's terms, the words never used for them, and the setter grammar in full. One concept has one word in both languages, on the wire and in the docs; only the affixes follow the language.
+Consult `.agents/skills/halogen-components/references/vocabulary.md` for Halogen's terms, the words to avoid and the full setter grammar. Use one word per concept in both languages, on the wire and in the docs. Only the affixes vary by language.
 
-- **Where a name comes from.** Filament 6.x for its concepts (`TextInput`, `max_length`, `hidden_on`), never a name that it deprecated. The Laravel edition for Laravel's (`required_with`, `HandleInertiaRequests`). The language's guidelines for the form around it.
-- **Setters.** A setter is named by what it takes, with the same suffix in every builder. None takes a `bool`, and no setter is overloaded.
+- **Name sources.** Use Filament 6.x names for its concepts (`TextInput`, `max_length`, `hidden_on`). Never take a name it deprecated. Use the relevant Laravel edition's names for Laravel concepts (`required_with`, `HandleInertiaRequests`). Follow the language's guidelines for the surrounding syntax.
+- **Setters.** Name each setter for the argument it takes. Use the same suffix across builders. Never overload a setter or give it a `bool` argument.
 
   | Takes | Rust | Go |
   |---|---|---|
@@ -149,71 +151,71 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
   | A policy's ability | `x_for` | `XFor` |
   | A container's size | `x_from` | `XFrom` |
 
-- **Callbacks** for a moment are `on_x`, `before_x` or `after_x` (`OnX`, `BeforeX`, `AfterX`). Laravel's validation names keep their spelling, with no callback form.
-- **Predicates** start with `is`, `has`, `can` or `should`. A getter is named for what it returns, with no `get`.
-- **Rust.** A constructor is `new` or a named one (`TextColumn::computed`), and `with_` starts nothing else. Arguments are typed: `TextInput::new(Post::title)`, `hidden_on(Operation::Edit)`, and an action by its type, as in a field's `suffix_action::<Publish>()` (D26). A boxed trait object's name starts with `Box`. A resource's hooks are methods of `ResourceHooks`.
-- **Go.** An area is a package, and its constructor `NewX` returns `*X`: `form.NewTextInput(&p.Name)`, over a field of a probe that the panel resolves to its column at boot. `halogen.For[U]()` writes a panel's user type once: what carries it and can't infer it from an argument is a method of the value that `For` returns, `panels.NewResource[models.Product]()` (D77). A builder chains through pointer receivers, with no functional options. An enum's constant carries its type's name and lives in `schema` alone: `schema.OperationEdit`, `schema.StatusSuccess` (D71). An initialism keeps one case. A builder records its problems, and `Register` returns them joined where Rust panics at boot. A callback that does I/O or reads the request takes `ctx context.Context` first and returns an `error`.
+- **Callbacks.** Name a callback for when it runs with `on_x`, `before_x` or `after_x` (`OnX`, `BeforeX`, `AfterX`). Keep Laravel's validation names as spelled, without a callback form.
+- **Predicates and getters.** Start a predicate with `is`, `has`, `can` or `should`. Name a getter for what it returns and omit `get`.
+- **Rust.** Use `new` or a named constructor such as `TextColumn::computed`. Reserve `with_` for constructors. Take typed arguments as in `TextInput::new(Post::title)` and `hidden_on(Operation::Edit)`. Identify an action by type, as in a field's `suffix_action::<Publish>()` (D26). Prefix a boxed trait object's name with `Box`. Implement resource hooks as methods of `ResourceHooks`.
+- **Go.** Give each area a package. A constructor `NewX` returns `*X`. Pass a pointer to a probe field, as in `form.NewTextInput(&p.Name)`. The panel resolves it to its column at boot. Specify the panel's user type once with `halogen.For[U]()`. When a function carries that type and can't infer it from an argument, define it as a method on the value `For` returns, as in `panels.NewResource[models.Product]()` (D77). Chain builders through pointer receivers without functional options. Define enum constants only in `schema` and prefix them with the type name, as in `schema.OperationEdit` and `schema.StatusSuccess` (D71). Keep each initialism in one case. Where Rust panics at boot, Go builders record problems and `Register` returns the joined errors. A callback that performs I/O or reads the request takes `ctx context.Context` first and returns an `error`.
 
 ### HTTP and JSON
 
-- Handlers are `index`, `show`, `create`, `store`, `edit`, `update`, `destroy`, and for accounts `show_login`, `login`, `logout`. Middleware keeps the framework's names.
-- URLs follow Laravel's resource routes, in kebab-case. Go's route names are `halogen.<panel>.<slug>.<verb>`.
-- Package commands are `make:halogen-*` and `halogen:*`.
-- The schema and the props are camelCase, with Filament's names. A record's attributes keep their columns' names, and the framework's JSON stays as it is. Query strings are snake_case: `search`, `sort=-col`, `filter[x]`, `per_page`.
-- A prop that may be absent or `null` keeps the two apart: `Option<Option<T>>` with `double_option` in Rust, `schema.Nullable[T]` in Go.
-- A wire ID derives from the declared name by the contract's naming rule, never from a language's type system, and passes `conformance/vectors/names.json`.
+- Name resource handlers `index`, `show`, `create`, `store`, `edit`, `update` and `destroy`. Use `show_login`, `login` and `logout` for accounts. Keep the framework's middleware names.
+- Follow Laravel's resource routes and use kebab-case URLs. Name Go routes `halogen.<panel>.<slug>.<verb>`.
+- Name package commands `make:halogen-*` and `halogen:*`.
+- Use Filament's names in camelCase for the schema and props. Preserve column names on record attributes and leave the framework's JSON intact. Use snake_case in query strings, as in `search`, `sort=-col`, `filter[x]` and `per_page`.
+- Distinguish a missing prop from an explicit `null`. Use `Option<Option<T>>` with `double_option` in Rust and `schema.Nullable[T]` in Go.
+- Derive wire IDs from declared names using the contract's naming rule. Never derive them from a language's type system. Check them against `conformance/vectors/names.json`.
 
 ### Frontend
 
-- A page's Inertia name is the contract's (`Halogen/Resources/Index`), and its file is PascalCase (`pages/Resources/Index.tsx`) with a default export, as a layout's. Every other file is kebab-case with named exports.
-- Wire types are generated from the contract into core. A host's component is typed from the `<name>.schema.json` that the generators write beside it.
-- Every text that a renderer shows is a key of core's `lang/en.json` (D17), which oxlint checks: `i18next/no-literal-string` in core and the renderer, and `react/jsx-no-literals` in the renderer.
-- Toasts travel together, as the flash's `toasts` array.
+- Use the contract's Inertia name for a page (`Halogen/Resources/Index`). Give pages and layouts PascalCase filenames (`pages/Resources/Index.tsx`) and default exports. Use kebab-case filenames and named exports everywhere else.
+- Generate wire types in core from the contract. Type a host component from the `<name>.schema.json` file the generators put beside it.
+- Give every string the renderer displays a key in core's `lang/en.json` (D17). Oxlint enforces `i18next/no-literal-string` in core and the renderer and `react/jsx-no-literals` in the renderer.
+- Send toasts together in the flash's `toasts` array.
 
 ### Docs and skills
 
-This covers `docs/**`, the READMEs, GitHub's community files and templates, this file, the skills under `.agents/skills/**` and the one that Halogen ships in `rust/halogen/resources/agents/**`.
+These rules cover `docs/**`, all READMEs, GitHub community files and templates, this file, the skills under `.agents/skills/**` and the skill Halogen ships in `rust/halogen/resources/agents/**`.
 
-- A change that touches one of these pages rewrites the whole page, from a blank file, as one text that describes the current state. That holds for a review's findings, a sync with changed code and a merge conflict too.
-- No appended paragraph, no "Update:" and no "now", "new", "no longer" or "previously". History lives in git and `CHANGELOG.md`.
+- Whenever you touch a page, start with a blank file. Rewrite the whole page as one account of the current state. Do the same when addressing a review, syncing with code or resolving a merge conflict.
+- Never append a paragraph or add an "Update:" notice. Never use "now", "new", "no longer" or "previously". Keep history in git and `CHANGELOG.md`.
 
 ### The Forge
 
-- It is a software magazine and its community, in both editions on one domain and one seed (P43, D59). A feature lands where the magazine needs it, never as a model, field or resource that exists to show it.
-- One coverage map, in [the Rust Forge's README](rust/examples/demo/README.md#coverage-map), gives each feature's place, the reason and its declaration and tests in each edition. A change that places, moves or removes a feature updates its row in the same commit. A feature with no honest place goes in its "Not placed" list.
-- When the magazine needs something that Halogen can't do, don't fake it. Record it with its place, as a task in the spec of the phase that owns the area, under Backlog in `roadmap/README.md`, or as an upstream ask.
-- A persona is a `Role`, which the policies read, never an email address. The seed is deterministic and serves every HTTP case and browser scenario.
-- The public demo resets when a visitor runs "Reset the demo" from the user menu and when the day's deploy replaces it, and its login form carries no text.
+- The Forge is a software magazine and its community. Both editions share the domain and seed (P43, D59). Put each feature where the magazine needs it. Never invent a model, field or resource to demonstrate a feature.
+- Maintain one [coverage map](rust/examples/demo/README.md#coverage-map) in the Rust Forge's README. Each row gives the feature's place and purpose and points to its declaration and tests in each edition. Update the row in the same commit that places, moves or removes the feature. Use the "Not placed" list when a feature has no honest place.
+- If the magazine needs something Halogen can't do, never fake it. Record the need and where it belongs in the owning phase's spec as a task, under Backlog in `roadmap/README.md` or as an upstream ask.
+- Identify each persona by the `Role` its policies read. Never use an email address. Keep the seed deterministic and cover every HTTP case and browser scenario.
+- The public demo resets when a visitor chooses "Reset the demo" from the user menu and when the daily deployment replaces it. Keep its login form free of text.
 
 ### Repository
 
-- Markdown files are lowercase kebab-case, apart from `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE`, `SKILL` and GitHub's own.
-- Branches are lowercase. Commit subjects are imperative.
+- Use lowercase kebab-case for Markdown filenames except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE`, `SKILL` and GitHub's own files.
+- Use lowercase branch names and imperative commit subjects.
 
 ## Code style
 
-- Idiomatic, lean Rust at `max_width = 120`, and Go as Effective Go writes it. A comment only for a *why* that the code doesn't show. In Go, each exported name has a doc comment that starts with it.
-- No speculative abstraction. A file is cohesive and reads from the top down.
-- Delete in the same change what it makes dead, redundant or wrong: code, tests, docs and dependencies (D36). Before 1.0 a minor release may change the public API, so there is no alias, shim or deprecated path. No commented-out code and no TODO.
+- Write lean, idiomatic Rust with `max_width = 120`. Follow Effective Go. Comment only to explain a reason the code doesn't show. In Go, give every exported name a doc comment that starts with that name.
+- Avoid speculative abstractions. Keep each file cohesive and readable from top to bottom.
+- In the same change, delete any code, tests, docs and dependencies it makes dead, redundant or wrong (D36). Before 1.0, a minor may change the public API. Leave no alias, shim or deprecated path. Never leave commented-out code or a TODO.
 
 ### Tests
 
-- What every language must answer the same is an HTTP case. What one language shows is a feature test in that language, in the area of The Forge where the feature lives. Pure logic has unit tests.
-- A resource defined in a test is a fixture of misuse, a hostile configuration, a race or a security opt-out. Don't test the framework.
-- An asynchronous feature ships with its assertion over the framework's fakes, in `halogen::testing` and `halogentest` (D35).
+- Write an HTTP case for behaviour all languages must share. For behaviour specific to one language, write a feature test in that language where the feature lives in The Forge. Unit test pure logic.
+- Define a resource in a test only as a fixture for misuse, a hostile configuration, a race or a security opt-out. Don't test the framework.
+- Ship each asynchronous feature with an assertion over the framework's fakes in `halogen::testing` and `halogentest` (D35).
 
 ## Working on the repository
 
-- Work on the branch that the task names. Never commit to `main`, push, open a pull request or publish: the orchestrator lands each phase through pull requests (D72).
-- A change, its place in The Forge and its docs land in one pull request. One logical change per commit.
-- Never modify `~/Workspaces/laravel-rust`, run servers from it, or use port 8000 or the `laravel` database: the maintainer uses them. A browser suite's server takes a free port from 8001 up.
-- An upstream ask is reproduced in a scratch module outside the repository, and filed by the orchestrator alone, one at a time.
+- Use the branch the task names. Never commit to `main`, push, open a pull request or publish. The orchestrator lands each phase through pull requests (D72).
+- Keep a change, its place in The Forge and its docs in one pull request. Make one logical change per commit.
+- Leave `~/Workspaces/laravel-rust` to the maintainer. Never modify it or run servers from it. Never use port 8000 or the `laravel` database. Run the browser suite's server on a free port of 8001 or higher.
+- Reproduce each upstream ask in a scratch module outside the repository. Only the orchestrator files asks, one at a time.
 
 ## Skills
 
-Load the skill of an area before working in it. Claude Code and Codex read the root's skills everywhere, and an edition's when they work in its directory. `.claude/skills` is a link to `.agents/skills` in each of the three places.
+Load the relevant skill before working in an area. Claude Code and Codex read the root skills throughout the repository and the edition's skills within its directory. At the root and in each edition, `.claude/skills` links to `.agents/skills`.
 
-At the root, for Halogen itself:
+The root skills cover Halogen itself.
 
 | Skill | Area |
 |---|---|
@@ -227,7 +229,7 @@ At the root, for Halogen itself:
 | `table-state` | TanStack Table's state. Linked from `@tanstack/react-table`; `halogen-frontend` says where Halogen differs |
 | `cf-cli` | The deploy in `rust/examples/demo/deploy/cloudflare`, with the `cf` that its `package.json` pins. From cloudflare/skills, at the commit in `skills-lock.json` |
 
-For each framework, the skills of its application skeleton, copied without a change (MIT):
+Each edition carries an unchanged copy of the skills from its Laravel application skeleton (MIT).
 
 | | Laravel for Rust | Laravel for Go |
 |---|---|---|
@@ -236,5 +238,5 @@ For each framework, the skills of its application skeleton, copied without a cha
 | Skills | `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust`, `ai-sdk` | `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go` |
 | In both | `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend`, `queues-and-workflows` | The same five, for Go |
 
-- A framework's skills match the version that `rust/Cargo.lock` or `go/go.mod` resolves, not the skeleton's latest commit. Copy the directory again, from the skeleton's commit on that version, in the change that raises it. While `main` builds on Laravel's `0.x`, that is the skeleton's `0.x`.
-- A skill that an npm dependency ships is linked by the root's `prepare` script, `skills sync`, which records it in `skills-lock.json`. Bump the package, run `npm install` and commit the lock. Never edit a linked or copied skill, and add only one that its project's own maintainers publish.
+- Match framework skills to the version resolved by `rust/Cargo.lock` or `go/go.mod`. When raising that version, copy the whole directory from the matching skeleton commit in the same change. Never take the skeleton's latest commit independently. While `main` builds on Laravel's `0.x`, use the skeleton's `0.x`.
+- The root `prepare` script runs `skills sync` to link skills shipped by npm dependencies and record them in `skills-lock.json`. Bump the package, run `npm install` and commit the lock. Never edit a linked or copied skill. Add only skills published by the project's own maintainers.
