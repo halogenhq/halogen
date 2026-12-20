@@ -3,24 +3,37 @@
 //! test names the field by its path to upload for it, the View page shows the value in a
 //! custom entry, and the edit page's version holds what the value versions alone. A
 //! checkbox list over a value offers its options for each record and user, and its save
-//! keeps to them in the record's transaction.
+//! keeps to them in the record's transaction. A supplier's stores go through a create, an
+//! edit, a conflict, an undo and an import, each with its change in the write's event.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use app::models::{Customer, CustomerPolicy, Order, Product, Tag, User};
+use app::models::{
+    Customer, CustomerPolicy, DatabaseNotification, Order, Product, Store, Supplier, Tag,
+    User,
+};
 use app::policies::AdminPolicy;
+use halogen::action::Actions;
 use halogen::custom::{CustomEntry, CustomField};
 use halogen::entries::Infolist;
+use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::form::{
     Change, Check, CheckboxList, FileRules, Form, Offer, Read, RelatedOption,
     RelatedOptions, RelatedValue, Save, TextInput,
 };
+use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::testing::{EntryName, FieldPath};
-use halogen::{AssetModule, CustomElements, Panel};
+use halogen::testing::{
+    EntryName, FieldPath, ImportMapping, ImportOutcome, assert_write_event,
+};
+use halogen::{
+    Action, ActionDefinition, ActionResult, AssetModule, CustomElements, Panel, Status,
+};
 use halogen_react::React;
+use laravel::auth::Access;
 use laravel::db::{self, col, values};
+use laravel::event;
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
@@ -361,6 +374,189 @@ impl halogen::ResourceHooks for LabelledProductResource {
     }
 }
 
+/// The field of the stores that a supplier delivers to, by their slugs.
+struct StoresInput;
+
+impl CustomField for StoresInput {
+    const COMPONENT: &'static str = "StoresInput";
+    type Props = ();
+    type Value = Vec<String>;
+}
+
+/// The stores that a supplier delivers to, by their slugs, in the `store_supplier` rows,
+/// which a plugin's table would hold. An import's cell names them, one after another.
+struct Deliveries;
+
+impl RelatedValue<Supplier> for Deliveries {
+    type Value = Vec<String>;
+
+    const IMPORTS: bool = true;
+
+    async fn load(
+        &self,
+        suppliers: &[&Supplier],
+        _read: &Read,
+    ) -> laravel::Result<Vec<Vec<String>>> {
+        let mut deliveries = Vec::with_capacity(suppliers.len());
+        for supplier in suppliers {
+            deliveries.push(delivered(supplier).await?);
+        }
+        Ok(deliveries)
+    }
+
+    async fn check(
+        &self,
+        _supplier: Option<&Supplier>,
+        slugs: &Vec<String>,
+        check: &Check<'_>,
+    ) -> laravel::Result<()> {
+        let mut invalid = InvalidInput::new();
+        for (place, slug) in slugs.iter().enumerate() {
+            if Store::query()
+                .filter(Store::slug.eq(slug))
+                .first()
+                .await?
+                .is_none()
+            {
+                invalid.add(
+                    format!("{}.{place}", check.field()),
+                    "Pick one of the stores.",
+                );
+            }
+        }
+        if invalid.is_empty() {
+            Ok(())
+        } else {
+            Err(invalid.into())
+        }
+    }
+
+    async fn save(
+        &self,
+        supplier: &Supplier,
+        slugs: Vec<String>,
+        save: &Save<'_>,
+    ) -> laravel::Result<Option<Change>> {
+        let old = if save.created() {
+            None
+        } else {
+            Some(delivered(supplier).await?)
+        };
+        let stores = Store::query()
+            .filter(Store::slug.is_in(slugs))
+            .get()
+            .await?;
+        supplier
+            .stores()
+            .sync(stores.iter().map(|store| store.id).collect::<Vec<_>>())
+            .await?;
+        let new = delivered(supplier).await?;
+        if old.as_ref() == Some(&new) {
+            return Ok(None);
+        }
+        Change::new(old, new).map(Some)
+    }
+
+    async fn import(
+        &self,
+        cell: &str,
+        _check: &Check<'_>,
+    ) -> laravel::Result<Vec<String>> {
+        Ok(cell.split(", ").map(str::to_owned).collect())
+    }
+}
+
+/// The slugs of the stores that the supplier delivers to, in their order.
+async fn delivered(supplier: &Supplier) -> laravel::Result<Vec<String>> {
+    let stores = supplier
+        .stores()
+        .query()
+        .order_by(Store::slug.asc())
+        .get()
+        .await?;
+    Ok(stores.into_iter().map(|store| store.slug).collect())
+}
+
+/// Everyone on the team keeps the suppliers.
+pub struct DeliveryPolicy;
+
+impl DeliveryPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view(_user: &User, _supplier: &Supplier) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _supplier: &Supplier) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _supplier: &Supplier) -> bool {
+        false
+    }
+}
+
+#[halogen::resource(model = Supplier, policy = DeliveryPolicy, user = User, slug = "deliveries")]
+impl halogen::ResourceHooks for DeliveryResource {
+    fn form(form: Form<Supplier>) -> Form<Supplier> {
+        form.components((
+            TextInput::new(Supplier::name).required(),
+            TextInput::new(Supplier::email).required(),
+            StoresInput::related("stores", (), Deliveries),
+        ))
+    }
+
+    fn table(table: Table<Supplier>) -> Table<Supplier> {
+        table.columns((TextColumn::new(Supplier::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Rebrand>()
+    }
+
+    fn import(action: ImportAction<Supplier>) -> ImportAction<Supplier> {
+        action.columns([
+            ImportColumn::new(Supplier::name),
+            ImportColumn::new(Supplier::email),
+            ImportColumn::related_value("stores"),
+        ])
+    }
+}
+
+/// Puts "Ltd" after the supplier's name, which the toast's "Undo" takes back.
+#[derive(Action)]
+struct Rebrand;
+
+impl Action<DeliveryResource> for Rebrand {
+    type Input = ();
+
+    fn definition(
+        definition: ActionDefinition<Supplier, ()>,
+    ) -> ActionDefinition<Supplier, ()> {
+        definition.undoable()
+    }
+
+    async fn authorize(_user: &User, _supplier: &Supplier) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(
+        supplier: &mut Supplier,
+        _user: &User,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
+        let name = format!("{} Ltd", supplier.name);
+        supplier.update().name(name).await?;
+        Ok(ActionResult::success("Rebranded."))
+    }
+}
+
 fn customers() -> Application {
     app::testing::create_with(
         Panel::new(AdminPolicy::view_panel)
@@ -368,6 +564,8 @@ fn customers() -> Application {
             .resource::<CustomerResource>()
             .resource::<ContactResource>()
             .resource::<LabelledProductResource>()
+            .resource::<DeliveryResource>()
+            .database_notifications::<DatabaseNotification>()
             .asset_module(
                 AssetModule::embedded(
                     CustomElements,
@@ -380,6 +578,7 @@ fn customers() -> Application {
                     "ReceiptsInput",
                     "PinnedOrderCard",
                     "PhoneCard",
+                    "StoresInput",
                 ]),
             ),
     )
@@ -647,6 +846,162 @@ async fn a_related_checkbox_lists_save_keeps_to_its_options_in_the_records_trans
         Product::find_or_fail(product.id).await?.name,
         "Aria Headphones",
         "nor the record"
+    );
+    Ok(())
+}
+
+/// The stores that the deliveries' stale saves and imports name: Hanoi, Saigon and Da Nang.
+async fn stores() -> laravel::Result<()> {
+    for (name, slug) in [
+        ("Hanoi", "hanoi"),
+        ("Saigon", "saigon"),
+        ("Da Nang", "danang"),
+    ] {
+        create!(Store::factory() { name: name, slug: slug }).await?;
+    }
+    Ok(())
+}
+
+/// The version that the supplier's edit page opens with.
+async fn opened_delivery(app: &Application, staff: &User, supplier: i64) -> Value {
+    app.halogen()
+        .edit::<DeliveryResource>(supplier)
+        .acting_as(staff)
+        .await
+        .assert_halogen()
+        .prop("record.version")
+        .cloned()
+        .expect("the edit page's record has a version")
+}
+
+#[laravel::test(app = customers)]
+async fn a_related_value_goes_through_every_write_of_its_record(
+    app: Application,
+) -> laravel::Result<()> {
+    let staff = User::factory().staff().create().await?;
+    stores().await?;
+    // The undo collects a run's changes from its own event, which runs its listeners.
+    let events = event::fake()
+        .only::<RecordCreated>()
+        .only::<RecordUpdated>();
+
+    app.halogen()
+        .store_raw::<DeliveryResource>(json!({
+            "name": "Acme Parts",
+            "email": "parts@example.com",
+            "stores": ["saigon", "hanoi"],
+        }))
+        .acting_as(&staff)
+        .await
+        .assert_redirect();
+    let supplier = Supplier::query()
+        .filter(Supplier::email.eq("parts@example.com"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(delivered(&supplier).await?, ["hanoi", "saigon"]);
+    assert_write_event::<RecordCreated>(&events, |event| {
+        event.changes.iter().any(|change| {
+            change.field == "stores"
+                && change.old == Value::Null
+                && change.new == json!(["hanoi", "saigon"])
+        })
+    });
+
+    let edit = app.halogen().edit_url::<DeliveryResource>(supplier.id);
+    let save = |stores: &[&str], version: Value| {
+        json!({
+            "name": "Acme Parts",
+            "email": "parts@example.com",
+            "stores": stores,
+            "version": version,
+        })
+    };
+    let version = opened_delivery(&app, &staff, supplier.id).await;
+    app.halogen()
+        .update_raw::<DeliveryResource>(supplier.id, save(&["danang"], version.clone()))
+        .acting_as(&staff)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .missing_flash("conflict");
+    assert_eq!(delivered(&supplier).await?, ["danang"]);
+    assert_write_event::<RecordUpdated>(&events, |event| {
+        event.changes.iter().any(|change| {
+            change.field == "stores"
+                && change.old == json!(["hanoi", "saigon"])
+                && change.new == json!(["danang"])
+        })
+    });
+
+    // The page opened before that save holds the stores that it overtook.
+    app.halogen()
+        .update_raw::<DeliveryResource>(supplier.id, save(&["hanoi"], version))
+        .acting_as(&staff)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("conflict.theirs.stores", json!(["danang"]));
+    assert_eq!(delivered(&supplier).await?, ["danang"]);
+
+    // An undo of a run that changed the name alone puts the name back, and keeps the stores.
+    let undo = app
+        .halogen()
+        .call_action::<DeliveryResource, Rebrand>(supplier.id, ())
+        .acting_as(&staff)
+        .from("/admin/deliveries")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .undo_url();
+    app.halogen::<User>()
+        .undo(&undo)
+        .acting_as(&staff)
+        .from("/admin/deliveries")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Undone.");
+    assert_eq!(
+        Supplier::find_or_fail(supplier.id).await?.name,
+        "Acme Parts"
+    );
+    assert_eq!(delivered(&supplier).await?, ["danang"]);
+
+    let imported = app
+        .halogen()
+        .import_row::<DeliveryResource>(
+            &staff,
+            [
+                ("Name", "Mekong Freight"),
+                ("Email", "freight@example.com"),
+                ("Stores", "danang, saigon"),
+            ],
+            ImportMapping::new(),
+        )
+        .await?;
+    assert_eq!(imported, ImportOutcome::Imported);
+    let freight = Supplier::query()
+        .filter(Supplier::email.eq("freight@example.com"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(delivered(&freight).await?, ["danang", "saigon"]);
+    let refused = app
+        .halogen()
+        .import_row::<DeliveryResource>(
+            &staff,
+            [
+                ("Name", "Delta Goods"),
+                ("Email", "delta@example.com"),
+                ("Stores", "hue"),
+            ],
+            ImportMapping::new(),
+        )
+        .await?;
+    assert_eq!(
+        refused,
+        ImportOutcome::Failed("Pick one of the stores.".into())
     );
     Ok(())
 }

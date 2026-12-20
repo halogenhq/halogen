@@ -2,18 +2,17 @@ use laravel::crypt::Encrypted;
 use laravel::db;
 use laravel::hash::PasswordHash;
 use laravel::model::Column;
-use laravel::validation::Rule;
+use laravel::validation::{InvalidInput, Rule};
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
-use super::children::{ChildFact, item_keys};
+use super::children::ChildFact;
 use super::deletes::Trash;
 use super::facts::RecordFacts;
 use super::finders::{find, find_locked};
 use super::join_rows::JoinRowValue;
 use super::links::LinkFact;
 use super::model::ModelFacts;
-use super::related::{check_unique, names_another};
 use super::related_values::{PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, TakenValues, replicate};
 use super::source::RecordSource;
 use super::writer::Writer;
@@ -22,7 +21,7 @@ use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
 use crate::form::input::FormInput;
 use crate::form::spec::FormSpec;
 use crate::form::translatable::Translating;
-use crate::form::{ItemKeys, Operation, StoredFiles};
+use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, pinned};
 use crate::model_database::{is_null, transaction_on};
@@ -250,6 +249,34 @@ impl<'f> EditForm<'f> {
         links.chain(children).chain(join_row).chain(plugins)
     }
 
+    /// What the writer may do with the fields of the related values of `record`, or of a create without one, as each
+    /// value narrows it, such as a layout by the policy of its record's resource.
+    pub(crate) async fn related_access(
+        &self,
+        writer: &dyn Writer,
+        record: Option<&ErasedRecord<'_>>,
+    ) -> laravel::Result<FieldAccess> {
+        let mut access = FieldAccess::default();
+        for value in self.related_values() {
+            value.access(self, writer, record, &mut access).await?;
+        }
+        Ok(access)
+    }
+
+    // The keys of the related records that the items of `input` carry, which a value that pairs items with their
+    // records reads, before the validation drops them.
+    fn item_keys(&self, input: &Map<String, Value>) -> Option<ItemKeys> {
+        self.related_values()
+            .any(|value| value.pairs_items())
+            .then(|| ItemKeys::of(self.form, input))
+    }
+
+    // Whether `form` was entered over other rows than a related value of `stored` holds.
+    fn is_overtaken(&self, form: &FormInput, keys: &ItemKeys, stored: &Value) -> bool {
+        self.related_values()
+            .any(|value| value.is_overtaken(self, form, keys, stored))
+    }
+
     // Whether a save changes a related value without moving the record's version column, as it does a has-many
     // repeater's items, so that the page's version hashes the value beside the column.
     fn hashes_unversioned(&self) -> bool {
@@ -347,7 +374,6 @@ impl<'f> EditForm<'f> {
         SaveTransactions {
             has_tree: self.writes.has_tree,
             has_related_values: self.related_values().next().is_some(),
-            has_children: !self.writes.children.is_empty(),
             has_form_locked: self.writes.has_form_locked,
             has_files: takes_files(declared, kind),
         }
@@ -525,7 +551,7 @@ async fn store_or_preview(
     let edit = engine.edit_form();
     let related = edit.related_access(writer, None).await?;
     write.values.retain(|field, _| !related.is_locked(field));
-    let item_keys = item_keys(&edit, &write.values);
+    let item_keys = edit.item_keys(&write.values).unwrap_or_default();
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit.transactions(declared, &write.kind).create(enabled) || previewed.is_some();
     let mut files = StoredFiles::default();
@@ -666,7 +692,7 @@ async fn update_or_preview(
     authorize_update(engine, &record, trace).await?;
     let related = edit.related_access(writer, Some(&record)).await?;
     write.values.retain(|field, _| !related.is_locked(field));
-    let item_keys = item_keys(&edit, &write.values);
+    let item_keys = edit.item_keys(&write.values).unwrap_or_default();
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit
         .transactions(edit.form, &write.kind)
@@ -687,10 +713,8 @@ async fn update_or_preview(
             && !edit.is_own_version(&record, version, &write.values).await?
         {
             let theirs = edit.edit_values(&record, true).await?;
-            if !edit.writes.children.is_empty()
-                && let Value::Object(theirs) = &theirs
-            {
-                checked = Some(ItemKeys::of(edit.form, theirs));
+            if let Value::Object(theirs) = &theirs {
+                checked = edit.item_keys(theirs);
             }
             if edit.own_version(&record).await?.is_some() || edit.version_of(&record, &theirs)? != *version {
                 return conflict(&edit, writer, &record, theirs).await;
@@ -712,7 +736,7 @@ async fn update_or_preview(
             &related_files,
         );
         let mut form = trace.validate(validated).await?;
-        if names_another(&edit, &form, &item_keys, &stored) {
+        if edit.is_overtaken(&form, &item_keys, &stored) {
             let theirs = edit.edit_values(&record, false).await?;
             return conflict(&edit, writer, &record, theirs).await;
         }
@@ -937,8 +961,8 @@ fn validate<'a>(
         let except = record.map(|record| facts.route_key_of(record)).transpose()?;
         let required = match edit.model {
             Some(model) if !edit.writes.creates_itself => {
-                let gives = edit.writes.children.iter().filter(|fact| fact.is_required_by(model));
-                let gives: Vec<_> = gives.map(ChildFact::name).collect();
+                let gives = edit.related_values().filter(|value| value.is_required_by(model));
+                let gives: Vec<_> = gives.map(|value| value.name()).collect();
                 [model.required_columns(), gives].concat()
             }
             _ => Vec::new(),
@@ -946,15 +970,29 @@ fn validate<'a>(
         let input = writer
             .validate(form, operation, write, stored.as_ref(), rules, &required, &mut unique)
             .await?;
-        // A check gets the errors of the fields that it asks about alone, as of the fields' rules.
+        // Each value's errors join the others', and a check gets those of the fields that it asks about alone, as of the
+        // fields' rules.
+        let mut errors = InvalidInput::new();
         for value in edit.related_values() {
             let checked = value.check(form, writer, &input, record, stored.as_ref(), files).await;
-            Precognition::asked(input.check(), checked)?;
+            let Err(error) = Precognition::asked(input.check(), checked) else {
+                continue;
+            };
+            let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
+                return Err(error);
+            };
+            for (field, messages) in invalid.errors() {
+                for message in messages {
+                    errors.add(field, message);
+                }
+            }
+        }
+        if !errors.is_empty() {
+            return Err(errors.into());
         }
         writer
             .check_relationships(&input, form, stored.as_ref(), except.as_deref())
             .await?;
-        check_unique(&edit, &input, record).await?;
         // A Precognition request decodes the values as the write takes them, and stops before it.
         let mut decode = |form: &mut FormInput| {
             engine.decode(form);

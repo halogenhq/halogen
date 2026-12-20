@@ -9,13 +9,16 @@ use serde_json::{Map, Value};
 use super::finders::key_value;
 use super::model::ModelFacts;
 use super::related::missing_rule;
-use super::related_values::{PrecedingWrite, RelatedValue, RelatedWrite, Taken};
+use super::related_values::{PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, Taken};
 use super::writer::{ChildAccess, Writer};
 use super::writes::EditForm;
 use crate::RecordAbility;
 use crate::events::FieldChange;
 use crate::form::input::{FormInput, to_wire};
-use crate::form::{Child, ChildMoment, ChildWrite, ChildWrites, Children, HasMany, ItemKeys, kept_children_error};
+use crate::form::spec::FormSpec;
+use crate::form::{
+    Child, ChildMoment, ChildWrite, ChildWrites, Children, FieldAccess, HasMany, ItemKeys, kept_children_error,
+};
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::tenancy::ownership::owner_of;
 
@@ -355,16 +358,6 @@ async fn related_records<N: Model + Serialize>(
         .collect()
 }
 
-// The keys of the related records that the items of `input` carry, which the has-many repeaters' writes pair them
-// with, read before the validation drops them.
-pub(crate) fn item_keys(edit: &EditForm<'_>, input: &Map<String, Value>) -> ItemKeys {
-    if edit.writes.children.is_empty() {
-        ItemKeys::default()
-    } else {
-        ItemKeys::of(edit.form, input)
-    }
-}
-
 // The items of a has-many repeater, or the record of a layout over a `#[has_one]` relation, which the save writes once
 // the record is written, or over a `#[belongs_to]` relation, which it writes before. A version check locks them until
 // the save's transaction ends, so that no other save changes or deletes them before it writes its items.
@@ -385,6 +378,51 @@ impl RelatedValue for ChildFact {
                 None => Ok(None),
             }
         })
+    }
+
+    fn access<'a>(
+        &'a self,
+        edit: &'a EditForm<'a>,
+        writer: &'a dyn Writer,
+        record: Option<&'a ErasedRecord<'a>>,
+        access: &'a mut FieldAccess,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            match self.layout(edit.form) {
+                Some(field) => self.layout_access(edit, field, writer, record, access).await,
+                None => Ok(()),
+            }
+        })
+    }
+
+    fn is_required_by(&self, model: &ModelFacts) -> bool {
+        ChildFact::is_required_by(self, model)
+    }
+
+    fn pairs_items(&self) -> bool {
+        true
+    }
+
+    fn check<'a>(
+        &'a self,
+        form: &'a FormSpec,
+        _: &'a dyn Writer,
+        input: &'a FormInput,
+        record: Option<&'a ErasedRecord<'a>>,
+        _: Option<&'a Map<String, Value>>,
+        _: &'a RelatedFiles,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            match self.layout(form) {
+                Some(field) => self.check_unique(form, field, input, record).await,
+                None => Ok(()),
+            }
+        })
+    }
+
+    fn is_overtaken(&self, edit: &EditForm<'_>, form: &FormInput, keys: &ItemKeys, stored: &Value) -> bool {
+        self.layout(edit.form)
+            .is_some_and(|field| self.names_another(field, form, keys, stored))
     }
 
     fn take(&self, edit: &EditForm<'_>, form: &mut FormInput, keys: &ItemKeys) -> Option<Taken> {

@@ -39,6 +39,7 @@ Matching ignores case and checks names, labels and guesses such as **E-mail**. U
 |---|---|
 | `relationship(key, title)` | Finds an accessible related record by its title |
 | `fallback` | Tries a substitute related title |
+| `related_value(name)` | Writes the [related value](../extending/custom-components.md#copy-and-import-the-value) of the field `name`, which reads its own cell |
 | `cast_with` | Converts the text, or returns `None` for a blank |
 | `cast_with_options` | Converts the text with the [options](#collect-import-options) that the user chose |
 | `separator` | Changes the comma that splits list values |
