@@ -116,6 +116,19 @@ func TestTranslationsRefuseAMisspeltKey(t *testing.T) {
 	}
 }
 
+func TestTranslationsWordTheApplicationsOwnEvents(t *testing.T) {
+	tr := translator(t)
+	if err := tr.Add("vi", []byte(`{"activity.event.reindexed": "Đã lập chỉ mục lại"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if label, ok := tr.Lookup("vi", messages.ActivityEvent+"reindexed"); !ok || label != "Đã lập chỉ mục lại" {
+		t.Errorf("the event reads %q", label)
+	}
+	if label, ok := tr.Lookup("en", messages.ActivityEvent+"reindexed"); ok {
+		t.Errorf("an event that only vi words reads %q in en", label)
+	}
+}
+
 func TestTranslationsTakeEveryPluralFormOfAPluralMessage(t *testing.T) {
 	if err := translator(t).Add("ar", []byte(`{"table.pagination.results.few": ":count", "layout.direction": "rtl"}`)); err != nil {
 		t.Error(err)

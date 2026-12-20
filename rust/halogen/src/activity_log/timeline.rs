@@ -15,6 +15,7 @@ use crate::action::form_action::FormActionEntry;
 use crate::events::{FieldChange, MASKED, Origin};
 use crate::form::{FieldAccess, FormSpec, translatable};
 use crate::http::middleware::panel_user;
+use crate::i18n::{self, ACTIVITY_EVENT};
 use crate::page::SubPage;
 use crate::panel::AnyPanel;
 use crate::resource::ErasedRecord;
@@ -476,6 +477,11 @@ pub(crate) fn entry<U: PanelUser>(
                     .own_action_labels()
                     .remove(&stored.event)
                     .filter(|_| stored.resource.is_none())
+            })
+            .or_else(|| {
+                let key = format!("{ACTIVITY_EVENT}{}", stored.event);
+                let label = panel.localization.translator.lookup(&i18n::locale(), &key)?;
+                (!label.is_empty()).then(|| label.to_owned())
             })
             .unwrap_or_else(|| headline(&stored.event));
         (kind, label)
