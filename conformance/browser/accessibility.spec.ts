@@ -29,14 +29,14 @@ import {
 const en = words('en');
 const APPROVE = script.questions.find((each) => each.ask.startsWith('Approve the pending comments'))!.ask;
 
-/** The href of the first record's first link in `resource`'s table or cards, which leads to the record's edit page. */
+/** The path of the first record's first link in `resource`'s table or cards, which leads to the record's edit page. */
 const editLink = async (page: Page, resource: string) =>
     (await records(page.getByRole('table', { name: resource, exact: true }))
         .or(cards(page, resource))
         .first()
         .getByRole('link')
         .first()
-        .getAttribute('href'))!;
+        .getAttribute('href'))!.split('?')[0];
 
 /** Fills the Issue wizard's first step, which the server finds valid, and opens the next. */
 async function compose(page: Page, run: string) {
