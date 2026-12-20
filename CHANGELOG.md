@@ -381,6 +381,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A generated crate carries the application's `rustfmt.toml`, without which its CI refused the formatting that the generator gave it.
 - A generated crate's `semver` job has the base commit that it compares a pull request with.
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
+- In Go, `AfterReorder` gets the records with the positions that the reorder saved. It got the positions from before.
 - In Go, the test that `make:halogen-page` writes passes in an application with a `resources/js/pages` directory, such as Laravel's skeleton. It looked there for the file of the panel's own page.
 - In Rust, a resource generic over its user, as a plugin's is, takes a hook that names no user, such as `record_title`, which failed to compile for want of the user's type.
 - Rust: a repeatable entry's `table` and `schema`, and a choice field's `descriptions`, `icons`, `colors` and `tooltips` and its options, take either order, as in Go. A table with another number of columns than the schema's components, a detail for no option, and toggle buttons that hide a label with no icon or tooltip fail the boot with the others. `table` before `schema` panicked, and so did a detail before its options.
@@ -417,6 +418,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The Columns manager's modal gives the focus back to the Columns button as it closes, in every browser. The button opened it without being its trigger, so where a click doesn't focus a button, as in Safari, the focus went back to the View popover.
 - The recovery codes that a new set shows once stay on the profile until the user says they saved them. The navigation's badges, which reload right after the page and flash nothing, closed the dialog as it opened.
 - In Go, a relationship column over several records and its export leave out those in the trash when the related model's resource soft-deletes them, as in Rust. They listed the deleted records. An aggregate over a relationship whose elements hold their join row leaves them out too.
+- A list's search through a relationship finds nothing by a related record in the trash when the related model's resource soft-deletes it, in the list, its export and a run on every matching record, in both editions. The cell leaves that record out, so nothing showed what the search had found. A belongs-to still shows its record in the trash, and is still found by it.
+- In Go, a relationship column's own search box, `SearchableIndividually`, finds its records. It answered a `500` once a related record matched.
 
 ## [0.4.1] - 2026-12-17
 

@@ -9,7 +9,9 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	shop "shop/admin"
 	"shop/database/factories"
@@ -32,7 +34,8 @@ func TestThePackerShipsAScannedOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	browser := client.ActingAs(&staff).Client
-	page := browser.Get("/admin/scan-to-ship").AssertOK()
+	page := browser.Get("/admin/scan-to-ship").AssertOK().AssertProp("title", "Scan to ship")
+	halogentest.ReadPage[schema.HostPageProps](t, page)
 	shipURL := page.Prop[string]("props.shipUrl")
 	shipped := browser.PostJSON(shipURL, map[string]string{"number": order.Number}).AssertOK().JSON[map[string]string]()
 	if shipped["message"] != "Order #"+order.Number+" shipped." {
