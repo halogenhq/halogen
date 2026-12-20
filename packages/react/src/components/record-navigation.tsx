@@ -18,7 +18,7 @@ export function RecordNavigation({ resource, page }: { resource: Resource; page:
     const list = listOf(url);
     if (list === undefined || resource.withoutRecordNavigation) return null;
     return (
-        <div className="page-header-navigation">
+        <div className="ms-auto shrink-0">
             <WhenShown prop="recordNavigation" eager fallback={placeholder}>
                 {props.recordNavigation && (
                     <Suspense fallback={placeholder}>

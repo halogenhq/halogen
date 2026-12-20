@@ -1,18 +1,10 @@
 /*
  * The page header's row: the title and its description beside the actions. The header is a container, so the actions
- * sit under the title while the header is narrow and at the row's end once it holds both. The links to a record's
- * neighbours keep their place from one record to the next, so in a narrow header they stand above the title, whose
- * lines would move them.
+ * sit under the title while the header is narrow and at the row's end once it holds both.
  */
 
 @utility page-header-row {
     @apply flex min-w-0 flex-col gap-3;
-
-    @container (width < 32rem) {
-        &:has(.page-header-navigation) {
-            @apply flex-col-reverse;
-        }
-    }
 
     @container (width >= 32rem) {
         @apply flex-row items-start justify-between gap-4;
@@ -66,9 +58,4 @@
             @apply justify-end;
         }
     }
-}
-
-/* The links to a record's neighbours, which end the actions. */
-@utility page-header-navigation {
-    @apply ms-auto shrink-0;
 }
