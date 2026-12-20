@@ -124,7 +124,6 @@ View.layout = (props: Props & SharedProps): PageLayout => {
                 ],
                 actions: (
                     <>
-                        <RecordNavigation resource={resource} page="view" />
                         <HeaderActions
                             resource={resource}
                             record={record}
@@ -139,6 +138,7 @@ View.layout = (props: Props & SharedProps): PageLayout => {
                                 )
                             }
                         />
+                        <RecordNavigation resource={resource} page="view" />
                     </>
                 ),
             },

@@ -9,7 +9,7 @@ import {
 import { config, Link, router } from '@inertiajs/react';
 import { ChevronLeftIcon, ChevronRightIcon, type LucideIcon } from 'lucide-react';
 import { controlSurface } from '@/components/fields/control-state';
-import { Tip } from '@/components/patterns/tip';
+import { SharedTips, Tip } from '@/components/patterns/tip';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
@@ -49,20 +49,23 @@ export function RecordNeighbours({ neighbours, resource, page, list }: Props) {
             Icon={Icon}
         />
     );
+    // One tooltip of both links, outside the button group, which rounds its last part.
     return (
-        <nav aria-label={t('resources.navigation.label')} className="flex shrink-0 items-center gap-2">
-            {position !== null && (
-                <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums max-sm:sr-only">
-                    {total === null
-                        ? count(position)
-                        : t('resources.navigation.position', { position: count(position), total: count(total) })}
-                </span>
-            )}
-            <ButtonGroup>
-                {side('previous', previous, ChevronLeftIcon)}
-                {side('next', next, ChevronRightIcon)}
-            </ButtonGroup>
-        </nav>
+        <SharedTips>
+            <nav aria-label={t('resources.navigation.label')} className="flex items-center gap-2">
+                {position !== null && (
+                    <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums @max-lg:sr-only">
+                        {total === null
+                            ? count(position)
+                            : t('resources.navigation.position', { position: count(position), total: count(total) })}
+                    </span>
+                )}
+                <ButtonGroup>
+                    {side('previous', previous, ChevronLeftIcon)}
+                    {side('next', next, ChevronRightIcon)}
+                </ButtonGroup>
+            </nav>
+        </SharedTips>
     );
 }
 
@@ -80,12 +83,12 @@ function NeighbourLink({
     return (
         <Tip
             text={label}
+            type="label"
             render={
                 <Button
                     variant="outline"
                     size="icon"
                     className={cn('size-control', controlSurface)}
-                    aria-label={label}
                     disabled={url === null}
                     focusableWhenDisabled
                     render={

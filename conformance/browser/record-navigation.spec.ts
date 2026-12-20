@@ -65,3 +65,37 @@ test('a moderator works the pending comments from one page to the next', async (
     await page.keyboard.press('k');
     await expect(author, 'K goes back').toHaveValue(readers[1]);
 });
+
+test('the links keep their place on a phone, whatever the title of the next comment', async ({ page, run }) => {
+    await filePending(page, `A reader whose name wraps the title over three lines ${run}`);
+    await filePending(page, `Short ${run}`);
+    await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
+    const rows = records(page.getByRole('table', { name: 'Bình luận' }));
+    await rows.first().getByRole('button', { name: 'Mở thao tác' }).click();
+    await page.getByRole('menuitem', { name: vi['actions.edit'], exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    const place = page.getByRole('navigation', { name: vi['resources.navigation.label'], exact: true });
+    const approve = page.getByRole('button', { name: 'Duyệt', exact: true });
+    const more = page.getByRole('button', { name: vi['actions.more'], exact: true });
+    const title = page.getByRole('heading', { level: 1 });
+    const next = place.getByRole('link', { name: vi['resources.navigation.next'], exact: true });
+    await expect(next).toBeVisible();
+    const [box, first] = [(await place.boundingBox())!, (await title.boundingBox())!];
+    for (const control of [approve, more]) {
+        const { y, height } = (await control.boundingBox())!;
+        expect(y + height / 2, 'the actions and the links are one row').toBeCloseTo(box.y + box.height / 2, 0);
+    }
+    await more.click();
+    await expect(
+        page.getByRole('menuitem', { name: vi['actions.view'], exact: true }),
+        "the menu's View keeps the list",
+    ).toHaveAttribute('href', /\?list=/);
+    await page.keyboard.press('Escape');
+
+    await next.click();
+    await expect(next, 'the second is the last').toHaveCount(0);
+    await expect(place).toBeVisible();
+    expect((await title.boundingBox())!.height, 'one title wraps over more lines').not.toBe(first.height);
+    expect(await place.boundingBox(), 'the links stay where they were').toEqual(box);
+});

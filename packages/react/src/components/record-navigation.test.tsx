@@ -62,6 +62,10 @@ it('links the records on each side, which keep the list, and says where this one
     expect(address('Next record')).toBe('/admin/comments/12/edit?list=tab%3Dpending');
     expect(within(screen.getByRole('navigation', { name: 'Place in the list' })).getByText('2 of 1,430')).toBeDefined();
     expect((await axe.run(container)).violations).toEqual([]);
+    // The group rounds the last of its parts, which a tooltip among them would be.
+    expect([...screen.getByRole('group').querySelectorAll(':scope > [data-slot]')].at(-1)).toBe(
+        screen.getByRole('link', { name: 'Next record' }),
+    );
 });
 
 it('stays on View from a View page, and disables the side that the list ends at', async () => {

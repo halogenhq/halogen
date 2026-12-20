@@ -108,7 +108,6 @@ Edit.layout = (props: Props & SharedProps): PageLayout => {
                 ],
                 actions: (
                     <>
-                        <RecordNavigation resource={resource} page="edit" />
                         <HeaderActions
                             resource={resource}
                             record={record}
@@ -123,6 +122,7 @@ Edit.layout = (props: Props & SharedProps): PageLayout => {
                                 )
                             }
                         />
+                        <RecordNavigation resource={resource} page="edit" />
                     </>
                 ),
             },

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ForceDeleteAction,
-    ForceDeleteBulkAction, ResourceUrlAction, RestoreAction, RestoreBulkAction,
+    ForceDeleteBulkAction, ResourceUrlAction, RestoreAction, RestoreBulkAction, ViewAction,
 };
 use halogen::ai::AiAccess;
 use halogen::api::ApiAccess;
@@ -224,6 +224,7 @@ impl halogen::ResourceHooks for CommentResource {
         actions
             .add_with::<Approve>(|definition| definition.button())
             .add_with::<MarkAsSpam>(|definition| definition.button())
+            .add::<ViewAction>()
             .add::<DeleteAction>()
     }
 

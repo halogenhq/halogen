@@ -8,21 +8,29 @@ import { chunks } from '@/lib/page-chunks';
 
 const RecordNeighbours = lazyExport(chunks.recordNeighbours, 'RecordNeighbours');
 
-const placeholder = <Skeleton aria-hidden className="h-control w-20 @lg:w-36" />;
+const placeholder = <Skeleton aria-hidden className="h-control w-22 @lg:w-36" />;
 
 // The records before and after the page's in the list that the user came from, on the same page of theirs, and the
-// record's place in it. A page that was opened from elsewhere has none.
+// record's place in it. A page that was opened from elsewhere has none. It ends the header's actions, where the links
+// stay under the pointer from one record to the next, whose actions may differ.
 export function RecordNavigation({ resource, page }: { resource: Resource; page: 'view' | 'edit' }) {
     const { url, props } = usePage<{ recordNavigation?: Neighbours | null }>();
     const list = listOf(url);
     if (list === undefined || resource.withoutRecordNavigation) return null;
     return (
-        <WhenShown prop="recordNavigation" eager fallback={placeholder}>
-            {props.recordNavigation && (
-                <Suspense fallback={placeholder}>
-                    <RecordNeighbours neighbours={props.recordNavigation} resource={resource} page={page} list={list} />
-                </Suspense>
-            )}
-        </WhenShown>
+        <div className="page-header-navigation">
+            <WhenShown prop="recordNavigation" eager fallback={placeholder}>
+                {props.recordNavigation && (
+                    <Suspense fallback={placeholder}>
+                        <RecordNeighbours
+                            neighbours={props.recordNavigation}
+                            resource={resource}
+                            page={page}
+                            list={list}
+                        />
+                    </Suspense>
+                )}
+            </WhenShown>
+        </div>
     );
 }
