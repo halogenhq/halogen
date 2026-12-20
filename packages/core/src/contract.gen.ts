@@ -15321,6 +15321,22 @@ export interface DatabaseNotifications {
     position?: DatabaseNotificationsPosition;
 }
 /**
+ * The mark of the environment that the application runs in, which tells its pages from another's.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "EnvironmentIndicator".
+ */
+export interface EnvironmentIndicator {
+    /**
+     * The color of the badge and of the line along the top of the window.
+     */
+    color: Color;
+    /**
+     * The environment's name, such as `Staging`.
+     */
+    label: string;
+}
+/**
  * The wording of the toast of a failed request.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
@@ -15533,6 +15549,11 @@ export interface Panel {
      * `compact`.
      */
     density: Density;
+    /**
+     * The environment that the application runs in, when the panel marks it: the renderer draws its label
+     * as a badge and its color along the top of the window, on every page.
+     */
+    environment?: EnvironmentIndicator;
     /**
      * The panel's own wording of the toast of a request that failed outside a page, by status, such
      * as a save that the server refused with a `413` before the panel saw it. The renderer words the

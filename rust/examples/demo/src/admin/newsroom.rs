@@ -967,6 +967,8 @@ pub enum Newsroom {
     LoginHeldOff,
     #[key("login.held_off_body")]
     LoginHeldOffBody,
+    #[key("environment.demo")]
+    Demo,
     #[key("menu.reset_demo")]
     ResetDemo,
     #[key("menu.reset_demo_description")]

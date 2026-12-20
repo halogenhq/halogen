@@ -139,6 +139,7 @@ Each feature checks what it needs of the user type at boot, such as `auth.MustVe
 | `DefaultThemeMode` | `schema.ThemeModeSystem` | Initial appearance |
 | `WithoutThemeSwitcher` | Choice on | Fix the default mode |
 | `WithoutDarkMode`, `ForceDarkMode` | Both modes available | Fix light or dark |
+| `EnvironmentIndicator`, `EnvironmentIndicatorFunc` | Off | [Badge and line](branding.md#mark-the-environment) that name the environment |
 
 ## Language and formatting
 

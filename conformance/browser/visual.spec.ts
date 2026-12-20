@@ -171,6 +171,18 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
             await expect.soft(tab).toHaveScreenshot(`top-bar-${variant}.png`, { clip: bar, ...options(header) });
         });
 
+        // The window's top, where the line crosses the sidebar and the page. The other screenshots hide the indicator.
+        test("the environment's line and badge", async ({ page: tab }) => {
+            await signIn(tab, 'admin');
+            await openDashboard(tab);
+            await settle(tab);
+            const header = tab.locator('[data-halogen-topbar]');
+            await expect(header.getByText('Environment: Local')).toBeAttached();
+            const bar = (await header.boundingBox())!;
+            const clip = { x: 0, y: 0, width, height: bar.y + bar.height };
+            await expect.soft(tab).toHaveScreenshot(`environment-${variant}.png`, { clip, mask: masked(header) });
+        });
+
         test('the lists', async ({ page: tab }) => {
             await signIn(tab, 'admin');
             await tab.goto('/admin/forge/posts');

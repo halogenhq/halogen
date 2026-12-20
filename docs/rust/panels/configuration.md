@@ -138,6 +138,7 @@ A network is one IPv4 address or an IPv6 `/64`. The login handler also limits ea
 | `default_theme_mode`                                       | `ThemeMode::System`                                 | Appearance before a user makes a choice                                                     |
 | `without_theme_switcher`                                   | Switcher visible                                    | Hide the user's theme choice.                                                               |
 | `without_dark_mode`, `force_dark_mode`                     | Both modes available                                | Fix the panel to light or dark mode.                                                        |
+| `environment_indicator`, `environment_indicator_with`      | Off                                                 | [Badge and line](branding.md#mark-the-environment) that name the environment                |
 
 ## Language and formatting
 

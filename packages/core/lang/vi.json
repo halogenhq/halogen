@@ -9,6 +9,7 @@
     "layout.sidebar.toggle": "Bật/tắt thanh bên",
     "layout.page_actions": "Thao tác của trang",
     "layout.search": "Tìm kiếm",
+    "layout.environment": "Môi trường: :name",
     "layout.close": "Đóng",
     "layout.resize_side_panel": "Đổi độ rộng của bảng",
     "layout.user_menu.appearance": "Giao diện",

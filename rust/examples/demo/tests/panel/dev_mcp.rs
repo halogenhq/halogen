@@ -56,7 +56,7 @@ async fn the_doctor_tool_finds_a_writers_posts_without_an_index(app: Application
 }
 
 // No database: `refresh_database` refuses any environment but `testing`, and a closed server reads none.
-fn in_production() -> Application {
+pub(crate) fn in_production() -> Application {
     app::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([

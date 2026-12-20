@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/urls"
 	"go.laravel.com/view"
@@ -24,6 +25,7 @@ import (
 )
 
 type panelLook struct {
+	environment     func(environment config.Environment) *EnvironmentIndicator
 	favicon         string
 	touchIcon       string
 	manifest        bool

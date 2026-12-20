@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/laraveltest"
+
 	"demo/models"
 	"demo/tests"
 )
@@ -35,6 +37,12 @@ func TestStaffPinThePanelToTheirPhonesInTheMagazinesColors(t *testing.T) {
 		AssertHeader("Content-Type", "application/manifest+json").
 		AssertJSONPath("name", "The Forge").
 		AssertJSONPath("theme_color", "#fafaf9")
+}
+
+func TestThePublicDeploymentSaysThatItIsTheDemo(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"APP_ENV": "production", "APP_URL": "http://example.com"}))
+	client.Get("/admin/login").AssertOK().
+		AssertProp("panel.environment", map[string]any{"label": "Demo", "color": "info"})
 }
 
 func TestThePanelLoadsTheMagazinesAssetModuleAndTheme(t *testing.T) {
