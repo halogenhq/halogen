@@ -56,8 +56,8 @@ func ability[U User](allowed func(user U) bool, denial text) auth.Ability[U] {
 }
 
 // A run makes an archive, never a form, nobody edits one, and the newest of a
-// destination stays. The abilities go by the Rust edition's policy type, so a
-// role's grant of BackupPolicy::delete holds in both editions.
+// destination stays. The abilities go by the Rust crate's policy type, so a
+// role's grant of BackupPolicy::delete holds in Rust and Go.
 func policy[U User]() halogen.Policy[Archive, U] {
 	return halogen.Policy[Archive, U]{
 		Owner:   "BackupPolicy",

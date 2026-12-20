@@ -1,4 +1,4 @@
-//! The Backup plugin conforms to the panel's plugin contract and names its abilities as the Go edition does, and in an
+//! The Backup plugin conforms to the panel's plugin contract and names its abilities as the Go module does, and in an
 //! application of its own it shows the archives and what is wrong with each destination, makes a backup on its queue one
 //! at a time, keeps downloads and deletions to who may, and registers laravel-backup beside another Spatie package. The
 //! tests run on SQLite, or on the database that `DATABASE_URL` names.
@@ -328,7 +328,7 @@ fn the_plugin_conforms() {
     assert_plugin_conforms::<CheckUser, React>(Backup::default());
 }
 
-/// The abilities that a role grants, by the names that the Go edition's test expects too.
+/// The abilities that a role grants, by the names that the Go module's test expects too.
 #[laravel::test(app = create)]
 async fn the_panel_lists_the_plugins_abilities_by_name(_app: Application) -> laravel::Result<()> {
     let panel = laravel::resolve::<Panel<Member>>().await?;

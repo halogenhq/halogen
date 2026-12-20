@@ -1,15 +1,15 @@
 # halogen-backup
 
-The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup-rust) for Laravel for Rust and [its Go port](https://spatie.be/docs/laravel-backup-go). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them, newest first. **Back up now** makes a whole backup on the `backups` queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, and the application's log says why.
+The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup-rust) for Laravel Rust and [its Go port](https://spatie.be/docs/laravel-backup-go). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them, newest first. **Back up now** makes a whole backup on the `backups` queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, and the application's log says why.
 
-| Edition | Package |
+| Language | Package |
 |---|---|
-| [Laravel for Rust](rust/README.md) | `halogen-backup` |
-| [Laravel for Go](go/README.md) | `github.com/halogenhq/halogen-backup/go` |
+| [Laravel Rust](rust/README.md) | `halogen-backup` |
+| [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-backup/go` |
 
-Neither package has a release yet. An edition's README has its installation from this repository, its settings and its tests.
+Neither package has a release yet. Each language's README has its installation from this repository, its settings and its tests.
 
-The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. Every word that it shows is a key of its catalog, `lang/en.json` and `lang/vi.json`, the same in both editions.
+The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. Every word that it shows is a key of its catalog, `lang/en.json` and `lang/vi.json`, the same in Rust and Go.
 
 ## What the page does
 
@@ -25,7 +25,7 @@ The plugin draws with Halogen's own list and widgets, so it has no frontend of i
 
 A backup holds the whole database, so the page shows every backup whatever the tenant. Answer for the staff who run the application, never for a tenant's administrators.
 
-The panel lists the plugin's checks among its abilities, by the same names in both editions, so a role that a permissions editor stores holds in either. A grant hook, `authorize_with` in Rust and `AuthorizeFunc` in Go, answers them before the user's methods do:
+The panel lists the plugin's checks among its abilities, by the same names in Rust and Go, so a role that a permissions editor stores holds in either. A grant hook, `authorize_with` in Rust and `AuthorizeFunc` in Go, answers them before the user's methods do:
 
 | Ability | What it decides | Who, unless a hook answers |
 |---|---|---|
@@ -41,9 +41,9 @@ The newest archive of a destination stays even for a role granted `BackupPolicy:
 
 In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), the log keeps who started a backup, who downloaded which archive and who deleted one. The entries of a deleted archive show to whoever may list the backups.
 
-## Where the editions differ
+## Where Rust and Go differ
 
-laravel-backup's Go port keeps two things to itself that the crate gives, so the Go edition does them on Laravel's side. A Rust application can't translate the plugin yet:
+laravel-backup's Go port keeps two things to itself that the crate gives, so the Go module does them on Laravel's side. A Rust application can't translate the plugin yet:
 
 | | Rust | Go |
 |---|---|---|
@@ -65,7 +65,7 @@ A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANG
 Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
 
 - Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
-- The database that the edition's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
+- The database that the language's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
 
 ## License
 
