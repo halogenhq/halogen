@@ -592,6 +592,13 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
         &CLOSED
     }
 
+    /// What the application's own code reaches: everything the resource has, with the representation and the input of
+    /// a resource without pages.
+    fn program_access(&self) -> &Exposure {
+        static WHOLE: Exposure = Exposure::whole();
+        &WHOLE
+    }
+
     /// The resource as a client outside the panel's pages reads and writes it for `user`, through
     /// an interface that opens `exposure`: its fields, filters, sorts, search and pages, the JSON
     /// Schemas of what a create and an update take, and the actions that `exposure` opens with

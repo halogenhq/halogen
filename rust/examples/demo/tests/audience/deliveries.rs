@@ -4,8 +4,9 @@
 //! `api/resource-without-pages.json` holds what both editions answer.
 
 use app::admin::resources::DeliveryResource;
-use app::models::{Delivery, Issue, IssueStatus, Role};
+use app::models::{Delivery, Issue, IssueStatus, Role, User};
 use halogen::ai::Scope;
+use halogen::json::Value;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -129,5 +130,30 @@ async fn the_deliveries_have_no_pages(app: Application) -> laravel::Result<()> {
         .await
         .assert_ok()
         .assert_dont_see(r"forge\/deliveries");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_application_s_code_reports_a_delivery_as_a_script_does(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let issue = create!(Issue::factory() { status: IssueStatus::Sent })
+        .recycle(&forge)
+        .await?;
+    let report = json!({ "issue_id": issue.id, "delivered": 120, "opened": 30, "bounced": 1 });
+    let read = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .scope(async || {
+            let panel = halogen::panel::<User>().await?;
+            let deliveries = panel.records(&editor, "deliveries").await?;
+            let Value::Object(values) = report.clone() else {
+                unreachable!("a report is an object")
+            };
+            let written = deliveries.create(values).await?;
+            Ok(deliveries.read(&written.key).await?)
+        })
+        .await?;
+    assert_eq!(Value::Object(read.attributes), report);
     Ok(())
 }

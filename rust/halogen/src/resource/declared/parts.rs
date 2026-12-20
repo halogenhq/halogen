@@ -74,6 +74,9 @@ pub struct ResourceParts<U> {
     pub ai: Exposure,
     /// What the API opens.
     pub api: Exposure,
+    /// What the application's own code reaches: everything, as the records of a resource without pages read and take
+    /// them.
+    pub program: Exposure,
     /// The attributes that the edit page reads of a record, or `None` for all of them.
     pub edit_attributes: Option<Vec<&'static str>>,
     /// How its records read, whatever holds them.

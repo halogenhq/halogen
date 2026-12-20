@@ -361,6 +361,7 @@ impl<R: StoreResource> StoreParts<R> {
             sub_navigation: record_sub_navigation.map_or_else(Vec::new, crate::SubNavigation::into_vec),
             ai,
             api,
+            program: Exposure::whole(),
             edit_attributes: None,
             record: RecordFacts::row::<R::Model>(),
             model: None,

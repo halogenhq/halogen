@@ -1409,6 +1409,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 sub_navigation: ::std::vec::Vec::new(),
                 ai: ::core::default::Default::default(),
                 api: ::core::default::Default::default(),
+                program: ::halogen::macro_support::program_exposure(),
             },
             policy: quote!(::core::option::Option::None),
             construct: quote!(Self {

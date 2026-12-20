@@ -212,6 +212,7 @@ pub(super) fn represented(declaration: &Declaration) -> TokenStream {
         Some(input) => quote_spanned! {input.span()=>
             let ai = ::halogen::macro_support::taking::<#input>(ai);
             let api = ::halogen::macro_support::taking::<#input>(api);
+            let program = ::halogen::macro_support::taking::<#input>(program);
         },
         None => quote! {
             for (hook, exposure) in [("ai", &ai), ("api", &api)] {
@@ -231,6 +232,7 @@ pub(super) fn represented(declaration: &Declaration) -> TokenStream {
     quote_spanned! {representation.span()=>
         let ai = ::halogen::macro_support::represented::<ResourceModel, #representation>(ai);
         let api = ::halogen::macro_support::represented::<ResourceModel, #representation>(api);
+        let program = ::halogen::macro_support::represented::<ResourceModel, #representation>(program);
         #writes
     }
 }

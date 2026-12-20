@@ -85,9 +85,8 @@ pub(crate) enum Interface {
 
 impl Interface {
     pub(crate) fn exposure<U>(self, resource: &dyn Resource<U>) -> &Exposure {
-        static WHOLE: Exposure = Exposure::whole();
         match self {
-            Self::Program => &WHOLE,
+            Self::Program => resource.schema().program_access(),
             Self::Ai => resource.schema().ai_access(),
             Self::Api => resource.schema().api_access(),
         }
@@ -436,6 +435,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 }
             })
             .collect();
+        let records = self.represented_rows(records).await?;
         let total = index.records.get("total").and_then(Value::as_u64);
         let (count, is_count_capped) = match (schema.pagination, total, schema.count_limit) {
             // Past its limit, the count tells only that more records match than the limit (D42).
@@ -563,6 +563,27 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             .summaries(Some(self.user), query, withheld)
             .await?;
         Ok((all.is_some() || page.is_some()).then_some(TableSummaries { page, all }))
+    }
+
+    // The rows of a list whose records read as a representation, each as it reads, without those that the user may list
+    // but not view.
+    async fn represented_rows(&self, records: Vec<ListedRecord>) -> laravel::Result<Vec<ListedRecord>> {
+        if self.exposure().representation.is_none() {
+            return Ok(records);
+        }
+        let keys: Vec<String> = records.iter().map(|record| record.key.clone()).collect();
+        let mut represented = self.represented(&keys, &self.withheld().await?).await?;
+        let kept_out = self.kept_out();
+        Ok(records
+            .into_iter()
+            .filter_map(|record| {
+                let attributes = represented.remove(&record.key)?;
+                Some(ListedRecord {
+                    attributes: shaped(attributes, &kept_out, &Map::new()),
+                    ..record
+                })
+            })
+            .collect())
     }
 
     // The page's records are read in one query, by their keys, rather than one each.

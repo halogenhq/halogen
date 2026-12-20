@@ -456,6 +456,11 @@ where
     Ok(serde_json::to_value(T::from(record.downcast_ref::<M>()?))?)
 }
 
+/// What the application's own code reaches of a resource: everything it has.
+pub const fn program_exposure() -> Exposure {
+    Exposure::whole()
+}
+
 /// `exposure`, which reads the records of a resource without pages as `T` unless it replaces it.
 pub fn represented<M, T>(mut exposure: Exposure) -> Exposure
 where
