@@ -17,6 +17,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
+// ActivityEvent begins the key of what the activity log calls an event, which
+// ends with the event's name.
+const ActivityEvent = "activity.event."
+
 // Translator is a panel's catalogs, by BCP 47 tag: Halogen's en and vi, and those
 // that the panel adds.
 type Translator struct {
@@ -49,9 +53,11 @@ func New() (*Translator, error) {
 // Add adds locale's messages, or rewords those of the keys that catalog
 // names: a JSON object from the keys of Halogen's en catalog to messages,
 // such as {"resources.created": "Đã tạo."}. Omitted keys keep their
-// translation or fall back to en. It fails when locale isn't a language tag, such as
-// vi or pt-BR, when catalog isn't an object of strings, or when it names a
-// key that Halogen has no message for, as a misspelt key does.
+// translation or fall back to en. Keys under validation.attributes and
+// activity.event may also name the application's own columns and events. It
+// fails when locale isn't a language tag, such as vi or pt-BR, when catalog
+// isn't an object of strings, or when it names another key that Halogen has no
+// message for, as a misspelt key does.
 func (t *Translator) Add(locale string, catalog []byte) error {
 	tag := strings.ReplaceAll(locale, "_", "-")
 	isTag := tag != "" && !slices.ContainsFunc(strings.Split(tag, "-"), func(part string) bool {
@@ -67,7 +73,7 @@ func (t *Translator) Add(locale string, catalog []byte) error {
 	if english, ok := t.catalogs[i18n.English]; ok {
 		var unknown []string
 		for _, key := range slices.Sorted(maps.Keys(messages)) {
-			if !isKnown(english, key) && !strings.HasPrefix(key, localize.Attributes+".") {
+			if !isKnown(english, key) && !isOpen(key) {
 				unknown = append(unknown, fmt.Sprintf("%q", key))
 			}
 		}
@@ -104,6 +110,12 @@ func (t *Translator) Attributes() map[string]map[string]string {
 	}
 
 	return attributes
+}
+
+// The keys that end with a name of the application's own, a column's or an
+// event's, which Halogen can't check.
+func isOpen(key string) bool {
+	return strings.HasPrefix(key, localize.Attributes+".") || strings.HasPrefix(key, ActivityEvent)
 }
 
 func isKnown(english map[string]string, key string) bool {
@@ -163,13 +175,23 @@ func (t *Translator) find(tag string) (string, bool) {
 // Message returns the message of key in locale, or else in en, or else the
 // key itself.
 func (t *Translator) Message(locale, key string) string {
-	for _, locale := range []string{locale, i18n.English} {
-		if message, ok := t.catalogs[locale][key]; ok {
-			return message
-		}
+	if message, ok := t.Lookup(locale, key); ok {
+		return message
 	}
 
 	return key
+}
+
+// Lookup returns the message of key in locale, or else in en, and whether
+// either has one.
+func (t *Translator) Lookup(locale, key string) (string, bool) {
+	for _, locale := range []string{locale, i18n.English} {
+		if message, ok := t.catalogs[locale][key]; ok {
+			return message, true
+		}
+	}
+
+	return "", false
 }
 
 // Label returns the message of key as words that a builder shows, as a

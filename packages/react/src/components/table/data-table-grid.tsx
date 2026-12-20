@@ -72,10 +72,13 @@ export const SKELETON_ROWS = 5;
 const SELECT_CELL =
     'w-10 min-w-10 group-data-[state=selected]/row:inset-shadow-mark rtl:group-data-[state=selected]/row:inset-shadow-mark-rtl';
 
+// `text-align` moves a cell's text and its inline boxes, and auto margins a block that the cell holds alone, as an icon
+// or a control's placeholder. A cell with a checkbox gets back the end padding that the registry drops for the
+// selection's, so that the box lines up with its heading.
 const ALIGNMENTS: Record<Alignment, string> = {
     start: 'text-start',
-    center: 'text-center',
-    end: 'text-end',
+    center: 'text-center [&:has([role=checkbox])]:pe-2 [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:mx-auto',
+    end: 'text-end [&:has([role=checkbox])]:pe-2 [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
 };
 
 const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
