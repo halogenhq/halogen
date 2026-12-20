@@ -120,7 +120,9 @@ func resourceOf[U User](p *Page, shared bool) *halogen.Resource[spatie.Tag, U] {
 		WithoutCreatePage().
 		WithoutEditPage().
 		WithoutViewPage().
+		// One Owner for every Tags page, which share their grants.
 		Policy(halogen.Policy[spatie.Tag, U]{
+			Owner:   "TagPolicy",
 			ViewAny: func() auth.Ability[U] { return manages[U] },
 			Create:  func() auth.Ability[U] { return nobody[U] },
 			Update:  func(*spatie.Tag) auth.Ability[U] { return nobody[U] },
