@@ -3,7 +3,10 @@ use std::fmt;
 use laravel::validation::{Rule, Rules};
 use serde_json::{Map, Value};
 
+use super::model::ModelFacts;
+use super::record_files::RecordFiles;
 use super::viewer::ErasedUser;
+use super::writes::EditForm;
 use crate::events::Origin;
 use crate::form::{ChildPolicy, FormSpec, Operation};
 use crate::macro_support::{FormInput, written_by};
@@ -62,6 +65,15 @@ pub trait Writer: Send + Sync {
 
     /// The policy of the related records of the has-many repeater, or the layout, at `path`.
     fn child_policy(&self, path: &str) -> laravel::Result<Box<dyn ChildAccess + '_>>;
+
+    /// The files that go with `record`, a record of `model`'s, as the panel's forms hold them, and as `form` does, the
+    /// form of a relation manager.
+    fn record_files<'a>(
+        &'a self,
+        form: Option<EditForm<'a>>,
+        model: &'a ModelFacts,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, RecordFiles>;
 }
 
 /// What the user may do to the related records of a has-many repeater, or of a layout.
@@ -152,6 +164,21 @@ impl<U: PanelUser> Writer for Writing<'_, U> {
 
     fn child_policy(&self, path: &str) -> laravel::Result<Box<dyn ChildAccess + '_>> {
         Ok(Box::new(ChildPolicy::new(self.related, path, self.user)?))
+    }
+
+    fn record_files<'a>(
+        &'a self,
+        form: Option<EditForm<'a>>,
+        model: &'a ModelFacts,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, RecordFiles> {
+        Box::pin(async move {
+            // Without a panel of the user's, no form stored a file.
+            let Ok(panel) = crate::panel::current::<U>().await else {
+                return Ok(RecordFiles::default());
+            };
+            RecordFiles::of(panel.edit_forms().chain(form), model, record).await
+        })
     }
 }
 

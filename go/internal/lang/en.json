@@ -97,6 +97,7 @@
     "activity.event.created": "Created",
     "activity.event.updated": "Updated",
     "activity.event.deleted": "Deleted",
+    "activity.event.files_not_deleted": "Files weren't deleted",
     "activity.event.page_saved": "Saved",
     "activity.event.logged_in": "Logged in",
     "activity.event.logged_out": "Logged out",

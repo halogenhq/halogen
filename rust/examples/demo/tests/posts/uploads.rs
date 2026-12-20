@@ -96,24 +96,34 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
-async fn deleting_a_post_deletes_its_cover(app: Application) -> laravel::Result<()> {
+async fn deleting_a_post_deletes_its_cover_and_leaves_its_images_to_the_library(
+    app: Application,
+) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;
-    local.put("covers/gone.png", "gone").await?;
-    local.put("covers/kept.png", "kept").await?;
-    let post = covered(&author, "Covered", "covers/gone.png").await?;
-    let other = covered(&author, "Also covered", "covers/kept.png").await?;
+    let stored = async |directory: &str| -> laravel::Result<String> {
+        let path = format!("{directory}/{}.png", laravel::str::random(40));
+        local.put(&path, "image").await?;
+        Ok(path)
+    };
+    let (gone, kept) = (stored("covers").await?, stored("covers").await?);
+    let image = stored("posts").await?;
+    let mut post = covered(&author, "Covered", &gone).await?;
+    let other = covered(&author, "Also covered", &kept).await?;
+    post.update()
+        .content(format!("<p>The kernel.</p><img src=\"\" data-id=\"{image}\">"))
+        .await?;
 
-    // `after_delete` takes the cover off the private disk, and the post's alone.
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, DeleteAction>(post.id, ())
         .acting_as_past_challenge(&author)
         .await
         .assert_redirect_to("/admin/forge/posts");
-    local.assert_missing("covers/gone.png").await;
-    local.assert_exists("covers/kept.png").await;
+    local.assert_missing(&gone).await;
+    local.assert_exists(&kept).await;
+    local.assert_exists(&image).await;
     app.assert_database_has("posts", json!({ "id": other.id })).await;
     Ok(())
 }

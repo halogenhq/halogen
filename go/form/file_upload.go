@@ -285,6 +285,16 @@ func (f *FileUpload) WithoutDeleting() *FileUpload {
 	return f
 }
 
+// WithoutDeletingFilesWithRecord keeps the files on their disk when their
+// record is deleted for good, such as files that another table or a published
+// page names. Without it they go with the record, once its delete commits,
+// unless another file field of the panel holds them.
+func (f *FileUpload) WithoutDeletingFilesWithRecord() *FileUpload {
+	f.upload.KeptWithoutRecord = true
+
+	return f
+}
+
 // WithoutPasting leaves a file pasted into the drop zone alone, rather than
 // uploading it.
 func (f *FileUpload) WithoutPasting() *FileUpload {

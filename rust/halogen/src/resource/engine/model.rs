@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::collections::HashSet;
 use std::fmt;
 
@@ -16,11 +17,12 @@ use super::conditions::untyped;
 use super::facts::RecordFacts;
 use super::order::{ROW_KEY, RelatedTrash};
 use super::query::ModelQuery;
+use super::record_files::Table;
 use super::relations::{ForeignKey, RelationColumn, RelationFact};
 use crate::form::input::to_wire;
 use crate::form::json_schema;
 use crate::model_column::RelationValue;
-use crate::model_database::{text_matches, translation_matches, untranslated};
+use crate::model_database::{connection_of, text_matches, translation_matches, untranslated};
 use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
 use crate::schema::Interval;
@@ -52,6 +54,8 @@ struct FieldFact {
 }
 
 trait TypedModel: Send + Sync {
+    fn model(&self) -> TypeId;
+
     fn query(&self) -> ModelQuery;
 
     fn route_key(&self, text: &str) -> Option<Expr>;
@@ -126,6 +130,10 @@ impl<K: Decode> FromRow for KeyedRow<K> {
 struct Of<M>(fn() -> Builder<M>);
 
 impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> TypedModel for Of<M> {
+    fn model(&self) -> TypeId {
+        TypeId::of::<M>()
+    }
+
     fn query(&self) -> ModelQuery {
         ModelQuery::new((self.0)())
     }
@@ -389,16 +397,36 @@ impl ModelFacts {
         &self.record
     }
 
+    // Whether the records are those of `other`, as two resources over one model's are.
+    pub(super) fn is_of(&self, other: &Self) -> bool {
+        self.queries.model() == other.queries.model()
+    }
+
     // Every record, whatever the resource's query scope.
     pub(crate) fn query(&self) -> ModelQuery {
         self.queries.query()
     }
 
-    pub(crate) fn connection(&self) -> laravel::Result<Connection> {
-        match self.connection {
-            Some(name) => db::connection(name),
-            None => db::default_connection(),
+    pub(super) fn table(&self) -> Table {
+        Table {
+            connection: self.connection,
+            name: self.table,
+            columns: self.fields.iter().map(|field| field.name).collect(),
         }
+    }
+
+    // The condition of the row of `record` alone.
+    pub(super) fn is_record(&self, record: &ErasedRecord<'_>) -> laravel::Result<Condition> {
+        let key = self.record.key_of(record)?;
+        let value = self
+            .queries
+            .key(&key)
+            .ok_or_else(|| laravel::Error::msg(format!("`{key}` is no key of `{}`", self.table)))?;
+        Ok(self.key_column().eq(value))
+    }
+
+    pub(crate) fn connection(&self) -> laravel::Result<Connection> {
+        connection_of(self.connection)
     }
 
     /// The name of `column` with its table's, as the list's joins need it.
@@ -739,13 +767,15 @@ impl ModelFacts {
     }
 
     // The condition that the term `term` of a search puts on the searchable column `name`, or `None` when no value of
-    // the column can match it.
+    // the column can match it. A relationship's column matches the related records that its cell shows: those out of
+    // `trash`, and the one that a `#[belongs_to]` relation names.
     pub(crate) async fn search_condition(
         &self,
         name: &str,
         term: &str,
         folded: bool,
         mode: SearchMode,
+        trash: &RelatedTrash,
     ) -> laravel::Result<Option<Condition>> {
         if let Some((_, relation, column)) = self.related_column(name) {
             if !column.is_text() {
@@ -753,7 +783,12 @@ impl ModelFacts {
             }
             // Named alone, which the related model's query reads from its own table, even when the relation relates the
             // model's table to itself.
-            let matches = self.text_matches(column.name(), term, folded, mode)?;
+            let mut matches = self.text_matches(column.name(), term, folded, mode)?;
+            if self.foreign_key(relation.name()).is_none()
+                && let Some(untrashed) = trash.of(relation.name())
+            {
+                matches &= untrashed;
+            }
             return self.related_matches(relation, matches).await;
         }
         let Some(column) = self.declared(name) else {

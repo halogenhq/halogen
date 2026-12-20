@@ -32,9 +32,10 @@
 //!
 //! The panel listens at dispatch to its own write events (D25): [`RecordCreated`], [`RecordUpdated`],
 //! [`RecordDeleted`], [`ActionRan`] and [`BulkActionRan`], so that each entry is written inside the
-//! write's transaction, and commits or rolls back with it. The entries of one bulk run share a
-//! batch, and each entry keeps its event's [`Origin`], which the column leaves empty for the panel's
-//! own pages. A resource that `#[halogen::resource(.., without_activity_log)]` leaves out records none.
+//! write's transaction, and commits or rolls back with it. [`FilesNotDeleted`] follows a delete that
+//! committed. The entries of one bulk run share a batch, and each entry keeps its event's [`Origin`],
+//! which the column leaves empty for the panel's own pages.
+//! A resource that `#[halogen::resource(.., without_activity_log)]` leaves out records none.
 //! The save of a schema page's form, [`PageSaved`], is recorded under the page's slug, without a
 //! record, unless `#[halogen::page(.., without_activity_log)]` leaves it out. So is the run of an
 //! action on no record, with the action's name as its event and no changes: a resource's under its
@@ -72,6 +73,7 @@
 //! [`RecordCreated`]: crate::events::RecordCreated
 //! [`RecordUpdated`]: crate::events::RecordUpdated
 //! [`RecordDeleted`]: crate::events::RecordDeleted
+//! [`FilesNotDeleted`]: crate::events::FilesNotDeleted
 //! [`ActionRan`]: crate::events::ActionRan
 //! [`BulkActionRan`]: crate::events::BulkActionRan
 //! [`LoggedIn`]: crate::events::LoggedIn
