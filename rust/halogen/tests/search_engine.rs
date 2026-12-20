@@ -48,7 +48,7 @@ impl ArticlePolicy {
     }
 }
 
-#[halogen::resource(model = Article, policy = ArticlePolicy, user = User, without_create_page)]
+#[halogen::resource(model = Article, policy = ArticlePolicy, user = User)]
 impl halogen::ResourceHooks for ArticleResource {
     fn form(form: Form<Article>) -> Form<Article> {
         form.components((TextInput::new(Article::title).required(),))

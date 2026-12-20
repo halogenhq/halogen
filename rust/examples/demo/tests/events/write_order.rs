@@ -72,7 +72,7 @@ impl halogen::ResourceHooks for RoomResource {
     }
 }
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, user = User, without_tenant_scope, without_create_page)]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, user = User, without_tenant_scope)]
 impl halogen::ResourceHooks for JournalMeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((TextInput::new(Meetup::title).required(),))

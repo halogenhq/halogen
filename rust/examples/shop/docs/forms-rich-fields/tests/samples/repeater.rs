@@ -167,7 +167,7 @@ mod packing {
         }
     }
 
-    #[halogen::resource(model = Parcel, policy = PackingPolicy, user = User, without_create_page)]
+    #[halogen::resource(model = Parcel, policy = PackingPolicy, user = User)]
     impl halogen::ResourceHooks for ParcelResource {
         fn form(form: Form<Parcel>) -> Form<Parcel> {
             form.components((TextInput::new(Parcel::label).required(),))
@@ -178,7 +178,7 @@ mod packing {
         }
     }
 
-    #[halogen::resource(model = Line, policy = LinePolicy, user = User, without_create_page)]
+    #[halogen::resource(model = Line, policy = LinePolicy, user = User)]
     impl halogen::ResourceHooks for LineResource {
         fn form(form: Form<Line>) -> Form<Line> {
             form.components((TextInput::new(Line::product).required(),))

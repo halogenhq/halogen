@@ -155,7 +155,7 @@ fn positions(sections: &[Category]) -> Vec<(String, i32)> {
 }
 
 #[halogen::resource(model = Category, policy = CategoryPolicy, user = User, tenant = Publication,
-    tenant_ownership_relationship = Category::publication_id, slug = "sections", without_create_page)]
+    tenant_ownership_relationship = Category::publication_id, slug = "sections")]
 impl halogen::ResourceHooks for SectionResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((TextInput::new(Category::name).required(),))
