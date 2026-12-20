@@ -14,7 +14,6 @@ import (
 
 	"go.laravel.com/config"
 	"go.laravel.com/db"
-	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -25,7 +24,7 @@ import (
 )
 
 // Each request inspects every resource's table and counts its rows.
-var readinessThrottle = middleware.ThrottlePerMinute(6).WithBucket("halogen.ready")
+var readinessThrottle = throttlePerMinute(6, "halogen.ready")
 
 // ID returns the panel's ID, such as admin.
 func (p *Panel[U]) ID() string {

@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -27,7 +26,7 @@ func (p *panel) routes(route *routing.Router) {
 		// Browsers send the reports without the page's cookies or CSRF
 		// token, so the route runs outside the panel's session.
 		route.Post(p.path+cspReportsPath, csp.StoreReport).Name("halogen." + p.id + ".csp-reports").
-			Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.csp-reports")).
+			Middleware(throttlePerMinute(60, "halogen.csp-reports")).
 			Limits(web.Limits{Body: 64 << 10})
 	}
 	p.readinessRoute(route)

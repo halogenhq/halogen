@@ -1,6 +1,7 @@
 pub(crate) mod handlers;
 pub(crate) mod memo;
 pub(crate) mod middleware;
+pub(crate) mod network;
 pub(crate) mod partial;
 pub(crate) mod precognition;
 pub(crate) mod routes;

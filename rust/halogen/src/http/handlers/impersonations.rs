@@ -8,6 +8,7 @@ use crate::PanelId;
 use crate::auth::{HasImpersonation, impersonation};
 use crate::events::{ImpersonationStarted, ImpersonationStopped, dispatch_security};
 use crate::http::handlers::dashboard;
+use crate::http::network::ip_network;
 use crate::http::throttle;
 use crate::{Notification, Panel, Status};
 
@@ -42,7 +43,7 @@ pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
 ) -> laravel::Result<Redirect> {
     let actor = serde_json::to_value(impersonator.auth_id())?;
     for key in [
-        format!("halogen.impersonation.ip:{}|{}", panel.path, request.ip()),
+        format!("halogen.impersonation.ip:{}|{}", panel.path, ip_network(&request)),
         format!("halogen.impersonation:{}|{actor}", panel.path),
     ] {
         throttle(&panel, &key, START_LIMIT).await?;

@@ -12,6 +12,7 @@ use crate::events::{Registered, dispatch_reported, dispatch_security};
 use crate::form::{Form, FormSpec, Wording};
 use crate::http::handlers::auth::throttled;
 use crate::http::handlers::{dashboard, verification};
+use crate::http::network::ip_network;
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -20,7 +21,7 @@ use crate::schema::PageComponent;
 use crate::{Panel, auth};
 use crate::{PanelId, PanelUser};
 
-const IP_LIMIT: Limit = Limit::per_minute(2);
+const NETWORK_LIMIT: Limit = Limit::per_minute(2);
 
 const LOGIN_LIMIT: Limit = Limit::per_minute(2);
 
@@ -74,9 +75,11 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
     let login = input.get(login_field).and_then(Value::as_str).unwrap_or_default();
-    let ip = request.ip().to_string();
     for (key, limit) in [
-        (format!("halogen.registration.ip:{}|{ip}", panel.path), IP_LIMIT),
+        (
+            format!("halogen.registration.ip:{}|{}", panel.path, ip_network(&request)),
+            NETWORK_LIMIT,
+        ),
         (
             format!("halogen.registration:{}|{}", panel.path, login_key(login)),
             LOGIN_LIMIT,
@@ -111,7 +114,7 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     dispatch_security(Registered {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
-        ip,
+        ip: request.ip().to_string(),
     })
     .await;
     let home = laravel::url::route(dashboard::show::<P::User, I>, ())?;
@@ -126,13 +129,19 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     Ok(Redirect::to(home))
 }
 
+// The form words a blank password, so its message wins over the password rules' own. A confirmation fails on the
+// password, as Laravel's `confirmed` rule reports it.
 fn every_error(form: Option<laravel::Error>, password: Option<ValidationError>) -> laravel::Error {
     let mut errors = InvalidInput::new();
     for error in form.into_iter().chain(password.map(laravel::Error::from)) {
         let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
             return error;
         };
+        let named: Vec<String> = errors.errors().keys().cloned().collect();
         for (field, messages) in invalid.errors() {
+            if field == "password_confirmation" || named.contains(field) {
+                continue;
+            }
             for message in messages {
                 errors.add(field.clone(), message.clone());
             }

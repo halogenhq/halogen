@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -75,7 +74,7 @@ func metadataURL(resource string) string {
 func (p *panel) aiRoutes(route *routing.Router) {
 	name, base := "halogen."+p.id+".", p.basePath()
 	limited := func(route *routing.Route, bucket string, perMinute int, body int64) *routing.Route {
-		return route.Middleware(middleware.ThrottlePerMinute(perMinute).WithBucket(bucket)).Limits(web.Limits{Body: body})
+		return route.Middleware(throttlePerMinute(perMinute, bucket)).Limits(web.Limits{Body: body})
 	}
 	postOnly := func(path string) {
 		route.Match([]string{http.MethodGet, http.MethodPut, http.MethodPatch, http.MethodDelete}, path, refuseMethod)

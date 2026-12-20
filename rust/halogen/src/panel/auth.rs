@@ -178,7 +178,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// login page. The sign-up logs the new user in; with
     /// [`email_verification`](Self::email_verification), it sends them a link and keeps them on the
     /// prompt, so they open the panel only once their address is verified. Two sign-ups a minute from
-    /// one address, and two for one login, are allowed, and each dispatches Laravel's own `Registered`
+    /// one network, and two for one login, are allowed, and each dispatches Laravel's own `Registered`
     /// and [`Registered`](crate::events::Registered).
     pub fn registration<P: Registration<User = U>>(mut self) -> Self {
         self.checks.sets("registration");
@@ -305,8 +305,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// passkey or a recovery code when they turned a second factor on, and keeps when they answered in
     /// the session, for that user alone. A user with neither, whose
     /// [`auth_password`](laravel::auth::Authenticatable::auth_password) is `None`, confirms by logging
-    /// in. It allows 5 wrong answers a minute for a user from an address and
-    /// the [`login_rate_limit`](Self::login_rate_limit) for the address, and dispatches
+    /// in. It allows 5 wrong answers a minute for a user from a network and
+    /// the [`login_rate_limit`](Self::login_rate_limit) for the network, and dispatches
     /// [`PasswordConfirmed`](crate::events::PasswordConfirmed) or
     /// [`PasswordConfirmationFailed`](crate::events::PasswordConfirmationFailed).
     ///

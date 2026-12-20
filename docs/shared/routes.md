@@ -273,24 +273,32 @@ A panel that keeps screens adds `{panel}/screens`. Each route reads the screens 
 
 ## Limits
 
-| Request | Per-minute default |
-|---|---|
-| Login and social login | 5 |
-| Password reset | 2 per address |
-| Registration | 2 per address and 2 per login |
-| Verification email and emailed sign-in code | 2 |
-| Email change and impersonation start | 6 |
-| Second-factor challenge and password confirmation | 5 |
-| Uploads, global search and live field validation | 60 |
-| Export start | 10 |
-| Import start | 5 |
-| Discussion posts | 30 |
-| Assistant messages, per user | 10, unless the panel sets another |
-| Readiness | 6 |
-| CSP reports | 60, at most 64 KB a report |
-| MCP | 600, at most 4 MB a body |
-| OAuth metadata, token and revocation | 60 |
-| Dynamic client registration | 10 |
+A network is an IPv4 address or an IPv6 `/64`. A guest's live field validation counts by network.
+
+| Request | Per-minute default | Counted by |
+|---|---|---|
+| Failed logins, social ones among them | 5 | Login on a network |
+| Failed logins, social ones among them | 5, unless the panel sets another | Network |
+| Password confirmation | 5 | User on a network |
+| Failed password confirmations | As failed logins | Network |
+| Second-factor challenge | 5 | User |
+| Password reset link | 2 | Network |
+| New password | 2 | Network, and email |
+| Registration | 2 | Network, and login |
+| Email change request, verification email and emailed sign-in code | 2 | User |
+| Email change links | 6 | Network, and user |
+| Impersonation start | 6 | Network, and user |
+| Uploads, global search and live field validation | 60 | User |
+| Export start | 10 | User |
+| Import start | 5 | User |
+| Discussion posts | 30 | User |
+| Assistant messages | 10, unless the panel sets another | User |
+| Readiness | 6 | Network |
+| CSP reports | 60, at most 64 KB a report | Network |
+| MCP | 600, at most 4 MB a body | Network |
+| OAuth metadata, token and revocation | 60 | Network |
+| OAuth token | 60 | Client |
+| Dynamic client registration | 10 | Network |
 
 An OAuth body holds 64 KB at most. Actions and the login configuration apply their own declared limits. An upload and an import's start count the attempt and check the user's access before they read the body, so a refused user sends no file. A `429` is a refusal, never a completed operation.
 
