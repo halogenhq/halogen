@@ -195,7 +195,11 @@ function Control({ component, field, context }: BuiltinFieldProps) {
     const { store, operation, resourceUrl, optionsUrl, optionLabels, recordKey, files } = context;
     const { name } = component;
     const path = (context.fieldPath ?? '') + name;
-    const optionLabel = chosenOptionLabel(optionLabels[path], field.value, context.fieldPath !== undefined);
+    // The type of a polymorphic relation that the item holds, which names its record among the items' labels.
+    const from =
+        component.component === 'Select' && typeof component.optionsFrom === 'string' ? component.optionsFrom : null;
+    const parent = useFormSelector(store, (form) => (from === null ? undefined : form.values[from]));
+    const optionLabel = chosenOptionLabel(optionLabels[path], field.value, context.fieldPath !== undefined, parent);
     // A View page without an infolist shows each field's value as an entry would, with no control.
     if (operation === 'view' && isPresented(component)) {
         return <FieldValue component={component} value={field.value} optionLabel={optionLabel} />;

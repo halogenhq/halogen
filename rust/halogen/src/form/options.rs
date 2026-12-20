@@ -167,31 +167,59 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
     for (path, label) in item_search_result_labels(form.fields(), values).await? {
         labels.0.insert(path, serde_json::from_value(label)?);
     }
-    let mut chosen: BTreeMap<String, (&RecordOptions, Vec<Value>)> = BTreeMap::new();
-    for item in item_fields(form.fields(), values) {
-        let (Some(options), Some(value)) = (item.field.relationship(), item.values.get(item.field.name())) else {
+    for (path, options) in item_option_labels(panel, Some(user), form.fields(), values).await? {
+        labels.0.insert(path, OptionLabel::Options(options));
+    }
+    Ok(labels)
+}
+
+// Two types of a polymorphic relation may share a key, so each of its records names its type as `parent`.
+pub(crate) async fn item_option_labels<'a, U: Send + Sync + 'static>(
+    panel: Option<&AnyPanel<U>>,
+    user: Option<&U>,
+    fields: impl IntoIterator<Item = &'a crate::form::Field>,
+    values: &'a Map<String, Value>,
+) -> laravel::Result<BTreeMap<String, Vec<SelectOption>>> {
+    // The keys chosen at each path, and at a polymorphic relation's, of each type.
+    type Chosen<'o> = BTreeMap<(String, Option<String>), (&'o RecordOptions, Vec<Value>)>;
+    let mut chosen = Chosen::new();
+    for item in item_fields(fields, values) {
+        let name = item.field.name();
+        let (Some(options), Some(value)) = (
+            item.field.record_options_in(item.values),
+            item.values.get(name).filter(|value| !value.is_null()),
+        ) else {
             continue;
         };
-        let (_, values) = chosen.entry(item.path).or_insert_with(|| (options, Vec::new()));
-        if !value.is_null() && !values.contains(value) {
-            values.push(value.clone());
+        let kind = item
+            .field
+            .morph()
+            .and_then(|morph| item.values.get(morph.kind))
+            .and_then(crate::table::option_text);
+        let (_, keys) = chosen.entry((item.path, kind)).or_insert_with(|| (options, Vec::new()));
+        if !keys.contains(value) {
+            keys.push(value.clone());
         }
     }
-    for (path, (options, values)) in chosen {
-        if values.is_empty() {
-            continue;
-        }
-        let Some(related) = viewable(panel, user, options).await? else {
+    let mut labels: BTreeMap<String, Vec<SelectOption>> = BTreeMap::new();
+    for ((path, kind), (options, keys)) in chosen {
+        let Some(related) = panel
+            .zip(options.model())
+            .and_then(|(panel, model)| panel.resource_of(model))
+        else {
             continue;
         };
-        let options = related
-            .reads()
-            .record_options_for(Some(user), options, &values)
-            .await?
-            .into_iter()
-            .flatten()
-            .collect();
-        labels.0.insert(path, OptionLabel::Options(options));
+        if !related.authorization().can_view_any(user).await? {
+            continue;
+        }
+        let found = related.reads().record_options_for(user, options, &keys).await?;
+        let found = found.into_iter().flatten().map(|mut option| {
+            if kind.is_some() {
+                option.parent.clone_from(&kind);
+            }
+            option
+        });
+        labels.entry(path).or_default().extend(found);
     }
     Ok(labels)
 }

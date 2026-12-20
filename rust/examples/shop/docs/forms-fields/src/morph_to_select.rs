@@ -100,3 +100,52 @@ pub mod type_modals {
         ),))
     }
 }
+
+pub mod carousel_model {
+    use laravel::db::Json;
+    use laravel::model::{MorphType, model};
+    use serde::{Deserialize, Serialize};
+
+    use super::banner_model::BannerTarget;
+
+    //#region forms/morph-to-select/carousel-model
+    /// A slide of the home page's carousel, which opens a product or a category.
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
+    pub struct Slide {
+        pub heading: String,
+        pub target_type: MorphType<BannerTarget>,
+        pub target_id: i64,
+    }
+
+    #[model]
+    pub struct Carousel {
+        pub id: i64,
+        pub slides: Json<Vec<Slide>>,
+    }
+    //#endregion forms/morph-to-select/carousel-model
+}
+
+pub mod carousel_form {
+    use halogen::form::{Form, MorphToSelect, MorphToSelectType, Repeater, TextInput};
+
+    use super::carousel_model::{Carousel, Slide};
+    use crate::models::{Category, Product};
+
+    pub fn form(form: Form<Carousel>) -> Form<Carousel> {
+        //#region forms/morph-to-select/carousel-form
+        form.components((Repeater::new(Carousel::slides).schema(|slide| {
+            slide.components((
+                TextInput::new(Slide::heading).required().max_length(80),
+                MorphToSelect::new(
+                    Slide::target_type,
+                    Slide::target_id,
+                    (
+                        MorphToSelectType::new(Product::name),
+                        MorphToSelectType::new(Category::name),
+                    ),
+                ),
+            ))
+        }),))
+        //#endregion forms/morph-to-select/carousel-form
+    }
+}

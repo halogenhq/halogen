@@ -12,9 +12,9 @@ use super::{form_action_runs, saved_views};
 use crate::cluster::{self, ClusterInfo, member_props};
 use crate::entries::InfolistAccess;
 use crate::errors::debug_detail;
+use crate::form::options::item_option_labels;
 use crate::form::{
-    FieldAccess, download_urls, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels,
-    search_result_labels,
+    FieldAccess, download_urls, file_urls, hydrate_extra_inputs, item_search_result_labels, search_result_labels,
 };
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
@@ -1291,23 +1291,9 @@ pub(super) async fn option_labels<U: PanelUser>(
             labels.insert(field.name().to_owned(), label);
         }
     }
-    let mut chosen: BTreeMap<String, (&RecordOptions, Vec<Value>)> = BTreeMap::new();
     if let Some(record) = record.as_object() {
         labels.extend(item_search_result_labels(resource.schema().form_fields(), record).await?);
-        for item in item_fields(resource.schema().form_fields(), record) {
-            let (Some(options), Some(value)) = (item.field.relationship(), item.values.get(item.field.name())) else {
-                continue;
-            };
-            let (_, values) = chosen.entry(item.path).or_insert_with(|| (options, Vec::new()));
-            if !value.is_null() && !values.contains(value) {
-                values.push(value.clone());
-            }
-        }
-    }
-    for (path, (options, values)) in chosen {
-        if !values.is_empty()
-            && let Some(options) = chosen_options(panel, user, options, &values).await?
-        {
+        for (path, options) in item_option_labels(Some(panel), user, resource.schema().form_fields(), record).await? {
             labels.insert(path, serde_json::to_value(options)?);
         }
     }

@@ -4,8 +4,8 @@ description: MorphToSelect picks the type of a polymorphic relation's record, th
 type: reference
 related:
   - forms/relationship-select
+  - forms/repeater
   - forms/dependent-options
-  - forms/validation
   - testing/forms
 prerequisites:
   - forms/form-state
@@ -24,7 +24,7 @@ A banner on the store's home page opens a product or a category. Its model lists
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/morph_to_select.rs#forms/morph-to-select/banner-form]{meta='title="src/admin/resources/banners.rs"'}
 
-**Binds to:** the two columns of a `#[morph_to]` relation, a `MorphType` and its key, or an `Option` of each.
+**Binds to:** the two columns of a `#[morph_to]` relation, a `MorphType` and its key, or an `Option` of each. In a list's items, the item's two fields of those types.
 
 **Compiles only on:** a key column of the enum's key type, and types of the models that the enum lists. Each title is a `String` or `Option<String>` column of its own model.
 
@@ -32,7 +32,7 @@ Each type needs its model's resource in the panel, whose policy and query scope 
 
 The search waits for a type. Changing the type clears the record, since a key belongs to one model. A save checks the pair again: it accepts a record that the chosen type offers, or the type and the key that the record already holds. Any other pair is an error on the key column.
 
-The items of a repeater or a builder can't hold a `MorphToSelect`, and neither can the form of an attach action's join row. The panel fails to boot.
+The form of an attach action's join row can't hold a `MorphToSelect`, and neither can a layout over one related record. The panel fails to boot.
 
 ## Options
 
@@ -144,17 +144,36 @@ The rows are the records that the type offers, under its resource's policy and s
 
 `create_option_form` adds a button that opens the type's resource's create form, for users whom its policy lets create, and saving it chooses the new record. `edit_option_form` opens the chosen record in the same resource's form, for users whom its policy lets update that record. Both save through the type's resource, with its validation, hooks and events, and the select labels the record as the type's search does.
 
-A type opens these modals in a resource's form. The boot refuses them in the form of a page, among a dashboard's filters and in an action's modal, and refuses `create_option_form` and `edit_option_form` in a relation manager's form, as it does [a relationship select's](relationship-select.md#creating-and-editing-the-related-record).
+A type opens these modals in a resource's own fields. The boot refuses them in a list's items, in the form of a page, among a dashboard's filters and in an action's modal, and refuses `create_option_form` and `edit_option_form` in a relation manager's form, as it does [a relationship select's](relationship-select.md#creating-and-editing-the-related-record).
 
 [`MorphToSelectType::create_option_form` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelectType.html#method.create_option_form)
+
+## In a list's items [#in-items]
+
+The items of a [repeater](repeater.md) and the blocks of a [builder](builder.md) hold a `MorphToSelect` over two fields of their own. The home page's carousel keeps its slides in a JSON column, and each slide opens a product or a category:
+
+::include[../../../rust/examples/shop/docs/forms-fields/src/morph_to_select.rs#forms/morph-to-select/carousel-model]{meta='title="src/models/carousel.rs"'}
+
+The item form takes the select as a resource's form does:
+
+::include[../../../rust/examples/shop/docs/forms-fields/src/morph_to_select.rs#forms/morph-to-select/carousel-form]{meta='title="src/admin/resources/carousels.rs"'}
+
+Each item searches the records of the type that it holds, so the search of the second slide sends its own type as `parent` to `slides.target_id`. The edit page labels each slide's record with its type, since a product and a category may share a key. A save checks each item's pair under the type's resource, and reports an invalid one on that item's key, as `slides.1.target_id`. An item keeps a pair that one of the record's items already holds, wherever the save moves it.
+
+A [has-many repeater's](repeater.md#repeaterhas_many) items take the select over the related model's `#[morph_to]` columns, and save them through its setters with the rest of the record.
+
+A type in an item opens no modal: `table_select`, `create_option_form` and `edit_option_form` stop the boot there, as a relationship select's option modals do.
 
 ## Testing
 
 Submit both columns in a [form test](../testing/forms.md), with the type as `MorphType::of::<Product>()`. Send a product's key with the category type too, and expect an error on `target_id`. To test the search, request the field's options route with the type's morph name as `parent`: `/admin/banners/fields/target_id/options?parent=product&search=desk`. The table and the option forms take `parent` too: `/admin/banners/fields/target_id/table?parent=product` and `/admin/banners/fields/target_id/option-form?parent=category`. On the test kit's panel, set it with `query([("parent", "category")])` before `option_form`, `create_option`, `edit_option_form` or `update_option`.
 
+In a list's items, request the options of the item field's path, `options::<CarouselResource>(FieldPath::item(Carousel::slides, Slide::target_id))` after `query([("parent", "product")])`, and expect a save's error under the item's path, as `slides.0.target_id`.
+
 ## See also
 
 - Reference: [Relationship selects](relationship-select.md)
+- Reference: [Repeater](repeater.md)
 - How-to: [Make options follow other fields](dependent-options.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test forms](../testing/forms.md)

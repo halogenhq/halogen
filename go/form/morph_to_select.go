@@ -153,8 +153,8 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 	if relation.Kind != "morph_to" {
 		return schema.Component{}, nil, fmt.Errorf("the %s relationship is a %s, which relates records of one model, not a morph_to: choose one with a Select's Relationship", relation.Name, relation.Kind)
 	}
-	kind, hasKind := bind.ColumnField(probe.Type(), relation.Name+"_type")
-	key, hasKey := bind.ColumnField(probe.Type(), relation.Name+"_id")
+	kind, hasKind := probe.Column(relation.Name + "_type")
+	key, hasKey := probe.Column(relation.Name + "_id")
 	if !hasKind || !hasKey {
 		return schema.Component{}, nil, fmt.Errorf("the %s relationship reads the columns %s_type and %s_id, which %s lacks", relation.Name, relation.Name, relation.Name, probe.Model())
 	}

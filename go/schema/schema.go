@@ -1457,8 +1457,9 @@ type SelectOption struct {
 	Image *string `json:"image,omitzero"`
 	// Label is the option's text.
 	Label string `json:"label"`
-	// Parent is the value of the option that this one sits under in a tree, or none at the tree's
-	// root.
+	// Parent is the value of the option that this one sits under: in a tree, its parent's, or none
+	// at the tree's root, and among the option labels of a list's items, the type of a polymorphic
+	// relationship's record, since records of two types may share a key.
 	Parent *string `json:"parent,omitzero"`
 	// Value is the value that the field submits.
 	Value string `json:"value"`

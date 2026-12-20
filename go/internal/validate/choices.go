@@ -92,26 +92,21 @@ func offered(ctx context.Context, of bind.MorphType, key string) (bool, error) {
 	return len(labels) > 0, err
 }
 
-// The type and the key make one choice, so a write that changes either checks both.
+// The type and the key make one choice, so a write that changes either checks both. An item keeps its choice from
+// any of the record's items.
 func morphs(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
 	made := changes{input: input, stored: stored}
 	var invalid validation.Errors
-	for _, field := range inputs {
-		if field.Morph == nil {
-			continue
-		}
-		column, kindColumn := field.Field.Column, field.Morph.Kind.Column
-		key, _ := made.current(column)
-		kind, _ := made.current(kindColumn)
+	check := func(field bind.Input, at string, key, kind any) error {
 		keys, name := OptionValues(key), optionText(kind)
-		if len(keys) == 0 && name == "" || stored != nil && made.kept(column) && made.kept(kindColumn) {
-			continue
+		if len(keys) == 0 && name == "" {
+			return nil
 		}
 		allowed := false
-		at := slices.IndexFunc(field.Morph.Types, func(of bind.MorphType) bool { return of.Name == name })
-		if at >= 0 && len(keys) == 1 {
+		of := slices.IndexFunc(field.Morph.Types, func(of bind.MorphType) bool { return of.Name == name })
+		if of >= 0 && len(keys) == 1 {
 			var err error
-			if allowed, err = offered(ctx, field.Morph.Types[at], keys[0]); err != nil {
+			if allowed, err = offered(ctx, field.Morph.Types[of], keys[0]); err != nil {
 				return err
 			}
 		}
@@ -120,7 +115,33 @@ func morphs(ctx context.Context, inputs []bind.Input, input map[string]any, stor
 			if custom, ok := field.MessagesIn(ctx)["exists"]; ok {
 				message = custom
 			}
-			invalid.Add(column, messages.Attribute(message, field.AttributeIn(ctx)))
+			invalid.Add(at, messages.Attribute(message, field.AttributeIn(ctx)))
+		}
+		return nil
+	}
+	for _, field := range inputs {
+		if field.Morph == nil {
+			continue
+		}
+		column, kindColumn := field.Field.Column, field.Morph.Kind.Column
+		if stored != nil && made.kept(column) && made.kept(kindColumn) {
+			continue
+		}
+		key, _ := made.current(column)
+		kind, _ := made.current(kindColumn)
+		if err := check(field, column, key, kind); err != nil {
+			return err
+		}
+	}
+	was := decoded(stored)
+	held := itemFields(inputs, was, nil, "", "")
+	for _, item := range itemFields(inputs, input, was, "", "") {
+		field := item.field
+		if field.Morph == nil || slices.ContainsFunc(held, item.isKeptFrom) {
+			continue
+		}
+		if err := check(field, item.key, item.value(field.Field.Column), item.value(field.Morph.Kind.Column)); err != nil {
+			return err
 		}
 	}
 	if len(invalid) > 0 {
@@ -263,13 +284,18 @@ func (f itemField) value(column string) any {
 	return f.record[column]
 }
 
-// A reorder moves an item, so an item keeps its choice from any of the record's.
+// A reorder moves an item, so an item keeps its choice from any of the record's. A polymorphic relationship's key
+// keeps it with its type.
 func (f itemField) isKeptFrom(stored itemField) bool {
 	if stored.path != f.path {
 		return false
 	}
+	columns := append([]string{f.field.Field.Column}, f.field.Parents...)
+	if f.field.Morph != nil {
+		columns = append(columns, f.field.Morph.Kind.Column)
+	}
 
-	return !slices.ContainsFunc(append([]string{f.field.Field.Column}, f.field.Parents...), func(name string) bool {
+	return !slices.ContainsFunc(columns, func(name string) bool {
 		return !slices.Equal(OptionValues(stored.value(name)), OptionValues(f.value(name)))
 	})
 }

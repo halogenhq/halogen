@@ -254,15 +254,20 @@ export function textValue(component: TextInput | Textarea | ColorPicker | OneTim
 }
 
 // In a list's items (`inItems`), a select's label lists the options that every item chose, and the item's own is
-// the one that its `value` names.
+// the one that its `value` names. Two types of a polymorphic relation may share a key, so an option that names its
+// type as `parent` is the item's only while the item's type, `parent`, is that.
 export function chosenOptionLabel(
     label: OptionLabel | undefined,
     value: unknown,
     inItems: boolean,
+    parent?: unknown,
 ): OptionLabel | undefined {
     if (!inItems || !Array.isArray(label) || Array.isArray(value)) return label;
     const key = optionKey(value);
-    return label.find((option) => option.value === key)?.label;
+    const of = parent === undefined ? undefined : optionKey(parent);
+    return label.find(
+        (option) => option.value === key && (of === undefined || option.parent === undefined || option.parent === of),
+    )?.label;
 }
 
 // The options that the other items of a list chose, from each item's value, which may be a list: every one that isn't

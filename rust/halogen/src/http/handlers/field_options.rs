@@ -84,7 +84,12 @@ pub(crate) async fn options<U: PanelUser>(
         if locked {
             return Err(laravel::abort(403));
         }
-        if let Some(options) = item.relationship() {
+        // A polymorphic relation offers the records of the type that the item holds, which the search sends as `parent`.
+        let options = item.record_options_of(&query.parent);
+        if item.morph().is_some() && options.is_none() {
+            return Ok(Json(FieldOptions::List(Vec::new())));
+        }
+        if let Some(options) = options {
             let related = options.model().and_then(|model| panel.resource_of(model));
             let Some(related) = related else {
                 return Err(laravel::abort(403));
