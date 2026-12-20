@@ -8,7 +8,7 @@ related:
   - concepts/type-safety
   - concepts/writes
 prerequisites:
-  - testing/index
+  - testing/set-up
 ---
 
 Start with [a panel test client](index.md). In Shop, `tests.New(t)` boots the application for a test. Create the user and the records with factories, then send requests as that user. Check the page that the user receives, and the values that the application stores.
@@ -21,7 +21,7 @@ Visit the resource's list URL, append `/create` for Create or the route key for 
 
 ## Assert on a page
 
-Check the status before the page component. `AssertInertia` and `AssertProp` check the component and single props. Each kind of page has a reader in `halogentest` that checks it against the contract and names its columns, fields and entries: `ReadList` for a list, `ReadFormPage` for Create and Edit, `ReadInfolist` for View and `ReadRelationManager` for a relation manager's table.
+Check the status first, then the page. Each kind of page has a reader in `halogentest` that checks it against the contract and names its columns, fields and entries: `ReadList` for a list, `ReadFormPage` for Create and Edit, `ReadInfolist` for View and `ReadRelationManager` for a relation manager's table. Laravel's `AssertProp` checks a single prop at its dotted path. Its `AssertInertia` is for [the pages of your application](set-up.md#import-the-preludes).
 
 Here the count and the two record assertions, chained on the list that `ReadList` returns, check that the search found the right order. The Edit assertions check the value of `record.status` and the presence of the number field. Request deferred props apart with `ReloadOnly`.
 
@@ -61,7 +61,7 @@ Keep the Edit page's `record.version` for two submissions. The test saves Japan 
 
 ## Test the View page
 
-Check the View component, then read the infolist or the read-only form. A staff member sees this order's number and may open Edit.
+Read the page's infolist with `ReadInfolist`, or its read-only form with `ReadFormPage`. A staff member sees this order's number and may open Edit.
 
 ::include[../../../go/examples/shop/docs/testing/resources/tests/view_test.go#testing/resources/7]{meta='title="tests/view_test.go"'}
 

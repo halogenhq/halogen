@@ -26,7 +26,6 @@ func TestStaffFindAnOrderByNumber(t *testing.T) {
 		AssertCanNotSeeTableRecords(other.Number)
 
 	edit := browser.Get("/admin/orders/"+order.Number+"/edit").AssertOK().
-		AssertInertia("Halogen/Resources/Edit").
 		AssertProp("record.status", "pending")
 	halogentest.ReadFormPage(t, edit).AssertFormFieldExists("number")
 }

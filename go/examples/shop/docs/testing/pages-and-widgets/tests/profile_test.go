@@ -20,8 +20,7 @@ func TestAnEmptyNameGoesBackToItsField(t *testing.T) {
 
 	refused := client.ActingAs(&staff).From(profile).
 		Patch(profile, url.Values{"name": {""}}).
-		AssertRedirectBackWithErrors("name").
-		AssertInertia("Halogen/Pages/Show")
+		AssertRedirectBackWithErrors("name")
 	halogentest.ReadFormPage(t, refused).AssertHasFormErrors("name")
 	halogentest.AssertNotNotified(t, refused)
 }
