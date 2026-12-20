@@ -260,7 +260,7 @@ pub(crate) async fn state<U: PanelUser>(
         ..AiAccessState::default()
     };
     if let Some(store) = &panel.ai.access_tokens {
-        let tokens = store.tokens(user).await?;
+        let tokens = store.tokens(panel, user).await?;
         state.tokens = tokens.iter().map(|token| item(panel, tenants, token, now)).collect();
         state.tokens_url = Some(panel.url(&format!("{base}{TOKENS}")));
     }

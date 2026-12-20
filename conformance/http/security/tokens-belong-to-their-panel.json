@@ -1,0 +1,182 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A staff writer keeps a token of the newsroom and one of the contributors' portal, which share one table. Each panel answers its own token, and refuses the other panel's as it refuses an unknown one: the portal's MCP server refuses the newsroom's token, and the newsroom's MCP server and API refuse the portal's.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "password": "password" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "json": { "name": "Newsroom notes", "scopes": ["read"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "newsroom" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "POST", "path": "/write/confirm-password", "json": { "password": "password" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/write/forge/access-tokens",
+                "json": { "name": "Drafting", "scopes": ["read"], "expiresInDays": 30 }
+            },
+            "response": {
+                "status": 200,
+                "json": { "plainText": { "$capture": "portal" }, "mcpUrl": "http://localhost/write/forge/mcp", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {newsroom}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "posts" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": { "resource": "posts", "records": "$any", "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/write/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {portal}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "drafts" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": { "resource": "drafts", "records": "$any", "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/write/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {newsroom}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "drafts" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 401,
+                "headers": {
+                    "www-authenticate": "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/write/forge/mcp\", scope=\"read\", error=\"invalid_token\""
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {portal}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "posts" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 401,
+                "headers": {
+                    "www-authenticate": "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/forge/mcp\", scope=\"read\", error=\"invalid_token\""
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/api/posts", "headers": { "authorization": "Bearer {portal}" } },
+            "response": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/problem+json",
+                    "www-authenticate": "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/forge/api\", scope=\"read\", error=\"invalid_token\""
+                }
+            }
+        }
+    ]
+}

@@ -24,7 +24,7 @@ func TestAShopTokenReadsTheOrdersAndTheProductsForAMonthAtMost(t *testing.T) {
 		t.Error("the token doesn't start with shop_")
 	}
 
-	token, err := access.AccessTokens.Authenticate(ctx, plain)
+	token, err := access.AccessTokens.Authenticate(ctx, "/admin", plain)
 	if err != nil || token == nil {
 		t.Fatalf("the token authenticates nobody: %v", err)
 	}
@@ -34,7 +34,7 @@ func TestAShopTokenReadsTheOrdersAndTheProductsForAMonthAtMost(t *testing.T) {
 	if lasts := token.ExpiresAt.Sub(token.CreatedAt); lasts != 30*24*time.Hour {
 		t.Errorf("the token lasts %s", lasts)
 	}
-	_, err = access.AccessTokens.Create(ctx, user.AuthIdentifier(), ai.TokenOptions{Name: "Script", Grant: access.ReadOrders(), ExpiresIn: 90 * 24 * time.Hour})
+	_, err = access.AccessTokens.Create(ctx, "/admin", user.AuthIdentifier(), ai.TokenOptions{Name: "Script", Grant: access.ReadOrders(), ExpiresIn: 90 * 24 * time.Hour})
 	if err == nil {
 		t.Error("the store creates a token that outlives a month")
 	}

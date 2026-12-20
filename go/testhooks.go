@@ -68,7 +68,7 @@ func init() {
 			return ai.CreatedAccessToken{}, fmt.Errorf(`halogen: the %s panel keeps no personal access tokens: add AccessTokens(ai.NewAccessTokens("halogen_access_tokens"))`, panel)
 		}
 
-		return p.ai.tokens.Create(ctx, user, token)
+		return p.ai.tokens.Create(ctx, p.channelPath(), user, token)
 	}
 	testhook.ResolveScreen = func(ctx context.Context, panel, tenant string, user any, screen jsontext.Value) (schema.ScreenView, []testhook.ScreenFault, error) {
 		viewer, ok := user.(auth.Authenticatable)

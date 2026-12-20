@@ -8,7 +8,7 @@ use laravel::time::Timestamp;
 
 use super::{EDITOR, User};
 
-/// The personal access tokens, as a host's table keeps them: the user's key, the token and its hash.
+/// The personal access tokens, as a host's table keeps them: the user's key, the token, with its panel, and its hash.
 static TOKENS: Mutex<Vec<(i64, PersonalAccessToken, String)>> = Mutex::new(Vec::new());
 static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
 
@@ -21,6 +21,7 @@ impl AccessTokenStore<User> for AccessTokens {
     async fn create(user: &User, row: AccessTokenRow) -> laravel::Result<PersonalAccessToken> {
         let token = PersonalAccessToken {
             id: format!("{:026}", NEXT_TOKEN.fetch_add(1, Ordering::Relaxed)),
+            panel: row.panel,
             name: row.name,
             grant: row.grant,
             last_used_at: None,
@@ -32,10 +33,10 @@ impl AccessTokenStore<User> for AccessTokens {
         Ok(token)
     }
 
-    async fn tokens(user: &User) -> laravel::Result<Vec<PersonalAccessToken>> {
+    async fn tokens(user: &User, panel: &str) -> laravel::Result<Vec<PersonalAccessToken>> {
         Ok(tokens()
             .iter()
-            .filter(|(owner, token, _)| *owner == user.id && token.revoked_at.is_none())
+            .filter(|(owner, token, _)| *owner == user.id && token.panel == panel && token.revoked_at.is_none())
             .map(|(_, token, _)| token.clone())
             .collect())
     }
@@ -55,8 +56,11 @@ impl AccessTokenStore<User> for AccessTokens {
         Ok(())
     }
 
-    async fn revoke(_user: &User, id: &str) -> laravel::Result<()> {
-        for (_, token, _) in tokens().iter_mut().filter(|(_, token, _)| token.id == id) {
+    async fn revoke(_user: &User, panel: &str, id: &str) -> laravel::Result<()> {
+        for (_, token, _) in tokens()
+            .iter_mut()
+            .filter(|(_, token, _)| token.id == id && token.panel == panel)
+        {
             token.revoked_at = Some(laravel::now().timestamp());
         }
         Ok(())

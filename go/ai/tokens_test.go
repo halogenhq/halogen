@@ -33,7 +33,7 @@ func TestAMalformedTokenIsRefusedBeforeAnyQuery(t *testing.T) {
 		"a character out of range": strings.Replace(token, "abcdefghij", "abcdefgh-j", 1),
 	} {
 		// A context without a database panics on a query.
-		if found, err := NewAccessTokens("halogen_access_tokens").Authenticate(context.Background(), bearer); found != nil || err != nil {
+		if found, err := NewAccessTokens("halogen_access_tokens").Authenticate(context.Background(), "/admin", bearer); found != nil || err != nil {
 			t.Errorf("%s authenticates as %v, %v", name, found, err)
 		}
 	}

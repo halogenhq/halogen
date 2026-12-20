@@ -5,6 +5,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .create("halogen_access_tokens", |table| {
             table.ulid("id").primary();
             table.{{ user_key_column }}("user_id").constrained().cascade_on_delete();
+            table.string("panel");
             table.string("name");
             table.string("token_hash").length(64);
             table.json("scopes");

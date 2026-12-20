@@ -12,5 +12,7 @@
     "drafts.slug_taken": "Một bài khác đã dùng địa chỉ \":slug\". Hãy chọn tiêu đề khác.",
     "calendar.title": "Lịch gặp mặt",
     "calendar.meetups": "Gặp mặt",
-    "calendar.this_week": "Gặp mặt tuần này"
+    "calendar.this_week": "Gặp mặt tuần này",
+    "profile.title": "Hồ sơ",
+    "profile.saved": "Đã lưu hồ sơ."
 }

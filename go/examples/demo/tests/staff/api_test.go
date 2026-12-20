@@ -172,12 +172,12 @@ func TestTheAPITakesAWorkingPersonalAccessTokenAlone(t *testing.T) {
 
 	revoked := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{})
 	call(revoked).AssertOK()
-	tokens, err := admin.AccessTokens.List(ctx, author.AuthIdentifier())
+	tokens, err := admin.AccessTokens.List(ctx, "/admin", author.AuthIdentifier())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, token := range tokens {
-		if _, err := admin.AccessTokens.Revoke(ctx, author.AuthIdentifier(), token.ID); err != nil {
+		if _, err := admin.AccessTokens.Revoke(ctx, "/admin", author.AuthIdentifier(), token.ID); err != nil {
 			t.Fatal(err)
 		}
 	}

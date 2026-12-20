@@ -155,15 +155,16 @@ pub async fn staff() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The personal access token that Bao Le, a freelance contributor, made for a script on his old laptop
-/// and forgot, which can still write his posts for ten more days, and which an admin revokes from his
-/// Staff page.
+/// The personal access token that Bao Le, a freelance contributor, made in the newsroom for a script on
+/// his old laptop and forgot, which can still write his posts there for ten more days, and which an
+/// admin revokes from his Staff page.
 async fn forgotten_token() -> laravel::Result<()> {
     let bao = member("contributor@example.com").await?;
     let created_at = at(-80, 8, 0)?;
     create!(AccessToken {
         id: ulid_at(created_at),
         user_id: bao.id,
+        panel: "/admin",
         name: "Old laptop script",
         token_hash: FORGOTTEN_TOKEN_HASH,
         scopes: Grant::new([Scope::Read, Scope::Write]).only(["posts"]),

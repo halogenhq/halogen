@@ -7,12 +7,14 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
@@ -235,5 +237,35 @@ func TestWritersSubmitTheirDraftsFromThePostsListToo(t *testing.T) {
 	post := client.Find[models.Post](10)
 	if post.Stage != models.StageInReview {
 		t.Fatalf("the draft is %+v", post.Stage)
+	}
+}
+
+// That each panel's servers refuse the other's tokens is the case security/tokens-belong-to-their-panel.
+func TestAWritersPortalTokenBelongsToThePortalAlone(t *testing.T) {
+	client := tests.New(t)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
+	browser := tests.AsUser(halogentest.WithPasswordConfirmed(client.NewBrowser(), author), author).WithoutRedirects()
+
+	created := browser.From("/write/forge/profile").
+		PostJSON("/write/forge/access-tokens", map[string]any{"name": "Drafting", "scopes": []string{"read"}, "expiresInDays": 30}).
+		AssertOK().
+		AssertHeader("Cache-Control", "no-store").
+		AssertJSONPath("mcpUrl", "http://example.com/write/forge/mcp").
+		JSON[schema.CreatedAccessToken]()
+	panel, err := db.Table("halogen_access_tokens").WhereEq("id", created.Token.ID).Value[string](client.Context(), "panel")
+	if err != nil || panel != "/write" {
+		t.Errorf("the token's panel is %q: %v", panel, err)
+	}
+
+	// The portal's profile lists it, and the newsroom's neither lists nor revokes it.
+	if access := halogentest.ReadAIAccess(t, browser.Get("/write/forge/profile").AssertOK()); len(access.Tokens) != 1 || access.Tokens[0].Name != "Drafting" {
+		t.Errorf("the portal's profile lists %+v", access.Tokens)
+	}
+	if access := halogentest.ReadAIAccess(t, browser.Get("/admin/forge/profile").AssertOK()); len(access.Tokens) != 0 {
+		t.Errorf("the newsroom's profile lists %+v", access.Tokens)
+	}
+	browser.From("/admin/forge/profile").Delete("/admin/forge/access-tokens/" + created.Token.ID).AssertNotFound()
+	if token, err := admin.AccessTokens.Authenticate(client.Context(), "/write", created.PlainText); err != nil || token == nil {
+		t.Errorf("the portal doesn't accept its token: %v", err)
 	}
 }

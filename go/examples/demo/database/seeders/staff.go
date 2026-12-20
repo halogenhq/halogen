@@ -115,9 +115,9 @@ func staff(ctx context.Context) error {
 // The SHA-256 of a secret that the seed never knew, so that no request authenticates with the token.
 const forgottenTokenHash = "792817c2ec3a4359de8f47ce781aa6d992369476f0cdbc5901ae72380b09d4db"
 
-// The token that Bao Le, a freelance contributor, made for a script on his old laptop and forgot, which can still write
-// his posts for ten more days, and which an admin revokes from his Staff page. It writes the table's row itself, with
-// the ULID of the moment it was created, as The Forge's Rust edition does.
+// The token that Bao Le, a freelance contributor, made in the newsroom for a script on his old laptop and forgot, which
+// can still write his posts there for ten more days, and which an admin revokes from his Staff page. It writes the
+// table's row itself, with the ULID of the moment it was created, as The Forge's Rust edition does.
 func forgottenToken(ctx context.Context) error {
 	bao, err := member(ctx, "contributor@example.com")
 	if err != nil {
@@ -128,6 +128,7 @@ func forgottenToken(ctx context.Context) error {
 	return db.Table("halogen_access_tokens").Insert(ctx, db.Values{
 		"id":           ulidAt(createdAt),
 		"user_id":      bao.ID,
+		"panel":        "/admin",
 		"name":         "Old laptop script",
 		"token_hash":   forgottenTokenHash,
 		"scopes":       db.NewJSON(ai.NewGrant(ai.ScopeRead, ai.ScopeWrite).Only("posts")),

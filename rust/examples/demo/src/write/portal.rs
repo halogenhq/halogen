@@ -34,4 +34,8 @@ pub enum Portal {
     Meetups,
     #[key("calendar.this_week")]
     MeetupsThisWeek,
+    #[key("profile.title")]
+    Profile,
+    #[key("profile.saved")]
+    ProfileSaved,
 }

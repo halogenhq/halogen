@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 
@@ -51,7 +52,9 @@ const Path = "/write"
 // starts on their drafts, as /write/forge/drafts, and a freelance writer
 // whom no editor added to one yet reads that they wait for an editor. The
 // portal's few pages fit in a row of the top bar, with the staff's Calendar
-// in the portal's words, whose meetups writers pitch around.
+// in the portal's words, whose meetups writers pitch around. A writer's AI
+// client reads their drafts through the portal's MCP server, with a token
+// from their portal profile that the newsroom refuses.
 func Panel() *halogen.Panel[models.User] {
 	renderer := react.New()
 	drafts := Drafts()
@@ -66,6 +69,9 @@ func Panel() *halogen.Panel[models.User] {
 		WithoutLogin().
 		Registration(accounts.NewRegistration(signUpForm, registerContributor)).
 		EmailVerification().
+		// A writer keeps their byline and their AI access on their portal
+		// profile.
+		Profile(ProfilePage()).
 		Tenant[models.Publication]().
 		// The portal has no dashboard: a writer comes to write.
 		HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) { return drafts.IndexURL(ctx) }).
@@ -84,6 +90,13 @@ func Panel() *halogen.Panel[models.User] {
 		Middleware(middleware.CacheHeaders{Private: true, NoCache: true}).
 		AuthMiddleware(middleware.CacheHeaders{Private: true, NoStore: true}).
 		DatabaseTransactions().
+		// A writer who lets an AI client such as Claude Code read their
+		// drafts, and nothing else of the magazine, connects it to the
+		// portal's MCP server with a token from their portal profile. The
+		// tokens share the newsroom's table, and each panel accepts its own
+		// alone: a staff writer keeps one for each.
+		AccessTokens(admin.AccessTokens).
+		MCP(mcp.New()).
 		Resources(drafts).
 		CustomPages(halogen.NewCustomPage(admin.CalendarPage{}).
 			Title(Words.Label(PortalMeetupCalendar)).

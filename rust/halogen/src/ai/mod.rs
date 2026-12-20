@@ -37,6 +37,7 @@ pub use resource_server::{AiCaller, Credential};
 pub use scope::{Grant, ParseScopeError, ResourceScope, Scope};
 pub use tokens::{
     AccessTokenRow, AccessTokens, NewAccessToken, PendingAccessToken, PersonalAccessToken, TokenCredential,
+    TokenRefusal,
 };
 pub use tools::Tool;
 

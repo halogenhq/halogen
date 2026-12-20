@@ -2,7 +2,7 @@ package halogen
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -85,11 +85,8 @@ func (p *panel) showAPIMetadata(r *web.Request) *web.Response {
 }
 
 // RFC 6750's challenge, which leads a script to the API's metadata.
-func (p *panel) apiChallenge(r *web.Request, failure, detail string) *web.Response {
-	challenge := fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", p.apiMetadataURL(r), ai.ScopeRead)
-	if failure != "" {
-		challenge += fmt.Sprintf(", error=%q", failure)
-	}
+func (p *panel) apiChallenge(r *web.Request, failure, detail, description string) *web.Response {
+	challenge := bearerChallenge(p.apiMetadataURL(r), failure, description)
 
 	return web.Fail(&web.Error{Status: http.StatusUnauthorized, Message: detail, Header: http.Header{"WWW-Authenticate": {challenge}}})
 }
@@ -101,18 +98,21 @@ func (p *panel) apiChallenge(r *web.Request, failure, detail string) *web.Respon
 func (p *panel) authenticateAPI(r *web.Request, next web.Next) *web.Response {
 	bearer := r.BearerToken()
 	if bearer == "" {
-		return p.apiChallenge(r, "", "Send a personal access token or an OAuth access token in an `Authorization: Bearer` header.")
+		return p.apiChallenge(r, "", "Send a personal access token or an OAuth access token in an `Authorization: Bearer` header.", "")
 	}
 	audience, err := p.calledURL(r, tokenServerAPI)
 	if err != nil {
 		return web.Fail(err)
 	}
 	caller, err := p.callerOf(r, bearer, audience)
+	if errors.Is(err, ai.ErrTokenWithoutPanel) {
+		return p.apiChallenge(r, "invalid_token", tokenWithoutPanel, tokenWithoutPanel)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	if caller == nil {
-		return p.apiChallenge(r, "invalid_token", "The credential is unknown, expired, revoked or for another server: send a token that works here.")
+		return p.apiChallenge(r, "invalid_token", "The credential is unknown, expired, revoked or for another server: send a token that works here.", "")
 	}
 	r = r.WithContext(withOrigin(r.Context(), Origin{Kind: schema.ActivityOriginKindAPI, Client: caller.client, Token: caller.token}))
 	denied := func() {
