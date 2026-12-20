@@ -99,8 +99,8 @@ describe('table summaries', () => {
         expect(
             summaryTexts(custom, { custom: { unpaid: '1250.50', first_writer: 'An Pham' } }, t, { locale: 'en' }),
         ).toEqual([
-            { kind: 'custom', key: 'custom.unpaid', label: 'Unpaid', value: '€1,250.50', named: true },
-            { kind: 'custom', key: 'custom.first_writer', label: 'First writer', value: 'An Pham', named: true },
+            { kind: 'custom', key: 'customunpaid', label: 'Unpaid', value: '€1,250.50', named: true },
+            { kind: 'custom', key: 'customfirst_writer', label: 'First writer', value: 'An Pham', named: true },
         ]);
         expect(summaryTexts(custom, {}, t, { locale: 'en' }).map((text) => text.value)).toEqual([
             'table.summary.none',

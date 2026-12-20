@@ -16,7 +16,7 @@ import type { MessageKey, Translator } from './i18n';
 // renderer draws beside the value's icon in place of `value`.
 export type SummaryText = {
     kind: SummaryKind;
-    // Tells the summaries of one column apart: the kind, or a custom summary's name.
+    // Tells the summaries of one column apart: the kind, with a custom summary's name.
     key: string;
     label: string;
     value: string;
@@ -27,7 +27,7 @@ export type SummaryText = {
 // `timeZone` is the one that a summary's moments are written in.
 export type SummaryOptions = { locale: string; timeZone?: string };
 
-// A custom summary always comes with its label.
+// A custom summary comes with its label.
 const KINDS: Record<Exclude<SummaryKind, 'custom'>, MessageKey> = {
     sum: 'table.summary.sum',
     average: 'table.summary.average',
@@ -61,7 +61,7 @@ export function summaryTexts(
         let written: string;
         if (summarizer.kind === 'custom') {
             const value = values?.custom?.[summarizer.name ?? ''];
-            written = summarizer.plain && value !== null && value !== undefined ? String(value) : write(value ?? null);
+            written = summarizer.plain && typeof value === 'string' ? value : write(value);
         } else if (summarizer.kind === 'count') {
             const value = values?.count;
             written = formatNumber(value ?? 0, { locale }) ?? t('table.summary.none');
@@ -82,8 +82,8 @@ export function summaryTexts(
             : undefined;
         return {
             kind: summarizer.kind,
-            key: summarizer.kind === 'custom' ? `custom.${summarizer.name}` : summarizer.kind,
-            label: summarizer.label ?? (summarizer.kind === 'custom' ? '' : t(KINDS[summarizer.kind])),
+            key: summarizer.kind + (summarizer.name ?? ''),
+            label: summarizer.label ?? summarizer.name ?? t(KINDS[summarizer.kind as keyof typeof KINDS]),
             value: written,
             named: summarizer.label !== undefined,
             ...(icons ? { icons } : {}),
