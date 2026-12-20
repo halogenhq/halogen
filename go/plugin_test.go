@@ -31,7 +31,7 @@ import (
 )
 
 // The plugin conforms to the panel's plugin contract, names its abilities as
-// the Rust edition does and brings Spatie's library, and its Media page lists
+// the Rust crate does and brings Spatie's library, and its Media page lists
 // every collection's media, downloads, renames, regenerates and deletes them
 // for a user who may, in a panel with tenants once the host lets it cross
 // them.
@@ -52,7 +52,7 @@ func TestThePluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, conforming(medialibrary.New[medialibrary.CheckUser]().Cluster(halogen.NewCluster("Events"))), "media-library", schemas)
 }
 
-// The abilities that a role grants, by the names that the Rust edition's test
+// The abilities that a role grants, by the names that the Rust crate's test
 // expects too.
 func TestThePanelListsThePluginsAbilitiesByName(t *testing.T) {
 	admin := panel(medialibrary.New[user]())

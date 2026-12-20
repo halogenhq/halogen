@@ -162,7 +162,7 @@ A record's field keeps to its record, whose own scope and policy decide who sees
 
 ## Roles
 
-The panel lists the Media page's checks among its abilities, by the names that the Go edition gives them too, so a role that a permissions editor stores holds in both. A grant hook, `Panel::authorize_with`, answers them before `MediaUser` does:
+The panel lists the Media page's checks among its abilities, by the names that the Go module gives them too, so a role that a permissions editor stores holds in both. A grant hook, `Panel::authorize_with`, answers them before `MediaUser` does:
 
 | Ability | Decides | Unless a hook answers |
 |---|---|---|

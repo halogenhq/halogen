@@ -163,7 +163,7 @@ A record's field keeps to its record, whose own scope and policy decide who sees
 
 ## Roles
 
-The panel lists the Media page's checks among its abilities, by the names that the Rust edition gives them too, so a role that a permissions editor stores holds in both. A grant hook, `Panel.AuthorizeFunc`, answers them before `MediaUser` does:
+The panel lists the Media page's checks among its abilities, by the names that the Rust crate gives them too, so a role that a permissions editor stores holds in both. A grant hook, `Panel.AuthorizeFunc`, answers them before `MediaUser` does:
 
 | Ability | Decides | Unless a hook answers |
 |---|---|---|
@@ -190,7 +190,7 @@ The field and the thumbnails check nothing of their own: a record's media follow
 
 Spatie's own settings, such as `MEDIA_DISK`, `MEDIA_MAX_FILE_SIZE` and `MEDIA_QUEUE`, are in its [documentation](https://github.com/spatie/laravel-medialibrary-go/tree/main/docs).
 
-The plugin's elements are served at `/vendor/media-library-panel/`, the same path in both editions, beside Spatie's `media-library`.
+The plugin's elements are served at `/vendor/media-library-panel/`, the same path in Rust and Go, beside Spatie's `media-library`.
 
 ## What it leaves out
 
@@ -201,7 +201,7 @@ The plugin's elements are served at `/vendor/media-library-panel/`, the same pat
 
 ## Compatibility
 
-The module has no release yet, since it requires a commit of Halogen, whose Go edition has none. Both follow once Halogen tags 0.5.
+The module has no release yet, since it requires a commit of Halogen, which has no Go release yet. Both follow once Halogen tags 0.5.
 
 ## Development
 
