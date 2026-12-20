@@ -37,6 +37,45 @@
                     "text": "https://blog.rust-lang.org"
                 }
             ]
+        },
+        {
+            "name": "pairs in their order",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "KeyValueEntry",
+                        "name": "links",
+                        "label": "Links"
+                    }
+                ]
+            },
+            "record": {
+                "links": [
+                    [
+                        "This Week in Rust",
+                        "https://this-week-in-rust.org"
+                    ],
+                    [
+                        "Rust blog",
+                        "https://blog.rust-lang.org"
+                    ]
+                ]
+            },
+            "expect": [
+                {
+                    "text": "This Week in Rust"
+                },
+                {
+                    "text": "https://this-week-in-rust.org"
+                },
+                {
+                    "text": "Rust blog"
+                }
+            ]
         }
     ]
 }

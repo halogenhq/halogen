@@ -1,0 +1,33 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "KeyValue",
+                "name": "support_hours",
+                "label": "Support hours",
+                "required": false,
+                "default": [],
+                "keyLabel": "Days",
+                "valueLabel": "Hours",
+                "reorderable": true,
+                "reorderableWithButtons": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "store_name": "Shop",
+        "support_email": "support@example.com",
+        "free_shipping_threshold": "50.00",
+        "support_hours": [
+            ["Monday to Friday", "9:00 to 18:00"],
+            ["Saturday", "10:00 to 14:00"],
+            ["Sunday", "Closed"]
+        ]
+    }
+}

@@ -146,6 +146,10 @@ type Input struct {
 	// the field's items are, each a related record's key and its join row's
 	// values, which Items' fields give.
 	JoinRows *JoinRows
+	// Whole is whether the field's value fails as one, as a key-value
+	// field's pairs do: a failure of a part of it, such as details.0.1, is
+	// the field's, which the page shows.
+	Whole bool
 	// Translatable is whether the field keeps a value for each of the
 	// panel's content locales, in a JSON column that maps each locale to its
 	// value: Rules apply to each locale's value, under the field's column and

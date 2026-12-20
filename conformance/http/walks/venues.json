@@ -62,11 +62,11 @@
                         "projector",
                         "step_free_access"
                     ],
-                    "details": {
-                        "Wi-Fi": "Forge-Guest",
-                        "Contact": "Chi Vo",
-                        "Door code": "2468#"
-                    },
+                    "details": [
+                        ["Door code", "2468#"],
+                        ["Wi-Fi", "Forge-Guest"],
+                        ["Contact", "Chi Vo"]
+                    ],
                     "photos": [
                         "venues/hanoi-1.jpg",
                         "venues/hanoi-2.jpg"

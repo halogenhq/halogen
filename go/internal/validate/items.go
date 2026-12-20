@@ -67,7 +67,7 @@ func items(ctx context.Context, inputs []bind.Input, validated []int, wire refle
 		if !ok {
 			return failed
 		}
-		invalid, bag = onFields(inputs, input.Fields), input.Bag
+		invalid, bag = onFields(ctx, inputs, input.Fields), input.Bag
 	}
 	for _, i := range validated {
 		field := inputs[i]
@@ -101,12 +101,20 @@ func items(ctx context.Context, inputs []bind.Input, validated []int, wire refle
 
 // The page shows a field's errors under its path, and a list's items' under
 // theirs, so the failures of a member of a value that isn't a list, such as
-// a point's location.lng, are the field's.
-func onFields(inputs []bind.Input, failed validation.Errors) validation.Errors {
+// a point's location.lng, are the field's. A field whose value fails as one,
+// such as a key-value field's pairs, fails once, as invalid.
+func onFields(ctx context.Context, inputs []bind.Input, failed validation.Errors) validation.Errors {
 	var invalid validation.Errors
 	for _, failure := range failed {
 		column, under, nested := strings.Cut(failure.Field, ".")
 		member, _, _ := strings.Cut(under, ".")
+		whole := slices.IndexFunc(inputs, func(input bind.Input) bool { return input.Field.Column == column && input.Whole })
+		if nested && whole >= 0 {
+			if !slices.ContainsFunc(invalid, func(failure validation.FieldError) bool { return failure.Field == column }) {
+				invalid.Add(column, messages.Attribute(messages.Message(ctx, "validation.invalid"), inputs[whole].AttributeIn(ctx)))
+			}
+			continue
+		}
 		if _, err := strconv.Atoi(member); nested && err != nil && slices.ContainsFunc(inputs, func(input bind.Input) bool {
 			return input.Field.Column == column && input.Items == nil
 		}) {

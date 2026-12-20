@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isObject, keepSame, sameItems, sameJson, sameValues } from './json';
+import { isObject, keepSame, keyValueOf, keyValuePairs, sameItems, sameJson, sameValues } from './json';
 
 it('recognizes JSON objects, excluding arrays and null', () => {
     expect(isObject({})).toBe(true);
@@ -37,4 +37,30 @@ it('tells a value that came or went from one that stayed', () => {
     const before: Record<string, unknown> = { path: '/admin', tenant: { name: 'The Forge' } };
     expect(keepSame(before, { path: '/admin' })).toEqual({ path: '/admin' });
     expect(keepSame(before, { path: '/admin', home: undefined })).toEqual({ path: '/admin', home: undefined });
+});
+
+it("reads a key-value field's pairs from a list in its order, or from an object", () => {
+    expect(keyValuePairs([['wifi', 'forge-guest'], ['door', 2468], ['broken'], 'text'])).toEqual([
+        ['wifi', 'forge-guest'],
+        ['door', '2468'],
+    ]);
+    expect(keyValuePairs({ door: '2468', notes: null })).toEqual([
+        ['door', '2468'],
+        ['notes', ''],
+    ]);
+    expect(keyValuePairs(null)).toEqual([]);
+});
+
+it('writes the pairs that have a key, each key once, as a list in their order or as an object', () => {
+    const pairs: [string, string][] = [
+        ['wifi', 'old'],
+        [' ', 'typed'],
+        ['door', '2468'],
+        ['wifi', 'forge-guest'],
+    ];
+    expect(keyValueOf(pairs, true)).toEqual([
+        ['wifi', 'forge-guest'],
+        ['door', '2468'],
+    ]);
+    expect(keyValueOf(pairs, false)).toEqual({ wifi: 'forge-guest', door: '2468' });
 });

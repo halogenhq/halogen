@@ -65,7 +65,7 @@ Table metadata supplies three details.
 | `Json<Vec<String>>` | Tags input | Badges |
 | Enum | Select | Labelled badges and select filter |
 | `Json<Vec<E>>` with `HasOptions` | Checkbox list up to six choices, multiple select above six | Omitted |
-| `Json<BTreeMap<String, String>>` | Key-value field | Omitted |
+| `Json<BTreeMap<String, String>>` or `Json<Vec<(String, String)>>` | Key-value field | Omitted |
 | `Value` named `body`, `content`, `description`, `intro`, `summary` or `bio` | Rich editor | Omitted |
 | Belongs-to key | Relationship select | Relationship filter |
 | `PasswordHash` | Password input required on Create | Omitted |

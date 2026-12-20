@@ -8333,7 +8333,8 @@ export type TagsInput = FieldBase & {
     tagSuffix?: string;
 };
 /**
- * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.
+ * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings, or as a
+ * list of `[key, value]` pairs in their order where the field is `reorderable`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "KeyValue".
@@ -8347,6 +8348,16 @@ export type KeyValue = FieldBase & {
      * Text shown in an empty key input.
      */
     keyPlaceholder?: string;
+    /**
+     * Whether the pairs keep the order that the user gives them, by dragging a row's handle or with the
+     * keyboard, as a column that holds a list of pairs does. The value is then a list of `[key, value]`
+     * pairs rather than an object.
+     */
+    reorderable?: boolean;
+    /**
+     * Whether each row of reorderable pairs also has buttons that move it up and down.
+     */
+    reorderableWithButtons?: boolean;
     /**
      * The heading of the values' column. The renderer's default is the catalog's.
      */
@@ -8977,7 +8988,8 @@ export type IconEntry = EntryBase & {
     wrap?: boolean;
 };
 /**
- * An entry that shows a JSON object of text as a table, one row per key.
+ * An entry that shows a JSON object of text, or a list of `[key, value]` pairs in their order, as a table,
+ * one row per pair.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "KeyValueEntry".
