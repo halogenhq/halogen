@@ -75,6 +75,7 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: read
+      packages: read
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.forge.outputs.playwright }}-noble
       options: --user 1001
@@ -87,7 +88,10 @@ jobs:
     # database does and as the Forge's sorts expect (D41); the Alpine image's musl orders it by byte.
     services: &services
       postgres:
-        image: public.ecr.aws/docker/library/postgres:19
+        image: ghcr.io/halogenhq/ci/postgres:19
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_demo
@@ -153,6 +157,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      packages: read
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.forge.outputs.playwright }}-noble
       options: --user 1001

@@ -58,11 +58,15 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+      packages: read
       # The previous runs' reports.
       actions: read
     services: &services
       postgres:
-        image: public.ecr.aws/docker/library/postgres:19
+        image: ghcr.io/halogenhq/ci/postgres:19
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_bench
@@ -108,6 +112,7 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: read
+      packages: read
       actions: read
     services: *services
     env: *env
