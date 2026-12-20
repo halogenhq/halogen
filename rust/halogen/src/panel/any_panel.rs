@@ -15,6 +15,7 @@ use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AssetModule, Stylesheet};
 use crate::records::{ResourceError, UserRecords};
+use crate::resource::engine::writes::EditForm;
 use crate::resource::{Resource, ResourceIdentity};
 use crate::theme::Preset;
 use crate::{PanelUser, i18n, schema, tenancy};
@@ -193,6 +194,13 @@ impl<U> AnyPanel<U> {
         self.installed_plugins
             .iter()
             .any(|plugin| plugin.type_id == TypeId::of::<P>())
+    }
+
+    // The forms that the resources save their records with.
+    pub(crate) fn edit_forms(&self) -> impl Iterator<Item = EditForm<'_>> {
+        self.resources
+            .iter()
+            .filter_map(|resource| resource.writes()?.edit_form())
     }
 
     pub(crate) fn resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {

@@ -258,6 +258,12 @@ type RelatedColumn struct {
 	// Exact is whether a search matches the column's exact text, telling
 	// case and accents apart, rather than folding them.
 	Exact bool
+	// Model is the related records' type, which may embed their model beside
+	// a join row.
+	Model reflect.Type
+	// Trash is the column that holds when a related record was deleted, for
+	// a search to leave out those in the trash, or "" to look in them all.
+	Trash string
 }
 
 // JoinTable is the table between a list's records and their related records,
@@ -278,7 +284,7 @@ type TypeColumn struct {
 // morph-to relationship relates records of several models, which no column
 // names, and fails.
 func (p *Probe) RelatedColumnOf(relation Relation, column string) (RelatedColumn, error) {
-	related := RelatedColumn{Relation: relation.Name, Kind: relation.Kind, Table: TableOf(relation.Related), Owner: p.Table(), Column: column}
+	related := RelatedColumn{Relation: relation.Name, Kind: relation.Kind, Table: TableOf(relation.Related), Owner: p.Table(), Column: column, Model: relation.Related}
 	switch relation.Kind {
 	case "belongs_to":
 		related.Key, related.ForeignKey = relation.OwnerKey, relation.ForeignKey
@@ -362,6 +368,9 @@ const relatedAlias = "halogen_related"
 func (c RelatedColumn) holding(d db.Dialect, word string) (*db.Query, string) {
 	clause, value := dialect.Contains(d, relatedAlias+"."+c.Column, word, !c.Exact)
 	related := db.Table(c.Table+" as "+relatedAlias).WhereRaw(clause, value)
+	if c.Trash != "" {
+		related = related.WhereNull(relatedAlias + "." + c.Trash)
+	}
 	owner := relatedAlias + "." + c.Key
 	if c.Join != (JoinTable{}) {
 		related = related.Join(c.Join.Table, c.Join.Table+"."+c.Join.Related, "=", relatedAlias+"."+c.Key)
@@ -769,7 +778,7 @@ func relatedMatches(ctx context.Context, searched Searched, word string) ([]matc
 		if err != nil {
 			return nil, err
 		}
-		switch listed := searched.Table + "." + column.ForeignKey; {
+		switch listed := column.Owner + "." + column.ForeignKey; {
 		case len(values) > maxRelatedMatches:
 			matches = append(matches, match{column: listed, values: related.Select(owner)})
 		case len(values) > 0:

@@ -1,6 +1,6 @@
 # P26: Inline-editable columns, reordering and summaries
 
-- **Status:** in progress
+- **Status:** done
 - **Effort:** 5 d (+2 d for the v1 audit additions)
 - **Source:** `roadmap/research/filament-parity-2026-12-02.md`
 
