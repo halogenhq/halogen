@@ -85,7 +85,7 @@ Next (D84): the competitor gaps, before Y8, Z and the gate
        ‖ P23 T23.8 environment indicator ‖ P24 T24.6 progress column, entry and stat ‖ P30 T30.7 files deleted with their record
     F1b the closing check's code gaps, beside F1: P37 T37.7 Go's trashed records in a relationship column
        ‖ P34 T34.8 a host extension on the packed packages ‖ P17 T17.9 Go's generated transfers (all three before 0.5.0)
-       ‖ P41 T41.12 Go's spans, T41.13 Go's `--generate`
+       ‖ P41 T41.12 Go's spans, T41.13 Go's `--generate` ‖ P70 T70.65 the HTTP API's edition differences
     F2 P11 T11.8 a stat's range picker ‖ P14 T14.11 delete your own account ─▶ P15 T15.10 passkey sign-in
        ‖ P9 T9.8 managers over has-many-through, morph-many and morph-to-many ‖ P53 T53.6 restore from the activity log
     F3 P48 T48.7 calendar layout ─▶ T48.8 kanban layout ‖ P24 T24.7 sparkline column and entry ‖ P28 T28.8 icon picker
