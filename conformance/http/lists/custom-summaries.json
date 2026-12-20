@@ -1,0 +1,61 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The subscribers' list counts the languages that its readers read in, a custom summary over the distinct locales of the records that it keeps: both of the magazine's languages among the confirmed subscribers, and one once the query builder keeps the Vietnamese readers alone. The summary names itself and comes with its label.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "columns": {
+                                "$contains": [
+                                    {
+                                        "name": "email",
+                                        "summarizers": [{ "kind": "custom", "name": "languages", "label": "Languages" }],
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["allSummaries"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "allSummaries": { "email": { "custom": { "languages": 2 } } } }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "locale",
+                    "filter[builder][0][operator]": "is",
+                    "filter[builder][0][value]": "vi"
+                },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["allSummaries"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "allSummaries": { "email": { "custom": { "languages": 1 } } } }
+            }
+        }
+    ]
+}

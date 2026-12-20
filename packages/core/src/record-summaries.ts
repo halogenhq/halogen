@@ -23,7 +23,7 @@ export function summarizeRecords(columns: Column[], records: readonly Record<str
                 summary.sum = sum(values);
             } else if (summarizer.kind === 'average') {
                 summary.average = average(values);
-            } else {
+            } else if (summarizer.kind === 'range') {
                 summary.range = range(column, values);
             }
         }

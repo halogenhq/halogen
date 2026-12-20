@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -58,6 +60,53 @@ func TestASummaryTakesOnlyTheValuesItComputes(t *testing.T) {
 	} {
 		probe, l := bindProbe[ledger]()
 		if _, err := table.New(build(l)).BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the table binds with %v, not a problem that says %q", err, want)
+		}
+	}
+}
+
+func TestACustomSummaryCarriesItsNameAndHowItsValueReads(t *testing.T) {
+	probe, l := bindProbe[ledger]()
+	bound, err := table.New(
+		table.NewTextColumn(&l.Title).Summarize(
+			table.NewCustomSummary[int64]("approvers", db.Raw("count(distinct approved)")),
+			table.NewCustomSummary[string]("first_title", db.Raw("min(title)")).Label("First"),
+		),
+	).BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(bound.Schema.Columns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"summarizers":[{"kind":"custom","label":"Approvers","name":"approvers"},{"kind":"custom","label":"First","name":"first_title","plain":true}]`; !strings.Contains(string(encoded), want) {
+		t.Errorf("the columns %s hold no %s", encoded, want)
+	}
+	if title := bound.Summaries["title"]; len(title) != 2 || title[0].Name != "approvers" || title[0].Aggregate.SQL != "count(distinct approved)" || !title[0].Integer {
+		t.Errorf("the list sums the titles as %+v", title)
+	}
+
+	for want, build := range map[string]func(l *ledger) *table.TextColumn{
+		"a summary's name is a lowercase identifier": func(l *ledger) *table.TextColumn {
+			return table.NewTextColumn(&l.Title).Summarize(table.NewCustomSummary[int64]("Approvers", db.Raw("count(*)")))
+		},
+		"which is no number, text or moment": func(l *ledger) *table.TextColumn {
+			return table.NewTextColumn(&l.Title).Summarize(table.NewCustomSummary[[]string]("tags", db.Raw("min(tags)")))
+		},
+		"with two approvers summaries: keep one": func(l *ledger) *table.TextColumn {
+			return table.NewTextColumn(&l.Title).Summarize(table.NewCustomSummary[int64]("approvers", db.Raw("count(*)")), table.NewCustomSummary[int64]("approvers", db.Raw("count(*)")))
+		},
+		"can't sum up its approvers summary in the browser": func(l *ledger) *table.TextColumn {
+			return table.NewTextColumn(&l.Title).Summarize(table.NewCustomSummary[int64]("approvers", db.Raw("count(*)")))
+		},
+	} {
+		probe, l := bindProbe[ledger]()
+		built := table.New(build(l))
+		if strings.Contains(want, "browser") {
+			built = built.ClientSide()
+		}
+		if _, err := built.BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the table binds with %v, not a problem that says %q", err, want)
 		}
 	}

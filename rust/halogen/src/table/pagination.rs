@@ -279,6 +279,12 @@ impl TableSpec {
                 "{owner} can't group its records in the browser: remove `groups(..)` or `client_side()`"
             ));
         }
+        for name in self.custom_summaries() {
+            problems.push(format!(
+                "{owner} can't sum up its `{name}` summary in the browser, which has no query to run its aggregate \
+                 on: remove the summary or `client_side()`"
+            ));
+        }
         for sortable in self.sortable_columns() {
             if self.sort_target(sortable) != Some(SortTarget::Columns(vec![sortable])) {
                 problems.push(format!(
@@ -487,6 +493,24 @@ mod tests {
                  `max_selectable_records(5000)` or remove `client_side()`",
                 "Categories can't search `body` in the browser, which searches the values that its columns show: \
                  show it in a column or remove `client_side()`",
+            ]
+        );
+
+        let problems = Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::TITLE).summarize(crate::table::CustomSummary::<i64>::new(
+                    "writers",
+                    laravel::db::col("posts.user_id").count_distinct(),
+                )),
+            ))
+            .client_side()
+            .spec
+            .pagination_problems("Categories");
+        assert_eq!(
+            problems,
+            [
+                "Categories can't sum up its `writers` summary in the browser, which has no query to run its aggregate \
+                 on: remove the summary or `client_side()`"
             ]
         );
     }

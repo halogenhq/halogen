@@ -9240,12 +9240,21 @@
                     "description": "What the summary computes, which also names its value."
                 },
                 "label": {
-                    "description": "What the summary's value is headed by, rather than the kind's own word.",
+                    "description": "What the summary's value is headed by, rather than the kind's own word. A `custom` summary\nalways has one.",
                     "type": "string"
                 },
                 "locale": {
                     "description": "The BCP 47 locale that writes the summary's value, as in `\"vi-VN\"`, rather than the column's\nor the panel's.",
                     "type": "string"
+                },
+                "name": {
+                    "description": "The name of a `custom` summary, which it always has, under which a list's summaries carry its value\nin `custom`.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "plain": {
+                    "description": "Whether a `custom` summary's value is text, which shows as it is, rather than a number or a\nmoment, which shows as the column writes its values.",
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -9271,6 +9280,10 @@
                 {
                     "const": "range",
                     "description": "The smallest and the largest value."
+                },
+                {
+                    "const": "custom",
+                    "description": "A typed aggregate of the records that the host declares, which its `name` tells apart."
                 }
             ]
         },

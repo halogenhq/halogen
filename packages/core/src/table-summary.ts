@@ -16,6 +16,8 @@ import type { MessageKey, Translator } from './i18n';
 // renderer draws beside the value's icon in place of `value`.
 export type SummaryText = {
     kind: SummaryKind;
+    // Tells the summaries of one column apart: the kind, with a custom summary's name.
+    key: string;
     label: string;
     value: string;
     named: boolean;
@@ -25,7 +27,8 @@ export type SummaryText = {
 // `timeZone` is the one that a summary's moments are written in.
 export type SummaryOptions = { locale: string; timeZone?: string };
 
-const KINDS: Record<SummaryKind, MessageKey> = {
+// A custom summary comes with its label.
+const KINDS: Record<Exclude<SummaryKind, 'custom'>, MessageKey> = {
     sum: 'table.summary.sum',
     average: 'table.summary.average',
     count: 'table.summary.count',
@@ -39,8 +42,9 @@ export function summarizers(column: Column | undefined): Summarizer[] {
         : [];
 }
 
-// `values` is the column's entry of `ColumnSummaries`. A sum, an average and a range are written as the column writes
-// its values, between its prefix and suffix, and a count as a whole number.
+// `values` is the column's entry of `ColumnSummaries`. A sum, an average, a range and a custom summary's number or moment
+// are written as the column writes its values, between its prefix and suffix, a count as a whole number, and a custom
+// summary's text as it is.
 export function summaryTexts(
     column: Column,
     values: ColumnSummaries[string] | undefined,
@@ -54,9 +58,12 @@ export function summaryTexts(
             const written = valueText(text, value, locale, options.timeZone);
             return written === null ? t('table.summary.none') : `${text.prefix ?? ''}${written}${text.suffix ?? ''}`;
         };
-        const value = values?.[summarizer.kind];
         let written: string;
-        if (summarizer.kind === 'count') {
+        if (summarizer.kind === 'custom') {
+            const value = values?.custom?.[summarizer.name ?? ''];
+            written = summarizer.plain && typeof value === 'string' ? value : write(value);
+        } else if (summarizer.kind === 'count') {
+            const value = values?.count;
             written = formatNumber(value ?? 0, { locale }) ?? t('table.summary.none');
         } else if (summarizer.kind === 'range') {
             const range = values?.range;
@@ -65,7 +72,7 @@ export function summaryTexts(
                     ? t('table.summary.between', { min: write(range.min), max: write(range.max) })
                     : t('table.summary.none');
         } else {
-            written = write(value);
+            written = write(values?.[summarizer.kind]);
         }
         const icons = summarizer.icons
             ? values?.icons?.map(({ value, count }) => ({
@@ -75,7 +82,8 @@ export function summaryTexts(
             : undefined;
         return {
             kind: summarizer.kind,
-            label: summarizer.label ?? t(KINDS[summarizer.kind]),
+            key: summarizer.kind + (summarizer.name ?? ''),
+            label: summarizer.label ?? summarizer.name ?? t(KINDS[summarizer.kind as keyof typeof KINDS]),
             value: written,
             named: summarizer.label !== undefined,
             ...(icons ? { icons } : {}),

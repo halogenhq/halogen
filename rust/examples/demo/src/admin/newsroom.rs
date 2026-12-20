@@ -767,6 +767,8 @@ pub enum Newsroom {
     SubscribersNotYet,
     #[key("subscribers.subscribed")]
     SubscribersSubscribed,
+    #[key("subscribers.languages")]
+    SubscribersLanguages,
     #[key("subscribers.rules")]
     SubscribersRules,
     #[key("subscribers.subscription")]

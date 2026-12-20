@@ -68,7 +68,9 @@ pub(crate) use source::records_of;
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
 pub(crate) use spec::{ColumnSpec, FilterSpec, TableSpec};
 pub use spec::{RecordUrl, TableAccess};
-pub use summaries::{Average, Count, IntoSummarizers, Range, RangeValues, Ranged, Sum, Summarizer, Summary};
+pub use summaries::{
+    Average, Count, CustomSummary, IntoSummarizers, Range, RangeValues, Ranged, Sum, Summarizer, Summary,
+};
 pub use tab::{Is, Tab};
 
 pub use crate::model_column::{RelationKey, RelationValue};

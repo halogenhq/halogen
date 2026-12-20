@@ -37,6 +37,9 @@ test("a list's headers and rows", async ({ page }) => {
     expect(Math.abs(label - cell!.x - 8), 'the header’s label lines up with its cells').toBeLessThan(2);
 
     await page.goto('/admin/forge/subscribers');
+    // The readers, the charts above them and the summaries under them arrive after the page, and the pointer's row
+    // stays under the pointer once they have.
+    await page.waitForLoadState('networkidle');
     const rows = page.getByRole('table').getByRole('row');
     const [odd, even] = [rows.nth(1), rows.nth(2)];
     const stripe = await style(even, 'background-color');

@@ -264,6 +264,9 @@ func (t *Table) clientSideProblems(table *bind.Table, maxSelectable int, shown m
 	if len(table.Groups) > 0 {
 		problems = append(problems, errors.New("the table can't group its records in the browser: drop its Groups or ClientSide"))
 	}
+	for _, name := range bind.CustomSummaries(table.Summaries) {
+		problems = append(problems, fmt.Errorf("the table can't sum up its %s summary in the browser, which has no query to run its aggregate on: drop the summary or ClientSide", name))
+	}
 	for _, name := range table.Sortable {
 		if columns, computed := table.SortBy[name]; computed && !slices.Equal(columns, []string{name}) {
 			problems = append(problems, fmt.Errorf("the table can't sort by %s in the browser, which sorts a column by its own values: drop its sort or ClientSide", name))

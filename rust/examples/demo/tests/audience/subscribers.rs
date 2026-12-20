@@ -178,6 +178,45 @@ async fn a_reader_whose_listeners_fail_is_saved_all_the_same(app: Application) -
 }
 
 #[laravel::test]
+async fn the_newsletter_desk_reads_in_how_many_languages_its_readers_read(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    for (email, locale) in [
+        ("ann@example.com", "en"),
+        ("bao@example.com", "vi"),
+        ("chi@example.com", "vi"),
+    ] {
+        create!(Subscriber::factory() { email: email, locale: locale, status: SubscriberStatus::Subscribed, confirmed_at: Some(Timestamp::now()) })
+            .recycle(&forge)
+            .await?;
+    }
+    let languages = async |query: &[(&str, &str)]| {
+        app.halogen()
+            .tenant(&forge)
+            .query(query.to_vec())
+            .index::<SubscriberResource>()
+            .acting_as_past_challenge(&moderator)
+            .await
+            .assert_halogen()
+            .reload_only(&["allSummaries"])
+            .await
+    };
+
+    languages(&[])
+        .await
+        .equals("allSummaries", json!({ "email": { "custom": { "languages": 2 } } }));
+    // The query builder keeps the Vietnamese readers alone, who read in one language.
+    languages(&[
+        ("filter[builder][0][constraint]", "locale"),
+        ("filter[builder][0][operator]", "is"),
+        ("filter[builder][0][value]", "vi"),
+    ])
+    .await
+    .equals("allSummaries", json!({ "email": { "custom": { "languages": 1 } } }));
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_list_paints_before_its_readers_arrive(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
@@ -315,7 +354,10 @@ async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exac
     let counts = || -> Vec<String> {
         std::mem::take(&mut *queries.lock().unwrap())
             .into_iter()
-            .filter(|sql| sql.starts_with("select count(") && sql.contains("subscribers"))
+            // The summaries' query counts the readers' languages, which the list's count isn't.
+            .filter(|sql| {
+                sql.starts_with("select count(") && sql.contains("subscribers") && !sql.contains(" as summary_")
+            })
             .collect()
     };
     let list = |pairs: Vec<(&'static str, &'static str)>| {

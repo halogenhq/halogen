@@ -37,11 +37,11 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    Average, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, ColumnManagerLayout, Count, DateFilter,
-    DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, QueryBuilder,
-    QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint,
-    SelectFilter, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn,
-    TextSize, ToggleColumn, TrashedFilter,
+    Average, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, ColumnManagerLayout, Count, CustomSummary,
+    DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn,
+    QueryBuilder, QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn,
+    SelectConstraint, SelectFilter, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint,
+    TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -2677,7 +2677,17 @@ fn summaries() -> Vec<Built> {
         ))
         .groups([halogen::table::Group::new(Post::status).label("Status")])
         .to_schema();
-    vec![Built::table(footer), Built::table(grouped)]
+    let custom = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title).summarize(
+                CustomSummary::<String>::new("first_title", laravel::db::col("posts.title").min()).label("First title"),
+            ),
+            TextColumn::new(Post::fee)
+                .money("USD")
+                .summarize(CustomSummary::<f64>::new("unpaid", laravel::db::col("posts.fee").sum()).label("Unpaid")),
+        ))
+        .to_schema();
+    vec![Built::table(footer), Built::table(grouped), Built::table(custom)]
 }
 
 fn icon_counts() -> Vec<Built> {

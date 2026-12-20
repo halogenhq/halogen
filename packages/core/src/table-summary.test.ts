@@ -49,6 +49,7 @@ describe('table summaries', () => {
         expect(summaryTexts(published, values, t, { locale: 'en' })).toEqual([
             {
                 kind: 'count',
+                key: 'count',
                 label: 'table.summary.count',
                 value: '1,200',
                 named: false,
@@ -63,10 +64,10 @@ describe('table summaries', () => {
     it('write each value as the column writes its values, under its own label or its kind', () => {
         const values = { sum: '3750.50', average: 1875.25, count: 2, range: { min: '1250.50', max: '2500.00' } };
         expect(summaryTexts(fee, values, t, { locale: 'en' })).toEqual([
-            { kind: 'sum', label: 'Total fees', value: '€3,750.50', named: true },
-            { kind: 'average', label: 'table.summary.average', value: '€1,875.25', named: false },
-            { kind: 'count', label: 'table.summary.count', value: '2', named: false },
-            { kind: 'range', label: 'table.summary.range', value: 'table.summary.between', named: false },
+            { kind: 'sum', key: 'sum', label: 'Total fees', value: '€3,750.50', named: true },
+            { kind: 'average', key: 'average', label: 'table.summary.average', value: '€1,875.25', named: false },
+            { kind: 'count', key: 'count', label: 'table.summary.count', value: '2', named: false },
+            { kind: 'range', key: 'range', label: 'table.summary.range', value: 'table.summary.between', named: false },
         ]);
     });
 
@@ -79,8 +80,31 @@ describe('table summaries', () => {
             summarizers: [{ kind: 'average', locale: 'de' }, { kind: 'sum' }],
         } as Column;
         expect(summaryTexts(pinned, { average: 7.5, sum: null }, t, { locale: 'en' })).toEqual([
-            { kind: 'average', label: 'table.summary.average', value: '7,5 min', named: false },
-            { kind: 'sum', label: 'table.summary.sum', value: 'table.summary.none', named: false },
+            { kind: 'average', key: 'average', label: 'table.summary.average', value: '7,5 min', named: false },
+            { kind: 'sum', key: 'sum', label: 'table.summary.sum', value: 'table.summary.none', named: false },
+        ]);
+    });
+
+    it("write a custom summary's number as the column writes its values, and its text as it is", () => {
+        const custom = {
+            ...base,
+            component: 'TextColumn',
+            name: 'fee',
+            numeric: { currency: 'EUR' },
+            summarizers: [
+                { kind: 'custom', name: 'unpaid', label: 'Unpaid' },
+                { kind: 'custom', name: 'first_writer', label: 'First writer', plain: true },
+            ],
+        } as Column;
+        expect(
+            summaryTexts(custom, { custom: { unpaid: '1250.50', first_writer: 'An Pham' } }, t, { locale: 'en' }),
+        ).toEqual([
+            { kind: 'custom', key: 'customunpaid', label: 'Unpaid', value: '€1,250.50', named: true },
+            { kind: 'custom', key: 'customfirst_writer', label: 'First writer', value: 'An Pham', named: true },
+        ]);
+        expect(summaryTexts(custom, {}, t, { locale: 'en' }).map((text) => text.value)).toEqual([
+            'table.summary.none',
+            'table.summary.none',
         ]);
     });
 

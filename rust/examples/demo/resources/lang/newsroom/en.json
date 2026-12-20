@@ -381,6 +381,7 @@
     "subscribers.confirmed": "Confirmed",
     "subscribers.not_yet": "Not yet",
     "subscribers.subscribed": "Subscribed",
+    "subscribers.languages": "Languages",
     "subscribers.rules": "Rules",
     "subscribers.subscription": "Subscription",
     "subscribers.segment": "Segment",

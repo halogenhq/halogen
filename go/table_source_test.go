@@ -9,6 +9,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
@@ -43,7 +44,7 @@ func parcelKey(p *parcel) *string { return &p.Code }
 
 func TestASourceRefusesUnsupportedTableOperationsAtBoot(t *testing.T) {
 	source := halogen.NewSourceTable(&carrier{}, parcelKey, func(p *parcel) *table.Table {
-		return table.New(table.NewTextColumn(&p.Code).Searchable(), table.NewTextColumn(&p.Delay).Sortable()).
+		return table.New(table.NewTextColumn(&p.Code).Searchable(), table.NewTextColumn(&p.Delay).Sortable().Summarize(table.NewCustomSummary[int64]("late", db.Raw("count(delay)")))).
 			Filters(table.NewTernaryFilter(&p.Delivered))
 	})
 	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
@@ -53,7 +54,7 @@ func TestASourceRefusesUnsupportedTableOperationsAtBoot(t *testing.T) {
 		t.Fatal("unsupported source accepted")
 	}
 	message := err.Error()
-	for _, want := range []string{"sort by delay", "row key code", "cannot search", "filter delivered"} {
+	for _, want := range []string{"sort by delay", "row key code", "cannot search", "filter delivered", "custom summary late"} {
 		if !strings.Contains(message, want) {
 			t.Errorf("missing %q in %s", want, message)
 		}
