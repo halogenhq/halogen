@@ -17,6 +17,7 @@ pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
             );
         });
     }
+    code.extend(super::pageless::represented(declaration));
     code.extend(quote! {
         for (hook, exposure) in [("ai", &ai), ("api", &api)] {
             for name in exposure.actions() {

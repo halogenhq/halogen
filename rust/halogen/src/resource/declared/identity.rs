@@ -86,6 +86,10 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
         self.parts.facts.is_simple
     }
 
+    fn has_pages(&self) -> bool {
+        self.parts.facts.has_pages
+    }
+
     fn default_registration_slug(&self) -> Option<String> {
         self.parts.facts.default_registration_slug.clone()
     }

@@ -32,6 +32,8 @@ pub(crate) struct Args {
     pub without_sticky_form_actions: bool,
     pub autosave: Option<Expr>,
     pub input: Option<Path>,
+    // The type that the records of a resource without pages read as.
+    pub representation: Option<Path>,
     pub parent: Option<Type>,
     pub parent_relationship: Option<Ident>,
     pub soft_deletes: Option<Ident>,
@@ -71,6 +73,7 @@ struct ResourceArgs {
     record_title_attribute: Option<PreservedStrExpr>,
     version: Option<Path>,
     input: Option<Path>,
+    representation: Option<Path>,
     #[darling(map = Some)]
     parent: Option<Type>,
     parent_relationship: Option<PreservedStrExpr>,
@@ -109,6 +112,7 @@ impl Args {
             record_title_attribute,
             version,
             input,
+            representation,
             parent,
             parent_relationship,
             cluster,
@@ -251,6 +255,7 @@ impl Args {
             without_sticky_form_actions: without_sticky_form_actions.is_present(),
             autosave: expr(autosave),
             input,
+            representation,
             parent,
             parent_relationship,
             soft_deletes,

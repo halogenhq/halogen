@@ -220,6 +220,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         without_sticky_form_actions: false,
         autosave: None,
         input,
+        representation: None,
         parent: None,
         parent_relationship: None,
         soft_deletes: None,

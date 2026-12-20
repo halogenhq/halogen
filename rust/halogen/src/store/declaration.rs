@@ -322,6 +322,7 @@ impl<R: StoreResource> StoreParts<R> {
                 edit: pages.edit,
                 delete: can(Capability::Delete),
             },
+            has_pages: true,
         };
         let writes =
             &STORE_WRITES[usize::from(declaration.version_check) * 2 + usize::from(hooks.form_locked.is_some())];

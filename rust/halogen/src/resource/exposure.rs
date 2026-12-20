@@ -274,6 +274,14 @@ impl InputMapping {
             schema: I::json_schema,
         }
     }
+
+    // The whole input of a resource without pages, whose write checks and decodes it.
+    pub(crate) fn whole<I: Input>() -> Self {
+        Self {
+            decode: Ok,
+            schema: I::json_schema,
+        }
+    }
 }
 
 /// What an action's tool says and takes in place of the action's modal.

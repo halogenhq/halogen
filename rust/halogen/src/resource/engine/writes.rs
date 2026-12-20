@@ -927,6 +927,16 @@ fn validate<'a>(
     files: &'a RelatedFiles,
 ) -> BoxFuture<'a, FormInput> {
     Box::pin(async move {
+        // A resource without pages has no form: its input checks itself, and the resource's rules check it too.
+        let checked = match engine.check_input(&write.values, record.map(|(record, _)| record)) {
+            Some(checked) => Some(checked.await?),
+            None => None,
+        };
+        if checked.is_some() {
+            let input = FormInput::whole_input(write);
+            writer.stop_precognition(&input, form, operation, &mut |_| {}).await?;
+            return Ok(input);
+        }
         let edit = engine.edit_form();
         let facts = edit.record;
         let (record, stored) = record.unzip();

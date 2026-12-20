@@ -207,9 +207,12 @@ impl Described<'_> {
             insert(paths, base.to_owned(), |item| item.post = Some(self.create(body)));
         }
         if access.updates {
-            // An update saves the fields that it sends alone, so none is required.
+            // An update saves the form's fields that it sends alone, so none is required. An input of its own is
+            // decoded whole.
             let mut body = input(Write::Edit);
-            body.remove("required");
+            if self.input.is_none() {
+                body.remove("required");
+            }
             insert(paths, record.clone(), |item| item.patch = Some(self.update(body)));
         }
         if access.deletes {
