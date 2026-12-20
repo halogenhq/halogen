@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
-use laravel::inertia::{ProvidesScrollMetadata, ScrollMetadata};
-use laravel::pagination::{CursorPaginator, Paginator, SimplePaginator};
+use laravel::inertia::ScrollMetadata;
+use laravel::pagination::{Paginator, SimplePaginator};
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
+use super::cursor::CursorPage;
 use super::finders::find;
 use super::model::ModelFacts;
 use super::options::{choosable, labelled};
@@ -147,7 +148,7 @@ pub(super) async fn model_page(
         reachable: model.with_relations(source.scoped(), &loaded, &trash),
         sort: Sort::of(model, table, query, trash)?,
     };
-    let (records, page) = read_page(table, query, narrowing, &listing).await?;
+    let (records, page) = read_page(engine.slug(), table, query, narrowing, &listing).await?;
     let matching = listing.matching;
     let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records)?;
     let (mut page_summaries, mut all_summaries) = (None, None);
@@ -228,6 +229,7 @@ pub(super) fn client_query(table: &TableSpec, query: TableQuery) -> TableQuery {
 }
 
 async fn read_page(
+    resource: &str,
     table: &TableSpec,
     query: &TableQuery,
     narrowing: &Narrowing,
@@ -254,7 +256,7 @@ async fn read_page(
             (records, Page::Simple(page))
         }
         PaginationMode::Cursor | PaginationMode::Infinite => {
-            let (records, page) = listing.cursor_page(per_page, query.cursor.clone()).await?;
+            let (records, page) = CursorPage::read(resource, listing, per_page, query.cursor.clone()).await?;
             (records, Page::Cursor(page))
         }
     };
@@ -275,7 +277,7 @@ pub(crate) enum Page {
     Limited(SimplePaginator<()>),
     Numbered(Paginator<()>),
     Simple(SimplePaginator<()>),
-    Cursor(CursorPaginator<()>),
+    Cursor(CursorPage),
     // A page of a record store's rows, which the store counted, or not.
     Source {
         total: Option<u64>,
@@ -306,7 +308,7 @@ impl Page {
 
     fn scroll(&self) -> Option<ScrollMetadata> {
         match self {
-            Self::Cursor(page) => Some(page.scroll_metadata()),
+            Self::Cursor(page) => Some(page.scroll()),
             _ => None,
         }
     }
@@ -317,7 +319,7 @@ impl Page {
         Ok(match self {
             Self::Numbered(page) => serde_json::to_value(page.map(row))?,
             Self::Limited(page) | Self::Simple(page) => serde_json::to_value(page.map(row))?,
-            Self::Cursor(page) => serde_json::to_value(page.map(row))?,
+            Self::Cursor(page) => page.fill(row)?,
             Self::Source { total, page, per_page } => source_page(filled.collect(), total, page, per_page, "page")?,
         })
     }

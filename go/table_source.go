@@ -245,7 +245,9 @@ func (t *sourceTable) addTitle(ctx context.Context, row schema.ResourceRecord, r
 	return err
 }
 
-// Table places a source table below the page's form. Its query lives under table.
+// Table places a source table below the page's form. Its query lives under
+// table. An image on a private disk shows to nobody, since no policy says who
+// may view a row.
 func (pg *Page[D, U]) Table[R any](t *SourceTable[R, U]) *Page[D, U] {
 	pg.engine.table = t.engine
 
@@ -265,6 +267,9 @@ func (pg *schemaPage) tableData(r *web.Request) (schema.TableWidgetData, error) 
 	declared.IconNodes = icons.Of(declared)
 	listing, err := pg.table.read(r, seen, query, "table[page]")
 	if err != nil {
+		return schema.TableWidgetData{}, err
+	}
+	if err := imageURLs(r, seen.list.Images, pg.table.key, &listing.Records, nil); err != nil {
 		return schema.TableWidgetData{}, err
 	}
 	data := schema.TableWidgetData{Resource: declared, Records: listing.Records, RecordIconNodes: icons.Named(listing.CellIcons...), Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}

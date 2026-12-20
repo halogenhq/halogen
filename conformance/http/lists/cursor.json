@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A list that pages by cursor sends ten records a page and the cursor of the next while there is one, under the namespace of its relation manager: the editor's Reviews hold more than ten posts, so the first page has a next cursor and no previous one, and a search of the Reviews for the six reviewed posts “in practice” fits one page, with no next cursor. The Reviews sort by their author's name through the cursor, which pages by the joined name and the post's key: An Pham's posts 1 and 9, Bao Le's 6, then Linh Tran's 4, 8 and 12.",
+    "description": "A list that pages by cursor sends ten records a page and the cursor of the next while there is one, under the namespace of its relation manager: the editor's Reviews hold more than ten posts, so the first page has a next cursor and no previous one, and a search of the Reviews for the six reviewed posts “in practice” fits one page, with no next cursor. The Reviews sort by their author's name through the cursor, which pages by the joined name and the post's key: An Pham's posts 1 and 9, Bao Le's 6, then Linh Tran's 4, 8 and 12. The server seals its cursors, so one that a request writes itself, here after the post 9, reads as the first page.",
     "persona": "editor",
     "steps": [
         {
@@ -85,6 +85,40 @@
                                 { "id": 12, "user__name": "Linh Tran", "$etc": true }
                             ],
                             "next_cursor": null,
+                            "prev_cursor": null,
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/edit",
+                "query": { "relation": "reviewed_posts", "reviewed_posts[cursor]": "eyJfcG9pbnRzVG9OZXh0SXRlbXMiOnRydWUsInBvc3RzLmlkIjo5fQ" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:reviewed_posts": {
+                        "records": {
+                            "data": [
+                                { "id": 1, "$etc": true },
+                                { "id": 4, "$etc": true },
+                                { "id": 6, "$etc": true },
+                                { "id": 8, "$etc": true },
+                                { "id": 9, "$etc": true },
+                                { "id": 12, "$etc": true },
+                                { "id": 14, "$etc": true },
+                                { "id": 16, "$etc": true },
+                                { "id": 17, "$etc": true },
+                                { "id": 20, "$etc": true }
+                            ],
+                            "next_cursor": "$any",
                             "prev_cursor": null,
                             "$etc": true
                         },

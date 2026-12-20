@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use app::models::{Meetup, MeetupKind, MeetupPolicy, PostPolicy, Role, Speaker, User, Venue};
 use halogen::action::Actions;
-use halogen::ai::{AiAccess, Tool};
+use halogen::ai::{AiAccess, Scope, Tool};
 use halogen::api::ApiAccess;
 use halogen::entries::{Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{Form, Group, Repeater, Section, TextInput};
@@ -245,6 +245,26 @@ impl halogen::ResourceHooks for TeaserResource {
     }
 }
 
+/// Its meetups are titled with the seats that the hosts hold back, which no agent reads.
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "door-lists")]
+impl halogen::ResourceHooks for DoorListResource {
+    fn record_title(meetup: &Meetup) -> String {
+        format!("{} with {} held seats", meetup.title, meetup.reserved_seats)
+    }
+
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((TextInput::new(Meetup::title).required(),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),))
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().update().without_fields([Meetup::reserved_seats])
+    }
+}
+
 /// Its form edits the meetup's venue, whose phone number the admins alone see.
 #[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "gatherings")]
 impl halogen::ResourceHooks for GatheringResource {
@@ -390,6 +410,10 @@ fn with_open_houses() -> Application {
 
 fn with_teasers() -> Application {
     serving(app::admin::panel().resource::<TeaserResource>())
+}
+
+fn with_door_lists() -> Application {
+    serving(app::admin::panel().resource::<DoorListResource>())
 }
 
 fn with_gatherings() -> Application {
@@ -717,6 +741,41 @@ async fn a_program_reads_no_column_that_an_entry_masks(app: Application) -> lara
                 "{role:?} reads {sent}"
             );
         }
+    }
+    Ok(())
+}
+
+#[laravel::test(app = with_door_lists)]
+async fn an_agent_s_save_tells_no_title_that_comes_from_a_field_it_doesn_t_read(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let meetup = line_up().await?;
+    let admin = staff(Role::Admin).await?;
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&admin)
+        .scopes([Scope::Read, Scope::Write]);
+    let read = mcp
+        .tool(Tool::GetRecord, json!({ "resource": "door-lists", "key": meetup.id }))
+        .await;
+    read.assert_ok();
+    let saved = mcp
+        .tool(
+            Tool::UpdateRecord,
+            json!({
+                "resource": "door-lists",
+                "key": meetup.id,
+                "version": read.structured()["version"],
+                "values": { "title": "Rust Saigon" },
+            }),
+        )
+        .await;
+    saved.assert_ok();
+    for answer in [read.structured(), saved.structured()] {
+        let told = answer.to_string();
+        assert!(!told.contains("held seats"), "the agent reads {told}");
     }
     Ok(())
 }

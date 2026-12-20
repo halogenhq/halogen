@@ -434,9 +434,15 @@ func (pg *resourcePages) imageURLs(r *web.Request, rows []any, records *schema.R
 }
 
 func (r *resource) imageURLs(ctx context.Context, records *schema.Records, readable map[string]bool) error {
+	return imageURLs(ctx, r.resolved.list.Images, r.resolved.routeKey, records, readable)
+}
+
+// imageURLs puts the URL of each image in place of its path. A private image shows in the rows that readable holds, by
+// their key under the column key.
+func imageURLs(ctx context.Context, images []bind.ImageColumn, key string, records *schema.Records, readable map[string]bool) error {
 	for _, row := range recordRows(*records) {
-		mayRead := readable[keyOf(row[r.resolved.routeKey])]
-		for _, image := range r.resolved.list.Images {
+		mayRead := readable[keyOf(row[key])]
+		for _, image := range images {
 			value, ok := row[image.Name]
 			if !ok {
 				continue

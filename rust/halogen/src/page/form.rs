@@ -74,7 +74,7 @@ pub(crate) async fn mounted_record<D: Input + Sync>(
             }
         }
     }
-    let entries = form.entry_states(operation, &ErasedRecord::new("", &data), &attributes)?;
+    let entries = form.entry_states(operation, &ErasedRecord::new("", &data), &attributes, access)?;
     let fields: Vec<&str> = form.fields().map(|field| field.name()).collect();
     let shown = attributes
         .into_iter()

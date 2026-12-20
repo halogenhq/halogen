@@ -434,7 +434,7 @@ impl FormComponentSpec for SectionSpec<dyn FormComponentSpec> {
     }
 
     fn restrictions(&self) -> Vec<Restriction<'_>> {
-        let own = self.shown.restriction(self.fields());
+        let own = self.shown.restriction(self.fields(), self.entries());
         own.into_iter().chain(children_restrictions(&self.components)).collect()
     }
 
