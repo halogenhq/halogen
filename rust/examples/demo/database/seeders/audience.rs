@@ -89,6 +89,12 @@ const ISSUES: [SeededIssue; 6] = [
 /// who opened it and the addresses that refused it. The third tracks no opens, and the fourth waits for its report.
 const DELIVERIES: [(i32, i32, i32); 3] = [(482, 213, 6), (488, 197, 4), (491, 0, 3)];
 
+/// The readers whom each of The Forge's sent issues went to, whose addresses took the email or refused it.
+const READERS: [i32; 4] = [488, 492, 494, 495];
+
+/// The Anvil's readers when its first issue went out.
+const ANVIL_READERS: i32 = 45;
+
 /// The Anvil's issues, numbered from 1 as The Forge's are, with the same parts.
 const ANVIL_ISSUES: [SeededIssue; 2] = [
     (
@@ -147,6 +153,7 @@ pub async fn audience() -> laravel::Result<()> {
             r#"<p>Hi <span data-type="mergeTag" data-id="first_name">{{{{ First name }}}}</span>,</p><p>{intro}</p>"#
         );
         let lead = lead(&forge, leads_with).await?;
+        let readers = READERS.get(usize::try_from(number - 1)?).copied();
         let issue = create!(Issue {
             publication_id: forge.id,
             number,
@@ -160,6 +167,8 @@ pub async fn audience() -> laravel::Result<()> {
             status,
             send_at: (status == IssueStatus::Scheduled).then(|| at(3, 1, 0)).transpose()?,
             sent_at: sent,
+            readers,
+            reached: readers,
             created_at: at(written, 1, 0)?,
         })
         .await?;
@@ -198,6 +207,8 @@ pub async fn audience() -> laravel::Result<()> {
             sections: sections(subject),
             status: if sent { IssueStatus::Sent } else { IssueStatus::Draft },
             sent_at: sent.then(|| at(-14, 1, 0)).transpose()?,
+            readers: sent.then_some(ANVIL_READERS),
+            reached: sent.then_some(ANVIL_READERS),
             created_at: at(if sent { -17 } else { -1 }, 1, 0)?,
         })
         .await?;

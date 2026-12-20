@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{ColumnSpan, ContainerSize, DateFormat, NumberFormat, Responsive, is_false};
+use super::{ColumnSpan, ContainerSize, DateFormat, NumberFormat, Responsive, StatProgress, is_false};
 use crate::props::{RecordAbilities, RecordActionStates, TableQuery, TableSummaries};
 use crate::{ActionItem, Color, Form, Icon, IconNodes, Resource, Version};
 
@@ -168,7 +168,8 @@ pub struct Stat {
     pub description_values: BTreeMap<String, FormattedValue>,
     /// The icon beside the description.
     pub description_icon: Option<Icon>,
-    /// The color of the description and of the sparkline, unless they set their own.
+    /// The color of the description and of the sparkline, unless they set their own, and of the target's
+    /// bar, unless its thresholds do.
     pub color: Option<Color>,
     /// The color of the description and its icon.
     pub description_color: Option<Color>,
@@ -179,6 +180,8 @@ pub struct Stat {
     pub chart: Vec<f64>,
     /// How the value compares with the one of the period before it.
     pub comparison: Option<StatComparison>,
+    /// The target that the value fills a bar toward.
+    pub progress: Option<StatProgress>,
 }
 
 /// How the renderer writes a value that a number or a timestamp gives, in the reader's locale and a

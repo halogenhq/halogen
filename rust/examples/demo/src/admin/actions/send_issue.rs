@@ -1,6 +1,7 @@
 use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::Access;
+use laravel::db::{self, col};
 use laravel::mail;
 use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
@@ -8,6 +9,7 @@ use laravel::time::Timestamp;
 use super::send_test_issue::email;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::IssueResource;
+use crate::events::IssueReachedReaders;
 use crate::models::{Issue, IssuePolicy, IssueStatus, Subscriber, SubscriberStatus, User};
 
 /// Sends an issue to every subscribed reader, from its View page, where the editor reads it through
@@ -36,15 +38,17 @@ impl Action<IssueResource> for SendIssue {
     }
 
     async fn handle(issue: &mut Issue, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        issue
-            .update()
-            .status(IssueStatus::Sent)
-            .sent_at(Some(Timestamp::now()))
-            .await?;
         let readers = Subscriber::query()
             .filter(Subscriber::publication_id.eq(issue.publication_id))
             .filter(Subscriber::status.eq(SubscriberStatus::Subscribed))
             .get()
+            .await?;
+        issue
+            .update()
+            .status(IssueStatus::Sent)
+            .sent_at(Some(Timestamp::now()))
+            .readers(Some(i32::try_from(readers.len())?))
+            .reached(Some(0))
             .await?;
         for reader in &readers {
             SendIssueEmail {
@@ -84,6 +88,34 @@ impl SendIssueEmail {
         issue.load((Issue::lead, Issue::publication)).await?;
         let message = email(&issue, &reader.locale, |tag| reader.merge_tag(tag)).await?;
         mail::to(reader.email.as_str()).send(message).await?;
+        // The reader has the email, so a count that fails must not send it again.
+        if let Err(error) = count_reached(&mut issue).await {
+            laravel::report(error);
+        }
         Ok(())
     }
+}
+
+/// Counts one more reader of `issue`, and announces each whole percent alone, so that a send to thousands of readers
+/// broadcasts a hundred times.
+async fn count_reached(issue: &mut Issue) -> laravel::Result<()> {
+    let publication = issue.publication.slug.clone();
+    db::table("issues")
+        .filter(col("id").eq(issue.id))
+        .increment("reached", 1)
+        .await?;
+    issue.refresh().await?;
+    let (Some(reached), Some(readers @ 1..)) = (issue.reached, issue.readers) else {
+        return Ok(());
+    };
+    let percent = |reached: i32| i64::from(reached) * 100 / i64::from(readers);
+    if percent(reached) > percent(reached - 1) {
+        IssueReachedReaders {
+            publication,
+            issue: issue.id,
+        }
+        .dispatch()
+        .await?;
+    }
+    Ok(())
 }

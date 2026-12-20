@@ -587,7 +587,8 @@ impl Format {
                 | BuiltinColumn::ToggleColumn(_)
                 | BuiltinColumn::CheckboxColumn(_)
                 | BuiltinColumn::SelectColumn(_)
-                | BuiltinColumn::TextInputColumn(_),
+                | BuiltinColumn::TextInputColumn(_)
+                | BuiltinColumn::ProgressColumn(_),
             )
             | Err(_) => Some(Self::Raw),
         }
