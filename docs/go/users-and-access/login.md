@@ -13,39 +13,45 @@ prerequisites:
 filament: login
 ---
 
-A panel has a login page from the start, which takes staff back to the page they asked for. Decide first [who may use the panel](panel-access.md), and give the application its session authentication.
+Configure session authentication and [panel access](panel-access.md) before you set up login. The panel returns staff to the page they requested after they sign in.
 
 ## Use the built-in login
 
-The page is at `/admin/login` in a panel named `admin`. A guest who opens any other page of the panel lands there, and returns to the page they wanted once they log in. A user who is already logged in goes from the login page to the panel's home.
+Guests who open a protected page go to `/admin/login` on the default panel. If a signed-in user visits the login page, the panel sends them home.
 
-The form asks for the login, the password and **Remember me**. The login is the user's `email`, as in Shop, unless the panel's `LoginField` names another column. The inputs carry the `username` and `current-password` autocomplete tokens for password managers. An unknown account, a wrong password and a user whom the panel's access rule refuses all read **These credentials do not match our records.** With a [second factor](mfa.md) set up, the right credentials lead to its challenge.
+Shop uses the default login column, `email`. Set `LoginField` to use another column. The form also asks for a password and offers **Remember me**. The `username` and `current-password` autocomplete hints identify the inputs to password managers.
 
-The form works before the panel's JavaScript has loaded, and without it. The root view writes it into the page's HTML with its CSRF token, and the browser submits it as a plain form post. A success redirects to the intended page. A failure returns with its error and the login that was typed, never the password. When the script starts, it takes over the form with what the user has typed and the field they are in.
+The initial HTML includes the form and CSRF token. A plain form post works before JavaScript loads or with scripts disabled. On failure, the form shows the error and keeps the login, discarding the password. The renderer preserves input and focus when it takes over.
 
-**Remember me** sets a cookie that logs the user in again for 400 days. `RememberFor` on the [`auth.Session`](https://laravel.com/go/docs/0.x/authentication#remembering-users) of the application's web group shortens that, for the application's login and the panel's alike. The cookie stands in for the password alone, so a second factor's challenge still shows.
+Unknown accounts, wrong passwords and denied panel access all produce **These credentials do not match our records.** If the user has a [second factor](mfa.md), login finishes after the challenge.
 
-**Log out** in the user menu ends the session and the user's remembered logins on every device, and returns to the login page.
+**Remember me** restores a login after the session ends, even across browser restarts. The cookie lasts 400 days and replaces only the password step. To shorten its lifetime for both the application and panel, set `RememberFor` on the web group's [`auth.Session`](https://laravel.com/go/docs/0.x/authentication#remembering-users).
+
+**Log out** in the user menu posts to `{panel}/logout`. It ends the session, revokes remembered logins across devices and returns to the login page.
 
 ## Limit failed logins
 
-Five failures a minute are allowed from one network, whatever the logins. A network is an IPv4 address alone, or an IPv6 address with the rest of its `/64`, which one host often holds whole. `LoginRateLimit` takes another of Laravel for Go's `rate.Limit`:
+Halogen groups failed attempts by network. It counts each IPv4 address separately and groups IPv6 addresses by `/64`. A single host can use many addresses in that prefix. Switching between them doesn't reset the count. If `r.IP()` returns a value that can't be parsed as an address, Halogen counts that value separately.
+
+The network limit defaults to five failures per minute across all logins. Pass a Laravel for Go `rate.Limit` to `LoginRateLimit` to change it.
 
 ::include[../../../go/examples/shop/docs/users-and-access/login/limit/panel.go#users-and-access/login/1]{meta='title="admin/panel.go"'}
 
-A second limit allows five failures a minute for one login from one network, and can't be changed. It reads `Ana@example.com`, `ana@example.com` and `ána@example.com` as one login, since a database may match them to one account. A refusal by a [check of your own](customize-auth-pages.md#check-the-request-before-credentials) counts as a failure too. A success clears the second limit and leaves the first as it is.
+A second, fixed limit allows five failures per minute for one login on that network. Halogen groups `Ana@example.com`, `ana@example.com` and `ána@example.com` because the database can match them to one account. A [custom authentication check](customize-auth-pages.md#check-the-request-before-credentials) that refuses access counts against both limits. Success clears only the count for that login and network.
 
-Past either limit, the panel refuses the attempt before it reads the password, dispatches `Lockout`, and shows the wait under the login field without emptying the form. `r.IP()` has to be the client's address for this to work. Behind a load balancer, [trust it as a proxy](https://laravel.com/go/docs/0.x/middleware#trusting-proxies), or every visitor shares one limit.
+At either limit, Halogen skips the password check, dispatches `Lockout` and shows the wait under the login field without clearing the form. [Configure trusted proxies](https://laravel.com/go/docs/0.x/middleware#trusting-proxies) so `r.IP()` identifies the client. Otherwise everyone behind the proxy can share a limit.
 
 ## Make every attempt take as long
 
-An unknown login can be refused before any password is hashed, so the time of an answer could tell an attacker which accounts exist. The panel therefore holds each login attempt, and each request for a [reset link](password-reset.md), until its timebox has passed since the request began. A success waits as a failure does. The timebox is 500 milliseconds unless `Timebox` sets it:
+Looking up an unknown account can take less time than checking a password. To reduce what response times reveal, Halogen sets a default timebox of 500 milliseconds for both successful and failed password checks and for [reset link requests](password-reset.md).
+
+Use `Timebox` to set the duration.
 
 ::include[../../../go/examples/shop/docs/users-and-access/login/timebox/panel.go#users-and-access/login/2]{meta='title="admin/panel.go"'}
 
-Choose more than the slowest attempt takes on your servers, which is one password check at the application's hashing cost with the user's queries. An attempt that runs past the timebox answers when it is done, and logs the warning `Panel request overran its timebox` with both times. An attempt past a limit answers at once, since the limits don't depend on whether the account exists.
+Measure the slowest password check at your hashing cost, including user queries. Choose a timebox above that duration. If work overruns, the panel responds when it finishes and logs `Panel request overran its timebox` with both times. Attempts that hit a limit return immediately because the limit is independent of account existence.
 
-A timebox of zero or less fails the boot:
+A zero or negative timebox fails at boot.
 
 ```text
 halogen: the admin panel: the timebox 0s isn't positive: give Timebox a millisecond or more
@@ -53,27 +59,27 @@ halogen: the admin panel: the timebox 0s isn't positive: give Timebox a millisec
 
 ## Move the login page
 
-`LoginRouteSlug("sign-in")` serves the page at `{panel}/sign-in`. The slug is one path segment, different from those of the panel's other account pages, resources, pages and clusters. A slash fails the boot:
+Call `LoginRouteSlug("sign-in")` to serve `{panel}/sign-in`. Choose one segment distinct from every other account page, resource, page and cluster. A slash fails at boot.
 
 ```text
 halogen: the admin panel: the login page's slug "sign/in" isn't one path segment of letters, digits, - and _
 ```
 
-To change the form itself, such as its notice, its fields' order or their help, [give the panel a page of your own](customize-auth-pages.md). `WithoutRevealablePasswords` takes the button that shows a password off every built-in account form. A password field of a resource has its own setting.
+To change the notice, field order or help while keeping panel authentication, [customize the account forms](customize-auth-pages.md). `WithoutRevealablePasswords` hides password reveal buttons on all built-in account forms. Resource fields have separate settings.
 
 ## Share an application login
 
-`WithoutLogin` sends the panel's guests to the application's own login page, the route named `login`. `auth.RedirectIntended` returns them to the page they asked for. An Inertia visit loads the panel's page in full, so the application's answer may be any page.
+Call `WithoutLogin` to send guests to your application's route named `login`. Use `auth.RedirectIntended` to return them to their destination. An Inertia visit loads the destination in full, so the application can serve any login page.
 
-The panel's access rule, its second factors and its email verification apply to a user who logged in there as well.
+Panel access checks and second factors still apply. The panel also enforces its email verification rule.
 
 ## Observe failures and success
 
-The panel dispatches `halogen.LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut`, each with the panel and the IP address and none with a password, and logs each one. `LoggedIn.Remembered` is true for a user whom the remember cookie brought back, before any second factor's challenge. When that user returns through one of the application's own pages, the panel has no login to report.
+Listen for `LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut` in `halogen`. The panel logs each event. Events include the panel and IP information and omit passwords. `LoggedIn.Remembered` marks a return through the remember cookie before any second factor challenge. If the application restores the user on its own page first, the panel reports no login.
 
-Laravel for Go's events of package `auth` fire beside them, once each, so a listener on those hears the application's login and the panel's. An attempt dispatches `auth.AttemptingLogin`, then `auth.LoggedIn` or `auth.LoginFailed`. An attempt past a limit dispatches `auth.LoginThrottled` alone. `auth.LoginFailed` names the `User` when the panel refused them, and has none after a wrong password.
+Laravel's `auth` events let a single listener cover application and panel logins. Each fires once. An attempt emits `AttemptingLogin`, then `LoggedIn` or `LoginFailed`. A throttled attempt emits only `LoginThrottled` on Laravel's side. `auth.LoginFailed.User` identifies a user denied panel access. A wrong password leaves it `nil`.
 
-[Server events](../reference/events.md) lists the events. An [account test](../testing/accounts.md) checks them with Laravel for Go's event fake, for a wrong password and for a user whom the panel refuses.
+Check [account events](../reference/events.md) and session state in [account tests](../testing/accounts.md) for both a wrong password and denied admission. Use Laravel for Go's event fake.
 
 ## See also
 

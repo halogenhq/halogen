@@ -332,7 +332,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Set it above the slowest path on the panel's hardware, a password check at the application's
     /// bcrypt cost with the user's queries. A request that takes longer answers at once and logs a
     /// warning with its budget and the time it took. A throttled attempt answers at once, since the
-    /// throttle counts by address and login whether or not the account exists.
+    /// limits apply whether or not the account exists.
     ///
     /// # Panics
     ///
@@ -441,12 +441,14 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Throttles the failed logins from one IP address, whatever login they try, to `limit`, rather
-    /// than five a minute, as in `login_rate_limit(Limit::per_minute(10))`. Above it, every attempt
-    /// from the address, a right password's too, is a `429` until the limit lets one through. A
-    /// success doesn't count, so staff who share an office's address don't lock each other out.
-    /// The address is `request.ip()`: behind a load balancer, trust it with
-    /// `middleware.trust_proxies([..])`, or every user shares its address.
+    /// Sets the failed login limit across all accounts on one network. Halogen counts each IPv4
+    /// address separately and groups IPv6 addresses by `/64`. The default is five failures per minute.
+    /// Use `login_rate_limit(Limit::per_minute(10))` to allow ten across accounts. Each login on
+    /// that network still has a separate limit of five failures per minute.
+    ///
+    /// At either limit, the panel skips the password check and shows the wait on the login field.
+    /// A successful login clears only that login's count. Behind a load balancer, configure
+    /// `middleware.trust_proxies([..])` so `request.ip()` identifies the client.
     pub fn login_rate_limit(mut self, limit: Limit) -> Self {
         self.checks.sets("login_rate_limit");
         self.auth.login_rate_limit = limit;

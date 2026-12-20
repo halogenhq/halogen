@@ -10,13 +10,15 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find a Filament 6 call in the left column and use the Go declaration beside it. For a whole workflow, read [how the two frameworks compare](../getting-started/coming-from-filament.md).
+Look up a Filament 6 method or command on the left and its Go declaration on the right. For a complete workflow, see [Coming from Filament](../getting-started/coming-from-filament.md).
 
 ## The rules of the translation
 
-Keep the concept's name and use Go's grammar around it. A field, a column or an entry takes a pointer into the probe, the zero value of the model that the form, table or infolist function receives. A constructor is `NewX` in its area's package, and an action is a type. A setter's suffix says what it takes: an operation (`On`), an expression (`When`), a function that runs on the server (`Func`), a policy ability (`For`) or a container size (`From`). Laravel's validation names keep their meaning.
+Halogen uses Filament's names where the concepts match. Check the Go signature for each call. A constructor is `NewX` in the area's package. An action is a type. For a field, column or entry, pass a pointer into the probe, the zero model value supplied to your form, table or infolist function.
 
-Filament is a naming reference, not a spec. A PHP method that takes a value or a closure becomes a family of setters in Halogen, never one method that takes either, so check the signature of the one you pick. A title or a label takes `i18n.Words`: a `string`, or an `i18n.Label` from a catalog. A function that does I/O or reads the request takes `ctx context.Context` first.
+Where PHP accepts a fixed value or closure in one method, Go provides separate setters. Suffixes identify operations (`On`), expressions (`When`), server functions (`Func`), policy abilities (`For`) and container sizes (`From`). Validation rules keep Laravel's names and meanings.
+
+Pass a `string` or a catalog's `i18n.Label` for `i18n.Words` in titles and labels. Functions that read the request or do I/O take `ctx context.Context` first.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -33,7 +35,7 @@ Filament is a naming reference, not a spec. A PHP method that takes a value or a
 
 ## Commands
 
-Each command runs as `laravel <command>`, and [Console commands](commands.md) lists their flags.
+Run commands with `laravel <command>`. See [Console commands](commands.md) for flags.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -52,12 +54,12 @@ Each command runs as `laravel <command>`, and [Console commands](commands.md) li
 | A plugin's skeleton | `make:halogen-plugin`, with `--module` |
 | An icon set's package | `make:halogen-icon-set`, the repository of an [icon set](../panels/icons.md#publish-a-set) module |
 | Publishing stubs | `halogen:stubs` |
-| `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | None: the renderer's assets are embedded in your binary. Build your own themes and asset modules before deployment, and upgrade the panel and its renderer, packages of one module, with `go get halogenhq.dev/halogen/console`. |
+| `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | None: the renderer's assets are embedded in your binary. Build your own themes and asset modules before deployment, and upgrade the panel and its renderer, packages of one module, with `go get halogenhq.dev/halogen@v0.5.0`. |
 | `filament:check-translations` | The boot check: a catalog of `i18n.NewCatalog` needs every key in each panel locale. `Translations` refuses a key that Halogen has no message for, and keeps the English message of a key that it leaves out. |
 
 ## Panels
 
-A panel is a value that its builder configures, and [Panels](../panels/index.md) covers each option.
+Configure the panel value through its builder. [Panels](../panels/index.md) lists the options.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -104,7 +106,7 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 
 ## Tenancy
 
-Tenancy is typed by the tenant's model, and [Tenant boundaries](../tenancy/index.md) explains the scope that it adds.
+Use your tenant model as the type argument. See [Tenant boundaries](../tenancy/index.md) for the resulting scope.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -120,7 +122,7 @@ Tenancy is typed by the tenant's model, and [Tenant boundaries](../tenancy/index
 
 ## Resources
 
-A resource is a value of `panels.NewResource[models.Order]()`, whose setters take its form, table, infolist and hooks as functions. [Resources](../resources/index.md) covers its pages and hooks.
+Build a resource with `panels.NewResource[models.Order]()`. Pass functions for its form, table, infolist and hooks. See [Resources](../resources/index.md) for pages and hooks.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -155,7 +157,7 @@ A resource is a value of `panels.NewResource[models.Order]()`, whose setters tak
 
 ## Forms
 
-Fields take pointers into the model's probe, and [Forms](../forms/index.md) covers each field and layout.
+Pass pointers to the model's fields. See [Forms](../forms/index.md) for fields and layouts.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -191,7 +193,7 @@ Fields take pointers into the model's probe, and [Forms](../forms/index.md) cove
 
 ## Tables
 
-Columns take pointers into the probe too, and [Tables, queries and filters](../tables/index.md) covers each column and option.
+Bind columns to probe fields with pointers. [Tables, queries and filters](../tables/index.md) lists column options.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -222,7 +224,7 @@ Columns take pointers into the probe too, and [Tables, queries and filters](../t
 
 ## Filters
 
-Filters are typed by the field that they filter, and [Filter basics](../tables/filter-basics.md) covers what every kind shares.
+The field determines the filter's type. See [Filter basics](../tables/filter-basics.md) for shared options.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -238,7 +240,7 @@ Filters are typed by the field that they filter, and [Filter basics](../tables/f
 
 ## Infolists
 
-Entries mirror columns, and [Infolists](../infolists/index.md) covers each one.
+Build [infolist entries](../infolists/index.md) the same way you build columns.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -248,7 +250,7 @@ Entries mirror columns, and [Infolists](../infolists/index.md) covers each one.
 
 ## Actions
 
-Actions are types, and [Actions](../actions/index.md) covers their definition, authorization and placement.
+Define an action type and choose where to place it. See [Actions](../actions/index.md) for definitions and authorization.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -272,7 +274,7 @@ Actions are types, and [Actions](../actions/index.md) covers their definition, a
 
 ## Dashboards and widgets
 
-Dashboards and widgets are values and types, and [Dashboards and widgets](../widgets/index.md) covers their content.
+Use the values and types in [Dashboards and widgets](../widgets/index.md) to arrange dashboard content.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -286,7 +288,7 @@ Dashboards and widgets are values and types, and [Dashboards and widgets](../wid
 
 ## Tests
 
-Tests send requests through `laraveltest` and read the pages with `halogentest`, and [Testing a panel](../testing/index.md) covers each helper. A record is named by its route key, which for Shop's orders is the number.
+Send requests with `laraveltest` and inspect pages with `halogentest`. Identify records by route key, such as Shop's order number. See [Testing a panel](../testing/index.md) for helpers.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -301,7 +303,7 @@ Tests send requests through `laraveltest` and read the pages with `halogentest`,
 
 ## Not in Halogen
 
-These Filament capabilities have no matching Halogen declaration. Choose an application-level solution only where its boundary and authorization stay explicit.
+For these Filament features, use application code only where you can define its scope and permissions explicitly.
 
 | Filament 6 | In Halogen |
 |---|---|
@@ -314,7 +316,7 @@ These Filament capabilities have no matching Halogen declaration. Choose an appl
 
 ## Halogen only
 
-These capabilities rest on Halogen's contract, its boot checks or its SPA boundary, and Filament has no direct counterpart.
+The following capabilities depend on Halogen's contract, startup checks or single-page application architecture. Filament has no direct equivalent.
 
 | Halogen | Does |
 |---|---|
