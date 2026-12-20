@@ -61,6 +61,9 @@ func createIssuesTable(ctx context.Context) error {
 		table.String("status").Default("draft")
 		table.Timestamp("send_at").Nullable()
 		table.Timestamp("sent_at").Nullable()
+		// How many readers a sent issue goes to, and how many of them its emails have reached so far.
+		table.Integer("readers").Nullable()
+		table.Integer("reached").Nullable()
 		table.Timestamps()
 
 		// Each title numbers its own newsletter's issues.

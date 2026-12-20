@@ -44,7 +44,7 @@ For a [custom component](custom-components.md), give the props type generated fr
 
 A field, column or entry receives `V | null` as its value, and a field's `onChange` takes the same type. Without `V`, a field takes any form value, and a column or entry receives `unknown`.
 
-A `ResourceRecord` holds the record's columns as `unknown`. Beside them, the server can add `$title`, the title that the resource words for the record, and `$cells`, what the columns' callbacks give each cell. Read them with `recordTitle(resource, record)` and `cellState(record, name)`.
+A `ResourceRecord` holds the record's columns as `unknown`. Beside them, the server can add `$title`, the title that the resource words for the record, `$cells`, what the columns' callbacks give each cell, and `$maxValues`, the number that fills each progress bar whose maximum is the record's own. Read them with `recordTitle(resource, record)`, `cellState(record, name)` and, from `@halogenhq/core/progress`, `ownMaxValue(record, name)`.
 
 ## Inertia's page types
 
@@ -312,6 +312,7 @@ Import these subpaths of `@halogenhq/core` with the feature that needs them.
 | `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |
 | `./formatted-date` | Write a timestamp, a date or a time of day with `formatDate`, as [the formats](#numbers-and-dates) describe |
 | `./formatted-value` | Write a stat's moment, size or length of time with `formatValue`, and its description's values with `replaceValues` |
+| `./progress` | Find the value, the maximum and the color that a progress bar draws with `progressBar(value, max, { color, thresholds })`, or `null` where the value shows alone, and read a record's own maximum with `ownMaxValue` |
 | `./filters`, `./date-filter`, `./query-builder` | Render filter forms, read their values' labels with `createFilterLabels`, resolve date ranges with `dateRange` and build rules |
 | `./import` | Read a file's header for the columns' mapping |
 | `./table` | Run a list's query with `createListSession`, its selection with `createSelection` and its summaries with `createAllSummaries`, and read its sorts, groups, pages, saved views, summaries and lazy columns |

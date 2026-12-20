@@ -1,0 +1,217 @@
+{
+    "description": "ProgressColumn.",
+    "cases": [
+        {
+            "name": "a bar toward each record's own maximum, or every record's, which stops at either end while its text keeps the value, and the value alone for a record without a maximum",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "ProgressColumn",
+                            "name": "position",
+                            "label": "Checklist",
+                            "sortable": true,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta"
+                        },
+                        {
+                            "component": "ProgressColumn",
+                            "name": "reading_time",
+                            "label": "Reading time",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta",
+                            "maxValue": 20,
+                            "color": "info",
+                            "placeholder": "Not measured"
+                        },
+                        {
+                            "component": "ProgressColumn",
+                            "name": "fee",
+                            "label": "Fee",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "maxValue": 2000,
+                            "thresholds": [
+                                {
+                                    "from": 75,
+                                    "color": "warning"
+                                },
+                                {
+                                    "from": 100,
+                                    "color": "danger"
+                                }
+                            ]
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "position": 3,
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "$maxValues": {
+                        "position": 9
+                    }
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "position": 12,
+                    "reading_time": 20,
+                    "fee": 2400,
+                    "$maxValues": {
+                        "position": 8
+                    }
+                },
+                {
+                    "id": 3,
+                    "title": "Letters to the editor",
+                    "position": -1,
+                    "reading_time": null,
+                    "fee": 0,
+                    "$maxValues": {
+                        "position": 5
+                    }
+                },
+                {
+                    "id": 4,
+                    "title": "Errata",
+                    "position": 4,
+                    "reading_time": 25,
+                    "fee": 1600
+                }
+            ],
+            "expect": [
+                {
+                    "role": "progressbar",
+                    "name": "Checklist"
+                },
+                {
+                    "role": "progressbar",
+                    "name": "Reading time"
+                },
+                {
+                    "role": "progressbar",
+                    "name": "Fee"
+                },
+                {
+                    "text": {
+                        "message": "values.progress",
+                        "replace": {
+                            "value": "3",
+                            "max": "9"
+                        }
+                    }
+                },
+                {
+                    "text": {
+                        "message": "values.progress",
+                        "replace": {
+                            "value": "12",
+                            "max": "8"
+                        }
+                    }
+                },
+                {
+                    "text": {
+                        "message": "values.progress",
+                        "replace": {
+                            "value": "-1",
+                            "max": "5"
+                        }
+                    }
+                },
+                {
+                    "text": "4"
+                },
+                {
+                    "text": {
+                        "message": "values.progress",
+                        "replace": {
+                            "value": "7",
+                            "max": "20"
+                        }
+                    }
+                },
+                {
+                    "text": "Not measured"
+                },
+                {
+                    "text": {
+                        "message": "values.progress",
+                        "replace": {
+                            "value": "25",
+                            "max": "20"
+                        }
+                    }
+                },
+                {
+                    "text": {
+                        "message": "values.progress",
+                        "replace": {
+                            "value": "1,250.5",
+                            "max": "2,000"
+                        }
+                    }
+                },
+                {
+                    "text": {
+                        "message": "values.progress",
+                        "replace": {
+                            "value": "2,400",
+                            "max": "2,000"
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}

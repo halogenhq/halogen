@@ -4,6 +4,7 @@ import {
     type CustomColumnProps,
     type IconColumn,
     type ImageColumn,
+    type ProgressColumn,
     type ResourceRecord,
     type TextColumn,
 } from '@halogenhq/core';
@@ -288,6 +289,73 @@ describe('ImageColumnCell', () => {
         expect([first.style.marginInlineStart, second.style.marginInlineStart]).toEqual(['0px', '-12px']);
         expect(second.style.boxShadow).toBe('0 0 0 3px var(--color-background)');
         expect(photos.querySelector('.flex-wrap')).not.toBeNull();
+    });
+});
+
+describe('ProgressColumnCell', () => {
+    const seats: ProgressColumn & { component: 'ProgressColumn' } = {
+        ...base,
+        component: 'ProgressColumn',
+        label: 'Reserved seats',
+    };
+    const cell = (value: unknown, record: ResourceRecord = {}, column: Partial<ProgressColumn> = {}) =>
+        render(<ColumnCell column={{ ...seats, ...column }} value={value} record={record} />).container;
+
+    it('fills a bar toward the record’s own maximum, named by the column and read as its text', () => {
+        const row = cell(6, { $maxValues: { value: 80 } }, { maxValue: 100 });
+        const bar = screen.getByRole('progressbar', { name: 'Reserved seats' });
+        expect(bar.getAttribute('aria-valuenow')).toBe('6');
+        expect(bar.getAttribute('aria-valuemax')).toBe('80');
+        expect(bar.getAttribute('aria-valuetext')).toBe('6 of 80');
+        expect(row.textContent).toBe('6 of 80');
+    });
+
+    it('keeps the value as it is above its maximum and below zero, where the bar stops', () => {
+        for (const [value, at] of [
+            [96, '80'],
+            [-4, '0'],
+        ] as const) {
+            expect(cell(value, {}, { maxValue: 80 }).textContent).toBe(`${value} of 80`);
+            expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe(at);
+            cleanup();
+        }
+    });
+
+    it('shows the value alone without a maximum above zero, and the placeholder without a value', () => {
+        expect(cell(6, { $maxValues: { value: 0 } }).textContent).toBe('6');
+        expect(screen.queryByRole('progressbar')).toBeNull();
+        cleanup();
+        expect(cell(6).textContent).toBe('6');
+        cleanup();
+        expect(cell(null, {}, { maxValue: 80, placeholder: 'Not started' }).textContent).toBe('Not started');
+    });
+
+    it('colors the bar by the share of its maximum', () => {
+        const thresholds = [{ from: 100, color: 'danger' as const }];
+        const color = (value: number, column?: Partial<ProgressColumn>) => {
+            cell(value, {}, { maxValue: 80, ...column });
+            const fill = screen.getByRole('progressbar').querySelector<HTMLElement>('[style*="width"]');
+            cleanup();
+            return fill?.style.backgroundColor;
+        };
+        expect([color(6), color(80), color(80, { thresholds })]).toEqual([
+            'var(--chart-1)',
+            'var(--success)',
+            'var(--danger)',
+        ]);
+    });
+
+    it('shows the description that the row carries under the bar, outside the row’s link', () => {
+        render(
+            <ColumnCell
+                column={{ ...seats, maxValue: 80 }}
+                value={6}
+                record={{ $cells: { value: { description: '4 held for sponsors' } } }}
+                link={(content) => <a href="/admin/meetups/1">{content}</a>}
+            />,
+        );
+        expect(screen.getByRole('link').querySelector('[role="progressbar"]')).not.toBeNull();
+        expect(screen.getByText('4 held for sponsors').closest('a')).toBeNull();
     });
 });
 

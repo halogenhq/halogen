@@ -10,3 +10,8 @@ const RecordTitle = "$title"
 // translatable column's or entry's value, by name, where the shown locale had
 // none and the translation driver fell back to another.
 const RecordLocales = "$locales"
+
+// MaxValues is the key under which a record, a list's row or an infolist's
+// entry states carry what fills the bar of each progress column or entry whose
+// maximum is the record's own, by name.
+const MaxValues = "$maxValues"

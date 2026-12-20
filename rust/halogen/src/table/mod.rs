@@ -31,6 +31,7 @@ pub use columns::checkbox_column::CheckboxColumn;
 pub use columns::color_column::{ColorColumn, Colors};
 pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
+pub use columns::progress_column::ProgressColumn;
 pub use columns::select_column::SelectColumn;
 pub use columns::text_column::{
     Aggregated, ColumnList, Computed, Counted, Joined, Loaded, Related, Stored, TextColumn,
