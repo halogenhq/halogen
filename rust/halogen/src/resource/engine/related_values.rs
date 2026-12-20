@@ -1,6 +1,7 @@
 //! The values of a form that rows outside the record's own hold, which a save takes from its input and writes beside
-//! the record's row: the links of a `#[belongs_to_many]` field, the items of a has-many repeater, and the record of a
-//! layout over a `#[has_one]` relation, which follow the record, or over a `#[belongs_to]` relation, which precedes it.
+//! the record's row: the links of a `#[belongs_to_many]` field, the items of a has-many repeater, the record of a
+//! layout over a `#[has_one]` relation, which follow the record, or over a `#[belongs_to]` relation, which precedes it,
+//! a relation manager's join row and a plugin's value. The write path asks each through [`RelatedValue`] alone.
 
 use std::any::Any;
 use std::sync::Mutex;
@@ -8,13 +9,14 @@ use std::sync::Mutex;
 use laravel::db::{self, TransactionObserver};
 use serde_json::{Map, Value};
 
+use super::model::ModelFacts;
 use super::writer::Writer;
 use super::writes::EditForm;
 use crate::action::Replica;
 use crate::events::FieldChange;
 use crate::form::input::FormInput;
 use crate::form::spec::FormSpec;
-use crate::form::{FileRules, ItemKeys, KeptUpload, Rollback, StoredFiles, UploadTarget, kept_upload};
+use crate::form::{FieldAccess, FileRules, ItemKeys, KeptUpload, Rollback, StoredFiles, UploadTarget, kept_upload};
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::CheckboxListOptions;
 
@@ -47,6 +49,31 @@ pub(crate) trait RelatedValue: Send + Sync {
         value
     }
 
+    /// Narrows `access`, the writer's to the form's fields, by what they may do with the rows that the value keeps for
+    /// `record`, or that a create makes without one. None by default.
+    fn access<'a>(
+        &'a self,
+        edit: &'a EditForm<'a>,
+        writer: &'a dyn Writer,
+        record: Option<&'a ErasedRecord<'a>>,
+        access: &'a mut FieldAccess,
+    ) -> BoxFuture<'a, ()> {
+        let _ = (edit, writer, record, access);
+        Box::pin(async { Ok(()) })
+    }
+
+    /// Whether a create of the model can't do without the value, which the save validates as a required field.
+    fn is_required_by(&self, model: &ModelFacts) -> bool {
+        let _ = model;
+        false
+    }
+
+    /// Whether the save pairs the items that `input` sends with the related records by the keys that they carry, which
+    /// [`ItemKeys`] reads before the validation drops them.
+    fn pairs_items(&self) -> bool {
+        false
+    }
+
     /// Checks what `input` writes beside the field's own rules, against `record`, the record that an edit changes,
     /// and `stored`, its values, with `files`, the uploads that the save may take.
     fn check<'a>(
@@ -60,6 +87,13 @@ pub(crate) trait RelatedValue: Send + Sync {
     ) -> BoxFuture<'a, ()> {
         let _ = (form, writer, input, record, stored, files);
         Box::pin(async { Ok(()) })
+    }
+
+    /// Whether `form`, which `keys` pair with their records, was entered over other rows than `stored`, the record's
+    /// values, holds: another save changed them since the user opened the record, though the save may carry no version.
+    fn is_overtaken(&self, edit: &EditForm<'_>, form: &FormInput, keys: &ItemKeys, stored: &Value) -> bool {
+        let _ = (edit, form, keys, stored);
+        false
     }
 
     /// Takes what the save writes out of `form`, before the resource's hooks see the input: `None` when the input

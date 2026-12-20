@@ -25,10 +25,8 @@ pub async fn database_transactions<U: Send + Sync + 'static>(declared: Option<bo
 pub(crate) struct SaveTransactions {
     /// The form has a tree, whose check that the record doesn't nest under itself locks rows.
     pub(crate) has_tree: bool,
-    /// The form has a related value, such as the links of a `#[belongs_to_many]` field.
+    /// The form has a related value, such as the links of a `#[belongs_to_many]` field or a has-many repeater's items.
     pub(crate) has_related_values: bool,
-    /// The form has a has-many repeater, whose related records a save writes.
-    pub(crate) has_children: bool,
     /// The resource has `form_locked`, which an update checks again on the locked row.
     pub(crate) has_form_locked: bool,
     /// The save may store or replace files (see `takes_files`), whose copies end as its transaction does.
@@ -74,7 +72,7 @@ fn sorted_keys(mut keys: Vec<String>) -> Value {
 impl SaveTransactions {
     /// Whether a create runs in a transaction, where `enabled` tells whether the resource's writes do.
     pub(crate) const fn create(self, enabled: bool) -> bool {
-        enabled || self.has_related_values || self.has_children || self.has_files
+        enabled || self.has_related_values || self.has_files
     }
 
     /// Whether an update runs in a transaction, where `enabled` tells whether the resource's writes do,
@@ -146,19 +144,15 @@ mod tests {
         assert!(!locked.create(false));
         assert!(locked.update(false, false));
 
-        let links = SaveTransactions {
+        let related = SaveTransactions {
             has_related_values: true,
-            ..plain
-        };
-        let children = SaveTransactions {
-            has_children: true,
             ..plain
         };
         let files = SaveTransactions {
             has_files: true,
             ..plain
         };
-        for related in [links, children, files] {
+        for related in [related, files] {
             assert!(related.create(false));
             assert!(related.update(false, false));
         }
