@@ -175,9 +175,11 @@ func TestAWritesChoicesReadInTheRequestsLocale(t *testing.T) {
 }
 
 type press struct {
-	Country   string            `json:"country"`
-	Printed   *string           `json:"printed"`
-	Languages db.JSON[[]string] `json:"languages"`
+	Country   string             `json:"country"`
+	Printed   *string            `json:"printed"`
+	Languages db.JSON[[]string]  `json:"languages"`
+	Spoken    *db.JSON[[]string] `json:"spoken"`
+	Channels  *db.JSON[[]string] `json:"channels"`
 }
 
 func TestAWriteSaysWhichCodesASelectTakes(t *testing.T) {
@@ -186,6 +188,8 @@ func TestAWriteSaysWhichCodesASelectTakes(t *testing.T) {
 		form.NewCountrySelect(&p.Country).HelperText("Where it prints."),
 		form.NewCountrySelect(&p.Printed).Only("VN", "SG"),
 		form.NewLanguageSelect(&p.Languages).Multiple().Only("vi", "en"),
+		form.NewLanguageSelect(&p.Spoken).Multiple().Only("vi", "en"),
+		form.NewCheckboxList(&p.Channels).Options(form.Option("web", "Web")),
 	).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
@@ -194,7 +198,9 @@ func TestAWriteSaysWhichCodesASelectTakes(t *testing.T) {
 	for column, want := range map[string]string{
 		"country":   `{"description":"Where it prints. An ISO 3166-1 country code, such as VN.","title":"Country","type":"string"}`,
 		"printed":   `{"description":"An ISO 3166-1 country code, such as VN.","enum":["VN","SG",null],"title":"Printed","type":["null","string"]}`,
-		"languages": `{"default":[],"description":"A BCP 47 language tag, such as vi.","items":{"enum":["vi","en"],"type":"string"},"title":"Languages","type":["null","array"]}`,
+		"languages": `{"default":[],"description":"A BCP 47 language tag, such as vi.","items":{"enum":["vi","en"],"type":"string"},"title":"Languages","type":"array"}`,
+		"spoken":    `{"default":[],"description":"A BCP 47 language tag, such as vi.","items":{"enum":["vi","en"],"type":"string"},"title":"Spoken","type":["null","array"]}`,
+		"channels":  `{"default":[],"items":{"oneOf":[{"const":"web","title":"Web"}]},"title":"Channels","type":["null","array"]}`,
 	} {
 		got, err := json.Marshal(write.properties[column], json.Deterministic(true))
 		if err != nil || string(got) != want {

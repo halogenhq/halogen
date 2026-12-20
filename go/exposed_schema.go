@@ -134,6 +134,9 @@ func fieldProps(components []schema.Component) map[string]map[string]jsontext.Va
 // described, and the form's rules check every value whatever the schema says.
 func fieldSchema(input bind.Input, props map[string]jsontext.Value) map[string]any {
 	described := typeSchema(input.WireType())
+	if column := input.Field.Type; column != nil && column.Kind() != reflect.Pointer {
+		withoutNull(described)
+	}
 	text := func(name string) string {
 		var value string
 		if raw, ok := props[name]; ok {
@@ -183,7 +186,7 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value) map[string]a
 		if raw, ok := props["multiple"]; ok {
 			_ = json.Unmarshal(raw, &multiple)
 		}
-		if multiple || described["type"] == "array" {
+		if multiple || kindOf(described) == "array" {
 			described["items"] = map[string]any{"oneOf": choices}
 		} else {
 			if nullable(described) {
@@ -320,6 +323,13 @@ func kindOf(described map[string]any) string {
 	}
 
 	return ""
+}
+
+// Go reads null as an empty list or map, which a column that isn't nullable doesn't hold.
+func withoutNull(described map[string]any) {
+	if kind := kindOf(described); kind == "array" || kind == "object" {
+		described["type"] = kind
+	}
 }
 
 func nullable(described map[string]any) bool {
