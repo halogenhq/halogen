@@ -37,8 +37,8 @@ func anyoneOf(*models.User) auth.Ability[models.User] {
 
 // Its roster is owned through the staff's titles, and a host's own service
 // hires a writer and puts them on the title's staff itself.
-func rosterDesk() *halogen.Panel[models.User] {
-	roster := halogen.For[models.User]().NewResource[models.User]().
+func roster() *halogen.Resource[models.User, models.User] {
+	return halogen.For[models.User]().NewResource[models.User]().
 		Slug("roster").
 		TenantOwnershipRelationship(func(u *models.User) *[]models.Publication { return &u.Publications }).
 		CreateRecordFunc(func(ctx context.Context, u *models.User) (*models.User, error) {
@@ -56,26 +56,21 @@ func rosterDesk() *halogen.Panel[models.User] {
 		Form(func(u *models.User) *form.Form {
 			return form.New(form.NewTextInput(&u.Name).Required().MaxLength(255).Unique())
 		}).
-		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) })
+		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name).Searchable()) })
+}
 
+func rosterDesk() *halogen.Panel[models.User] {
 	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
-		Resources(roster)
+		Resources(roster())
 }
 
 func TestANameIsUniqueWithinTheTitleThatTheJoinTableLinks(t *testing.T) {
 	client := tests.New(t, withPanel(rosterDesk()))
 	ctx := client.Context()
-	member := func(name, email string, publication *models.Publication) *models.User {
-		user := create(t, ctx, &models.User{Name: name, Email: email, Password: "unused", Role: models.RoleAuthor})
-		if err := model.Attach(ctx, publication, user); err != nil {
-			t.Fatal(err)
-		}
-		return user
-	}
-	member("Mai Tran", "mai.tran@anvil.example.test", title(t, ctx, "anvil"))
-	first := member("Lan Pham", "lan.pham@forge.example.test", title(t, ctx, "forge"))
-	second := member("Hoa Le", "hoa.le@forge.example.test", title(t, ctx, "forge"))
+	member(t, ctx, "Mai Tran", "mai.tran@anvil.example.test", title(t, ctx, "anvil"))
+	first := member(t, ctx, "Lan Pham", "lan.pham@forge.example.test", title(t, ctx, "forge"))
+	second := member(t, ctx, "Hoa Le", "hoa.le@forge.example.test", title(t, ctx, "forge"))
 	admin := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
 	rename := func(user *models.User) string { return "/press/forge/roster/" + strconv.FormatInt(user.ID, 10) }
 
@@ -101,4 +96,23 @@ func TestAWriterWhomAServicePutsOnTheTitleIsOnItOnce(t *testing.T) {
 	if len(writer.Publications) != 1 || writer.Publications[0].Slug != "forge" {
 		t.Errorf("the writer is on the titles %v", writer.Publications)
 	}
+}
+
+func member(t *testing.T, ctx context.Context, name, email string, publication *models.Publication) *models.User {
+	t.Helper()
+	user := create(t, ctx, &models.User{Name: name, Email: email, Password: "unused", Role: models.RoleAuthor})
+	if err := model.Attach(ctx, publication, user); err != nil {
+		t.Fatal(err)
+	}
+
+	return user
+}
+
+func TestTheRosterDoesNotReachAWritersOtherTitle(t *testing.T) {
+	client := tests.New(t, withPanel(rosterDesk()))
+	ctx := client.Context()
+	writer := member(t, ctx, "Mai Tran", "mai.tran@anvil.example.test", title(t, ctx, "anvil"))
+	admin := tests.As(t, client, models.RoleAdmin)
+	halogentest.ReadList(t, admin.Get("/press/anvil/roster?search=Mai").AssertOK()).AssertCanSeeTableRecords(writer.ID)
+	halogentest.AssertTenantIsolation(t, client, "press", roster(), tests.Staff(t, ctx, models.RoleAdmin), title(t, ctx, "forge"), writer)
 }

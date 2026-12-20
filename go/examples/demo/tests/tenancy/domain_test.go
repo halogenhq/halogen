@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
 	"demo/models"
@@ -121,4 +122,16 @@ func TestAGuestLogsInOnThePanelsOwnHost(t *testing.T) {
 	editor.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).PostJSON("http://forge.example.test/press/logout", map[string]any{}).
 		AssertConflict().
 		AssertHeader("X-Inertia-Location", "http://localhost/press/login")
+}
+
+func TestEachHostListsOnlyItsTitlesWriters(t *testing.T) {
+	client := tests.New(t, withPanel(rosterDesk().TenantDomain("{tenant}.example.test")))
+	ctx := client.Context()
+	forge := member(t, ctx, "Mai Tran", "mai.tran@forge.example.test", title(t, ctx, "forge"))
+	anvil := member(t, ctx, "Mai Tran", "mai.tran@anvil.example.test", title(t, ctx, "anvil"))
+	admin := tests.As(t, client, models.RoleAdmin)
+	for host, ids := range map[string][2]int64{"forge": {forge.ID, anvil.ID}, "anvil": {anvil.ID, forge.ID}} {
+		list := halogentest.ReadList(t, admin.Get("http://"+host+".example.test/press/roster?search=Mai+Tran").AssertOK())
+		list.AssertCountTableRecords(1).AssertCanSeeTableRecords(ids[0]).AssertCanNotSeeTableRecords(ids[1])
+	}
 }
