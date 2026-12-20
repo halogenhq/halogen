@@ -126,8 +126,11 @@ func Subscribers() *Resource[models.Subscriber] {
 		Table(func(s *models.Subscriber) *table.Table {
 			return table.New(
 				// A bounced address or a reader who wrote in is looked up by
-				// the address alone, and by name apart from it.
-				table.NewTextColumn(&s.Email).Sortable().SearchableIndividually(),
+				// the address alone, and by name apart from it. The newsletter
+				// desk reads in how many languages the readers that it lists
+				// read, before it decides on an edition of each.
+				table.NewTextColumn(&s.Email).Sortable().SearchableIndividually().
+					Summarize(table.NewCustomSummary[int64]("languages", db.Raw("count(distinct locale)")).Label(newsroom.Words.Label("subscribers.languages"))),
 				// It sorts by the first name, which every reader has.
 				table.NewComputedTextColumn("name", func(_ context.Context, s *models.Subscriber) string {
 					if s.LastName == nil {

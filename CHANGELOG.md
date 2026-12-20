@@ -30,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A column takes a summary of its own over a typed aggregate: `CustomSummary::<T>::new(name, aggregate)` in Rust and `table.NewCustomSummary[T](name, aggregate)` in Go. It joins the summaries' one query for the page, all records and each group, and a list's summaries carry its value under `custom` by its name. A source table and a client-side table refuse it at boot. The Forge's subscribers count the languages that their readers read in.
 - A table over a `TableSource`, a record store's or a schema page's, takes column summaries, which the panel adds up off the rows that the source returns: every match while its page holds them all, else the page's alone. `TableSummaries.all` is `null` for such a page. The Forge's media library weighs the images that a search finds.
 - A client-side table sums up its columns in the browser, over the records that its search leaves: all of them while the list holds every match, else its batch alone. The server sends no summaries of such a list. The Forge's venues sum up their seats.
 - A repeater's items, a has-many repeater's related records and a builder's blocks hold a `MorphToSelect`, in both editions. Each item searches the records of its own type, a save checks each item's type and key as one choice under the type's resource, and the edit page's option labels name each item's record with its type as `parent`. A type in an item opens no modal.

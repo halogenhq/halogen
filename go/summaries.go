@@ -66,9 +66,24 @@ func (r *resource) allSummaries(req *web.Request, query schema.TableQuery) (sche
 	if err != nil {
 		return nil, err
 	}
-	names := slices.Sorted(maps.Keys(list.Summaries))
+	names := r.summedColumns(list.Summaries)
 
 	return summarize(req, matching.Reorder().Select(names...), list.Summaries)
+}
+
+// summedColumns are the columns of the summed records that the summaries'
+// query reads: those that summarize, and every column of the model for a
+// custom summary, whose aggregate may read any.
+func (r *resource) summedColumns(summaries map[string][]bind.Summary) []string {
+	if len(bind.CustomSummaries(summaries)) == 0 {
+		return slices.Sorted(maps.Keys(summaries))
+	}
+	var columns []string
+	for _, field := range db.Fields(r.model.Type()) {
+		columns = append(columns, field.Column)
+	}
+
+	return columns
 }
 
 // summariesOrNull is the summaries of all the records, or null for those
@@ -94,7 +109,7 @@ func (r *resource) widgetSummaries(ctx context.Context, scoped rows.Rows, query 
 	if err != nil {
 		return nil, err
 	}
-	names := slices.Sorted(maps.Keys(list.Summaries))
+	names := r.summedColumns(list.Summaries)
 	all, err := summarize(ctx, matching.Reorder().Select(names...), list.Summaries)
 	if err != nil {
 		return nil, err
@@ -117,7 +132,7 @@ func (r *resource) summarizePage(ctx context.Context, matching rows.Rows, list *
 			return nil, err
 		}
 	}
-	names := slices.Sorted(maps.Keys(list.Summaries))
+	names := r.summedColumns(list.Summaries)
 
 	return summarize(ctx, matching.WhereIn(r.resolved.keyColumn, keys).Reorder().Select(names...), list.Summaries)
 }
@@ -136,7 +151,7 @@ func (r *resource) summarizeGroups(ctx context.Context, list *bind.Table, query 
 	if err != nil {
 		return err
 	}
-	names := slices.Sorted(maps.Keys(list.Summaries))
+	names := r.summedColumns(list.Summaries)
 	if !slices.Contains(names, column) {
 		names = append(names, column)
 	}
@@ -165,7 +180,7 @@ func (r *resource) summarizeDays(ctx context.Context, list *bind.Table, query sc
 	if err != nil {
 		return err
 	}
-	names := slices.Sorted(maps.Keys(list.Summaries))
+	names := r.summedColumns(list.Summaries)
 	totals := newTotals(db.From(ctx).Dialect(), list.Summaries)
 	var days *db.Query
 	for i, day := range groups {
@@ -349,6 +364,9 @@ func newTotals(dialect db.Dialect, summaries map[string][]bind.Summary) totals {
 			case schema.SummaryKindRange:
 				t.add("min("+value+")", alias+"_min", reflect.PointerTo(summary.Type))
 				t.add("max("+value+")", alias+"_max", reflect.PointerTo(summary.Type))
+			case schema.SummaryKindCustom:
+				t.add(summary.Aggregate.SQL, fmt.Sprintf("summary_%d_custom_%s", index, summary.Name), reflect.PointerTo(summary.Type))
+				t.args = append(t.args, summary.Aggregate.Args...)
 			}
 		}
 	}
@@ -413,12 +431,47 @@ func (t totals) read(row reflect.Value) (schema.ColumnSummaries, error) {
 					return nil, err
 				}
 				column.Range = &schema.SummaryRange{Min: min, Max: max}
+			case schema.SummaryKindCustom:
+				value, err := customValue(next(), summary.Integer)
+				if err != nil {
+					return nil, err
+				}
+				if column.Custom == nil {
+					column.Custom = map[string]jsontext.Value{}
+				}
+				column.Custom[summary.Name] = value
 			}
 		}
 		values[name] = column
 	}
 
 	return values, nil
+}
+
+// A custom summary's value as the records carry its type: a whole number
+// past what a JavaScript number holds as its text, null for none.
+func customValue(value reflect.Value, integer bool) (jsontext.Value, error) {
+	if value.IsNil() {
+		return jsontext.Value("null"), nil
+	}
+	if integer {
+		held := value.Elem()
+		var whole int64
+		switch {
+		case held.CanInt():
+			whole = held.Int()
+		case held.CanUint() && held.Uint() <= math.MaxInt64:
+			whole = int64(held.Uint())
+		default:
+			return json.Marshal(fmt.Sprint(held.Interface()))
+		}
+		if whole > 1<<53-1 || whole < -(1<<53-1) {
+			return json.Marshal(strconv.FormatInt(whole, 10))
+		}
+		return json.Marshal(whole)
+	}
+
+	return json.Marshal(value.Elem().Interface())
 }
 
 // An integer past what a JavaScript number holds travels as its text.

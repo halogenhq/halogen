@@ -55,6 +55,14 @@ the gift_wrap column counts its icons, which IconFunc gives each record: name ea
 
 `Icons` on a `TextColumn`'s count fails boot too, as does a count of a column that holds a list.
 
+## Write a summary of your own
+
+`table.NewCustomSummary[T](name, aggregate)` adds a summary that Halogen has no kind for: what `aggregate`, SQL over the columns of the records that the row covers, gives, read as a `T`. Under **Customer**, `table.NewCustomSummary[int64]("customers", db.Raw("count(distinct customer_id)"))` counts the customers who placed the orders. The value joins the query that reads the column's other summaries, for the page, all the matching orders and each group, so it costs no query of its own.
+
+`name` is a lowercase identifier, such as `customers`, under which the list's summaries carry the value in `custom`. The summary's label is what the panel's catalog calls the name, or else the name in words, unless `Label` gives another. `T` is a number, text, `time.Time` or `date.Date`: a number or a moment shows as the column writes its values, and text as it is. An aggregate of no records shows **None**.
+
+A [custom source](custom-data.md) and a table that [searches in the browser](client-side.md) have no query to run the aggregate on, so a custom summary there fails boot.
+
 ## Label a summary and pin its locale
 
 Use `Label` to tell the reader what the value measures. `Locale` fixes the formatting for this summary even when users choose different locales. The panel checks the BCP 47 language tag at boot.

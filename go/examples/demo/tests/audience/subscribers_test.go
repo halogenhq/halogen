@@ -297,3 +297,27 @@ func TestStripesPartTheReadersLongList(t *testing.T) {
 	tests.As(t, client, models.RoleModerator).Get("/admin/forge/subscribers").AssertOK().
 		AssertProp("resource.table.striped", true)
 }
+
+func TestTheNewsletterDeskReadsInHowManyLanguagesItsReadersRead(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	admin := tests.As(t, client, models.RoleAdmin)
+	languages := func(query string) float64 {
+		t.Helper()
+		return admin.Get("/admin/forge/subscribers?" + query).AssertOK().ReloadOnly("allSummaries").Prop[float64]("allSummaries.email.custom.languages")
+	}
+
+	// The list keeps the confirmed subscribers by default, who read in both
+	// of the magazine's languages.
+	read, err := model.Query[models.Subscriber]().WhereEq("publication_id", tests.Forge(t, ctx).ID).WhereEq("status", models.SubscriberStatusSubscribed).WhereNotNull("confirmed_at").Distinct().Pluck[string](ctx, "locale")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := languages(""); int(got) != len(read) || len(read) != 2 {
+		t.Errorf("the readers read in %v languages, not %d", got, len(read))
+	}
+	// A search that keeps the readers of one language counts it alone.
+	if got := languages("filter[builder][0][constraint]=locale&filter[builder][0][operator]=is&filter[builder][0][value]=vi"); got != 1 {
+		t.Errorf("the Vietnamese readers read in %v languages", got)
+	}
+}

@@ -48,7 +48,7 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                       }))
                     : [];
                 const content = texts.map((text) => (
-                    <div key={text.kind} className="flex flex-col">
+                    <div key={text.key} className="flex flex-col">
                         <span className="text-xs font-normal text-muted-foreground">{text.label}</span>
                         <span className="tabular-nums">
                             {values ? (
@@ -114,7 +114,7 @@ export function CardsSummary({ columns, heading, headingShown = true, values }: 
     const timeZone = useTimeZone();
     const items = columns.flatMap((column) =>
         summaryTexts(column, values?.[column.name], t, { locale, timeZone }).map((text) => ({
-            key: `${column.name}.${text.kind}`,
+            key: `${column.name}.${text.key}`,
             column: column.name,
             term: text.named ? text.label : t('table.summary.column', { column: column.label, summary: text.label }),
             value: summaryValue(column, text),

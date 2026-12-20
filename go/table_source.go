@@ -151,6 +151,9 @@ func (t *sourceTable) check(c SourceCapabilities) error {
 			problems = append(problems, fmt.Errorf("the source cannot apply filter %s", filter.Name))
 		}
 	}
+	for _, name := range bind.CustomSummaries(list.Summaries) {
+		problems = append(problems, fmt.Errorf("the source has no query for the aggregate of the custom summary %s", name))
+	}
 	return errors.Join(problems...)
 }
 

@@ -6,8 +6,8 @@ use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextIn
 use halogen::i18n::Catalog;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{
-    DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SearchMode, SelectConstraint,
-    SelectFilter, Table, TernaryFilter, TextColumn, TextConstraint,
+    CustomSummary, DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SearchMode,
+    SelectConstraint, SelectFilter, Table, TernaryFilter, TextColumn, TextConstraint,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{Color, HasOptions, Icon, Notification, ResourcePage, Status};
@@ -202,8 +202,15 @@ impl halogen::ResourceHooks for SubscriberResource {
         table
             .columns((
                 // A bounced address or a reader who wrote in is looked up by the address alone, and by
-                // name apart from it.
-                TextColumn::new(Subscriber::email).sortable().searchable_individually(),
+                // name apart from it. The newsletter desk reads in how many languages the readers that
+                // it lists read, before it decides on an edition of each.
+                TextColumn::new(Subscriber::email)
+                    .sortable()
+                    .searchable_individually()
+                    .summarize(
+                        CustomSummary::<i64>::new("languages", Subscriber::locale.count_distinct())
+                            .label(Newsroom::SubscribersLanguages),
+                    ),
                 TextColumn::computed("name", |subscriber: &Subscriber| match &subscriber.last_name {
                     Some(last_name) => format!("{} {last_name}", subscriber.first_name),
                     None => subscriber.first_name.clone(),

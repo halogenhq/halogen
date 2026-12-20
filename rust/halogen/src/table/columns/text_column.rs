@@ -163,11 +163,16 @@ impl<M, V> TextColumn<M, V> {
                 "the `{}` column counts its icons, which only an `IconColumn` draws: drop `Count::icons`",
                 self.spec.column.name()
             );
-            if self.spec.summaries.iter().any(|known| known.kind() == summary.kind()) {
+            if self
+                .spec
+                .summaries
+                .iter()
+                .any(|known| known.kind() == summary.kind() && known.name() == summary.name())
+            {
                 panic!(
                     "the `{}` column summarizes its values with two {} summaries",
                     self.spec.column.name(),
-                    summary.kind().as_str()
+                    summary.name().unwrap_or(summary.kind().as_str())
                 );
             }
             self.spec.summaries.push(summary);

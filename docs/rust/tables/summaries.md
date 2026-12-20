@@ -47,6 +47,14 @@ An [`IconColumn`](icon-column.md) takes one `Count` through its own `summarize`.
 
 A boolean column counts `true` and then `false`, and any other column the values that its `icons` name, in their order. Each icon takes its value's label as its name, which shows on hover and focus. A column whose `icon_with` gives each record its own icon can't tell its records apart by value, so `Count::icons` beside `icon_with` fails boot with ``the `gift_wrap` column counts its icons, which `icon_with` gives each record``. `Count::icons` on a `TextColumn` fails boot too.
 
+## Write a summary of your own
+
+`CustomSummary::<T>::new(name, aggregate)` adds a summary that Halogen has no kind for: what `aggregate`, an expression over the model's columns, gives over the records that the row covers, read as a `T`. Under **Customer**, `CustomSummary::<i64>::new("customers", Order::customer_id.count_distinct())` counts the customers who placed the orders. The value joins the query that reads the column's other summaries, for the page, all the matching orders and each group, so it costs no query of its own.
+
+`name` is a lowercase identifier, such as `customers`, under which the list's summaries carry the value in `custom`. The summary's label is what the panel's catalog calls the name, or else the name in sentence case, unless `label` gives another. `T` is a number, `String`, `Timestamp`, `civil::Date` or `civil::DateTime`, or an `Option` of one: a number or a moment shows as the column writes its values, and text as it is. An aggregate of no records shows **None**.
+
+A [custom source](custom-data.md) and a table that [searches in the browser](client-side.md) have no query to run the aggregate on, so a custom summary there fails boot.
+
 ## Label a summary and pin its locale
 
 Set `Sum::label` to head the result **Revenue**. `locale("en-US")` fixes that summary's formatting even when the page or column uses another locale. Use a BCP 47 tag. An invalid tag such as `vi_VN` fails boot.

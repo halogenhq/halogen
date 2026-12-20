@@ -1,9 +1,10 @@
 use std::collections::HashMap;
+use std::marker::PhantomData;
 
 use laravel::db::{self, AssertSqlSafe, Builder, Condition, Expr, Row, Selection, col, raw};
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{GroupSpec, TableSpec};
 use crate::form::to_wire;
@@ -85,6 +86,14 @@ pub struct Summary {
     label: Option<Label>,
     locale: Option<String>,
     icons: bool,
+    custom: Option<Custom>,
+}
+
+// A custom summary's name and the aggregate that it selects.
+#[derive(Debug, Clone)]
+struct Custom {
+    name: &'static str,
+    aggregate: Expr,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -105,12 +114,24 @@ impl Summary {
         self.icons
     }
 
+    /// The name of a [`CustomSummary`], none for a summary of a kind of Halogen's.
+    pub fn name(&self) -> Option<&'static str> {
+        self.custom.as_ref().map(|custom| custom.name)
+    }
+
     pub(crate) fn to_schema(&self) -> schema::Summarizer {
+        let label = match (&self.label, self.name()) {
+            (Some(label), _) => Some(label.text()),
+            (None, Some(name)) => Some(Label::attribute(name).text()),
+            (None, None) => None,
+        };
         schema::Summarizer {
             kind: self.kind,
             icons: self.icons,
-            label: self.label.as_ref().map(Label::text),
+            label,
             locale: self.locale.clone(),
+            name: self.name().map(str::to_owned),
+            plain: self.custom.is_some() && matches!(self.values, Values::Range(RangeValues::Text)),
         }
     }
 }
@@ -160,6 +181,7 @@ macro_rules! summarizer {
                     label: self.label,
                     locale: self.locale,
                     icons: self.icons,
+                    custom: None,
                 }
             }
         }
@@ -198,6 +220,94 @@ summarizer!(
     /// The smallest and the largest value of a column of numbers, text, dates or moments.
     Range
 );
+
+/// A summary of the column's own: what `aggregate`, an aggregate of the records' columns, gives over
+/// the records that the summary covers, read as a `T`. It joins the query that reads the column's other
+/// summaries, for the page, all the matching records and each group, so it costs no query of its own.
+/// A number or a moment shows as the column writes its values, and text as it is.
+///
+/// ```ignore
+/// TextColumn::new(Post::title).summarize(CustomSummary::<i64>::new("writers", Post::user_id.count_distinct()))
+/// ```
+#[derive(Debug, Clone)]
+pub struct CustomSummary<T> {
+    name: &'static str,
+    aggregate: Expr,
+    label: Option<Label>,
+    locale: Option<String>,
+    value: PhantomData<fn() -> T>,
+}
+
+impl<T: Ranged> CustomSummary<T> {
+    /// The summary named `name`, a lowercase identifier such as `"writers"`, under which the list's
+    /// summaries carry its value, headed by what the panel's catalog calls the name, or else the name
+    /// in sentence case.
+    ///
+    /// # Panics
+    ///
+    /// When `name` isn't a lowercase identifier of letters, digits and underscores, so that the panel
+    /// fails to boot.
+    #[track_caller]
+    pub fn new(name: &'static str, aggregate: Expr) -> Self {
+        let mut chars = name.chars();
+        let is_identifier = chars.next().is_some_and(|first| first.is_ascii_lowercase())
+            && chars.all(|char| char.is_ascii_lowercase() || char.is_ascii_digit() || char == '_');
+        assert!(
+            is_identifier,
+            "the custom summary `{name}`: a summary's name is a lowercase identifier, such as `writers`"
+        );
+        Self {
+            name,
+            aggregate,
+            label: None,
+            locale: None,
+            value: PhantomData,
+        }
+    }
+
+    /// Heads the summary's value with `label` rather than its name.
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Writes the summary's value in the BCP 47 locale `locale`, such as `"vi-VN"`, rather than the
+    /// column's or the panel's.
+    ///
+    /// # Panics
+    ///
+    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`, so that the panel fails to boot.
+    #[track_caller]
+    pub fn locale(mut self, locale: &str) -> Self {
+        if let Some(problem) = tag_problem(locale) {
+            panic!("the locale of the custom summary `{}`: {problem}", self.name);
+        }
+        self.locale = Some(locale.to_owned());
+        self
+    }
+}
+
+impl<V, T: Ranged> Summarizer<V> for CustomSummary<T> {
+    fn into_summary(self) -> Summary {
+        Summary {
+            kind: SummaryKind::Custom,
+            values: Values::Range(T::VALUES),
+            label: self.label,
+            locale: self.locale,
+            icons: false,
+            custom: Some(Custom {
+                name: self.name,
+                aggregate: self.aggregate,
+            }),
+        }
+    }
+}
+
+impl<V, T: Ranged> IntoSummarizers<V> for CustomSummary<T> {
+    fn into_summaries(self) -> Vec<Summary> {
+        vec![Summarizer::<V>::into_summary(self)]
+    }
+}
 
 /// A summary that a column of type `V` takes.
 #[diagnostic::on_unimplemented(
@@ -283,6 +393,14 @@ tuple_summarizers!(A, B, C);
 tuple_summarizers!(A, B, C, D);
 
 impl TableSpec {
+    /// The names of the custom summaries of the table's columns, which only a model's query computes.
+    pub(crate) fn custom_summaries(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.columns
+            .iter()
+            .flat_map(|column| column.summaries())
+            .filter_map(Summary::name)
+    }
+
     /// Whether a column that the table shows summarizes its values.
     pub fn has_summaries(&self) -> bool {
         self.shown_columns().any(|column| !column.summaries().is_empty())
@@ -483,7 +601,7 @@ fn selections(model: &ModelFacts, columns: &[Summarized<'_>]) -> laravel::Result
     for (index, column) in columns.iter().enumerate() {
         let qualified = format!("{}.{}", model.table, column.name);
         for summary in column.summaries {
-            let alias = alias(index, summary.kind);
+            let alias = alias(index, summary);
             selections.extend(selections_of(&col(&qualified), summary, &alias));
             if summary.icons {
                 let quoted = quote_column(connection.driver(), &qualified);
@@ -513,8 +631,21 @@ fn values(row: &Row, columns: &[Summarized<'_>]) -> laravel::Result<ColumnSummar
     for (index, column) in columns.iter().enumerate() {
         let summaries = values.entry(column.name.to_owned()).or_default();
         for summary in column.summaries {
-            let alias = alias(index, summary.kind);
-            summaries.insert(summary.kind.as_str().to_owned(), read(row, summary, &alias)?);
+            let alias = alias(index, summary);
+            let value = read(row, summary, &alias)?;
+            match summary.name() {
+                Some(name) => {
+                    let custom = summaries
+                        .entry(CUSTOM.to_owned())
+                        .or_insert_with(|| Value::Object(Map::new()));
+                    if let Value::Object(custom) = custom {
+                        custom.insert(name.to_owned(), value);
+                    }
+                }
+                None => {
+                    summaries.insert(summary.kind.as_str().to_owned(), value);
+                }
+            }
             if summary.icons {
                 let mut counts = Vec::with_capacity(column.icons.len());
                 for (position, value) in column.icons.iter().enumerate() {
@@ -533,12 +664,23 @@ fn values(row: &Row, columns: &[Summarized<'_>]) -> laravel::Result<ColumnSummar
     Ok(values)
 }
 
-fn alias(column: usize, kind: SummaryKind) -> String {
-    format!("summary_{column}_{}", kind.as_str())
+// Where the summaries carry the values of a column's custom summaries, by their names.
+const CUSTOM: &str = "custom";
+
+fn alias(column: usize, summary: &Summary) -> String {
+    match summary.name() {
+        Some(name) => format!("summary_{column}_custom_{name}"),
+        None => format!("summary_{column}_{}", summary.kind.as_str()),
+    }
 }
 
 fn selections_of(column: &Expr, summary: &Summary, alias: &str) -> Vec<Selection> {
     match (summary.kind, summary.values) {
+        (SummaryKind::Custom, _) => summary
+            .custom
+            .iter()
+            .map(|custom| custom.aggregate.clone().alias(alias))
+            .collect(),
         (SummaryKind::Count, _) => vec![column.clone().count().alias(alias)],
         (SummaryKind::Sum, _) => vec![column.clone().sum().alias(alias)],
         // A `Decimal` average divides the exact sum by the count, as a stat's does.
@@ -556,6 +698,7 @@ fn selections_of(column: &Expr, summary: &Summary, alias: &str) -> Vec<Selection
 
 fn read(row: &Row, summary: &Summary, alias: &str) -> laravel::Result<Value> {
     Ok(match (summary.kind, summary.values) {
+        (SummaryKind::Custom, Values::Range(values)) => bound(row, alias, values)?,
         (SummaryKind::Count, _) => to_wire(json!(row.try_get::<Option<i64>>(alias)?.unwrap_or_default())),
         (SummaryKind::Sum, Values::Number(Number::Float)) => {
             json!(row.try_get::<Option<f64>>(alias)?.unwrap_or_default())
@@ -575,7 +718,7 @@ fn read(row: &Row, summary: &Summary, alias: &str) -> laravel::Result<Value> {
             "min": bound(row, &format!("{alias}_min"), values)?,
             "max": bound(row, &format!("{alias}_max"), values)?,
         }),
-        (SummaryKind::Sum | SummaryKind::Range, _) => Value::Null,
+        (SummaryKind::Sum | SummaryKind::Range | SummaryKind::Custom, _) => Value::Null,
     })
 }
 
@@ -602,7 +745,8 @@ fn summed(summary: &Summary, values: &[&Value]) -> laravel::Result<Value> {
             let (min, max) = extremes(values, kind)?;
             json!({ "min": min, "max": max })
         }
-        (SummaryKind::Sum | SummaryKind::Range, _) => Value::Null,
+        // A source's table refuses a custom summary, whose aggregate it has no query for.
+        (SummaryKind::Sum | SummaryKind::Range | SummaryKind::Custom, _) => Value::Null,
     })
 }
 
@@ -710,6 +854,36 @@ mod tests {
             serde_json::to_value(summary.to_schema()).unwrap(),
             json!({ "kind": "count" })
         );
+    }
+
+    #[test]
+    fn a_custom_summary_carries_its_name_and_how_its_value_reads_into_the_schema() {
+        let writers = Summarizer::<String>::into_summary(CustomSummary::<i64>::new(
+            "writers",
+            col("posts.user_id").count_distinct(),
+        ));
+        assert_eq!(
+            serde_json::to_value(writers.to_schema()).unwrap(),
+            json!({ "kind": "custom", "label": "Writers", "name": "writers" })
+        );
+        assert_eq!(alias(0, &writers), "summary_0_custom_writers");
+        assert_eq!(
+            selections_of(&col("posts.title"), &writers, "summary_0_custom_writers").len(),
+            1
+        );
+        let first = Summarizer::<String>::into_summary(
+            CustomSummary::<String>::new("first_title", col("posts.title").min()).label("First"),
+        );
+        assert_eq!(
+            serde_json::to_value(first.to_schema()).unwrap(),
+            json!({ "kind": "custom", "label": "First", "name": "first_title", "plain": true })
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the custom summary `Writers`: a summary's name is a lowercase identifier")]
+    fn a_custom_summary_refuses_a_name_that_isnt_an_identifier() {
+        let _ = CustomSummary::<i64>::new("Writers", col("posts.user_id").count_distinct());
     }
 
     #[test]

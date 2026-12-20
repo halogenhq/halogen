@@ -1788,11 +1788,18 @@ type Summarizer struct {
 	Icons *bool `json:"icons,omitzero"`
 	// Kind is what the summary computes, which also names its value.
 	Kind SummaryKind `json:"kind"`
-	// Label is what the summary's value is headed by, rather than the kind's own word.
+	// Label is what the summary's value is headed by, rather than the kind's own word. A `custom`
+	// summary always has one.
 	Label *string `json:"label,omitzero"`
 	// Locale is the BCP 47 locale that writes the summary's value, as in "vi-VN", rather than the
 	// column's or the panel's.
 	Locale *string `json:"locale,omitzero"`
+	// Name is the name of a `custom` summary, under which a list's summaries carry its value in
+	// `custom`.
+	Name *string `json:"name,omitzero"`
+	// Plain is whether a `custom` summary's value is text, which shows as it is, rather than a number
+	// or a moment, which shows as the column writes its values.
+	Plain *bool `json:"plain,omitzero"`
 }
 
 // SummaryKind is what a Summarizer computes over the values of its column.
@@ -1808,6 +1815,8 @@ const (
 	SummaryKindCount SummaryKind = "count"
 	// The smallest and the largest value.
 	SummaryKindRange SummaryKind = "range"
+	// A typed aggregate of the records that the host declares, which its `name` tells apart.
+	SummaryKindCustom SummaryKind = "custom"
 )
 
 // TextInput is a single-line input of text or a number. A number input's value is a JSON number, or

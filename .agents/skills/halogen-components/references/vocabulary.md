@@ -216,6 +216,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 | Chart groups from column values | `Partition::of` takes a boolean or a column with options | `widgets.NewValuesPartition` takes a boolean or a column with `Options` or `EnumOptions` |
 | Card image | `ImageColumn::card_image()` | `CardImage()` |
 | Icon counts | `IconColumn::summarize` takes `Count::new().icons()`. `Count::icons` splits the count by boolean value or the column's named icons | `Summarize(table.NewCount().Icons())`. The column's own `Icons` maps values to drawings |
+| Custom summaries | `CustomSummary::<T>::new(name, aggregate)` takes a typed `Expr`, as `Order::customer_id.count_distinct()`, and `T: Ranged` reads its value | `table.NewCustomSummary[T](name, aggregate)` takes a `db.Expr` of SQL over the summed columns, because Go has no typed expression builder |
 | Choice groups | `option_groups` takes headings and options on `Select` and `CheckboxList` | `OptionGroups` takes groups built with `form.NewOptionGroup` |
 | Checkbox choices disabled per request | `CheckboxList::disabled_options_with` takes the value and an `Offer` with the user and locale. A related checkbox list gets its disabled choices from the related value | `DisabledOptionsFunc` takes `ctx` before the value |
 | Select filter choices per visit | `SelectFilter::options_with` takes an async closure over the user | `OptionsFunc` takes a function of `ctx` and the user |

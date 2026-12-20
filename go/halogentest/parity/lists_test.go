@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -231,9 +233,15 @@ func summaries(t testing.TB) []conformance.Parts {
 	grouped := conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Fee).Money("USD").Summarize(table.NewSum())).Groups(table.NewGroup(&p.Status).Label("Status"))
 	}))}
+	custom := conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
+		return table.New(
+			table.NewTextColumn(&p.Title).Summarize(table.NewCustomSummary[string]("first_title", db.Raw("min(title)")).Label("First title")),
+			table.NewTextColumn(&p.Fee).Money("USD").Summarize(table.NewCustomSummary[float64]("unpaid", db.Raw("sum(fee)")).Label("Unpaid")))
+	}))}
 	return []conformance.Parts{
 		footer,
 		grouped,
+		custom,
 	}
 }
 

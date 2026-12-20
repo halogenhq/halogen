@@ -1067,12 +1067,31 @@ type Summary struct {
 	Kind    schema.SummaryKind
 	Type    reflect.Type
 	Integer bool
+	// Name is a custom summary's, and Aggregate the SQL that it selects
+	// over the columns of the summed records.
+	Name      string
+	Aggregate db.Expr
 	// Label, when set, returns the label that a catalog gives the summary for
 	// the request on ctx.
 	Label func(ctx context.Context) string
 	// Icons, for a count of an icon column's icons, is the values whose
 	// records it counts, in the column's order.
 	Icons []CountedIcon
+}
+
+// CustomSummaries returns the names of the custom summaries among
+// summaries, in order, which only a model's query computes.
+func CustomSummaries(summaries map[string][]Summary) []string {
+	var names []string
+	for _, column := range slices.Sorted(maps.Keys(summaries)) {
+		for _, summary := range summaries[column] {
+			if summary.Name != "" {
+				names = append(names, summary.Name)
+			}
+		}
+	}
+
+	return names
 }
 
 // CountedIcon is a value whose records a count of an icon column's icons

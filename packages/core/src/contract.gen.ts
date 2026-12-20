@@ -6663,6 +6663,14 @@ export interface ColumnSummaries {
          */
         average?: number | string | null;
         /**
+         * The values of the column's `custom` summaries, by their names: a number, as text for a
+         * `Decimal` or a whole number past what a JavaScript number holds, a moment or text, and `null`
+         * for an aggregate of no values.
+         */
+        custom?: {
+            [k: string]: number | string | null;
+        };
+        /**
          * How many records have a value.
          */
         count?: number;
@@ -10810,7 +10818,7 @@ export type Status = 'success' | 'warning' | 'danger' | 'info';
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "SummaryKind".
  */
-export type SummaryKind = 'sum' | 'average' | 'count' | 'range';
+export type SummaryKind = 'sum' | 'average' | 'count' | 'range' | 'custom';
 /**
  * A text input's `type`, when it isn't `text`.
  *
@@ -12540,7 +12548,8 @@ export interface Summarizer {
      */
     kind: SummaryKind;
     /**
-     * What the summary's value is headed by, rather than the kind's own word.
+     * What the summary's value is headed by, rather than the kind's own word. A `custom` summary
+     * always has one.
      */
     label?: string;
     /**
@@ -12548,6 +12557,16 @@ export interface Summarizer {
      * or the panel's.
      */
     locale?: string;
+    /**
+     * The name of a `custom` summary, which it always has, under which a list's summaries carry its value
+     * in `custom`.
+     */
+    name?: string;
+    /**
+     * Whether a `custom` summary's value is text, which shows as it is, rather than a number or a
+     * moment, which shows as the column writes its values.
+     */
+    plain?: boolean;
 }
 /**
  * The props every built-in filter has.

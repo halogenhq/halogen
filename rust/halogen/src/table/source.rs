@@ -334,6 +334,9 @@ impl SourceOffer {
                 .filter(|name| !self.filterable.contains(name))
                 .map(|name| format!("{owner} has the filter `{name}`, which its source `{source}` doesn't apply")),
         );
+        problems.extend(table.custom_summaries().map(|name| {
+            format!("{owner} has the custom summary `{name}`, whose aggregate its source `{source}` has no query for")
+        }));
         problems
     }
 }
@@ -418,7 +421,7 @@ mod tests {
 
     #[test]
     fn a_source_s_page_sums_up_every_row_when_it_holds_them_all_and_else_its_own() {
-        use crate::table::{Average, Range, Sum};
+        use crate::table::{Average, CustomSummary, Range, Sum};
 
         let table = Table::new()
             .columns((
@@ -427,6 +430,18 @@ mod tests {
             ))
             .paginated([2]);
         assert!(source_problems::<(), Report>("The crawl errors table", &table).is_empty());
+        let custom = Table::new().columns(
+            (TextColumn::new(CrawlError::clicks).summarize(CustomSummary::<i64>::new(
+                "pages",
+                laravel::db::col("url").count_distinct(),
+            )),),
+        );
+        let problems = source_problems::<(), Report>("The crawl errors table", &custom);
+        assert!(
+            problems.iter().any(|problem| problem
+                .starts_with("The crawl errors table has the custom summary `pages`, whose aggregate its source `")),
+            "{problems:?}"
+        );
         let rows = vec![
             CrawlError {
                 url: "/b".into(),

@@ -1,11 +1,15 @@
 package table
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
+	"regexp"
+
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -16,8 +20,8 @@ import (
 
 // Summarizer is a summary of a TextColumn's values, which the list shows
 // under the column over the records of its page and over all the records
-// that its search, filters and tab match: a Sum, an Average, a Count or a
-// Range. An IconColumn takes a Count.
+// that its search, filters and tab match: a Sum, an Average, a Count, a
+// Range or a CustomSummary. An IconColumn takes a Count.
 type Summarizer interface {
 	summary() summary
 }
@@ -29,6 +33,11 @@ type summary struct {
 	locale   string
 	icons    bool
 	problem  error
+	// A custom summary's name, its aggregate and the type that reads its
+	// value.
+	name      string
+	aggregate db.Expr
+	value     reflect.Type
 }
 
 type summarizer[S any] struct {
@@ -115,6 +124,36 @@ func NewRange() *Range {
 	return s
 }
 
+// CustomSummary is a summary of the column's own: what its aggregate, SQL
+// over the columns of the records that it covers, gives over them. It joins
+// the query that reads the column's other summaries, for the page, all the
+// matching records and each group, so it costs no query of its own. A
+// number or a moment shows as the column writes its values, and text as it
+// is.
+type CustomSummary struct{ summarizer[*CustomSummary] }
+
+// NewCustomSummary returns the summary named name, a lowercase identifier
+// such as writers, under which the list's summaries carry what aggregate
+// gives, read as a T: a number, text or a moment. Its label is what the
+// panel's catalog calls name, or else name in words. The panel fails to
+// boot when name isn't a lowercase identifier, when T is of another type,
+// and on a table that no model's query fills.
+//
+//	table.NewTextColumn(&p.Title).Summarize(table.NewCustomSummary[int64]("writers", db.Raw("count(distinct user_id)")))
+func NewCustomSummary[T any](name string, aggregate db.Expr) *CustomSummary {
+	s := &CustomSummary{}
+	s.self, s.s.kind = s, schema.SummaryKindCustom
+	s.s.name, s.s.aggregate, s.s.value = name, aggregate, reflect.TypeFor[T]()
+	s.s.label, s.s.labelKey = messages.WordsOf(i18n.AttributeLabel(name))
+	if !customName.MatchString(name) {
+		s.s.problem = fmt.Errorf("the custom summary %q: a summary's name is a lowercase identifier, such as writers", name)
+	}
+
+	return s
+}
+
+var customName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
 // Summarize shows the summaries of the column's values under it, in order:
 // a Sum or an Average of a number column, a Count of any column, and a
 // Range of numbers, text or moments. A column that VisibleFor withholds
@@ -139,7 +178,7 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 		held = held.Elem()
 	}
 	var problems []error
-	seen := map[schema.SummaryKind]bool{}
+	seen := map[string]bool{}
 	summarizers := make([]schema.Summarizer, 0, len(c.summaries))
 	summaries := make([]bind.Summary, 0, len(c.summaries))
 	for _, s := range c.summaries {
@@ -147,12 +186,24 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 		if s.icons {
 			problems = append(problems, fmt.Errorf("the %s column counts its icons, which only an IconColumn draws: drop Icons", field.Column))
 		}
-		if seen[s.kind] {
-			problems = append(problems, fmt.Errorf("the %s column summarizes its values with two %s summaries: keep one", field.Column, s.kind))
+		named := cmp.Or(s.name, string(s.kind))
+		if seen[named] {
+			problems = append(problems, fmt.Errorf("the %s column summarizes its values with two %s summaries: keep one", field.Column, named))
 		}
-		seen[s.kind] = true
+		seen[named] = true
 		number := isNumber(held)
 		switch s.kind {
+		case schema.SummaryKindCustom:
+			value := s.value
+			if value.Kind() == reflect.Pointer {
+				value = value.Elem()
+			}
+			if !isNumber(value) && value.Kind() != reflect.String && !isMoment(value) {
+				problems = append(problems, fmt.Errorf("the %s column's %s summary reads a %s, which is no number, text or moment", field.Column, s.name, s.value))
+			}
+			summarizers = append(summarizers, s.schema())
+			summaries = append(summaries, bind.Summary{Kind: s.kind, Type: s.value, Integer: isInteger(value), Name: s.name, Aggregate: s.aggregate, Label: bind.MessageOf(s.labelKey)})
+			continue
 		case schema.SummaryKindSum, schema.SummaryKindAverage:
 			if !number {
 				problems = append(problems, fmt.Errorf("the %s column, whose type is %s, holds no number, which its %s summary needs", field.Column, field.Type, s.kind))
@@ -179,6 +230,12 @@ func (s summary) schema() schema.Summarizer {
 	}
 	if s.icons {
 		summarizer.Icons = new(true)
+	}
+	if s.name != "" {
+		summarizer.Name = new(s.name)
+		if value := s.value; value.Kind() == reflect.String || value.Kind() == reflect.Pointer && value.Elem().Kind() == reflect.String {
+			summarizer.Plain = new(true)
+		}
 	}
 
 	return summarizer

@@ -94,6 +94,17 @@
                             "null"
                         ]
                     },
+                    "custom": {
+                        "description": "The values of the column's `custom` summaries, by their names: a number, as text for a\n`Decimal` or a whole number past what a JavaScript number holds, a moment or text, and `null`\nfor an aggregate of no values.",
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": [
+                                "number",
+                                "string",
+                                "null"
+                            ]
+                        }
+                    },
                     "count": {
                         "description": "How many records have a value.",
                         "type": "integer",

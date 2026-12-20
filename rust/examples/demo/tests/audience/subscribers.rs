@@ -178,6 +178,45 @@ async fn a_reader_whose_listeners_fail_is_saved_all_the_same(app: Application) -
 }
 
 #[laravel::test]
+async fn the_newsletter_desk_reads_in_how_many_languages_its_readers_read(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    for (email, locale) in [
+        ("ann@example.com", "en"),
+        ("bao@example.com", "vi"),
+        ("chi@example.com", "vi"),
+    ] {
+        create!(Subscriber::factory() { email: email, locale: locale, status: SubscriberStatus::Subscribed, confirmed_at: Some(Timestamp::now()) })
+            .recycle(&forge)
+            .await?;
+    }
+    let languages = async |query: &[(&str, &str)]| {
+        app.halogen()
+            .tenant(&forge)
+            .query(query.to_vec())
+            .index::<SubscriberResource>()
+            .acting_as_past_challenge(&moderator)
+            .await
+            .assert_halogen()
+            .reload_only(&["allSummaries"])
+            .await
+    };
+
+    languages(&[])
+        .await
+        .equals("allSummaries", json!({ "email": { "custom": { "languages": 2 } } }));
+    // The query builder keeps the Vietnamese readers alone, who read in one language.
+    languages(&[
+        ("filter[builder][0][constraint]", "locale"),
+        ("filter[builder][0][operator]", "is"),
+        ("filter[builder][0][value]", "vi"),
+    ])
+    .await
+    .equals("allSummaries", json!({ "email": { "custom": { "languages": 1 } } }));
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_list_paints_before_its_readers_arrive(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;

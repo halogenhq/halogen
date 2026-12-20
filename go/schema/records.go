@@ -89,6 +89,10 @@ type ColumnSummary struct {
 	Average Nullable[jsontext.Value] `json:"average,omitzero"`
 	// Count is how many records have a value.
 	Count *int64 `json:"count,omitzero"`
+	// Custom is the values of the column's `custom` summaries, by their names: a number, as text for
+	// a `Decimal` or a whole number past what a JavaScript number holds, a moment or text, and `null`
+	// for an aggregate of no values.
+	Custom map[string]jsontext.Value `json:"custom,omitzero"`
 	// Icons is, for a count of its icons, how many records have each value that the column draws an
 	// icon for, in the column's order: `true` then `false` for a `boolean` column, else its `icons`'
 	// values.

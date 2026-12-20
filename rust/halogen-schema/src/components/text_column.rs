@@ -118,11 +118,18 @@ pub struct Summarizer {
     /// an icon for, which the summary's `icons` carries.
     #[serde(default, skip_serializing_if = "is_false")]
     pub icons: bool,
-    /// What the summary's value is headed by, rather than the kind's own word.
+    /// What the summary's value is headed by, rather than the kind's own word. A `custom` summary
+    /// always has one.
     pub label: Option<String>,
     /// The BCP 47 locale that writes the summary's value, as in `"vi-VN"`, rather than the column's
     /// or the panel's.
     pub locale: Option<String>,
+    /// The name of a `custom` summary, under which a list's summaries carry its value in `custom`.
+    pub name: Option<String>,
+    /// Whether a `custom` summary's value is text, which shows as it is, rather than a number or a
+    /// moment, which shows as the column writes its values.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub plain: bool,
 }
 
 /// What a [`Summarizer`] computes over the values of its column.
@@ -137,6 +144,8 @@ pub enum SummaryKind {
     Count,
     /// The smallest and the largest value.
     Range,
+    /// A typed aggregate of the records that the host declares, which its `name` tells apart.
+    Custom,
 }
 
 impl SummaryKind {
@@ -147,6 +156,7 @@ impl SummaryKind {
             Self::Average => "average",
             Self::Count => "count",
             Self::Range => "range",
+            Self::Custom => "custom",
         }
     }
 }
