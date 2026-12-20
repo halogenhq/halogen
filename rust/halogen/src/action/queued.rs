@@ -2,7 +2,7 @@
 // crate, over its user model. Each job authorizes its records again.
 
 use std::collections::BTreeMap;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use laravel::auth::Authenticatable;
 use laravel::cache;
@@ -12,6 +12,7 @@ use laravel::time::ToSpan;
 use laravel::workflow::RunId;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use tokio::time::Instant;
 
 use super::definition::ActionSpec;
 use super::run::RunInput;
