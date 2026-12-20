@@ -101,6 +101,52 @@ jobs:
 
   # The npm workspaces' checks, and the copies of the bundle, the catalogs, the stubs and the docs that every backend job
   # below tests with, built once from this commit's sources.
+  # The database images that the jobs' services start, in the Container registry, which they pull from with the run's
+  # token. Amazon's public registry and Docker Hub limit anonymous pulls, which the runners share, so this copies an image
+  # from either once, for amd64 and arm64, and a night copies each again whose upstream changed. A mirror that a night
+  # can't refresh stays as it is.
+  images:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      packages: write
+    steps:
+      - env:
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          for image in postgres:15 postgres:19 mysql:8.4 mysql:9.7 mariadb:10.11 mariadb:12.3; do
+            mirror="ghcr.io/halogenhq/ci/$image"
+            copied=$(docker buildx imagetools inspect --raw "$mirror" 2>/dev/null \
+              | jq -r '.annotations["org.opencontainers.image.base.digest"] // empty' || true)
+            if [ -n "$copied" ] && [ "$EVENT" != schedule ]; then
+              continue
+            fi
+            upstream=
+            for source in "public.ecr.aws/docker/library/$image" "docker.io/library/$image"; do
+              upstream=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$source" 2>/dev/null || true)
+              if [ -n "$upstream" ]; then
+                break
+              fi
+            done
+            if [ -n "$upstream" ] && [ "$upstream" = "$copied" ]; then
+              continue
+            fi
+            if [ -n "$upstream" ] && docker buildx imagetools create --platform linux/amd64 --platform linux/arm64 \
+              --annotation "index:org.opencontainers.image.base.digest=$upstream" --tag "$mirror" "$source"; then
+              continue
+            fi
+            if [ -n "$copied" ]; then
+              echo "::warning::$mirror stays at $copied, since no registry gave $image."
+              continue
+            fi
+            echo "::error::No registry gave $image, and $mirror doesn't exist."
+            exit 1
+          done
+
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -181,12 +227,13 @@ jobs:
   # they need only the copies that its job uploads first.
   rust-test:
     name: rust-test (${{ matrix.name }})
-    needs: [changes, frontend]
+    needs: [changes, frontend, images]
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:
       contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -195,20 +242,23 @@ jobs:
             packages: -p halogen -p halogen-macros -p halogen-schema -p halogen-react -p halogen-redirects -p halogen-forge-theme
             doc: true
             dev-mcp: true
-            postgres: public.ecr.aws/docker/library/postgres:19
+            postgres: ghcr.io/halogenhq/ci/postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - name: Shop and its docs samples
             packages: -p halogen-shop
             docs: true
-            postgres: public.ecr.aws/docker/library/postgres:19
+            postgres: ghcr.io/halogenhq/ci/postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - name: The Forge on PostgreSQL
             packages: -p halogen-demo
-            postgres: public.ecr.aws/docker/library/postgres:19
+            postgres: ghcr.io/halogenhq/ci/postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
     services:
       postgres:
         image: ${{ matrix.postgres || '' }}
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen
@@ -300,12 +350,13 @@ jobs:
   # than a hundred packages: whole on SQLite, and the smoke cases on PostgreSQL.
   go-test:
     name: go-test (${{ matrix.name }})
-    needs: [changes, frontend]
+    needs: [changes, frontend, images]
     if: ${{ !cancelled() && needs.changes.outputs.go == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -322,11 +373,14 @@ jobs:
           - name: The Forge on PostgreSQL
             forge: true
             shop: ./tests/smoke
-            postgres: public.ecr.aws/docker/library/postgres:19
+            postgres: ghcr.io/halogenhq/ci/postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
     services:
       postgres:
         image: ${{ matrix.postgres || '' }}
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen
@@ -417,24 +471,28 @@ jobs:
         working-directory: rust
 
   e2e:
-    needs: frontend
+    needs: [frontend, images]
     if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e')
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/e2e.yml
     with:
       copies: copies
 
   full:
+    needs: images
     if: github.event_name == 'schedule' || inputs.full || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/'))
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/full.yml
 
   ci:
     if: always() && github.event.action != 'closed'
     needs:
       - changes
+      - images
       - frontend
       - rust-lint
       - rust-test
