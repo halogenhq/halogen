@@ -129,13 +129,19 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     Ok(Redirect::to(home))
 }
 
+// The form words a blank password, so its message wins over the password rules' own. A confirmation fails on the
+// password, as Laravel's `confirmed` rule reports it.
 fn every_error(form: Option<laravel::Error>, password: Option<ValidationError>) -> laravel::Error {
     let mut errors = InvalidInput::new();
     for error in form.into_iter().chain(password.map(laravel::Error::from)) {
         let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
             return error;
         };
+        let named: Vec<String> = errors.errors().keys().cloned().collect();
         for (field, messages) in invalid.errors() {
+            if field == "password_confirmation" || named.contains(field) {
+                continue;
+            }
             for message in messages {
                 errors.add(field.clone(), message.clone());
             }
