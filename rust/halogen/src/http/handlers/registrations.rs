@@ -20,7 +20,7 @@ use crate::schema::PageComponent;
 use crate::{Panel, auth};
 use crate::{PanelId, PanelUser};
 
-const IP_LIMIT: Limit = Limit::per_minute(2);
+const NETWORK_LIMIT: Limit = Limit::per_minute(2);
 
 const LOGIN_LIMIT: Limit = Limit::per_minute(2);
 
@@ -74,9 +74,11 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
     let login = input.get(login_field).and_then(Value::as_str).unwrap_or_default();
-    let ip = request.ip().to_string();
     for (key, limit) in [
-        (format!("halogen.registration.ip:{}|{ip}", panel.path), IP_LIMIT),
+        (
+            format!("halogen.registration.ip:{}|{}", panel.path, request.ip_network()),
+            NETWORK_LIMIT,
+        ),
         (
             format!("halogen.registration:{}|{}", panel.path, login_key(login)),
             LOGIN_LIMIT,
@@ -111,7 +113,7 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     dispatch_security(Registered {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
-        ip,
+        ip: request.ip().to_string(),
     })
     .await;
     let home = laravel::url::route(dashboard::show::<P::User, I>, ())?;

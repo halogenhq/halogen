@@ -1,0 +1,280 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The addresses of one IPv6 /64 share the limits that a single address has, on the reset link's form, the new password, the sign-up, the password confirmation and the login, and the next /64 has its own.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forgot-password",
+                "ip": "2001:db8:0:1::1",
+                "json": { "email": "author@example.com" },
+                "from": "/admin/forgot-password"
+            },
+            "response": { "status": 302, "redirect": "/admin/forgot-password" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forgot-password",
+                "ip": "2001:db8:0:1::2",
+                "json": { "email": "nobody@example.com" },
+                "from": "/admin/forgot-password"
+            },
+            "response": { "status": 302, "redirect": "/admin/forgot-password" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forgot-password",
+                "ip": "2001:db8:0:1::3",
+                "json": { "email": "viewer@example.com" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "email": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forgot-password",
+                "ip": "2001:db8:0:2::1",
+                "json": { "email": "viewer@example.com" },
+                "from": "/admin/forgot-password"
+            },
+            "response": { "status": 302, "redirect": "/admin/forgot-password" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/reset-password",
+                "ip": "2001:db8:0:1::1",
+                "json": { "email": "author@example.com" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "token": ["$any"], "password": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/reset-password",
+                "ip": "2001:db8:0:1::2",
+                "json": { "email": "viewer@example.com" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "token": ["$any"], "password": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/reset-password",
+                "ip": "2001:db8:0:1::3",
+                "json": { "email": "nobody@example.com" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "email": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/reset-password",
+                "ip": "2001:db8:0:2::1",
+                "json": { "email": "nobody@example.com" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "token": ["$any"], "password": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/write/register",
+                "ip": "2001:db8:0:1::1",
+                "json": { "name": "Mai Ly", "email": "mai@example.test" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "password": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/write/register",
+                "ip": "2001:db8:0:1::2",
+                "json": { "name": "Mai Ly", "email": "nam@example.test" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "password": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/write/register",
+                "ip": "2001:db8:0:1::3",
+                "json": { "name": "Mai Ly", "email": "hoa@example.test" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "email": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/write/register",
+                "ip": "2001:db8:0:2::1",
+                "json": { "name": "Mai Ly", "email": "hoa@example.test" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "password": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "author",
+                "ip": "2001:db8:0:1::1",
+                "json": { "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "password": ["This password is incorrect."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "author",
+                "ip": "2001:db8:0:1::2",
+                "json": { "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "password": ["This password is incorrect."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "author",
+                "ip": "2001:db8:0:1::3",
+                "json": { "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "password": ["This password is incorrect."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "author",
+                "ip": "2001:db8:0:1::4",
+                "json": { "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "password": ["This password is incorrect."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "author",
+                "ip": "2001:db8:0:1::5",
+                "json": { "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "password": ["This password is incorrect."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "author",
+                "ip": "2001:db8:0:1::6",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "password": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "author",
+                "ip": "2001:db8:0:2::1",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302, "redirect": "/admin" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "ip": "2001:db8:0:1::1",
+                "json": { "email": "editor@example.com", "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "ip": "2001:db8:0:1::2",
+                "json": { "email": "author@example.com", "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "ip": "2001:db8:0:1::3",
+                "json": { "email": "contributor@example.com", "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "ip": "2001:db8:0:1::4",
+                "json": { "email": "viewer@example.com", "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "ip": "2001:db8:0:1::5",
+                "json": { "email": "nobody@example.com", "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "ip": "2001:db8:0:1::6",
+                "json": { "email": "moderator@example.com", "password": "password" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "email": ["$any"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "ip": "2001:db8:0:2::1",
+                "json": { "email": "moderator@example.com", "password": "password" }
+            },
+            "response": { "status": 302, "redirect": "/admin" }
+        }
+    ]
+}

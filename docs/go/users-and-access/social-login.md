@@ -55,7 +55,7 @@ Leave the password of such an account empty, so that `AuthPassword` returns an e
 
 The panel checks [panel access](panel-access.md) for the matched account. A user with an enabled second factor must pass [its challenge](mfa.md#complete-challenges-and-enrollment). A completed login dispatches `halogen.LoggedIn` and goes to the intended page.
 
-A cancellation returns to the login page with a message, and counts no failure. An unmatched profile or a refused account dispatches `halogen.LoginFailed`. Each failure counts against the provider account and IP pair, five a minute, and against the address's login limit. While either limit holds, the panel dispatches `halogen.Lockout` and returns to the login page.
+A cancellation returns to the login page with a message, and counts no failure. An unmatched profile or a refused account dispatches `halogen.LoginFailed`. Each failure counts against the provider account's limit on that network, five a minute, and against the network's [login limit](login.md#limit-failed-logins). While either limit holds, the panel dispatches `halogen.Lockout` and returns to the login page.
 
 Laravel for Go's [own login events](login.md#observe-failures-and-success) fire beside these. Both name the login by provider and account ID, such as `github:1234`. [Security events](../reference/events.md) lists the panel's.
 

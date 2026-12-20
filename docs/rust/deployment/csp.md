@@ -66,7 +66,7 @@ Keep the CDN's source and call `content_security_policy_report_to_panel()` to se
 
 ::include[../../../rust/examples/shop/docs/deployment/src/csp.rs#deployment/csp/4]{meta='title="src/admin/mod.rs"'}
 
-The route accepts modern and legacy reports without a session or CSRF token. It allows 60 requests per minute per address and bodies up to 64 KiB. Each request logs at most 20 violations.
+The route accepts modern and legacy reports without a session or CSRF token. It allows 60 requests per minute per network, an IPv4 address or an IPv6 `/64`, and bodies up to 64 KiB. Each request logs at most 20 violations.
 
 Logs omit query strings, fragments and blocked code samples. Paths remain, so restrict log access and keep secrets out of paths.
 

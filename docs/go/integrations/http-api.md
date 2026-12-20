@@ -20,7 +20,7 @@ Give the panel its token store and pass `api.New()` to `API`. This panel keeps t
 
 ::include[../../../go/examples/shop/docs/integrations/http-api/admin/panel.go#integrations/http-api/1]{meta='title="admin/panel.go"'}
 
-The API answers at `/admin/api`, outside the panel's session, CSRF check and Inertia. Each address may send 600 calls a minute, with bodies of up to 4 MB. An unknown path below the API answers a `404` problem, never the login page.
+The API answers at `/admin/api`, outside the panel's session, CSRF check and Inertia. Each network, an IPv4 address or an IPv6 `/64`, may send 600 calls a minute, with bodies of up to 4 MB. An unknown path below the API answers a `404` problem, never the login page.
 
 The API takes the personal access tokens that staff create on [the account page](access.md#let-users-create-tokens). With the panel's OAuth server, it also takes the tokens issued for the API's own URL, but none of the MCP server's, since each server keeps [a consent of its own](oauth.md#keep-a-consent-per-server). A panel that takes neither kind of token fails `Register`:
 

@@ -44,7 +44,7 @@ The request form gives one answer for a link that went out, an unknown address, 
 
 Its answer also takes at least 500 ms, so its time tells nothing either. `Timebox` sets that minimum for the login and for this form, as [Configure login](login.md#make-every-attempt-take-as-long) explains.
 
-Each form takes two submissions a minute from one IP address. The form that sets the password takes two a minute for one email address as well, whatever its capitals and accents. Past a limit, the email field says how long to wait.
+Each form takes two submissions a minute from one network, an IPv4 address or an IPv6 `/64`. The form that sets the password takes two a minute for one email address as well, whatever its capitals and accents. Past a limit, the email field says how long to wait.
 
 ## Change the paths or forms
 
