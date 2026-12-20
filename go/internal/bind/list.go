@@ -769,7 +769,7 @@ func relatedMatches(ctx context.Context, searched Searched, word string) ([]matc
 		if err != nil {
 			return nil, err
 		}
-		switch listed := searched.Table + "." + column.ForeignKey; {
+		switch listed := column.Owner + "." + column.ForeignKey; {
 		case len(values) > maxRelatedMatches:
 			matches = append(matches, match{column: listed, values: related.Select(owner)})
 		case len(values) > 0:
