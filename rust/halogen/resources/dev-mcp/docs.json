@@ -8840,7 +8840,7 @@
     {
      "depth": 2,
      "heading": "Reference",
-     "markdown": "- [Column basics](column-basics.md)\n- [TextColumn](text-column.md)\n- [TextColumn formatting](text-formatting.md)\n- [Relationship and aggregate columns](relationship-columns.md)\n- [IconColumn](icon-column.md)\n- [ImageColumn](image-column.md)\n- [ColorColumn](color-column.md)\n- [ToggleColumn](toggle-column.md)\n- [CheckboxColumn](checkbox-column.md)\n- [SelectColumn](select-column.md)\n- [TextInputColumn](text-input-column.md)\n- [Filter basics](filter-basics.md)\n- [TernaryFilter](ternary-filter.md)\n- [SelectFilter](select-filter.md)\n- [DateFilter](date-filter.md)\n- [TrashedFilter](trashed-filter.md)\n- [QueryFilter](query-filter.md)\n- [QueryBuilder](query-builder.md)"
+     "markdown": "- [Column basics](column-basics.md)\n- [TextColumn](text-column.md)\n- [TextColumn formatting](text-formatting.md)\n- [Relationship and aggregate columns](relationship-columns.md)\n- [IconColumn](icon-column.md)\n- [ProgressColumn](progress-column.md)\n- [ImageColumn](image-column.md)\n- [ColorColumn](color-column.md)\n- [ToggleColumn](toggle-column.md)\n- [CheckboxColumn](checkbox-column.md)\n- [SelectColumn](select-column.md)\n- [TextInputColumn](text-input-column.md)\n- [Filter basics](filter-basics.md)\n- [TernaryFilter](ternary-filter.md)\n- [SelectFilter](select-filter.md)\n- [DateFilter](date-filter.md)\n- [TrashedFilter](trashed-filter.md)\n- [QueryFilter](query-filter.md)\n- [QueryBuilder](query-builder.md)"
     },
     {
      "depth": 2,
@@ -10435,6 +10435,117 @@
    ]
   },
   {
+   "page": "tables/progress-column",
+   "title": "ProgressColumn",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "ProgressColumn",
+     "markdown": "Display a number as a bar toward a maximum from another column, a fixed value or a closure, with colors by share.\n\n`ProgressColumn` displays a number as a bar that fills as the number nears a maximum, beside both as text."
+    },
+    {
+     "depth": 2,
+     "heading": "Usage",
+     "markdown": "Put the stock beside the searchable product name, as a bar toward the 100 units that a shelf holds.\n\n```rs title=\"src/admin/resources/products.rs\" preview=\"A list of products with a sortable Stock column: 25 of 100 beside a quarter-full bar, and 64 of 100 beside a bar that is about two thirds full.\"\nuse halogen::form::{Form, TextInput};\nuse halogen::table::{ProgressColumn, Table, TextColumn};\n\nuse crate::models::{Product, ProductPolicy};\n\n#[halogen::resource(\n    model = Product,\n    policy = ProductPolicy,\n    record_title_attribute = Product::name\n)]\nimpl halogen::ResourceHooks for ProductResource {\n    fn form(form: Form<Product>) -> Form<Product> {\n        form.components((TextInput::new(Product::name).required().max_length(255),))\n    }\n\n    fn table(table: Table<Product>) -> Table<Product> {\n        table.columns((\n            TextColumn::new(Product::name).searchable(),\n            ProgressColumn::new(Product::stock)\n                .max_value(100)\n                .sortable(),\n        ))\n    }\n}\n```\n\nThe text gives both numbers in the reader's locale, so the bar's color never carries the meaning alone. Assistive technology reads the bar by the column's label and that text.\n\n| Record | Bar | Text |\n|---|---|---|\n| A value from zero to the maximum | Its share of the maximum | `25 of 100` |\n| A value above the maximum | Full | `130 of 100` |\n| A value below zero | Empty | `-5 of 100` |\n| A maximum that is zero, negative or missing | None | `25` |\n| No value | None | The [placeholder](#placeholder) |\n\n**Binds to:** a numeric model column through `ProgressColumn::new`, or a relation's count or sum through [`ProgressColumn::count`](#progresscolumncount) and [`ProgressColumn::sum`](#progresscolumnsum).\n\n**Compiles only on:** an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one, for the value and for the column that holds the maximum. `sortable` exists on a column of the model and on a count.\n\n<details>\n<summary>A status has no bar</summary>\n\n```rust,compile_fail title=\"src/admin/resources/products.rs\"\nuse halogen::table::{ProgressColumn, Table};\n\nuse crate::models::Product;\n\nfn table(table: Table<Product>) -> Table<Product> {\n    table.columns((ProgressColumn::new(Product::status),))\n}\n```\n\n```text\nerror[E0277]: a number modifier or constraint can't apply to a column of type `ProductStatus`\n  = help: the trait `halogen::Numeric` is not implemented for `ProductStatus`\n  = note: `min_value`, `max_value`, `step` and `NumberConstraint::new` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number\n```\n\n</details>\n\nA column without a maximum panics as the panel boots:\n\n```text\nnothing says what fills the `stock` bar: set its maximum with `max`, `max_value` or `max_with`\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Options",
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Fixed maximum](#max_value) | `max_value` | A number of the column's type | Fills every bar at the same number. |\n| [Maximum from a column](#max) | `max` | A numeric column | Fills each bar at the record's own number. |\n| [Computed maximum](#max_with) | `max_with` | `Fn(&M) -> R`, a number or an `Option` of one | Computes each record's maximum. |\n| [Color](#color) | `color` | `Color` | Colors the bar below its thresholds. |\n| [Thresholds](#thresholds) | `thresholds` | `(u16, Color)` pairs | Colors the bar from a share up. |\n| [Lower is better](#lower_is_better) | `lower_is_better` | Nothing | Warns as the bar fills. |\n| [Placeholder](#placeholder) | `placeholder` | `impl Into<Label>` | Fills a cell without a value. |\n| [Record descriptions](#description_with) | `description_with` | `Fn(&M) -> impl Into<Option<String>>` | Adds a line under a row's bar. |\n| [Record tooltips](#tooltip_with) | `tooltip_with` | `Fn(&M) -> impl Into<Option<String>>` | Gives a row's tooltip. |\n| [Sorting](#sortable) | `sortable` | Nothing | Orders the list by the value. |\n| [Related record count](#progresscolumncount) | `ProgressColumn::count` | A relation | Counts the related records. |\n| [Sum over related records](#progresscolumnsum) | `ProgressColumn::sum` | A relation and its numeric column | Adds up the related records' values. |\n\n`M` stands for the resource's model. For the label, visibility and width that every column shares, see [Column basics](column-basics.md)."
+    },
+    {
+     "depth": 2,
+     "heading": "The maximum",
+     "markdown": "A column takes one maximum, and the last one set wins."
+    },
+    {
+     "depth": 3,
+     "heading": "Fixed maximum",
+     "markdown": "`max_value` fills every bar at the same number, as 100 fits a percentage. The list's schema carries it. It takes the column's number type, an `i32` for the stock and an `f64` for a `Decimal`. Zero or a negative number panics as the panel boots:\n\n```text\nthe `stock` bar fills at a number above zero, not at 0\n```\n\n[`max_value` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.max_value)"
+    },
+    {
+     "depth": 3,
+     "heading": "Maximum from a column",
+     "markdown": "`max` reads the maximum from another column of the record, here how much of the price a product's cost takes. `ProductPolicy::view_cost` reserves the column for the admins.\n\n```rs\nProgressColumn::new(Product::cost)\n    .max(Product::price)\n    .placeholder(\"No cost yet\")\n    .visible_for(ProductPolicy::view_cost),\n```\n\nEach row carries its maximum under `$maxValues`, by the name of the column that shows the bar. The maximum follows its own column's access: where the table holds that column and withholds it from the user, the rows leave the maximum out and the user sees the value alone.\n\n[`max` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.max)"
+    },
+    {
+     "depth": 3,
+     "heading": "Computed maximum",
+     "markdown": "`max_with` runs a closure on the server for each row, here over the two stock levels that the warehouse keeps. `None` shows the value alone. Every user who sees the bar reads the result, so leave out of the closure a column that the table withholds from some of them.\n\n```rs\nProgressColumn::new(Product::stock).max_with(|product: &Product| {\n    product.stock_levels.as_ref().map(|levels| levels[1])\n}),\n```\n\nEveryone who sees the column receives the closure's number, so return only what they may know.\n\n[`max_with` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.max_with)"
+    },
+    {
+     "depth": 2,
+     "heading": "Colors",
+     "markdown": "A bar is drawn in the primary color, and in the success color once it is full."
+    },
+    {
+     "depth": 3,
+     "heading": "Color",
+     "markdown": "`color` sets the color of every bar, full or not, below its [thresholds](#thresholds).\n\n[`color` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.color)"
+    },
+    {
+     "depth": 3,
+     "heading": "Thresholds",
+     "markdown": "`thresholds` takes pairs of a share of the maximum, in percent, and the color from that share up. The highest share that the value reaches wins, and a share given twice keeps its last color. With `halogen::Color` imported, this stock is red below 20%, amber from there and green from half.\n\n```rs preview=\"A Stock column with an amber bar beside 25 of 100 and a green bar beside 64 of 100.\"\nProgressColumn::new(Product::stock)\n    .max_value(100)\n    .color(Color::Danger)\n    .thresholds([(20, Color::Warning), (50, Color::Success)]),\n```\n\nA share above 100 colors the bar of a value that far above its maximum.\n\n[`thresholds` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.thresholds)"
+    },
+    {
+     "depth": 3,
+     "heading": "Lower is better",
+     "markdown": "`lower_is_better` suits a number that is worse the closer it comes to its maximum, such as a quota's use or a cost within its price. It adds two thresholds, the warning color from 75% and the danger color from 100%, which a later `thresholds` can replace.\n\n```rs\nProgressColumn::new(Product::cost)\n    .max(Product::price)\n    .lower_is_better(),\n```\n\n[`lower_is_better` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.lower_is_better)"
+    },
+    {
+     "depth": 2,
+     "heading": "The cell's text",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Placeholder",
+     "markdown": "`placeholder` fills the cell of a record without a value, such as a product whose cost nobody has entered. It takes words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Without one, the cell shows a muted dash, which assistive technology reads as **Empty**.\n\n[`placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.placeholder)"
+    },
+    {
+     "depth": 3,
+     "heading": "Record descriptions",
+     "markdown": "`description_with` runs on the server for each row, and adds the text that it returns under the bar. This one marks the products with fewer than 30 units left. `None` adds nothing.\n\n```rs preview=\"A Stock column with Running low under the bar of 25 of 100, and no text under the bar of 64 of 100.\"\nProgressColumn::new(Product::stock)\n    .max_value(100)\n    .description_with(|product: &Product| {\n        (product.stock < 30).then(|| \"Running low\".to_owned())\n    }),\n```\n\n[`description_with` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.description_with)"
+    },
+    {
+     "depth": 3,
+     "heading": "Record tooltips",
+     "markdown": "`tooltip_with` takes a closure of the same shape, whose text shows on hover and focus of the cell.\n\n[`tooltip_with` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.tooltip_with)"
+    },
+    {
+     "depth": 2,
+     "heading": "Sorting",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Sorting",
+     "markdown": "`sortable` orders the list by the value, whatever share of its maximum it is. A count sorts too, except in a table that [pages by cursor](pagination.md#page-by-cursor), whose boot refuses the sort. [Sort a table](sort.md) covers several levels.\n\n[`sortable` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.sortable)"
+    },
+    {
+     "depth": 2,
+     "heading": "Related record count",
+     "markdown": "`ProgressColumn::count` shows how many records a relation relates to each record. In the customers' list, each order counts toward the tenth, which earns a discount. The relation names the column `orders_count`, and the list loads each page's counts with one more query.\n\n```rs preview=\"Customers with a Loyalty column: 7 of 10 for Ethan Carter and 1 of 10 for Poppy Turner, each beside its bar.\"\nProgressColumn::count(Customer::orders)\n    .label(\"Loyalty\")\n    .max_value(10),\n```\n\n[`count` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.count)"
+    },
+    {
+     "depth": 2,
+     "heading": "Sum over related records",
+     "markdown": "`ProgressColumn::sum` adds up a numeric column of the related records, here what each customer has spent toward free shipping. A customer without orders shows **0 of 1,000**. A sum has no sort.\n\n```rs\nProgressColumn::sum(Customer::orders, Order::total)\n    .label(\"Spent\")\n    .max_value(1_000.0),\n```\n\n[`sum` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.sum)"
+    },
+    {
+     "depth": 2,
+     "heading": "Testing",
+     "markdown": "The colors and a fixed maximum belong to the schema. This [test](../testing/tables.md) checks what the row carries: the product's cost, and the price as its maximum under `$maxValues`.\n\n```rs title=\"tests/products.rs\"\nuse app::models::{Product, User};\nuse app::policies::AdminPolicy;\nuse halogen::Panel;\nuse halogen::testing::prelude::*;\nuse halogen_react::React;\nuse laravel::model::create;\nuse laravel::numeric::Decimal;\nuse laravel::testing::prelude::*;\nuse tables_columns::progress_column::max::ProductResource;\n\n/// The shop's panel with the page's products, whose cost fills a bar toward the\n/// price. A test of the app's own panel leaves out `app = ..`.\nfn with_cost_column() -> Application {\n    let panel = Panel::new(AdminPolicy::view_panel)\n        .renderer::<React>()\n        .resource::<ProductResource>();\n    app::testing::create_with(panel)\n}\n\n#[laravel::test(app = with_cost_column)]\nasync fn the_price_fills_the_bar_of_the_cost(\n    app: Application,\n) -> laravel::Result<()> {\n    let admin = User::factory().create().await?;\n    let product = create!(Product::factory() {\n        price: \"159.95\".parse::<Decimal>()?,\n        cost: Some(\"119.95\".parse::<Decimal>()?),\n    })\n    .await?;\n\n    app.halogen()\n        .search(&product.name)\n        .index::<ProductResource>()\n        .acting_as(&admin)\n        .await\n        .assert_halogen()\n        .equals(\"records.data.0.cost\", \"119.95\")\n        .equals(\"records.data.0.$maxValues.cost\", \"159.95\");\n    Ok(())\n}\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- Reference: [Column basics](column-basics.md)\n- Reference: [Relationship and aggregate columns](relationship-columns.md)\n- Reference: [ProgressEntry](../infolists/progress-entry.md)\n- Reference: [A stat's target](../widgets/stats.md#targets)\n- Testing: [Test tables](../testing/tables.md)"
+    }
+   ]
+  },
+  {
    "page": "tables/image-column",
    "title": "ImageColumn",
    "sections": [
@@ -11519,7 +11630,7 @@
     {
      "depth": 2,
      "heading": "Reference",
-     "markdown": "- [Entry basics](entry-basics.md) covers labels, access, placement and form support.\n- [TextEntry](text-entry.md) formats text, dates, amounts and related values.\n- [IconEntry](icon-entry.md) pairs symbols with readable labels.\n- [ImageEntry](image-entry.md) resolves photos and supplies text alternatives.\n- [ColorEntry](color-entry.md) shows swatches and their CSS values.\n- [CodeEntry](code-entry.md) displays code or JSON.\n- [KeyValueEntry](key-value-entry.md) presents a map in two columns.\n- [RepeatableEntry](repeatable-entry.md) repeats entries for each related record or JSON item."
+     "markdown": "- [Entry basics](entry-basics.md) covers labels, access, placement and form support.\n- [TextEntry](text-entry.md) formats text, dates, amounts and related values.\n- [IconEntry](icon-entry.md) pairs symbols with readable labels.\n- [ProgressEntry](progress-entry.md) draws a number as a bar toward its maximum.\n- [ImageEntry](image-entry.md) resolves photos and supplies text alternatives.\n- [ColorEntry](color-entry.md) shows swatches and their CSS values.\n- [CodeEntry](code-entry.md) displays code or JSON.\n- [KeyValueEntry](key-value-entry.md) presents a map in two columns.\n- [RepeatableEntry](repeatable-entry.md) repeats entries for each related record or JSON item."
     },
     {
      "depth": 2,
@@ -12103,6 +12214,92 @@
      "depth": 2,
      "heading": "See also",
      "markdown": "- How-to: [Add a View page](../resources/view-page.md)\n- Reference: [Entry basics](entry-basics.md)\n- Reference: [IconColumn](../tables/icon-column.md)\n- Testing: [Test resource pages and writes](../testing/resources.md)"
+    }
+   ]
+  },
+  {
+   "page": "infolists/progress-entry",
+   "title": "ProgressEntry",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "ProgressEntry",
+     "markdown": "Display a record's number as a bar toward a maximum from another column, a fixed value or a closure, with colors by share.\n\n`ProgressEntry` shows a record's number as a bar that fills as the number nears a maximum, beside both as text."
+    },
+    {
+     "depth": 2,
+     "heading": "Usage",
+     "markdown": "Build an `Infolist<Product>` with the name and the stock, as a bar toward the 100 units that a shelf holds.\n\n```rs title=\"src/admin/resources/products.rs\" preview=\"A product’s name beside its Stock entry, a quarter-full bar with the text 25 of 100.\"\nuse halogen::entries::{Infolist, ProgressEntry, TextEntry};\n\nuse crate::models::Product;\n\npub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {\n    infolist.components((\n        TextEntry::new(Product::name),\n        ProgressEntry::new(Product::stock).max_value(100),\n    ))\n}\n```\n\nThe text gives both numbers in the reader's locale, so the bar's color never carries the meaning alone. Assistive technology reads the bar by the entry's label and that text.\n\nA value above the maximum fills the bar and one below zero leaves it empty, and the text keeps the value as it is, as `130 of 100`. A maximum that is zero, negative or missing shows the value alone. No value shows the entry's placeholder.\n\n**Binds to:** a numeric model column through `ProgressEntry::new`, or on the View page a relation's count or sum through [`ProgressEntry::count`](#progressentrycount) and [`ProgressEntry::sum`](#progressentrysum).\n\n**Compiles only on:** an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one, for the value and for the column that holds the maximum.\n\n<details>\n<summary>A status has no bar</summary>\n\n```rust,compile_fail title=\"src/admin/resources/products.rs\"\nuse halogen::entries::{Infolist, ProgressEntry};\n\nuse crate::models::Product;\n\nfn infolist(infolist: Infolist<Product>) -> Infolist<Product> {\n    infolist.components((ProgressEntry::new(Product::status),))\n}\n```\n\n```text\nerror[E0277]: a number modifier or constraint can't apply to a column of type `ProductStatus`\n  = help: the trait `halogen::Numeric` is not implemented for `ProductStatus`\n  = note: `min_value`, `max_value`, `step` and `NumberConstraint::new` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number\n```\n\n</details>\n\nAn entry without a maximum panics as the panel boots:\n\n```text\nnothing says what fills the `stock` bar: set its maximum with `max`, `max_value` or `max_with`\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Options",
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Fixed maximum](#max_value) | `max_value` | A number of the column's type | Fills the bar at the same number on every record. |\n| [Maximum from a column](#max) | `max` | A numeric column | Fills the bar at the record's own number. |\n| [Computed maximum](#max_with) | `max_with` | `Fn(&M) -> R`, a number or an `Option` of one | Computes the record's maximum. |\n| [Color](#color) | `color` | `Color` | Colors the bar below its thresholds. |\n| [Thresholds](#thresholds) | `thresholds` | `(u16, Color)` pairs | Colors the bar from a share up. |\n| [Lower is better](#lower_is_better) | `lower_is_better` | Nothing | Warns as the bar fills. |\n| [Related record count](#progressentrycount) | `ProgressEntry::count` | A relation | Counts the related records. |\n| [Sum over related records](#progressentrysum) | `ProgressEntry::sum` | A relation and its numeric column | Adds up the related records' values. |\n\n[Entry basics](entry-basics.md) covers the label, the placeholder and the placement that every entry shares. `M` stands for the model."
+    },
+    {
+     "depth": 2,
+     "heading": "The maximum",
+     "markdown": "An entry takes one maximum, and the last one set wins."
+    },
+    {
+     "depth": 3,
+     "heading": "Fixed maximum",
+     "markdown": "`max_value` fills the bar at the same number on every record, as 100 fits a percentage. Zero or a negative number panics as the panel boots.\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ProgressEntry.html#method.max_value)"
+    },
+    {
+     "depth": 3,
+     "heading": "Maximum from a column",
+     "markdown": "`max` reads the maximum from another column of the record, here how much of the price a product's cost takes. `ProductPolicy::view_cost` reserves the entry for the admins.\n\n```rs\nProgressEntry::new(Product::cost)\n    .max(Product::price)\n    .visible_for(ProductPolicy::view_cost),\n```\n\nThe maximum follows its own column's access. Where the infolist holds an entry of that column and withholds it from the user, or the form does so with its field, the page leaves the maximum out and the user sees the value alone.\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ProgressEntry.html#method.max)"
+    },
+    {
+     "depth": 3,
+     "heading": "Computed maximum",
+     "markdown": "`max_with` runs a closure over the record on the server, here over the two stock levels that the warehouse keeps. `None` shows the value alone. Every user who sees the bar reads the result, so leave out of the closure a column that the page withholds from some of them.\n\n```rs\nProgressEntry::new(Product::stock).max_with(|product: &Product| {\n    product.stock_levels.as_ref().map(|levels| levels[1])\n}),\n```\n\nEveryone who sees the entry receives the closure's number, so return only what they may know.\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ProgressEntry.html#method.max_with)"
+    },
+    {
+     "depth": 2,
+     "heading": "Colors",
+     "markdown": "A bar is drawn in the primary color, and in the success color once it is full."
+    },
+    {
+     "depth": 3,
+     "heading": "Color",
+     "markdown": "`color` sets the color of the bar, full or not, below its [thresholds](#thresholds).\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ProgressEntry.html#method.color)"
+    },
+    {
+     "depth": 3,
+     "heading": "Thresholds",
+     "markdown": "`thresholds` takes pairs of a share of the maximum, in percent, and the color from that share up. The highest share that the value reaches wins. With `halogen::Color` imported, this stock is red below 20%, amber from there and green from half.\n\n```rs preview=\"A Stock entry with an amber bar, a quarter full, and the text 25 of 100.\"\nProgressEntry::new(Product::stock)\n    .max_value(100)\n    .color(Color::Danger)\n    .thresholds([(20, Color::Warning), (50, Color::Success)]),\n```\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ProgressEntry.html#method.thresholds)"
+    },
+    {
+     "depth": 3,
+     "heading": "Lower is better",
+     "markdown": "`lower_is_better` suits a number that is worse the closer it comes to its maximum, such as a quota's use. It adds the warning color from 75% and the danger color from 100%.\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ProgressEntry.html#method.lower_is_better)"
+    },
+    {
+     "depth": 2,
+     "heading": "Related records",
+     "markdown": "A count and a sum belong to the View page's infolist. Their entries are named after the relation, and the page loads them with one more query."
+    },
+    {
+     "depth": 3,
+     "heading": "Related record count",
+     "markdown": "`ProgressEntry::count` shows how many records a relation relates to the record. In a customer's infolist, each order counts toward the tenth, which earns a discount.\n\n```rs\nProgressEntry::count(Customer::orders)\n    .label(\"Loyalty\")\n    .max_value(10),\n```\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ProgressEntry.html#method.count)"
+    },
+    {
+     "depth": 3,
+     "heading": "Sum over related records",
+     "markdown": "`ProgressEntry::sum` adds up a numeric column of the related records, here what the customer has spent toward free shipping. A customer without orders shows **0 of 1,000**.\n\n```rs\nProgressEntry::sum(Customer::orders, Order::total)\n    .label(\"Spent\")\n    .max_value(1_000.0),\n```\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ProgressEntry.html#method.sum)"
+    },
+    {
+     "depth": 2,
+     "heading": "Testing",
+     "markdown": "A [View page test](../testing/resources.md) creates a product and requests it by slug. `assert_infolist_entry_state` checks the stored value, which the bar and its text show.\n\n```rs title=\"tests/product_view.rs\"\nuse app::admin::resources::ProductResource;\nuse app::models::{Product, User};\nuse halogen::testing::prelude::*;\nuse laravel::model::create;\nuse laravel::testing::prelude::*;\n\n#[laravel::test]\nasync fn a_product_shows_its_stock(app: Application) -> laravel::Result<()> {\n    let admin = User::factory().create().await?;\n    let product = create!(Product::factory() { stock: 64 }).await?;\n\n    app.halogen()\n        .show::<ProductResource>(&product.slug)\n        .acting_as(&admin)\n        .await\n        .assert_halogen()\n        .resource::<ProductResource>()\n        .assert_infolist_entry_state(Product::stock, 64);\n    Ok(())\n}\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- How-to: [Add a View page](../resources/view-page.md)\n- Reference: [Entry basics](entry-basics.md)\n- Reference: [ProgressColumn](../tables/progress-column.md)\n- Testing: [Test resource pages and writes](../testing/resources.md)"
     }
    ]
   },
@@ -13396,7 +13593,7 @@
     {
      "depth": 1,
      "heading": "Stats widgets",
-     "markdown": "Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons, sparklines and links to the measured records.\n\n`StatsOverviewWidget` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, description and sparkline."
+     "markdown": "Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons, targets, sparklines and links to the measured records.\n\n`StatsOverviewWidget` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, target, description and sparkline."
     },
     {
      "depth": 2,
@@ -13406,7 +13603,7 @@
     {
      "depth": 2,
      "heading": "Options",
-     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Cards](#cards) | `StatsOverviewWidget::new` | `Stat`s | Sets the stats and their order. |\n| [Empty content](#empty-content) | `empty_state` | `EmptyState` | Replaces an overview without stats. |\n| [Supplied values](#supplied-values) | `Stat::new` | A label, and a number, a text or a `Formatted` value | Shows a value that your code has. |\n| [Moments, sizes and lengths of time](#formatted-values) | `Formatted::since`, `date`, `date_time`, `time`, `bytes`, `duration` | A timestamp, a count of bytes or a length of time | Writes it in the reader's locale and time zone. |\n| [Counts](#counts) | `count` | Nothing | Counts the query's records. |\n| [Numeric aggregates](#numeric-aggregates) | `sum`, `avg`, `min`, `max` | A numeric column | Computes a value over the column. |\n| [Record scope](#record-scope) | `Stat::of`, `Context::scope` | A query | Chooses the records, those that the user may list. |\n| [Labels](#labels) | `label` | `impl Into<Label>` | Replaces the aggregate's label. |\n| [Period comparisons](#period-comparisons) | `compare_previous` | A date column and a number of days | Compares two adjacent periods. |\n| [Money](#money) | `money` | An ISO 4217 code | Writes the value as an amount. |\n| [Locale](#locale) | `locale` | A BCP 47 tag | Writes the number in another locale. |\n| [Icons](#icons) | `icon` | `Icon` | Adds an icon beside the label. |\n| [Descriptions](#descriptions) | `description`, `description_icon` | `impl Into<Label>`, `Icon` | Adds text and its icon under the value. |\n| [Values in a description](#description-values) | `description_value` | A name and a `Formatted` value | Writes a moment, a size or a length of time in the description. |\n| [Sparklines](#sparklines) | `chart` | `f64`s | Draws a line under the value. |\n| [Colors](#colors) | `color`, `description_color`, `chart_color` | `Color` | Colors the description and the sparkline. |\n| [Links](#links) | `url`, `ListUrl` | A URL | Makes the card lead to a page. |\n\nYou set the widget's place, span, loading and audience as you [register it](write-a-widget.md#place-and-load-a-widget)."
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Cards](#cards) | `StatsOverviewWidget::new` | `Stat`s | Sets the stats and their order. |\n| [Empty content](#empty-content) | `empty_state` | `EmptyState` | Replaces an overview without stats. |\n| [Supplied values](#supplied-values) | `Stat::new` | A label, and a number, a text or a `Formatted` value | Shows a value that your code has. |\n| [Moments, sizes and lengths of time](#formatted-values) | `Formatted::since`, `date`, `date_time`, `time`, `bytes`, `duration` | A timestamp, a count of bytes or a length of time | Writes it in the reader's locale and time zone. |\n| [Counts](#counts) | `count` | Nothing | Counts the query's records. |\n| [Numeric aggregates](#numeric-aggregates) | `sum`, `avg`, `min`, `max` | A numeric column | Computes a value over the column. |\n| [Record scope](#record-scope) | `Stat::of`, `Context::scope` | A query | Chooses the records, those that the user may list. |\n| [Labels](#labels) | `label` | `impl Into<Label>` | Replaces the aggregate's label. |\n| [Period comparisons](#period-comparisons) | `compare_previous` | A date column and a number of days | Compares two adjacent periods. |\n| [Money](#money) | `money` | An ISO 4217 code | Writes the value as an amount. |\n| [Locale](#locale) | `locale` | A BCP 47 tag | Writes the number in another locale. |\n| [Targets](#targets) | `target` | A number, or the text of an exact one | Fills a bar toward a goal or a limit. |\n| [Icons](#icons) | `icon` | `Icon` | Adds an icon beside the label. |\n| [Descriptions](#descriptions) | `description`, `description_icon` | `impl Into<Label>`, `Icon` | Adds text and its icon under the value. |\n| [Values in a description](#description-values) | `description_value` | A name and a `Formatted` value | Writes a moment, a size or a length of time in the description. |\n| [Sparklines](#sparklines) | `chart` | `f64`s | Draws a line under the value. |\n| [Colors](#colors) | `color`, `description_color`, `chart_color` | `Color` | Colors the description and the sparkline. |\n| [Target colors](#target-colors) | `thresholds`, `lower_is_better` | `(u16, Color)` pairs, nothing | Colors the target's bar by the share that it reaches. |\n| [Links](#links) | `url`, `ListUrl` | A URL | Makes the card lead to a page. |\n\nYou set the widget's place, span, loading and audience as you [register it](write-a-widget.md#place-and-load-a-widget)."
     },
     {
      "depth": 2,
@@ -13474,6 +13671,11 @@
      "markdown": "`locale` takes a BCP 47 tag, such as `vi-VN`, which writes the number in place of the page's formatting locale. The comparison keeps the page's locale. A tag of another shape, such as `vi_VN`, panics:\n\n```text\nthe locale of the `Revenue` stat: \"vi_VN\" isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\"\n```"
     },
     {
+     "depth": 3,
+     "heading": "Targets",
+     "markdown": "`target` writes a goal or a limit beside the figure, and fills a bar toward it under both. The target takes the value's own format, so this one reads in dollars too. A computed stat sets it after the aggregate, as its other formats.\n\n```rs\nStat::of(context.scope::<Order>(Order::query()))\n    .label(\"Revenue, last 30 days\")\n    .compare_previous(Order::placed_at, 30)\n    .sum(Order::total)\n    .await?\n    .money(\"USD\")\n    .target(20_000),\n```\n\nA value above the target fills the bar, and one below zero leaves it empty. The figure stays as it is in both. A target of `None`, zero or less draws no bar, and neither does a missing value or a text that isn't a number. Assistive technology reads the bar by the stat's label, with the value and the target in words."
+    },
+    {
      "depth": 2,
      "heading": "Appearance",
      "markdown": ""
@@ -13501,7 +13703,12 @@
     {
      "depth": 3,
      "heading": "Colors",
-     "markdown": "`color` colors the description and the sparkline together. `description_color` and `chart_color` set each apart. A comparison keeps the color of its direction, and so does the sparkline of a compared figure unless `chart_color` sets one.\n\n```rs preview=\"A stat card labelled Returns showing 4, with Up from 1 under the figure in red.\"\nStat::new(\"Returns\", 4)\n    .description(\"Up from 1\")\n    .color(Color::Danger)\n```"
+     "markdown": "`color` colors the description and the sparkline together, and a [target](#targets)'s bar. `description_color` and `chart_color` set each apart. A comparison keeps the color of its direction, and so does the sparkline of a compared figure unless `chart_color` sets one.\n\n```rs preview=\"A stat card labelled Returns showing 4, with Up from 1 under the figure in red.\"\nStat::new(\"Returns\", 4)\n    .description(\"Up from 1\")\n    .color(Color::Danger)\n```"
+    },
+    {
+     "depth": 3,
+     "heading": "Target colors",
+     "markdown": "A target's bar is drawn in the stat's [`color`](#colors). Without one, it is in the primary color, and in the success color once the value reaches the target. `thresholds` takes pairs of a share of the target, in percent, and the color from that share up, as a [progress column](../tables/progress-column.md#thresholds) does.\n\n`lower_is_better` suits a limit rather than a goal. The bar turns to the warning color from 75% and to the danger color at the limit, here of 100 shelves.\n\n```rs preview=\"A stat card labelled Shelves in use showing 88 of 100 above an amber bar that is nearly full.\"\nStat::new(\"Shelves in use\", 88)\n    .target(100)\n    .lower_is_better()\n```"
     },
     {
      "depth": 2,
@@ -22187,7 +22394,7 @@
     {
      "depth": 2,
      "heading": "Contract and component types",
-     "markdown": "The package's root exports the types generated from `contract/v1/*.schema.json`: `Resource`, `Form`, `Table`, `Expr`, `ResourceRecord`, `SharedProps`, `Flash`, the props of each [page](pages.md) and the bodies of each [JSON endpoint](routes.md). `VERSION` names the schema's version and `LUCIDE_VERSION` the icons' release.\n\nA form's `Component` can come from an application or a plugin. Call `isBuiltin(component)` before you switch on `component.component`, to narrow the type to the built-ins, and `isBuiltinColumn(column)` for a table's column.\n\n| Type | What your code receives |\n|---|---|\n| `FieldProps<C>` | The schema as `component`, `value`, `onChange`, `id`, `disabled` and optional `onBlur`, `ariaDescribedBy` and `error` |\n| `CustomFieldProps<P, V>` | A field's props with a typed schema, value and change callback, and the field's `options` |\n| `FieldOptions` | `search(text)` and `labels(values)`, each resolving to the `SelectOption`s that the field's options route answers |\n| `CustomColumnProps<P, V>` | `column`, `value` and `record` |\n| `CustomEntryProps<P, V>` | `component` and `value` |\n| `CustomFilterProps<P>` | `filter`, `value`, `onChange` and `labelId`. Pass `undefined` to clear the filter. |\n| `CustomLayoutProps<P, S>` | `component` and an ordered list of child `slots` of type `S` |\n| `CustomWidgetProps<P>` | `widget` and its `data` |\n| `RenderHookProps<P>` | `props` and an optional `recordKey` for a row's hook |\n| `CustomPageProps<P>` | The shared props, `title`, `props`, `headerActions` and an optional nullable `maxContentWidth` |\n| `LayoutProps<Node>` | `title` and optional `heading`, `description`, `breadcrumbs`, `actions`, `headerFilters` and nullable `maxContentWidth` |\n| `BreadcrumbItem` | `title` and an optional `href` |\n| `WithOnceProps<P, K>` | The page's props `P`, with the once props that `K` names present and not null |\n\nFor a [custom component](custom-components.md), give the props type generated from its `.schema.json` as `P`. The schema around it keeps its wire type. Generate `V` from the value's definition under `$defs` with json-schema-to-typescript's `--unreachableDefinitions`.\n\nA field, column or entry receives `V | null` as its value, and a field's `onChange` takes the same type. Without `V`, a field takes any form value, and a column or entry receives `unknown`.\n\nA `ResourceRecord` holds the record's columns as `unknown`. Beside them, the server can add `$title`, the title that the resource words for the record, and `$cells`, what the columns' callbacks give each cell. Read them with `recordTitle(resource, record)` and `cellState(record, name)`."
+     "markdown": "The package's root exports the types generated from `contract/v1/*.schema.json`: `Resource`, `Form`, `Table`, `Expr`, `ResourceRecord`, `SharedProps`, `Flash`, the props of each [page](pages.md) and the bodies of each [JSON endpoint](routes.md). `VERSION` names the schema's version and `LUCIDE_VERSION` the icons' release.\n\nA form's `Component` can come from an application or a plugin. Call `isBuiltin(component)` before you switch on `component.component`, to narrow the type to the built-ins, and `isBuiltinColumn(column)` for a table's column.\n\n| Type | What your code receives |\n|---|---|\n| `FieldProps<C>` | The schema as `component`, `value`, `onChange`, `id`, `disabled` and optional `onBlur`, `ariaDescribedBy` and `error` |\n| `CustomFieldProps<P, V>` | A field's props with a typed schema, value and change callback, and the field's `options` |\n| `FieldOptions` | `search(text)` and `labels(values)`, each resolving to the `SelectOption`s that the field's options route answers |\n| `CustomColumnProps<P, V>` | `column`, `value` and `record` |\n| `CustomEntryProps<P, V>` | `component` and `value` |\n| `CustomFilterProps<P>` | `filter`, `value`, `onChange` and `labelId`. Pass `undefined` to clear the filter. |\n| `CustomLayoutProps<P, S>` | `component` and an ordered list of child `slots` of type `S` |\n| `CustomWidgetProps<P>` | `widget` and its `data` |\n| `RenderHookProps<P>` | `props` and an optional `recordKey` for a row's hook |\n| `CustomPageProps<P>` | The shared props, `title`, `props`, `headerActions` and an optional nullable `maxContentWidth` |\n| `LayoutProps<Node>` | `title` and optional `heading`, `description`, `breadcrumbs`, `actions`, `headerFilters` and nullable `maxContentWidth` |\n| `BreadcrumbItem` | `title` and an optional `href` |\n| `WithOnceProps<P, K>` | The page's props `P`, with the once props that `K` names present and not null |\n\nFor a [custom component](custom-components.md), give the props type generated from its `.schema.json` as `P`. The schema around it keeps its wire type. Generate `V` from the value's definition under `$defs` with json-schema-to-typescript's `--unreachableDefinitions`.\n\nA field, column or entry receives `V | null` as its value, and a field's `onChange` takes the same type. Without `V`, a field takes any form value, and a column or entry receives `unknown`.\n\nA `ResourceRecord` holds the record's columns as `unknown`. Beside them, the server can add `$title`, the title that the resource words for the record, `$cells`, what the columns' callbacks give each cell, and `$maxValues`, the number that fills each progress bar whose maximum is the record's own. Read them with `recordTitle(resource, record)`, `cellState(record, name)` and, from `@halogenhq/core/progress`, `ownMaxValue(record, name)`."
     },
     {
      "depth": 2,
@@ -22257,7 +22464,7 @@
     {
      "depth": 2,
      "heading": "Feature entries",
-     "markdown": "Import these subpaths of `@halogenhq/core` with the feature that needs them.\n\n| Entry | Purpose |\n|---|---|\n| `./form-session` | Run a form's values, validation, live updates, drafts, autosave, conflicts and save with `createFormSession` |\n| `./realtime` | Connect a panel that broadcasts with `createRealtime`, follow who has a record open with `createRecordPresence`, and merge what others save into its form with `createLiveRecord` |\n| `./grid` | Turn a schema's responsive columns and spans into grid classes with `gridColumns`, `tracks` and `gridItem`, and lay out choices with `choiceLayout` |\n| `./date-time` | Convert a date and time picker's value between the wire and the panel's time zone with `partsOf` and `wireOf`, and list its `steppedTimes` |\n| `./number-input` | Read plain digits with `readNumber(text)`, or localized input with `readNumber(text, locale, currency?)`, and show values with `numberInputText` and `currencyAffix` |\n| `./upload`, `./image` | Queue [uploads](uploads.md) and prepare images |\n| `./rich-content`, `./collaboration` | Handle mentions, custom blocks, Markdown images and shared documents |\n| `./markdown` | Render a field's Markdown or HTML with `renderMarkdown`, and an answer of the assistant with `renderAnswer`, both sanitized |\n| `./content-locales` | Point an address at another content locale with `addressInLocale`, and read which locale gave a translatable value with `fallbackLocale` |\n| `./database-notifications` | Run the notifications' drawer with `createDatabaseNotifications` |\n| `./discussions` | Read threads, mentions, unread state and draft keys |\n| `./assistant`, `./assistant-context` | Hold a conversation with the panel's [assistant](assistant-protocol.md) with `createConversation`, and offer what a page shares with a message with `offerContext` |\n| `./screens` | Load the data of a part of a screen that the assistant composed with `screenPartData` |\n| `./side-panel` | Size the side panel beside the page with the `sidePanelHandle` primitive |\n| `./multi-factor-authentication` | Check `isPasskeySupported`, run a passkey's ceremony with `createPasskey` or `getPasskey`, and draw an authenticator app's set-up with `qrCode` |\n| `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |\n| `./formatted-date` | Write a timestamp, a date or a time of day with `formatDate`, as [the formats](#numbers-and-dates) describe |\n| `./formatted-value` | Write a stat's moment, size or length of time with `formatValue`, and its description's values with `replaceValues` |\n| `./filters`, `./date-filter`, `./query-builder` | Render filter forms, read their values' labels with `createFilterLabels`, resolve date ranges with `dateRange` and build rules |\n| `./import` | Read a file's header for the columns' mapping |\n| `./table` | Run a list's query with `createListSession`, its selection with `createSelection` and its summaries with `createAllSummaries`, and read its sorts, groups, pages, saved views, summaries and lazy columns |\n| `./action-run`, `./action-link` | Run actions with `createActionRun` and `postRun`, tell what opens a modal, read what it shows of its record with `createActionModal`, and read the action that an address names |\n| `./sortable`, `./stepper`, `./rows` | Reorder items, move between a wizard's steps and move the focus between rows |\n| `./heading`, `./record-modal`, `./page-cards` | Resolve a resource's heading, build a modal's URLs and group a page's cards |\n| `./tenant-menu` | Search tenants |\n\nFor example, `uploadFile` takes an object with `panelPath`, the contract's [`UploadTarget`](uploads.md#what-an-upload-is-for) as `target`, `field`, `file` and optional `signal` and `onProgress`. It waits for the writes to finish, and returns the token that the form submits.\n\n`createPasskey` and `getPasskey` take the server's options and return the credential as a JSON string, or `null` when the user cancels or the device refuses. `qrCode(text)` returns the code's `size` in modules and the `path` of its dark ones, for an SVG whose view box is `0 0 size size`."
+     "markdown": "Import these subpaths of `@halogenhq/core` with the feature that needs them.\n\n| Entry | Purpose |\n|---|---|\n| `./form-session` | Run a form's values, validation, live updates, drafts, autosave, conflicts and save with `createFormSession` |\n| `./realtime` | Connect a panel that broadcasts with `createRealtime`, follow who has a record open with `createRecordPresence`, and merge what others save into its form with `createLiveRecord` |\n| `./grid` | Turn a schema's responsive columns and spans into grid classes with `gridColumns`, `tracks` and `gridItem`, and lay out choices with `choiceLayout` |\n| `./date-time` | Convert a date and time picker's value between the wire and the panel's time zone with `partsOf` and `wireOf`, and list its `steppedTimes` |\n| `./number-input` | Read plain digits with `readNumber(text)`, or localized input with `readNumber(text, locale, currency?)`, and show values with `numberInputText` and `currencyAffix` |\n| `./upload`, `./image` | Queue [uploads](uploads.md) and prepare images |\n| `./rich-content`, `./collaboration` | Handle mentions, custom blocks, Markdown images and shared documents |\n| `./markdown` | Render a field's Markdown or HTML with `renderMarkdown`, and an answer of the assistant with `renderAnswer`, both sanitized |\n| `./content-locales` | Point an address at another content locale with `addressInLocale`, and read which locale gave a translatable value with `fallbackLocale` |\n| `./database-notifications` | Run the notifications' drawer with `createDatabaseNotifications` |\n| `./discussions` | Read threads, mentions, unread state and draft keys |\n| `./assistant`, `./assistant-context` | Hold a conversation with the panel's [assistant](assistant-protocol.md) with `createConversation`, and offer what a page shares with a message with `offerContext` |\n| `./screens` | Load the data of a part of a screen that the assistant composed with `screenPartData` |\n| `./side-panel` | Size the side panel beside the page with the `sidePanelHandle` primitive |\n| `./multi-factor-authentication` | Check `isPasskeySupported`, run a passkey's ceremony with `createPasskey` or `getPasskey`, and draw an authenticator app's set-up with `qrCode` |\n| `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |\n| `./formatted-date` | Write a timestamp, a date or a time of day with `formatDate`, as [the formats](#numbers-and-dates) describe |\n| `./formatted-value` | Write a stat's moment, size or length of time with `formatValue`, and its description's values with `replaceValues` |\n| `./progress` | Find the value, the maximum and the color that a progress bar draws with `progressBar(value, max, { color, thresholds })`, or `null` where the value shows alone, and read a record's own maximum with `ownMaxValue` |\n| `./filters`, `./date-filter`, `./query-builder` | Render filter forms, read their values' labels with `createFilterLabels`, resolve date ranges with `dateRange` and build rules |\n| `./import` | Read a file's header for the columns' mapping |\n| `./table` | Run a list's query with `createListSession`, its selection with `createSelection` and its summaries with `createAllSummaries`, and read its sorts, groups, pages, saved views, summaries and lazy columns |\n| `./action-run`, `./action-link` | Run actions with `createActionRun` and `postRun`, tell what opens a modal, read what it shows of its record with `createActionModal`, and read the action that an address names |\n| `./sortable`, `./stepper`, `./rows` | Reorder items, move between a wizard's steps and move the focus between rows |\n| `./heading`, `./record-modal`, `./page-cards` | Resolve a resource's heading, build a modal's URLs and group a page's cards |\n| `./tenant-menu` | Search tenants |\n\nFor example, `uploadFile` takes an object with `panelPath`, the contract's [`UploadTarget`](uploads.md#what-an-upload-is-for) as `target`, `field`, `file` and optional `signal` and `onProgress`. It waits for the writes to finish, and returns the token that the form submits.\n\n`createPasskey` and `getPasskey` take the server's options and return the credential as a JSON string, or `null` when the user cancels or the device refuses. `qrCode(text)` returns the code's `size` in modules and the `path` of its dark ones, for an SVG whose view box is `0 0 size size`."
     },
     {
      "depth": 2,
