@@ -25,7 +25,7 @@ Each renderer has its own, named after its ID:
 
 | Project | What it runs |
 |---|---|
-| `react-setup` | `staff.setup.ts`, which logs each seeded role in once and saves its session under `.auth/<host>/` |
+| `react-setup` | `staff.setup.ts`, which logs each seeded role in once and saves its session under `.auth/<host>/`, with the admin's and the editor's recovery codes for the run |
 | `react-visual-chromium`, `react-visual-webkit` | `visual.spec.ts` on the untouched seed, in Playwright's Linux image |
 | `react-chromium` | Every other scenario |
 | `react-ssr-chromium` | `server-rendering.spec.ts`, on [the Forge that renders on the server](#the-forge-that-renders-on-the-server) |
@@ -43,7 +43,8 @@ CI runs both Forges on PostgreSQL, since nothing that a browser adds depends on 
 
 Import `test`, `expect` and the helpers from `support.ts`, and `words` and `fill` from `backend.ts`.
 
-- **Who acts.** `test.use({ storageState: staff('admin') })` starts with the role's saved session, and `signIn(page, role)` loads one into an open page. `logInThroughForm` is for a scenario about the login itself, in a context of its own: an authenticator's code works once.
+- **Who acts.** `test.use({ storageState: staff('admin') })` starts with the role's saved session, and `signIn(page, role)` loads one into an open page. The admin's and the editor's sessions confirmed it's them in the setup. `logInThroughForm` logs a role in, in a context of its own, for a scenario that tests the login, ends its session or needs a session of its own.
+- **Second factors.** A Forge takes an authenticator's code once, and only the steps around the current one, so a run spends at most two of a secret's codes in a period, and `appCode` fails rather than wait for the next. A scenario that tests the code takes `appCode`. Every other challenge or confirm page takes `enterRecoveryCode`, which `logInThroughForm` uses for the admin and the editor: a recovery code passes at once, and a set that runs out is replaced from the saved session.
 - **Selectors.** `getByRole`, `getByLabel` and `getByText` first. The lint `playwright/no-raw-locators` allows only the public `data-halogen-*` hooks, and its list grows only with a hook that the contract has.
 - **Words.** `words(locale)` reads Halogen's messages as the Forge shows them in a locale, its translation over Halogen's English, and `fill` puts values in a message's `:name` places. A scenario in Vietnamese names its controls through them.
 - **Shared finders.** `navigation`, `toast`, `records`, `columnHeaders`, `cards` and `audit`. The assistant's are `openAssistant`, `ask` and `answers`, and `closing` and `closingPattern` read an answer's words from the Forge's script.

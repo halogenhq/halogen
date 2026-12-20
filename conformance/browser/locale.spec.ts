@@ -2,7 +2,7 @@
 // The editor switches to English and back after creating a comment in Vietnamese.
 import type { Page } from '@playwright/test';
 
-import { expect, passChallenge, test, toast } from './support';
+import { CHALLENGE, enterRecoveryCode, expect, test, toast } from './support';
 
 test.use({ locale: 'vi-VN' });
 
@@ -27,7 +27,8 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await page.getByLabel('Địa chỉ email').fill('editor@example.com');
     await page.getByLabel('Mật khẩu', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Đăng nhập' }).click();
-    await passChallenge(page, 'editor@example.com', 'Mã');
+    await page.waitForURL(CHALLENGE);
+    await enterRecoveryCode(page, 'editor', 'vi');
     await page.waitForURL('/admin/forge');
     await expect(
         page.getByRole('heading', { name: 'Bảng điều khiển' }),
@@ -61,7 +62,8 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await admin.getByLabel('Địa chỉ email').fill('test@example.com');
     await admin.getByLabel('Mật khẩu', { exact: true }).fill('password');
     await admin.getByRole('button', { name: 'Đăng nhập' }).click();
-    await passChallenge(admin, 'test@example.com', 'Mã');
+    await admin.waitForURL(CHALLENGE);
+    await enterRecoveryCode(admin, 'admin', 'vi');
     await admin.getByRole('heading', { name: 'Dashboard' }).waitFor();
     await expect(admin.getByRole('document'), "the admin's English beats the Vietnamese browser").toHaveAttribute(
         'lang',
