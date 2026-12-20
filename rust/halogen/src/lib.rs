@@ -128,7 +128,7 @@ pub use icon_set::IconSet;
 pub use model_column::{
     Boolean, Code, DateTime, FileNames, FilePath, HasRelation, HoldsValue, IntoModelColumns, LocaleMap, ModelColumn,
     MorphColumn, Numeric, Position, RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList,
-    TextMap, Time, TimeOfDay,
+    TextMap, TextPairs, Time, TimeOfDay,
 };
 pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, NavigationParent, Sidebar};
 pub use notification::{Notification, NotificationAction};

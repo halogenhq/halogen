@@ -58,4 +58,19 @@ func FixedSpecificationsForm(p *models.Product) *form.Form {
 
 //#endregion forms/key-value/3
 
+//#region forms/key-value/support-hours
+
+// SupportHoursForm lists when the support team answers, day by day, in the
+// order that the team gives the rows.
+func SupportHoursForm(s *models.Setting) *form.Form {
+	return form.New(
+		form.NewKeyValue(&s.SupportHours).
+			KeyLabel("Days").
+			ValueLabel("Hours").
+			ReorderableWithButtons(),
+	)
+}
+
+//#endregion forms/key-value/support-hours
+
 var panels = halogen.For[models.User]()

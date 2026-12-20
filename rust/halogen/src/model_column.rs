@@ -749,24 +749,53 @@ impl<T: TextList> TextList for Option<T> {
     const NULLABLE: bool = true;
 }
 
-/// A column type that holds text by key in a JSON object, which `KeyValue` edits a row per key of.
+/// A column type that holds text by key, which `KeyValue` edits a row per key of: a JSON object, whose
+/// keys keep no order, or a JSON list of `(key, value)` pairs, which keeps the order that the user gives
+/// them.
 #[diagnostic::on_unimplemented(
     message = "a key-value field can't edit a column of type `{Self}`",
-    label = "this column isn't a JSON object of text",
-    note = "`KeyValue` takes a `Json<BTreeMap<String, String>>` column, or an `Option` of one"
+    label = "this column isn't a JSON object of text or a list of pairs of text",
+    note = "`KeyValue` takes a `Json<BTreeMap<String, String>>` column, a `Json<Vec<(String, String)>>` that keeps the pairs' order, or an `Option` of one"
 )]
 pub trait TextMap {
     /// Whether the column takes `null`.
     const NULLABLE: bool;
+    /// Whether the column keeps the pairs in order, as a list.
+    const ORDERED: bool;
 }
 
 impl TextMap for Json<BTreeMap<String, String>> {
     const NULLABLE: bool = false;
+    const ORDERED: bool = false;
+}
+
+impl TextMap for Json<Vec<(String, String)>> {
+    const NULLABLE: bool = false;
+    const ORDERED: bool = true;
 }
 
 impl TextMap for Option<Json<BTreeMap<String, String>>> {
     const NULLABLE: bool = true;
+    const ORDERED: bool = false;
 }
+
+impl TextMap for Option<Json<Vec<(String, String)>>> {
+    const NULLABLE: bool = true;
+    const ORDERED: bool = true;
+}
+
+/// A column type that keeps a `KeyValue`'s pairs in the order that the user gives them, a JSON list of
+/// `(key, value)` pairs, whose rows `KeyValue::reorderable_with_buttons` moves with buttons too.
+#[diagnostic::on_unimplemented(
+    message = "the pairs of a column of type `{Self}` keep no order",
+    label = "this column isn't a list of pairs of text",
+    note = "a JSON object keeps its keys in an order of its own; bind the field to a `Json<Vec<(String, String)>>`, or an `Option` of one, to let the user reorder its pairs"
+)]
+pub trait TextPairs: TextMap {}
+
+impl TextPairs for Json<Vec<(String, String)>> {}
+
+impl TextPairs for Option<Json<Vec<(String, String)>>> {}
 
 /// A number column, an integer, a float or a `Decimal`, or an `Option` of one, which number
 /// modifiers such as `TextInput::min_value` and a query builder's `NumberConstraint` apply to.
@@ -1178,6 +1207,7 @@ pub(crate) mod fixtures {
         pub const STARTS_AT: Column<civil::Time> = Column("starts_at", PhantomData);
         pub const ENDS_AT: Column<Option<civil::Time>> = Column("ends_at", PhantomData);
         pub const DETAILS: Column<Json<BTreeMap<String, String>>> = Column("details", PhantomData);
+        pub const LINKS: Column<Json<Vec<(String, String)>>> = Column("links", PhantomData);
         pub const CONTENT: Column<Option<serde_json::Value>> = Column("content", PhantomData);
         pub const REMIND_AT: Column<Option<civil::DateTime>> = Column("remind_at", PhantomData);
         pub const PRICE: Column<Decimal> = Column("price", PhantomData);
