@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- In Rust, `describe-resources` names a field's or a relation's related resource only to a caller who may describe that resource, as in Go. A token over the posts alone read the slug of the sections and the tags.
 - In Rust, an input's JSON Schema keeps a `Secret` `writeOnly` wherever the input holds one. `#[derive(Input)]` gave a member that no form field writes, such as `BTreeMap<String, Secret>` or a plain serde struct holding a `Secret`, the schema `true`, so a store that finds its secrets by the schema, as the Settings plugin's does, could keep such a secret unencrypted. Such a member takes its schema from its `schemars::JsonSchema` (`Secret` has one), and the derive refuses a member with neither. Go's schema follows the types, and its tests cover the same depths.
 - In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. A `representation` also leaves out each field with one where the user may not list a relationship that the infolist shows, where reading one record answered a `500`, or where a lens's row expansion declares it.
 - In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`. A `Representation` also leaves out each field with one where the user can't read a relationship that the infolist shows, or where a lens's row expansion declares it.
@@ -299,7 +300,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The Columns manager's modal gives the focus back to the Columns button as it closes, in every browser. The button opened it without being its trigger, so where a click doesn't focus a button, as in Safari, the focus went back to the View popover.
+- In Go, the JSON Schema of a moment has the format `date-time` and that of a calendar date the format `date`, in `describe-resources`, the API's document and a representation, as in Rust.
 - In Go, a list's page sums its columns over its records by their keys, as in Rust. It searched and filtered again for them, so a searched page looked its related records up twice and, on PostgreSQL, read a full-text search's keys twice.
 - In Rust, The Forge's post Comments page, under the posts and the archive, offers no **New comment**, as in Go. Its form leaves out the reader's email, which a comment requires, so each create failed with "Something went wrong". A moderator files a comment from the post's View page.
 - Go: an action group's label and tooltip from a catalog read in the request's locale, as Rust's do. They read in English, as the settings' Tools menu showed to a Vietnamese editor.
@@ -395,6 +396,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A part that loads once it shows, such as a chart widget, a relation manager or a record's activity, reads the last of the changes that the browser reports at once, as a busy page reports a layout that moved it out of view and back. It read the first, so a phone's dashboard could keep a chart's skeleton in view and never ask for its data. A form's action bar takes its line from the last one too.
 - In Safari, a part that switches with the window, such as a list's header widgets behind a button on a phone, follows the window when the panel's code runs before the theme's stylesheet has loaded, which Safari doesn't wait for. It drew as on a wide window until the window's width changed.
 - In Rust, an import names a plugin's related value with `ImportColumn::related_value("topics")`, as Go's `imports.NewColumn` over its field does. A column of the model was the one thing that an import column took, so a value whose `IMPORTS` is `true` had no column to read it.
+- The Columns manager's modal gives the focus back to the Columns button as it closes, in every browser. The button opened it without being its trigger, so where a click doesn't focus a button, as in Safari, the focus went back to the View popover.
 
 ## [0.4.1] - 2026-12-17
 
