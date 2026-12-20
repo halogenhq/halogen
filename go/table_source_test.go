@@ -10,6 +10,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	infolist "halogenhq.dev/halogen/entries"
@@ -42,7 +43,7 @@ func parcelKey(p *parcel) *string { return &p.Code }
 
 func TestASourceRefusesUnsupportedTableOperationsAtBoot(t *testing.T) {
 	source := halogen.NewSourceTable(&carrier{}, parcelKey, func(p *parcel) *table.Table {
-		return table.New(table.NewTextColumn(&p.Code).Searchable(), table.NewTextColumn(&p.Delay).Sortable().Summarize(table.NewSum())).
+		return table.New(table.NewTextColumn(&p.Code).Searchable(), table.NewTextColumn(&p.Delay).Sortable()).
 			Filters(table.NewTernaryFilter(&p.Delivered))
 	})
 	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
@@ -52,7 +53,7 @@ func TestASourceRefusesUnsupportedTableOperationsAtBoot(t *testing.T) {
 		t.Fatal("unsupported source accepted")
 	}
 	message := err.Error()
-	for _, want := range []string{"sort by delay", "row key code", "cannot search", "filter delivered", "summarize delay"} {
+	for _, want := range []string{"sort by delay", "row key code", "cannot search", "filter delivered"} {
 		if !strings.Contains(message, want) {
 			t.Errorf("missing %q in %s", want, message)
 		}
@@ -125,6 +126,30 @@ func TestAPageGivesItsSourceTheVisibleQueryAndTheUser(t *testing.T) {
 			t.Errorf("%s is %s, not page %s of the list as it is", prop, link, number)
 		}
 	}
+}
+
+func TestAPagesSourceTableSumsUpTheRowsThatItsSourceReturns(t *testing.T) {
+	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	page := func(sizes ...int) *webtest.Response {
+		source := halogen.NewSourceTable(&carrier{capabilities: halogen.SourceCapabilities{Sortable: []string{"code"}}}, parcelKey, func(p *parcel) *table.Table {
+			return table.New(table.NewTextColumn(&p.Code).Summarize(table.NewCount())).Paginated(sizes...)
+		})
+		panel := halogen.NewPanel("admin", access).Renderer(halogentest.NewFixtureRenderer()).Pages(halogen.NewPage[struct{}]("Parcels", access).Table(source))
+		client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+		browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) })
+		return browser.Get("/admin/parcels").AssertOK()
+	}
+
+	// One page holds the four parcels, which the footer counts once.
+	whole := page(5)
+	whole.AssertProp("table.summaries.all.code.count", 4)
+	if _, paged := whole.Prop[map[string]any]("table.summaries")["page"]; paged {
+		t.Error("a page that holds every row sums it up twice")
+	}
+
+	// The source pages them, and the footer counts the first page's alone.
+	paged := page(2)
+	paged.AssertProp("table.summaries.page.code.count", 2).AssertProp("table.summaries.all", nil)
 }
 
 func TestASourceWithoutATotalHasNoNextPageAfterItsLastRow(t *testing.T) {
