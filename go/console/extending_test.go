@@ -314,7 +314,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 		AssertErrorOutputContains("Created `admin/reports_test.go`, which opens the page.").
 		AssertErrorOutputContains("List it with `.Pages(ReportsPage())` on the panel.")
 	assertHolds(t, read(t, base, "admin/reports.go"), `halogen.NewPage[struct{}]("Reports", viewPanel)`)
-	assertHolds(t, read(t, base, "admin/reports_test.go"), `client.ActingAs(&user).Get("/admin/reports")`, `AssertInertia("Halogen/Pages/Show")`, `AssertProp("page.title", "Reports")`)
+	assertHolds(t, read(t, base, "admin/reports_test.go"), `client.ActingAs(&user).Get("/admin/reports")`, `AssertProp("page.title", "Reports")`)
 
 	client.Command("make:halogen-page Settings --form").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/settings.go"), "type Settings struct {", "SubmitFunc(func(context.Context, *models.User, Settings) (*halogen.Notification, error) {")

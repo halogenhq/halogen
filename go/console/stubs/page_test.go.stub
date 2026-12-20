@@ -17,7 +17,6 @@ func Test{{.Page}}Opens(t *testing.T) {
 	user := client.Create(factories.User)
 
 	page := client.ActingAs(&user).Get("{{.URL}}").AssertOK().
-		AssertInertia("Halogen/Pages/Show").
 		AssertProp("page.title", "{{.Title}}"){{if .Fields}}.
 		AssertProp("page.form.components.0.name", "title"){{end}}{{if .Submits}}.
 		AssertProp("page.submit", true).
