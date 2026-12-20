@@ -265,6 +265,7 @@ export async function replaceRecoveryCodes(page: Page, role: Role) {
         await code.fill(appCode(SECRETS[STAFF[role]]));
         await page.waitForURL('/admin/forge/profile');
         await ask();
+        await shown.waitFor();
     }
     const codes = await shown.getByRole('listitem').allTextContents();
     await shown.getByRole('button', { name: t['auth.multi_factor.recovery_codes.saved'], exact: true }).click();
