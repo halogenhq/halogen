@@ -85,38 +85,39 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
     let declared = resource.schema().declared();
     let related = toolbox.panel.related_resources(resource);
     let form = resource.schema().form_fields();
-    let fields: Vec<Value> = schema
-        .fields
-        .iter()
-        .map(|field| {
-            let morph = form
-                .iter()
-                .filter(|declared| declared.name() == field.name)
-                .find_map(|declared| declared.morph());
-            let related = related
-                .iter()
-                .find(|(column, _)| *column == field.name && morph.is_none())
-                .map(|(_, related)| related.identity().slug());
-            let mut described = json!({
-                "name": field.name,
-                "label": field.label,
-                "schema": field.schema,
-                "relatedResource": related,
-            });
-            if let Some(morph) = morph {
-                described["relatedResources"] = morph
-                    .types
-                    .iter()
-                    .filter_map(|(kind, options)| {
-                        let related = toolbox.panel.resource_of(options.model()?)?;
-                        Some(((*kind).to_owned(), Value::from(related.identity().slug())))
-                    })
-                    .collect::<Map<String, Value>>()
-                    .into();
+    let mut fields = Vec::with_capacity(schema.fields.len());
+    for field in &schema.fields {
+        let morph = form
+            .iter()
+            .filter(|declared| declared.name() == field.name)
+            .find_map(|declared| declared.morph());
+        let related = match related
+            .iter()
+            .find(|(column, _)| *column == field.name && morph.is_none())
+        {
+            Some((_, related)) => reached_slug(toolbox, *related).await?,
+            None => None,
+        };
+        let mut field_description = json!({
+            "name": field.name,
+            "label": field.label,
+            "schema": field.schema,
+            "relatedResource": related,
+        });
+        if let Some(morph) = morph {
+            let mut kinds = Map::new();
+            for (kind, options) in &morph.types {
+                let Some(related) = options.model().and_then(|model| toolbox.panel.resource_of(model)) else {
+                    continue;
+                };
+                if let Some(slug) = reached_slug(toolbox, &**related).await? {
+                    kinds.insert((*kind).to_owned(), Value::from(slug));
+                }
             }
-            described
-        })
-        .collect();
+            field_description["relatedResources"] = kinds.into();
+        }
+        fields.push(field_description);
+    }
     let mut tools = Vec::new();
     for tool in Tool::ALL {
         if tool == Tool::SearchRecords && resource.global_search().is_none() {
@@ -238,10 +239,10 @@ async fn relationships<U: PanelUser>(
         {
             continue;
         }
-        let related = toolbox
-            .panel
-            .resource_of(manager.related_model())
-            .map(|related| related.identity().slug());
+        let related = match toolbox.panel.resource_of(manager.related_model()) {
+            Some(related) => reached_slug(toolbox, &**related).await?,
+            None => None,
+        };
         relationships.push(json!({
             "name": relation,
             "label": manager.title(),
@@ -251,6 +252,20 @@ async fn relationships<U: PanelUser>(
         }));
     }
     Ok(relationships)
+}
+
+// The slug of `related` to a caller who may describe it, as describe-resources lists it: naming a resource that they
+// can't describe would disclose it.
+async fn reached_slug<'r, U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    related: &'r dyn Resource<U>,
+) -> laravel::Result<Option<&'r str>> {
+    let slug = related.identity().slug();
+    if !toolbox.reachable().any(|resource| resource.identity().slug() == slug) {
+        return Ok(None);
+    }
+    let decision = toolbox.can(related, Operation::Describe).await?;
+    Ok(decision.is_allowed().then_some(slug))
 }
 
 fn groups(groups: &[TableGroup]) -> Vec<Value> {
