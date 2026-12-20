@@ -40,12 +40,9 @@ func (r *resource) pageSummaries(ctx context.Context, query schema.TableQuery, l
 	if err != nil || len(table.list.Summaries) == 0 {
 		return nil, err
 	}
-	matching, err := r.summaryRows(ctx, r.listScope(ctx, query), table.list, query)
-	if err != nil {
-		return nil, err
-	}
 
-	return r.summarizePage(ctx, matching, table.list, listing)
+	// The search and the filters chose the page's records already, and a full-text search would read its keys again.
+	return r.summarizePage(ctx, r.listScope(ctx, query), table.list, listing)
 }
 
 func (r *resource) allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error) {

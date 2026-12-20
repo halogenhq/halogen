@@ -21,6 +21,10 @@ pub trait ScreenStore<U>: Send + Sync + 'static {
     /// share, each in title order.
     fn screens(user: &U, place: &str) -> impl Future<Output = laravel::Result<Vec<StoredScreen<U>>>> + Send;
 
+    /// The pinned screens of the place that the user may open, which the sidebar lists: their own first and then
+    /// those that others pinned and share, each in title order. It reads no owner, since the sidebar names none.
+    fn pinned(user: &U, place: &str) -> impl Future<Output = laravel::Result<Vec<PinnedScreen>>> + Send;
+
     /// The screen of the place with `id`, if it is the user's or shared.
     fn screen(user: &U, place: &str, id: &str)
     -> impl Future<Output = laravel::Result<Option<StoredScreen<U>>>> + Send;
@@ -75,6 +79,15 @@ pub struct StoredScreen<U> {
     pub owner: Option<U>,
 }
 
+/// A screen that the sidebar lists under Screens.
+#[derive(Debug, Clone)]
+pub struct PinnedScreen {
+    /// Its ID, a ULID.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+}
+
 /// A screen that a user saves.
 #[derive(Debug, Clone, Default)]
 pub struct NewScreen {
@@ -106,6 +119,8 @@ pub(crate) trait AnyScreens<U>: Send + Sync {
 
     fn screens<'a>(&'a self, user: &'a U, place: &'a str) -> BoxFuture<'a, Vec<StoredScreen<U>>>;
 
+    fn pinned<'a>(&'a self, user: &'a U, place: &'a str) -> BoxFuture<'a, Vec<PinnedScreen>>;
+
     fn screen<'a>(&'a self, user: &'a U, place: &'a str, id: &'a str) -> BoxFuture<'a, Option<StoredScreen<U>>>;
 
     fn create<'a>(&'a self, user: &'a U, place: &'a str, screen: NewScreen) -> BoxFuture<'a, String>;
@@ -124,6 +139,10 @@ impl<S: ScreenStore<U> + laravel::model::Model, U: Send + Sync + 'static> AnyScr
 
     fn screens<'a>(&'a self, user: &'a U, place: &'a str) -> BoxFuture<'a, Vec<StoredScreen<U>>> {
         Box::pin(S::screens(user, place))
+    }
+
+    fn pinned<'a>(&'a self, user: &'a U, place: &'a str) -> BoxFuture<'a, Vec<PinnedScreen>> {
+        Box::pin(S::pinned(user, place))
     }
 
     fn screen<'a>(&'a self, user: &'a U, place: &'a str, id: &'a str) -> BoxFuture<'a, Option<StoredScreen<U>>> {

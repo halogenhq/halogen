@@ -3,6 +3,7 @@
 //! asks for more than a screen holds is refused at its path.
 
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
 use app::models::{Category, Post, Role, Stage, User};
 use halogen::HasOptions;
@@ -481,6 +482,41 @@ async fn an_admin_acting_as_someone_else_has_none_of_their_screens(app: Applicat
         .assert_halogen();
     let navigation = page.prop("panel.navigation").expect("the panel shares its navigation");
     assert!(!navigation.to_string().contains("/screens"), "{navigation}");
+    Ok(())
+}
+
+// The sidebar names no screen's owner, so a teammate's pinned screen costs a page no query.
+#[laravel::test]
+async fn the_sidebar_lists_a_teammates_pinned_screen_without_reading_who_saved_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
+    let screen = saved(&app, &admin, desk()).await;
+    let queries = Arc::new(Mutex::new(0_usize));
+    let counted = Arc::clone(&queries);
+    db::listen(move |_| *counted.lock().unwrap() += 1);
+    let visit = async || {
+        *queries.lock().unwrap() = 0;
+        let page = app
+            .get("/admin/forge")
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_halogen();
+        let navigation = page.prop("panel.navigation").expect("the panel shares its navigation");
+        (*queries.lock().unwrap(), navigation.to_string())
+    };
+
+    let (alone, navigation) = visit().await;
+    assert!(!navigation.contains("Publishing this quarter"), "{navigation}");
+    app.patch(&screen)
+        .json(json!({ "shared": true, "pinned": true }))
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
+    let (with_the_admins, navigation) = visit().await;
+    assert!(navigation.contains("Publishing this quarter"), "{navigation}");
+    assert_eq!(with_the_admins, alone);
     Ok(())
 }
 

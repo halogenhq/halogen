@@ -9,7 +9,7 @@ mod store;
 mod view;
 
 pub(crate) use self::resolve::{Faults, Figure, Resolved, resolve, resolve_part};
-pub use self::store::{NewScreen, ScreenChanges, ScreenStore, StoredScreen};
+pub use self::store::{NewScreen, PinnedScreen, ScreenChanges, ScreenStore, StoredScreen};
 pub(crate) use self::store::{Screens, of};
 pub(crate) use self::view::{UNAVAILABLE, view};
 use crate::PanelUser;
