@@ -333,41 +333,56 @@ func (p *panel) relationships(r *web.Request, place apiPlace, key, relation stri
 		return nil, err
 	}
 	if unlinks {
-		return mp.unlinkAll(r, keys)
+		action, err := mp.unlinker()
+		if err != nil {
+			return nil, err
+		}
+		ctx, tell := gather(r.Context())
+		defer tell()
+		outcomes := mp.unlinkEach(r.WithContext(ctx), action, keys)
+		// The related records' titles are their own resource's, which may keep them from the API.
+		untitle(outcomes)
+		return ranAnswer(ranAction{outcomes: outcomes, data: jsontext.Value("null")}), nil
+	}
+	action, err := mp.linker(r, "")
+	if err != nil {
+		return nil, err
 	}
 	input, err := inputOf(body)
 	if err != nil {
 		return nil, err
 	}
-	if err := mp.linkAll(r, keys, input); err != nil {
+	joined, err := mp.joinedFrom(r, action, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := mp.linkAll(r, action, keys, joined); err != nil {
 		return nil, err
 	}
 
 	return web.NoContent(), nil
 }
 
-// linkAll attaches or associates the records, through whichever of the two the manager offers the user, with the join
-// row that input fills when the attach has a JoinRowForm.
-func (mp *managed) linkAll(r *web.Request, keys []string, input jsontext.Value) error {
+// linker is the attach or the associate named name, or either when name is "", that the manager's header offers the
+// user, who may link records through none other.
+func (mp *managed) linker(r *web.Request, name string) (*bind.Action, error) {
 	offered, err := mp.header(r)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var action *bind.Action
 	for _, candidate := range bind.Actions(offered) {
-		if candidate.Picker != nil && (candidate.Builtin == bind.BuiltinAttach || candidate.Builtin == bind.BuiltinAssociate) {
-			action = candidate
-			break
+		links := candidate.Builtin == bind.BuiltinAttach || candidate.Builtin == bind.BuiltinAssociate
+		if candidate.Picker != nil && links && (name == "" || candidate.Schema.Name == name) {
+			return candidate, nil
 		}
 	}
-	if action == nil {
-		return web.Errorf(http.StatusForbidden, "Forbidden")
-	}
-	joined, err := mp.joinedFrom(r, action, input)
-	if err != nil {
-		return err
-	}
-	err = db.Transaction(r, func(ctx context.Context) error {
+
+	return nil, web.Errorf(http.StatusForbidden, "Forbidden")
+}
+
+// linkAll attaches or associates the records through action in one transaction, with the join row's values.
+func (mp *managed) linkAll(r *web.Request, action *bind.Action, keys []string, joined db.Values) error {
+	err := db.Transaction(r, func(ctx context.Context) error {
 		tx := r.WithContext(ctx)
 		for _, key := range keys {
 			if err := mp.link(tx, action, key, joined); err != nil {
@@ -408,24 +423,22 @@ func (mp *managed) joinedFrom(ctx context.Context, action *bind.Action, input js
 	return joined, under("input", err)
 }
 
-// unlinkAll detaches or dissociates each record as a bulk run does, rejecting alone one that the user may not unlink.
-func (mp *managed) unlinkAll(r *web.Request, keys []string) (*web.Response, error) {
-	var action *bind.Action
+// unlinker is the detach or the dissociate that the manager's toolbar runs on a selection, or else that its rows run on
+// one record at a time.
+func (mp *managed) unlinker() (*bind.Action, error) {
 	for _, place := range []actionPlace{placeToolbar, placeRecord} {
 		for _, candidate := range bind.Actions(mp.placed(place)) {
-			if action == nil && (candidate.Builtin == bind.BuiltinDetach || candidate.Builtin == bind.BuiltinDissociate) {
-				action = candidate
+			if candidate.Builtin == bind.BuiltinDetach || candidate.Builtin == bind.BuiltinDissociate {
+				return candidate, nil
 			}
 		}
 	}
-	if action == nil {
-		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
-	}
-	ctx, tell := gather(r.Context())
-	defer tell()
-	outcomes := mp.runEach(r.WithContext(ctx), newTrace(mp.resource, action.Schema.Name), actionRun{action: action, batch: str.ULID()}, keys)
-	// The related records' titles are their own resource's, which may keep them from the API.
-	untitle(outcomes)
 
-	return ranAnswer(ranAction{outcomes: outcomes, data: jsontext.Value("null")}), nil
+	return nil, web.Errorf(http.StatusForbidden, "Forbidden")
+}
+
+// unlinkEach detaches or dissociates each record through action as a bulk run does, rejecting alone one that the user
+// may not unlink.
+func (mp *managed) unlinkEach(r *web.Request, action *bind.Action, keys []string) []schema.RecordOutcome {
+	return mp.runEach(r, newTrace(mp.resource, action.Schema.Name), actionRun{action: action, batch: str.ULID()}, keys)
 }

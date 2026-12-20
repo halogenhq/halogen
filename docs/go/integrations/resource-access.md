@@ -29,11 +29,17 @@ The assistant and MCP clients read the orders, delete them, and run `MarkAsShipp
 | `ai.NewAccess()` | Opens nothing |
 | `Create`, `Update`, `Delete` | Open each write on its own |
 | `Action[A]` | Opens an action that the resource runs on a record or on none |
+| `ActionWith[A](tool)` | Opens an action with a tool of its own: its description and its input |
 | `BulkAction[A]` | Opens a bulk action of the resource's toolbar |
+| `RelationManager(&o.Items)` | Opens what the relation manager over that relationship links to a record and unlinks from it |
 | `Description(text)` | Tells the model what the records are and when to use them |
 | `WithoutFields(&o.Notes)` | Keeps the columns from every AI, an admin's included |
 
-`Register` refuses an access that opens what the resource doesn't run. An action must be in `RecordActions`, a page's header actions or `ToolbarActions`, and a bulk action in `ToolbarActions`. A delete needs `action.NewDeleteAction` among the record actions or a record page's header actions, or `Register` returns this problem under the resource's name:
+`ActionWith[A](ai.NewActionTool())` gives an action of the resource's records a tool of its own. The tool's `Description` tells the model what the action does and when to run it. Its `Input` takes a function from a type of yours to the modal's input, as `func(in ShipOn) ShipInput`, so the model fills a simpler shape than the panel's modal. `describe-resources` gives the tool's description, and your type's JSON Schema as the action's input. A member that your type doesn't declare is refused, and the modal's rules check the input that your function returns. The action's `Authorize` and `Handle` stay its own. The Forge's `Publish` tells the model that it publishes now, or at the time that the editor gives.
+
+`RelationManager` takes the probe's field of a relationship whose manager the resource lists in `RelationManagers` or its record sub-navigation. `run-action` then takes the relation's name in `relationship`, the key of the record whose relation changes in `record`, and the related records in `keys`, with `attach`, `associate`, `detach` or `dissociate` as its `action`. An attach writes its join rows with `input`, as the manager's [`JoinRowForm`](../resources/relation-managers.md#show-the-join-rows-columns) takes them. `describe-resources` lists each relation that the user reaches, with the actions that its manager offers and the join row's input. A detach and a dissociate wait for the user's confirmation, as the panel's modal asks for it. The manager runs as on the record's edit page: the record's `Update` and the related resource's policy decide, and a credential needs the `write` scope. The Forge opens the posts' tags, so an editor's agent tags a post.
+
+`Register` refuses an access that opens what the resource doesn't run. An action must be in `RecordActions`, a page's header actions or `ToolbarActions`, a bulk action in `ToolbarActions`, and a relation manager in `RelationManagers` or the record sub-navigation. A tool's `Input` must return the modal's input type. A delete needs `action.NewDeleteAction` among the record actions or a record page's header actions, or `Register` returns this problem under the resource's name:
 
 ```text
 its AI access opens deleting a record, which the resource doesn't run: show action.NewDeleteAction in its RecordActions or a record page's header actions

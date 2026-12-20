@@ -984,6 +984,9 @@ func (x *run) writeProposal(r *web.Request, call assistant.ToolCall, asked propo
 		Resource string `json:"resource"`
 	}
 	_ = json.Unmarshal(call.Arguments, &named)
+	if asked.resource != "" {
+		named.Resource = asked.resource
+	}
 	records, err := x.panel.proposedRecords(r, named.Resource, asked.keys)
 	if err != nil {
 		return schema.Proposal{}, err
@@ -1001,7 +1004,8 @@ func (x *run) writeProposal(r *web.Request, call assistant.ToolCall, asked propo
 
 // frozenArguments are a call's arguments with the records that its card named, whether the model sent a selection
 // or keys, and the version of the record that the card found, which an approval runs on. A bulk run stays one when a
-// single record is left, which a record action of the same name would take instead.
+// single record is left, which a record action of the same name would take instead. A relationship's action takes its
+// related records in keys alone.
 func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 	var members map[string]jsontext.Value
 	if json.Unmarshal(arguments, &members) != nil {
@@ -1014,6 +1018,8 @@ func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 	selected := jsontext.Value(`{"keys":` + string(keys) + `}`)
 	var sent []jsontext.Value
 	switch {
+	case members["relationship"] != nil:
+		members["keys"] = keys
 	case members["selection"] != nil:
 		members["selection"] = selected
 	case members["keys"] != nil && json.Unmarshal(members["keys"], &sent) == nil && len(sent) > 1:
