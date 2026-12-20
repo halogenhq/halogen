@@ -42,7 +42,7 @@ type Endpoints struct {
 	Dispatch func(r *web.Request, event any)
 }
 
-// The route's own limit counts an address, and this one a client.
+// The route's own limit counts a network, and this one a client.
 var clientLimit = rate.PerMinute(60)
 
 // Metadata answers the server's metadata document (RFC 8414).

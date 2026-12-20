@@ -81,7 +81,7 @@ Select the tenant before constructing URLs. Path tenancy adds its segment; domai
 
 ## Throttles
 
-Throttle behavior belongs to the endpoint contract. Configure trusted proxies so address-based limits identify clients. The [shared routes](../../shared/routes.md) list endpoint budgets and status behavior.
+Throttle behavior belongs to the endpoint contract. Configure trusted proxies so limits by network tell clients apart. The [shared routes](../../shared/routes.md) list endpoint budgets and status behavior.
 
 ## A list's query string
 

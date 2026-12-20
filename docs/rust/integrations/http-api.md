@@ -21,7 +21,7 @@ Give the panel a token store and pass `Api::new()` to `Panel::api`. This panel k
 
 ::include[../../../rust/examples/shop/samples/roadmap/integrations/http-api.rs#integrations/http-api/1]{meta='title="src/admin/mod.rs"'}
 
-The API answers at `/admin/api`, outside the panel's session, CSRF and Inertia middleware. Each address may send 600 calls a minute, with bodies of up to 4 MB. An unknown path below the API answers a `404` problem, never the login page.
+The API answers at `/admin/api`, outside the panel's session, CSRF and Inertia middleware. Each network, an IPv4 address or an IPv6 `/64`, may send 600 calls a minute, with bodies of up to 4 MB. An unknown path below the API answers a `404` problem, never the login page.
 
 The API takes the personal access tokens that staff create on [the account page](access.md#let-users-create-tokens). With the panel's OAuth server, it also takes the tokens issued for the API's own URL, but none of the MCP server's, since each server keeps [a consent of its own](oauth.md#keep-a-consent-per-server). A panel that takes neither kind of token fails its boot check:
 

@@ -17,6 +17,7 @@ use crate::events::{PasswordConfirmationFailed, PasswordConfirmed, dispatch_secu
 use crate::form::Wording;
 use crate::http::handlers::auth::{TURN_SECONDS, throttled};
 use crate::http::handlers::multi_factor_challenge::code_sent;
+use crate::http::network::ip_network;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::schema::props::{MultiFactorChallengeInput, MultiFactorChallengeProvider};
@@ -148,26 +149,27 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     };
 
     let ip = request.ip().to_string();
+    let network = ip_network(&request);
     let actor = serde_json::to_value(user.auth_id())?;
-    // An answer counts against the user's limit before it's verified, and an address's answers take turns, since only
+    // An answer counts against the user's limit before it's verified, and a network's answers take turns, since only
     // a wrong one counts against its limit, so that answers sent at once outrun neither.
-    let own_key = format!("halogen.password_confirmation:{}|{actor}|{ip}", panel.path);
+    let own_key = format!("halogen.password_confirmation:{}|{actor}|{network}", panel.path);
     if let Err(too_many) = rate_limit::attempt(&own_key, CONFIRMATION_LIMIT).await? {
         return Err(throttled(&panel, field, &too_many));
     }
-    let ip_key = format!("halogen.password_confirmation.ip:{ip}");
+    let network_key = format!("halogen.password_confirmation.ip:{network}");
     let confirmed = cache::lock(
-        &format!("halogen.password_confirmation.turn:{ip}"),
+        &format!("halogen.password_confirmation.turn:{network}"),
         TURN_SECONDS.seconds(),
     )?
     .block(TURN_SECONDS.seconds())
     .get(async || {
-        if let Err(too_many) = rate_limit::check(&ip_key, panel.auth.login_rate_limit).await? {
+        if let Err(too_many) = rate_limit::check(&network_key, panel.auth.login_rate_limit).await? {
             return Err(throttled(&panel, field, &too_many));
         }
         let confirmed = verify(&panel, &user, &enabled, &session.id(), &answer).await?;
         if !confirmed {
-            rate_limit::hit(&ip_key, panel.auth.login_rate_limit).await?;
+            rate_limit::hit(&network_key, panel.auth.login_rate_limit).await?;
         }
         Ok(confirmed)
     })

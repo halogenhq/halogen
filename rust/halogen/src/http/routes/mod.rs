@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use laravel::cookie::EncryptCookies;
 use laravel::head::{Head, Robots};
-use laravel::http::middleware::{LimitBody, LimitUploads, Throttle, ValidateSignature};
+use laravel::http::middleware::{LimitBody, LimitUploads, ValidateSignature};
 use laravel::http::{Method, MiddlewareGroup};
 use laravel::inertia;
 use laravel::prelude::*;
@@ -34,6 +34,7 @@ use crate::http::middleware::{
     RequestContext, RequireRecentConfirmation, RequireTenantSubscription, SCHEME_COOKIE, SET_UP_PATH, SessionEnded,
     SessionLoaded, WriteSession, compression,
 };
+use crate::http::network::ThrottleByNetwork;
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
@@ -392,7 +393,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
             .get(&format!("{}/ready", panel.path), crate::console::doctor::ready::<U, I>)
             .middleware(
                 MiddlewareGroup::new()
-                    .with(Throttle::per_minute(6).bucket("halogen.ready"))
+                    .with(ThrottleByNetwork::per_minute(6, "halogen.ready"))
                     .with(ReportMaintenance),
             );
     }
@@ -420,7 +421,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
             .post(&format!("{}{}", panel.path, csp::REPORTS_PATH), csp::store_report)
             .middleware(
                 MiddlewareGroup::new()
-                    .with(Throttle::per_minute(60).bucket("halogen.csp-reports"))
+                    .with(ThrottleByNetwork::per_minute(60, "halogen.csp-reports"))
                     .with(LimitBody::bytes(64 * 1024)),
             );
     }
@@ -699,7 +700,7 @@ fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<
     }
     let middleware = || {
         MiddlewareGroup::new()
-            .with(Throttle::per_minute(600).bucket("halogen.mcp"))
+            .with(ThrottleByNetwork::per_minute(600, "halogen.mcp"))
             .with(LimitBody::bytes(4 << 20))
             .with(ReportMaintenance)
     };
@@ -710,7 +711,7 @@ fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<
                 &format!("/.well-known/oauth-protected-resource{path}"),
                 protected_resource::show::<U, I>,
             )
-            .middleware(Throttle::per_minute(60).bucket("halogen.mcp-metadata"));
+            .middleware(ThrottleByNetwork::per_minute(60, "halogen.mcp-metadata"));
     };
     match tenancy.domain.as_deref() {
         Some(domain) => {
@@ -750,9 +751,9 @@ fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str) {
             &format!("/.well-known/oauth-protected-resource{path}/mcp"),
             protected_resource::show::<U, I>,
         )
-        .middleware(Throttle::per_minute(60).bucket("halogen.mcp-metadata"));
+        .middleware(ThrottleByNetwork::per_minute(60, "halogen.mcp-metadata"));
     let middleware = MiddlewareGroup::new()
-        .with(Throttle::per_minute(600).bucket("halogen.mcp"))
+        .with(ThrottleByNetwork::per_minute(600, "halogen.mcp"))
         .with(LimitBody::bytes(4 << 20))
         .with(ReportMaintenance);
     post_alone(
@@ -770,10 +771,10 @@ fn oauth_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: Ai
             &format!("/.well-known/oauth-authorization-server{path}"),
             authorization_server::show::<U, I>,
         )
-        .middleware(Throttle::per_minute(60).bucket("halogen.oauth-metadata"));
+        .middleware(ThrottleByNetwork::per_minute(60, "halogen.oauth-metadata"));
     let endpoint = |bucket: &'static str, per_minute: u32| {
         MiddlewareGroup::new()
-            .with(Throttle::per_minute(per_minute).bucket(bucket))
+            .with(ThrottleByNetwork::per_minute(per_minute, bucket))
             .with(LimitBody::bytes(64 * 1024))
             .with(ReportMaintenance)
     };

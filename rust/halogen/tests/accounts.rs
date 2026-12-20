@@ -583,6 +583,39 @@ async fn a_social_login_dispatches_laravels_events_once_each(app: Application) {
     assert_eq!(blocked[0].login, "github:1");
 }
 
+#[laravel::test(app = create)]
+async fn the_logins_of_one_network_share_its_limit_and_the_trail_keeps_each_address(app: Application) {
+    let events = event::fake();
+    let ip = |network: u16, host: u16| [0x2001, 0xdb8, 0, network, 0, 0, 0, host];
+    let callback = async |id: &str, ip: [u16; 8]| {
+        let _social = social::fake().with(social::Provider::GITHUB, social::User::fake(id));
+        app.get("/admin/auth/github/callback").with_ip(ip).await
+    };
+    for host in 1..=5 {
+        callback(&format!("9{host}"), ip(1, host))
+            .await
+            .assert_redirect_to("/admin/login");
+    }
+    events.assert_not_dispatched::<laravel_events::LoginThrottled>();
+
+    callback("1", ip(1, 6)).await.assert_redirect_to("/admin/login");
+    let refused = login(&app, "ada", "password").with_ip(ip(1, 7)).await;
+    assert!(is_throttled(&refused, "username"), "{}", refused.text());
+    events.assert_dispatched_times::<laravel_events::LoginThrottled>(2);
+
+    callback("1", ip(2, 1)).await.assert_redirect_to("/admin");
+    login(&app, "ada", "password")
+        .with_ip(ip(2, 2))
+        .await
+        .assert_redirect_to("/admin");
+    let addresses: Vec<_> = events
+        .dispatched::<LoggedIn>()
+        .into_iter()
+        .map(|login| login.ip.clone())
+        .collect();
+    assert_eq!(addresses, ["2001:db8:0:2::1", "2001:db8:0:2::2"]);
+}
+
 async fn log_out_other_devices(app: &Application, login: &TestResponse) -> TestResponse {
     app.post("/admin/user-menu/actions/log-out-other-devices")
         .with_cookies_from(login)

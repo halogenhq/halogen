@@ -7,6 +7,7 @@ use crate::auth::email_change::{Link, REVERT_HOURS, VERIFICATION_MINUTES, block,
 use crate::auth::{HasEmailChangeVerification, user_param};
 use crate::events::{EmailChangeReverted, EmailChanged, dispatch_security};
 use crate::http::handlers::dashboard;
+use crate::http::network::ip_network;
 use crate::http::throttle;
 use crate::panel::AnyPanel;
 use crate::{Notification, Panel, Status};
@@ -126,7 +127,7 @@ where
 async fn throttle_link<U: PanelUser>(panel: &AnyPanel<U>, request: &Request, user: &str) -> laravel::Result<()> {
     throttle(
         panel,
-        &format!("halogen.email_change.ip:{}|{}", panel.path, request.ip()),
+        &format!("halogen.email_change.ip:{}|{}", panel.path, ip_network(request)),
         LIMIT,
     )
     .await?;
