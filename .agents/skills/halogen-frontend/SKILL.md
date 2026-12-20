@@ -77,6 +77,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./realtime` | The panel's connection, a record's presence and its live form |
 | `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./collaboration` | What one kind of field needs |
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts |
+| `./record-summaries` | The summaries that a client-side table adds up over the records that it holds |
 | `./action-run` | The actions of a page: their modal and their runs |
 | `./action-link` | An action's modal that a page's address asks for, as `?action=publish&record=12`, which the page opens once as it shows and then drops from the address. A tool's answer links there for a run that only the page's form can finish |
 | `./assistant` | The assistant's conversation: its requests, its stream and its session |
