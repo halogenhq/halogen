@@ -374,6 +374,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # halogenhq.dev shows a new upgrade guide, and the docs of main, once it's deployed by hand, so the links to them
+      # read this commit's pages: a section by its index, a page by its file.
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           lycheeVersion: v0.24.2
@@ -382,6 +384,8 @@ jobs:
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
             --remap 'https://halogenhq.dev/rust/docs/0.x/upgrade/([0-9-]+) file://${{ github.workspace }}/docs/rust/upgrade/$1.md'
+            --remap '^https://halogenhq.dev/(rust|go)/docs/main/([a-z0-9-]+)$ file://${{ github.workspace }}/docs/$1/$2/index.md'
+            --remap '^https://halogenhq.dev/(rust|go)/docs/main/([a-z0-9-]+)/([a-z0-9-]+)$ file://${{ github.workspace }}/docs/$1/$2/$3.md'
             'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
             contract/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
@@ -438,13 +442,26 @@ jobs:
           name: full-copies
       - uses: ./.github/actions/setup-rust
       - uses: ./.github/actions/setup-go
+      # The generator formats the crate with its application's rustfmt.toml and copies the file beside it. The template's
+      # is the skeleton's. Shop's, which fits the docs' samples, comes back for the crate's `cargo fmt --all`, which
+      # reaches them through its path dependencies.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: laravel/rust
+          ref: v0.4.0
+          path: skeleton
+          sparse-checkout: /rustfmt.toml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - working-directory: rust/examples/shop
         env:
           DB_CONNECTION: sqlite
         run: |
           cp .env.example .env
+          cp "$GITHUB_WORKSPACE/skeleton/rustfmt.toml" .
           cargo run --locked --no-default-features --features sqlite -- key:generate
           cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element --repository "$REPOSITORY"
+          git checkout -- rustfmt.toml
           mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-rust"
       - working-directory: go/examples/shop
         run: |
@@ -461,7 +478,8 @@ jobs:
           path: plugin-template
           persist-credentials: false
       # The template holds both editions, with what the printed commands add to its manifests. Its migration is named after
-      # the day it was written, its Halogen is that day's, and its README links no package, since it publishes none.
+      # the day it was written, its Halogen is that day's in its manifests and in the Go README's table, where Go Shop's
+      # replaced module has no version, and its README links no package, since it publishes none.
       - name: Check that halogenhq/plugin-template holds what the generators write
         run: |
           for tree in plugin-rust plugin-go plugin-template; do
@@ -470,6 +488,7 @@ jobs:
             find "undated-$tree" -type f -not -path '*/.git/*' -exec perl -pi -e '
               s/20[0-9_]{15}_create_example_table/migration/g;
               s/(halogen\S*(?: = | )"?v?)\d[\w.-]*/$1VERSION/;
+              s/^(\| v0\.1\.0 \| )\S+( \|)$/$1VERSION$2/;
               s/^\s*(require )?// if $ARGV =~ /go\.mod$/;
               s/,$//' {} +
           done

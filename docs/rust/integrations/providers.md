@@ -12,7 +12,7 @@ prerequisites:
 roadmap: [P56]
 ---
 
-The [assistant](assistant.md) answers through a provider: a model behind an API that your application chooses and pays for. Halogen asks Laravel's [AI SDK](https://laravel.com/rust/docs/0.x/ai), `laravel::ai`, for each step of the model, and runs the tools, the approvals and the conversation on your server whichever provider answers.
+The [assistant](assistant.md) answers through a provider: a model behind an API that your application chooses and pays for. Halogen asks Laravel's [AI SDK](https://github.com/laravel/rust-framework/blob/0.x/docs/ai.md), `laravel::ai`, for each step of the model, and runs the tools, the approvals and the conversation on your server whichever provider answers.
 
 ## Name the provider in the environment
 
@@ -75,7 +75,7 @@ This one answers every message with a notice while the store renews its contract
 
 ::include[../../../rust/examples/shop/docs/integrations/src/providers.rs#integrations/providers/provider-of-your-own]{meta='title="src/admin/assistant.rs"'}
 
-A provider keeps no state between steps: the assistant holds the conversation and runs the tools. It fails before its first event when it refuses the request, and an error in the stream ends the step. The [SDK's guide](https://laravel.com/rust/docs/0.x/ai) describes the trait and its types.
+A provider keeps no state between steps: the assistant holds the conversation and runs the tools. It fails before its first event when it refuses the request, and an error in the stream ends the step. The [SDK's guide](https://github.com/laravel/rust-framework/blob/0.x/docs/ai.md) describes the trait and its types.
 
 A provider that answers in another's place while that one is busy follows it with the SDK's `ProviderTarget::or`, as in `environment.or(custom_provider(Script))`. The SDK hands it a step that the first refuses before its first event as rate-limited, out of credits, overloaded or unreachable.
 

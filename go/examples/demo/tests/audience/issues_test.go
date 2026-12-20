@@ -201,6 +201,9 @@ func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
 func TestTheEditorPicksTheLeadArticleFromThePostsTable(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
+	if dialect := db.From(ctx).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
+		t.Skip("InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits")
+	}
 	forge := tests.Forge(t, ctx)
 	editor := tests.Staff(t, ctx, models.RoleEditor)
 	published := time.Now().Add(-time.Hour).UTC()

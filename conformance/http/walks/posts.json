@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor, who runs the posts, walks them through their list, the create page and a post's edit page, and retitles the post there, which the list's search then finds; moderators and viewers, who write none, are refused the create page and a post's delete.",
+    "description": "An editor, who runs the posts, walks them through their list, the create page and a post's edit page, and retitles the post there, which the list's search for its ID then shows under the new title, since MySQL's and MariaDB's full-text index holds no row of a transaction that hasn't committed; moderators and viewers, who write none, are refused the create page and a post's delete.",
     "persona": "editor",
     "steps": [
         {
@@ -83,7 +83,7 @@
                 "method": "GET",
                 "path": "/admin/forge/posts",
                 "query": {
-                    "search": "production"
+                    "search": "5"
                 }
             },
             "response": {

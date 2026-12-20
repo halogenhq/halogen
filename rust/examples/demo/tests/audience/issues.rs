@@ -556,6 +556,10 @@ fn component<'a>(form: &'a Value, name: &str) -> Option<&'a Value> {
 }
 
 #[laravel::test]
+#[cfg_attr(
+    feature = "mysql",
+    ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
+)]
 async fn the_editor_picks_the_lead_article_from_the_posts_table(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;

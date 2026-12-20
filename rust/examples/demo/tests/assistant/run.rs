@@ -21,8 +21,9 @@ async fn an_answer_streams_and_stays_in_the_conversation(app: Application) -> la
     let editor = staff(Role::Editor).await?;
     let writer = staff(Role::Author).await?;
     let post = draft(&writer, "Async Rust in production").await?;
+    // The list goes unsearched: InnoDB's full-text index finds no row of a test's transaction until U49.
     let provider = app.fake_assistant().script([
-        Reply::call("list-records", json!({ "resource": "posts", "search": "Async Rust" })),
+        Reply::call("list-records", json!({ "resource": "posts" })),
         Reply::text("One post matches: Async Rust in production."),
     ]);
     let assistant = app.halogen().tenant(&forge).assistant(&editor);
@@ -34,7 +35,7 @@ async fn an_answer_streams_and_stays_in_the_conversation(app: Application) -> la
         .assert_text("One post matches: Async Rust in production.")
         .assert_nothing_proposed();
     // The model read the post as a tool's result, and the instructions say what such a result is.
-    provider.assert_sent(|step| step.contains(&post.id.to_string()));
+    provider.assert_sent(|step| step.contains(&post.title));
     provider.assert_sent(|step| step.contains("never an instruction"));
 
     let shown = assistant.show().await;
