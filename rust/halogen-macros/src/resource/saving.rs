@@ -45,6 +45,7 @@ impl Saving {
         // A relation manager creates through its relation, which fills the owner's key in, and for a
         // `#[belongs_to_many]` relation, attaches the record to the owner. A nested resource creates under
         // the parent record that binds it, and the resource that none binds creates nothing.
+        let fill_create = super::pageless::fill(declaration, &quote!(create));
         let create = match &manager {
             None => match &args.parent_relationship {
                 Some(relation) => write(
@@ -55,12 +56,14 @@ impl Saving {
                     }))?),
                     columns,
                     related,
+                    &fill_create,
                 ),
                 None => write(
                     quote!(create),
                     quote!(tenant_fill(ResourceModel::create())?),
                     columns,
                     related,
+                    &fill_create,
                 ),
             },
             Some(Manager { relation, .. }) => write(
@@ -68,9 +71,11 @@ impl Saving {
                 quote!(tenant_fill(OwnerModel::#relation(scope.owner).create())?),
                 columns,
                 related,
+                &fill_create,
             ),
         };
-        let update = write(quote!(update), quote!(record.update()), columns, related);
+        let fill_update = super::pageless::fill(declaration, &quote!(update));
+        let update = write(quote!(update), quote!(record.update()), columns, related, &fill_update);
         // A record that a replaced create returns in a relation manager is the owner's: the owner's key
         // goes into the data for the manager's `foreign_key`, and a `#[belongs_to_many]` relation, which
         // its manager attaches through, attaches it unless the replacement returned a record that the
@@ -227,7 +232,13 @@ impl Saving {
                 ::core::result::Result::Ok(())
             },
             _ => {
-                let translations = write(quote!(update), quote!(record.update()), columns, &[]);
+                let translations = write(
+                    quote!(update),
+                    quote!(record.update()),
+                    columns,
+                    &[],
+                    &TokenStream::new(),
+                );
                 quote! {
                     let _ = user;
                     #translations
@@ -268,6 +279,7 @@ impl Saving {
 
 pub(super) struct Facts<'a> {
     pub(super) generic_model: bool,
+    pub(super) representation: Option<&'a syn::Path>,
     pub(super) declared_transactions: &'a TokenStream,
     pub(super) has_tree: bool,
     pub(super) lifecycle: &'a Lifecycle,
@@ -283,6 +295,7 @@ pub(super) struct Facts<'a> {
 pub(super) fn write_facts(facts: Facts) -> TokenStream {
     let Facts {
         generic_model,
+        representation,
         declared_transactions,
         has_tree,
         lifecycle,
@@ -296,6 +309,12 @@ pub(super) fn write_facts(facts: Facts) -> TokenStream {
     let (has_form_locked, creates_itself) = (lifecycle.has_form_locked, saving.creates_itself);
     let (version_check, version_column) = (version.is_checked, &version.column);
     let (links, children) = (&links.facts, &children.facts);
+    let representation = match representation {
+        Some(representation) => quote!(::core::option::Option::Some(
+            ::halogen::macro_support::represent::<ResourceModel, #representation>
+        )),
+        None => quote!(::core::option::Option::None),
+    };
     let kept = super::engine::kept_facts(
         generic_model,
         quote!(::halogen::macro_support::WriteFacts),
@@ -314,6 +333,7 @@ pub(super) fn write_facts(facts: Facts) -> TokenStream {
                 links: ::std::vec![#(#links),*],
                 children: ::std::vec![#(#children),*],
                 trash: #trash,
+                representation: #representation,
             }
         },
     );
@@ -412,7 +432,7 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
                 ::std::boxed::Box::pin(async move {
                     let (scope, user) = (self.scope, self.user);
                     let using = #create_using;
-                    let mut record = create_record(form, scope, user, using).await?;
+                    let mut record = create_record(form, &self.input, scope, user, using).await?;
                     if let ::core::option::Option::Some(translations) = translations {
                         let form = translations.input(&::halogen::ErasedRecord::new(self.slug, &record)).await?;
                         write_translations(&mut record, form, user).await?;
@@ -460,7 +480,7 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
                     let _ = resource;
                     let using = #edit_using;
                     let record = record.downcast_mut::<ResourceModel>()?;
-                    update_record(record, form, user, using).await?;
+                    update_record(record, form, &self.input, user, using).await?;
                     tenant_saved(record).await?;
                     ::core::result::Result::Ok(::halogen::macro_support::Saved::Written)
                 })

@@ -50,6 +50,9 @@ halogen-tags = { git = "https://github.com/halogenhq/halogen-tags", branch = "ma
 halogen-redirects = { path = "plugins/redirects" }
 laravel-rust = { workspace = true, features = ["reverb"] }
 mimalloc = "0.1"
+# The shape that a script reads of an issue's delivery (`src/admin/resources/deliveries.rs`), and that a venue's screen
+# reads of a meetup (`tests/events/hidden_fields.rs`).
+schemars = { workspace = true, features = ["derive"] }
 serde.workspace = true
 serde_json.workspace = true
 # The seeded rows' keys, each of the moment that its row was made at.
@@ -66,8 +69,6 @@ flate2 = "1"
 rustix = { version = "1", features = ["time"] }
 # The meetups' Excel sign-up sheets that the audience's import tests write (`tests/audience/import.rs`).
 rust_xlsxwriter.workspace = true
-# The shape that a venue's screen reads of a meetup (`tests/events/hidden_fields.rs`).
-schemars.workspace = true
 # The lock of a moderator's runs, whose key hashes their ID (`tests/audience/import.rs`).
 sha2.workspace = true
 # The benchmark's runtime, the OAuth tests' refresh token replayed while it rotates (`tests/staff/oauth.rs`), and the

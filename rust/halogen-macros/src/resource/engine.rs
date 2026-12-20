@@ -177,6 +177,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
         created_notification,
         saved_notification,
     } = after_save;
+    let check_input = super::pageless::check_input(declaration);
     let take_input = match &declaration.args.input {
         Some(input) => quote_spanned!(input.span()=> let input: #input = form.take_input()?;),
         None => quote! {
@@ -320,6 +321,8 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
             fn decode(&self, form: &mut ::halogen::macro_support::FormInput) {
                 decode(form);
             }
+
+            #check_input
 
             fn save(
                 &self,

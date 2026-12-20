@@ -57,6 +57,7 @@ Use the same term in a declaration, on the wire, in tests and in the docs. Take 
 | card image | The image that leads a record's card on a narrow screen | avatar, thumbnail slot |
 | relation manager | A table of records related to an owner. Its title labels the tab and its model labels name one or several related records | related resource, relation tab |
 | nested resource | A resource with its own pages under one parent's URL | child manager, relation tab |
+| resource without pages | A resource that declares no form and no table, which the HTTP API, the MCP server and the application's code reach through its own representation and input | headless resource, API-only resource |
 | action | A typed operation with authorization, input, a handler and a result | command, button |
 | trigger | A button, link or menu item that starts an action | action |
 | destructive | An action that deletes, detaches or dissociates records and asks for confirmation | dangerous, danger |

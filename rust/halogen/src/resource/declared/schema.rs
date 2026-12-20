@@ -506,6 +506,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         &self.parts.api
     }
 
+    fn program_access(&self) -> &Exposure {
+        &self.parts.program
+    }
+
     fn exposed_schema<'a>(&'a self, user: &'a U, exposure: &'a Exposure) -> BoxFuture<'a, ExposedSchema> {
         if self.related_resource().is_some() {
             return Box::pin(async { Err(laravel::abort(404)) });

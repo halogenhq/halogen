@@ -1,4 +1,4 @@
-error: `#[halogen::resource]` needs `fn table(table: Table<Post>) -> Table<Post>` in this `impl`
+error: `#[halogen::resource]` needs `fn table(table: Table<Post>) -> Table<Post>` beside `fn form`: a resource has its pages with both, and none without either
  --> tests/ui/missing_table.rs:7:33
   |
 7 | impl halogen::ResourceHooks for PostResource {

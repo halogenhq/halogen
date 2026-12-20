@@ -74,6 +74,9 @@ pub struct ResourceParts<U> {
     pub ai: Exposure,
     /// What the API opens.
     pub api: Exposure,
+    /// What the application's own code reaches: everything, as the records of a resource without pages read and take
+    /// them.
+    pub program: Exposure,
     /// The attributes that the edit page reads of a record, or `None` for all of them.
     pub edit_attributes: Option<Vec<&'static str>>,
     /// How its records read, whatever holds them.
@@ -208,6 +211,9 @@ pub struct ResourceFacts {
     pub decode: fn(&str, Value) -> Option<Value>,
     /// What a record has beside its row in the list.
     pub record_pages: RecordPages,
+    /// Whether it has pages: a resource that declares no form and no table has none, and reaches its users through
+    /// the HTTP API, the MCP server and the application's code alone.
+    pub has_pages: bool,
 }
 
 /// What a resource's record has beside its row in the list, which the abilities that a page shows follow. A model's

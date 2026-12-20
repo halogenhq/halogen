@@ -71,7 +71,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Page shape
 
-[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window.
+[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that sets neither `Form` nor `Table` has no pages at all: `Representation` builds what its records read as, and it reaches its users through the HTTP API and the MCP server, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
 
 ### Record identity
 
@@ -83,7 +83,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Write behaviour
 
-`WithoutDatabaseTransactions` runs the resource's writes outside the transaction that the panel's `DatabaseTransactions` wraps them in. A write that needs one still runs in one: a save that sends its record's version, a create or a save that links records through a belongs-to-many field, and a save of a form that `FormLockedFunc` locks. `Autosave` takes the pause after which the edit page [saves its form](../forms/drafts-and-autosave.md) on its own, such as `5 * time.Second`, under the checks and hooks of a save by hand. `FormWithExtra` adds fields that no column stores, which the hooks read with [`form.Extra[I](ctx)`](../forms/extra-inputs.md). [`SoftDeletes`](soft-deletes.md) returns a pointer to the nullable `DeletedAt` field, and needs `Restore` and `ForceDelete` in the policy.
+`WithoutDatabaseTransactions` runs the resource's writes outside the transaction that the panel's `DatabaseTransactions` wraps them in. A write that needs one still runs in one: a save that sends its record's version, a create or a save that links records through a belongs-to-many field, and a save of a form that `FormLockedFunc` locks. `Autosave` takes the pause after which the edit page [saves its form](../forms/drafts-and-autosave.md) on its own, such as `5 * time.Second`, under the checks and hooks of a save by hand. `FormWithExtra` adds fields that no column stores, which the hooks read with [`form.Extra[I](ctx)`](../forms/extra-inputs.md). On a resource without pages, `Input` takes the whole of what a write sends, which validates itself and fills the record. [`SoftDeletes`](soft-deletes.md) returns a pointer to the nullable `DeletedAt` field, and needs `Restore` and `ForceDelete` in the policy.
 
 ### Data exposure
 
@@ -103,7 +103,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 A hook is a setter that takes a function, and an unset hook does nothing. `M` is the model and `U` the user. A hook that reads the request or does I/O takes `ctx context.Context` first, and reads the user with `auth.User[U](ctx)`.
 
-`Table` is required, and `Form` gives the create and edit pages their fields. The panel resolves the pointers in what `Form`, `Table`, a lens's `Table`, `Infolist`, `Export` and `Import` return, and the field that `RulesFunc` names, over a probe of the model.
+`Table` gives the resource its pages, and `Form` gives the create and edit pages their fields. A resource with neither has no pages, and its boot refuses a setter that builds or words a page, such as `Infolist` or `RelationManagers`. The panel resolves the pointers in what `Form`, `Table`, a lens's `Table`, `Infolist`, `Export` and `Import` return, and the field that `RulesFunc` names, over a probe of the model.
 
 ### Page content and access
 
@@ -204,17 +204,29 @@ panels.NewResource[models.Order]().BeforeSaving undefined (type *halogen.Resourc
 
 Use the setter's name, `BeforeSave`, or keep your own function apart from the chain.
 
-### Missing policy or table [#missing-source]
+### Missing policy [#missing-source]
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its policy leaves out ViewAny, Create, Update and Delete: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in
 ```
 
+Give the resource its `Policy`.
+
+### A form without a table [#form-without-table]
+
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has no table: give it one with Table
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has a form and no table: give it one with Table, or neither for a resource without pages
 ```
 
-Give the resource its `Policy` and its `Table`.
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has no form and no table, so no pages: give it a Representation, which its records read as, or a form and a table
+```
+
+Give the resource its `Table`, or neither a `Form` nor a `Table` and a `Representation`. A resource without pages refuses a setter that builds or words a page:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has no pages, so nothing for its Infolist to build or word: remove it
+```
 
 ### Model without a key [#invalid-model-type]
 

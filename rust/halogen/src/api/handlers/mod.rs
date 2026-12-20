@@ -154,7 +154,7 @@ impl<'a, U: PanelUser> Call<'a, U> {
     ) -> laravel::Result<Self> {
         let caller = auth::caller::<U>(request)?;
         let slug = place.whole_slug(params.parent_key.as_deref())?;
-        let resource = panel.resource_at(&caller.user, &slug).await?;
+        let resource = panel.reached(&caller.user, &slug).await?;
         crate::resource::bind_registration(&*resource);
         let access = resource.schema().api_access();
         let operation = operation(access);

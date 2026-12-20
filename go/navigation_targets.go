@@ -79,7 +79,7 @@ func (s *panelShell) targets(base string, resources []*resource, sidebar func(*s
 		return c != nil
 	}
 	for _, resource := range resources {
-		if clusterOf(resource) != nil || resource.isNested() {
+		if clusterOf(resource) != nil || resource.isNested() || !resource.hasPages() {
 			continue
 		}
 		place := resource.navigationPlace()
