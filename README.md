@@ -2,16 +2,16 @@
 
 The Media library plugin of [Halogen](https://github.com/halogenhq/halogen) panels, over Spatie's media library: a record's collections of files in its form, uploaded, reordered, renamed, cropped and deleted, their thumbnails in a list's column and on the View page, and a Media page that lists every collection's media.
 
-| Edition | Package |
+| Language | Package |
 |---|---|
-| [Laravel for Rust](rust/README.md) | `halogen-media-library` |
-| [Laravel for Go](go/README.md) | `github.com/halogenhq/halogen-media-library/go` |
+| [Laravel Rust](rust/README.md) | `halogen-media-library` |
+| [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-media-library/go` |
 
-An edition's README has its installation, its settings and its tests.
+Each language's README has its installation, its settings and its tests.
 
 ## Frontend
 
-`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. `ui/css` is the elements' stylesheet, which Tailwind compiles from the panel's design tokens into `ui/src`. `ui/lang/en.json` and `ui/lang/vi.json` are the plugin's catalog, the words of the elements and of both editions' pages and messages. Both editions embed and publish copies of them:
+`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. `ui/css` is the elements' stylesheet, which Tailwind compiles from the panel's design tokens into `ui/src`. `ui/lang/en.json` and `ui/lang/vi.json` are the plugin's catalog, the words of the elements and of Rust and Go' pages and messages. Rust and Go embed and publish copies of them:
 
 ```shell
 cd ui
@@ -38,7 +38,7 @@ The `release` workflow publishes nothing unless `CHANGELOG.md` has a section of 
 Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
 
 - Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
-- The database that the edition's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
+- The database that the language's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
 
 ## License
 

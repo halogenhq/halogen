@@ -1,4 +1,4 @@
-//! The plugin conforms to the panel's plugin contract, names its abilities as the Go edition does and brings Spatie's
+//! The plugin conforms to the panel's plugin contract, names its abilities as the Go module does and brings Spatie's
 //! library beside another Spatie package, and its Media page lists every collection's media, downloads, renames,
 //! regenerates and deletes them for a user who may, in a panel with tenants once the host lets it cross them.
 
@@ -50,7 +50,7 @@ fn the_plugin_conforms() {
     assert_plugin_conforms::<CheckUser, React>(MediaLibraryPlugin::default().cluster::<Events>());
 }
 
-/// The abilities that a role grants, by the names that the Go edition's test expects too.
+/// The abilities that a role grants, by the names that the Go module's test expects too.
 #[laravel::test(app = create)]
 async fn the_panel_lists_the_plugin_s_abilities_by_name(_app: Application) -> laravel::Result<()> {
     let panel = laravel::resolve::<Panel<User>>().await?;
