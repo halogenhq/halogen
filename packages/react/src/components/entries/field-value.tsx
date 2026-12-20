@@ -43,7 +43,13 @@ export function FieldValue({
         case 'Radio':
         case 'ToggleButtons':
         case 'CheckboxList':
-            return text({ list: Array.isArray(value) }, chosen(component, value, optionLabel));
+            return text(
+                {
+                    list: Array.isArray(value),
+                    nameOf: 'optionsSource' in component ? component.optionsSource?.kind : undefined,
+                },
+                chosen(component, value, optionLabel),
+            );
         // A tree's records come from the server, which names the chosen one.
         case 'TreeSelect':
             return text({}, chosen({}, value, optionLabel));

@@ -1,0 +1,58 @@
+import type { CodeKind, OptionsSource, SelectOption } from './contract.gen';
+import { capitalized } from './i18n';
+
+// `Intl` has no names of time zones' places.
+const types = { country: 'region', currency: 'currency', language: 'language' } as const;
+
+const displays = new Map<string, Intl.DisplayNames>();
+
+// In `locale`, as in "Vietnam" for the country `VN`, "Vietnamese Dong (VND)" and "Asia/Ho Chi Minh (GMT+7)". Each
+// engine names codes of its own, so one that it has no name of shows as it is.
+export function codeName(kind: CodeKind, code: string, locale: string): string {
+    if (kind === 'timeZone') return zoneName(code, locale);
+    const name = nameOf(kind, code, locale);
+    if (!name) return code;
+    return kind === 'currency' ? `${name} (${code})` : name;
+}
+
+export type CodeOptions = { preferred: SelectOption[]; others: SelectOption[] };
+
+// The preferred codes in the host's order, and the others by their names, with those that have none last.
+export function codeOptions({ kind, codes, preferred = [] }: OptionsSource, locale: string): CodeOptions {
+    const option = (code: string): SelectOption => ({ value: code, label: codeName(kind, code, locale) });
+    const { compare } = new Intl.Collator(locale);
+    const isUnnamed = ({ value, label }: SelectOption) => Number(kind !== 'timeZone' && value === label);
+    return {
+        preferred: preferred.map(option),
+        others: codes
+            .filter((code) => !preferred.includes(code))
+            .map(option)
+            .sort((one, other) => isUnnamed(one) - isUnnamed(other) || compare(one.label, other.label)),
+    };
+}
+
+function nameOf(kind: keyof typeof types, code: string, locale: string): string | undefined {
+    const key = `${kind} ${locale}`;
+    const display =
+        displays.get(key) ??
+        new Intl.DisplayNames(locale, { type: types[kind], languageDisplay: 'standard', fallback: 'none' });
+    displays.set(key, display);
+    try {
+        const name = display.of(code);
+        return name && capitalized(name, locale);
+    } catch {
+        // `of` takes no text of another form, as a country's name in full.
+        return undefined;
+    }
+}
+
+function zoneName(zone: string, locale: string): string {
+    try {
+        const offset = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'shortOffset' })
+            .formatToParts()
+            .find(({ type }) => type === 'timeZoneName');
+        return `${zone.replaceAll('_', ' ')} (${offset?.value})`;
+    } catch {
+        return zone;
+    }
+}

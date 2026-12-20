@@ -39,3 +39,14 @@ func IsList(t reflect.Type) bool {
 
 	return kind == reflect.Slice || kind == reflect.Array
 }
+
+// IsCode reports whether a column of type t holds codes of a standard, such
+// as a country's: text or a list of it.
+func IsCode(t reflect.Type) bool {
+	t = ValueType(t)
+	if IsList(t) {
+		t = ValueType(t.Elem())
+	}
+
+	return t.Kind() == reflect.String
+}

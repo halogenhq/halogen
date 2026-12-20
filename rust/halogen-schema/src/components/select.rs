@@ -49,6 +49,8 @@ pub struct Select {
     /// The fields whose values the options depend on, which the renderer loads them for from the
     /// field-options endpoint.
     pub options_from: Option<OptionsFrom>,
+    /// The codes that are the options, such as every country's.
+    pub options_source: Option<OptionsSource>,
     /// Whether the server finds the options as the user types, from the field-options endpoint's
     /// `?search=`, rather than the select holding them. With `optionsFrom`, each search carries the
     /// values of those fields as `parent`, the select offers nothing while one of them has no value,
@@ -148,6 +150,35 @@ pub enum OptionsFrom {
     Field(String),
     /// The names of the fields, in order.
     Fields(Vec<String>),
+}
+
+/// The codes of a standard that a [`Select`] offers. The renderer names each in the viewer's language
+/// and sorts them by name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OptionsSource {
+    /// The standard that the codes come from.
+    pub kind: CodeKind,
+    /// The codes that the select offers. The value may be another that the server takes, such as a
+    /// time zone's former name, which the renderer names too.
+    pub codes: Vec<String>,
+    /// Those of `codes` that show first, in this order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub preferred: Vec<String>,
+}
+
+/// The standard that a code comes from. The renderer writes the code's name in the viewer's language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CodeKind {
+    /// A name of the IANA time zone database, such as `Asia/Ho_Chi_Minh`, shown with its offset from
+    /// UTC.
+    TimeZone,
+    /// A two-letter country code of ISO 3166-1, such as `VN`.
+    Country,
+    /// A three-letter currency code of ISO 4217, such as `VND`.
+    Currency,
+    /// A BCP 47 language tag, such as `vi` or `pt-BR`.
+    Language,
 }
 
 /// Options of a [`Select`] or a [`CheckboxList`](super::CheckboxList) shown under a heading.

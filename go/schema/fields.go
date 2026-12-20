@@ -489,6 +489,18 @@ func (o *OptionsFrom) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return nil
 }
 
+// OptionsSource is the codes of a standard that a [Select] offers. The renderer names each in the
+// viewer's language and sorts them by name.
+type OptionsSource struct {
+	// Codes is the codes that the select offers. The value may be another that the server takes, such
+	// as a time zone's former name, which the renderer names too.
+	Codes []string `json:"codes"`
+	// Kind is the standard that the codes come from.
+	Kind CodeKind `json:"kind"`
+	// Preferred is those of Codes that show first, in this order.
+	Preferred []string `json:"preferred,omitzero"`
+}
+
 // NewResponsive returns value at every container size, which From changes from a size up:
 //
 //	schema.NewResponsive(1).From(schema.ContainerSizeMD, 2).From(schema.ContainerSizeXL, 3)
@@ -606,6 +618,8 @@ type Select struct {
 	// OptionsFrom is the fields whose values the options depend on, which the renderer loads them for
 	// from the field-options endpoint.
 	OptionsFrom *OptionsFrom `json:"optionsFrom,omitzero"`
+	// OptionsSource is the codes that are the options, such as every country's.
+	OptionsSource *OptionsSource `json:"optionsSource,omitzero"`
 	// Position is the side that the list opens on.
 	Position SelectPosition `json:"position,omitzero"`
 	// Prefix is text shown before the select.

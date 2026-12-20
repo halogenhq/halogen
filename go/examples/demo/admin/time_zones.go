@@ -17,10 +17,10 @@ import (
 	"demo/models"
 )
 
-// The zones that a user picks from, sorted: those of the zone.tab table that
-// the IANA time zone database keeps for this, as the system's database
-// installs it beside the zones that time.LoadLocation reads, since Go's
-// standard library lists none, and UTC.
+// The zones that the staff list's filter finds, sorted: those of the zone.tab
+// table that the IANA time zone database keeps for this, as the system's
+// database installs it beside the zones that time.LoadLocation reads, since
+// Go's standard library lists none, and UTC.
 var timeZones = sync.OnceValue(func() []string {
 	zones := []string{"UTC"}
 	table, err := os.ReadFile("/usr/share/zoneinfo/zone.tab")
@@ -40,13 +40,10 @@ var timeZones = sync.OnceValue(func() []string {
 	return zones
 })
 
-// timeZoneSelect picks a staff member's zone among every zone as the user
-// types, none for the newsroom's own.
+// timeZoneSelect picks a staff member's zone, none for the newsroom's own.
 func timeZoneSelect(zone **string) *form.Select {
-	return form.NewSelect(zone).
+	return form.NewTimeZoneSelect(zone).
 		Label(newsroom.Words.Label("staff.time_zone")).
-		SearchResultsFunc(timeZonesMatching).
-		OptionLabelsFunc(timeZoneLabels).
 		Placeholder(newsroom.Words.Label("staff.hanoi")).
 		HelperText(newsroom.Words.Label("staff.time_zone_help"))
 }

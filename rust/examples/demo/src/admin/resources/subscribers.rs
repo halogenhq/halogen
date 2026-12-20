@@ -2,7 +2,7 @@ use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, Edit
 use halogen::ai::AiAccess;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::export::{Csv, ExportAction, ExportBulkAction, ExportColumn, Xlsx};
-use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
+use halogen::form::{CheckboxList, Form, Hidden, Operation, Select, TextInput, Toggle, field};
 use halogen::i18n::Catalog;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{
@@ -112,11 +112,10 @@ impl halogen::ResourceHooks for SubscriberResource {
                 .enum_options()
                 .required()
                 .default(SubscriberStatus::Pending),
-            Radio::new(Subscriber::locale)
+            Select::language(Subscriber::locale)
                 .label(Newsroom::SubscribersLanguage)
-                .options(LOCALES)
-                .default("en")
-                .inline(),
+                .only(LOCALES.map(|(locale, _)| locale))
+                .default("en"),
             CheckboxList::new(Subscriber::interests)
                 .label(Newsroom::SubscribersEditions)
                 .options(EDITIONS)
@@ -176,6 +175,9 @@ impl halogen::ResourceHooks for SubscriberResource {
             .list()
             .bulleted()
             .placeholder(Newsroom::SubscribersNoEdition),
+            TextEntry::new(Subscriber::locale)
+                .label(Newsroom::SubscribersLanguage)
+                .language_name(),
             TextEntry::new(Subscriber::source)
                 .label(Newsroom::SubscribersSubscribedFrom)
                 .labels(SOURCES),

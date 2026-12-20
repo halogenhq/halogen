@@ -14,13 +14,13 @@ use crate::form::fields::rich_editor::sanitize_html;
 use crate::form::{self, List, RelatedValue};
 use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{
-    DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
-    TimeOfDay,
+    DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable,
+    StandardCode, Text, TimeOfDay,
 };
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
-    self, Alignment, CellState, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, TextSize, ValueColor,
-    ValueLabel,
+    self, Alignment, CellState, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, TextSize,
+    ValueColor, ValueLabel,
 };
 use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, TableColumn, column};
 
@@ -616,6 +616,47 @@ impl<M, V, S> TextColumn<M, V, S> {
             let label = self.spec.words.labels.add(value.clone(), label.into());
             self.spec.builtin.labels.push(ValueLabel { value, label });
         }
+        self
+    }
+
+    /// Shows the name of a time zone of the IANA database with its offset from UTC, as in "Asia/Ho Chi
+    /// Minh (GMT+7)" for `Asia/Ho_Chi_Minh`. A value that the browser knows no name of shows as it
+    /// is, as with each of the three below.
+    pub fn time_zone_name(self) -> Self
+    where
+        V: StandardCode,
+    {
+        self.name_of(CodeKind::TimeZone)
+    }
+
+    /// Shows the name of an ISO 3166-1 country code in the viewer's language, as in "Vietnam" for
+    /// `VN`.
+    pub fn country_name(self) -> Self
+    where
+        V: StandardCode,
+    {
+        self.name_of(CodeKind::Country)
+    }
+
+    /// Shows the name of an ISO 4217 currency code in the viewer's language, as in "Vietnamese Dong
+    /// (VND)" for `VND`.
+    pub fn currency_name(self) -> Self
+    where
+        V: StandardCode,
+    {
+        self.name_of(CodeKind::Currency)
+    }
+
+    /// Shows the name of a BCP 47 language tag in the viewer's language, as in "Vietnamese" for `vi`.
+    pub fn language_name(self) -> Self
+    where
+        V: StandardCode,
+    {
+        self.name_of(CodeKind::Language)
+    }
+
+    fn name_of(mut self, kind: CodeKind) -> Self {
+        self.spec.builtin.name_of = Some(kind);
         self
     }
 

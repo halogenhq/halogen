@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -152,8 +153,16 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value) map[string]a
 	} else if input.Label != "" {
 		described["title"] = input.Label
 	}
+	descriptions := []string{}
 	if helper := text("helperText"); helper != "" {
-		described["description"] = helper
+		descriptions = append(descriptions, helper)
+	}
+	if input.Codes != nil {
+		descriptions = append(descriptions, input.Codes.Description())
+		offerCodes(described, input.Codes.Only)
+	}
+	if len(descriptions) > 0 {
+		described["description"] = strings.Join(descriptions, " ")
 	}
 	if raw, ok := props["default"]; ok && string(raw) != "null" {
 		described["default"] = raw
@@ -197,6 +206,25 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value) map[string]a
 	}
 
 	return described
+}
+
+// A select of every code of a standard says which it is in words, since a list of them all would fill a program's tool.
+func offerCodes(described map[string]any, only []string) {
+	if len(only) == 0 {
+		return
+	}
+	enum := make([]any, len(only))
+	for i, code := range only {
+		enum[i] = code
+	}
+	if kindOf(described) == "array" {
+		described["items"] = map[string]any{"type": "string", "enum": enum}
+		return
+	}
+	if nullable(described) {
+		enum = append(enum, nil)
+	}
+	described["enum"] = enum
 }
 
 func derefOr(value *float64) float64 {

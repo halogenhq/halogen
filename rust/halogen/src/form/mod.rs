@@ -57,7 +57,7 @@ pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::rich_editor::{
     RichEditor, RichEditorExtension, RichEditorNode, TextColor, ToolbarButtonGroup, ToolbarItem,
 };
-pub use fields::select::{ParentValue, Parents, SearchResults, Select};
+pub use fields::select::{Codes, ParentValue, Parents, SearchResults, Select};
 pub(crate) use fields::select::{item_search_result_labels, search_result_labels, search_results, value_labels};
 pub use fields::slider::Slider;
 pub use fields::tags_input::TagsInput;

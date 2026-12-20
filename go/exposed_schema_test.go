@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/form"
@@ -170,5 +171,34 @@ func TestAWritesChoicesReadInTheRequestsLocale(t *testing.T) {
 	}
 	if got := described("vi"); !slices.Equal(got, []string{"plan: Kế hoạch", "calendar: Lịch", "draft: Draft", "stage: Stage", "calendar: Lịch"}) {
 		t.Errorf("the write takes %q in vi", got)
+	}
+}
+
+type press struct {
+	Country   string            `json:"country"`
+	Printed   *string           `json:"printed"`
+	Languages db.JSON[[]string] `json:"languages"`
+}
+
+func TestAWriteSaysWhichCodesASelectTakes(t *testing.T) {
+	probe, p := bind.NewProbe[press]()
+	bound, err := form.New(
+		form.NewCountrySelect(&p.Country).HelperText("Where it prints."),
+		form.NewCountrySelect(&p.Printed).Only("VN", "SG"),
+		form.NewLanguageSelect(&p.Languages).Multiple().Only("vi", "en"),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write, _ := writeSchemaOf(bound.Inputs, fieldProps(bound.Schema.Components), bind.Access{}, nil, schema.OperationCreate)
+	for column, want := range map[string]string{
+		"country":   `{"description":"Where it prints. An ISO 3166-1 country code, such as VN.","title":"Country","type":"string"}`,
+		"printed":   `{"description":"An ISO 3166-1 country code, such as VN.","enum":["VN","SG",null],"title":"Printed","type":["null","string"]}`,
+		"languages": `{"default":[],"description":"A BCP 47 language tag, such as vi.","items":{"enum":["vi","en"],"type":"string"},"title":"Languages","type":["null","array"]}`,
+	} {
+		got, err := json.Marshal(write.properties[column], json.Deterministic(true))
+		if err != nil || string(got) != want {
+			t.Errorf("the write takes %s as %s, not %s: %v", column, got, want, err)
+		}
 	}
 }

@@ -1,11 +1,9 @@
 package staff
 
 import (
-	"strconv"
 	"strings"
 	"testing"
 
-	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
@@ -83,23 +81,4 @@ func TestAColleagueAddedToTheStaffIsInvited(t *testing.T) {
 	if len(sent) != 1 || !sent[0].HasTo("zed@example.com") {
 		t.Errorf("the colleague got %d invitations", len(sent))
 	}
-}
-
-func TestTheTimeZoneIsFoundAmongEveryZoneAsTheAdminTypes(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	admin := tests.As(t, client, models.RoleAdmin)
-	dung := tests.Staff(t, ctx, models.RoleViewer)
-
-	found := admin.GetJSON("/admin/forge/staff/fields/timezone/options?search=sao+pa").AssertOK().JSON[[]map[string]any]()
-	if len(found) != 1 || found[0]["value"] != "America/Sao_Paulo" || found[0]["label"] != "America/Sao Paulo" {
-		t.Errorf("searching the zones for sao pa finds %v", found)
-	}
-
-	// The edit page names the zone that the member keeps before any search.
-	if err := model.Update(ctx, dung, db.Values{"timezone": "America/Sao_Paulo"}); err != nil {
-		t.Fatal(err)
-	}
-	admin.Get("/admin/forge/staff/"+strconv.FormatInt(dung.ID, 10)+"/edit").AssertOK().
-		AssertProp("optionLabels.timezone", "America/Sao Paulo")
 }

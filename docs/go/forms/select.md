@@ -1,6 +1,6 @@
 ---
 title: Select
-description: Offer fixed, enum, grouped, dependent or searched choices, and write one value or a list of them to a model column.
+description: Offer fixed, enum, grouped, dependent or searched choices, or a standard's codes, and write one value or a list to a model column.
 type: reference
 related:
   - forms/relationship-select
@@ -22,7 +22,7 @@ filament: Select
 
 **Binds to:** a scalar field, such as a `string`, a number, a `bool` or a type defined over one, or with `Multiple`, a list field such as a `*db.JSON[[]models.Newsletter]`. A pointer makes the column nullable.
 
-**Checked at boot:** `Multiple` on a field that isn't a list, `Boolean` on a field that isn't a `bool`, and `MinItems` or `MaxItems` without `Multiple`. Each option's value must decode as the column's type, or as a list's item, and two options can't share a value. A description or an icon for a value that no option holds stops the boot too.
+**Checked at boot:** `Multiple` on a field that isn't a list, `Boolean` on a field that isn't a `bool`, `MinItems` or `MaxItems` without `Multiple`, and the [codes of a standard](#codes-of-a-standard) on a field that isn't text. Each option's value must decode as the column's type, or as a list's item, and two options can't share a value. A description or an icon for a value that no option holds stops the boot too.
 
 <details>
 <summary>Boot error</summary>
@@ -46,6 +46,12 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Dependent choices](#options_with) | `OptionsFunc` | `func(ctx context.Context, parents []string) ([]schema.SelectOption, error)` and pointers to other fields | Loads the choices for the parents' values. |
 | [Remote search](#search_results_with) | `SearchResultsFunc` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)` | Finds the choices on the server as the user types. |
 | [Selected labels](#option_label_with) | `OptionLabelsFunc` | `func(ctx context.Context, values []string) ([]schema.SelectOption, error)` | Labels the chosen values of a remote search. |
+| [Time zones](#time_zone) | `form.NewTimeZoneSelect` | A pointer to a field | Offers the IANA time zones. |
+| [Countries](#country) | `form.NewCountrySelect` | A pointer to a field | Offers the countries of ISO 3166-1. |
+| [Currencies](#currency) | `form.NewCurrencySelect` | A pointer to a field | Offers the currencies of ISO 4217. |
+| [Languages](#language) | `form.NewLanguageSelect` | A pointer to a field | Offers the languages of BCP 47. |
+| [Some of the codes](#only) | `Only` | Codes | Offers these codes alone. |
+| [Codes at the top](#preferred) | `Preferred` | Codes | Shows these codes before the others. |
 | [Default](#default) | `Default` | A value of the column | Starts the create page with a choice. |
 | [Default for the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Starts the create page with the request's choice. |
 | [Multiple selection](#multiple) | `Multiple` | Nothing | Takes several values. |
@@ -77,7 +83,7 @@ An `i18n.Label` is a [key of your own catalog](../panels/languages.md#label-your
 
 ## Options and values
 
-A select takes its options from one source: fixed options from `Options`, `EnumOptions` and `OptionGroups`, or else `Boolean`, `Relationship`, `OptionsFunc` or `SearchResultsFunc` alone. Each call that gives fixed options adds them after those of the calls before it, and the groups of `OptionGroups` follow the options without a group. Each value is the text that the browser submits. A save accepts only the values of the options, and any other value is a field error.
+A select takes its options from one source: fixed options from `Options`, `EnumOptions` and `OptionGroups`, or else `Boolean`, `Relationship`, `OptionsFunc` or `SearchResultsFunc` alone. The [codes of a standard](#codes-of-a-standard) have constructors of their own. Each call that gives fixed options adds them after those of the calls before it, and the groups of `OptionGroups` follow the options without a group. Each value is the text that the browser submits. A save accepts only the values of the options, and any other value is a field error.
 
 A select with no source, or with two, stops the boot, since no save could choose a value:
 
@@ -172,6 +178,64 @@ the shipping_country select finds its options with SearchResultsFunc and labels 
 The callback's `V` must be a type that the column takes, which the panel checks at boot. A select with both `Default` and `DefaultFunc` stops the boot.
 
 [`Select.DefaultFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.DefaultFunc)
+
+## Codes of a standard
+
+Four constructors offer the codes of a standard: `form.NewTimeZoneSelect`, `NewCountrySelect`, `NewCurrencySelect` and `NewLanguageSelect`. Each writes the code and shows its name in the viewer's language, and the search finds a code by that name. The names come from the browser, which shows a code that it has no name for as it is. A save takes only the codes of the standard, spelled as it spells them, so `vn` is a field error where `VN` is a country.
+
+The field holds text, or with `Multiple` a list of text, and any other stops the boot. So does a second source of options beside the codes. A column or an entry shows the same names with its [name formatters](../tables/text-formatting.md#country_name).
+
+### Time zones [#time_zone]
+
+`NewTimeZoneSelect` writes a name of the IANA database, such as `Europe/Madrid`, and shows it with its offset from UTC. Here it chooses the zone that one of the team works in.
+
+::include[../../../go/examples/shop/docs/forms/select/admin/team_forms.go#forms/select/time-zone]{meta='title="admin/team_forms.go"'}
+
+A save also takes a zone's former name, such as `Asia/Saigon`, which a browser may report as its own.
+
+[`NewTimeZoneSelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewTimeZoneSelect)
+
+### Countries [#country]
+
+`NewCountrySelect` writes a two-letter code of ISO 3166-1. A customer whose country is `US` lives in the **United States** for a viewer in English, and in **Estados Unidos** in Spanish.
+
+::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/country]{meta='title="admin/customer_forms.go"'}
+
+[`NewCountrySelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewCountrySelect)
+
+### Currencies [#currency]
+
+`NewCurrencySelect` writes a three-letter code of ISO 4217 and shows its name with the code, such as **US Dollar (USD)**. It leaves out the codes of funds, precious metals and tests.
+
+[`NewCurrencySelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewCurrencySelect)
+
+### Languages [#language]
+
+`NewLanguageSelect` writes a BCP 47 tag, and offers each language that has a two-letter code. For any other tag, such as `pt-BR`, name the languages with [`Only`](#only).
+
+[`NewLanguageSelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewLanguageSelect)
+
+### Some of the codes [#only]
+
+`Only` offers the codes that it names, in the order of their names, and a save takes no other. The list is short, so it has no search input unless `Searchable` adds one. The team chooses between two languages here.
+
+::include[../../../go/examples/shop/docs/forms/select/admin/team_forms.go#forms/select/only]{meta='title="admin/team_forms.go"'}
+
+A code that isn't the standard's stops the boot:
+
+```text
+the locale select offers "es_ES", which isn't a BCP 47 language tag
+```
+
+[`Select.Only` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.Only)
+
+### Codes at the top [#preferred]
+
+`Preferred` puts the codes that it names first, in your order, and the others under them. More of Shop's customers live in the United States and the United Kingdom than anywhere else, so those two lead the list. A code that the select doesn't offer stops the boot.
+
+::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/preferred]{meta='title="admin/customer_forms.go"'}
+
+[`Select.Preferred` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.Preferred)
 
 ## Several values
 

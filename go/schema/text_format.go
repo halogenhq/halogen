@@ -40,6 +40,8 @@ type TextFormat struct {
 	LineClamp *int `json:"lineClamp,omitzero"`
 	// List is whether a list shows one item per line, rather than separated by commas.
 	List *bool `json:"list,omitzero"`
+	// NameOf shows the name of the code that the value holds, such as "Vietnam" for `VN`.
+	NameOf CodeKind `json:"nameOf,omitzero"`
 	// Numeric shows a number in the viewer's locale, or an amount of money in a currency.
 	Numeric *NumberFormat `json:"numeric,omitzero"`
 	// Prefix is text before the value, such as a currency sign.

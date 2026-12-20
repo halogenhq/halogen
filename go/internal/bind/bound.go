@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/rows"
@@ -139,6 +140,8 @@ type Input struct {
 	// Related is the model whose records a relationship select chooses, or
 	// nil.
 	Related reflect.Type
+	// Codes are the codes of a standard that the field chooses from, or nil.
+	Codes *codes.Options
 	// JoinRow is whether the field holds a relation manager's join row,
 	// whose fields Items gives, beside the related record's own.
 	JoinRow bool

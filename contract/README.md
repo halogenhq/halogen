@@ -208,6 +208,6 @@ Three suites read the same corpus and presence cases, offline:
 | Rust’s `jsonschema` | Each value validates and survives a round trip through serde |
 | Go’s `santhosh-tekuri/jsonschema` | Each value validates and survives a round trip through `encoding/json/v2` |
 
-Parity tests compare what each builder declares with its corpus file, and every renderer draws those files. The [vectors](../conformance/vectors) hold the cases of expressions, field state and the rounding of a decimal average.
+Parity tests compare what each builder declares with its corpus file, and every renderer draws those files. The [vectors](../conformance/vectors) hold the cases of expressions, field state and the rounding of a decimal average, and the codes of each standard that a select offers.
 
 The [HTTP cases](../conformance/http) run against each edition’s Forge. `halogen::testing` with `contract-checks`, and `halogentest` in Go, validate the full pages, partial reloads, flash data, errors and JSON answers that they read.

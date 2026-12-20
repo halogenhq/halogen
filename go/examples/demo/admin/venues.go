@@ -42,13 +42,14 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 		// list comes with the page.
 		RelationManagers(venueMeetups().Eager()).
 		Infolist(func(v *models.Venue) *entries.Infolist {
-			// The address beside the capacity, and the city beside the
-			// phone: an entry spans both columns unless it takes one.
+			// The address beside the capacity, and the city beside its
+			// country: an entry spans both columns unless it takes one.
 			return entries.New(
 				entries.NewTextEntry(&v.Address).InlineLabel().Icon(schema.IconMapPin).ColumnSpan(1),
 				entries.NewTextEntry(&v.Capacity).InlineLabel().Numeric(0).Suffix(newsroom.Words.Label("venues.seats_suffix")).Alignment(schema.AlignmentEnd).ColumnSpan(1),
 				entries.NewTextEntry(&v.City).ColumnSpan(1),
-				entries.NewTextEntry(&v.Phone).Placeholder(newsroom.Words.Label("venues.no_phone")).ColumnSpan(1),
+				entries.NewTextEntry(&v.CountryCode).Label(newsroom.Words.Label("venues.country")).CountryName().ColumnSpan(1),
+				entries.NewTextEntry(&v.Phone).Placeholder(newsroom.Words.Label("venues.no_phone")),
 				entries.NewImageEntry(&v.Photos).
 					Alt(newsroom.Words.Label("venues.photo")).
 					Disk("public").
@@ -149,8 +150,13 @@ func bookingForm(v *models.Venue) *form.Form {
 		form.NewTextInput(&v.Capacity).Required().MinValue(1).Suffix(newsroom.Words.Label("venues.seats")),
 		form.NewTextInput(&v.Address).Required().MaxLength(255).ColumnSpanFull(),
 		form.NewTextInput(&v.City).Required().MaxLength(100),
-		form.NewTextInput(&v.CountryCode).Label(newsroom.Words.Label("venues.country")).Required().Alpha().Length(2).OneOf("VN", "SG", "TH"),
+		countrySelect(v),
 	).Columns(2)
+}
+
+// The countries where the magazine runs its meetups.
+func countrySelect(v *models.Venue) *form.Select {
+	return form.NewCountrySelect(&v.CountryCode).Label(newsroom.Words.Label("venues.country")).Only("VN", "SG", "TH").Required()
 }
 
 // A meetup's venue select fixes a venue with it too.
@@ -188,14 +194,7 @@ func venueForm(v *models.Venue) *form.Form {
 					Autocomplete(schema.AutocompleteAddressLevel2).
 					ColumnSpan(2),
 			),
-			// The Forge runs meetups in three countries.
-			form.NewTextInput(&v.CountryCode).
-				Label(newsroom.Words.Label("venues.country")).
-				Required().
-				MinLength(2).
-				MaxLength(2).
-				OneOf("VN", "SG", "TH").
-				HelperText(newsroom.Words.Label("venues.country_help")),
+			countrySelect(v),
 			// Fills the map's pin below from the address, which organisers
 			// then adjust by hand.
 			form.NewActions(action.NewFormAction(LocateOnMap{})),

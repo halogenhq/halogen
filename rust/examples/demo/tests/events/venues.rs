@@ -372,19 +372,23 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         (&json!(true), &json!("map-pin"))
     );
     assert_eq!(entries[1]["alignment"], "end");
-    // The address, the capacity, the city and the phone pair up in the two columns.
+    // The address pairs up with the capacity in the two columns, and the city with its country.
     for entry in &entries.as_array().expect("a list of entries")[..4] {
         assert_eq!(entry["columnSpan"], json!({ "default": 1 }));
     }
     assert_eq!(
-        (&entries[4]["component"], &entries[4]["stacked"], &entries[4]["limit"]),
+        (&entries[3]["name"], &entries[3]["nameOf"]),
+        (&json!("country_code"), &json!("country"))
+    );
+    assert_eq!(
+        (&entries[5]["component"], &entries[5]["stacked"], &entries[5]["limit"]),
         (&json!("ImageEntry"), &json!(true), &json!(4))
     );
     assert_eq!(
-        (&entries[5]["component"], &entries[5]["keyLabel"]),
+        (&entries[6]["component"], &entries[6]["keyLabel"]),
         (&json!("KeyValueEntry"), &json!("Detail"))
     );
-    let meetups = &entries[8];
+    let meetups = &entries[9];
     assert_eq!(
         (&meetups["component"], &meetups["grid"]),
         (&json!("RepeatableEntry"), &json!({ "default": 1, "md": 2 }))
@@ -420,8 +424,8 @@ async fn the_view_page_counts_the_meetups_booked_there_with_the_record(app: Appl
         .acting_as_past_challenge(&staff(Role::Moderator).await?)
         .await
         .assert_halogen()
-        .equals("resource.infolist.components.7.name", "meetups_count")
-        .equals("resource.infolist.components.7.label", "Meetups booked")
+        .equals("resource.infolist.components.8.name", "meetups_count")
+        .equals("resource.infolist.components.8.label", "Meetups booked")
         .equals("record.meetups_count", 2);
     assert_eq!(counted.count(), 1, "one grouped query counts the bookings by venue");
     Ok(())

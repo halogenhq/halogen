@@ -1,6 +1,6 @@
 ---
 title: Select
-description: Offer fixed, enum, grouped, dependent or searched choices, and write one value or a list of them to a model column.
+description: Offer fixed, enum, grouped, dependent or searched choices, or a standard's codes, and write one value or a list to a model column.
 type: reference
 related:
   - forms/relationship-select
@@ -22,7 +22,7 @@ filament: Select
 
 **Binds to:** a scalar column, such as text, a number or an enum, or a list column, such as `Json<Vec<String>>`. Either may be an `Option`.
 
-**Compiles only on:** a list column for `multiple`, `min_items`, `max_items`, `reorderable` and the processing limit, a column whose type implements `HasOptions`, or a list of one, for `enum_options`, and a `bool` column for `boolean`. A single country takes no list setter:
+**Compiles only on:** a list column for `multiple`, `min_items`, `max_items`, `reorderable` and the processing limit, a column whose type implements `HasOptions`, or a list of one, for `enum_options`, a `bool` column for `boolean`, and a column of text for the [codes of a standard](#codes-of-a-standard). A single country takes no list setter:
 
 <details>
 <summary>Compiler rejection</summary>
@@ -53,6 +53,12 @@ Each option's value must decode as the column's type, or as its items' type on a
 | [Dependent choices](#options_with) | `options_with` | Other fields, `Fn(values) -> Future` | Loads the choices for the parents' values. |
 | [Remote search](#search_results_with) | `search_results_with` | `Fn(String) -> Future` | Finds the choices on the server as the user types. |
 | [Selected labels](#option_label_with) | `option_label_with` | `Fn(value) -> Future` | Labels the chosen values of a remote search. |
+| [Time zones](#time_zone) | `Select::time_zone` | A column | Offers the IANA time zones. |
+| [Countries](#country) | `Select::country` | A column | Offers the countries of ISO 3166-1. |
+| [Currencies](#currency) | `Select::currency` | A column | Offers the currencies of ISO 4217. |
+| [Languages](#language) | `Select::language` | A column | Offers the languages of BCP 47. |
+| [Some of the codes](#only) | `only` | Codes | Offers these codes alone. |
+| [Codes at the top](#preferred) | `preferred` | Codes | Shows these codes before the others. |
 | [Default](#default) | `default` | A value of the column | Starts the Create page with a choice. |
 | [Default for the user](#default_with) | `default_with` | `Fn(&User) -> V` | Starts the Create page with the user's choice. |
 | [Multiple selection](#multiple) | `multiple` | Nothing | States that the select takes several values. |
@@ -84,7 +90,7 @@ A `Label` is words or a [catalog's key](../panels/languages.md#label-your-own-fi
 
 ## Options and values
 
-A select takes its options from one kind of source: fixed options from `options`, `enum_options` and `option_groups`, or else `boolean`, `options_with` or `search_results_with` alone. Each call that gives fixed options adds them after those of the calls before it, and the groups of `option_groups` follow the options without a group. A second kind of source beside the first panics as the panel boots, and so does a value that two options share. A save accepts only the values of the options, and any other value is a field error.
+A select takes its options from one kind of source: fixed options from `options`, `enum_options` and `option_groups`, or else `boolean`, `options_with` or `search_results_with` alone. The [codes of a standard](#codes-of-a-standard) have constructors of their own. Each call that gives fixed options adds them after those of the calls before it, and the groups of `option_groups` follow the options without a group. A second kind of source beside the first panics as the panel boots, and so does a value that two options share. A save accepts only the values of the options, and any other value is a field error.
 
 A select that names no source of options fails the boot, since no save could choose a value:
 
@@ -178,6 +184,64 @@ A relationship's [label callback](relationship-select.md#option_label_with) take
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.default_with)
 
+## Codes of a standard
+
+Four constructors offer the codes of a standard: `Select::time_zone`, `country`, `currency` and `language`. Each writes the code and shows its name in the viewer's language, and the search finds a code by that name. The names come from the browser, which shows a code that it has no name for as it is. A save takes only the codes of the standard, spelled as it spells them, so `vn` is a field error where `VN` is a country.
+
+The column holds text, or a list of text to choose several, and any other doesn't compile. The select offers nothing but codes, so `options` and the other sources don't compile on it. A column or an entry shows the same names with its [name formatters](../tables/text-formatting.md#country_name).
+
+### Time zones [#time_zone]
+
+`time_zone` writes a name of the IANA database, such as `Europe/Madrid`, and shows it with its offset from UTC. Here it chooses the zone that one of the team works in.
+
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/time-zone]
+
+A save also takes a zone's former name, such as `Asia/Saigon`, which a browser may report as its own.
+
+[`time_zone` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.time_zone)
+
+### Countries [#country]
+
+`country` writes a two-letter code of ISO 3166-1. A customer whose country is `US` lives in the **United States** for a viewer in English, and in **Estados Unidos** in Spanish.
+
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/country]{meta='preview="A required Country select showing United States."'}
+
+[`country` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.country)
+
+### Currencies [#currency]
+
+`currency` writes a three-letter code of ISO 4217 and shows its name with the code, such as **US Dollar (USD)**. It leaves out the codes of funds, precious metals and tests.
+
+[`currency` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.currency)
+
+### Languages [#language]
+
+`language` writes a BCP 47 tag, and offers each language that has a two-letter code. For any other tag, such as `pt-BR`, name the languages with [`only`](#only).
+
+[`language` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.language)
+
+### Some of the codes [#only]
+
+`only` offers the codes that it names, in the order of their names, and a save takes no other. The list is short, so it has no search input unless `searchable` adds one. The team chooses between two languages here.
+
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/only]{meta='preview="A Locale select showing Spanish."'}
+
+A code that isn't the standard's fails the boot:
+
+```text
+UserResource: `locale` offers `es_ES`, which isn't a BCP 47 language tag
+```
+
+[`only` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.only)
+
+### Codes at the top [#preferred]
+
+`preferred` puts the codes that it names first, in your order, and the others under them. More of Shop's customers live in the United States and the United Kingdom than anywhere else, so those two lead the list. A code that the select doesn't offer fails the boot.
+
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/preferred]
+
+[`preferred` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.preferred)
+
 ## Several values
 
 A select on a list column takes several choices and writes an empty list when none is chosen. A submission of more than 500 values is a `422` on the field before any value is checked.
@@ -232,7 +296,7 @@ The type of `Customer::newsletters` already makes the select take several values
 
 ## Searching
 
-The browser filters a select's fixed options. A relationship select and a remote search find theirs on the server.
+The browser filters a select's fixed options and a standard's codes. A relationship select and a remote search find theirs on the server.
 
 ### Search input [#searchable]
 

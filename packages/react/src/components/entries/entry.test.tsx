@@ -329,6 +329,20 @@ describe('a field on a View page without an infolist', () => {
         expect(screen.queryByText('Pick one')).toBeNull();
     });
 
+    it("shows a code by its name, one that the select doesn't offer included", () => {
+        const countries = {
+            component: 'Select',
+            name: 'countries',
+            label: 'Countries',
+            required: false,
+            multiple: true,
+            optionsSource: { kind: 'country', codes: ['VN'] },
+        } as PresentedField;
+        render(<FieldValue component={countries} value={['VN', 'SG']} />);
+        expect(screen.getByText('Vietnam')).toBeTruthy();
+        expect(screen.getByText('Singapore')).toBeTruthy();
+    });
+
     it.each([
         ['Hi', 'Hi'],
         ['\u0085', '\u2014'],

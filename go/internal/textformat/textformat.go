@@ -117,6 +117,9 @@ func Bind[S any](f *Formatter[S], shown reflect.Type, exempt bool, what string) 
 		if (f.rendering != renderNone || format.Words != nil || format.Separator != nil) && !isText(shown) {
 			problems = append(problems, fmt.Errorf("%s, whose type is %s, holds no text, which Markdown, HTML, Words and Separator show", what, shown))
 		}
+		if format.NameOf != "" && !bind.IsCode(shown) {
+			problems = append(problems, fmt.Errorf("%s, whose type is %s, holds no code, which TimeZoneName, CountryName, CurrencyName and LanguageName show the name of: show them over text or a list of it", what, shown))
+		}
 	}
 	var render func(text string) string
 	switch f.rendering {
@@ -172,6 +175,40 @@ func (f *Formatter[S]) Icon(icon schema.Icon) S {
 // Copyable adds a button that copies the value to the clipboard.
 func (f *Formatter[S]) Copyable() S {
 	f.format.Copyable = new(true)
+
+	return f.self
+}
+
+// TimeZoneName shows the name of a time zone of the IANA database with its
+// offset from UTC, as in "Asia/Ho Chi Minh (GMT+7)" for Asia/Ho_Chi_Minh. A
+// value that the browser knows no name of shows as it is, as with
+// CountryName, CurrencyName and LanguageName.
+func (f *Formatter[S]) TimeZoneName() S {
+	f.format.NameOf = schema.CodeKindTimeZone
+
+	return f.self
+}
+
+// CountryName shows the name of an ISO 3166-1 country code in the viewer's
+// language, as in "Vietnam" for VN.
+func (f *Formatter[S]) CountryName() S {
+	f.format.NameOf = schema.CodeKindCountry
+
+	return f.self
+}
+
+// CurrencyName shows the name of an ISO 4217 currency code in the viewer's
+// language, as in "Vietnamese Dong (VND)" for VND.
+func (f *Formatter[S]) CurrencyName() S {
+	f.format.NameOf = schema.CodeKindCurrency
+
+	return f.self
+}
+
+// LanguageName shows the name of a BCP 47 language tag in the viewer's
+// language, as in "Vietnamese" for vi.
+func (f *Formatter[S]) LanguageName() S {
+	f.format.NameOf = schema.CodeKindLanguage
 
 	return f.self
 }

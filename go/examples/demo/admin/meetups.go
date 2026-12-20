@@ -339,7 +339,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 				return newsroom.Words.MessageWith(ctx, "meetups.reserved_for_sponsors", map[string]string{"count": strconv.Itoa(int(m.ReservedSeats))})
 			}),
 		table.NewTextColumn(&m.Price).Money("VND").Placeholder(newsroom.Words.Label("meetups.free")).ToggleableHiddenByDefault(),
-		table.NewTextColumn(&m.Languages).List().LimitList(2).ToggleableHiddenByDefault(),
+		table.NewTextColumn(&m.Languages).LanguageName().List().LimitList(2).ToggleableHiddenByDefault(),
 		// Organizers spot the meetups that still lack a programme.
 		table.NewExistsIconColumn(&m.AgendaItems).Label(newsroom.Words.Label("meetups.agenda")),
 		table.NewIconColumn(&m.Audiences).

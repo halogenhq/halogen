@@ -28,7 +28,7 @@ use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
 use crate::policies::AdminPolicy;
 
 /// The first 50 of the time zone database's zones whose name holds `search`, as "Europe/Berlin".
-pub async fn time_zones_matching(search: String) -> laravel::Result<Vec<(String, String)>> {
+async fn time_zones_matching(search: String) -> laravel::Result<Vec<(String, String)>> {
     let search = search.to_lowercase().replace(' ', "_");
     Ok(tz::db()
         .available()
@@ -39,13 +39,8 @@ pub async fn time_zones_matching(search: String) -> laravel::Result<Vec<(String,
         .collect())
 }
 
-/// The name of `zone`, when the time zone database has it.
-pub async fn time_zone_label(zone: String) -> laravel::Result<Option<String>> {
-    Ok(tz::db().get(&zone).is_ok().then(|| time_zone_name(&zone)))
-}
-
 /// Each of `zones` that the time zone database has, with its name.
-pub async fn time_zone_labels(zones: Vec<String>) -> laravel::Result<Vec<(String, String)>> {
+async fn time_zone_labels(zones: Vec<String>) -> laravel::Result<Vec<(String, String)>> {
     Ok(zones
         .into_iter()
         .filter(|zone| tz::db().get(zone).is_ok())
@@ -156,10 +151,8 @@ impl halogen::ResourceHooks for StaffResource {
                         .max_length(500)
                         .hidden_on(Operation::Create),
                     // Staff away from the newsroom read every time in their own zone.
-                    Select::new(User::timezone)
+                    Select::time_zone(User::timezone)
                         .label(Newsroom::StaffTimeZone)
-                        .search_results_with(time_zones_matching)
-                        .option_label_with(time_zone_label)
                         .placeholder(Newsroom::StaffHanoi)
                         .helper_text(Newsroom::StaffTimeZoneHelp)
                         .hidden_on(Operation::Create),

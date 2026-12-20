@@ -360,6 +360,25 @@ mod tests {
     }
 
     #[test]
+    fn a_select_of_codes_says_which_they_are_and_lists_those_that_the_host_names() {
+        let every = schema_of(Select::country(Post::TITLE).helper_text("Where it prints."));
+        assert_eq!(
+            every.as_value()["description"],
+            "Where it prints. An ISO 3166-1 country code, such as VN."
+        );
+        assert!(every.get("enum").is_none(), "{}", every.as_value());
+
+        let named = Select::country(Post::BODY).only(["VN", "SG"]);
+        assert_takes(
+            &schema_of(named),
+            &[json!("VN"), Value::Null],
+            &[json!("DE"), json!("vn")],
+        );
+        let languages = Select::language(Post::TAGS).only(["vi", "en"]);
+        assert_takes(&schema_of(languages), &[json!([]), json!(["vi"])], &[json!(["fr"])]);
+    }
+
+    #[test]
     fn a_relationship_select_takes_the_related_record_s_key_and_lists_no_options() {
         let author = Select::relationship(Post::ID, User::NAME);
         let schema = schema_of(author);

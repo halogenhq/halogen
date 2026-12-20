@@ -160,6 +160,15 @@ pub enum SchemaError {
         /// The value.
         value: String,
     },
+    /// The select offers a code that its standard doesn't have, such as `vn` for a country.
+    UnknownCode {
+        /// The field.
+        field: [&'static str; 1],
+        /// The code.
+        code: String,
+        /// What the code should be, as "an ISO 3166-1 country code".
+        standard: &'static str,
+    },
     /// The toggle buttons hide their labels, and the option has no icon or no tooltip to show
     /// instead.
     HiddenButtonLabel {
@@ -190,6 +199,7 @@ impl SchemaError {
             | Self::UntranslatedColumn { field }
             | Self::UniqueTranslations { field }
             | Self::UnmatchedOption { field, .. }
+            | Self::UnknownCode { field, .. }
             | Self::HiddenButtonLabel { field, .. }
             | Self::NoOptions { field, .. } => field,
         }
@@ -267,6 +277,9 @@ impl fmt::Display for SchemaError {
                 "`{}` gives {detail} to `{value}`, which none of its options holds: add the option, or drop the value",
                 field[0]
             ),
+            Self::UnknownCode { field, code, standard } => {
+                write!(f, "`{}` offers `{code}`, which isn't {standard}", field[0])
+            }
             Self::HiddenButtonLabel { field, value } => write!(
                 f,
                 "`{}` hides its buttons' labels, and its option `{value}` has no icon or no tooltip to show instead: \
