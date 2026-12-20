@@ -80,8 +80,10 @@ func TestAPartnersFeedImportedTwiceUpdatesItsArticlesRatherThanFilingThemAgain(t
 }
 
 // Nested loops alone are the plan that statistics counting no post lead
-// PostgreSQL to, which would run the search's union again for each post of
-// the list: ten thousand times over ten thousand rows.
+// PostgreSQL to, which would run the search's union again for each post of the
+// list: ten thousand times over ten thousand rows. The search finds the posts
+// through the index and through their writer's name, more of them than it
+// matches beside the index.
 func TestASearchReadsThePostsItFindsOnceWhateverPostgreSQLPlans(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -89,12 +91,12 @@ func TestASearchReadsThePostsItFindsOnceWhateverPostgreSQLPlans(t *testing.T) {
 		t.Skip("the plans are PostgreSQL's")
 	}
 	forge := tests.Forge(t, ctx)
-	writer, err := model.Query[models.User]().WhereEq("role", models.RoleAuthor).First(ctx)
-	if err != nil {
+	writer := tests.Hire(t, ctx, models.RoleAuthor, "wes.zyzzyva@forge.test")
+	if _, err := db.Exec(ctx, "update users set name = 'Wes Zyzzyva' where id = ?", writer.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, "insert into posts (publication_id, user_id, title, slug, stage) "+
-		"select ?, ?, 'Draft ' || n, 'draft-' || n, 'draft' from generate_series(1, 9998) n", forge.ID, writer.ID); err != nil {
+	if _, err := db.Exec(ctx, "insert into posts (publication_id, user_id, title, slug, stage, created_at, updated_at) "+
+		"select ?, ?, 'Draft ' || n, 'draft-' || n, 'draft', now(), now() from generate_series(1, 9998) n", forge.ID, writer.ID); err != nil {
 		t.Fatal(err)
 	}
 	for _, title := range []string{"Zyzzyva release notes", "Zyzzyva pitch"} {
@@ -112,9 +114,9 @@ func TestASearchReadsThePostsItFindsOnceWhateverPostgreSQLPlans(t *testing.T) {
 	}
 	editor := tests.As(t, client, models.RoleEditor)
 
-	halogentest.ReadList(t, editor.Get("/admin/forge/posts?search=zyzzyva").AssertOK()).AssertCountTableRecords(2)
+	halogentest.ReadList(t, editor.Get("/admin/forge/posts?search=zyzzyva").AssertOK()).AssertCountTableRecords(10_000)
 	rows := halogentest.ExportRows(t, editor, "/admin/forge/posts", halogentest.ExportChoice{Query: "search=zyzzyva", Columns: []string{"title"}})
-	if len(rows) != 3 {
-		t.Errorf("the file holds %q, want its header and the two posts", rows)
+	if len(rows) != 10_001 {
+		t.Errorf("the file holds %d rows, want its header and the ten thousand posts", len(rows))
 	}
 }

@@ -354,27 +354,28 @@ func (c RelatedColumn) Name() string {
 // A relationship to the list's own model reads its own rows through the alias.
 const relatedAlias = "halogen_related"
 
-// The related rows of a list's record, as the from and the where of a subquery, with the morph names that it binds.
-func (c RelatedColumn) relating(d db.Dialect) (string, []any) {
-	from := d.Quote(c.Table + " as " + relatedAlias)
-	owner := d.Quote(c.Owner + "." + c.ForeignKey)
-	relating := from + " where " + d.Quote(relatedAlias+"."+c.Key) + " = " + owner
+// The related rows that hold word in the column, as a query of the related table, with its column that holds the values
+// of the list's c.ForeignKey: the related rows' keys through a belongs-to, the column that holds the list's record's key
+// through a has-one, a has-many or their polymorphic forms, and the join table's or the intermediate table's through a
+// many-to-many or a through relationship.
+func (c RelatedColumn) holding(d db.Dialect, word string) (*db.Query, string) {
+	clause, value := dialect.Contains(d, relatedAlias+"."+c.Column, word, !c.Exact)
+	related := db.Table(c.Table+" as "+relatedAlias).WhereRaw(clause, value)
+	owner := relatedAlias + "." + c.Key
 	if c.Join != (JoinTable{}) {
-		relating = from + " inner join " + d.Quote(c.Join.Table) + " on " + d.Quote(c.Join.Table+"."+c.Join.Related) + " = " +
-			d.Quote(relatedAlias+"."+c.Key) + " where " + d.Quote(c.Join.Table+"."+c.Join.Parent) + " = " + owner
+		related = related.Join(c.Join.Table, c.Join.Table+"."+c.Join.Related, "=", relatedAlias+"."+c.Key)
+		owner = c.Join.Table + "." + c.Join.Parent
 	}
-	var names []any
 	for _, typed := range []struct {
 		table string
 		morph TypeColumn
 	}{{relatedAlias, c.RelatedMorph}, {c.Join.Table, c.JoinMorph}} {
 		if typed.morph != (TypeColumn{}) {
-			relating += " and " + d.Quote(typed.table+"."+typed.morph.Column) + " = ?"
-			names = append(names, typed.morph.Name)
+			related = related.WhereRaw(d.Quote(typed.table+"."+typed.morph.Column)+" = ?", typed.morph.Name)
 		}
 	}
 
-	return relating, names
+	return related, owner
 }
 
 // Searched are the columns that a search looks in, and how it matches them.
@@ -668,30 +669,26 @@ func (m match) narrow(q rows.Rows) rows.Rows {
 
 const maxRelatedMatches = 1000
 
-// The records whose related record holds word in its column, none when no related record holds it. Through a
-// belongs-to, a short list of the related records' keys comes first, which the foreign key's index finds. Past that
-// many keys, and through any other relationship, a subquery finds them. The relationship's own scope applies to its
-// options, not to the text that the list shows, so the related table is read as the column reads it.
+// The records whose related record holds word in its column, none when no related record holds it. A short list of the
+// values that the list's records hold comes first, which an index of the list's column finds: the related records' keys
+// for a belongs-to's foreign key, and the list's own keys for any other relationship. Past that many related rows, a
+// subquery that relates no row of the list finds them, which every engine reads once, where one that relates each row
+// would be run again for each. The relationship's own scope applies to its options, not to the text that the list
+// shows, so the related table is read as the column reads it.
 func relatedMatches(ctx context.Context, searched Searched, word string) ([]match, error) {
 	d := db.From(ctx).Dialect()
 	var matches []match
 	for _, column := range searched.Related {
-		if column.Kind != "belongs_to" {
-			clause, value := dialect.Contains(d, relatedAlias+"."+column.Column, word, !column.Exact)
-			relating, names := column.relating(d)
-			matches = append(matches, match{clause: "exists (select 1 from " + relating + " and " + clause + ")", args: append(names, value)})
-			continue
-		}
-		related := db.Table(column.Table).WhereRaw(dialect.Contains(d, column.Column, word, !column.Exact))
-		keys, err := related.Limit(maxRelatedMatches + 1).Pluck[any](ctx, column.Key)
+		related, owner := column.holding(d, word)
+		values, err := related.Limit(maxRelatedMatches + 1).Pluck[any](ctx, owner)
 		if err != nil {
 			return nil, err
 		}
-		switch {
-		case len(keys) > maxRelatedMatches:
-			matches = append(matches, match{column: searched.Table + "." + column.ForeignKey, values: related.Select(column.Key)})
-		case len(keys) > 0:
-			matches = append(matches, match{column: searched.Table + "." + column.ForeignKey, values: keys})
+		switch listed := searched.Table + "." + column.ForeignKey; {
+		case len(values) > maxRelatedMatches:
+			matches = append(matches, match{column: listed, values: related.Select(owner)})
+		case len(values) > 0:
+			matches = append(matches, match{column: listed, values: values})
 		}
 	}
 
