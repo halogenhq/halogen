@@ -10,6 +10,7 @@
 //! their events.
 
 use std::sync::Mutex;
+use std::time::Duration;
 
 use halogen::action::{
     Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ImpersonateAction, ViewAction,
@@ -26,8 +27,8 @@ use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_panel_boots};
 use halogen::{
-    Action, ActionDefinition, ActionResult, BulkCollectionAction, Input, Panel, PanelId, PanelUser, Plugin, Row,
-    Status, any_user, schema,
+    Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Input, Notification, Panel, PanelId,
+    PanelUser, Plugin, Row, Status, any_user, schema,
 };
 use laravel::auth::Access;
 use laravel::event::Event;
@@ -196,7 +197,27 @@ impl halogen::StoreHooks for ImageResource {
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add_collection::<Shortlist>()
+        actions.add_collection::<Shortlist>().add::<Archive>()
+    }
+}
+
+#[derive(Action)]
+struct Archive;
+
+impl BulkAction<ImageResource> for Archive {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {
+        definition.label("Archive")
+    }
+
+    async fn authorize(_user: &User, _image: &Image) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(image: &mut Image, user: &User, _input: &()) -> laravel::Result<()> {
+        tokio::time::advance(Duration::from_millis(10_001)).await;
+        laravel::resolve::<Library>().await?.delete(&image.name, user).await
     }
 }
 
@@ -971,6 +992,33 @@ async fn a_key_that_the_store_doesnt_find_is_not_found(app: Application) {
         .acting_as(&EDITOR)
         .await
         .assert_not_found();
+}
+
+#[laravel::test(app = create)]
+async fn an_in_request_bulk_run_finishes_the_current_image_and_leaves_the_rest_not_attempted(app: Application) {
+    let images = ["cover.jpg", "hanoi.png", "loft.jpg", "stage.jpg"];
+    hold(&app, &images).await;
+    tokio::time::pause();
+    let response = app
+        .halogen()
+        .call_bulk_action::<ImageResource, Archive>(images, ())
+        .acting_as(&EDITOR)
+        .from("/admin/media")
+        .follow_redirects()
+        .await;
+    tokio::time::resume();
+
+    response.assert_halogen().assert_notification(
+        Notification::new("Archive: done for 2, skipped 2.")
+            .status(Status::Warning)
+            .body("2 not attempted: out of time."),
+    );
+    let library = app.resolve::<Library>().await;
+    let left = library.images.lock().unwrap();
+    assert_eq!(
+        left.iter().map(|image| image.name.as_str()).collect::<Vec<_>>(),
+        images[2..]
+    );
 }
 
 #[laravel::test(app = create)]

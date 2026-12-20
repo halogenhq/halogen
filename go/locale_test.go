@@ -21,9 +21,10 @@ import (
 )
 
 type member struct {
-	ID       int64  `json:"id"`
-	Email    string `json:"email"`
-	Timezone string `json:"timezone"`
+	ID           int64  `json:"id"`
+	Email        string `json:"email"`
+	Timezone     string `json:"timezone"`
+	NumberLocale string `json:"numberLocale"`
 }
 
 func (m member) AuthIdentifier() string    { return strconv.FormatInt(m.ID, 10) }
@@ -114,6 +115,21 @@ func TestAPanelWritesNumbersInItsFormattingLocale(t *testing.T) {
 	client.WithHeader("Accept-Language", "vi").Get("/admin/login").AssertOK().
 		AssertProp("panel.locale", "vi").
 		AssertProp("panel.formattingLocale", "en-GB")
+}
+
+func TestAMembersNumberFormatOverridesThePanelsOnlyForAValidTag(t *testing.T) {
+	client := languagesClient(t, func(panel *halogen.Panel[member]) *halogen.Panel[member] {
+		return panel.FormattingLocale("en-GB").FormattingLocaleFunc(func(_ *web.Request, user *member) (string, error) {
+			if user == nil {
+				return "", nil
+			}
+			return user.NumberLocale, nil
+		})
+	})
+	client.ActingAs(&member{ID: 1, NumberLocale: "de-DE"}).WithHeader("Accept-Language", "vi").Get("/admin").AssertOK().
+		AssertProp("panel.locale", "vi").AssertProp("panel.formattingLocale", "de-DE")
+	client.ActingAs(&member{ID: 2, NumberLocale: "de_DE"}).WithHeader("Accept-Language", "vi").Get("/admin").AssertOK().
+		AssertProp("panel.locale", "vi").AssertProp("panel.formattingLocale", "en-GB")
 }
 
 func TestAMemberReadsDatesInTheirOwnTimeZone(t *testing.T) {
