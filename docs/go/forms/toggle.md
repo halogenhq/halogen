@@ -49,7 +49,7 @@ admin/products.go:40:20: cannot use &p.Name (value of type *string) as *bool val
 | [Required agreement](#accepted) | `Accepted` | None | Require the switch on and mark the control required. |
 | [Required refusal](#declined) | `Declined` | None | Require the switch off, on the server. |
 
-[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`, and [Validation rules](validation-rules.md) the messages of `Accepted` and `Declined`. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`, and [Validation rules](validation-rules.md) the messages of `Accepted` and `Declined`. `Rules` adds any of Laravel Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Values
 
@@ -117,7 +117,7 @@ The rules run on every write, including a request that never shows the switch. S
 
 ### Required agreement [#accepted]
 
-`Accepted` requires the switch on, with Laravel for Go's `accepted` rule, and marks the control required.
+`Accepted` requires the switch on, with Laravel Go's `accepted` rule, and marks the control required.
 
 [`Toggle.Accepted` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Toggle.Accepted)
 
@@ -129,7 +129,7 @@ The rules run on every write, including a request that never shows the switch. S
 
 ## Testing
 
-Send the value that the user switches to, then read the record to check what was saved. A save goes back to the record's Edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirect`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+Send the value that the user switches to, then read the record to check what was saved. A save goes back to the record's Edit page, which [Laravel Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirect`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/toggle/tests/products_test.go#forms/toggle/8]{meta='title="tests/products_test.go"'}
 

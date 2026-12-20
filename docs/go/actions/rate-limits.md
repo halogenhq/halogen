@@ -16,7 +16,7 @@ Let each user resend an order's confirmation three times an hour. Put the limit 
 
 ## Limit an action
 
-Pass Laravel for Go's `rate.Limit` to the definition's `RateLimit`:
+Pass Laravel Go's `rate.Limit` to the definition's `RateLimit`:
 
 ::include[../../../go/examples/shop/docs/actions/rate-limits/admin/resend_confirmation.go#actions/rate-limits/1]{meta='title="admin/resend_confirmation.go"'}
 

@@ -21,7 +21,7 @@ Enable OpenTelemetry alongside your database feature. Keep your application's dr
 laravel-rust = { version = "0.4", features = ["database-postgres", "opentelemetry"] }
 ```
 
-Give the service a recognizable name and point the OTLP exporter at your collector's base URL. Laravel for Rust appends `/v1/traces`.
+Give the service a recognizable name and point the OTLP exporter at your collector's base URL. Laravel Rust appends `/v1/traces`.
 
 ```ini {title=".env"}
 OTEL_SERVICE_NAME=shop
@@ -68,7 +68,7 @@ For [AI access](../integrations/access.md), token creation and revocation events
 
 ## Act on an event
 
-Import `Lockout` from `halogen::events` and receive it as `Event<Lockout>` in a Laravel for Rust listener. `report_lockout` sends the login, panel and IP to the application's error reporter.
+Import `Lockout` from `halogen::events` and receive it as `Event<Lockout>` in a Laravel Rust listener. `report_lockout` sends the login, panel and IP to the application's error reporter.
 
 ::include[../../../rust/examples/shop/docs/deployment/tests/samples/observability.rs#deployment/observability/3]{meta='title="src/listeners/lockouts.rs"'}
 

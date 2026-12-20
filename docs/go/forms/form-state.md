@@ -45,7 +45,7 @@ The page drops an answer that a later change overtook, and keeps what the user t
 
 The server authorizes the operation and works out which values take part. The fields' abilities, the pages they're hidden or disabled on, `ReadOnly` and expressions apply to a direct request too: a value of a hidden or disabled field never becomes writable because the client sends it, and a member that no field declares never reaches the model or the modal's input.
 
-`StripCharacters` runs before trimming, and both before the `DehydrateStateFunc` hooks. Laravel for Go's validator then binds each value into a value of its column's type and checks it with the field's rules, and the resource's `RulesFunc` adds its rules to the field's. A relationship's choice is checked against the records the user may choose, and a dependent choice against its parent's value. A failure writes nothing and returns each field's errors.
+`StripCharacters` runs before trimming, and both before the `DehydrateStateFunc` hooks. Laravel Go's validator then binds each value into a value of its column's type and checks it with the field's rules, and the resource's `RulesFunc` adds its rules to the field's. A relationship's choice is checked against the records the user may choose, and a dependent choice against its parent's value. A failure writes nothing and returns each field's errors.
 
 Conditional requirements add up. A field that an expression hides takes no part unless `DehydratedWhenHidden` keeps it, which overrides neither a policy's denial, nor disabling, nor a page that hides the field.
 

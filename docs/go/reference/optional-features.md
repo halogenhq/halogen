@@ -1,6 +1,6 @@
 ---
 title: Optional capabilities
-description: Choose the packages, registrations and database drivers that a Laravel for Go application needs for its panel.
+description: Choose the packages, registrations and database drivers that a Laravel Go application needs for its panel.
 type: reference
 related:
   - getting-started/installation
@@ -45,9 +45,9 @@ The `react` package embeds the compiled bundle. Choose it with `Panel.Renderer`,
 
 The `schema` package defines the wire types and exposes the embedded JSON Schema files through `schema.Contract()`. The [schema version](../../shared/schema.md) identifies the wire format. The Go module version selects the builders, schema package and renderer together.
 
-## What Laravel for Go needs beside them [#what-laravel-for-rust-needs-beside-them]
+## What Laravel needs beside them
 
-List the driver values in `laravel.Options.Drivers`. Halogen uses the dialect of the connection that Laravel for Go opens.
+List the driver values in `laravel.Options.Drivers`. Halogen uses the dialect of the connection that Laravel Go opens.
 
 | Database | Package | Driver | URL scheme |
 |---|---|---|---|

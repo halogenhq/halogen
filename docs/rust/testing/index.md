@@ -10,7 +10,7 @@ prerequisites:
   - concepts/request-lifecycle
 ---
 
-Start with the decision you want to check. Use an HTTP request to find out which orders a staff member sees. Use a Laravel for Rust fake to check what shipping an order dispatches. Open a browser to check where focus lands after the shipping dialog closes.
+Start with the decision you want to check. Use an HTTP request to find out which orders a staff member sees. Use a Laravel Rust fake to check what shipping an order dispatches. Open a browser to check where focus lands after the shipping dialog closes.
 
 ## A first request
 

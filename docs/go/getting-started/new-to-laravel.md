@@ -9,7 +9,7 @@ related:
   - concepts/request-lifecycle
 ---
 
-An admin panel gives your team a place to manage application records. Laravel for Go supplies the application services beneath those pages: database models, authentication, policies, validation and routing. Halogen connects those services to forms, lists and operations.
+An admin panel gives your team a place to manage application records. Laravel Go supplies the application services beneath those pages: database models, authentication, policies, validation and routing. Halogen connects those services to forms, lists and operations.
 
 ## The application and its panel
 
@@ -42,7 +42,7 @@ A builder's setters return the same pointer, so a field can be one expression: `
 
 A list of components is a constructor's arguments, as in `form.New(fields...)` and `table.New(columns...)`. `panels.NewResource[models.Product]()` names the model, since Go infers type parameters from arguments alone. [`panels`](installation.md#define-panel-entry) holds the type of the panel's users, which the panel's package writes once with `halogen.For[models.User]()`. A field that isn't a column, or two fields on one column, stops the application as it starts, with every problem listed.
 
-Builder declarations run once, when the panel registers, and do no I/O. Code that reads the database or the request, such as a `BeforeCreate` hook, takes the request's `context.Context` first and returns an `error`, which halts the request. Laravel for Go serves each request on a goroutine of its own, so a hook's query waits without holding up other requests.
+Builder declarations run once, when the panel registers, and do no I/O. Code that reads the database or the request, such as a `BeforeCreate` hook, takes the request's `context.Context` first and returns an `error`, which halts the request. Laravel Go serves each request on a goroutine of its own, so a hook's query waits without holding up other requests.
 
 ## A reading path through the framework
 
@@ -56,7 +56,7 @@ The [tutorial](../tutorial/index.md) introduces these pieces while it builds Sho
 
 A panel that uses the application's services shares its writes, events and validation. A second ORM or permission system would keep the same business rules in several places.
 
-Filament also builds on its Laravel application's services. Halogen keeps that relationship for Laravel for Go, while it names columns through typed field pointers and sends a serialized schema across the browser boundary.
+Filament also builds on its Laravel application's services. Halogen keeps that relationship for Laravel Go, while it names columns through typed field pointers and sends a serialized schema across the browser boundary.
 
 The trade-off is learning the framework's conventions beside the panel's declarations. Keep framework questions in the framework's documentation and panel behavior in Halogen's guides. Their responsibilities meet at models, policies and request handling.
 

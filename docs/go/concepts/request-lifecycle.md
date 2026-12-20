@@ -13,7 +13,7 @@ A request to `/admin/products/aria-wireless-headphones/edit` has to establish wh
 
 ## Routes and the panel stack
 
-The panel is a Laravel for Go package. Its `Register` adds its routes with `Registrar.Bare`, under the panel's path, so they run Halogen's own middleware stack rather than your application's web group. The stack takes the cookies' encryption and the session from your application's web stack, as your `Middleware` option leaves them, then adds `auth.Session` for the panel's user type, the panel's own `inertia.Middleware` with its root view and shared props, the request's toasts and, last, your application's CSRF check, or the framework's `ValidateCSRFToken` when your web stack has none.
+The panel is a Laravel Go package. Its `Register` adds its routes with `Registrar.Bare`, under the panel's path, so they run Halogen's own middleware stack rather than your application's web group. The stack takes the cookies' encryption and the session from your application's web stack, as your `Middleware` option leaves them, then adds `auth.Session` for the panel's user type, the panel's own `inertia.Middleware` with its root view and shared props, the request's toasts and, last, your application's CSRF check, or the framework's `ValidateCSRFToken` when your web stack has none.
 
 On protected routes, the panel checks for a signed-in user, then runs the access ability that `halogen.NewPanel` takes. A guest goes to `{panel}/login`, and the panel keeps the URL of an ordinary `GET` visit so that the login returns there. A request that expects JSON gets `401` instead. A signed-in user whom the ability refuses receives its denial, a `403` with the ability's message unless it chose another status.
 

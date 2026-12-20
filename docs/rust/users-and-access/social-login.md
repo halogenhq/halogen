@@ -33,7 +33,7 @@ GITHUB_CLIENT_SECRET=
 
 The button opens `{panel}/auth/{provider}/redirect`, and each panel names its own callback on the request's host. Two panels can offer one provider when its OAuth application allows both URLs. `GITHUB_REDIRECT_URI` stays free for a social login of the application's own.
 
-Laravel for Rust checks the OAuth state on the way back, before the panel looks the profile up. See [Social login](https://laravel.com/rust/docs/0.x/social-login#configuration) for each provider's settings.
+Laravel Rust checks the OAuth state on the way back, before the panel looks the profile up. See [Social login](https://laravel.com/rust/docs/0.x/social-login#configuration) for each provider's settings.
 
 ## Match the returned profile
 
@@ -53,7 +53,7 @@ The panel checks [panel access](panel-access.md) for the matched account. A user
 
 A cancellation returns to the login page with a message. An unmatched profile or a refused account dispatches `LoginFailed`, and counts against the provider account's limit on that network and against the network's [login limit](login.md#limit-failed-logins). While either limit holds, the panel returns to the login page.
 
-Laravel for Rust's [own login events](login.md#observe-failures-and-success) fire beside these. Both name the login by provider and account ID, such as `github:1234`.
+Laravel Rust's [own login events](login.md#observe-failures-and-success) fire beside these. Both name the login by provider and account ID, such as `github:1234`.
 
 ## Customize the offered button
 

@@ -55,7 +55,7 @@ Shop's products load their structured data with the **Search engines** section, 
 
 ::include[../../../go/examples/shop/docs/infolists/code-entry/tests/products_test.go#infolists/code-entry/2]{meta='title="tests/products_test.go"'}
 
-`ReloadOnly` and `AssertProp` are Laravel for Go's assertions of [partial reloads](https://laravel.com/go/docs/0.x/inertia#testing-partial-reloads).
+`ReloadOnly` and `AssertProp` are Laravel Go's assertions of [partial reloads](https://laravel.com/go/docs/0.x/inertia#testing-partial-reloads).
 
 ## See also
 
