@@ -47,6 +47,20 @@ describe('EntryView', () => {
         expect(shown(value)).toBe(expected);
     });
 
+    it('fills a bar toward the record’s own maximum, or else the entry’s', () => {
+        const seats: EntryComponent = {
+            component: 'ProgressEntry',
+            name: 'reserved_seats',
+            label: 'Reserved seats',
+            maxValue: 100,
+        };
+        const { rerender } = render(<EntryView component={seats} value={6} maxValue={80} />);
+        const read = () => screen.getByRole('progressbar', { name: 'Reserved seats' }).getAttribute('aria-valuetext');
+        expect(read()).toBe('6 of 80');
+        rerender(<EntryView component={seats} value={6} />);
+        expect(read()).toBe('6 of 100');
+    });
+
     it('shows its placeholder, or a dash, without a value', () => {
         expect(shown(undefined, { ...entry, placeholder: 'Not saved yet' })).toBe('Not saved yet');
         cleanup();

@@ -25,6 +25,7 @@ func init() {
 		"v1/icon-entry.json":               iconEntry,
 		"v1/image-entry.json":              imageEntry,
 		"v1/key-value-entry.json":          keyValueEntry,
+		"v1/progress-entry.json":           progressEntry,
 		"v1/repeatable-entry.json":         repeatableEntry,
 		"v1/infolist-layouts.json":         infolistLayouts,
 		"v1/entry-presentation.json":       entryPresentation,
@@ -202,6 +203,18 @@ func iconEntry(t testing.TB) []conformance.Parts {
 				entries.NewIconEntry(&s.Status).
 					Icons(table.ValueIcon("draft", "pencil"), table.ValueIcon("published", "check")).
 					Colors(table.ValueColor("published", schema.ColorSuccess)),
+			)
+		}))},
+	}
+}
+
+func progressEntry(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Infolist: new(infolistOf(t, func(p *post) *entries.Infolist {
+			return entries.New(
+				entries.NewProgressEntry(&p.Position).Label("Checklist").Max(&p.ReadingTime),
+				entries.NewProgressEntry(&p.ReadingTime).MaxValue(20).Color(schema.ColorInfo).Thresholds(table.ProgressThreshold(100, schema.ColorGray)),
+				entries.NewProgressEntry(&p.Fee).MaxFunc(func(*post) float64 { return 2000 }),
 			)
 		}))},
 	}

@@ -4,7 +4,9 @@ use crate::custom::HostColumn;
 use crate::form::tuples;
 use crate::i18n::Label;
 use crate::schema::{self, Alignment, ColumnLayout, ContainerSize};
-use crate::table::{ColorColumn, ColumnSpec, Described, IconColumn, ImageColumn, IntoColumns, TableColumn, TextColumn};
+use crate::table::{
+    ColorColumn, ColumnSpec, Described, IconColumn, ImageColumn, IntoColumns, ProgressColumn, TableColumn, TextColumn,
+};
 
 /// A part of a table's columns layout: a column, or a [`Split`], a [`Stack`] or a [`CollapsiblePanel`] of parts.
 #[diagnostic::on_unimplemented(
@@ -249,7 +251,7 @@ macro_rules! column_parts {
     };
 }
 
-column_parts!(TextColumn<V, S>, IconColumn<V, S>, ColorColumn<V>);
+column_parts!(TextColumn<V, S>, IconColumn<V, S>, ProgressColumn<V, S>, ColorColumn<V>);
 column_parts!(HostColumn<V, S>);
 
 impl<M: 'static, V: 'static> LayoutComponent<M> for ImageColumn<M, V, Described> {

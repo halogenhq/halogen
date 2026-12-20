@@ -3,7 +3,7 @@ use halogen::action::{
     ReplicateAction,
 };
 use halogen::custom::CustomField;
-use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
+use halogen::entries::{IconEntry, Infolist, ProgressEntry, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
     self, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form,
     FormActions, FormState, Group, Hidden, Operation, Repeater, RichEditor, RichEditorTool, Select, SplitKey,
@@ -12,8 +12,8 @@ use halogen::form::{
 use halogen::i18n::{Catalog, Label, timezone};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    Alignment, Count, DateStyle, FontWeight, IconColumn, IconSize, Indicator, QueryFilter, Sort, SortDirection, Table,
-    TextColumn, TextSize,
+    Alignment, Count, DateStyle, FontWeight, IconColumn, IconSize, Indicator, ProgressColumn, QueryFilter, Sort,
+    SortDirection, Table, TextColumn, TextSize,
 };
 use halogen::{Color, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Icon, Status, SubNavigation, Width};
 use halogen_media_library::{MediaThumbnails, MediaUpload};
@@ -369,6 +369,12 @@ impl halogen::ResourceHooks for MeetupResource {
                 (true, Newsroom::MeetupsStreamed),
                 (false, Newsroom::MeetupsInTheRoomOnly),
             ]),
+            TextEntry::new(Meetup::capacity)
+                .numeric(0)
+                .placeholder(Newsroom::MeetupsUnlimited),
+            ProgressEntry::new(Meetup::reserved_seats)
+                .max(Meetup::capacity)
+                .thresholds([(50, Color::Warning), (100, Color::Danger)]),
             topics()
                 .entry("topic_names")
                 .label(Newsroom::MeetupsTopics)
@@ -411,8 +417,8 @@ impl halogen::ResourceHooks for MeetupResource {
     }
 
     /// The organisers' plan of the coming meetups. A meetup called off shows its date in red, with
-    /// the reason on hover; the room's capacity turns amber once sponsors hold half of it, and red
-    /// once they hold all of it, with how many seats they hold under it; and the audiences show as
+    /// the reason on hover; the bar of the seats that the sponsors hold turns amber once they hold
+    /// half of the room, and red once they hold all of it; and the audiences show as
     /// icons, the topics as badges in the reader's language, the hashtags as bullet points that open
     /// to the whole list, and the event page's keywords as badges. The list filters by topic.
     fn table(table: Table<Meetup>) -> Table<Meetup> {
@@ -463,21 +469,11 @@ impl halogen::ResourceHooks for MeetupResource {
                     .label(Newsroom::MeetupsEnds)
                     .time()
                     .toggleable_hidden_by_default(),
-                TextColumn::new(Meetup::capacity)
-                    .numeric(0)
-                    .placeholder(Newsroom::MeetupsUnlimited)
-                    .color_with(|meetup: &Meetup| {
-                        let capacity = meetup.capacity?;
-                        match meetup.reserved_seats {
-                            reserved if reserved >= capacity => Some(Color::Danger),
-                            reserved if reserved * 2 >= capacity => Some(Color::Warning),
-                            _ => None,
-                        }
-                    })
+                ProgressColumn::new(Meetup::reserved_seats)
+                    .max(Meetup::capacity)
+                    .thresholds([(50, Color::Warning), (100, Color::Danger)])
                     .description_with(|meetup: &Meetup| {
-                        (meetup.capacity.is_some() && meetup.reserved_seats > 0).then(|| {
-                            Newsroom::MeetupsReservedForSponsors.message_with(&[("count", &meetup.reserved_seats)])
-                        })
+                        meetup.capacity.is_none().then(|| Newsroom::MeetupsUnlimited.message())
                     }),
                 TextColumn::new(Meetup::price)
                     .money("VND")

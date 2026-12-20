@@ -33,6 +33,18 @@ pub trait EntrySpec: Send + Sync + 'static {
         Ok(self.base().value(record, attributes))
     }
 
+    /// The value that fills the entry's bar on `record`, for an entry whose maximum is the record's own,
+    /// unless `is_withheld` keeps the column that holds it from the user.
+    fn max_value(&self, record: &ErasedRecord<'_>, is_withheld: &dyn Fn(&str) -> bool) -> Option<Value> {
+        let _ = (record, is_withheld);
+        None
+    }
+
+    /// The column that fills the entry's bar, if any.
+    fn max_column(&self) -> Option<&'static str> {
+        None
+    }
+
     /// The components of each item of a repeatable entry, which holds more than one value.
     fn items(&self) -> &[Box<dyn InfolistComponentSpec>] {
         &[]
@@ -138,6 +150,7 @@ pub(crate) fn entry_states<'a>(
     access: &InfolistAccess,
 ) -> laravel::Result<schema::EntryStates> {
     let mut states = schema::EntryStates::default();
+    let mut max_values = Map::new();
     for entry in entries {
         let (base, name) = (entry.base(), entry.base().name());
         if base.is_hidden_on(operation) || access.is_hidden(name) {
@@ -146,8 +159,16 @@ pub(crate) fn entry_states<'a>(
         if let Some(url) = base.url(record) {
             states.urls.insert(name.to_owned(), url);
         }
+        if let Some(max) = entry.max_value(record, &|column| access.is_hidden(column)) {
+            max_values.insert(name.to_owned(), max);
+        }
         let state = entry.state_for(record, attributes, access.items(name))?;
         states.values.insert(name.to_owned(), state);
+    }
+    if !max_values.is_empty() {
+        states
+            .values
+            .insert(schema::MAX_VALUES.to_owned(), Value::Object(max_values));
     }
     Ok(states)
 }

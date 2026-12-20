@@ -9,9 +9,11 @@ import (
 	"time"
 
 	spatie "github.com/spatie/laravel-translatable-go"
+	"go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
@@ -28,6 +30,7 @@ import (
 	"halogenhq.dev/halogen/tenancy"
 
 	"demo/admin/newsroom"
+	"demo/events"
 	"demo/models"
 	"demo/policies"
 )
@@ -160,10 +163,14 @@ func Issues() *Resource[models.Issue] {
 				// form sets it, wherever the editor is.
 				table.NewTextColumn(&i.SendAt).Label(newsroom.Words.Label("issues.sends")).DateTime().Timezone(sendZone).Sortable().SortNulls(table.NullsFirst),
 				table.NewTextColumn(&i.SentAt).Label(newsroom.Words.Label("issues.sent")).DateTime().Sortable(),
+				table.NewProgressColumn(&i.Reached).Label(newsroom.Words.Label("issues.reached")).Max(&i.Readers),
 			).
 				// What the desk translates before an issue is scheduled.
 				Filters(table.NewUntranslatedFilter(&i.Preheader).Label(newsroom.Words.Label("issues.preheader_untranslated"))).
 				DefaultSort(&i.Number, table.SortDirectionDesc).
+				// The desk watches a send reach its readers.
+				LiveOnChannel[events.IssueReachedReaders]("issues.{tenant}").
+				AutoRefresh().
 				// Issues take their numbers one at a time.
 				WithoutCreateAnother()
 		}).
@@ -249,10 +256,17 @@ func (SendIssue) Authorize(ctx context.Context, user *models.User, issue *models
 // mails anyone. The panel runs the send in a transaction, whose commit the
 // jobs wait for, and which a failure rolls back with the claim.
 func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User, _ struct{}) (*action.Result, error) {
+	readers, err := model.Query[models.Subscriber]().
+		WhereEq("publication_id", issue.PublicationID).
+		WhereEq("status", models.SubscriberStatusSubscribed).
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
 	claimed, err := model.Query[models.Issue]().
 		WhereEq("id", issue.ID).
 		Where("status", "!=", models.IssueStatusSent).
-		Update(ctx, db.Values{"status": models.IssueStatusSent, "sent_at": date.Now(ctx).UTC()})
+		Update(ctx, db.Values{"status": models.IssueStatusSent, "sent_at": date.Now(ctx).UTC(), "readers": len(readers), "reached": 0})
 	if err != nil {
 		return nil, err
 	}
@@ -260,13 +274,6 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 		return nil, auth.Deny(models.Records.Message(ctx, "refusals.issue_sent"))
 	}
 	if err := model.Refresh(ctx, issue); err != nil {
-		return nil, err
-	}
-	readers, err := model.Query[models.Subscriber]().
-		WhereEq("publication_id", issue.PublicationID).
-		WhereEq("status", models.SubscriberStatusSubscribed).
-		Get(ctx)
-	if err != nil {
 		return nil, err
 	}
 	for _, reader := range readers {
@@ -308,7 +315,37 @@ func (j SendIssueEmail) Handle(ctx context.Context) error {
 		return err
 	}
 
-	return mail.To(mail.Addr(reader.Email)).Send(ctx, email)
+	if err := mail.To(mail.Addr(reader.Email)).Send(ctx, email); err != nil {
+		return err
+	}
+	// The reader has the email, so a count that fails must not send it again.
+	if err := countReached(ctx, j.Issue); err != nil {
+		laravel.Report(ctx, err)
+	}
+
+	return nil
+}
+
+// countReached counts one more reader of an issue, and announces each whole
+// percent alone, so that a send to thousands of readers broadcasts a hundred
+// times.
+func countReached(ctx context.Context, key int64) error {
+	if _, err := model.Query[models.Issue]().WhereEq("id", key).Increment(ctx, "reached", 1); err != nil {
+		return err
+	}
+	issue, err := model.Query[models.Issue]().With("publication").Find(ctx, key)
+	if err != nil {
+		return err
+	}
+	if issue.Reached == nil || issue.Readers == nil || *issue.Readers == 0 {
+		return nil
+	}
+	percent := func(reached int32) int64 { return int64(reached) * 100 / int64(*issue.Readers) }
+	if percent(*issue.Reached) == percent(*issue.Reached-1) {
+		return nil
+	}
+
+	return event.Dispatch(ctx, events.IssueReachedReaders{Publication: issue.Publication.Slug, Issue: issue.ID})
 }
 
 // IssueEmail is an issue as a reader receives it: the preheader in the

@@ -24,6 +24,7 @@
     "text-formatting",
     "relationship-columns",
     "icon-column",
+    "progress-column",
     "image-column",
     "color-column",
     "toggle-column",

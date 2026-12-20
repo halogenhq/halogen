@@ -255,6 +255,12 @@ impl FormSpec {
                 items.access(field, user, &mut access).await?;
             }
         }
+        let entries = self.components.iter().flat_map(|component| component.entries());
+        for entry in entries {
+            if entry.max_column().is_some_and(|column| access.is_hidden(column)) {
+                access.hide_max_value(entry.base().name());
+            }
+        }
         Ok(access)
     }
 

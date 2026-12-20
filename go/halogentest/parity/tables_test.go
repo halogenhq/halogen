@@ -21,6 +21,7 @@ func init() {
 		"v1/text-column.json":        textColumn,
 		"v1/icon-column.json":        iconColumn,
 		"v1/icon-column-labels.json": iconColumnLabels,
+		"v1/progress-column.json":    progressColumn,
 		"v1/cell-links.json":         cellLinks,
 		"v1/column-details.json":     columnDetails,
 		"v1/filters.json":            filters,
@@ -164,6 +165,19 @@ func iconColumn(t testing.TB) []conformance.Parts {
 				table.NewIconColumn(&p.Status).
 					Icons(table.ValueIcon("draft", "pencil"), table.ValueIcon("published", "check")).
 					Colors(table.ValueColor("published", schema.ColorSuccess)),
+			)
+		}))},
+	}
+}
+
+func progressColumn(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewProgressColumn(&p.Position).Label("Checklist").Max(&p.ReadingTime).Sortable(),
+				table.NewProgressColumn(&p.ReadingTime).MaxValue(20).Color(schema.ColorInfo).Placeholder("Not measured"),
+				table.NewProgressColumn(&p.Fee).MaxValue(2000).LowerIsBetter(),
 			)
 		}))},
 	}

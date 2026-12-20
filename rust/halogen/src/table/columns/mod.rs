@@ -2,6 +2,7 @@ pub(super) mod checkbox_column;
 pub(super) mod color_column;
 pub(super) mod icon_column;
 pub(crate) mod image_column;
+pub(super) mod progress_column;
 pub(crate) mod select_column;
 pub(crate) mod text_column;
 pub(super) mod text_input_column;

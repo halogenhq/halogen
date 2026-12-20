@@ -240,6 +240,8 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewRelationshipTextEntry(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Placeholder(newsroom.Words.Label("meetups.online_only")),
 		entries.NewIconEntry(&m.Online).Boolean().
 			Labels(table.ValueLabel(true, newsroom.Words.Label("meetups.streamed")), table.ValueLabel(false, newsroom.Words.Label("meetups.in_the_room_only"))),
+		entries.NewTextEntry(&m.Capacity).Numeric(0).Placeholder(newsroom.Words.Label("meetups.unlimited")),
+		entries.NewProgressEntry(&m.ReservedSeats).Max(&m.Capacity).Thresholds(reservedSeats...),
 		topics().Entry("topic_names").Label(newsroom.Words.Label("meetups.topics")).Placeholder(newsroom.Words.Label("meetups.no_topics")),
 		entries.NewTextEntry(&m.Hashtags).Badge().Placeholder(newsroom.Words.Label("meetups.no_hashtags")),
 		entries.NewTextEntry(&m.Keywords).Separator(",").Badge().Color(schema.ColorGray).
@@ -268,9 +270,9 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 }
 
 // The organisers' plan of the coming meetups. A meetup called off shows its
-// date in red, with the reason on hover. The room's capacity turns amber
-// once sponsors hold half of it, and red once they hold all of it, with how
-// many seats they hold under it. The audiences show as icons, the topics as
+// date in red, with the reason on hover. The bar of the seats that the
+// sponsors hold turns amber once they hold half of the room, and red once
+// they hold all of it. The audiences show as icons, the topics as
 // badges in the reader's language, the hashtags as bullet points that open
 // to the whole list, and the event page's keywords as badges. The list
 // filters by topic.
@@ -328,15 +330,14 @@ func meetupTable(m *models.Meetup) *table.Table {
 				return *m.CancellationReason
 			}),
 		table.NewTextColumn(&m.EndsAt).Label(newsroom.Words.Label("meetups.ends")).Time().ToggleableHiddenByDefault(),
-		table.NewTextColumn(&m.Capacity).
-			Numeric(0).
-			Placeholder(newsroom.Words.Label("meetups.unlimited")).
-			ColorFunc(seatsColor).
+		table.NewProgressColumn(&m.ReservedSeats).
+			Max(&m.Capacity).
+			Thresholds(reservedSeats...).
 			DescriptionFunc(func(ctx context.Context, m *models.Meetup) string {
-				if m.Capacity == nil || m.ReservedSeats == 0 {
+				if m.Capacity != nil {
 					return ""
 				}
-				return newsroom.Words.MessageWith(ctx, "meetups.reserved_for_sponsors", map[string]string{"count": strconv.Itoa(int(m.ReservedSeats))})
+				return newsroom.Words.Message(ctx, "meetups.unlimited")
 			}),
 		table.NewTextColumn(&m.Price).Money("VND").Placeholder(newsroom.Words.Label("meetups.free")).ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Languages).List().LimitList(2).ToggleableHiddenByDefault(),
@@ -382,18 +383,10 @@ func meetupTable(m *models.Meetup) *table.Table {
 		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).QueryFunc(nextOccurrence))
 }
 
-// The sponsors' share of a meetup's seats: all of them, or half.
-func seatsColor(m *models.Meetup) schema.Color {
-	switch {
-	case m.Capacity == nil:
-		return ""
-	case m.ReservedSeats >= *m.Capacity:
-		return schema.ColorDanger
-	case m.ReservedSeats*2 >= *m.Capacity:
-		return schema.ColorWarning
-	}
-
-	return ""
+// The sponsors' share of a meetup's seats: half of them, or all.
+var reservedSeats = []schema.ProgressThreshold{
+	table.ProgressThreshold(50, schema.ColorWarning),
+	table.ProgressThreshold(100, schema.ColorDanger),
 }
 
 // The meetups still to come, the soonest first, then the cancelled ones,

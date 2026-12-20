@@ -14,6 +14,7 @@ import { ColorColumnCell } from '@/components/columns/color-column';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { isBlank, LazyPlaceholder } from '@/components/columns/placeholder';
+import { ProgressColumnCell } from '@/components/columns/progress-column';
 import { CELL_DESCRIPTION, CELL_ITEMS, TextColumnCell, valueText } from '@/components/columns/text-column';
 import { HostComponent } from '@/components/host-component';
 import { Tip } from '@/components/patterns/tip';
@@ -28,7 +29,8 @@ export type ColumnCellProps<C> = { column: C; value: unknown; record: ResourceRe
 
 export type RowLinkWrapper = (content: ReactNode) => ReactNode;
 
-// `link` wraps a text cell's value, which its description and buttons stay out of, and any other cell whole.
+// `link` wraps a text or a progress cell's value, which its description and buttons stay out of, and any other cell
+// whole.
 export function ColumnCell({
     column,
     link,
@@ -56,6 +58,8 @@ export function ColumnCell({
             return whole(<IconColumnCell column={column} linked={!!link} {...cell} />);
         case 'ImageColumn':
             return whole(<ImageColumnCell column={column} {...cell} />);
+        case 'ProgressColumn':
+            return <ProgressColumnCell column={column} link={link} {...cell} />;
         case 'ColorColumn':
             return whole(<ColorColumnCell column={column} {...cell} />);
         case 'ToggleColumn':

@@ -56,6 +56,13 @@ var deliveries = []models.Delivery{
 	{Delivered: 491, Opened: 0, Bounced: 3},
 }
 
+// The readers whom each of The Forge's sent issues went to, whose addresses
+// took the email or refused it, and The Anvil's when its first issue went
+// out.
+var issueReaders = []int32{488, 492, 494, 495}
+
+const anvilReaders int32 = 45
+
 var issues = []issue{
 	{"Rust 1.92 lands", "Plus: a year of Rust in production", "Thêm: một năm chạy Rust trong sản xuất", "The release we've been waiting for is here.", "Rust 1.92: what changed", ""},
 	{"Faster queries, fewer indexes", "Our PostgreSQL workshop, written up", "Ghi chép buổi workshop PostgreSQL của chúng tôi", "Bring a slow query to our next workshop.", "", "Hands-on PostgreSQL tuning"},
@@ -147,6 +154,9 @@ func audience(ctx context.Context) error {
 			SentAt:        sentAt,
 			CreatedAt:     at(ctx, written, 1, 0),
 		}
+		if i < len(issueReaders) {
+			created.Readers, created.Reached = new(issueReaders[i]), new(issueReaders[i])
+		}
 		if err := leadWith(ctx, &created, is); err != nil {
 			return err
 		}
@@ -186,6 +196,7 @@ func audience(ctx context.Context) error {
 		if sent {
 			created.Status = models.IssueStatusSent
 			created.SentAt = new(at(ctx, -14, 1, 0))
+			created.Readers, created.Reached = new(anvilReaders), new(anvilReaders)
 			created.CreatedAt = at(ctx, -17, 1, 0)
 		}
 		if err := leadWith(ctx, &created, is); err != nil {

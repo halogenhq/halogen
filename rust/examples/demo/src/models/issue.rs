@@ -96,6 +96,10 @@ pub struct Issue {
     /// When a scheduled issue goes out.
     pub send_at: Option<Timestamp>,
     pub sent_at: Option<Timestamp>,
+    /// The readers whom a sent issue goes to.
+    pub readers: Option<i32>,
+    /// The readers whose email has left so far.
+    pub reached: Option<i32>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

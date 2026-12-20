@@ -16,6 +16,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { fallbackLocale } from '@halogenhq/core/content-locales';
+import { ownMaxValue } from '@halogenhq/core/progress';
 import { pageCards } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { WhenVisible } from '@inertiajs/react';
@@ -192,6 +193,7 @@ function Items({
                         component={component}
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
+                        maxValue={ownMaxValue(context.values, component.name)}
                         fallback={fallbackLocale(context.values, component.name)}
                         renderSuffixAction={context.renderSuffixAction}
                         nested={context.nested}

@@ -9,11 +9,13 @@ import {
 } from '@halogenhq/core';
 import { comparisonChange } from '@halogenhq/core/chart';
 import { formatValue, replaceValues } from '@halogenhq/core/formatted-value';
+import { progressBar } from '@halogenhq/core/progress';
 import { Link } from '@inertiajs/react';
 import { ChartNoAxesColumnIcon, TrendingDownIcon, TrendingUpIcon } from 'lucide-react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { EmptyState } from '@/components/patterns/empty-state';
+import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
@@ -32,20 +34,26 @@ export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
     );
 }
 
-// Every tile has the same rows, whatever it shows: the label, the value with its sparkline at the row's end, then the
-// comparison and the description, so that a row of tiles lines up.
+// Every tile has the same rows, whatever it shows: the label, the value with its sparkline at the row's end, the bar
+// toward its target, then the comparison and the description, so that a row of tiles lines up.
 function StatCard({ stat }: { stat: Stat }) {
+    const t = useTranslator();
     const locale = useFormattingLocale();
     const timeZone = useTimeZone();
     // A moment, a size or a length of time writes as its format says. A number formats, and so does the text of an
     // exact decimal under a number format, as a sum of a decimal column arrives, so that JS never rounds it; any other
     // text, such as "21%", shows as it is.
-    const formatted = stat.valueFormat
-        ? formatValue(stat.value, stat.valueFormat, { locale, timeZone })
-        : typeof stat.value === 'number' || stat.numeric
-          ? formatNumber(stat.value, { locale, ...stat.numeric })
-          : null;
+    const written = (number: unknown) =>
+        stat.valueFormat
+            ? formatValue(number, stat.valueFormat, { locale, timeZone })
+            : typeof number === 'number' || stat.numeric
+              ? formatNumber(number, { locale, ...stat.numeric })
+              : null;
+    const formatted = written(stat.value);
     const value = formatted ?? stat.value;
+    const bar =
+        stat.progress && progressBar(stat.value, stat.progress.maxValue, { ...stat.progress, color: stat.color });
+    const max = bar && (written(stat.progress?.maxValue) ?? String(bar.max));
     const description =
         stat.description && replaceValues(stat.description, stat.descriptionValues, { locale, timeZone });
     const descriptionColor = stat.descriptionColor ?? stat.color;
@@ -61,11 +69,29 @@ function StatCard({ stat }: { stat: Stat }) {
                 </dt>
                 {/* The sparkline takes the room the figure leaves, and moves under a long figure in a narrow tile. */}
                 <dd className="flex flex-wrap items-end justify-between gap-x-3">
-                    <span className="text-stat tabular-nums">{value ?? '—'}</span>
+                    <span className="text-stat tabular-nums">
+                        {value ?? '—'}
+                        {max && (
+                            <span className="ps-1.5 text-sm font-normal tracking-normal text-muted-foreground">
+                                {t('widgets.stats.target', { target: max })}
+                            </span>
+                        )}
+                    </span>
                     {stat.chart && stat.chart.length > 1 && (
                         <Sparkline points={stat.chart} color={chartColor(lineColor, 0)} />
                     )}
                 </dd>
+                {bar && (
+                    <dd className="py-1">
+                        <ProgressBar
+                            value={bar.value}
+                            max={bar.max}
+                            color={bar.color}
+                            label={stat.label}
+                            valueText={t('values.progress', { value: String(value), max: String(max) })}
+                        />
+                    </dd>
+                )}
                 {stat.comparison && <Comparison comparison={stat.comparison} />}
             </dl>
             {description && (

@@ -433,6 +433,7 @@
     "values.true": "Có",
     "values.false": "Không",
     "values.empty": "Trống",
+    "values.progress": ":value trên :max",
 
     "resources.pages.create.title": "Tạo :label",
     "resources.pages.create.breadcrumb": "Tạo",
@@ -1016,6 +1017,7 @@
     "widgets.chart.filter": "Lọc :heading",
     "widgets.chart.collapse": "Ẩn :heading",
     "widgets.chart.expand": "Hiện :heading",
+    "widgets.stats.target": "trên :target",
     "widgets.stats.compared.other": ":change so với :count ngày trước đó",
     "widgets.filters.label": "Bộ lọc",
     "widgets.show": "Hiện :headings",
