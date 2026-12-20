@@ -5,7 +5,9 @@
   </picture>
 </h1>
 
-Build admin panels for Laravel for Rust and Laravel for Go. Bind a resource to a model and use policies to decide who can see and edit its records.
+Open-source admin panels for Laravel.
+
+Bind a resource to a model and use policies to decide who can see and edit its records. Halogen runs on Laravel Rust and Laravel Go, and Laravel PHP is next on the [roadmap](roadmap/README.md).
 
 [![crates.io](https://img.shields.io/crates/v/halogen)](https://crates.io/crates/halogen) [![docs.rs](https://img.shields.io/docsrs/halogen)](https://docs.rs/halogen) [![npm](https://img.shields.io/npm/v/@halogenhq/react)](https://www.npmjs.com/package/@halogenhq/react) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md)
 
@@ -29,13 +31,13 @@ Build admin panels for Laravel for Rust and Laravel for Go. Bind a resource to a
 
 In [Shop](rust/examples/shop/README.md), the team manages products by category, price and status. A resource defines the form fields and table columns. The policy controls access to the catalog and its records. The panel sends the schema and authorized data through Inertia to the embedded React renderer.
 
-Both editions include record actions, dashboards, notifications, imports, exports, tenant panels and plugins. You can serve the panel without a frontend build. Try the [magazine demo](https://demo.halogenhq.dev) or build the store in [Rust](https://halogenhq.dev/rust/docs/0.x/tutorial) or [Go](https://halogenhq.dev/go/docs/0.x/tutorial).
+Both languages include record actions, dashboards, notifications, imports, exports, tenant panels and plugins. You can serve the panel without a frontend build. Try the [magazine demo](https://demo.halogenhq.dev) or build the store in [Rust](https://halogenhq.dev/rust/docs/0.x/tutorial) or [Go](https://halogenhq.dev/go/docs/0.x/tutorial).
 
 ## Quick start
 
 ### Rust
 
-Install the panel and renderer in your Laravel for Rust 0.4 application.
+Install the panel and renderer in your Laravel Rust 0.4 application.
 
 ```shell
 cargo add halogen halogen-react
@@ -68,7 +70,7 @@ Add `.resource::<ProductResource>()` to the panel. The [quickstart](https://halo
 
 ### Go
 
-Install Halogen 0.5.0 in your Laravel for Go 0.4 application. The repository tag `go/v0.5.0` identifies the module version `v0.5.0`.
+Install Halogen 0.5.0 in your Laravel Go 0.4 application. The repository tag `go/v0.5.0` identifies the module version `v0.5.0`.
 
 ```shell
 go get halogenhq.dev/halogen@v0.5.0
@@ -123,7 +125,7 @@ Look up the Rust builders below or find the constructors in the [Go package map]
 
 ## Requirements
 
-Halogen 0.5 runs on Laravel 0.4 in both editions. Use Rust 1.99 or later with `laravel-rust = "0.4.0"`, or Go 1.27 or later with `go.laravel.com v0.4.0`. Your application supplies a PostgreSQL, MySQL, MariaDB or SQLite driver.
+Halogen 0.5 runs on Laravel 0.4 in Rust and Go. Use Rust 1.99 or later with `laravel-rust = "0.4.0"`, or Go 1.27 or later with `go.laravel.com v0.4.0`. Your application supplies a PostgreSQL, MySQL, MariaDB or SQLite driver.
 
 Before upgrading, check the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy#laravel-versions) and the requirements for [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) or [Go](https://halogenhq.dev/go/docs/0.x/getting-started/compatibility).
 
