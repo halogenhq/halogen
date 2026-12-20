@@ -10,11 +10,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Read `AGENTS.md`, the `writing-halogen-go-packages` skill and the [shared contribution guide](../../shared/contributing.md). Include tests with your change. Exercise it where The Forge needs it and use Shop for documentation samples.
+Start with `AGENTS.md`, `writing-halogen-go-packages` and the [shared contribution guide](../../shared/contributing.md). Include tests and a use case from The Forge. Put runnable documentation samples in Shop.
 
 ## Find the code you need
 
-Run Go in each module’s directory and npm at the repository root. Start a change to the wire in `contract/v1`. Shared browser logic belongs in core and framework-specific code in the renderer.
+Run Go commands inside the relevant module and npm at the repository root. Start wire changes in `contract/v1`. Put shared browser code in core and framework-specific code in the renderer.
 
 | Path | Responsibility |
 |---|---|
@@ -44,9 +44,9 @@ Run Go in each module’s directory and npm at the repository root. Start a chan
 
 ## Run the Go checks [#run-the-rust-checks]
 
-Use the Go toolchain selected by `go.mod`. The module embeds the renderer bundle in `go/react/dist` and both message files in `go/internal/lang`. If you change their sources, [build the copies](#leave-the-build-output-to-ci) before compiling.
+Use the toolchain from `go.mod`. The module embeds `go/react/dist` and both catalogs in `go/internal/lang`. If you edit their sources, [build the copies](#leave-the-build-output-to-ci) before compiling.
 
-Run the module's checks in `go/`, then each example app's and the Redirects plugin's. The apps' tests use SQLite in memory unless `DATABASE_URL` names a PostgreSQL database.
+Check the module, both example applications and the Redirects plugin. The examples use in-memory SQLite unless you point `DATABASE_URL` at PostgreSQL.
 
 ```shell
 cd go
@@ -65,15 +65,17 @@ go tool -modfile=../../../../tools/go.mod golangci-lint run ./...
 go test ./...
 ```
 
-One configuration, `go/.golangci.yml`, covers every module. It runs golangci-lint's standard linters, govet among them, errorlint and revive's `exported` rule, which asks for a doc comment on each exported name, and checks the format that gofmt and goimports write. The docs' samples in Shop need no such comments, since a page prints them as a reader writes them.
+`go/.golangci.yml` applies to every module. It checks `gofmt` and `goimports` formatting and runs the standard linters including `govet`, plus `errorlint` and `revive`'s `exported` rule. Document each exported name except in Shop samples printed as readers write them.
 
-In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which builds each corpus file's cases and compares the form, infolist, resource, dashboard and widget data that the builders make with the frozen file. It also compiles each package's `Example` functions and compares the output of those that state one. The Forge runs the HTTP cases with `HTTPCases.RunEach`, each case as a subtest on a seeded client that the case's `env` configures. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases on the same runner and passes every one.
+In `go/`, `go test ./...` validates and round-trips the corpus and presence cases in `schema`. `halogentest/parity` compares generated forms, infolists, resources, dashboards and widgets with each frozen file. Tests compile package `Example` functions and compare any declared output.
 
-A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. Each pull request runs the module, both apps and the plugin on SQLite against Laravel for Go's minimum, which `go.mod` requires, and The Forge, the plugin and Shop's smoke cases on PostgreSQL too. A nightly run adds MySQL, MariaDB, an older PostgreSQL release and Laravel for Go's latest tag, and a weekly one its `0.x` branch.
+The Forge uses `HTTPCases.RunEach` to run each case as a subtest with a seeded client and its `env`. Its `known-missing.json` names failing cases and the phases that own them. They still run and a listed case that passes fails the check. Shop runs all smoke cases with the same runner.
+
+Keep local `go.work` files out of git. Pull requests check the module, examples and plugin on SQLite with the minimum Laravel version. The Forge, Redirects and Shop smoke cases also run on PostgreSQL. Nightly CI adds MySQL, MariaDB, an older PostgreSQL and the latest compatible Laravel patch. Weekly CI tries Laravel's `0.x` branch.
 
 ## Run the frontend checks
 
-Install the pinned Node toolchain from the root lock file, and build before the static checks that read the bundle. The checks cover neutrality, unused code, generated component props, formatting, catalogs and selector rules, and Vitest runs core's logic and the renderer's conformance.
+Use the pinned Node toolchain and the root lock file. Build the bundle before the static checks. They cover neutrality, unused code, generated props, formatting, catalogs and selector rules. Vitest checks core logic and renderer conformance.
 
 ```shell
 npm ci
@@ -85,11 +87,11 @@ npm test
 
 ## Leave the build output to CI
 
-Edit both [interface catalogs](../panels/languages.md) when you change a message. English defines the keys and fallback text. Vietnamese uses `.other` for every count. The coverage test in `go/examples/demo/tests/panel/languages_test.go` compares the two source files. Official plugins also supply both languages. Boot checks cover every language in a registered catalog, even one the panel never offers.
+Edit both [interface catalogs](../panels/languages.md) together. English defines keys and fallback text. Vietnamese uses `.other` for all counts. `go/examples/demo/tests/panel/languages_test.go` checks coverage across both files. Official plugins supply both languages too. Boot checks every registered language, including those outside the picker.
 
-Keep the magazine's publication wording and column names in `rust/examples/demo/resources/lang/overrides`. CI copies those files to the Go Forge along with the newsroom, portal and records catalogs.
+Keep the magazine's wording and column names in `rust/examples/demo/resources/lang/overrides`. CI copies them and the newsroom, portal and records catalogs to the Go Forge.
 
-Run `npm run copies` to put each file inside the package that embeds it. Use `npm run copies:check` to compare the results with their sources.
+Use `npm run copies` to populate embedded files and `npm run copies:check` to compare them with their sources.
 
 | Source | CI copies |
 |---|---|
@@ -100,7 +102,7 @@ Run `npm run copies` to put each file inside the package that embeds it. Use `np
 | `docs` | The `docs.json` files for `halogen:mcp` in `rust/halogen/resources/dev-mcp` and `go/internal/devmcp/resources` |
 | The Forge's theme and components | Stylesheet and asset module in `rust/examples/demo/public/build` |
 
-Check for unrelated edits, then restore the committed build output before submitting your change.
+Check for unrelated edits and restore committed output before submitting.
 
 ```shell
 npm run copies:restore
@@ -110,7 +112,9 @@ Commit both backend copies of `contract/v1` and `conformance/dev-mcp/server.json
 
 ## Review generated files
 
-Generated types go in the same commit as their sources. The frozen corpus, the HTTP cases and the preview scenes are expected data, which no test writes, so a change in behaviour adds cases of its own, with their checksums and builder-parity declarations, and leaves released values as they are. A corpus file's Go declaration goes in `go/halogentest/parity`, keyed by the file's path under `conformance/corpus`, and Go's entry for that file, which names it without its version directory and `.json`, leaves `conformance/parity/known-missing.json` in the same change. A difference that Go keeps on purpose is an entry of `conformance/parity/accepted.json`, named the same way, with the replaced values and a note.
+Commit generated types with their sources. Tests never write expected corpus files, HTTP cases or preview scenes. Preserve released values. For changed behavior, add cases with checksums and builder parity declarations.
+
+Key Go declarations in `go/halogentest/parity` by path relative to `conformance/corpus`. Remove the corresponding `conformance/parity/known-missing.json` entry, which omits the version directory and `.json`. Record intentional differences under the same name in `conformance/parity/accepted.json`, with replacement values and a reason.
 
 | Command or test | Output to review |
 |---|---|
@@ -121,13 +125,17 @@ Generated types go in the same commit as their sources. The frozen corpus, the H
 
 ## Exercise the feature in The Forge
 
-A behaviour goes where the magazine's domain needs it, in the Go Forge as in the Rust one. Behaviour that both backends share becomes an HTTP case acting as a seeded `Role`, with the environment it needs in its `env` and the records it needs in The Forge's seed, which the Go Forge's runner answers once the case leaves its `known-missing.json`. Behaviour that only Go shows becomes a feature test of the Go Forge, and pure logic gets unit tests beside it. An async behaviour comes with a test-kit assertion over its framework fake, such as `halogentest.AssertWriteEvent` over Laravel for Go's `eventtest` fake.
+Place the feature where both editions of the magazine need it. For shared behavior, write an HTTP case using a seeded `Role`. Put settings in `env` and records in the seed. Remove the case from Go's `known-missing.json` when it passes.
+
+Use Go Forge feature tests for Go behavior and unit tests for pure logic. For asynchronous work, add an assertion over the framework fake, as `halogentest.AssertWriteEvent` does with `eventtest`.
 
 Serve only processes of your own checkout, on free ports from 8001 up, and never the maintainer's database or server. Expected conformance values come from the contract.
 
 ## Write the docs
 
-Start from the writing skill, the outline and Shop's inventory. A change rewrites each page it affects whole, and a Go page keeps its Rust page's H2 and H3 headings. A Go sample is code of Go Shop between `//#region <id>` and `//#endregion <id>` markers, under the ID of the Rust sample it translates, and the page includes it with `::include[<path>#<id>]`. Headings stay language-neutral, and facts of the protocol and the frontend go in `docs/shared`.
+Read the writing skill, outline and Shop inventory. Rewrite each page as a whole. Keep headings language-neutral and match Rust's H2 and H3 anchors outside upgrade guides. Put protocol and frontend facts in `docs/shared`.
+
+Enclose Go Shop code in `//#region <id>` and `//#endregion <id>`. Use the matching Rust region ID and include it with `::include[<path>#<id>]`.
 
 | Sample | Go form |
 |---|---|
@@ -137,7 +145,7 @@ Start from the writing skill, the outline and Shop's inventory. A change rewrite
 | A package's use on pkg.go.dev | An `Example` function in the package's `example_test.go`, over a small model of its own |
 | An API that Go doesn't have | No Go page: the page stays in `docs/go/known-missing.json` with the phase that writes it |
 
-The docs test reads every Go page and every region of Go Shop beside the Rust edition's. It is a test of Rust Shop, so it runs in `rust/`:
+Check Go Shop's samples and run Rust Shop's docs test to compare the regions and pages in both editions.
 
 ```shell
 (cd go/examples/shop && go vet ./... && go test ./...)
@@ -148,17 +156,19 @@ A sample's ID is the name of its Rust region, which keeps its name when the Rust
 
 ## Follow the conventions
 
-One concept has one name in every language and on the wire. A constructor is `NewX` in its area's package and returns `*X`, and a builder chains through pointer receivers and takes a pointer to a field of the probe. Setters tell apart a fixed value, an operation, an expression, a callback, an ability and a size as `X`, `XOn`, `XWhen`, `XFunc`, `XFor` and `XFrom`, with `WithoutX` for an opt-out, and none takes a `bool`. A builder records its problems for `Register`, which joins them, and never panics.
+Keep names consistent across languages and the wire. Define `NewX` in the area's package and return `*X`. Chain pointer receivers and bind fields by pointer into the probe. Use `X`, `XOn`, `XWhen`, `XFunc`, `XFor` and `XFrom` for values, operations, expressions, callbacks, abilities and sizes. Use `WithoutX` to opt out. Avoid boolean setters. Record problems for `Register` to join without panicking.
 
 Format with `gofmt`, start the doc comment of every exported name with that name, and keep golangci-lint clean. An unexported name takes a comment only for a reason that its code doesn't show. Name a built-in icon by its constant, such as `schema.IconStar`. Schema props are camelCase, record attributes keep their column names and query strings are snake_case. A change deletes the code and dependencies it supersedes.
 
 ## Open the pull request
 
-A contribution is a focused branch with a change that reads well in review. CI runs the checks of the areas it touches, and its `ci` check reports them all; the pull request merges once it passes. The `e2e` label runs the browser suite against both Forges, and the `update snapshots` label retakes the screenshot baselines for an intended visual change.
+Keep the branch focused. The required `ci` check collects results for affected areas and the pull request merges when it passes. Use `e2e` for browser coverage against both Forges and `update snapshots` to retake baselines for an intentional change.
 
 ## Release workflow
 
-Every package carries one product version, and the release workflow publishes the artifacts in dependency order once the release branch passes CI with the full matrix. From the release that completes Go parity, each release `vX.Y.Z` also tags the Go module `go/vX.Y.Z`, as Go names the tags of a module in a subdirectory. The project's workflow and release policy are in the [shared contribution guide](../../shared/contributing.md) and the [support policy](../../shared/support-policy.md).
+Halogen 0.5.0 is the first release of `halogenhq.dev/halogen`. It uses `go.laravel.com v0.4.0`. Once the release branch passes the full matrix, the workflow publishes packages in dependency order at one product version.
+
+Because the module lives in `go/`, the same commit carries `v0.5.0` and `go/v0.5.0`. Each release follows that pattern. See the [shared contribution guide](../../shared/contributing.md) and [support policy](../../shared/support-policy.md).
 
 ## See also
 

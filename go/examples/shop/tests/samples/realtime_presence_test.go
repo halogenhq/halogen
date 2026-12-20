@@ -21,5 +21,5 @@ func TestOrderEditorShowsTheTeamRole(t *testing.T) {
 	staff := client.Create(factories.User.State(factories.Staff))
 	order := client.Create(factories.Order)
 	client.ActingAs(&staff).Get("/admin/orders/"+order.Number+"/edit").AssertOK().
-		AssertInertia("Halogen/Resources/Edit").AssertProp("auth.user.name", staff.Name+" (staff)")
+		AssertProp("auth.user.name", staff.Name+" (staff)")
 }

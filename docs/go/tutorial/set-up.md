@@ -10,66 +10,69 @@ prerequisites:
   - tutorial
 ---
 
-Give Olivia and Sam a place to sign in at `/admin`. You'll see the store logo on an empty dashboard. The [dashboard chapter](dashboard.md) adds the sales figures in this screenshot.
+Set up `/admin` so Olivia and Sam can sign in. Their empty dashboard will show the store's logo. The [dashboard chapter](dashboard.md) adds the sales figures shown below.
 
 ![Shop's dashboard with its logo above the navigation and sales figures beside it.](../../../art/dashboard-light.webp)
 
 ## Before you start
 
-Start with the tools in [Build the Shop](index.md) and an empty PostgreSQL database named `shop`. Use a directory where you can create an application.
+Follow [Build the Shop](index.md) to prepare your tools. Create an empty PostgreSQL database called `shop` and choose a directory for the application.
 
 ## The application connects to its database
 
-Create the application and install Halogen, including its renderer.
+Use Laravel for Go 0.4 and install the module that includes Halogen and its renderer.
 
 ```shell
 laravel new shop --go
 cd shop
-go get halogenhq.dev/halogen/console
+go get halogenhq.dev/halogen@v0.5.0
 ```
 
-Keep the application key the installer generated. Set the store name and your database connection in the application's environment.
+Leave the generated application key in place. Set the store's name and PostgreSQL URL.
 
 ```ini {title=".env"}
 APP_NAME=Shop
 DATABASE_URL=postgres://localhost/shop
 ```
 
-Check that `bootstrap/app.go` lists the [driver for your connection](../reference/databases.md). Leave the users table migration unapplied until you've added the role.
+Confirm that `bootstrap/app.go` lists the [PostgreSQL driver](../reference/databases.md). Wait to migrate the users table until it includes the role.
 
 ## Every user has a role
 
-In `models/user.go`, keep the starter's authentication methods. Declare the roles above `User` and add a field named `Role` of type `Role` with the tag `json:"role"` inside the struct.
+In `models/user.go`, define the roles above `User`. Give the struct a `Role` field of type `Role` tagged `json:"role"`. Preserve the skeleton's authentication methods.
 
 ::include[../../../go/examples/shop/models/user.go#tutorial/set-up/4]{meta='title="models/user.go"'}
 
-Replace the starter's user factory and keep its other states, including `Unverified`. The default creates an admin. Tests can select the staff state.
+Use this factory for the default admin and the staff state. Keep other states such as `Unverified`.
 
 ::include[../../../go/examples/shop/database/factories/user.go#tutorial/set-up/4]{meta='title="database/factories/user.go"'}
 
-Replace the users migration function. Keep its `context` and `go.laravel.com/schema` imports and the separate sessions, cache and jobs migrations.
+Replace the users migration function, retaining the `context` and `go.laravel.com/schema` imports. Leave the sessions, cache and jobs migrations separate.
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#tutorial/set-up/5]{meta='title="database/migrations/0001_01_01_000000_create_users_table.go"'}
 
 ## The installer registers a team panel
 
-In `bootstrap/app.go`, import `halogenhq.dev/halogen/console`. In `Options`, assign the existing options literal to `options` and finish with `return options`. Before that return, append `console.New[models.User]()` to `options.Packages` with Go's `append`.
+Import `halogenhq.dev/halogen/console` in `bootstrap/app.go`. In `Options`, assign the options literal to `options`. Append `console.New[models.User]()` to `options.Packages` with `append`, then `return options`.
+
+Resolve the console dependencies and generate the panel.
 
 ```shell
+go mod tidy
 laravel halogen:install --renderer halogenhq.dev/halogen/react
 ```
 
-The [installer](../getting-started/installation.md) writes `admin/panel.go` and `admin/panel_test.go`. Import your application's `admin` package, and append the panel beside the commands.
+The [installer](../getting-started/installation.md) creates `admin/panel.go` and `admin/panel_test.go`. Import your `admin` package and register the panel beside the command package.
 
 ::include[../../../go/examples/shop/docs/tutorial/set-up/bootstrap/app.go#tutorial/set-up/6]{meta='title="bootstrap/app.go"'}
 
-Add the modules that the panel's test imports.
+Resolve the dependencies of the generated test.
 
 ```shell
 go mod tidy
 ```
 
-Create a `policies` package. Shop keeps team members in `users` and buyers in a separate table. Both team roles pass the [panel access check](../users-and-access/panel-access.md).
+Create the `policies` package. Both team roles pass the [panel access check](../users-and-access/panel-access.md). Shop stores team members in `users` and buyers separately.
 
 ::include[../../../go/examples/shop/policies/policies.go#tutorial/set-up/8]{meta='title="policies/policies.go"'}
 
@@ -79,11 +82,11 @@ This rule admits every signed-in user. If buyers can sign in as users too, restr
 
 ## The database has two team accounts
 
-Add a file in package `seeders`. The seeder hashes the development password and assigns each user a role.
+In package `seeders`, add a file that assigns each role and hashes the local password.
 
 ::include[../../../go/examples/shop/database/seeders/team.go#tutorial/set-up/9]{meta='title="database/seeders/team.go"'}
 
-Keep `All` in the starter's `database/seeders/seeders.go`. Replace the body of `database` with this call followed by `return nil`. Remove the unused factory and model imports.
+In `database/seeders/seeders.go`, keep `All`. Replace the body of `database` with the following call and `return nil`. Drop the unused model and factory imports.
 
 ::include[../../../go/examples/shop/database/seeders/seeders.go#tutorial/set-up/10]{meta='title="database/seeders/seeders.go"'}
 
@@ -95,15 +98,15 @@ The following command drops all tables on the configured connection. Check that 
 laravel migrate:fresh --seed
 ```
 
-Olivia uses `admin@example.com` and Sam uses `staff@example.com`. Both use `password` for local development.
+Use `admin@example.com` for Olivia and `staff@example.com` for Sam. Both local accounts use `password`.
 
 ## The team sees the store's brand
 
-Copy `logo.svg`, `logo-dark.svg` and `favicon.svg` from [Shop's public directory](https://github.com/halogenhq/halogen/tree/main/go/examples/shop/public) to `public/`. In package `admin`, give the dashboard the empty slug so it opens at the panel root.
+Put `logo.svg`, `logo-dark.svg` and `favicon.svg` from [Shop's public directory](https://github.com/halogenhq/halogen/tree/main/go/examples/shop/public) in `public/`. In `admin`, set an empty dashboard slug to serve it at the panel root.
 
 ::include[../../../go/examples/shop/docs/tutorial/set-up/admin/dashboard.go#tutorial/set-up/12]{meta='title="admin/dashboard.go"'}
 
-Replace the generated panel file's imports and functions. The panel uses the team policy and switches logos with the colour scheme.
+Replace the imports and functions in the generated panel file. Apply the team policy and choose the logo by color scheme.
 
 ::include[../../../go/examples/shop/docs/tutorial/set-up/admin/panel.go#tutorial/set-up/13]{meta='title="admin/panel.go"'}
 
@@ -112,7 +115,7 @@ go test ./admin
 laravel dev
 ```
 
-Open `/admin` at the printed address. Sign in as Olivia, sign out and repeat as Sam. Both reach the same dashboard.
+Visit `/admin` at the address the server prints. Sign in as Olivia, sign out and sign in as Sam. Check that both see the same dashboard.
 
 ## What you built
 

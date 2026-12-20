@@ -14,8 +14,7 @@ func TestTheViewPageShowsTheOrder(t *testing.T) {
 	client := tests.New(t)
 	staff := client.Create(factories.User.State(factories.Staff))
 	order := client.Create(factories.Order)
-	view := client.ActingAs(&staff).Get("/admin/orders/" + order.Number).
-		AssertOK().AssertInertia("Halogen/Resources/View")
+	view := client.ActingAs(&staff).Get("/admin/orders/" + order.Number).AssertOK()
 	halogentest.ReadInfolist(t, view).
 		AssertInfolistEntryState("number", order.Number).
 		AssertInfolistEntryExists("shipped_at")

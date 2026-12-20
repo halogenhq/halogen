@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Build admin panels for Laravel for Rust and Laravel for Go. Declare a resource against a model, give it a policy and choose how the team sees and edits its records.
+Build admin panels for Laravel for Rust and Laravel for Go. Bind a resource to a model and use policies to decide who can see and edit its records.
 
 [![crates.io](https://img.shields.io/crates/v/halogen)](https://crates.io/crates/halogen) [![docs.rs](https://img.shields.io/docsrs/halogen)](https://docs.rs/halogen) [![npm](https://img.shields.io/npm/v/@halogenhq/react)](https://www.npmjs.com/package/@halogenhq/react) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md)
 
@@ -27,23 +27,23 @@ Build admin panels for Laravel for Rust and Laravel for Go. Declare a resource a
 
 ## How a resource works
 
-In [Shop](rust/examples/shop/README.md), a product has a category, a price and a status. The resource binds form fields and table columns to the model. A policy decides who can read the catalog and who can change it. The panel sends the schema and authorized data through Inertia to the embedded React renderer.
+In [Shop](rust/examples/shop/README.md), the team manages products by category, price and status. A resource defines the form fields and table columns. The policy controls access to the catalog and its records. The panel sends the schema and authorized data through Inertia to the embedded React renderer.
 
-Both editions support record actions, dashboards, notifications, imports and exports, tenant panels and plugins. The renderer ships with the backend, so serving a panel needs no frontend build. Explore the [magazine demo](https://demo.halogenhq.dev) or follow the store tutorial in [Rust](https://halogenhq.dev/rust/docs/0.x/tutorial) or [Go](https://halogenhq.dev/go/docs/main/tutorial).
+Both editions include record actions, dashboards, notifications, imports, exports, tenant panels and plugins. You can serve the panel without a frontend build. Try the [magazine demo](https://demo.halogenhq.dev) or build the store in [Rust](https://halogenhq.dev/rust/docs/0.x/tutorial) or [Go](https://halogenhq.dev/go/docs/0.x/tutorial).
 
 ## Quick start
 
 ### Rust
 
-In a Laravel for Rust application, install the panel and renderer.
+Install the panel and renderer in your Laravel for Rust 0.4 application.
 
 ```shell
 cargo add halogen halogen-react
 ```
 
-[Register the command provider](https://halogenhq.dev/rust/docs/0.x/getting-started/installation), run `laravel halogen:install` and register `admin::panel()` in its place. The generated panel selects the renderer with `.renderer::<halogen_react::React>()`.
+[Register the command provider](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) and run `laravel halogen:install`. Replace the provider with `admin::panel()`. The generated panel calls `.renderer::<halogen_react::React>()`.
 
-This excerpt uses [Shop's product model and policy](rust/examples/shop/src/models/product.rs). A required field and a sortable, searchable column both refer to `Product::name`.
+Here the required input and the searchable, sortable column use `Product::name` from [Shop's product model](rust/examples/shop/src/models/product.rs). `ProductPolicy` controls access.
 
 ```rust,standalone_crate
 use app::models::{self, Product, ProductPolicy};
@@ -64,19 +64,19 @@ impl halogen::ResourceHooks for ProductResource {
 fn main() {}
 ```
 
-Register `.resource::<ProductResource>()` on the panel. Follow the [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) for the remaining required fields, including the SKU, price and stock.
+Add `.resource::<ProductResource>()` to the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) covers the other required fields, including SKU, price and stock.
 
 ### Go
 
-Install the development branch in a Laravel for Go application.
+Install Halogen 0.5.0 in your Laravel for Go 0.4 application. The repository tag `go/v0.5.0` identifies the module version `v0.5.0`.
 
 ```shell
-go get halogenhq.dev/halogen/console@main
+go get halogenhq.dev/halogen@v0.5.0
 ```
 
-Add `console.New[models.User]()` to `Packages` in `bootstrap/app.go`. Run `laravel halogen:install --renderer halogenhq.dev/halogen/react`, add `admin.Panel()` beside the command package and run `go mod tidy`.
+Register `halogenhq.dev/halogen/console` with `console.New[models.User]()` in `Packages` in `bootstrap/app.go`. Run `go mod tidy` to resolve the command package's dependencies. Run `laravel halogen:install --renderer halogenhq.dev/halogen/react`, add `admin.Panel()` alongside the commands and run `go mod tidy` again.
 
-[Go Shop's panel](go/examples/shop/admin/panel.go) declares `panels`, `Resource` and `Policy` for the team member's user type. This excerpt binds the same field and column with pointers to a product's name.
+[Go Shop's panel](go/examples/shop/admin/panel.go) declares `panels`, `Resource` and `Policy` for its user type. Both builders take a pointer to the product's name.
 
 ```go
 func Products() *Resource[models.Product] {
@@ -94,11 +94,11 @@ func Products() *Resource[models.Product] {
 }
 ```
 
-Add `Products()` to the panel's `Resources`. Use the [full product resource](go/examples/shop/admin/products.go) for the remaining fields and the [installation guide](https://halogenhq.dev/go/docs/main/getting-started/installation) to check registration and sign in.
+List `Products()` in the panel's `Resources`. See the [complete resource](go/examples/shop/admin/products.go) for the other fields. The [installation guide](https://halogenhq.dev/go/docs/0.x/getting-started/installation) covers registration and sign-in.
 
 ## Resource builders
 
-These tables use the Rust builder names. See the [Go package map](https://halogenhq.dev/go/docs/main/reference/server-api) for the corresponding constructors. `Select::tree` creates a `TreeSelect`. Editable columns write through their form fields.
+Look up the Rust builders below or find the constructors in the [Go package map](https://halogenhq.dev/go/docs/0.x/reference/server-api). `Select::tree` builds a `TreeSelect`. Editable columns save through the corresponding form fields.
 
 | Fields | `halogen::form` |
 |---|---|
@@ -123,11 +123,13 @@ These tables use the Rust builder names. See the [Go package map](https://haloge
 
 ## Requirements
 
-Use Rust 1.99 or later or Go 1.27 or later with Laravel 0.4, which Halogen 0.5 runs on in both editions. The application supplies the driver for PostgreSQL, MySQL, MariaDB or SQLite. Check the [support policy](https://halogenhq.dev/docs/main/shared/support-policy#laravel-versions) and [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) before upgrading.
+Halogen 0.5 runs on Laravel 0.4 in both editions. Use Rust 1.99 or later with `laravel-rust = "0.4.0"`, or Go 1.27 or later with `go.laravel.com v0.4.0`. Your application supplies a PostgreSQL, MySQL, MariaDB or SQLite driver.
+
+Before upgrading, check the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy#laravel-versions) and the requirements for [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) or [Go](https://halogenhq.dev/go/docs/0.x/getting-started/compatibility).
 
 ## Contributing
 
-[Contributing](.github/CONTRIBUTING.md) covers bug reports, proposals and pull requests. Ask usage questions in [Discussions](https://github.com/halogenhq/halogen/discussions).
+See [Contributing](.github/CONTRIBUTING.md) for bug reports, proposals and pull requests. For help using Halogen, ask in [Discussions](https://github.com/halogenhq/halogen/discussions).
 
 ## Security
 
