@@ -545,7 +545,7 @@ Superseded by D60: all of Halogen's AI is in v1 (D53). The assistant's rules are
 
 On 2026-12-17 the maintainer decided:
 - **P56 is next,** before the official plugins (P66) and the Vue and Svelte renderers (P71).
-- **The assistant and its generated screens ship together,** for Rust and Go at once, in a 0.5.x release after Laravel 0.5. 0.5.0 doesn't wait for them. The phase grows on a branch of its own and reaches `main` whole.
+- **The assistant and its generated screens ship together** in Halogen 0.5.0 on Laravel 0.4, in both Rust and Go (D83). P56 reaches `main` whole from its own branch.
 - **Its breaks land first.** A 0.5.x patch can't break a host (D75), so what P56 changes in existing public API is on `main` before 0.5.0 is cut (P56 T56.1, T56.2).
 - **The Forge's assistant follows a script** over its real data and actions, with no provider key and no cost.
 - **Quality over speed.** Existing code is refactored or rewritten where the assistant needs a better shape.
@@ -1041,7 +1041,7 @@ Halogen's soft deletes are an opt-in of its own (`soft_deletes = Post::deleted_a
 ### D79: v1 complete, and 1.0 with Laravel's
 
 On 2026-12-16 the maintainer decided:
-- **1.0 is Laravel's number.** Halogen keeps Laravel's minor (D75), so its 1.0 runs on Laravel's 1.0. The gate (D8) marks v1 complete: the must-v1 set done and verified, released under the Laravel minor of the day.
+- **Halogen 1.0 ships with Laravel 1.0.** The gate (D8) marks v1 complete when the must-v1 set is done and verified. The Halogen release at the gate names the Laravel minor of the day as its requirement (D75, D83).
 - **v1 waits for the official plugins and the Vue and Svelte renderers.** P66 with G11's plugins and P71 with G13's renderers, which the maintainer held on 2026-12-13, run in Y4 after P65 and in Y7 last.
 - **A break lands before its minor is cut.** 0.4's patches can't break a host (D75), so 0.4.0 waits for P74 T74.21's capability restructure and P65's breaking tasks (T65.30, T65.34–T65.37) rather than holding them until 0.5.
 
