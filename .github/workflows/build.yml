@@ -3,13 +3,14 @@ name: build
 # The copies that the repository keeps, so that a clone builds with no Node and the crates and the Go module carry what
 # they embed (`npm run copies`): the renderer's bundle, the catalogs, the icons' drawings, the generators' stubs, The
 # Forge's catalogs and its theme and asset module, and the docs that `halogen:mcp` answers from. Pull requests leave
-# them out. After a push to main that changes what they are built from, this workflow builds them
-# from main's latest commit and commits them as Halogen Bot, with `[skip ci]`. A push that races a merge fails, and the
-# merge's own run builds next.
+# them out. After a push that changes what they are built from, to main or to a minor's line such as release/0.5, this
+# workflow builds them from the branch's latest commit and commits them there as Halogen Bot, with `[skip ci]`. A push
+# that races a merge fails, and the merge's own run builds next.
 
 on:
   push:
-    branches: [main]
+    # A release branch, release/X.Y.Z, carries the copies of the branch that it was cut from.
+    branches: [main, 'release/[0-9]+.[0-9]+']
     paths:
       - contract/**
       - docs/**
@@ -26,13 +27,13 @@ on:
 
 permissions: {}
 
-# Each run builds main's latest commit, so the newest waiting one stands for those before it.
+# Each run builds its branch's latest commit, so the newest waiting one stands for those before it.
 concurrency:
-  group: build
+  group: build-${{ github.ref }}
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Halogen Bot's token checks out and pushes; the GITHUB_TOKEN needs nothing.
@@ -46,7 +47,7 @@ jobs:
           permission-contents: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
           token: ${{ steps.bot.outputs.token }} # zizmor: ignore[artipacked] the job pushes with it
       - uses: ./.github/actions/halogen-bot
         with:
@@ -56,7 +57,9 @@ jobs:
       - run: npm ci
       - run: npm run copies
       - run: npm run copies:check
-      - run: |
+      - env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
           copies=(rust/halogen-react/dist rust/halogen-react/stubs
             rust/halogen/resources/lang/en.json rust/halogen/resources/lang/vi.json
             rust/halogen/resources/icon-nodes.json rust/halogen/resources/dev-mcp/docs.json
@@ -66,8 +69,8 @@ jobs:
             go/examples/demo/resources/lang)
           git add --all -- "${copies[@]}"
           if git diff --cached --quiet; then
-            echo "The copies already match main's sources."
+            echo "The copies already match $BRANCH's sources."
             exit 0
           fi
           git commit --quiet -m "build: copy the bundle, the catalogs, the drawings, the stubs and the docs" -m "Built from $(git rev-parse HEAD)." -m "[skip ci]"
-          git push origin HEAD:main
+          git push origin "HEAD:refs/heads/$BRANCH"
