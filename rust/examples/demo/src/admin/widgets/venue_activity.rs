@@ -6,8 +6,8 @@ use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, User};
 
-/// The meetups a venue has held, how long ago the last one was, and the seats they reserved, under
-/// the venue's page, or until it has held one, a link to plan its first for those who may.
+/// The meetups a venue has held, how long ago the last one was, and how many of
+/// their seats they reserved, under the venue's page, or until it has held one, a link to plan its first for those who may.
 #[derive(Widget)]
 pub struct VenueActivity;
 
@@ -46,7 +46,9 @@ impl Widget for VenueActivity {
             Stat::of(held())
                 .label(Newsroom::SeatsReserved)
                 .sum(Meetup::reserved_seats)
-                .await?,
+                .await?
+                // A meetup without a limit reserves no seat.
+                .target(held().sum::<i64>(Meetup::capacity).await?),
         ]))
     }
 }

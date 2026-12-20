@@ -3,6 +3,7 @@
 mod agenda_overview;
 mod audience_growth;
 mod audience_overview;
+mod issue_reach;
 mod new_subscribers;
 mod next_meetup;
 mod pending_comments;
@@ -15,6 +16,7 @@ mod writer_fees;
 pub use agenda_overview::AgendaOverview;
 pub use audience_growth::AudienceGrowth;
 pub use audience_overview::AudienceOverview;
+pub use issue_reach::IssueReach;
 pub use new_subscribers::NewSubscribers;
 pub use next_meetup::{NextMeetup, NextMeetupData, NextMeetupWords};
 pub use pending_comments::PendingComments;

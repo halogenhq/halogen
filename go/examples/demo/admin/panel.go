@@ -294,7 +294,10 @@ func newsroomResources(posts *Resource[models.Post], comments *Resource[models.C
 				halogenwidgets.New(widgets.AudienceGrowth{}).On(halogenwidgets.PageIndex),
 				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}).On(halogenwidgets.PageIndex),
 			),
-		Issues().NavigationIcon(schema.IconSend).NavigationGroup(deskAudience).NavigationSort(2),
+		Issues().NavigationIcon(schema.IconSend).NavigationGroup(deskAudience).NavigationSort(2).
+			// The editor follows the send on the issue's page, where they
+			// started it.
+			HeaderWidgets(halogenwidgets.New(widgets.IssueReach{}).On(halogenwidgets.PageView).Eager().Live[models.Issue]()),
 		Deliveries(),
 		Staff(posts).NavigationIcon(schema.IconUsers).NavigationGroup(deskAdministration),
 	}

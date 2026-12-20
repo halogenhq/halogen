@@ -29,6 +29,7 @@
 @import './patterns/safe-area.css';
 @import './patterns/tab-row.css';
 @import './patterns/current-item.css';
+@import './patterns/progress-track.css';
 @import './patterns/auth-card.css';
 @import './patterns/command-menu.css';
 

@@ -218,6 +218,7 @@ Shape a scoped list and its controls. Look up columns and filters separately. Ke
 | `text-formatting` |  | Format dates, numbers, money, lists, Markdown and HTML. |
 | `relationship-columns` |  | Show related attributes, counts, aggregates and computed values. |
 | `icon-column` |  | Map values, lists and existence checks to icons. |
+| `progress-column` |  | Show a number as a bar toward a maximum. |
 | `image-column` |  | Show images in a cell. |
 | `color-column` |  | Display colour values as swatches. |
 | `toggle-column` |  | Change a boolean with a switch in a row. |
@@ -242,6 +243,7 @@ Present the values a user may read. Link to Layout components for arrangement an
 | `entry-basics` |  | Look up shared entry labels, state and display options. |
 | `text-entry` |  | Display and format text from a record, relation or supplied state. |
 | `icon-entry` |  | Represent values with icons. |
+| `progress-entry` |  | Show a number as a bar toward a maximum. |
 | `image-entry` |  | Display stored images. |
 | `color-entry` |  | Show colour values. |
 | `code-entry` |  | Highlight source or structured text. |

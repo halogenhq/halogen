@@ -281,6 +281,44 @@ pub mod description_values {
     }
 }
 
+pub mod targets {
+    use crate::models::{Order, User};
+    use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
+    #[derive(Widget)]
+    struct W;
+    impl Widget for W {
+        type User = User;
+        type Filters = ();
+        type Content = StatsOverviewWidget;
+        async fn content(
+            context: &Context<'_, Self>,
+        ) -> laravel::Result<StatsOverviewWidget> {
+            Ok(StatsOverviewWidget::new([
+                //#region widgets/stats/targets
+                Stat::of(context.scope::<Order>(Order::query()))
+                    .label("Revenue, last 30 days")
+                    .compare_previous(Order::placed_at, 30)
+                    .sum(Order::total)
+                    .await?
+                    .money("USD")
+                    .target(20_000),
+                //#endregion widgets/stats/targets
+            ]))
+        }
+    }
+}
+
+pub mod target_colors {
+    use halogen::widgets::Stat;
+    pub fn stat() -> Stat {
+        //#region widgets/stats/target-colors
+        Stat::new("Shelves in use", 88)
+            .target(100)
+            .lower_is_better()
+        //#endregion widgets/stats/target-colors
+    }
+}
+
 pub mod sparklines {
     use crate::models::{Order, User};
     use halogen::widgets::{Context, Interval, Stat, StatsOverviewWidget, Trend, Widget};

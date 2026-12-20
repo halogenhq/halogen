@@ -521,6 +521,9 @@ type Table struct {
 	// Cells are the columns whose functions give each record's cell its
 	// state, which the row carries under schema.CellStates.
 	Cells []Cell
+	// Maximums are what fills the bars of the progress columns whose maximum
+	// is each record's own, which the row carries under schema.MaxValues.
+	Maximums []*Maximum
 	// RelatedLinks are the columns whose cells link to the record that their
 	// relationship relates to each record.
 	RelatedLinks []RelatedLink
@@ -755,6 +758,7 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
 	narrowed.JoinRows = slices.DeleteFunc(slices.Clone(t.JoinRows), func(column JoinRowColumn) bool { return out(column.Field.Column) })
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
+	narrowed.HideMaximums(out)
 	narrowed.RelatedLinks = slices.DeleteFunc(slices.Clone(t.RelatedLinks), func(link RelatedLink) bool { return out(link.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
 	narrowed.Editable = maps.Clone(t.Editable)
