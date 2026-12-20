@@ -36,7 +36,7 @@ Link requests wait for the [login timebox](login.md#make-every-attempt-take-as-l
 
 The emailed link opens `{panel}/reset-password/{token}`. It works once and expires after 60 minutes. An invalid or expired token shows **This link has expired** and offers another request. A successful reset changes the password, ends other sessions and returns the user to login.
 
-Each form allows two requests per minute per IP address. The reset form also limits each email address to two per minute, with its capitals and accents left out. Over the limit, the form keeps its input and shows the wait immediately.
+Each form allows two requests per minute per network, an IPv4 address or an IPv6 `/64`. The reset form also limits each email address to two per minute, with its capitals and accents left out. Over the limit, the form keeps its input and shows the wait immediately.
 
 ## Change the paths or forms
 

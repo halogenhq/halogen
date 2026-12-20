@@ -1,0 +1,43 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The addresses of one IPv6 /64 share the six openings a minute of an impersonation's link, whoever opens it, and the next /64 has its own.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/forge/staff/3/actions/impersonate", "inertia": true, "json": {} },
+            "response": { "status": 409, "headers": { "x-inertia-location": { "$capture": "link" } } }
+        },
+        {
+            "request": { "method": "GET", "path": "{link}", "persona": "editor", "ip": "2001:db8:0:1::1" },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "{link}", "persona": "editor", "ip": "2001:db8:0:1::2" },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "{link}", "persona": "editor", "ip": "2001:db8:0:1::3" },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "{link}", "persona": "editor", "ip": "2001:db8:0:1::4" },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "{link}", "persona": "moderator", "ip": "2001:db8:0:1::5" },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "{link}", "persona": "moderator", "ip": "2001:db8:0:1::6" },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "{link}", "ip": "2001:db8:0:1::7" },
+            "response": { "status": 429 }
+        },
+        {
+            "request": { "method": "GET", "path": "{link}", "ip": "2001:db8:0:2::1" },
+            "response": { "status": 302, "redirect": "/admin" }
+        }
+    ]
+}

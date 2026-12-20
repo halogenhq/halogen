@@ -58,7 +58,7 @@ WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known
 
 An unknown, expired or revoked token, or one issued for another server, gets `401` with `error="invalid_token"` in the challenge.
 
-Fetch `resource_metadata` up to 60 times per minute per address. The response carries `Cache-Control: public, max-age=3600`. Its `resource` is the API root URL for the panel or tenant the script called. When the panel serves OAuth, `authorization_servers` lists the panel's URL.
+Fetch `resource_metadata` up to 60 times per minute per network, an IPv4 address or an IPv6 `/64`. The response carries `Cache-Control: public, max-age=3600`. Its `resource` is the API root URL for the panel or tenant the script called. When the panel serves OAuth, `authorization_servers` lists the panel's URL.
 
 Request an OAuth token with that exact API URL as `resource` (RFC 8707). A token for the MCP server or another tenant's API fails the audience check with `invalid_token`.
 
@@ -282,8 +282,8 @@ Browser pages report validation failures as [Inertia errors](flash-and-errors.md
 | --------------------------------------------- | ---------------------- |
 | Calls per user across tokens                  | 120 per minute         |
 | Writes and action calls within that allowance | 30 per minute          |
-| Calls per address before authentication       | 600 per minute         |
-| Metadata requests per address                 | 60 per minute          |
+| Calls per network before authentication       | 600 per minute         |
+| Metadata requests per network                 | 60 per minute          |
 | Global searches per user                      | 60 per minute          |
 | Records per page                              | 50                     |
 | Request body                                  | 4 MiB                  |
