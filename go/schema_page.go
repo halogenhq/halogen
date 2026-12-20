@@ -636,7 +636,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		if len(labels) > 0 {
 			props.OptionLabels = schema.NewNullable(labels)
 		}
-		if err := pg.showEntries(r, data, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
+		if err := pg.showEntries(r, data, record, props.EntryURLs, access, pg.operation(true, denial == nil)); err != nil {
 			return web.Fail(err)
 		}
 		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {
@@ -718,7 +718,7 @@ func (pg *schemaPage) recordOf(data any, access bind.Access) (schema.ResourceRec
 	return record, nil
 }
 
-func (pg *schemaPage) showEntries(ctx context.Context, data any, record schema.ResourceRecord, urls map[string]string, operation schema.Operation) error {
+func (pg *schemaPage) showEntries(ctx context.Context, data any, record schema.ResourceRecord, urls map[string]string, access bind.Access, operation schema.Operation) error {
 	hidden, err := hiddenEntries(ctx, pg.entries, data)
 	if err != nil {
 		return err
@@ -732,7 +732,8 @@ func (pg *schemaPage) showEntries(ctx context.Context, data any, record schema.R
 	if len(shown) == 0 {
 		return nil
 	}
-	states, err := entryStates(ctx, data, shown)
+	isWithheld := func(column string) bool { return hidden[column] || access.IsHidden(column) }
+	states, err := entryStates(ctx, data, bind.WithoutMaximums(shown, isWithheld))
 	if err != nil {
 		return err
 	}

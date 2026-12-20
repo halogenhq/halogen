@@ -61,6 +61,7 @@ pub use fields::rich_editor::{
 pub use fields::select::{ParentValue, Parents, SearchResults, Select};
 pub(crate) use fields::select::{item_search_result_labels, search_result_labels, search_results, value_labels};
 pub use fields::slider::Slider;
+pub(crate) use fields::slider::json_bound;
 pub use fields::tags_input::TagsInput;
 pub use fields::text_input::{InputMask, Masked, Money, Pattern, TextInput, TextInputDefault, Unmasked};
 pub use fields::textarea::Textarea;
@@ -419,6 +420,11 @@ impl FieldAccess {
 
     pub(crate) fn hide(&mut self, field: &'static str) {
         self.hidden.hide(field);
+    }
+
+    /// Keeps from the user the maximum of the progress entry `entry`, which a hidden field holds.
+    pub(crate) fn hide_max_value(&mut self, entry: &str) {
+        self.hidden.hide_max_value(entry);
     }
 
     pub(crate) fn lock(&mut self, field: &'static str) {

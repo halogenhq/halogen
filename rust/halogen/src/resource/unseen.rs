@@ -8,6 +8,7 @@ use super::{Resource, TableAnswer, field_name};
 use crate::PanelUser;
 use crate::macro_support::table_for;
 use crate::panel::AnyPanel;
+use crate::schema::MAX_VALUES;
 use crate::table::spec::TableAccess;
 
 /// What a reader doesn't see of a record, which every part that leaves something out of one gives: the form, the
@@ -24,6 +25,9 @@ pub(crate) struct Unseen {
     // The relations whose foreign key an access keeps out, since their loaded records tell whom the key names.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     relations: BTreeSet<&'static str>,
+    // The form's progress entries whose maximum a hidden field holds.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    max_values: BTreeSet<String>,
 }
 
 impl Unseen {
@@ -91,12 +95,16 @@ impl Unseen {
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.fields.is_empty() && self.blocks.is_empty() && self.relations.is_empty()
+        self.fields.is_empty() && self.blocks.is_empty() && self.relations.is_empty() && self.max_values.is_empty()
     }
 
     /// Hides `field` whole.
     pub(crate) fn hide(&mut self, field: &str) {
         self.fields.insert(field.to_owned(), None);
+    }
+
+    pub(crate) fn hide_max_value(&mut self, entry: &str) {
+        self.max_values.insert(entry.to_owned());
     }
 
     /// Hides what `items` hides of the items of `key`: a list, or a list's blocks of one type, as `sections.sponsor`.
@@ -126,6 +134,7 @@ impl Unseen {
         add_all(&mut self.fields, other.fields);
         add_all(&mut self.blocks, other.blocks);
         self.relations.extend(other.relations);
+        self.max_values.extend(other.max_values);
     }
 
     /// Hides the last name of each of `paths`, from the items of the lists that the others name.
@@ -174,6 +183,9 @@ impl Unseen {
     /// Takes what is hidden out of `attributes`, a record's.
     pub(crate) fn leave_out_of(&self, attributes: &mut Map<String, Value>) {
         attributes.retain(|name, _| !self.holds(name));
+        if let Some(Value::Object(max_values)) = attributes.get_mut(MAX_VALUES) {
+            max_values.retain(|entry, _| !self.max_values.contains(entry));
+        }
         self.leave_out_of_items(attributes);
     }
 
@@ -295,7 +307,7 @@ impl Names {
         Unseen {
             fields: less(self.fields, &shown.fields),
             blocks: less(self.blocks, &shown.blocks),
-            relations: BTreeSet::new(),
+            ..Unseen::default()
         }
     }
 }

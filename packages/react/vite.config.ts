@@ -114,11 +114,12 @@ const groups = [
     },
     // What every page of the panel draws: the shell, a page's sub-navigation and its widgets, which the dashboard
     // loads with nothing else. A list's record props join them, which the assistant reads on any page without the
-    // list's chunk, and core's dates, which a stat writes as a column does, so that a widget waits for no list's chunk.
+    // list's chunk, and core's dates and progress, which a stat shows as a column does, so that a widget waits for no
+    // list's chunk.
     {
         name: 'panel',
         test: modules(
-            '/core/src/(formatted-date|record-props)\\.ts$',
+            '/core/src/(formatted-date|progress|record-props)\\.ts$',
             '/react/src/components/(sub-navigation|widgets/widget)\\.tsx$',
             '/react/src/components/patterns/(empty-state|filter-button)\\.tsx$',
             '/react/src/layouts/app-layout\\.tsx$',
@@ -145,7 +146,7 @@ const groups = [
             '/core/src/(heading|rows|table-pagination)\\.ts$',
             '/react/src/components/(create-link|actions/header-actions)\\.tsx$',
             '/react/src/components/relation-managers/manager-(prop\\.ts|skeleton\\.tsx)$',
-            '/react/src/components/columns/(color|icon|image|text)-column\\.tsx$',
+            '/react/src/components/columns/(color|icon|image|progress|text)-column\\.tsx$',
             '/react/src/components/ui/table\\.tsx$',
             '/react/src/hooks/use-row-navigation\\.ts$',
             '/react/src/lib/form-width\\.ts$',
