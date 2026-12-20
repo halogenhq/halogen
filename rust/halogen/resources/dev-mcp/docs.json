@@ -3488,7 +3488,7 @@
     {
      "depth": 3,
      "heading": "Page shape",
-     "markdown": "[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. A model's resource always has a [View](view-page.md) page. A store resource leaves out a page with `without_create_page`, `without_edit_page` or `without_view_page`. `max_content_width` takes a `Width` for the pages, and `without_sticky_form_actions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window."
+     "markdown": "[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. A model's resource always has a [View](view-page.md) page. A store resource leaves out a page with `without_create_page`, `without_edit_page` or `without_view_page`. `max_content_width` takes a `Width` for the pages, and `without_sticky_form_actions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that declares neither `form` nor `table` has no pages at all: `representation` names the type that its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows."
     },
     {
      "depth": 3,
@@ -3503,7 +3503,7 @@
     {
      "depth": 3,
      "heading": "Write behaviour",
-     "markdown": "`database_transactions` overrides the panel's choice of whether writes run in a transaction, and a check that has to be atomic runs in one either way. `autosave` takes a length of time, such as `Duration::from_secs(5)`, after which the edit page [saves its form](../forms/drafts-and-autosave.md) on its own. `input` names a typed value that the create and save hooks take beside the form's data, from the form's [extra inputs](../forms/extra-inputs.md). [`soft_deletes`](soft-deletes.md) names a nullable timestamp column, and needs the policy's abilities to restore and to delete for good."
+     "markdown": "`database_transactions` overrides the panel's choice of whether writes run in a transaction, and a check that has to be atomic runs in one either way. `autosave` takes a length of time, such as `Duration::from_secs(5)`, after which the edit page [saves its form](../forms/drafts-and-autosave.md) on its own. `input` names a typed value that the create and save hooks take beside the form's data, from the form's [extra inputs](../forms/extra-inputs.md). On a resource without pages, it is the whole of what a write takes, which validates itself and fills the record. [`soft_deletes`](soft-deletes.md) names a nullable timestamp column, and needs the policy's abilities to restore and to delete for good."
     },
     {
      "depth": 3,
@@ -3523,7 +3523,7 @@
     {
      "depth": 2,
      "heading": "Hooks",
-     "markdown": "Each hook is a method of `ResourceHooks`, and every one but `form` and `table` has a default. The attribute declares the trait's associated types from its arguments: `Input` from `input`, `Configuration` from `configuration` and `Parent`, the parent resource's model, from `parent`, each `()` without it. In the signatures, `M` is the model and `U` the user.\n\nThe attribute reads `form`, `table`, `configured_table`, `lenses`, `infolist`, `export` and `rules` for the columns and relations they name. The [table's queries](../tables/index.md) that no column holds are closures in `table` itself: a query filter's, a tab's, a search's and a named sort's `query_with`. Any other function of the resource goes in an `impl` of its own."
+     "markdown": "Each hook is a method of `ResourceHooks`, and every one has a default. A resource declares `form` and `table` both, for its pages, or neither, for a resource without pages, which refuses a hook that builds or words a page, such as `infolist` or `relation_managers`. The attribute declares the trait's associated types from its arguments: `Input` from `input`, `Configuration` from `configuration` and `Parent`, the parent resource's model, from `parent`, each `()` without it. In the signatures, `M` is the model and `U` the user.\n\nThe attribute reads `form`, `table`, `configured_table`, `lenses`, `infolist`, `export` and `rules` for the columns and relations they name. The [table's queries](../tables/index.md) that no column holds are closures in `table` itself: a query filter's, a tab's, a search's and a named sort's `query_with`. Any other function of the resource goes in an `impl` of its own."
     },
     {
      "depth": 3,
@@ -3569,6 +3569,11 @@
      "depth": 3,
      "heading": "Missing or doubled source",
      "markdown": "```text\nMissing field `model`\n```\n\n```text\na resource stands on a `model` or a `store`, not both: remove one of them\n```\n\nName one source, `model` or `store`, and the `policy`, which gives ``Missing field `policy` `` without it."
+    },
+    {
+     "depth": 3,
+     "heading": "A form without a table",
+     "markdown": "```text\n`#[halogen::resource]` needs `fn table(table: Table<Order>) -> Table<Order>` beside `fn form`: a resource has its pages with both, and none without either\n```\n\n```text\na resource without `fn form` and `fn table` has no pages, so its records read as the type that `representation = ..` names, which `From<&Order>` builds, or give it both\n```\n\nGive the resource both hooks, or neither and a `representation`. A resource without pages refuses a hook that builds or words a page, and an argument that places one, such as `navigation_icon`:\n\n```text\na resource without pages has nothing for `infolist` to build or word: remove it\n```"
     },
     {
      "depth": 3,
@@ -15458,6 +15463,11 @@
      "depth": 2,
      "heading": "Shape what scripts read and write",
      "markdown": "A marketplace's feed needs a shape that outlives changes to the table and the View page. Put this `api` method in `ProductResource`'s implementation, with `ProductFeedItem` and `PriceUpdate` from your `crate::api` module.\n\n```rs title=\"src/admin/resources/products.rs\"\nuse halogen::api::ApiAccess;\n\nuse crate::api::{ProductFeedItem, PriceUpdate};\n\nimpl ProductResource {\n    /// The marketplace feed reads its own shape and writes prices alone.\n    fn api() -> ApiAccess<Self> {\n        ApiAccess::read()\n            .update()\n            .representation::<ProductFeedItem>()\n            .input::<PriceUpdate>()\n    }\n}\n```\n\n`representation::<T>()` needs `Serialize`, `JsonSchema` and `From<&Product>`, and the OpenAPI document describes a record by `T`'s schema. A list leaves out a record that the user may list but not view. A representation also loses a field that any part of the panel hides from the user.\n\n`input::<I>()` needs `Input` and `Into<FormData<Product>>`. `PriceUpdate` maps the price alone, and the form's rules validate what it maps. Neither type widens what the user's policies and the access allow."
+    },
+    {
+     "depth": 2,
+     "heading": "Serve a resource without pages",
+     "markdown": "The marketing platform issues Shop's coupons through the API, and nobody edits one in the panel. A resource that declares neither `fn form` nor `fn table` has no pages: its URLs in the panel answer `404`, and the sidebar, the global search and the create menu leave it out. Its records read as the type that `representation = ..` names, in the API, the MCP server and the application's own code, and a write takes the whole of its `input = ..`.\n\n```rs title=\"src/admin/resources/coupons.rs\"\nuse halogen::api::ApiAccess;\nuse laravel::model::Fill;\nuse laravel::validation::Validate;\nuse serde::{Deserialize, Serialize};\n\nuse crate::models::{Coupon, CouponPolicy};\n\n/// What a script reads of a coupon.\n#[derive(Serialize, schemars::JsonSchema)]\npub struct CouponCode {\n    pub code: String,\n    pub percent_off: i32,\n}\n\nimpl From<&Coupon> for CouponCode {\n    fn from(coupon: &Coupon) -> Self {\n        Self {\n            code: coupon.code.clone(),\n            percent_off: coupon.percent_off,\n        }\n    }\n}\n\n/// What the marketing platform sends for a coupon, which fills it.\n#[derive(Clone, Serialize, Deserialize, halogen::Input, Validate, Fill)]\n#[fills(Coupon)]\npub struct IssuedCoupon {\n    #[validate(required, max_length(20))]\n    pub code: String,\n    #[validate(required, min_value(1), max_value(90))]\n    pub percent_off: i32,\n}\n\n/// Coupons are issued by the marketing platform, and nobody edits one in the panel, so\n/// the resource has no pages.\n#[halogen::resource(\n    model = Coupon,\n    policy = CouponPolicy,\n    representation = CouponCode,\n    input = IssuedCoupon\n)]\nimpl halogen::ResourceHooks for CouponResource {\n    fn api() -> ApiAccess<Self> {\n        ApiAccess::read().create().update()\n    }\n}\n```\n\n`IssuedCoupon` is a [fill struct](https://laravel.com/rust/docs/0.x/models#fill-structs) that derives `Validate` and `Fill` beside `Input`. A write checks the body with the struct's rules and the resource's [`rules`](../resources/authorization.md), as Laravel checks the input of a request, then decodes it, runs the policy and the hooks, and fills the record. The create and save hooks take it as their input. An update takes the whole input, since a fill struct writes each of its fields, and the OpenAPI document requires its members on a `PATCH` too. A write's event carries the changes of the representation's fields, which hold nothing that a client may not read.\n\nWithout `input`, the resource writes nothing, and the boot check refuses an access that opens a create or an update. The attribute refuses a resource with one of `fn form` and `fn table`, and a hook that builds or words a page:\n\n```text\na resource without pages has nothing for `infolist` to build or word: remove it\n```"
     },
     {
      "depth": 2,
