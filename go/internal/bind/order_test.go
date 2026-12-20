@@ -163,14 +163,14 @@ func TestASearchReadsEachIndexAlone(t *testing.T) {
 
 	t.Run("the index alone", func(t *testing.T) {
 		for _, elsewhere := range [][][]match{{nil}, {{writer}, nil}} {
-			found, _ := searched.found([][]match{index}, elsewhere, nil)
+			found, _ := searched.found(index, elsewhere, nil)
 			if len(found) != 1 || found[0].clause != "in the index" {
 				t.Errorf("a word found nowhere else searches %+v", found)
 			}
 		}
 	})
 	t.Run("the keys of each", func(t *testing.T) {
-		found, _ := searched.found([][]match{index}, [][]match{{writer, key}}, nil)
+		found, _ := searched.found(index, [][]match{{writer, key}}, nil)
 		if _, ok := found[0].values.(*db.Query); len(found) != 1 || found[0].column != "dispatches.id" || !ok {
 			t.Errorf("a writer's name searches %+v", found)
 		}

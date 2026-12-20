@@ -183,6 +183,49 @@ func sqlitePlan(ctx context.Context, conn *db.DB, sql string) ([]string, error) 
 	return lines, rows.Err()
 }
 
+// checkPlans returns why the plan of the case name reads more than its
+// indexes let it, or "" when it doesn't, as Rust's bench checks the same plans:
+// on SQLite, a search of the posts finds them through their full-text table,
+// and its page never reads every post.
+func checkPlans(d db.Dialect, name string, plans []plan) string {
+	if d != db.SQLite || !slices.Contains([]string{"posts: search", "posts: search an author", "posts: search for pho"}, name) {
+		return ""
+	}
+	i := slices.IndexFunc(plans, func(p plan) bool {
+		return strings.HasPrefix(p.SQL, `select "posts"."id"`) && strings.Contains(p.SQL, "posts_fts")
+	})
+	switch {
+	case i < 0:
+		return "read no page with posts_fts"
+	case plans[i].Error != "":
+		return "has no plan for its page: " + plans[i].Error
+	case !shows(plans[i].Lines, "SCAN posts_fts VIRTUAL TABLE INDEX"):
+		return "plans its page without SCAN posts_fts VIRTUAL TABLE INDEX"
+	case shows(plans[i].Lines, "SCAN posts"):
+		return "plans its page with SCAN posts"
+	}
+
+	return ""
+}
+
+// shows reports whether a line of lines holds node, followed by the line's end
+// or by a space, so that SCAN posts isn't SCAN posts_fts.
+func shows(lines []string, node string) bool {
+	for _, line := range lines {
+		for rest := line; ; {
+			at := strings.Index(rest, node)
+			if at < 0 {
+				break
+			}
+			if rest = rest[at+len(node):]; rest == "" || rest[0] == ' ' {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
 // server returns the engine's version, and the settings that decide what it
 // keeps in memory.
 func server(b *testing.B, ctx context.Context, conn *db.DB) map[string]string {

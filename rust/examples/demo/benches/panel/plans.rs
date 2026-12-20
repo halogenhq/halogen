@@ -402,7 +402,7 @@ enum Reads {
     Page(&'static str),
     /// The count of the records that the list matches.
     Count(&'static str),
-    /// The keys of the records that a search finds, which the page then reads by key.
+    /// The keys that each condition of a search finds, which tell how the page then reads them.
     Keys(&'static str),
 }
 
@@ -414,7 +414,7 @@ impl Reads {
                 sql.starts_with("select count(*)") && sql.contains(&format!("from {quote}{table}{quote}"))
             }
             Self::Keys(table) => {
-                sql.starts_with("select cast(array_agg(") && sql.contains(&format!("from {quote}{table}{quote}"))
+                sql.contains("halogen_found_branch") && sql.contains(&format!("from {quote}{table}{quote}"))
             }
         })
     }
@@ -430,17 +430,18 @@ impl Reads {
 
 /// What the plan of the case `name` must show on `engine` at `rows` rows. The posts list reads its pages in order from
 /// an index, with no sort. No index holds an order by the authors' names, so that sort reads every post, from an index
-/// that holds all it needs of them. A search reads the keys of its matches in a statement of its own, which the page
-/// then reads by key, so the keys' plan starts from the full-text index. An author's posts are a set of keys of their
-/// own beside those of the text, never the two indexes' rows read together. The subscribers' page, in their key's order,
-/// may walk the key until it holds a page of matches, so their count, which reads them all up to its limit, is the one
-/// that must use the trigram indexes, and only once the table is large: PostgreSQL plans a small one by its status's
-/// B-tree index.
+/// that holds all it needs of them. A search that finds its posts through the full-text index alone reads them from the
+/// index in its page's statement. One that also finds posts through their author reads the keys that each of its
+/// conditions finds in a statement of its own, whose plan starts from the full-text index: an author's posts are a set
+/// of keys of their own beside those of the text, never the two indexes' rows read together. The subscribers' page, in
+/// their key's order, may walk the key until it holds a page of matches, so their count, which reads them all up to its
+/// limit, is the one that must use the trigram indexes, and only once the table is large: PostgreSQL plans a small one
+/// by its status's B-tree index.
 fn expected(engine: &str, name: &str, rows: u64, indexes: Option<&Indexes>) -> Option<Expected> {
     let scan = |index: &str| format!("Bitmap Index Scan on {index}");
     match (engine, name, indexes) {
         ("postgres", "posts: search" | "posts: search for pho", Some(indexes)) => Some(Expected {
-            reads: Reads::Keys("posts"),
+            reads: Reads::Page("posts"),
             holds: "websearch_to_tsquery",
             shows: vec![scan(&indexes.full_text)],
             lacks: vec!["Seq Scan on posts"],

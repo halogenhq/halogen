@@ -205,23 +205,32 @@ async fn found_in(
     full_text: Option<Condition>,
     terms: Vec<Vec<Condition>>,
 ) -> laravel::Result<Condition> {
-    let mut branches: Vec<Condition> = full_text.into_iter().collect();
+    let mut others = Vec::new();
     if terms.iter().all(|term| !term.is_empty()) {
         if terms.len() == 1 {
-            branches.extend(terms.into_iter().flatten());
+            others.extend(terms.into_iter().flatten());
         } else if !terms.is_empty() {
             let mut every = Vec::with_capacity(terms.len());
             for term in terms {
-                every.push(keys.any(term).await?);
+                every.push(keys.any(None, term).await?);
             }
-            branches.push(db::all(every));
+            others.push(db::all(every));
         }
     }
-    keys.any(branches).await
+    keys.any(full_text, others).await
 }
 
 const FOUND: &str = "halogen_found";
 const FOUND_KEY: &str = "halogen_found_key";
+const FOUND_BRANCH: &str = "halogen_found_branch";
+
+// The most keys of the records found outside a full-text index that a search on PostgreSQL matches beside the index:
+// each row of a page that the index's bitmap lost is compared with each of them.
+const MAX_OTHER_KEYS: i64 = 1_000;
+
+// The first and the last of a search's conditions that found a key, the keys' type, all the keys, and those that the
+// conditions beside the index found.
+type Found = (Option<i32>, Option<i32>, Option<String>, Option<String>, Option<String>);
 
 // The keys of a table's records that meet any of a search's conditions.
 struct Keys<'a> {
@@ -233,45 +242,109 @@ struct Keys<'a> {
 
 impl Keys<'_> {
     // No engine reads a full-text index and another one for the two sides of an `or`, where each condition alone reads
-    // its own. The union is a table of the subquery rather than the subquery itself, since MySQL joins the keys of a
-    // single `select` alone. PostgreSQL may run that table again for each row that it joins it to, as statistics that
-    // count no row lead it to, so there one query reads the keys, which the list matches as one array.
-    async fn any(&self, mut conditions: Vec<Condition>) -> laravel::Result<Condition> {
+    // its own: the records are those of a union of the conditions, the index's first. The union is a table of the
+    // subquery rather than the subquery itself, since MySQL joins the keys of a single `select` alone. PostgreSQL may
+    // run that table again for each row that it joins it to, as statistics that count no row lead it to, so there one
+    // query reads the keys that each condition finds. The list matches them as one array, which PostgreSQL plans for as
+    // ten keys once a statement settles on the plan for any values, so a search reads its records by the keys alone
+    // when it has to: a search whose keys all come from one condition matches that condition, as a search of one
+    // condition does, and a search whose index finds records beside at most `MAX_OTHER_KEYS` others matches the index
+    // or those keys, which PostgreSQL reads from the index and the key's.
+    async fn any(&self, index: Option<Condition>, others: Vec<Condition>) -> laravel::Result<Condition> {
+        let beside_index = index.is_some();
+        let mut conditions: Vec<Condition> = index.into_iter().chain(others).collect();
         if conditions.len() < 2 {
             return Ok(conditions.pop().unwrap_or_else(|| db::any(conditions)));
         }
         let key = format!("{}.{}", self.table, self.key);
-        let union = db::union(conditions.into_iter().map(|condition| {
-            db::table(self.table)
-                .select([col(&key).alias(FOUND_KEY)])
-                .filter(condition)
-        }));
-        let in_union =
-            || col(&key).is_in(db::table(sub(union.clone(), FOUND)).select([format!("{FOUND}.{FOUND_KEY}")]));
-        let Some(connection) = &self.read else {
-            return Ok(in_union());
+        let in_union = |conditions: &[Condition]| {
+            col(&key).is_in(
+                db::table(sub(self.union(&key, conditions, false), FOUND)).select([format!("{FOUND}.{FOUND_KEY}")]),
+            )
         };
-        let found: Option<(Option<String>, Option<String>)> = connection
-            .table(sub(union.clone(), FOUND))
+        let Some(connection) = &self.read else {
+            return Ok(in_union(&conditions));
+        };
+        let (found_key, branch) = (format!("{FOUND}.{FOUND_KEY}"), format!("{FOUND}.{FOUND_BRANCH}"));
+        let beside = format!(
+            "min({branch}) = 0 and count(distinct {found_key}) filter (where {branch} > 0) <= {MAX_OTHER_KEYS}"
+        );
+        let (keys, others) = if beside_index {
+            (
+                format!(
+                    "case when min({branch}) = max({branch}) or ({beside}) then null \
+                     else cast(array_agg(distinct {found_key}) as text) end"
+                ),
+                format!(
+                    "case when {beside} then cast(array_agg(distinct {found_key}) filter (where {branch} > 0) as text) end"
+                ),
+            )
+        } else {
+            (
+                format!(
+                    "case when min({branch}) = max({branch}) then null \
+                     else cast(array_agg(distinct {found_key}) as text) end"
+                ),
+                "cast(null as text)".to_owned(),
+            )
+        };
+        let found: Option<Found> = connection
+            .table(sub(self.union(&key, &conditions, true), FOUND))
             .select((
-                raw!("cast(array_agg(halogen_found.halogen_found_key) as text)").alias("keys"),
-                raw!("min(cast(pg_typeof(halogen_found.halogen_found_key) as text))").alias("kind"),
+                raw!(AssertSqlSafe(format!("min({branch})"))).alias("first"),
+                raw!(AssertSqlSafe(format!("max({branch})"))).alias("last"),
+                raw!(AssertSqlSafe(format!("min(cast(pg_typeof({found_key}) as text))"))).alias("kind"),
+                raw!(AssertSqlSafe(keys)).alias("keys"),
+                raw!(AssertSqlSafe(others)).alias("others"),
             ))
             .first()
             .await?;
-        let Some((Some(keys), Some(kind))) = found else {
+        let Some((Some(first), Some(last), Some(kind), keys, others)) = found else {
             return Ok(db::any(Vec::<Condition>::new()));
         };
-        let keys = match kind.as_str() {
-            "bigint" => raw!("any(cast({keys} as bigint[]))"),
-            "integer" => raw!("any(cast({keys} as integer[]))"),
-            "smallint" => raw!("any(cast({keys} as smallint[]))"),
-            "uuid" => raw!("any(cast({keys} as uuid[]))"),
-            "text" | "character varying" => raw!("any(cast({keys} as text[]))"),
-            "character" => raw!("any(cast({keys} as bpchar[]))"),
-            _ => return Ok(in_union()),
+        if first == last {
+            return Ok(conditions.swap_remove(usize::try_from(first).unwrap_or_default()));
+        }
+        let any_of = |keys: String| -> Option<Condition> {
+            let keys = match kind.as_str() {
+                "bigint" => raw!("any(cast({keys} as bigint[]))"),
+                "integer" => raw!("any(cast({keys} as integer[]))"),
+                "smallint" => raw!("any(cast({keys} as smallint[]))"),
+                "uuid" => raw!("any(cast({keys} as uuid[]))"),
+                "text" | "character varying" => raw!("any(cast({keys} as text[]))"),
+                "character" => raw!("any(cast({keys} as bpchar[]))"),
+                _ => return None,
+            };
+            Some(col(&key).eq(keys))
         };
-        Ok(col(&key).eq(keys))
+        let found = match (others, keys) {
+            (Some(others), _) => any_of(others).map(|others| conditions.swap_remove(0) | others),
+            (None, Some(keys)) => any_of(keys),
+            (None, None) => Some(db::any(Vec::<Condition>::new())),
+        };
+        Ok(found.unwrap_or_else(|| in_union(&conditions)))
+    }
+
+    // The keys of the records that each of `conditions` finds. Tagged, the union keeps a key once for each condition
+    // that finds it, beside the condition's place.
+    fn union(&self, key: &str, conditions: &[Condition], tagged: bool) -> Builder {
+        let branches = conditions.iter().enumerate().map(|(branch, condition)| {
+            let rows = db::table(self.table);
+            let rows = if tagged {
+                rows.select((
+                    col(key).alias(FOUND_KEY),
+                    raw!(AssertSqlSafe(branch.to_string())).alias(FOUND_BRANCH),
+                ))
+            } else {
+                rows.select([col(key).alias(FOUND_KEY)])
+            };
+            rows.filter(condition.clone())
+        });
+        if tagged {
+            db::union_all(branches)
+        } else {
+            db::union(branches)
+        }
     }
 }
 
