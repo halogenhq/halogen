@@ -158,6 +158,13 @@ func (t *AccessTokens) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, t.table)
 }
 
+// CountWithoutPanel returns how many tokens that are neither revoked nor
+// expired have no panel, which every panel refuses, and which halogen:doctor
+// counts.
+func (t *AccessTokens) CountWithoutPanel(ctx context.Context) (int, error) {
+	return db.Table(t.table).WhereEq("panel", "").WhereNull("revoked_at").WhereGt("expires_at", now(ctx)).Count(ctx)
+}
+
 // Create stores token as one of the tokens of the user whose key is user, which
 // the panel at panel, its path after its domain, alone accepts. It refuses a
 // token without a scope, and one that would outlast the longest lifetime, with

@@ -478,8 +478,8 @@ fn icon_sets<U>(panel: &AnyPanel<U>) -> Vec<IconSetReport> {
 }
 
 /// The panel's defaults that are unsafe outside development, `local` and `testing`, the tables of
-/// notifications, saved views and imports that the database lacks, and the files disk that the
-/// panel can't write to.
+/// notifications, saved views and imports that the database lacks, the personal access tokens that
+/// no panel accepts, and the files disk that the panel can't write to.
 async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let config = laravel::config();
     let mut findings = Vec::new();
@@ -538,7 +538,11 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     }
     if let Some(tokens) = &panel.ai.access_tokens {
         match tokens.has_table().await {
-            Ok(true) => {}
+            Ok(true) => match tokens.count_without_panel().await {
+                Ok(0) => {}
+                Ok(count) => findings.push(tokens_without_panel(count)),
+                Err(error) => findings.push(failed("The personal access tokens can't be counted", &error)),
+            },
             Ok(false) => findings.push(
                 "The database has no table of personal access tokens, which the MCP server checks: run its migration."
                     .to_owned(),
@@ -611,6 +615,17 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         ));
     }
     findings
+}
+
+fn tokens_without_panel(count: u64) -> String {
+    let tokens = match count {
+        1 => "1 personal access token has no panel, so every panel refuses it".to_owned(),
+        _ => format!("{count} personal access tokens have no panel, so every panel refuses them"),
+    };
+    format!(
+        "{tokens}: give each token that should keep working to the path of the panel that issued it, as \
+         https://halogenhq.dev/rust/docs/0.x/upgrade/0-5#token-panel shows, and let the others' users create new ones."
+    )
 }
 
 // The error may hold a credential or a host, so the log alone tells it: a report travels to an issue or an agent.

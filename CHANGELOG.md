@@ -33,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `halogen:doctor` counts the personal access tokens that have no panel and are neither revoked nor expired, which every panel refuses, and points to the [0.5 upgrade guide's step](https://halogenhq.dev/rust/docs/0.x/upgrade/0-5#token-panel) that gives each to its panel, in both editions. `AccessTokenStore::count_without_panel` and Go's `AccessTokens.CountWithoutPanel` count them.
 - A `KeyValue` over a list of pairs, a `Json<Vec<(String, String)>>` in Rust and a `db.JSON[[][2]string]` in Go, keeps its pairs in the order that the user gives them. Each row has a handle that a pointer drags and the keyboard moves, with each step announced in the panel's language, and `reorderable_with_buttons()` (`ReorderableWithButtons`) adds up and down buttons. `KeyValueEntry` shows such a list in its order. The Forge keeps a venue's details in the order that the community team reads them at the door.
 - A repeater's items, a has-many repeater's related records and a builder's blocks hold a `MorphToSelect`, in both editions. Each item searches the records of its own type, a save checks each item's type and key as one choice under the type's resource, and the edit page's option labels name each item's record with its type as `parent`. A type in an item opens no modal.
 - In Rust, a plugin's resource takes the application's model as a parameter after the user, as `#[halogen::resource(model = T)]` on `impl<U: TagManagerUser, T: TagModel> ResourceHooks for TagResource<U, T>`. The plugin's trait gives the columns as constants, `query` and `delete`, and the resource writes through `create_record` and `save_record`, which the macro requires, since laravel-rust's setter for each column is the model's own. A version column, soft deletes and a parent are refused on it.
@@ -309,6 +310,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On PostgreSQL, a full-text search reads the scores of its matches and the keys that it found once, in both editions, whatever plan the table's statistics lead to. Statistics that counted no post, as an emptied table's after a vacuum, had a list of ten thousand found posts scan the table again and parse the keys again for each post, past ten seconds.
 - In Go, the JSON Schema of a moment has the format `date-time` and that of a calendar date the format `date`, in `describe-resources`, the API's document and a representation, as in Rust.
 - In Go, a list's page sums its columns over its records by their keys, as in Rust. It searched and filtered again for them, so a searched page looked its related records up twice and, on PostgreSQL, read a full-text search's keys twice.
 - In Rust, The Forge's post Comments page, under the posts and the archive, offers no **New comment**, as in Go. Its form leaves out the reader's email, which a comment requires, so each create failed with "Something went wrong". A moderator files a comment from the post's View page.

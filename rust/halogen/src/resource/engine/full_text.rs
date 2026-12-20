@@ -130,16 +130,26 @@ pub(crate) fn relevance(
     if driver != Driver::Sqlite {
         let rows = connection.table(model.table);
         let key = model.key_column().alias(RANKED_KEY);
-        return Ok(Index::of(model, table, columns, &terms, driver).map(|index| Relevance {
-            scored: match index {
+        return Ok(Index::of(model, table, columns, &terms, driver).map(|index| {
+            let scored = match index {
                 Index::Columns(search) => rows
                     .select((key, search.relevance().alias(RANKED_SCORE)))
                     .filter(search),
                 Index::Vector { language, words } => rows
                     .select((key, vector_relevance(language, words.clone()).alias(RANKED_SCORE)))
                     .filter(vector_matches(language, words)),
-            },
-            direction: Direction::Desc,
+            };
+            Relevance {
+                // An order keeps PostgreSQL from pulling the scores up into the page's join, where a nested loop, the
+                // plan of statistics that count no row, would scan the table again for each record. It sorts them once
+                // instead and reads the sort again, a whole one, since no index holds a score.
+                scored: if driver == Driver::Postgres {
+                    scored.order_by(col(RANKED_SCORE).order(Direction::Desc))
+                } else {
+                    scored
+                },
+                direction: Direction::Desc,
+            }
         }));
     }
     let words = fts5_query(columns, &terms);
@@ -305,14 +315,16 @@ impl Keys<'_> {
         if first == last {
             return Ok(conditions.swap_remove(usize::try_from(first).unwrap_or_default()));
         }
+        // The array is a subquery's, which PostgreSQL reads once, where a cast alone parses the bound text again for
+        // each row that a filter, rather than an index, compares with it.
         let any_of = |keys: String| -> Option<Condition> {
             let keys = match kind.as_str() {
-                "bigint" => raw!("any(cast({keys} as bigint[]))"),
-                "integer" => raw!("any(cast({keys} as integer[]))"),
-                "smallint" => raw!("any(cast({keys} as smallint[]))"),
-                "uuid" => raw!("any(cast({keys} as uuid[]))"),
-                "text" | "character varying" => raw!("any(cast({keys} as text[]))"),
-                "character" => raw!("any(cast({keys} as bpchar[]))"),
+                "bigint" => raw!("any(cast((select cast({keys} as bigint[])) as bigint[]))"),
+                "integer" => raw!("any(cast((select cast({keys} as integer[])) as integer[]))"),
+                "smallint" => raw!("any(cast((select cast({keys} as smallint[])) as smallint[]))"),
+                "uuid" => raw!("any(cast((select cast({keys} as uuid[])) as uuid[]))"),
+                "text" | "character varying" => raw!("any(cast((select cast({keys} as text[])) as text[]))"),
+                "character" => raw!("any(cast((select cast({keys} as bpchar[])) as bpchar[]))"),
                 _ => return None,
             };
             Some(col(&key).eq(keys))
