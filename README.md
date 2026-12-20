@@ -2,12 +2,12 @@
 
 Typed groups of settings for a [Halogen](https://github.com/halogenhq/halogen) panel's settings page and the application's own code, in one table behind the application's cache. A group is a struct of yours. A page edits it through the plugin's store, and your code reads it with one typed call.
 
-| Edition | Package |
+| Language | Package |
 |---|---|
-| [Laravel for Rust](rust/README.md) | `halogen-settings` |
-| [Laravel for Go](go/README.md) | `github.com/halogenhq/halogen-settings/go` |
+| [Laravel Rust](rust/README.md) | `halogen-settings` |
+| [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-settings/go` |
 
-Neither package has a release yet. An edition's README has its installation from this repository, its use, its compatibility and its tests.
+Neither package has a release yet. Each language's README has its installation from this repository, its use, its compatibility and its tests.
 
 - **No lost save.** The page reads the group's row and checks each save against its revision, read with the row locked, so a save that another overtook merges in the form, field by field.
 - **A cache that stays right.** The cache serves the application's own reads. A save puts the group there once it commits, and a read fills a missing entry without ever replacing one, so a read that raced a save can't bring old values back.
@@ -26,7 +26,7 @@ A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANG
 Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
 
 - Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
-- The database that the edition's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
+- The database that the language's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
 
 ## License
 

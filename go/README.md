@@ -1,4 +1,4 @@
-# halogen-settings for Laravel for Go
+# halogen-settings for Laravel Go
 
 Typed groups of settings for a [Halogen](https://github.com/halogenhq/halogen) panel's settings page and your application's own code, in one table behind the application's cache, with their secrets encrypted.
 
