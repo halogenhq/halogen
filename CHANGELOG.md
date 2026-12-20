@@ -313,6 +313,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- An icon follows its column's `alignment` in the list's table: it stayed at the start of a centred or end-aligned cell, linked or not, in both directions. A `CheckboxColumn` lines up with its heading, which it passed by 4 px centred and 8 px at the end.
 - On PostgreSQL, a full-text search reads the scores of its matches and the keys that it found once, in both editions, whatever plan the table's statistics lead to. Statistics that counted no post, as an emptied table's after a vacuum, had a list of ten thousand found posts scan the table again and parse the keys again for each post, past ten seconds.
 - In Go, the JSON Schema of a moment has the format `date-time` and that of a calendar date the format `date`, in `describe-resources`, the API's document and a representation, as in Rust.
 - In Go, a list's page sums its columns over its records by their keys, as in Rust. It searched and filtered again for them, so a searched page looked its related records up twice and, on PostgreSQL, read a full-text search's keys twice.
