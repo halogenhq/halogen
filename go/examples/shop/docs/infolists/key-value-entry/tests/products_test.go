@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "KeyValueEntry"
+// Package tests holds the test of the page "KeyValueEntry"
 // (docs/go/infolists/key-value-entry.md).
 package tests
 

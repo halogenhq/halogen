@@ -1,5 +1,5 @@
-// Package metrics holds the request timing of the Go edition's page "Add
-// panel middleware" (docs/go/panels/middleware.md).
+// Package metrics holds the request timing of the page "Add panel middleware"
+// (docs/go/panels/middleware.md).
 package metrics
 
 //#region panels/middleware/1

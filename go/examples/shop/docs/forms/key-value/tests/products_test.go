@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "KeyValue"
+// Package tests holds the test of the page "KeyValue"
 // (docs/go/forms/key-value.md).
 package tests
 

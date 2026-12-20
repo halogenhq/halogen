@@ -1,5 +1,5 @@
 // Package findings holds the declarations that halogen:doctor reports on, of
-// the Go edition's page "Check a release with halogen:doctor"
+// the page "Check a release with halogen:doctor"
 // (docs/go/deployment/doctor.md).
 package findings
 

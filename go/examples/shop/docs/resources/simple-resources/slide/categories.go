@@ -1,5 +1,5 @@
-// Package admin holds the slide-over of the Go edition's page "Manage
-// records in modals" (docs/go/resources/simple-resources.md).
+// Package admin holds the slide-over of the page "Manage records in modals"
+// (docs/go/resources/simple-resources.md).
 package admin
 
 //#region resources/simple-resources/2

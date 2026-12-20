@@ -1,6 +1,5 @@
-// Package plugins holds the Catalog links plugin that reads its value, of
-// the Go edition's page "Plugin registration and lifecycle"
-// (docs/go/plugins/reference.md).
+// Package plugins holds the Catalog links plugin that reads its value, of the
+// page "Plugin registration and lifecycle" (docs/go/plugins/reference.md).
 package plugins
 
 //#region plugins/reference/2

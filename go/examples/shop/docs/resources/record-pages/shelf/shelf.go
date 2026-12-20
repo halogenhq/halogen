@@ -1,5 +1,5 @@
-// Package admin holds the Shelf page of the Go edition's page "Add pages
-// under a record" (docs/go/resources/record-pages.md).
+// Package admin holds the Shelf page of the page "Add pages under a record"
+// (docs/go/resources/record-pages.md).
 package admin
 
 //#region resources/record-pages/2

@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Field basics"
+// Package tests holds the test of the page "Field basics"
 // (docs/go/forms/field-basics.md).
 package tests
 

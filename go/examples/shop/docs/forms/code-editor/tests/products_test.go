@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "CodeEditor"
+// Package tests holds the test of the page "CodeEditor"
 // (docs/go/forms/code-editor.md).
 package tests
 

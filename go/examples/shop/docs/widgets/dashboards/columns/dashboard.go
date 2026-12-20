@@ -1,6 +1,5 @@
-// Package admin holds the home dashboard of three columns on wide screens,
-// of the Go edition's page "Build a dashboard"
-// (docs/go/widgets/dashboards.md).
+// Package admin holds the home dashboard of three columns on wide screens, of
+// the page "Build a dashboard" (docs/go/widgets/dashboards.md).
 package admin
 
 //#region widgets/dashboards/2

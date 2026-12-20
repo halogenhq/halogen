@@ -1,6 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Add inputs the
-// record doesn't store" (docs/go/forms/extra-inputs.md) that a panel's
-// package holds.
+// Package admin holds the samples of the page "Add inputs the record doesn't
+// store" (docs/go/forms/extra-inputs.md) that a panel's package holds.
 package admin
 
 //#region forms/extra-inputs/1

@@ -1,5 +1,5 @@
 // Package admin holds the settings of the authenticator app's codes, of the
-// Go edition's page "Configure multi-factor authentication"
+// page "Configure multi-factor authentication"
 // (docs/go/users-and-access/mfa.md).
 package admin
 

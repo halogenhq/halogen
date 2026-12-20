@@ -1,5 +1,5 @@
-// Package admin holds the badge of the customers' orders manager of the Go
-// edition's page "Relation managers" (docs/go/resources/relation-managers.md).
+// Package admin holds the badge of the customers' orders manager of the page
+// "Relation managers" (docs/go/resources/relation-managers.md).
 package admin
 
 import (

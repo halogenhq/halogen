@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "TextInputColumn"
+// Package admin holds the samples of the page "TextInputColumn"
 // (docs/go/tables/text-input-column.md).
 package admin
 

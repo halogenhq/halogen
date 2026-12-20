@@ -1,5 +1,5 @@
-// Package tests checks the overdue color of the Go edition's page
-// "IconColumn" (docs/go/tables/icon-column.md).
+// Package tests checks the overdue color of the page "IconColumn"
+// (docs/go/tables/icon-column.md).
 package tests
 
 //#region tables/icon-column/18

@@ -1,6 +1,6 @@
-// Package admin holds the cancel action of the Go edition's page "Write an
-// action" (docs/go/actions/write-an-action.md), and the orders' resource
-// that lists it.
+// Package admin holds the cancel action of the page "Write an action"
+// (docs/go/actions/write-an-action.md), and the orders' resource that lists
+// it.
 package admin
 
 //#region actions/write-an-action/2

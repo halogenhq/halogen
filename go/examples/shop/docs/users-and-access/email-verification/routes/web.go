@@ -1,6 +1,5 @@
-// Package routes holds the application's routes of the Go edition's page
-// "Require verified email addresses"
-// (docs/go/users-and-access/email-verification.md).
+// Package routes holds the application's routes of the page "Require verified
+// email addresses" (docs/go/users-and-access/email-verification.md).
 package routes
 
 //#region users-and-access/email-verification/3
@@ -13,7 +12,7 @@ import (
 )
 
 // Web registers the page that verification links open, under the name by
-// which Laravel for Go's links reach it.
+// which Laravel Go's links reach it.
 func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
 		Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))

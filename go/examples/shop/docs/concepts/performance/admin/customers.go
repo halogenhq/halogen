@@ -1,5 +1,5 @@
-// Package admin holds the sample of the Go edition's page "Where a panel
-// spends its time" (docs/go/concepts/performance.md).
+// Package admin holds the sample of the page "Where a panel spends its time"
+// (docs/go/concepts/performance.md).
 package admin
 
 //#region concepts/performance/1

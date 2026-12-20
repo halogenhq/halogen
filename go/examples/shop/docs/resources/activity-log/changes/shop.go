@@ -1,5 +1,5 @@
-// Package admin holds the panel whose My changes item opens the member's
-// own entries, of the Go edition's page "Keep an activity log"
+// Package admin holds the panel whose My changes item opens the member's own
+// entries, of the page "Keep an activity log"
 // (docs/go/resources/activity-log.md).
 package admin
 

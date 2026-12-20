@@ -1,5 +1,5 @@
 // Package admin holds the home dashboard that leaves out a plugin's widget,
-// of the Go edition's page "Plugin registration and lifecycle"
+// of the page "Plugin registration and lifecycle"
 // (docs/go/plugins/reference.md).
 package admin
 

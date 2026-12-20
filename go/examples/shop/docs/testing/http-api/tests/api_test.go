@@ -1,4 +1,4 @@
-// Package tests holds the tests of the Go edition's page "Test the HTTP API"
+// Package tests holds the tests of the page "Test the HTTP API"
 // (docs/go/testing/http-api.md).
 package tests
 

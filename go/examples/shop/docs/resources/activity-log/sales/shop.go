@@ -1,6 +1,5 @@
-// Package admin holds the panel whose Activity item stands third under
-// Sales, of the Go edition's page "Keep an activity log"
-// (docs/go/resources/activity-log.md).
+// Package admin holds the panel whose Activity item stands third under Sales,
+// of the page "Keep an activity log" (docs/go/resources/activity-log.md).
 package admin
 
 import activity "shop/docs/resources/activity-log/admin"

@@ -1,5 +1,5 @@
-// Package admin holds the customers' resource of the Go edition's page
-// "Customize the Create page" (docs/go/resources/create-page.md).
+// Package admin holds the customers' resource of the page "Customize the
+// Create page" (docs/go/resources/create-page.md).
 package admin
 
 //#region resources/create-page/1

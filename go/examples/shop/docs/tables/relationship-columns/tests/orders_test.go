@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Relationship and
-// aggregate columns" (docs/go/tables/relationship-columns.md).
+// Package tests holds the test of the page "Relationship and aggregate
+// columns" (docs/go/tables/relationship-columns.md).
 package tests
 
 //#region tables/relationship-columns/9

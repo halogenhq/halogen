@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Relationship
-// selects" (docs/go/forms/relationship-select.md).
+// Package tests holds the test of the page "Relationship selects"
+// (docs/go/forms/relationship-select.md).
 package tests
 
 //#region forms/relationship-select/16

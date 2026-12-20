@@ -1,5 +1,5 @@
-// Package admin holds a link to an order's edit page, of the Go edition's
-// page "Route registration and typed URLs" (docs/go/reference/routes.md).
+// Package admin holds a link to an order's edit page, of the page "Route
+// registration and typed URLs" (docs/go/reference/routes.md).
 package admin
 
 //#region reference/routes/2

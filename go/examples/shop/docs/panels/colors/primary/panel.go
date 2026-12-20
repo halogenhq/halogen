@@ -1,5 +1,5 @@
-// Package admin holds the panel with its primary color alone of the Go
-// edition's page "Colors" (docs/go/panels/colors.md).
+// Package admin holds the panel with its primary color alone of the page
+// "Colors" (docs/go/panels/colors.md).
 package admin
 
 import (

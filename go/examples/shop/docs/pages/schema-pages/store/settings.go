@@ -1,6 +1,5 @@
-// Package admin holds the settings page over a store, of the Go edition's
-// page "Build a page from fields, tables and widgets"
-// (docs/go/pages/schema-pages.md).
+// Package admin holds the settings page over a store, of the page "Build a
+// page from fields, tables and widgets" (docs/go/pages/schema-pages.md).
 package admin
 
 import (

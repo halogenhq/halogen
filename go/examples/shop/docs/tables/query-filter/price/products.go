@@ -1,6 +1,5 @@
-// Package admin holds the price filter of the Go edition's page
-// "QueryFilter" (docs/go/tables/query-filter.md), whose form asks for a
-// range of prices.
+// Package admin holds the price filter of the page "QueryFilter"
+// (docs/go/tables/query-filter.md), whose form asks for a range of prices.
 package admin
 
 //#region tables/query-filter/5

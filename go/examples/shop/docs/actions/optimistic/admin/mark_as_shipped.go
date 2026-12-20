@@ -1,5 +1,5 @@
-// Package admin holds the actions of the Go edition's page "Show the
-// outcome at once" (docs/go/actions/optimistic.md).
+// Package admin holds the actions of the page "Show the outcome at once"
+// (docs/go/actions/optimistic.md).
 package admin
 
 //#region actions/optimistic/1

@@ -1,6 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Grid, Flex and
-// container sizes" (docs/go/layouts/grid-and-flex.md) that a panel's package
-// holds.
+// Package admin holds the samples of the page "Grid, Flex and container
+// sizes" (docs/go/layouts/grid-and-flex.md) that a panel's package holds.
 package admin
 
 //#region layouts/grid-and-flex/1

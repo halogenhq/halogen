@@ -1,5 +1,5 @@
 // Package search holds the team's handbook as a global search provider, of
-// the Go edition's page "Make records findable from global search"
+// the page "Make records findable from global search"
 // (docs/go/resources/global-search.md).
 package search
 

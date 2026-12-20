@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "CheckboxList"
+// Package tests holds the test of the page "CheckboxList"
 // (docs/go/forms/checkbox-list.md).
 package tests
 
