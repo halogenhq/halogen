@@ -1,6 +1,6 @@
 ---
 name: halogen
-description: Build admin panels with Halogen in a Laravel for Rust application. Use for panels, resources, forms, tables, infolists, actions, widgets, pages, policies, tenancy, plugins and panel tests, and for porting Filament code.
+description: Build admin panels with Halogen in a Laravel Rust application. Use for panels, resources, forms, tables, infolists, actions, widgets, pages, policies, tenancy, plugins and panel tests, and for porting Filament code.
 ---
 
 # Build with Halogen
@@ -29,11 +29,11 @@ Read the page of your task before you write, with `read-doc` or on the site. The
 
 - [The index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) lists every page with its description and its Markdown URL. An application on Halogen's `main` branch has [an index of its own](https://halogenhq.dev/llms.mdx/rust/docs/main/llms.txt).
 - A page's Markdown is at its URL under `/llms.mdx`, with `.md` appended: [`https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md`](https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md). A section's first page is the section's name, as in `forms.md`.
-- [One file](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt) holds the whole edition.
+- [One file](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt) holds every page of that index.
 
 Then check each signature in the resolved crate, under `~/.cargo/registry/src` or in [the API reference](https://docs.rs/halogen). When a page names a method that the crate doesn't have, the crate is right.
 
-Models, migrations, queues, mail and the framework's other topics belong to the documentation of Laravel for Rust, at the version that the lock file resolves.
+Models, migrations, queues, mail and the framework's other topics belong to the documentation of Laravel Rust, at the version that the lock file resolves.
 
 ## Find the page
 

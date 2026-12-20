@@ -1,6 +1,6 @@
 ---
 name: halogen
-description: Build admin panels with Halogen in a Laravel for Go application. Use for panels, resources, forms, tables, infolists, actions, widgets, pages, policies, tenancy, plugins and panel tests, and for porting Filament code.
+description: Build admin panels with Halogen in a Laravel Go application. Use for panels, resources, forms, tables, infolists, actions, widgets, pages, policies, tenancy, plugins and panel tests, and for porting Filament code.
 ---
 
 # Build with Halogen
@@ -25,15 +25,15 @@ If the server is missing, ask the developer to register `go run -tags halogen_de
 
 ## Read the documentation of the resolved version
 
-Run `go list -m halogenhq.dev/halogen` to identify the application's module. Halogen 0.5.0 is the first Go release, tagged `go/v0.5.0`. It requires Laravel for Go 0.4 (`go.laravel.com v0.4.0`).
+Run `go list -m halogenhq.dev/halogen` to identify the application's module. Halogen 0.5.0 is the first Go release, tagged `go/v0.5.0`. It requires Laravel Go 0.4 (`go.laravel.com v0.4.0`).
 
 Read the relevant page with `read-doc` before editing. The links below use `0.x` for the latest release. Substitute `main` for a development build from that branch.
 
 - [The index](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms.txt) lists every page with its description and its Markdown URL.
 - A page's Markdown is at its URL under `/llms.mdx`, with `.md` appended: [`https://halogenhq.dev/llms.mdx/go/docs/0.x/forms/text-input.md`](https://halogenhq.dev/llms.mdx/go/docs/0.x/forms/text-input.md). A section's first page is the section's name, as in `forms.md`.
-- [One file](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms-full.txt) holds the whole edition.
+- [One file](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms-full.txt) holds every page of that index.
 
-Check signatures against the installed module, for example with `go doc halogenhq.dev/halogen/form.TextInput`. Follow the module if a page differs. For models, migrations, queues, mail and other framework features, read Laravel for Go's docs for the version selected by `go.mod`.
+Check signatures against the installed module, for example with `go doc halogenhq.dev/halogen/form.TextInput`. Follow the module if a page differs. For models, migrations, queues, mail and other framework features, read Laravel Go's docs for the version selected by `go.mod`.
 
 ## Find the page
 
