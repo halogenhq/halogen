@@ -259,7 +259,7 @@ impl halogen::ResourceHooks for IssueResource {
         table
             .columns((
                 TextColumn::new(Issue::number).prefix("#").sortable(),
-                TextColumn::new(Issue::subject).searchable().limit(60),
+                TextColumn::new(Issue::subject).searchable().limit(60).card_title(),
                 TextColumn::new(Issue::preheader)
                     .translatable()
                     .limit(60)
@@ -271,7 +271,8 @@ impl halogen::ResourceHooks for IssueResource {
                     .colors([
                         (IssueStatus::Scheduled, Color::Warning),
                         (IssueStatus::Sent, Color::Success),
-                    ]),
+                    ])
+                    .card_badge(),
                 // The issues that no one has scheduled yet come first, either way. The send time
                 // reads in the newsletter's zone, as the form sets it, wherever the editor is.
                 TextColumn::new(Issue::send_at)
@@ -279,14 +280,17 @@ impl halogen::ResourceHooks for IssueResource {
                     .date_time()
                     .timezone(SEND_ZONE)
                     .sortable()
-                    .sort_nulls(Nulls::First),
+                    .sort_nulls(Nulls::First)
+                    .card_meta(),
                 TextColumn::new(Issue::sent_at)
                     .label(Newsroom::IssuesSent)
                     .date_time()
-                    .sortable(),
+                    .sortable()
+                    .card_meta(),
                 ProgressColumn::new(Issue::reached)
                     .label(Newsroom::IssuesReached)
-                    .max(Issue::readers),
+                    .max(Issue::readers)
+                    .card_meta(),
             ))
             // What the desk translates before an issue is scheduled.
             .filters((UntranslatedFilter::new(Issue::preheader).label(Newsroom::IssuesPreheaderUntranslated),))

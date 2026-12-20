@@ -54,7 +54,9 @@ describe('EntryView', () => {
             label: 'Reserved seats',
             maxValue: 100,
         };
-        const { rerender } = render(<EntryView component={seats} value={6} maxValue={80} />);
+        const { rerender } = render(
+            <EntryView component={seats} value={6} values={{ $maxValues: { reserved_seats: 80 } }} />,
+        );
         const read = () => screen.getByRole('progressbar', { name: 'Reserved seats' }).getAttribute('aria-valuetext');
         expect(read()).toBe('6 of 80');
         rerender(<EntryView component={seats} value={6} />);

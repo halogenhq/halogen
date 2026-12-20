@@ -34,7 +34,7 @@ export function ProgressBar({
 
 export function BarTrack({ color, className }: { color?: Color; className?: string }) {
     return (
-        <ProgressTrack className={cn('progress-track h-1.5 overflow-hidden rounded-full bg-muted', className)}>
+        <ProgressTrack className={cn('progress-track h-1.5 overflow-hidden rounded-full bg-border', className)}>
             <ProgressIndicator
                 className="h-full bg-primary transition-all duration-(--duration-fast)"
                 style={color && { backgroundColor: colorClass(color, 'chart') }}

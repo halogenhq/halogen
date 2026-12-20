@@ -24,7 +24,7 @@ export function ProgressColumnCell({
             max={ownMaxValue(record, column.name) ?? column.maxValue}
             label={column.label}
             placeholder={column.placeholder}
-            className="w-20"
+            className="w-16"
         />
     );
     if (own?.tooltip) {
@@ -40,7 +40,7 @@ export function ProgressColumnCell({
     }
     if (!own?.description) return link ? link(content) : content;
     return (
-        <div className={cn('inline-flex flex-col', CELL_ITEMS)}>
+        <div className={cn('inline-flex flex-col align-top', CELL_ITEMS)}>
             {link ? link(content) : content}
             <span data-cell-description="" className={cn('text-xs text-muted-foreground', CELL_DESCRIPTION)}>
                 {own.description}
@@ -50,7 +50,8 @@ export function ProgressColumnCell({
 }
 
 // The bar comes before its text, which keeps the bars of a list in line whatever their figures. Screen readers read the
-// text as the bar's value, so the visible one is hidden from them.
+// text as the bar's value, so the visible one is hidden from them. `align-top` keeps the text on the row's line, since the
+// bar, which has no baseline, comes first.
 export function ProgressFigure({
     format,
     value,
@@ -79,7 +80,7 @@ export function ProgressFigure({
             max={bar.max}
             aria-label={label}
             getValueLabel={() => text}
-            className="inline-flex items-center gap-2"
+            className="inline-flex items-center gap-2 align-top"
         >
             <BarTrack color={bar.color} className={cn('shrink-0', className)} />
             <ProgressValue className="whitespace-nowrap tabular-nums">{text}</ProgressValue>

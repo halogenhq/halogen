@@ -36,7 +36,6 @@ import {
     type Tab,
 } from '@halogenhq/core';
 import { pageCards } from '@halogenhq/core/page-cards';
-import { ownMaxValue } from '@halogenhq/core/progress';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
 import { memo, type CSSProperties, type ReactNode, useEffect, useMemo, useRef } from 'react';
@@ -362,15 +361,14 @@ function FieldBox({
 }
 
 function EntryItem({ component, place, context }: ItemProps<EntryComponent | CustomEntry>) {
-    const value = useFormSelector(context.store, (form) => form.record?.[component.name]);
-    const maxValue = useFormSelector(context.store, (form) => form.record && ownMaxValue(form.record, component.name));
+    const record = useFormSelector(context.store, (form) => form.record);
     return (
         <div className={cn('min-w-0', place.className)} style={place.style}>
             <Suspense fallback={<Skeleton className="h-control" />}>
                 <EntryView
                     component={component}
-                    value={value}
-                    maxValue={maxValue}
+                    value={record?.[component.name]}
+                    values={record}
                     url={context.entryUrls[component.name]}
                     inForm={context.operation !== 'view'}
                 />

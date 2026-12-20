@@ -47,7 +47,8 @@ type Props = {
     value: unknown;
     // As the server gave the entry on this record.
     url?: string;
-    maxValue?: unknown;
+    // What holds the entry's value, as the record or an item, where a progress entry finds its own maximum.
+    values?: Readonly<Record<string, unknown>>;
     // Only an infolist renders a repeatable entry's children.
     renderSchema?: RenderSchema;
     renderSuffixAction?: RenderSuffixAction;
@@ -65,7 +66,7 @@ export function EntryView({
     component,
     value,
     url,
-    maxValue,
+    values,
     renderSchema,
     renderSuffixAction,
     nested,
@@ -76,13 +77,7 @@ export function EntryView({
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
     const labelId = `${name}-label`;
     const shown = (
-        <EntryContent
-            component={component}
-            value={value}
-            maxValue={maxValue}
-            renderSchema={renderSchema}
-            nested={nested}
-        />
+        <EntryContent component={component} value={value} values={values} renderSchema={renderSchema} nested={nested} />
     );
     const href = url && isSafeUrl(url) ? url : undefined;
     const newTab = !!component.openUrlInNewTab;
@@ -141,7 +136,7 @@ export function EntryView({
     );
 }
 
-function EntryContent({ component, value, maxValue, renderSchema, nested }: Omit<Props, 'url' | 'renderSuffixAction'>) {
+function EntryContent({ component, value, values, renderSchema, nested }: Omit<Props, 'url' | 'renderSuffixAction'>) {
     if (isCustomEntry(component)) {
         return <HostComponent<CustomEntryProps> name={component.component} props={{ component, value }} />;
     }
@@ -157,7 +152,7 @@ function EntryContent({ component, value, maxValue, renderSchema, nested }: Omit
         case 'ColorEntry':
             return <ColorEntryContent component={component} value={value} />;
         case 'ProgressEntry':
-            return <ProgressEntryContent component={component} value={value} maxValue={maxValue} />;
+            return <ProgressEntryContent component={component} value={value} values={values} />;
         case 'CodeEntry':
             return (
                 <BrowserSuspense fallback={<Skeleton aria-hidden className="h-16 w-full" />}>

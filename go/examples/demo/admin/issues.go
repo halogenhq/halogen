@@ -153,17 +153,18 @@ func Issues() *Resource[models.Issue] {
 		Table(func(i *models.Issue) *table.Table {
 			return table.New(
 				table.NewTextColumn(&i.Number).Prefix("#").Sortable(),
-				table.NewTextColumn(&i.Subject).Searchable().Limit(60),
+				table.NewTextColumn(&i.Subject).Searchable().Limit(60).CardTitle(),
 				table.NewTextColumn(&i.Preheader).Translatable().Limit(60).Placeholder(newsroom.Words.Label("issues.no_preheader")).ToggleableHiddenByDefault(),
 				table.NewTextColumn(&i.Status).Badge().
 					Labels(issueStatusLabels()...).
-					Colors(table.ValueColor(models.IssueStatusScheduled, schema.ColorWarning), table.ValueColor(models.IssueStatusSent, schema.ColorSuccess)),
+					Colors(table.ValueColor(models.IssueStatusScheduled, schema.ColorWarning), table.ValueColor(models.IssueStatusSent, schema.ColorSuccess)).
+					CardBadge(),
 				// The issues that no one has scheduled yet come first, either
 				// way. The send time reads in the newsletter's zone, as the
 				// form sets it, wherever the editor is.
-				table.NewTextColumn(&i.SendAt).Label(newsroom.Words.Label("issues.sends")).DateTime().Timezone(sendZone).Sortable().SortNulls(table.NullsFirst),
-				table.NewTextColumn(&i.SentAt).Label(newsroom.Words.Label("issues.sent")).DateTime().Sortable(),
-				table.NewProgressColumn(&i.Reached).Label(newsroom.Words.Label("issues.reached")).Max(&i.Readers),
+				table.NewTextColumn(&i.SendAt).Label(newsroom.Words.Label("issues.sends")).DateTime().Timezone(sendZone).Sortable().SortNulls(table.NullsFirst).CardMeta(),
+				table.NewTextColumn(&i.SentAt).Label(newsroom.Words.Label("issues.sent")).DateTime().Sortable().CardMeta(),
+				table.NewProgressColumn(&i.Reached).Label(newsroom.Words.Label("issues.reached")).Max(&i.Readers).CardMeta(),
 			).
 				// What the desk translates before an issue is scheduled.
 				Filters(table.NewUntranslatedFilter(&i.Preheader).Label(newsroom.Words.Label("issues.preheader_untranslated"))).

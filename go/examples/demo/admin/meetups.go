@@ -281,13 +281,14 @@ func meetupTable(m *models.Meetup) *table.Table {
 		// The night's first photos beside its title, as the event page leads
 		// with them.
 		medialibrary.NewMediaThumbnailsColumn("thumbnails", thumbnails()).Label(newsroom.Words.Label("meetups.photos")).Toggleable(),
-		table.NewTextColumn(&m.Title).Sortable().Searchable(),
+		table.NewTextColumn(&m.Title).Sortable().Searchable().CardTitle(),
 		table.NewTextColumn(&m.Kind).
 			Badge().
 			Labels(labelsOf(models.MeetupKinds, models.MeetupKind.Label)...).
 			Colors(table.ValueColor(models.MeetupKindWorkshop, schema.ColorWarning), table.ValueColor(models.MeetupKindSocial, schema.ColorSuccess)).
-			Color(schema.ColorInfo),
-		table.NewRelationshipTextColumn(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Sortable().Searchable(),
+			Color(schema.ColorInfo).
+			CardBadge(),
+		table.NewRelationshipTextColumn(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Sortable().Searchable().CardMeta(),
 		// An organiser checks a streamed meetup's stream from the list,
 		// beside the open page, and sees how many of the meetups they plan
 		// stream and how many fill a room alone.
@@ -328,7 +329,8 @@ func meetupTable(m *models.Meetup) *table.Table {
 					return ""
 				}
 				return *m.CancellationReason
-			}),
+			}).
+			CardMeta(),
 		table.NewTextColumn(&m.EndsAt).Label(newsroom.Words.Label("meetups.ends")).Time().ToggleableHiddenByDefault(),
 		table.NewProgressColumn(&m.ReservedSeats).
 			Max(&m.Capacity).
@@ -338,7 +340,8 @@ func meetupTable(m *models.Meetup) *table.Table {
 					return ""
 				}
 				return newsroom.Words.Message(ctx, "meetups.unlimited")
-			}),
+			}).
+			CardMeta(),
 		table.NewTextColumn(&m.Price).Money("VND").Placeholder(newsroom.Words.Label("meetups.free")).ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Languages).List().LimitList(2).ToggleableHiddenByDefault(),
 		// Organizers spot the meetups that still lack a programme.

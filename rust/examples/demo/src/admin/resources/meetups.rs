@@ -428,7 +428,7 @@ impl halogen::ResourceHooks for MeetupResource {
                 MediaThumbnails::column("thumbnails", thumbnails())
                     .label(Newsroom::MeetupsPhotos)
                     .toggleable(),
-                TextColumn::new(Meetup::title).sortable().searchable(),
+                TextColumn::new(Meetup::title).sortable().searchable().card_title(),
                 TextColumn::new(Meetup::kind)
                     .badge()
                     .labels(MeetupKind::options())
@@ -436,12 +436,14 @@ impl halogen::ResourceHooks for MeetupResource {
                         (MeetupKind::Workshop, Color::Warning),
                         (MeetupKind::Social, Color::Success),
                     ])
-                    .color(Color::Info),
+                    .color(Color::Info)
+                    .card_badge(),
                 TextColumn::relationship(Meetup::venue, Venue::name)
                     .label(Newsroom::Venue)
                     .icon(Icon::MapPin)
                     .sortable()
-                    .searchable(),
+                    .searchable()
+                    .card_meta(),
                 // An organiser checks a streamed meetup's stream from the list, beside the open page, and
                 // sees how many of the meetups they plan stream and how many fill a room alone.
                 IconColumn::new(Meetup::online)
@@ -464,7 +466,8 @@ impl halogen::ResourceHooks for MeetupResource {
                     .sortable()
                     .color_with(|meetup: &Meetup| meetup.cancelled_at.map(|_| Color::Danger))
                     .icon_with(|meetup: &Meetup| meetup.cancelled_at.map(|_| Icon::CalendarX))
-                    .tooltip_with(|meetup: &Meetup| meetup.cancellation_reason.clone()),
+                    .tooltip_with(|meetup: &Meetup| meetup.cancellation_reason.clone())
+                    .card_meta(),
                 TextColumn::new(Meetup::ends_at)
                     .label(Newsroom::MeetupsEnds)
                     .time()
@@ -474,7 +477,8 @@ impl halogen::ResourceHooks for MeetupResource {
                     .thresholds([(50, Color::Warning), (100, Color::Danger)])
                     .description_with(|meetup: &Meetup| {
                         meetup.capacity.is_none().then(|| Newsroom::MeetupsUnlimited.message())
-                    }),
+                    })
+                    .card_meta(),
                 TextColumn::new(Meetup::price)
                     .money("VND")
                     .placeholder(Newsroom::MeetupsFree)
