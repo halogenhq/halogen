@@ -188,6 +188,27 @@ type Issue struct {
 	Lead Leadable `json:"lead,omitzero" model:"morph_to"`
 }
 
+// Delivery is how an issue of the newsletter reached its readers, as the
+// newsletter's provider reports it: once it's sent, and again as its readers
+// open it. Nobody types it in the panel.
+type Delivery struct {
+	model.Model
+
+	ID      int64 `json:"id"`
+	IssueID int64 `json:"issue_id"`
+	// Delivered is the addresses that took the email.
+	Delivered int32 `json:"delivered"`
+	// Opened is the readers who opened it, which an issue that tracks no
+	// opens leaves at zero.
+	Opened int32 `json:"opened"`
+	// Bounced is the addresses that refused it.
+	Bounced   int32     `json:"bounced"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	Issue *Issue `json:"issue,omitzero" model:"belongs_to"`
+}
+
 // TranslatableAttributes returns the columns that Spatie's
 // laravel-translatable-go translates: the preheader.
 func (*Issue) TranslatableAttributes() []string { return []string{"preheader"} }

@@ -12,7 +12,7 @@ import {
 } from '@modelcontextprotocol/client';
 
 import { catalog } from './backend';
-import { appCode, expect, logInThroughForm, SECRETS, test, toast } from './support';
+import { enterRecoveryCode, expect, logInThroughForm, test, toast } from './support';
 
 type Question = ElicitRequest['params'];
 
@@ -68,7 +68,7 @@ test('an editor’s clients publish posts in review once he confirms each', asyn
     expect((await confirmation).status()).toBe(423);
     errors.allow(/status of 423 \(Locked\)/);
     await panel.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await panel.getByLabel('Mã', { exact: true }).fill(await appCode(SECRETS['editor@example.com']));
+    await enterRecoveryCode(panel, 'editor', 'vi');
     await panel.waitForURL((url) => url.pathname === '/admin/forge/profile');
     await modal.getByLabel('Tên').fill(name);
     await modal.getByRole('checkbox', { name: 'Thao tác' }).check();

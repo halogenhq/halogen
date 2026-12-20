@@ -77,17 +77,19 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         ..
     } = saving;
     let increment_saved = &version.increment_saved;
+    let input = &lifecycle.input;
     quote! {
         /// Inserts the record that a create's input describes, through the model's setters,
         /// which run its hooks and dispatch its events, or through the action's replaced write or the
         /// resource's `create_record` in their place.
         async fn create_record(
             form: ::halogen::macro_support::FormInput,
+            input: &#input,
             scope: Scope<'_>,
             user: &#user,
             using: ::core::option::Option<&::halogen::ReplacedCreate<#user>>,
         ) -> ::laravel::Result<ResourceModel> {
-            let _ = (scope, user);
+            let _ = (scope, user, input);
             if let ::core::option::Option::Some(using) = using {
                 let mut form = form;
                 let data = form.take_data::<ResourceModel>();
@@ -116,10 +118,11 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         async fn update_record(
             record: &mut ResourceModel,
             form: ::halogen::macro_support::FormInput,
+            input: &#input,
             user: &#user,
             using: ::core::option::Option<&::halogen::ReplacedSave<#user>>,
         ) -> ::laravel::Result<()> {
-            let _ = user;
+            let _ = (user, input);
             if let ::core::option::Option::Some(using) = using {
                 let mut form = form;
                 let values = ::halogen::macro_support::form_values(form.take_data::<ResourceModel>());

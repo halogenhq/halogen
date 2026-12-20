@@ -241,21 +241,13 @@ impl Representation {
         T: Serialize + schemars::JsonSchema + for<'a> From<&'a M>,
     {
         Self {
-            serialize: represent::<M, T>,
+            serialize: crate::macro_support::represent::<M, T>,
             schema: || {
                 schemars::SchemaGenerator::new(schemars::generate::SchemaSettings::draft2020_12())
                     .into_root_schema_for::<T>()
             },
         }
     }
-}
-
-fn represent<M, T>(record: &ErasedRecord<'_>) -> laravel::Result<Value>
-where
-    M: Send + Sync + 'static,
-    T: Serialize + for<'a> From<&'a M>,
-{
-    Ok(serde_json::to_value(T::from(record.downcast_ref::<M>()?))?)
 }
 
 #[derive(Clone, Copy)]
@@ -271,6 +263,14 @@ impl InputMapping {
     {
         Self {
             decode: |values| Ok(I::decode(values)?.into().into_values()),
+            schema: I::json_schema,
+        }
+    }
+
+    // The whole input of a resource without pages, whose write checks and decodes it.
+    pub(crate) fn whole<I: Input>() -> Self {
+        Self {
+            decode: Ok,
             schema: I::json_schema,
         }
     }

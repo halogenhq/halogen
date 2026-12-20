@@ -5,7 +5,7 @@
 // the seeded admin, revokes from his Staff page, beside the token he forgot, which the seed keeps. Each token that a
 // scenario creates is named for the run and revoked before it ends, so the seed's tokens stay as they were. Minh and
 // Bao read the panel in Vietnamese.
-import { appCode, audit, expect, passChallenge, SECRETS, signIn, test, toast } from './support';
+import { audit, enterRecoveryCode, expect, logInThroughForm, signIn, test, toast } from './support';
 
 const PROFILE = '/admin/forge/profile';
 
@@ -15,11 +15,7 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     // A login of its own, which no scenario has confirmed yet.
     const context = await browser.newContext();
     const page = await context.newPage();
-    await page.goto('/admin/login');
-    await page.getByLabel('Email address').fill('editor@example.com');
-    await page.getByLabel('Password', { exact: true }).fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
-    await passChallenge(page, 'editor@example.com');
+    await logInThroughForm(page, 'editor');
     await page.goto(PROFILE);
 
     const name = `Claude Code ${run}`;
@@ -29,9 +25,9 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     await modal.getByLabel('Tên').fill(name);
     await modal.getByRole('button', { name: 'Tạo mã' }).click();
 
-    // No recent confirmation: the confirm page asks for his app's code, then New token opens again on his profile.
+    // No recent confirmation: the confirm page asks for his second factor, then New token opens again on his profile.
     await page.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await page.getByLabel('Mã', { exact: true }).fill(await appCode(SECRETS['editor@example.com']));
+    await enterRecoveryCode(page, 'editor', 'vi');
     await page.waitForURL((url) => url.pathname === PROFILE);
     await expect(modal).toBeVisible();
     // The open modal drops the query that reopened it, so a reload leaves it closed.

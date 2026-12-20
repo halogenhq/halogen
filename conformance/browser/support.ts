@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
 
-import { newsroom } from './backend';
+import { newsroom, words } from './backend';
 
 export { expect };
 
@@ -142,8 +142,8 @@ export const STAFF = {
 
 export type Role = keyof typeof STAFF;
 
-// What the run keeps for the server at `baseURL`: the saved sessions and the spent codes. One directory per server,
-// so runs against different Forges from one checkout don't share them.
+// What the run keeps for the server at `baseURL`: the saved sessions, the spent codes and the unspent recovery codes.
+// One directory per server, so runs against different Forges from one checkout don't share them.
 export const serverState = (baseURL = base.info().project.use.baseURL) =>
     fileURLToPath(new URL(`.auth/${new URL(baseURL!).host.replace(':', '-')}/`, import.meta.url));
 
@@ -170,6 +170,9 @@ export const SECRETS: Record<string, string> = {
     [STAFF.editor]: 'KRUGKICGN5ZGOZJ2EBGWS3TIEBHGO6LO',
 };
 
+// The language that the seeded admin and editor read the panel in, their profile and their confirm page among it.
+const LANGUAGES: Partial<Record<Role, string>> = { admin: 'en', editor: 'vi' };
+
 /** The bytes that the base32 text `secret` (RFC 4648, without padding) spells. */
 function base32(secret: string) {
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -191,11 +194,9 @@ function authenticationCode(secret: string, step: number) {
     return ((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
 }
 
-// The last step each secret spent on the server, which takes a code once and then only a later one. It lives in a file
-// because Playwright starts a new worker after a failed test; the setup project clears it on the run's fresh seed.
-const spentCodes = () => join(serverState(), 'codes.json');
-
-function readSpent(file: string): Record<string, number> {
+// What the run keeps in `file` by key. It lives in a file because Playwright starts a new worker after a failed test;
+// the setup project clears it on the run's fresh seed.
+function readKept<T>(file: string): Record<string, T> {
     try {
         return JSON.parse(readFileSync(file, 'utf8'));
     } catch {
@@ -203,23 +204,29 @@ function readSpent(file: string): Record<string, number> {
     }
 }
 
+function keep(file: string, key: string, value: unknown) {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ ...readKept(file), [key]: value }));
+}
+
+// The last step each secret spent on the server, which takes a code once and then only a later one.
+const spentCodes = () => join(serverState(), 'codes.json');
+
 // The Forges take the codes of the current step and the steps on either side. This takes the earliest unspent one,
-// skipping the previous step in the last 5 s, since the request may land in the next period. When a burst of logins
-// has spent all three, it waits for the next period.
-export async function appCode(secret: string) {
+// skipping the previous step in the last 5 s, since the request may land in the next period. A run spends at most two
+// codes of a secret in a period, since the logins and confirmations that don't test the code take recovery codes, so
+// one is always left.
+export function appCode(secret: string) {
     const file = spentCodes();
-    const spent = readSpent(file)[secret] ?? -Infinity;
-    for (;;) {
-        const now = period();
-        const closing = Date.now() % 30_000 > 25_000;
-        const step = [now - 1, now, now + 1].find((step) => step > spent && !(closing && step < now));
-        if (step !== undefined) {
-            mkdirSync(dirname(file), { recursive: true });
-            writeFileSync(file, JSON.stringify({ ...readSpent(file), [secret]: step }));
-            return authenticationCode(secret, step);
-        }
-        await new Promise((resolve) => setTimeout(resolve, (now + 1) * 30_000 - Date.now() + 250));
+    const spent = readKept<number>(file)[secret] ?? -Infinity;
+    const now = period();
+    const closing = Date.now() % 30_000 > 25_000;
+    const step = [now - 1, now, now + 1].find((step) => step > spent && !(closing && step < now));
+    if (step === undefined) {
+        throw new Error('Every code of the period is spent: use `enterRecoveryCode` where the code is untested.');
     }
+    keep(file, secret, step);
+    return authenticationCode(secret, step);
 }
 
 /**
@@ -230,11 +237,74 @@ export async function passChallenge(page: Page, email: string = STAFF.admin, lab
     const secret = SECRETS[email];
     if (!secret) throw new Error(`${email} has no authenticator app in the seed`);
     await page.waitForURL(CHALLENGE);
-    await page.getByLabel(label, { exact: true }).fill(await appCode(secret));
+    await page.getByLabel(label, { exact: true }).fill(appCode(secret));
     await page.waitForURL((url) => url.pathname !== CHALLENGE);
 }
 
-async function dashboardReady(page: Page) {
+// The recovery codes of the admin and the editor that no login has spent yet.
+const unspentRecoveryCodes = () => join(serverState(), 'recovery-codes.json');
+
+/**
+ * Replaces the recovery codes of `role`, whose session `page` is in, on their profile, and keeps the set that it shows
+ * once for the run's logins. A session that hasn't confirmed it's them lately goes through the confirm page first, with
+ * their app's code.
+ */
+export async function replaceRecoveryCodes(page: Page, role: Role) {
+    const t = words(LANGUAGES[role]!);
+    const regenerate = t['auth.multi_factor.recovery_codes.regenerate'];
+    const ask = async () => {
+        await page.goto('/admin/forge/profile');
+        await page.getByRole('button', { name: regenerate, exact: true }).click();
+        await page.getByRole('alertdialog').getByRole('button', { name: regenerate, exact: true }).click();
+    };
+    const shown = page.getByRole('dialog', { name: t['auth.multi_factor.recovery_codes.title'] });
+    const code = page.getByLabel(t['auth.multi_factor.code'], { exact: true });
+    await ask();
+    await shown.or(code).first().waitFor();
+    if (await code.isVisible()) {
+        await code.fill(appCode(SECRETS[STAFF[role]]));
+        await page.waitForURL('/admin/forge/profile');
+        await ask();
+        await shown.waitFor();
+    }
+    const codes = await shown.getByRole('listitem').allTextContents();
+    await shown.getByRole('button', { name: t['auth.multi_factor.recovery_codes.saved'], exact: true }).click();
+    await expect(shown).toBeHidden();
+    keep(unspentRecoveryCodes(), role, codes);
+}
+
+/**
+ * One of `role`'s recovery codes that no login has spent, which passes without waiting for their app's next period.
+ * When the set runs out, `role`'s saved session, which confirmed it's them as the setup project made the first set,
+ * replaces it in a context of its own.
+ */
+async function recoveryCode(page: Page, role: Role) {
+    if (!readKept<string[]>(unspentRecoveryCodes())[role]?.length) {
+        const browser = page.context().browser()!;
+        const context = await browser.newContext({ storageState: sessionFile(role) });
+        await replaceRecoveryCodes(await context.newPage(), role);
+        await context.close();
+    }
+    const [code, ...unspent] = readKept<string[]>(unspentRecoveryCodes())[role];
+    keep(unspentRecoveryCodes(), role, unspent);
+    return code;
+}
+
+/**
+ * Answers the challenge or the confirm page that `page` is on with one of `role`'s recovery codes, for a scenario that
+ * doesn't test their app's code. The page is in `language`.
+ */
+export async function enterRecoveryCode(page: Page, role: Role, language = 'en') {
+    const t = words(language);
+    const code = await recoveryCode(page, role);
+    await page.getByRole('button', { name: t['auth.multi_factor.challenge.use_recovery_code'], exact: true }).click();
+    const field = page.getByLabel(t['auth.multi_factor.recovery_code'], { exact: true });
+    await field.fill(code);
+    await field.press('Enter');
+}
+
+/** Waits for the dashboard that the page is on to be drawn and its deferred requests to end. */
+export async function dashboardReady(page: Page) {
     await page.getByRole('main').waitFor();
     // Navigating away during a dashboard reload can leave the session locked until its lease expires.
     await page.waitForLoadState('networkidle');
@@ -269,13 +339,16 @@ export async function submitLogin(page: Page, email: string, password = 'passwor
 }
 
 /**
- * Logs `role` in through the login form, the admin and the editor with a code of their authenticator app, and returns
- * on the drawn dashboard. It keeps nothing: a scenario that ends its session, or that tests the login, logs in this way
- * in a context of its own, so that the sessions that the setup project saved outlive it.
+ * Logs `role` in through the login form, the admin and the editor with one of their recovery codes, and returns on the
+ * drawn dashboard. It keeps nothing: a scenario that ends its session, or that tests the login, logs in this way in a
+ * context of its own, so that the sessions that the setup project saved outlive it.
  */
 export async function logInThroughForm(page: Page, role: Role) {
     await submitLogin(page, STAFF[role]);
-    if (SECRETS[STAFF[role]]) await passChallenge(page, STAFF[role]);
+    if (SECRETS[STAFF[role]]) {
+        await page.waitForURL(CHALLENGE);
+        await enterRecoveryCode(page, role);
+    }
     await page.waitForURL('/admin/forge');
     await dashboardReady(page);
 }

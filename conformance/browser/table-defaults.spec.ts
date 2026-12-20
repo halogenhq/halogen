@@ -5,7 +5,7 @@
 // post unchanged.
 import type { Page, Request } from '@playwright/test';
 
-import { columnIndex, expect, navigation, passChallenge, records, test, toast } from './support';
+import { CHALLENGE, columnIndex, enterRecoveryCode, expect, navigation, records, test, toast } from './support';
 
 const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch';
 const editPath = /^\/admin\/forge\/posts\/\d+\/edit$/;
@@ -32,12 +32,16 @@ function prefetchOfAnEditPage(page: Page, timeout = 2000) {
         .catch(() => null);
 }
 
-/** Logs in on the login page that the browser is on, with the second factor, without waiting for where it leads. */
+/**
+ * Logs the admin in on the login page that the browser is on, with one of her recovery codes, without waiting for where
+ * it leads.
+ */
 async function submitLogin(page: Page) {
     await page.getByLabel('Email address').fill('test@example.com');
     await page.getByLabel('Password', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Log in' }).click();
-    await passChallenge(page);
+    await page.waitForURL(CHALLENGE);
+    await enterRecoveryCode(page, 'admin');
 }
 
 /** Fills the comment form for the reader `name`, on a seeded post, approved so that it skips the queue. */

@@ -13,11 +13,10 @@ import {
     appCode,
     audit,
     CHALLENGE,
+    enterRecoveryCode,
     expect,
     logInThroughForm,
-    SECRETS,
     signIn,
-    STAFF,
     submitLogin,
     test,
     toast,
@@ -42,12 +41,15 @@ async function logOut(page: Page, name: string) {
     await page.waitForURL('/admin/login');
 }
 
-/** Confirms it's the admin, whom a change of a factor sent to the confirm page, which leads back to their profile. */
+/**
+ * Confirms it's the admin, whom a change of a factor sent to the confirm page, with one of her recovery codes, and
+ * returns on her profile, where the page leads back.
+ */
 async function confirmAsAdmin(page: Page) {
     await page.waitForURL('/admin/confirm-password');
     await page.getByRole('heading', { name: "Confirm it's you" }).waitFor();
     await audit(page, 'the confirm page');
-    await page.getByLabel('Code', { exact: true }).fill(await appCode(SECRETS[STAFF.admin]));
+    await enterRecoveryCode(page, 'admin');
     await page.waitForURL('/admin/forge/profile');
 }
 
@@ -99,7 +101,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await expect(dialog.getByRole('img', { name: 'QR code of the setup key' })).toBeVisible();
     const secret = await dialog.getByLabel('Setup key', { exact: true }).inputValue();
     expect(secret, 'a base32 setup key').toMatch(/^[A-Z2-7]{32}$/);
-    await dialog.getByLabel('Code', { exact: true }).fill(await appCode(secret));
+    await dialog.getByLabel('Code', { exact: true }).fill(appCode(secret));
 
     // The recovery codes show once, until they say they saved them.
     const codes = page.getByRole('dialog', { name: 'Recovery codes' });
@@ -118,7 +120,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await page.waitForURL(CHALLENGE);
     await page.getByRole('heading', { name: "Confirm it's you" }).waitFor();
     await audit(page, 'the challenge');
-    await page.getByLabel('Code', { exact: true }).fill(await appCode(secret));
+    await page.getByLabel('Code', { exact: true }).fill(appCode(secret));
     await page.waitForURL('/admin/forge');
 
     // The one after takes a recovery code instead, which then no longer passes.

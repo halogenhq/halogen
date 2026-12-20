@@ -277,6 +277,9 @@ func (r *resource) bootExposures(probe *bind.Probe) []error {
 		problems = append(problems, r.exposureProblems(at, &exposure)...)
 		r.resolved.exposures[at] = exposure
 	}
+	for at := range r.resolved.exposures {
+		problems = append(problems, r.pagelessExposure(bind.Interface(at), &r.resolved.exposures[at])...)
+	}
 
 	return problems
 }

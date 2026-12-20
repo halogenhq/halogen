@@ -34,6 +34,7 @@ pub(crate) mod navigation;
 mod nesting;
 mod notify;
 mod page_methods;
+mod pageless;
 mod projection;
 mod query;
 mod records;
@@ -170,6 +171,12 @@ impl<'a> Declaration<'a> {
         })
     }
 
+    /// Whether the resource has pages, which a resource declares with its form and its table, and a relation manager
+    /// always has.
+    pub(crate) fn has_pages(&self) -> bool {
+        self.manager.is_some() || self.args.representation.is_none()
+    }
+
     /// The registration's configuration, which the constructor holds, for a hook that takes it: `&()`
     /// for a resource without one.
     pub(crate) fn configuration_argument(&self) -> TokenStream {
@@ -267,8 +274,8 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         items: &hooks.items,
     };
     generics::check_generic(declaration)?;
-    let form = declaration.required("form", "Form")?;
-    let table = declaration.required("table", "Table")?;
+    let pages = pageless::Pages::of(declaration)?;
+    let (form, table) = (&pages.form, &pages.table);
     let lenses = Lenses::of(declaration)?;
     let configured_table = declaration
         .function("configured_table")
@@ -517,6 +524,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     );
     let write_facts = write_facts(Facts {
         generic_model: declaration.generic_model,
+        representation: args.representation.as_ref(),
         declared_transactions: &declared_transactions,
         has_tree,
         lifecycle: &lifecycle,

@@ -411,6 +411,77 @@ pub fn form_values<M>(data: FormData<M>) -> Map<String, Value> {
     data.into_values()
 }
 
+/// Checks `values`, the whole input of a resource without pages, by each of `rules`, the input's own and the
+/// resource's, as a request's input is checked before it decodes, and then decodes them as the input `I`. Every
+/// failed rule is in the one `422`.
+///
+/// # Errors
+///
+/// The `422` of the failed rules or of a value that doesn't decode, a `400` for values that don't fit `I`, and the
+/// error of a rule that can't run.
+pub async fn check_input<I: crate::Input>(
+    values: &Map<String, Value>,
+    rules: [laravel::validation::Rules; 2],
+) -> laravel::Result<()> {
+    let mut errors = laravel::validation::InvalidInput::new();
+    for rules in rules {
+        match rules.validate(values).await {
+            Ok(()) => {}
+            Err(laravel::validation::ValidationError::Invalid(invalid)) => {
+                for (field, messages) in invalid.errors() {
+                    for message in messages {
+                        errors.add(field, message);
+                    }
+                }
+            }
+            Err(laravel::validation::ValidationError::Failed(error)) => return Err(error),
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors.into());
+    }
+    I::decode(values.clone()).map(drop)
+}
+
+/// `record`, a record of a resource without pages over the model `M`, as its representation `T` reads it.
+///
+/// # Errors
+///
+/// When `record` isn't an `M`, or `T` doesn't serialize.
+pub fn represent<M, T>(record: &ErasedRecord<'_>) -> laravel::Result<Value>
+where
+    M: Send + Sync + 'static,
+    T: serde::Serialize + for<'a> From<&'a M>,
+{
+    Ok(serde_json::to_value(T::from(record.downcast_ref::<M>()?))?)
+}
+
+/// What the application's own code reaches of a resource: everything it has.
+pub const fn program_exposure() -> Exposure {
+    Exposure::whole()
+}
+
+/// `exposure`, which reads the records of a resource without pages as `T` unless it replaces it.
+pub fn represented<M, T>(mut exposure: Exposure) -> Exposure
+where
+    M: Send + Sync + 'static,
+    T: serde::Serialize + schemars::JsonSchema + for<'a> From<&'a M>,
+{
+    exposure
+        .representation
+        .get_or_insert_with(crate::resource::Representation::of::<M, T>);
+    exposure
+}
+
+/// `exposure`, which writes a record of a resource without pages from the values of its input `I` unless it takes an
+/// input of its own.
+pub fn taking<I: crate::Input>(mut exposure: Exposure) -> Exposure {
+    exposure
+        .input
+        .get_or_insert_with(crate::resource::InputMapping::whole::<I>);
+    exposure
+}
+
 /// The form of `resource` as `user` may see it, with the modals of its relationship selects that the
 /// related models' resources let them open.
 pub async fn form_for<U: PanelUser>(

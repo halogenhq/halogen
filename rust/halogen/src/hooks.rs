@@ -48,18 +48,32 @@ use crate::{ModelResource, ResourcePage, SubNavigation};
 /// `rules` for the columns and relations they name. Any method that isn't a hook belongs in an `impl`
 /// of its own.
 ///
+/// A resource that declares neither `form` nor `table` has no pages, and reaches its users through
+/// the HTTP API, the MCP server and the application's code alone. Its records read as the type that
+/// `representation = ..` names, and a write takes the whole of its `input = ..`, which validates
+/// itself and fills the record:
+///
+/// ```ignore
+/// #[halogen::resource(model = Webhook, policy = WebhookPolicy, representation = WebhookView, input = WebhookInput)]
+/// impl halogen::ResourceHooks for WebhookResource {
+///     fn api() -> ApiAccess<Self> {
+///         ApiAccess::read().create().update().delete()
+///     }
+/// }
+/// ```
+///
 /// Each create and save hook runs inside the write's transaction, when the write has one, and its
 /// error halts the write. Read the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources/lifecycle-hooks)
 /// for when each one runs.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a resource",
     label = "no `impl halogen::ResourceHooks` for this type",
-    note = "add `#[halogen::resource(model = .., policy = ..)]` to an `impl halogen::ResourceHooks for {Self}` block \
-            with `fn form` and `fn table`"
+    note = "add `#[halogen::resource(model = .., policy = ..)]` to an `impl halogen::ResourceHooks for {Self}` block"
 )]
 pub trait ResourceHooks: ModelResource + Sized {
     /// The extra input that the form sends beside its model's columns, as `input = PostInput`
-    /// declares it, which the create and save hooks take. `()` without one.
+    /// declares it, which the create and save hooks take, or the whole input of a resource without
+    /// pages. `()` without one.
     type Input: Input;
 
     /// The configuration of each registration of the resource, as `configuration = Shelf` declares
@@ -71,11 +85,15 @@ pub trait ResourceHooks: ModelResource + Sized {
     /// which `navigation_badge` takes. `()` for a resource that isn't nested.
     type Parent: Send + Sync + 'static;
 
-    /// The create and edit form, built on `form`.
-    fn form(form: Form<Self::Model>) -> Form<Self::Model>;
+    /// The create and edit form, built on `form`. A resource without it and `table` has no pages.
+    fn form(form: Form<Self::Model>) -> Form<Self::Model> {
+        form
+    }
 
-    /// The list's table, built on `table`.
-    fn table(table: Table<Self::Model>) -> Table<Self::Model>;
+    /// The list's table, built on `table`. A resource without it and `form` has no pages.
+    fn table(table: Table<Self::Model>) -> Table<Self::Model> {
+        table
+    }
 
     /// The list's table of the registration that `configuration` configures, built on `table`, as an
     /// archive leaves out the tabs of the whole shelf. The resource's `table` by default.

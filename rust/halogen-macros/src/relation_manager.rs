@@ -220,6 +220,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         without_sticky_form_actions: false,
         autosave: None,
         input,
+        representation: None,
         parent: None,
         parent_relationship: None,
         soft_deletes: None,
@@ -1408,6 +1409,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 sub_navigation: ::std::vec::Vec::new(),
                 ai: ::core::default::Default::default(),
                 api: ::core::default::Default::default(),
+                program: ::halogen::macro_support::program_exposure(),
             },
             policy: quote!(::core::option::Option::None),
             construct: quote!(Self {

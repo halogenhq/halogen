@@ -357,6 +357,7 @@ pub(super) fn resource_kind(args: &Args, context: &Context, narrow: &TokenStream
                 sub_navigation,
                 ai,
                 api,
+                program,
             },
             policy: quote!(::core::option::Option::Some(#policy_call)),
             construct: quote!(Self(::halogen::macro_support::DeclaredResource::new(parts, #typed_value) #marker)),
