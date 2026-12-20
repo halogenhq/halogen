@@ -30,7 +30,7 @@ func TestTeamDashboard(t *testing.T) {
 	for _, email := range []string{"admin@example.com", "staff@example.com"} {
 		browser := client.Client.NewBrowser().WithoutRedirects()
 		browser.PostJSON("/admin/login", map[string]any{"email": email, "password": "password"}).AssertRedirect("/admin")
-		browser.Get("/admin").AssertOK().AssertInertia("Halogen/Dashboard")
+		browser.Get("/admin").AssertOK().AssertProp("dashboard.url", "/admin")
 	}
 }
 
