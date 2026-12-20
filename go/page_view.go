@@ -86,6 +86,12 @@ func (r *resource) recordEntries(ctx context.Context, record any, operation sche
 	all := r.resolved.entries.form
 	if operation == schema.OperationView && r.resolved.entries.infolist != nil {
 		all = r.resolved.entries.infolist.Entries
+	} else if slices.ContainsFunc(all, func(entry bind.Entry) bool { return entry.Maximum != nil }) {
+		access, err := r.accessOn(ctx, pageReader, record)
+		if err != nil {
+			return shown, err
+		}
+		all = bind.WithoutMaximums(all, access.IsHidden)
 	}
 	hidden, err := r.refusedEntries(ctx, all, record)
 	if err != nil {
@@ -197,7 +203,7 @@ func (r *resource) statesOf(ctx context.Context, record any, all []bind.Entry, h
 		}
 	}
 
-	return entryStates(ctx, record, shown)
+	return entryStates(ctx, record, bind.WithoutMaximums(shown, func(column string) bool { return hidden[column] }))
 }
 
 // Whether a VisibleFunc of entries reads the record, so that what they show of its relationships loads first.
@@ -324,6 +330,10 @@ func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.En
 		}
 	}
 
+	if err := bind.WriteEntryMaxValues(states.Values, shown, record, attributes); err != nil {
+		return states, err
+	}
+
 	return states, bind.TranslateRecord(ctx, record, states.Values, bind.TranslatableEntries(shown))
 }
 
@@ -338,7 +348,7 @@ func modalContent(ctx context.Context, content *bind.Infolist, record any) (*sch
 			shown = append(shown, entry)
 		}
 	}
-	states, err := entryStates(ctx, record, shown)
+	states, err := entryStates(ctx, record, bind.WithoutMaximums(shown, func(column string) bool { return hidden[column] }))
 
 	return &states, err
 }

@@ -68,6 +68,7 @@ Halogen uses Filament's names for columns and filters. Rust checks their value t
 - [TextColumn formatting](text-formatting.md)
 - [Relationship and aggregate columns](relationship-columns.md)
 - [IconColumn](icon-column.md)
+- [ProgressColumn](progress-column.md)
 - [ImageColumn](image-column.md)
 - [ColorColumn](color-column.md)
 - [ToggleColumn](toggle-column.md)

@@ -271,7 +271,7 @@ func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models
 					),
 				table.NewTextColumn(&m.Title).Searchable(),
 				table.NewTextColumn(&m.StartsAt).DateTime().Sortable(),
-				table.NewTextColumn(&m.ReservedSeats).Label(newsroom.Words.Label("venues.reserved")).Numeric(0),
+				table.NewProgressColumn(&m.ReservedSeats).Label(newsroom.Words.Label("venues.reserved")).Max(&m.Capacity).Thresholds(reservedSeats...),
 			).DefaultSort(&m.StartsAt, table.SortDirectionDesc)
 		}).
 		RecordActions(action.NewEditAction(), action.NewRecordAction(CancelMeetup{}), action.NewDeleteAction())

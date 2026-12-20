@@ -83,6 +83,7 @@ mod panel_id;
 mod panel_user;
 mod placement;
 mod plugin;
+mod progress;
 mod public_file;
 pub mod records;
 mod redaction;

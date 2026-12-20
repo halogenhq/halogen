@@ -183,6 +183,11 @@
             "types": "./dist/content-locales.d.ts",
             "import": "./dist/content-locales.js"
         },
+        "./progress": {
+            "@halogenhq/source": "./src/progress.ts",
+            "types": "./dist/progress.d.ts",
+            "import": "./dist/progress.js"
+        },
         "./page-cards": {
             "@halogenhq/source": "./src/page-cards.ts",
             "types": "./dist/page-cards.d.ts",

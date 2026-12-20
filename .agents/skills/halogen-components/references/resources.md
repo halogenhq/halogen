@@ -112,7 +112,7 @@ A name that generated code alone calls is exported from `macro_support`, never f
 ## Reads
 
 - **One query.** A list, a record, the matching keys of a bulk run, an export, a relationship's options and a global search all start from the tenant's scope, then the resource's `query`, then the trash's. `PostResource::scoped_query(&user)` gives it to a badge, a widget or a page's props.
-- **Projection.** A page receives the route key, `$title`, `$cells` and the attributes that its columns, fields or entries show, and never a password (D11). `without_projection` sends the whole record.
+- **Projection.** A page receives the route key, `$title`, `$cells`, `$maxValues` and the attributes that its columns, fields or entries show, and never a password (D11). A maximum read from a column that the page withholds stays out of `$maxValues`. `without_projection` sends the whole record.
 - **A column that the user doesn't see** takes its sort, its search, its group and its query builder constraint with it, in the global search too. Which records match would otherwise tell its value.
 - **Global search** is on with `globally_searchable_attributes = [Post::title, (Post::user, User::name)]`. It uses the table's search mode, and the full-text index only when its own text columns are exactly the index's (`GlobalSearch::full_text_columns`).
 - **A route key** is parsed as the model's key type, and one that doesn't parse is a `404`.

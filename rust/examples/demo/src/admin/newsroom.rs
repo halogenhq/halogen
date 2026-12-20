@@ -819,6 +819,10 @@ pub enum Newsroom {
     IssuesSends,
     #[key("issues.sent")]
     IssuesSent,
+    #[key("issues.reached")]
+    IssuesReached,
+    #[key("issues.opened")]
+    IssuesOpened,
     #[key("issues.preheader_untranslated")]
     IssuesPreheaderUntranslated,
     #[key("staff.profile")]
@@ -915,8 +919,6 @@ pub enum Newsroom {
     PublicationsProfile,
     #[key("publications.slug_reserved")]
     PublicationsSlugReserved,
-    #[key("meetups.reserved_for_sponsors")]
-    MeetupsReservedForSponsors,
     #[key("meetups.within_km")]
     MeetupsWithinKm,
     #[key("venues.seats")]

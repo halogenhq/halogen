@@ -192,6 +192,7 @@ function Items({
                         component={component}
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
+                        values={context.values}
                         fallback={fallbackLocale(context.values, component.name)}
                         renderSuffixAction={context.renderSuffixAction}
                         nested={context.nested}

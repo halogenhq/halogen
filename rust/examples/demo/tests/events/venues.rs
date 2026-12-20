@@ -574,7 +574,8 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
             json!({ "type": "moment", "format": "since" }),
         )
         .equals("widget:venue-activity.stats.1.label", "Seats reserved")
-        .equals("widget:venue-activity.stats.1.value", 15);
+        .equals("widget:venue-activity.stats.1.value", 15)
+        .equals("widget:venue-activity.stats.1.progress", json!({ "maxValue": 160 }));
     Ok(())
 }
 

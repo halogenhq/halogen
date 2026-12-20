@@ -74,6 +74,7 @@ import (
 	entrybasics "shop/docs/infolists/entry-basics/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
 	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
+	progressentry "shop/docs/infolists/progress-entry/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	textentry "shop/docs/infolists/text-entry/admin"
 	compose "shop/docs/layouts/compose/admin"
@@ -108,6 +109,7 @@ import (
 	tablesindex "shop/docs/tables/index/admin"
 	tablelayout "shop/docs/tables/layout/admin"
 	pagination "shop/docs/tables/pagination/admin"
+	progresscolumn "shop/docs/tables/progress-column/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
 	tablesearch "shop/docs/tables/search/admin"
@@ -363,6 +365,8 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/10":             productInfolist(iconentry.MediumFeaturedInfolist),
 	"infolists/key-value-entry/1":         productInfolist(keyvalueentry.SpecificationsInfolist),
 	"infolists/key-value-entry/4":         productInfolist(keyvalueentry.DetailedSpecificationsInfolist),
+	"infolists/progress-entry/1":          productInfolist(progressentry.StockInfolist),
+	"infolists/progress-entry/5":          productInfolist(progressentry.StockColorsInfolist),
 	"infolists/repeatable-entry/1":        customerInfolist(repeatableentry.OrdersInfolist),
 	"infolists/repeatable-entry/4":        customerInfolist(repeatableentry.AddressesInfolist),
 	"infolists/repeatable-entry/7":        customerInfolist(repeatableentry.PlainAddressesInfolist),
@@ -423,6 +427,10 @@ var scenes = map[string]func() resource{
 	"tables/icon-column/15":               func() resource { return iconcolumn.Customers() },
 	"tables/icon-column/16":               customerTable(iconcolumn.ViaTable),
 	"tables/icon-column/17":               customerTable(iconcolumn.OrderedTable),
+	"tables/progress-column/1":            func() resource { return progresscolumn.Products() },
+	"tables/progress-column/5":            productTable(progresscolumn.StockColorsTable),
+	"tables/progress-column/7":            productTable(progresscolumn.RunningLowTable),
+	"tables/progress-column/8":            customerTable(progresscolumn.LoyaltyTable),
 	"tables/index/2":                      productTable(tablesindex.ProductsTable),
 	"tables/query-filter/4":               orderTable(queryfilter.OrdersTable),
 	"tables/relationship-columns/1":       func() resource { return relationshipcolumns.Orders() },
@@ -549,6 +557,7 @@ var widgetScenes = map[string]func() any{
 	"widgets/stats/4":                overview(stats.Carrier),
 	"widgets/stats/9":                overview(stats.ShippingThisMonth),
 	"widgets/stats/formatted-values": func() any { return stats.Catalog().Schema(context.Background()) },
+	"widgets/stats/target-colors":    overview(stats.ShelvesInUse),
 	"widgets/stats/10":               overview(stats.Customers),
 	"widgets/stats/11":               overview(stats.Returns),
 	"widgets/stats/13":               overview(stats.RisingReturns),

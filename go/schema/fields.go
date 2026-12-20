@@ -539,6 +539,34 @@ type OneTimeCodeInput struct {
 	SubmitOnCompletion *bool `json:"submitOnCompletion,omitzero"`
 }
 
+// ProgressColumn is a column that shows a number as a bar that fills as the value nears its maximum,
+// beside both as text, as "6 of 80". A value above the maximum fills the bar and one below zero leaves
+// it empty, and the text keeps the value as it is.
+type ProgressColumn struct {
+	ColumnBase
+
+	// Color is the color of the bar, or with `thresholds`, of the bar below the lowest. Without either,
+	// the bar is `primary`, and `success` once it is full.
+	Color Color `json:"color,omitzero"`
+	// MaxValue is the value that fills the bar, when every record has the same. A maximum of the
+	// record's own arrives in its `$maxValues`, which wins. Without a maximum above zero, the column
+	// shows its value and no bar.
+	MaxValue *float64 `json:"maxValue,omitzero"`
+	// Placeholder is the text shown for a blank value.
+	Placeholder *string `json:"placeholder,omitzero"`
+	// Thresholds is the colors of the bar from a share of its maximum up, where the highest that the
+	// value reaches wins.
+	Thresholds []ProgressThreshold `json:"thresholds,omitzero"`
+}
+
+// ProgressThreshold is the color of a progress bar from a share of its maximum up.
+type ProgressThreshold struct {
+	// Color is the color of the bar.
+	Color Color `json:"color"`
+	// From is the share of the maximum, in percent, from which the bar takes the color.
+	From int64 `json:"from"`
+}
+
 // Radio is a choice of one option among radio buttons, all shown at once.
 type Radio struct {
 	FieldBase
