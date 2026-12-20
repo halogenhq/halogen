@@ -923,10 +923,11 @@ Use these examples to find a test that exercises a helper from `halogen::testing
 
 ### Planned phases
 
-- The user menu and notifications need a history of exports and imports, including failed rows from partner imports (P17 T17.8).
+Each waits in both editions.
+
 - A draft should survive a reload when Inertia can retain the form's remembered state (P42 T42.1).
-- Rust's SQLite search needs case and accent folding (P45 T45.3, U23).
-- The Rust posts list and export still read `posts.content`. The benchmark measures the cost of reading whole rows (P47 T47.2).
+- SQLite's search needs case and accent folding, which waits on U23 in Rust and LG9 in Go (P45 T45.3). The Vietnamese search tests skip SQLite until then.
+- The posts list and export read whole rows, `posts.content` included. The benchmark measures what that costs (P47 T47.2).
 
 ### Not placed
 
