@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"time"
 
 	"go.laravel.com/auth"
@@ -82,6 +83,49 @@ func (r *resource) untrashed(q rows.Rows) rows.Rows {
 		return q.WhereNull(r.trash.column)
 	}
 	return q
+}
+
+// leaveOutRelatedTrash takes the records in the trash out of those that relations loaded into records. The framework
+// constrains a load by the related model's type alone, which a list, whose columns name their relationships, doesn't
+// have. The record that a belongs-to names stays.
+func (r *resource) leaveOutRelatedTrash(ctx context.Context, records []any, relations []string) error {
+	panel, _ := ctx.Value(panelKey{}).(*panel)
+	if panel == nil || len(records) == 0 {
+		return nil
+	}
+	for _, name := range relations {
+		relation, err := bind.RelationNamed(r.model.Type(), name)
+		if err != nil {
+			return err
+		}
+		if relation.Kind == "belongs_to" {
+			continue
+		}
+		related, ok := panel.resourceOf(modelOf(relation.Related))
+		if !ok || !related.hasSoftDeletes() {
+			continue
+		}
+		fields := db.Fields(relation.Related)
+		deletedAt := fields[slices.IndexFunc(fields, func(field db.Field) bool { return field.Column == related.trash.column })]
+		for _, record := range records {
+			held := reflect.ValueOf(record).Elem().FieldByIndex(relation.Index)
+			if held.Kind() == reflect.Pointer {
+				if !held.IsNil() && !deletedAt.Value(held.Elem()).IsNil() {
+					held.SetZero()
+				}
+				continue
+			}
+			kept := reflect.MakeSlice(held.Type(), 0, held.Len())
+			for i := range held.Len() {
+				if one := held.Index(i); deletedAt.Value(one).IsNil() {
+					kept = reflect.Append(kept, one)
+				}
+			}
+			held.Set(kept)
+		}
+	}
+
+	return nil
 }
 
 func (r *resource) trashScope(ctx context.Context, query schema.TableQuery) rows.Rows {

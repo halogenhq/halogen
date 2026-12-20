@@ -159,9 +159,9 @@ func relationOf(model reflect.Type, field reflect.StructField) (Relation, bool, 
 	return relation, true, nil
 }
 
-// relationNamed returns the relationship of model named name, such as
+// RelationNamed returns the relationship of model named name, such as
 // agenda_items for AgendaItems.
-func relationNamed(model reflect.Type, name string) (Relation, error) {
+func RelationNamed(model reflect.Type, name string) (Relation, error) {
 	for _, field := range reflect.VisibleFields(model) {
 		if !field.IsExported() || field.Anonymous || db.ColumnName(field.Name) != name {
 			continue
