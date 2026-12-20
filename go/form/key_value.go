@@ -159,6 +159,7 @@ func (k *KeyValue) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	})
 	input := resolved.input
 	input.Wire, input.Dehydrate = unwrapped(column.Type)
+	input.Whole = true
 	component, err := schema.ComponentOf(schema.BuiltinComponent{KeyValue: editor})
 
 	return component, []bind.Input{input}, err

@@ -106,7 +106,7 @@ To let the team update only existing specification values, combine `without_edit
 
 ## Pairs in order
 
-A `Json<Vec<(String, String)>>` column keeps the pairs in the order of their rows, and the form sends them as a list of `[key, value]` pairs, such as `[["Monday to Friday", "9:00 to 18:00"], ["Saturday", "10:00 to 14:00"]]`. Each row then starts with a handle, named **Reorder** and the row's key:
+A `Json<Vec<(String, String)>>` column keeps the pairs in the order of their rows, and the form sends them as a list of `[key, value]` pairs, such as `[["Monday to Friday", "9:00 to 18:00"], ["Saturday", "10:00 to 14:00"]]`. A pair that isn't two strings fails the whole field, with one error under the field's own path, `support_hours`, where the page shows it. Each row then starts with a handle, named **Reorder** and the row's key:
 
 - A pointer drags the row by its handle.
 - On a focused handle, Space or Enter picks the row up, the arrow keys, Home and End move it, and Space or Enter drops it. Escape or Tab puts it back where it was.
@@ -118,7 +118,7 @@ A map has no handles. PostgreSQL's `jsonb` and MySQL's `JSON` store an object's 
 
 `reorderable_with_buttons` adds buttons that move a row up and down, beside its handle, for a user who moves a row by a step or two. The store's support hours list the days in the order of the week:
 
-::include[../../../rust/examples/shop/docs/forms-rich-fields/src/key_value.rs#forms/key-value/support-hours]{meta='title="src/admin/pages/settings.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/key_value.rs#forms/key-value/support-hours]{meta='title="src/admin/pages/settings.rs" preview="Support hours as rows of Days and Hours, Monday to Friday, Saturday and Sunday, each with a handle, up and down buttons and a delete button."'}
 
 The method compiles only on a list of pairs. On a map, the compiler reports that the pairs of the column keep no order.
 

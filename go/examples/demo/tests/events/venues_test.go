@@ -223,15 +223,14 @@ func TestTheVenueFormWritesItsLogisticsAndItsPhotos(t *testing.T) {
 			AssertUnprocessable().
 			AssertInvalid(field)
 	}
-	// A pair is a key and a text: the error names the value that isn't one.
-	for path, details := range map[string]any{
-		"details.0.1": [][]any{{"Floor", 2}},
-		"details":     map[string]string{"Floor": "2"},
-	} {
+	// A pair is a key and a text, and the field fails as one, where the page
+	// shows its error.
+	for _, details := range []any{[][]any{{"Floor", 2}}, [][]string{{"Floor"}}, map[string]string{"Floor": "2"}} {
 		organiser.WithHeader("Accept", "application/json").
 			PatchJSON(edit, venue("Hue Hall", "Huế", map[string]any{"details": details})).
 			AssertUnprocessable().
-			AssertInvalid(path)
+			AssertInvalid("details").
+			AssertValid("details.0.0", "details.0.1")
 	}
 }
 
