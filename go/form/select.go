@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -118,6 +119,8 @@ type Select struct {
 	maxItems           int
 	relationship       func(probe *bind.Probe, column bind.Field) (selectSource, error)
 	link               func(probe *bind.Probe) (linked, error)
+	pivot              db.Values
+	pivotProblem       error
 	titleColumn        string
 	optionsFrom        []any
 	optionsFunc        func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
@@ -440,6 +443,30 @@ func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
 	s.column = func(probe *bind.Probe) (bind.Field, error) {
 		link, err := s.link(probe)
 		return link.field, err
+	}
+
+	return s
+}
+
+// PivotData writes the columns of row, a struct of the join table's columns
+// such as a relation manager's JoinRowForm lays out, into the join row of
+// each record that a NewBelongsToManySelect links, as model.SyncWith writes
+// them: on the rows that a save adds and on those that it keeps:
+//
+//	form.NewBelongsToManySelect(&p.Tags, "name").PivotData(models.PostTag{Pinned: false})
+//
+// The panel fails to boot when row isn't a struct with a column, or the
+// select links no records.
+func (s *Select) PivotData[J any](row J) *Select {
+	t := reflect.TypeFor[J]()
+	if t.Kind() != reflect.Struct || len(db.Fields(t)) == 0 {
+		s.pivotProblem = fmt.Errorf("its PivotData takes a %s: take a struct with a field for each column of the join table that it writes", t)
+		return s
+	}
+	value := reflect.ValueOf(row)
+	s.pivot = db.Values{}
+	for _, field := range db.Fields(t) {
+		s.pivot[field.Column] = value.FieldByIndex(field.Index).Interface()
 	}
 
 	return s
@@ -784,6 +811,12 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 			problems = append(problems, err)
 		}
 	}
+	if s.pivotProblem != nil {
+		problems = append(problems, fmt.Errorf("the %s select: %w", column.Column, s.pivotProblem))
+	}
+	if s.pivot != nil && s.link == nil {
+		problems = append(problems, fmt.Errorf("the %s select writes join-row columns with PivotData, which only a NewBelongsToManySelect links: remove PivotData", column.Column))
+	}
 	if (len(s.decorators) > 0 || s.narrow != nil || len(s.searchColumns) > 0 || s.optionLabel != nil || s.optionsLimit != 0 || s.ignoreRecord) && s.relationship == nil && s.link == nil {
 		problems = append(problems, fmt.Errorf("the %s select narrows, searches, labels, describes or leaves a record out of its relationship's options, but it has no relationship: call Relationship", column.Column))
 	}
@@ -945,6 +978,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	input.IgnoresRecord = s.ignoreRecord
 	if s.link != nil {
 		input = link.input(input)
+		input.Link.Pivot = s.pivot
 		input.Holds = link.records.Holds
 		if s.tableSelect {
 			input.Records = &link.records

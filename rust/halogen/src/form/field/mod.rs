@@ -45,6 +45,20 @@ impl fmt::Debug for Related {
     }
 }
 
+/// The values that a belongs-to-many select writes into the join row of each record that it links, a relation's
+/// `JoinValues`, which the relation's sync downcasts.
+#[derive(Clone)]
+pub(crate) struct PivotData {
+    pub(crate) row: &'static str,
+    pub(crate) values: Arc<dyn std::any::Any + Send + Sync>,
+}
+
+impl fmt::Debug for PivotData {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("PivotData").field(&self.row).finish()
+    }
+}
+
 /// What every form field shares: the column it writes, its label, visibility and expressions, and
 /// the rules that validate its input. The write path reads it to know which columns a form may write.
 #[derive(Debug, Clone)]
@@ -102,6 +116,7 @@ pub struct Field {
     max_items_for_processing: Option<usize>,
     extra_input: bool,
     join_row: bool,
+    pivot_data: Option<PivotData>,
     value_type: Option<&'static str>,
     value_json_schema: Option<fn() -> Schema>,
     related: Option<Related>,
@@ -189,6 +204,7 @@ impl Field {
             max_items_for_processing: None,
             extra_input: false,
             join_row: false,
+            pivot_data: None,
             value_type: None,
             value_json_schema: None,
             related: None,
@@ -290,6 +306,15 @@ impl Field {
 
     pub(crate) fn mark_join_row(&mut self) {
         self.join_row = true;
+    }
+
+    /// What a belongs-to-many select writes into the join rows that it links.
+    pub(crate) fn pivot_data(&self) -> Option<&PivotData> {
+        self.pivot_data.as_ref()
+    }
+
+    pub(crate) fn set_pivot_data(&mut self, values: PivotData) {
+        self.pivot_data = Some(values);
     }
 
     /// Whether the field keeps a value for each of the panel's content locales, in a JSON column

@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::children::ChildFact;
 use super::model::ModelFacts;
 use super::writer::Writer;
-use super::writes::EditForm;
+use super::writes::{EditForm, WriteFacts};
 use crate::RecordAbility;
 use crate::form::input::FormInput;
 use crate::form::{Field, FieldAccess, FormSpec, HasMany, ItemKeys, RuleKind, SchemaError};
@@ -148,16 +148,22 @@ pub(crate) async fn check_unique(
     )
 }
 
-/// Why the layouts of `form` can't edit their related records, for `owner`'s boot check.
+/// Why the layouts of `form` can't edit their related records, and its belongs-to-many fields can't write their join
+/// rows, for `owner`'s boot check.
 pub fn related_problems(
     owner: &str,
     form: &FormSpec,
     model: &ModelFacts,
-    children: &[ChildFact],
+    writes: &WriteFacts,
     required: &[&str],
     is_simple: bool,
 ) -> Vec<String> {
-    let mut problems = Vec::new();
+    let children = &writes.children;
+    let mut problems: Vec<String> = writes
+        .links
+        .iter()
+        .filter_map(|link| link.pivot_problem(owner, form))
+        .collect();
     for field in form.fields() {
         if field.related_uploads().is_some() && field.related_value().is_none() {
             problems.push(format!(
@@ -266,7 +272,11 @@ mod tests {
 
     fn problems(form: Form<Article>, is_simple: bool) -> Vec<String> {
         let required = ["author_id", "votes"];
-        related_problems("Articles", &form.into(), &articles(), &[author()], &required, is_simple)
+        let writes = WriteFacts {
+            children: vec![author()],
+            ..WriteFacts::default()
+        };
+        related_problems("Articles", &form.into(), &articles(), &writes, &required, is_simple)
     }
 
     #[test]

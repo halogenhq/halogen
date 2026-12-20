@@ -65,6 +65,7 @@ var All = []db.Migration{
 	stockAlertReorderPoints,
 	{Name: "2026_12_17_150000_create_halogen_conversations_tables", Run: createConversationsTables},
 	{Name: "2026_12_17_150001_create_halogen_screens_table", Run: createScreensTable},
+	{Name: "2026_12_20_090000_add_curated_to_product_tag_table", Run: addCuratedToProductTagTable},
 }
 
 //#region deployment/workers/3
@@ -385,6 +386,13 @@ func addCostToProductsTable(ctx context.Context) error {
 func addSummaryToProductsTable(ctx context.Context) error {
 	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
 		table.JSON("summary").Nullable()
+	})
+}
+
+// Whether the team chose a product's tag on its form, which the store lists first.
+func addCuratedToProductTagTable(ctx context.Context) error {
+	return schema.Alter(ctx, "product_tag", func(table *schema.Blueprint) {
+		table.Boolean("curated").Default(false)
 	})
 }
 

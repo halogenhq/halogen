@@ -212,6 +212,13 @@ func (Product) RouteKeyName() string {
 	return "slug"
 }
 
+// ProductTag is a product's tag, the row of product_tag that links them:
+// whether the team chose the tag on the product's form, which the store lists
+// first.
+type ProductTag struct {
+	Curated bool `json:"curated"`
+}
+
 // Tag is a label that the store's search and collections find products by,
 // such as Wireless or Gift idea, linked to its products through the
 // product_tag join table, whose rows a product's form writes.

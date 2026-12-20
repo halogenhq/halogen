@@ -172,6 +172,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A relation manager lists a resource nested under its owner's, with the nested list's table, actions and policy under the owner record: `RelationManagers::resource::<AgendaItemResource>()` in Rust and `halogen.NewResourceRelationManager(agenda)` in Go. A manager leaves one of the record's pages out with `hidden_on(Operation::Edit)` in Rust and `HiddenOn(schema.OperationEdit)` in Go, and its endpoints answer that page with a `404`.
 - In Rust, `UserRecords::check_create` and `check_update` answer what `create` and `update` would of their values and write nothing, as `check_delete` and `check_run` do. A check travels in the write that the engine takes, never in the request's context.
 - A `MorphToSelect` type opens the option modals of its own resource while it is chosen, in both editions: `table_select`, `create_option_form` and `edit_option_form` on `MorphToSelectType` (`TableSelect`, `CreateOptionForm` and `EditOptionForm` in Go), granted by the type's resource and sent as the record select's `typeModals`. The field's table and option form routes take the type as `parent`. The Forge's issue lead picks its post from the posts' table.
+- A belongs-to-many select writes the same values into the join row of each record that it links, on the rows that a save adds and on those that it keeps: `Select::pivot_data(joined!(ProductTag { curated: true }))`, typed by the relation's `#[join_row]`, in Rust, and `PivotData(models.ProductTag{Curated: true})` in Go. The boot refuses another join row's values in Rust, and in Go a row that isn't a struct of columns or a select that links no records.
 
 ### Changed
 
@@ -295,6 +296,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- In Go, a list's page sums its columns over its records by their keys, as in Rust. It searched and filtered again for them, so a searched page looked its related records up twice and, on PostgreSQL, read a full-text search's keys twice.
 - In Rust, The Forge's post Comments page, under the posts and the archive, offers no **New comment**, as in Go. Its form leaves out the reader's email, which a comment requires, so each create failed with "Something went wrong". A moderator files a comment from the post's View page.
 - Go: an action group's label and tooltip from a catalog read in the request's locale, as Rust's do. They read in English, as the settings' Tools menu showed to a Vietnamese editor.
 - The panel's abilities list a second factor provider's actions, under the panel, and a relation manager's export and import, under its resource by the names of its records' policy, such as `MeetupPolicy::import`, in both editions. The grant hooks were asked those names, which a roles plugin that grants only what the list holds denied to everyone.

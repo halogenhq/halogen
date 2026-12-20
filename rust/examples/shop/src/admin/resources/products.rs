@@ -15,11 +15,14 @@ use halogen::table::{
 };
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
 use laravel::db::Builder;
+use laravel::model::joined;
 use laravel::validation::Rule;
 
 use crate::admin::Department;
 use crate::admin::plugins::{ReorderPoint, ReorderPoints};
-use crate::models::{Category, Product, ProductPolicy, ProductStatus, Tag, User};
+use crate::models::{
+    Category, Product, ProductPolicy, ProductStatus, ProductTag, Tag, User,
+};
 
 /// What `Derive::Slug` writes: lowercase letters, marks and digits of any script, between
 /// single dashes, as "Café Crème" gives `café-crème`.
@@ -153,9 +156,12 @@ impl halogen::ResourceHooks for ProductResource {
                     )
                     .label("Category")
                     .required(),
+                    //#region forms/relationship-select/pivot-data
                     Select::belongs_to_many(Product::tags, Tag::name)
                         .preload()
-                        .create_option_form(),
+                        .create_option_form()
+                        .pivot_data(joined!(ProductTag { curated: true })),
+                    //#endregion forms/relationship-select/pivot-data
                 )),
             )),
         )),))

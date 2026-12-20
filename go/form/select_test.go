@@ -3,9 +3,11 @@ package form_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/form"
@@ -84,6 +86,45 @@ func TestARelationshipSelectOffersItsOptionFormsAndItsTable(t *testing.T) {
 		},
 		"whose EditOptionForm can't tell which to edit": func(s *story) *form.Form {
 			return form.New(form.NewBelongsToManySelect(&s.Editors, "name").EditOptionForm())
+		},
+	} {
+		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the error doesn't say %q: %v", want, err)
+		}
+	}
+}
+
+// The join row of a story's editor: whether the editor leads the story.
+type storyEditor struct {
+	Lead bool `json:"lead"`
+}
+
+func TestABelongsToManySelectWritesItsJoinRowsColumns(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewBelongsToManySelect(&s.Editors, "name").PivotData(storyEditor{Lead: true}))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.Inputs[0].Link.Pivot; !reflect.DeepEqual(got, db.Values{"lead": true}) {
+		t.Errorf("the editors' select writes %v in each join row", got)
+	}
+	bound, err = bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewBelongsToManySelect(&s.Editors, "name"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.Inputs[0].Link.Pivot; got != nil {
+		t.Errorf("a select without PivotData writes %v in each join row", got)
+	}
+
+	for want, build := range map[string]func(s *story) *form.Form{
+		"the status select writes join-row columns with PivotData, which only a NewBelongsToManySelect links: remove PivotData": func(s *story) *form.Form {
+			return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).PivotData(storyEditor{}))
+		},
+		"the editors select: its PivotData takes a bool: take a struct with a field for each column of the join table that it writes": func(s *story) *form.Form {
+			return form.New(form.NewBelongsToManySelect(&s.Editors, "name").PivotData(true))
 		},
 	} {
 		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
