@@ -885,6 +885,23 @@ On 2026-12-20 the maintainer decided:
 
 Why: what holds the release is decisions and the plugins' release, not work that a lane can do, while the gaps are what a team that compares Halogen with Filament, Nova or React-Admin finds missing first.
 
+### D85: Halogen is the admin panel for Laravel, in every language Laravel ships
+
+On 2026-12-21 the maintainer decided:
+- **Laravel, not a list of languages.** Halogen is an admin panel framework for Laravel, in each language that Laravel ships: Laravel Rust and Laravel Go, Laravel PHP next (P78), and any language that Laravel adds later. A backend outside Laravel is out of scope.
+- **One line, with no language in it:** "Open-source admin panels for Laravel." It is the GitHub description of the repository and of the organization, the README's first line, the site's meta description and the registry description of the crate `halogen` and of the Go module. Every other package ends its own description with "for Halogen, open-source admin panels for Laravel", and a plugin describes what it adds.
+- **Where the languages are named.** A page that says what Halogen runs on names the shipped languages in its text, never in a title or a registry description. PHP appears as next, on the roadmap, until it ships. The site's language switch, its install commands and the docs list shipped languages alone.
+- **A language's code.** Text for users says "Halogen for Laravel Rust", or "in Rust" once the context is set, as laravel.com names Laravel Rust and Filament names Filament for Laravel Rust. Text for contributors (AGENTS.md, the skills, the roadmap, code comments, CI) says "the Rust implementation". A data key or a control that picks one says `language`, with the values `rust`, `go` and `php`, as `laravel new` asks which language to use. The word "edition" goes from the docs, the site, the code, the data and the generators: no product that spans languages uses it for one, and a Rust reader takes it for the `edition` of `Cargo.toml`.
+- **Languages are a list.** Code that names each language (the site's switch and docs tree, the plugin index, the generators, CI's jobs that repeat per language) reads one list, so that a language is added as an entry rather than by rewriting a two-way branch.
+- **Each official plugin covers every shipped language** (D67), PHP included once it ships.
+
+Why: Laravel calls its languages an implementation detail of one philosophy and adds them over time, so an identity that names Rust and Go would be rewritten at each addition. Of the products in the research that span languages, from Filament and Inertia to Temporal, OpenTelemetry and Playwright, none names a language in its headline or calls one language's code an edition. The research is `roadmap/research/identity-2026-12-21.md`.
+
+Amends:
+- **D62:** Halogen is for Laravel in every language it ships, PHP has a phase (P78) and still no date, and its words follow this decision.
+- **D63:** the docs are one section per language and a shared section, at the same URLs.
+- **D67:** one plugin across languages and renderers.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc

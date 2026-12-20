@@ -75,25 +75,28 @@ export const Widgets = memo(function Widgets({
     const tracks = gridColumns(columns);
     // A widget that a row would hold alone takes the row, rather than leave half of it empty.
     const spans = fillingSpans(tracks, widgets, 1);
+    // Widgets that draw nothing, as an overview without figures does, leave no gap where they stand.
     const grid = (
-        <GridLayout id={id} columns={tracks} className="gap-sections">
-            {widgets.map((widget, index) => {
-                const span = gridItem(tracks, { ...widget, columnSpan: spans[index] }, 1);
-                return (
-                    <div
-                        key={widget.name}
-                        className={cn(
-                            'min-w-0',
-                            span.className,
-                            widget.visibleFrom && HIDDEN_BELOW[widget.visibleFrom],
-                        )}
-                        style={span.style as CSSProperties}
-                    >
-                        <WidgetCard widget={widget} />
-                    </div>
-                );
-            })}
-        </GridLayout>
+        <div className="not-has-[section:not(:empty)]:hidden">
+            <GridLayout id={id} columns={tracks} className="gap-sections">
+                {widgets.map((widget, index) => {
+                    const span = gridItem(tracks, { ...widget, columnSpan: spans[index] }, 1);
+                    return (
+                        <div
+                            key={widget.name}
+                            className={cn(
+                                'min-w-0',
+                                span.className,
+                                widget.visibleFrom && HIDDEN_BELOW[widget.visibleFrom],
+                            )}
+                            style={span.style as CSSProperties}
+                        >
+                            <WidgetCard widget={widget} />
+                        </div>
+                    );
+                })}
+            </GridLayout>
+        </div>
     );
     if (!collapsesOnPhone || !phone) return grid;
     const headings = widgets.flatMap((widget) => widget.heading ?? []);

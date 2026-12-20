@@ -26,7 +26,7 @@ Staff can issue tokens on the [account page](access.md#let-users-create-tokens).
 its API accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, or let clients ask for access with `.oauth::<S>()`
 ```
 
-The API runs outside the session, CSRF and Inertia middleware. Each address gets 600 calls per minute. Bodies can reach 4 MiB. An authenticated request to an unknown path returns a `404` problem. The API never redirects to login.
+The API runs outside the session, CSRF and Inertia middleware. Each network, an IPv4 address or an IPv6 `/64`, gets 600 calls per minute. Bodies can reach 4 MiB. An authenticated request to an unknown path returns a `404` problem. The API never redirects to login.
 
 A missing or invalid bearer token returns `401`. The `WWW-Authenticate` challenge points to `/.well-known/oauth-protected-resource/admin/api` and adds `error="invalid_token"` for a rejected token.
 

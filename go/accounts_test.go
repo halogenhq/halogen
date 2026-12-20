@@ -514,6 +514,36 @@ func TestASocialLoginDispatchesLaravelsEventsOnceEach(t *testing.T) {
 	}
 }
 
+func TestTheLoginsOfOneNetworkShareItsLimitAndTheTrailKeepsEachAddress(t *testing.T) {
+	client := twoPanels(t)
+	events := eventtest.New(client)
+	callback := func(id, ip string) *webtest.Response {
+		guest := client.NewBrowser().WithoutRedirects().WithIP(ip)
+		return guest.FakeSocial(social.GitHub, &social.Profile{ID: id, Provider: social.GitHub}).Get("/admin/auth/github/callback")
+	}
+	for host := range 5 {
+		callback(fmt.Sprintf("9%d", host), fmt.Sprintf("2001:db8:0:1::%d", host+1)).AssertRedirect("/admin/login")
+	}
+	events.AssertNotDispatched[auth.LoginThrottled]()
+
+	callback("1", "2001:db8:0:1::6").AssertRedirect("/admin/login")
+	guest := client.Client.NewBrowser()
+	if refused := logIn(guest.WithIP("2001:db8:0:1::7"), "admin", "ada", "password", false); !isThrottled(refused) {
+		t.Errorf("the seventh login from the network answers %d: %s", refused.Status, refused.Body)
+	}
+	events.AssertDispatchedTimes[auth.LoginThrottled](2)
+
+	callback("1", "2001:db8:0:2::1").AssertRedirect("/admin")
+	logIn(guest.WithIP("2001:db8:0:2::2"), "admin", "ada", "password", false).AssertRedirect("/admin")
+	var addresses []string
+	for _, login := range events.Dispatched[halogen.LoggedIn]() {
+		addresses = append(addresses, login.IP)
+	}
+	if want := []string{"2001:db8:0:2::1", "2001:db8:0:2::2"}; !slices.Equal(addresses, want) {
+		t.Errorf("the logins come from %v, want %v", addresses, want)
+	}
+}
+
 // comesBack returns a browser that the site remembers username on, and whose session ended.
 func comesBack(t *testing.T, client *laraveltest.Client, username string) *webtest.Client {
 	t.Helper()

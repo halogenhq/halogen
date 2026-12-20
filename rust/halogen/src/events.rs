@@ -43,7 +43,7 @@
 //! | Event | When | Logged at |
 //! |---|---|---|
 //! | [`LoginFailed`] | A login with a wrong password or an unknown login, or by a user the panel denies | `warn` |
-//! | [`Lockout`] | A login over the throttle of its login or of its address | `warn` |
+//! | [`Lockout`] | A login over the throttle of its login or of its network | `warn` |
 //! | [`LoggedIn`] | A login, or a remember cookie that logged its user in again | `info` |
 //! | [`LoggedOut`] | A logout | `info` |
 //! | [`PasswordResetRequested`] | A request for a reset link, whether or not the address has an account | `info` |
@@ -429,7 +429,7 @@ impl SecurityEvent for LoginFailed {
 }
 
 /// A login was refused before its password was checked, because the attempts of its login from the
-/// address, or of the address whatever the login, are over the throttle. Logged at `warn`.
+/// network, or of the network whatever the login, are over the throttle. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct Lockout {
     /// The path of the panel, such as `/admin`.

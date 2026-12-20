@@ -1,6 +1,6 @@
 ---
 title: Stats widgets
-description: Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons, sparklines and links to the measured records.
+description: Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons, targets, sparklines and links to the measured records.
 type: reference
 related:
   - widgets/write-a-widget
@@ -11,7 +11,7 @@ prerequisites:
 filament: StatsOverviewWidget
 ---
 
-`StatsOverviewWidget` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, description and sparkline.
+`StatsOverviewWidget` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, target, description and sparkline.
 
 ## Usage
 
@@ -42,11 +42,13 @@ The browser writes a number, a moment, a size and a length of time in the reader
 | [Period comparisons](#period-comparisons) | `compare_previous` | A date column and a number of days | Compares two adjacent periods. |
 | [Money](#money) | `money` | An ISO 4217 code | Writes the value as an amount. |
 | [Locale](#locale) | `locale` | A BCP 47 tag | Writes the number in another locale. |
+| [Targets](#targets) | `target` | A number, or the text of an exact one | Fills a bar toward a goal or a limit. |
 | [Icons](#icons) | `icon` | `Icon` | Adds an icon beside the label. |
 | [Descriptions](#descriptions) | `description`, `description_icon` | `impl Into<Label>`, `Icon` | Adds text and its icon under the value. |
 | [Values in a description](#description-values) | `description_value` | A name and a `Formatted` value | Writes a moment, a size or a length of time in the description. |
 | [Sparklines](#sparklines) | `chart` | `f64`s | Draws a line under the value. |
 | [Colors](#colors) | `color`, `description_color`, `chart_color` | `Color` | Colors the description and the sparkline. |
+| [Target colors](#target-colors) | `thresholds`, `lower_is_better` | `(u16, Color)` pairs, nothing | Colors the target's bar by the share that it reaches. |
 | [Links](#links) | `url`, `ListUrl` | A URL | Makes the card lead to a page. |
 
 You set the widget's place, span, loading and audience as you [register it](write-a-widget.md#place-and-load-a-widget).
@@ -158,6 +160,14 @@ the currency of the `Shipping, this month` stat is an ISO 4217 code, such as "EU
 the locale of the `Revenue` stat: "vi_VN" isn't a BCP 47 language tag, such as "vi" or "vi-VN"
 ```
 
+### Targets
+
+`target` writes a goal or a limit beside the figure, and fills a bar toward it under both. The target takes the value's own format, so this one reads in dollars too. A computed stat sets it after the aggregate, as its other formats.
+
+::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/targets]
+
+A value above the target fills the bar, and one below zero leaves it empty. The figure stays as it is in both. A target of `None`, zero or less draws no bar, and neither does a missing value or a text that isn't a number. Assistive technology reads the bar by the stat's label, with the value and the target in words.
+
 ## Appearance
 
 ### Icons
@@ -186,9 +196,17 @@ the locale of the `Revenue` stat: "vi_VN" isn't a BCP 47 language tag, such as "
 
 ### Colors
 
-`color` colors the description and the sparkline together. `description_color` and `chart_color` set each apart. A comparison keeps the color of its direction, and so does the sparkline of a compared figure unless `chart_color` sets one.
+`color` colors the description and the sparkline together, and a [target](#targets)'s bar. `description_color` and `chart_color` set each apart. A comparison keeps the color of its direction, and so does the sparkline of a compared figure unless `chart_color` sets one.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/13]{meta='preview="A stat card labelled Returns showing 4, with Up from 1 under the figure in red."'}
+
+### Target colors
+
+A target's bar is drawn in the stat's [`color`](#colors). Without one, it is in the primary color, and in the success color once the value reaches the target. `thresholds` takes pairs of a share of the target, in percent, and the color from that share up, as a [progress column](../tables/progress-column.md#thresholds) does.
+
+`lower_is_better` suits a limit rather than a goal. The bar turns to the warning color from 75% and to the danger color at the limit, here of 100 shelves.
+
+::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/target-colors]{meta='preview="A stat card labelled Shelves in use showing 88 of 100 above an amber bar that is nearly full."'}
 
 ## Links
 

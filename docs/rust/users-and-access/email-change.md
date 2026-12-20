@@ -38,7 +38,7 @@ The helper queues a verification link for the replacement address and a reversal
 
 ## Verify or reverse the address
 
-Both signed links carry the user key and both addresses. Each route permits six openings per minute per IP and per user.
+Both signed links carry the user key and both addresses. The two routes share limits of six openings per minute per network, an IPv4 address or an IPv6 `/64`, and six per user.
 
 | Link | Lifetime | Result |
 |---|---|---|

@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/progress"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -260,7 +261,45 @@ func (s *Stat) numberFormat(setter string) *schema.NumberFormat {
 	return s.stat.Numeric
 }
 
-// Color sets the stat's color.
+// Target fills a bar under the value toward target, a number or the text of
+// an exact one, which the renderer writes as it writes the value:
+//
+//	widgets.NewStat("Seats reserved", reserved).Target(capacity)
+//
+// A target of zero draws no bar.
+func (s *Stat) Target[V Number | ~string](target V) *Stat {
+	s.progress().MaxValue = wire(target)
+
+	return s
+}
+
+// Thresholds colors the bar of the Target from a share of it up, as
+// table.ProgressThreshold(50, schema.ColorWarning) gives it. The highest
+// share that the value reaches wins, and a later color of a share replaces
+// the earlier one.
+func (s *Stat) Thresholds(thresholds ...schema.ProgressThreshold) *Stat {
+	s.progress().Thresholds = progress.AddThresholds(s.progress().Thresholds, thresholds)
+
+	return s
+}
+
+// LowerIsBetter warns as the value nears the Target, for a figure that is
+// worse the closer it is, such as a quota's use: schema.ColorWarning from
+// 75% and schema.ColorDanger once it reaches it.
+func (s *Stat) LowerIsBetter() *Stat {
+	return s.Thresholds(progress.LowerIsBetter...)
+}
+
+func (s *Stat) progress() *schema.StatProgress {
+	if s.stat.Progress == nil {
+		s.stat.Progress = &schema.StatProgress{}
+	}
+
+	return s.stat.Progress
+}
+
+// Color sets the color of the stat's description and sparkline, unless they
+// set their own, and of the Target's bar below its Thresholds.
 func (s *Stat) Color(color schema.Color) *Stat {
 	s.stat.Color = color
 

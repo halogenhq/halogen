@@ -17,6 +17,7 @@ func init() {
 		"v1/chart-widgets.json": chartWidgets,
 		"v1/dashboards.json":    dashboards,
 		"v1/stat-values.json":   statValues,
+		"v1/stat-progress.json": statProgress,
 	})
 }
 
@@ -85,6 +86,16 @@ func statValues(t testing.TB) []conformance.Parts {
 	ends := widgets.NewStat("Ends at", widgets.Time(time.Date(2026, 12, 17, 21, 0, 0, 0, time.UTC)))
 
 	return []conformance.Parts{{Data: map[string]any{"backups-overview": widgets.NewStatsOverview(archives, ends).Schema(t.Context())}}}
+}
+
+func statProgress(t testing.TB) []conformance.Parts {
+	stats := widgets.NewStatsOverview(
+		widgets.NewStat("Seats reserved", 52).Color(schema.ColorInfo).Target(80),
+		widgets.NewStat("Costs", "1800.50").Money("eur").Target("2000").LowerIsBetter(),
+		widgets.NewStat("Delivered", 0).Target(0),
+	)
+
+	return []conformance.Parts{{Data: map[string]any{"audience-overview": stats.Schema(t.Context())}}}
 }
 
 // Every section counts unless one is set.

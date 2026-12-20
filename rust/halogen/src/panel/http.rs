@@ -216,7 +216,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Asks browsers to report each violation to the panel's own `POST {panel}/csp-reports`, which
     /// logs it at the `warn` level, with the page's path, the directive, the refused source's origin
     /// and where in which script it happened, and never the page's query or a sample of the refused
-    /// code. Each address sends at most 60 reports a minute, of at most 64 KB. It sets where the
+    /// code. Each network sends at most 60 reports a minute, of at most 64 KB. It sets where the
     /// reports go, as [`content_security_policy_report_to`](Self::content_security_policy_report_to)
     /// does.
     pub fn content_security_policy_report_to_panel(mut self) -> Self {

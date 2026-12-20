@@ -44,8 +44,8 @@ where
 #[laravel::input]
 #[validate(anyone, rules = Self::rules)]
 pub(crate) struct NewPassword {
-    token: String,
-    password: Password,
+    token: Option<String>,
+    password: Option<Password>,
 }
 
 impl NewPassword {
@@ -91,7 +91,7 @@ where
     for<'a> &'a Q::User: Into<Address>,
 {
     let timebox = Timebox::start(panel.auth.timebox);
-    let key = format!("halogen.password_reset.request:{}", request.ip());
+    let key = format!("halogen.password_reset.request:{}", request.ip_network());
     if let Err(too_many) = rate_limit::attempt(&key, REQUEST_LIMIT).await? {
         return Err(throttled(&panel, EMAIL, &too_many));
     }
@@ -184,7 +184,7 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     let input: Map<String, Value> = request.parse()?;
     let email = input.get(EMAIL).and_then(Value::as_str).unwrap_or_default();
     for key in [
-        format!("halogen.password_reset.reset:{}", request.ip()),
+        format!("halogen.password_reset.reset:{}", request.ip_network()),
         format!("halogen.password_reset.reset:{}", login_key(email)),
     ] {
         if let Err(too_many) = rate_limit::attempt(&key, RESET_LIMIT).await? {
@@ -192,14 +192,20 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
         }
     }
     // Validated first, so that the passwords stay out of the input flashed back with the errors.
-    let form: NewPassword = request.validate().await?;
+    let NewPassword {
+        token: Some(token),
+        password: Some(password),
+    } = request.validate().await?
+    else {
+        return Err(laravel::abort(422));
+    };
     // The email is read-only, so the form keeps none: it is the link's, as the token was made for it.
     let write = Write::sent(WriteKind::Form, input.clone(), Precognition::current());
     let (data, _) = validate(&reset_form::<R>(&panel), write).await?;
     let email = validated_email(&input).await?;
     R::authenticate(data, &request).await?;
 
-    let user = match passwords.validate(email, &form.token).await? {
+    let user = match passwords.validate(email, &token).await? {
         Some(user) if panel.access.rule.check(&user).await?.allowed() => user,
         _ => {
             return Err(InvalidInput::new()
@@ -207,7 +213,7 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
                 .into());
         }
     };
-    passwords.reset(email, &form.token, &form.password).await?;
+    passwords.reset(email, &token, &password).await?;
     dispatch_security(PasswordReset {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,

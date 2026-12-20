@@ -45,16 +45,16 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
         }
         Err(error) => return Err(error.into()),
     };
-    let ip = request.ip().to_string();
     let account = format!("{}:{}", profile.provider, profile.id);
     let attempt = Attempt {
         panel: &panel.path,
         login: &account,
         ip: request.ip(),
     };
+    let network = request.ip_network();
     let buckets = [
-        (format!("halogen.login:{account}|{ip}"), LOGIN_LIMIT),
-        (format!("halogen.login.ip:{ip}"), panel.auth.login_rate_limit),
+        (format!("halogen.login:{account}|{network}"), LOGIN_LIMIT),
+        (format!("halogen.login.ip:{network}"), panel.auth.login_rate_limit),
     ];
     for (key, limit) in &buckets {
         if let Err(too_many) = rate_limit::check(key, *limit).await? {
@@ -88,7 +88,7 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
     dispatch_security(LoggedIn {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
-        ip,
+        ip: request.ip().to_string(),
         remembered: false,
     })
     .await;

@@ -20,7 +20,7 @@ use crate::{Admin, Panel, PanelId, PanelUser};
 // RFC 9728, section 3.1.
 pub(crate) const METADATA_PATH: &str = "/.well-known/oauth-protected-resource";
 
-// Runs after the API's throttle per address and before its limits per user.
+// Runs after the API's throttle per network and before its limits per user.
 pub(crate) struct AuthenticateApi<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {

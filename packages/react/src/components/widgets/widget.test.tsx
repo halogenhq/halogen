@@ -191,6 +191,24 @@ describe('StatsOverviewWidget', () => {
         expect(screen.getByText(`Took ${took}, :count archives`)).toBeTruthy();
     });
 
+    it('fills a bar toward its target, which it writes as the value', () => {
+        const stat = {
+            label: 'Sales',
+            value: '52.50',
+            numeric: { currency: 'EUR' },
+            progress: { maxValue: '80', thresholds: [{ from: 50, color: 'warning' as const }] },
+        };
+        render(<StatsOverviewWidget data={{ stats: [stat] }} />);
+        const bar = screen.getByRole('progressbar', { name: 'Sales' });
+        expect(bar.getAttribute('aria-valuetext')).toBe('€52.50 of €80.00');
+        expect(screen.getByText('of €80.00')).toBeTruthy();
+        expect(bar.querySelector<HTMLElement>('[style*="width"]')?.style.backgroundColor).toBe('var(--chart-3)');
+        cleanup();
+        render(<StatsOverviewWidget data={{ stats: [{ ...stat, progress: { maxValue: 0 } }] }} />);
+        expect(screen.queryByRole('progressbar')).toBeNull();
+        expect(screen.queryByText(/^of /)).toBeNull();
+    });
+
     it('compares a figure with its previous period, and links to the records it counts', () => {
         render(
             <StatsOverviewWidget
@@ -271,5 +289,10 @@ describe('StatsOverviewWidget', () => {
         expect(state.className).toContain('empty-state');
         expect(state.querySelector('[data-empty-state-icon] svg')).not.toBeNull();
         expect(state.querySelector('.rounded-full')).toBeNull();
+    });
+
+    it('draws nothing without figures and an empty state, so that its page keeps no gap for it', () => {
+        const { container } = render(<StatsOverviewWidget data={{ stats: [] }} />);
+        expect(container.childElementCount).toBe(0);
     });
 });

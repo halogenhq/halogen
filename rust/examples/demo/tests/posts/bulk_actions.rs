@@ -1,4 +1,4 @@
-//! The posts' bulk actions and built-in actions: "Publish selected" on the selected posts, Delete on
+//! The posts' bulk actions and built-in actions: "Publish" on the selected posts, Delete on
 //! the selection and in the rows, and Edit, with their write events.
 
 use crate::support::{forge, staff};
@@ -32,7 +32,7 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
         .await
         .assert_halogen()
         .assert_bulk_action_visible::<PublishSelected>()
-        .assert_action_has_label::<PublishSelected>("Publish selected")
+        .assert_action_has_label::<PublishSelected>("Publish")
         .equals("resource.table.toolbarActions.1.requiresConfirmation", true)
         .equals("resource.table.toolbarActions.1.deselectRecordsAfterCompletion", true)
         .assert_bulk_action_visible::<DeleteBulkAction>()
@@ -90,7 +90,7 @@ async fn publish_selected_reports_each_selected_post(app: Application) -> larave
         .assert_halogen()
         .component("Halogen/Resources/Index")
         .assert_notification(
-            Notification::new("Publish selected: done for 1, skipped 3.")
+            Notification::new("Publish: done for 1, skipped 3.")
                 .body("Draft skipped: not ready. 2 skipped.")
                 .status(Status::Warning),
         )
@@ -132,7 +132,7 @@ async fn publish_selected_reports_each_selected_post(app: Application) -> larave
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Publish selected: done for 0, skipped 1.");
+        .assert_notified(Status::Danger, "Publish: done for 0, skipped 1.");
     assert!(!Post::find_or_fail(pitched.id).await?.published);
     Ok(())
 }
@@ -161,7 +161,7 @@ async fn publish_selected_rejects_a_post_changed_since_the_editor_selected_it(ap
         .await
         .assert_halogen()
         .assert_notification(
-            Notification::new("Publish selected: done for 1, skipped 1.")
+            Notification::new("Publish: done for 1, skipped 1.")
                 .body("Rewritten skipped: changed since you selected it.")
                 .status(Status::Warning),
         );
@@ -194,7 +194,7 @@ async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Applicat
     app.assert_database_missing("posts", json!({ "id": rust.id })).await;
     app.assert_database_has("posts", json!({ "id": laravel.id })).await;
 
-    // Publish selected runs on the posts as the editor saw them, which only the page's rows carry.
+    // Publish runs on the posts as the editor saw them, which only the page's rows carry.
     app.halogen()
         .tenant(&forge)
         .search("laravel")

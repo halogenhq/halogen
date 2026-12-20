@@ -361,13 +361,14 @@ function FieldBox({
 }
 
 function EntryItem({ component, place, context }: ItemProps<EntryComponent | CustomEntry>) {
-    const value = useFormSelector(context.store, (form) => form.record?.[component.name]);
+    const record = useFormSelector(context.store, (form) => form.record);
     return (
         <div className={cn('min-w-0', place.className)} style={place.style}>
             <Suspense fallback={<Skeleton className="h-control" />}>
                 <EntryView
                     component={component}
-                    value={value}
+                    value={record?.[component.name]}
+                    values={record}
                     url={context.entryUrls[component.name]}
                     inForm={context.operation !== 'view'}
                 />

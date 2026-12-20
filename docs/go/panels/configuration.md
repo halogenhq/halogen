@@ -90,7 +90,7 @@ Each file field enforces its own size limit too. The panel prunes its files ever
 | `WithoutLogin` | Login on | The application's login, the route named `login` |
 | `LoginField` | `email` | The user's attribute that they log in with |
 | `LoginRouteSlug` | `login` | Login path segment |
-| `LoginRateLimit` | Five failures a minute per IP | [Credential throttling](../users-and-access/login.md#limit-failed-logins) |
+| `LoginRateLimit` | Five failures a minute per network, an IPv4 address or an IPv6 `/64` | [Credential throttling](../users-and-access/login.md#limit-failed-logins) |
 | `Timebox` | 500 milliseconds | [Every login attempt and reset request takes as long](../users-and-access/login.md#make-every-attempt-take-as-long) |
 | `PasswordReset` | Off | [Recovery links](../users-and-access/password-reset.md) |
 | `PasswordResetPages` | Built-in pages | Your own request and reset pages |

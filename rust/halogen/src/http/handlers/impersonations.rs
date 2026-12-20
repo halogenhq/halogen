@@ -42,7 +42,7 @@ pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
 ) -> laravel::Result<Redirect> {
     let actor = serde_json::to_value(impersonator.auth_id())?;
     for key in [
-        format!("halogen.impersonation.ip:{}|{}", panel.path, request.ip()),
+        format!("halogen.impersonation.ip:{}|{}", panel.path, request.ip_network()),
         format!("halogen.impersonation:{}|{actor}", panel.path),
     ] {
         throttle(&panel, &key, START_LIMIT).await?;

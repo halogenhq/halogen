@@ -151,6 +151,22 @@ type KeyValueEntry struct {
 	ValueLabel *string `json:"valueLabel,omitzero"`
 }
 
+// ProgressEntry is an entry that shows a number as a [ProgressColumn] does.
+type ProgressEntry struct {
+	EntryBase
+
+	// Color is the color of the bar, or with `thresholds`, of the bar below the lowest. Without either,
+	// the bar is `primary`, and `success` once it is full.
+	Color Color `json:"color,omitzero"`
+	// MaxValue is the value that fills the bar, when every record has the same. A maximum of the
+	// record's own arrives in its `$maxValues`, which wins. Without a maximum above zero, the entry
+	// shows its value and no bar.
+	MaxValue *float64 `json:"maxValue,omitzero"`
+	// Thresholds is the colors of the bar from a share of its maximum up, where the highest that the
+	// value reaches wins.
+	Thresholds []ProgressThreshold `json:"thresholds,omitzero"`
+}
+
 // RepeatableEntry is an entry that repeats its `children`, entries and layouts of them, once for
 // each item: each record that a relation relates, or each item of a list column. The record
 // carries, under its `name`, the [EntryStates] of the children for each item, in order. With
