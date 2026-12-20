@@ -65,9 +65,10 @@ func (e *Endpoints) Token(r *web.Request) *web.Response {
 	if id == "" {
 		return InvalidClient("the request has no `client_id`").Response()
 	}
-	// An identity provider's grant needs no browser, so its client may come here before its document was ever read.
+	// An identity provider's grant needs no browser, so its client may come here before its document was ever read. A
+	// server without one reads no document for a request that anyone may send.
 	known := e.Server.KnownClient
-	if parameters["grant_type"] == JWTBearer {
+	if parameters["grant_type"] == JWTBearer && e.Provider != nil {
 		known = e.Server.Client
 	}
 	client, err := known(r, id)

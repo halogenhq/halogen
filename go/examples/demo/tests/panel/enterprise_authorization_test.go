@@ -231,4 +231,15 @@ func TestATokenEndpointWithoutAnIdentityProviderTakesNoAssertion(t *testing.T) {
 	client.NewBrowser().Post("/admin/oauth/token", url.Values{
 		"grant_type": {jwtBearer}, "client_id": {registered["client_id"].(string)}, "assertion": {strings.Repeat("a.", 2) + "a"},
 	}).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "unsupported_grant_type")
+
+	// Nor does it read the metadata document of a client that it doesn't know, for anyone who asks.
+	fake := httpclienttest.New(client).Respond(claudeURL, httpclienttest.JSON(map[string]any{
+		"client_id": claudeURL, "client_name": "Claude", "redirect_uris": []string{"https://claude.ai/api/mcp/auth_callback"},
+		"token_endpoint_auth_method": "none",
+	})).PreventStrayRequests()
+	client.NewBrowser().Post("/admin/oauth/token", url.Values{
+		"grant_type": {jwtBearer}, "client_id": {claudeURL}, "assertion": {strings.Repeat("a.", 2) + "a"},
+	}).AssertUnauthorized().AssertJSONPath("error", "invalid_client")
+	fake.AssertNothingSent()
+	client.AssertDatabaseMissing("halogen_oauth_clients", map[string]any{"client_id": claudeURL})
 }
