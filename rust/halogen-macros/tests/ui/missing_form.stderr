@@ -1,4 +1,4 @@
-error: `#[halogen::resource]` needs `fn form(form: Form<Post>) -> Form<Post>` in this `impl`
+error: `#[halogen::resource]` needs `fn form(form: Form<Post>) -> Form<Post>` beside `fn table`: a resource has its pages with both, and none without either
  --> tests/ui/missing_form.rs:7:33
   |
 7 | impl halogen::ResourceHooks for PostResource {
