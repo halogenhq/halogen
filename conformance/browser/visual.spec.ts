@@ -40,7 +40,8 @@ const masked = (root: Page | Locator): Locator[] => [
     root.getByRole('time', { includeHidden: true }),
     widget(root, 'Audience growth').getByRole('img', { includeHidden: true }),
     widget(root, 'New subscribers').getByRole('img', { includeHidden: true }),
-    root.getByRole('rowheader', { includeHidden: true }).filter({ hasText: /\b\d{4}\b/ }),
+    // Shown ones alone: a chart's table of data, closed under its drawing, heads its rows with dates too.
+    root.getByRole('rowheader').filter({ hasText: /\b\d{4}\b/ }),
     widget(root, 'Writer fees this month').getByRole('definition'),
     root
         .locator('[data-halogen-field]')
