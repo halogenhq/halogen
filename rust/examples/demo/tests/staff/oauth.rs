@@ -148,9 +148,15 @@ async fn exchange_at(app: &Application, client_id: &str, code: &str, verifier: &
         .await
 }
 
-/// Lists the MCP server's tools as `user`'s client with `token`.
+/// Lists the tools of The Forge's MCP server as `user`'s client with `token`.
 async fn call(app: &Application, user: &User, token: &str) -> McpResponse {
-    app.halogen().mcp(user).token(token).call("tools/list", json!({})).await
+    let forge = forge().await.expect("The Forge");
+    app.halogen()
+        .tenant(&forge)
+        .mcp(user)
+        .token(token)
+        .call("tools/list", json!({}))
+        .await
 }
 
 /// Registers a client and connects it for `linh` with `scope`, and returns its `client_id` and its
@@ -359,7 +365,13 @@ async fn a_client_that_linh_keeps_in_the_forge_stays_there_as_it_refreshes_and_s
     assert_eq!(first["scope"], "read delete", "OAuth's scopes name no title");
     assert_eq!(status_in(&app, &linh, text(&first, "access_token"), &forge).await, 200);
     assert_eq!(status_in(&app, &linh, text(&first, "access_token"), &anvil).await, 404);
-    call(&app, &linh, text(&first, "access_token")).await.assert_status(403);
+    // The panel's own URL runs no call, for any credential.
+    app.halogen()
+        .mcp(&linh)
+        .token(text(&first, "access_token"))
+        .call("tools/list", json!({}))
+        .await
+        .assert_status(403);
 
     // Neither a refresh nor a request within the consent leads out of The Forge.
     let refreshed = app
@@ -945,7 +957,12 @@ async fn a_token_for_one_title_s_url_works_in_that_title_alone(app: Application)
     let token = text(&tokens.json(), "access_token").to_owned();
     assert_eq!(status_in(&app, &linh, &token, &forge).await, 200);
     assert_eq!(status_in(&app, &linh, &token, &anvil).await, 401);
-    call(&app, &linh, &token).await.assert_status(401);
+    app.halogen()
+        .mcp(&linh)
+        .token(&token)
+        .call("tools/list", json!({}))
+        .await
+        .assert_status(401);
 
     // Her consent answers The Anvil's MCP URL at once.
     let again = app
@@ -1050,6 +1067,7 @@ async fn a_connected_client_s_calls_carry_its_registered_name(app: Application) 
 
     // A moderator's role reads no staff list, whichever client asks.
     app.halogen()
+        .tenant(&forge().await?)
         .mcp(&moderator)
         .token(access_token)
         .tool(Tool::ListRecords, json!({ "resource": "staff" }))
@@ -1107,9 +1125,14 @@ async fn each_user_of_a_shared_client_has_a_budget_of_their_own(app: Application
     let client_id = register(&app).await;
     let linhs = connect_to(&app, &client_id, &linh, "read actions").await;
     let editors = connect_to(&app, &client_id, &editor, "read actions").await;
-    let linhs = app.halogen().mcp(&linh).token(linhs["access_token"].as_str().unwrap());
+    let linhs = app
+        .halogen()
+        .tenant(&forge().await?)
+        .mcp(&linh)
+        .token(linhs["access_token"].as_str().unwrap());
     let editors = app
         .halogen()
+        .tenant(&forge().await?)
         .mcp(&editor)
         .token(editors["access_token"].as_str().unwrap());
     let unknown = json!({ "action": "drop-database" });
@@ -1132,6 +1155,7 @@ async fn each_user_of_a_shared_client_has_a_budget_of_their_own(app: Application
 
     // Linh's own access token shares her budget.
     app.halogen()
+        .tenant(&forge().await?)
         .mcp(&linh)
         .scopes([Scope::Actions])
         .tool(Tool::RunAction, unknown)

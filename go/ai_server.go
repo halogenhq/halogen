@@ -229,9 +229,10 @@ func (p *panel) admits(r *web.Request, user auth.Authenticatable) error {
 	return err
 }
 
-// What the panel's stack gives the request of the caller, without its session. The tenant that the URL names must be one
-// of the user's and one that the credential works in. Either refusal is the same 404, so that a credential doesn't tell
-// which tenants exist.
+// What the panel's stack gives the request of the caller, without its session. In a panel with tenants, a call runs
+// under a tenant, as the panel's pages do, since its checks and the grant hooks that answer them hold per tenant. The
+// tenant that the URL names must be one of the user's and one that the credential works in. Either refusal is the same
+// 404, so that a credential doesn't tell which tenants exist.
 func (p *panel) actingAs(r *web.Request, caller *caller) (*web.Request, error) {
 	ctx, err := p.languages.resolve(r, caller.user)
 	if err != nil {
@@ -239,12 +240,15 @@ func (p *panel) actingAs(r *web.Request, caller *caller) (*web.Request, error) {
 	}
 	ctx = asksOnce(p.serves(p.forms(p.users.With(ctx, caller.user), r.URL.RawQuery)), r)
 	tenants, limited := caller.grant.Tenants()
-	if p.tenancy == nil || r.PathValue("tenant") == "" {
+	if p.tenancy == nil {
 		if limited {
 			return nil, web.Errorf(http.StatusForbidden, "The credential is limited to some tenants: call the server under the URL of one of them.")
 		}
 
 		return r.WithContext(ctx), nil
+	}
+	if r.PathValue("tenant") == "" {
+		return nil, web.Errorf(http.StatusForbidden, "The panel has tenants: call the server under the URL of one of yours.")
 	}
 	current, err := p.tenancy.identify(r.WithContext(ctx), caller.user)
 	if err != nil {

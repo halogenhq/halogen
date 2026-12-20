@@ -41,7 +41,7 @@ func TestAnEditorCreatesAReadTokenForPostsAndCommentsThatShowsOnce(t *testing.T)
 	created := browser.PostJSON(tokensURL, readToken("Claude Code", "posts", "comments")).AssertOK().
 		AssertHeader("Cache-Control", "no-store").
 		AssertJSONPath("token.grant", map[string]any{"scopes": []string{"read"}, "resources": []string{"Bài viết", "Bình luận"}}).
-		AssertJSONPath("mcpUrl", "http://example.com/admin/mcp").
+		AssertJSONPath("mcpUrl", "http://example.com/admin/forge/mcp").
 		JSON[schema.CreatedAccessToken]()
 	if !strings.HasPrefix(created.PlainText, "halogen_") {
 		t.Errorf("the token's text doesn't start with halogen_")

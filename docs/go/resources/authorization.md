@@ -129,7 +129,7 @@ The hooks answer each ability that the report lists, and nothing else, so declar
 
 A check that restricts the user, the second factor's [`RequiredFor`](../users-and-access/mfa.md) and a table's `ReadOnlyFor`, is its policy's alone, so no hook or role lifts it, even when `ability.New` declares its function.
 
-In a panel with tenants, the panel checks its access rule before it identifies the tenant, and a page outside a tenant, such as the one that registers a tenant, has none. `tenancy.ID` and `tenancy.Key` report false there, so a hook that keeps its answers by tenant returns `nil` and leaves those checks to their policies.
+In a panel with tenants, the panel checks its access rule before it identifies the tenant, and a page outside a tenant, such as the one that registers a tenant, has none. `tenancy.ID` and `tenancy.Key` report false there, so a hook that keeps its answers by tenant returns `nil` and leaves those checks to their policies. The rest run under a tenant: the pages, the HTTP API and the MCP server's tools, whose panel URL answers `403`.
 
 ### Grants that a roles table keeps
 

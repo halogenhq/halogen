@@ -33,14 +33,21 @@ const (
 	newTokenQuery = "new_token=1"
 )
 
-// The MCP server that a token connects to: none in a panel that serves its HTTP API alone.
-func (p *panel) tokenMCPURL(ctx context.Context) *string {
+// The MCP server that a token connects to: the current tenant's in a panel with tenants, where a call runs under one,
+// and none in a panel that serves its HTTP API alone.
+func (p *panel) tokenMCPURL(ctx context.Context) (*string, error) {
 	if p.ai.mcp == nil {
-		return nil
+		return nil, nil
 	}
 	url := p.mcpURL(ctx)
+	if current, ok := tenantOf(ctx); ok && p.tenancy != nil {
+		var err error
+		if url, err = p.tenantServerURL(ctx, tokenServerMCP, current.Segment); err != nil {
+			return nil, err
+		}
+	}
 
-	return &url
+	return &url, nil
 }
 
 func (p *panel) keepsAIAccess() bool {
@@ -298,8 +305,12 @@ func (p *panel) aiAccess(ctx context.Context, user auth.Authenticatable, record 
 		return nil, err
 	}
 	id := user.AuthIdentifier()
+	mcpURL, err := p.tokenMCPURL(ctx)
+	if err != nil {
+		return nil, err
+	}
 	state := &schema.AIAccessState{
-		IsOwn: record == "", MCPURL: p.tokenMCPURL(ctx), Clients: []schema.AIClientItem{}, Tokens: []schema.AccessTokenItem{},
+		IsOwn: record == "", MCPURL: mcpURL, Clients: []schema.AIClientItem{}, Tokens: []schema.AccessTokenItem{},
 	}
 	if p.ai.tokens != nil {
 		tokens, err := p.ai.tokens.List(ctx, id)
@@ -537,9 +548,13 @@ func (p *panel) storeAccessToken(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	p.dispatchAI(r, ai.AccessTokenCreated{Actor: user, Token: created.ID, Name: created.Name, Grant: created.Grant, ExpiresAt: created.ExpiresAt})
+	mcpURL, err := p.tokenMCPURL(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return web.JSON(schema.CreatedAccessToken{
-		PlainText: created.PlainText(), Token: p.accessTokenItem(r, created.AccessToken, tenants), MCPURL: p.tokenMCPURL(r),
+		PlainText: created.PlainText(), Token: p.accessTokenItem(r, created.AccessToken, tenants), MCPURL: mcpURL,
 	}).WithHeader("Cache-Control", "no-store")
 }
 

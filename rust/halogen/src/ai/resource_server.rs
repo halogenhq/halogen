@@ -11,8 +11,9 @@
 //! - **Audience (RFC 8707):** an OAuth access token works at the URL that it was issued for, the
 //!   panel's MCP URL, which reaches every tenant that its grant does, or one tenant's MCP URL. The
 //!   panel's session cookie never does: there is no token passthrough.
-//! - **Tenants:** a credential that its user limited to some tenants works under their URLs alone.
-//!   Another tenant is a `404`, as one that the user doesn't belong to.
+//! - **Tenants:** in a panel with tenants a call runs under a tenant's URL, and the panel's own URL
+//!   answers `403`. A credential that its user limited to some tenants works under their URLs
+//!   alone. Another tenant is a `404`, as one that the user doesn't belong to.
 //! - **Origin:** a request whose `Origin` is neither the panel's nor one of
 //!   [`Mcp::allowed_origins`] gets `403`, as MCP's transport asks against DNS rebinding.
 //!
@@ -192,7 +193,8 @@ pub(crate) async fn caller<U: PanelUser>(
 }
 
 // Puts a call under the tenant that its URL names, which must be one of its user's and one that its credential works in.
-// Either refusal is the same `404`, so that a credential doesn't tell which tenants exist.
+// Either refusal is the same `404`, so that a credential doesn't tell which tenants exist. In a panel with tenants a call
+// runs under one, as the panel's pages do, since its checks and the hooks that answer them hold per tenant.
 pub(crate) async fn enter_tenant<U: PanelUser>(
     panel: &AnyPanel<U>,
     caller: &AiCaller<U>,
@@ -200,16 +202,20 @@ pub(crate) async fn enter_tenant<U: PanelUser>(
 ) -> laravel::Result<()> {
     let mut tenant = None;
     if let Some(members) = panel.tenancy.members() {
-        panel.tenancy.routing(panel.root_url(""), &panel.path).enter();
         let has_tenant = request
             .current_route()
             .is_some_and(|route| route.param("tenant").is_some());
-        if has_tenant {
-            members
-                .identify(request, &caller.user, panel.tenancy.attribute())
-                .await?;
-            tenant = Identified::current().map(|tenant| tenant.id());
+        if !has_tenant {
+            return Err(laravel::abort_with(
+                403,
+                "The panel has tenants: call the server under the URL of one of yours.",
+            ));
         }
+        panel.tenancy.routing(panel.root_url(""), &panel.path).enter();
+        members
+            .identify(request, &caller.user, panel.tenancy.attribute())
+            .await?;
+        tenant = Identified::current().map(|tenant| tenant.id());
     }
     if caller.grant.works_in(tenant.as_deref()) {
         return Ok(());

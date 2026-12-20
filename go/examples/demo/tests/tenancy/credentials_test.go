@@ -44,10 +44,12 @@ func TestALimitedTokenFindsNoOtherTitleAndNothingOutsideOne(t *testing.T) {
 	api("/admin/forge/api", editor).OnlyTenants(forge).Index("posts").AssertOK()
 	status("/admin/forge/mcp", http.StatusOK)
 
-	// The MCP server outside the titles, where the staff and the venues of both are, is in none of them.
+	// The MCP server outside the titles runs no call, limited or not, since the titles hold the panel's checks.
 	outside := status("/admin/mcp", http.StatusForbidden)
-	if !strings.Contains(outside.Body, "limited to some tenants") {
-		t.Errorf("the refusal doesn't say why: %s", outside.Body)
+	whole := halogentest.NewMCP(t, client, "admin", "/admin/mcp", editor).Call("tools/list", nil).AssertStatus(http.StatusForbidden)
+	for _, refused := range []*webtest.Response{outside, whole} {
+		if !strings.Contains(refused.Body, "under the URL of one of yours") {
+			t.Errorf("the refusal doesn't say where to call: %s", refused.Body)
+		}
 	}
-	halogentest.NewMCP(t, client, "admin", "/admin/mcp", editor).Call("tools/list", nil).AssertOK()
 }

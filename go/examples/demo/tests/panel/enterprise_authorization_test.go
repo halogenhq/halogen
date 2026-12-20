@@ -209,7 +209,7 @@ func TestClaudesFirstIDJAGConnectsItUntilMinhRevokesIt(t *testing.T) {
 		t.Error("the grant comes with a refresh token")
 	}
 	list := func() *halogentest.MCPResponse {
-		return callMCP(t, newsroom.app, "admin", issued["access_token"].(string))
+		return callMCP(t, newsroom.app, "admin", "/admin/forge/mcp", issued["access_token"].(string))
 	}
 	list().AssertOK()
 

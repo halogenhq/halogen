@@ -94,9 +94,15 @@ async fn present(assertion: &str) -> laravel::Result<Result<EnterpriseGrant<User
     .await
 }
 
-/// Lists the MCP server's tools as `user`'s client with `token`.
+/// Lists the tools of The Forge's MCP server as `user`'s client with `token`.
 async fn call(app: &Application, user: &User, token: &str) -> McpResponse {
-    app.halogen().mcp(user).token(token).call("tools/list", json!({})).await
+    let forge = forge().await.expect("The Forge");
+    app.halogen()
+        .tenant(&forge)
+        .mcp(user)
+        .token(token)
+        .call("tools/list", json!({}))
+        .await
 }
 
 #[laravel::test(app = with_identity_provider)]
@@ -205,6 +211,7 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
     );
     let access_token = tokens["access_token"].as_str().unwrap();
     app.halogen()
+        .tenant(&forge)
         .mcp(&minh)
         .token(access_token)
         .tools()

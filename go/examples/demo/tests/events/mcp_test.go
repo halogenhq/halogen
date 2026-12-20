@@ -20,7 +20,7 @@ func TestAnAgentReadsAMeetupsAgendaUnderTheMeetup(t *testing.T) {
 	hanoi, slots := programme(t, ctx, "Rust Hanoi #12", "Async traits in practice")
 	saigon, _ := programme(t, ctx, "Rust Saigon #3", "Embedded Rust on a budget")
 	keynote := slots["Async traits in practice"]
-	mcp := halogentest.NewMCP(t, client, "admin", "/admin/mcp", tests.Staff(t, ctx, models.RoleEditor))
+	mcp := halogentest.NewMCP(t, client, "admin", "/admin/forge/mcp", tests.Staff(t, ctx, models.RoleEditor))
 	agenda := func(tool string, arguments map[string]any) *halogentest.MCPToolResult {
 		arguments["resource"] = "agenda-items"
 		return mcp.Tool(tool, arguments)

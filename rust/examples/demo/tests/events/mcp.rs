@@ -9,7 +9,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::meetup;
-use crate::support::staff;
+use crate::support::{forge, staff};
 
 fn titles(records: &Value) -> Vec<String> {
     records
@@ -27,7 +27,7 @@ async fn an_agent_reads_a_meetup_s_agenda_under_the_meetup(app: Application) -> 
     let saigon = meetup("Rust Saigon #3").await?;
     let keynote = create!(AgendaItem::factory() { meetup: &hanoi, title: "Async traits in practice" }).await?;
     create!(AgendaItem::factory() { meetup: &saigon, title: "Embedded Rust on a budget" }).await?;
-    let mcp = app.halogen().mcp(&editor);
+    let mcp = app.halogen().tenant(&forge().await?).mcp(&editor);
 
     let described = mcp
         .tool(Tool::DescribeResources, json!({ "resource": "agenda-items" }))
