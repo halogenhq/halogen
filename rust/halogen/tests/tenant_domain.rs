@@ -9,10 +9,13 @@ use halogen::{Page, Panel, PanelPage, any_user};
 use laravel::auth::Access;
 use laravel::testing::prelude::*;
 
+#[path = "support/pitches.rs"]
+mod pitches;
 pub mod support;
+use pitches::{PitchResource, Pitches};
 
 use support::renderer::Fixture;
-use support::tenants::{FORGE, Publication};
+use support::tenants::{FORGE, PUBLISHER, Publication};
 use support::{EDITOR, User, Write, boot_report};
 
 /// The masthead of the publication that the host names.
@@ -48,7 +51,10 @@ fn panel() -> Panel<User> {
 }
 
 fn create() -> Application {
-    support::configure(panel())
+    support::configure(panel().resource::<PitchResource>())
+        .with_services(|app| {
+            app.instance(Pitches::default());
+        })
         .with_providers(|providers| {
             providers.add(
                 Panel::new(any_user::<User>)
@@ -236,4 +242,21 @@ async fn an_inertia_visit_leaves_a_tenants_host_for_the_login_in_full(app: Appli
         .await
         .assert_status(409)
         .assert_header("x-inertia-location", "http://localhost/admin/login");
+}
+
+#[laravel::test(app = create)]
+async fn the_host_limits_a_publishers_list_to_one_title(app: Application) {
+    for (host, own, other) in [
+        ("forge", "forge-pitch", "anvil-pitch"),
+        ("anvil", "anvil-pitch", "forge-pitch"),
+    ] {
+        app.get(format!("http://{host}.example.com/admin/pitches"))
+            .acting_as(&PUBLISHER)
+            .await
+            .assert_ok()
+            .assert_halogen()
+            .assert_count_table_records(1)
+            .assert_can_see_table_records([own])
+            .assert_can_not_see_table_records([other]);
+    }
 }

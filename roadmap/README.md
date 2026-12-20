@@ -83,9 +83,8 @@ The next waves close the competitor gaps (D84). Their tasks run in the review's 
 Next (D84): the competitor gaps, before Y8, Z and the gate
     F1 P42 T42.12 previous and next record ‖ P28 T28.7 time zone, country, currency and language selects
        ‖ P23 T23.8 environment indicator ‖ P24 T24.6 progress column, entry and stat ‖ P30 T30.7 files deleted with their record
-    F1b the closing check's code gaps, beside F1: P37 T37.7 Go's trashed records in a relationship column
-       ‖ P34 T34.8 a host extension on the packed packages ‖ P17 T17.9 Go's generated transfers (all three before 0.5.0)
-       ‖ P41 T41.12 Go's spans, T41.13 Go's `--generate` ‖ P70 T70.65 the HTTP API's edition differences
+    F1b the closing check's code gaps, beside F1: P41 T41.12 Go's spans, T41.13 Go's `--generate`
+       ‖ P70 T70.65 the HTTP API's edition differences
     F2 P11 T11.8 a stat's range picker ‖ P14 T14.11 delete your own account ─▶ P15 T15.10 passkey sign-in
        ‖ P9 T9.8 managers over has-many-through, morph-many and morph-to-many ‖ P53 T53.6 restore from the activity log
     F3 P48 T48.7 calendar layout ─▶ T48.8 kanban layout ‖ P24 T24.7 sparkline column and entry ‖ P28 T28.8 icon picker
@@ -162,8 +161,7 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     A  P77 the UI audit, beside Y6: T77.1 ─▶ T77.2 ─▶ T77.3 ─▶ T77.4 ─▶ T77.6, and T77.5 once P56 has merged
     Y7 P71 the Vue and Svelte renderers (alone): T71.1 ─▶ Vue T71.2–T71.4 ‖ Svelte T71.5–T71.7
        ─▶ T71.8 backends ‖ T71.9 conformance ─▶ T71.10 The Forge under each ─▶ T71.11 docs
-M7  Y8a the closing check's missing tests: P8 T8.15 ‖ P16 T16.20 ‖ P26 T26.9, T26.10 ‖ P32 T32.7 ‖ P35 T35.11 ‖ P37 T37.8
-       ‖ P38 T38.14 ‖ P39 T39.8 ‖ P40 T40.9 ‖ P52 T52.9 ‖ P60 T60.7 ‖ P62 T62.4
+M7  Y8a the closing check's missing browser tests: P8 T8.15 ‖ P38 T38.14
     Y8 P36 T36.10 CI as the gate ‖ T36.11 security review ‖ T36.12 accessibility and baselines per renderer
     Z  P43 T43.10 coverage ─▶ P19 T19.7 the pages that keep roadmap ─▶ P18 T18.6 schema v1 re-freeze
     ══ gate ══ ─▶ P21 1.0
@@ -246,10 +244,10 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3, M6 | R4, P27 | done |
 | [P30](phases/p30-file-upload.md) | FileUpload | M3, M6 | R4, P22 | done |
 | [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3, M6 | R4 | done |
-| [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | in progress |
+| [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | done |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | in progress |
-| [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | in progress |
-| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts | M3, M6 | R2; P48 (T35.6) | in progress |
+| [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | done |
+| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts | M3, M6 | R2; P48 (T35.6) | done |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | in progress |
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | done |
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | in progress |
@@ -259,12 +257,12 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4, M6, M7 | P34, P35, P36 | in progress |
 | [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | in progress |
 | [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | M6 | P14, P34, P27, P35 | in progress |
-| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership; billing hooks | M6 | P22, P23, P34, P27, P11, P14; after P12, P15 and P51 | in progress |
+| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership; billing hooks | M6 | P22, P23, P34, P27, P11, P14; after P12, P15 and P51 | done |
 | [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | M6 | P24, P8, P22 | in progress |
 | [P37](phases/p37-soft-deletes.md) | Soft deletes, restore toasts and undo through inverse patches | M6 | P22 | in progress |
 | [P38](phases/p38-realtime-and-performance.md) | Realtime, collaboration and performance evidence | M5, M6 | P25, P13, P22 | in progress |
-| [P39](phases/p39-durable-background-work.md) | Durable background work: queued actions, workflow imports | M6 | P8, P13, P17 | in progress |
-| [P40](phases/p40-large-table-search-and-counts.md) | Large-table search and counts | M6 | P24, P25, P22, P49 | in progress |
+| [P39](phases/p39-durable-background-work.md) | Durable background work: queued actions, workflow imports | M6 | P8, P13, P17 | done |
+| [P40](phases/p40-large-table-search-and-counts.md) | Large-table search and counts | M6 | P24, P25, P22, P49 | done |
 | [P41](phases/p41-operability-and-developer-kit.md) | Operability and developer kit: doctor, spans, snapshots, smoke tests | M5 | P36, P18 | in progress |
 | [P42](phases/p42-spa-speed-and-power-user-ux.md) | SPA speed and power-user UX: drafts, instant create, key bindings, command palette, column manager | M6 | R4, P22, P23, P8, P24, P35 | in progress |
 | [P44](phases/p44-design-system.md) | Design system: three directions for the maintainer to choose, then tokens, components and host theming | M5, M6 | the maintainer's choice (T44.2, D45: Precision); P23 and P35 for the build | done |
@@ -275,7 +273,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P49](phases/p49-table-query-power-and-custom-data.md) | Table query power and custom data: grouping, query builder, custom and deferred filters, per-column search, multi-sort, `TableSource`, lenses, saved views | M6 | P25, P48, P8, P42 | done |
 | [P50](phases/p50-resource-structure-and-navigation.md) | Resource structure and navigation: sub-navigation, relation pages, clusters, nested, simple and configurable resources, record pages | M6 | P8, P9, P22, P23, P34 | in progress |
 | [P51](phases/p51-accounts.md) | Accounts: registration, email change verification, step-up confirmation, social login, impersonation, guest panels | M6 | P14, P15, P34, P27 | in progress |
-| [P52](phases/p52-type-coverage-and-diagnostics.md) | Type coverage, diagnostics and API ergonomics: every column type, typed rules and relations, boot checks, diagnostics | M5 | P2, P22, P10 | in progress |
+| [P52](phases/p52-type-coverage-and-diagnostics.md) | Type coverage, diagnostics and API ergonomics: every column type, typed rules and relations, boot checks, diagnostics | M5 | P2, P22, P10 | done |
 | [P53](phases/p53-activity-log.md) | Activity log: who did what to which record, a timeline with diffs on View pages, a filterable panel page | M6 | P22, P8, P33, P49, P46 | in progress |
 | [P58](phases/p58-ui-sdk-base.md) | The renderer on shadcn's UI SDK base: every primitive regenerated on `ui-sdk-nova` in the Precision design, Base UI, cmdk and tinykeys removed | M6 | P8, P22, P42 (wave J merged), P44, P46, P35 | done |
 | [P63](phases/p63-renderer-neutral-core.md) | A renderer-neutral core: `@halogenhq/core` typed from the contract, the `Renderer` trait with `halogen-react` as its first renderer, plugins and generators by renderer, framework-free components on Custom Elements, the renderer conformance suite, a neutrality gate | M6 | P58 (wave J2 merged), P18 (T18.1–T18.3), P34, P41 (T41.3), P44 (T44.5), P46 | done |
@@ -289,9 +287,9 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P56](phases/p56-generative-ui-and-assistant.md) | The assistant and its screens, in both editions: an in-panel assistant on the host's provider that reads, proposes writes for approval, suggests edits and composes screens to save, share and pin; Rust on Laravel's AI SDK (T56.17), Go's provider layer experimental at 1.0 until Laravel for Go has one | M6 (Y6) | P55, P54, P53, P11, P49, P42, P38, P64 | in progress |
 | [P57](phases/p57-dev-time-mcp.md) | Dev-time MCP on `rmcp` over stdio for docs, resource inspection, page schemas and the doctor. Stable at 1.0 (D68) | M6 (Y4) | P41, P19 (T19.2), P18 (T18.1) | done |
 | [P59](phases/p59-http-api.md) | HTTP API and API-only panels: opt-in exposure, preconditions, problem details, OpenAPI 3.1; stable at 1.0 | M6 (Y5) | P54, P55, P8, P16, P49, P50, P26, P12, P39, P46 | done |
-| [P60](phases/p60-page-discussions.md) | Page discussions: threads on records and pages, mentions and notifications that disclose nothing | M6 | P13, P38, P22, P34, P53, P31 | in progress |
+| [P60](phases/p60-page-discussions.md) | Page discussions: threads on records and pages, mentions and notifications that disclose nothing | M6 | P13, P38, P22, P34, P53, P31 | done |
 | [P61](phases/p61-collaborative-rich-text.md) | Collaborative rich text: a shared draft that never publishes, with carets, over a measured transport | M6 | P31, P38, P22, P53 | done |
-| [P62](phases/p62-resources-beyond-one-orm.md) | Resources beyond one ORM: replaceable writes and record stores | M6 | P22, P49, P33, P50 | in progress |
+| [P62](phases/p62-resources-beyond-one-orm.md) | Resources beyond one ORM: replaceable writes and record stores | M6 | P22, P49, P33, P50 | done |
 | [P66](phases/p66-official-plugins.md) | Official plugins, all free: Health, Media library, Roles and permissions, Settings, Translatable, Backup, Tags and Operations over Spatie's Rust crates and Go ports, Operations' queues read through the query builder; Maps and Phone input from community authors | M6 (Y4) | P65, P35 (T35.8), P30, P53, P41, P39 | in progress: every plugin is written in both editions and placed in both Forges; most rows wait on the release with Halogen 0.5.0 |
 | [P71](phases/p71-vue-and-svelte-renderers.md) | The Vue and Svelte renderers: `@halogenhq/vue` and `@halogenhq/svelte` on their Inertia adapters and UI SDK packages, ported by hand from the React renderer in the Precision design, with their crates and Go packages, P63's conformance suite and The Forge under each | M6 (Y7) | P63, P58, P64, P68; waves Y4–Y6 merged | on hold by the maintainer, 2026-12-19 |
 | [P72](phases/p72-panel-polish.md) | The panel's detail polish: D45's look kept, its 18 dated details fixed (colour as meaning, one control height per band, no cards in cards, a quiet table header, neutral row actions, square badges, the sidebar's hierarchy, the edit page's navigation, field widths, one tab style, the auth page, the dashboard, overlays and dark mode), and baselines at 390 and 1440 px | M6 | P64, P68, wave Y2 merged | done |

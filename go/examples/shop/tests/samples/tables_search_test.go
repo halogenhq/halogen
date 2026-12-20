@@ -1,6 +1,8 @@
 package samples
 
 import (
+	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -9,6 +11,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -80,17 +83,17 @@ func TestTheOrdersSearchLooksWhereItsTableSays(t *testing.T) {
 
 // A listing is a product whose search engine reads its SKU, which the list shows to an admin alone.
 type listing struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name" search:"text"`
-	SKU  string `json:"sku" db:"sku" search:"text"`
+	ID       int64  `json:"id"`
+	Name     string `json:"name" search:"text"`
+	SKU      string `json:"sku" db:"sku" search:"text"`
+	Featured bool   `json:"featured"`
 }
 
 func (listing) TableName() string { return "products" }
 
-func listings(t *testing.T, searchable ...any) *laraveltest.Client {
-	t.Helper()
+func listingResource() *halogen.Resource[listing, models.User] {
 	each := func(*listing) auth.Ability[models.User] { return policies.ViewAnyProducts() }
-	resource := panels.NewResource[listing]().
+	return panels.NewResource[listing]().
 		Policy(halogen.Policy[listing, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Export:  policies.ViewAnyProducts,
@@ -108,7 +111,10 @@ func listings(t *testing.T, searchable ...any) *laraveltest.Client {
 		}).
 		Export(func(*listing) *export.Exporter { return export.New() }).
 		ToolbarActions(action.NewExportAction(), action.NewDeleteBulkAction())
+}
 
+func listings(t *testing.T, resource *halogen.Resource[listing, models.User], searchable ...any) *laraveltest.Client {
+	t.Helper()
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = []laravel.Package{admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).Resources(resource)}
 		options.Searchable = searchable
@@ -116,7 +122,7 @@ func listings(t *testing.T, searchable ...any) *laraveltest.Client {
 }
 
 func TestAnEngineSearchTellsNothingOfAColumnThatTheUserMayNotSee(t *testing.T) {
-	client := listings(t, listing{})
+	client := listings(t, listingResource(), listing{})
 	product := client.Create(factories.Product, func(p *models.Product) { p.Name, p.SKU = "Walnut desk", "ZQ-7781" })
 	admin, staff := client.Create(factories.User), client.Create(factories.User.State(factories.Staff))
 	key := strconv.FormatInt(product.ID, 10)
@@ -158,7 +164,7 @@ func TestAnEngineSearchTellsNothingOfAColumnThatTheUserMayNotSee(t *testing.T) {
 }
 
 func TestAnEngineSearchNeedsAListedModel(t *testing.T) {
-	client := listings(t)
+	client := listings(t, listingResource())
 	user := client.Create(factories.User)
 	browser := client.ActingAs(&user)
 	browser.Get("/admin/listings").AssertOK()
@@ -166,4 +172,32 @@ func TestAnEngineSearchNeedsAListedModel(t *testing.T) {
 	const want = "search: samples.listing isn't searchable: list samples.listing{} in laravel.Options.Searchable"
 	browser.Get("/admin/listings?search=aria").AssertInternalServerError().
 		AssertReportedWhere(func(err error) bool { return strings.Contains(err.Error(), want) })
+}
+
+func TestTheEngineNarrowsTheUsersListExportAndSelection(t *testing.T) {
+	resource := listingResource().QueryFunc(func(_ context.Context, query *model.Builder[listing], user *models.User) *model.Builder[listing] {
+		return query.WhereEq("featured", user.Role == models.RoleAdmin)
+	})
+	client := listings(t, resource, listing{})
+	admin := client.Create(factories.User)
+	product := func(name string, featured bool) models.Product {
+		return client.Create(factories.Product, func(p *models.Product) { p.Name, p.Featured = name, featured })
+	}
+	own := product("Walnut desk", true)
+	other := product("Walnut bench", false)
+	missed := product("Oak desk", true)
+
+	browser := client.ActingAs(&admin)
+	const query = "search=walnut"
+	list := halogentest.ReadList(t, browser.Get("/admin/listings?"+query).AssertOK().AssertProp("resource.table.searchMode", "engine"))
+	list.AssertCountTableRecords(1).AssertCanSeeTableRecords(own.ID).AssertCanNotSeeTableRecords(other.ID, missed.ID)
+	rows := halogentest.ExportRows(t, browser.Client, "/admin/listings", halogentest.ExportChoice{Query: query})
+	if len(rows) != 2 || !slices.Contains(rows[1], own.Name) {
+		t.Errorf("want only the featured walnut desk in the export, got %q", rows)
+	}
+
+	browser.From("/admin/listings").PostJSON("/admin/listings/bulk-actions/delete?"+query, map[string]any{"all": true, "input": map[string]any{}})
+	client.AssertDatabaseMissing("products", db.Values{"id": own.ID})
+	client.AssertDatabaseHas("products", db.Values{"id": other.ID})
+	client.AssertDatabaseHas("products", db.Values{"id": missed.ID})
 }
