@@ -1,24 +1,25 @@
 name: release
 
 # One release of every package at one version, with Craft (.craft.yml, D8). The maintainer dispatches this workflow
-# from main, twice; a run dispatched from any other ref does nothing, since a `publish` started on release/X.Y.Z would
-# attach its own check run to the release commit, and Craft would wait for it to finish.
+# twice, from main or from the version's line, such as release/0.5 for 0.5.0 (D83). Below, the base is the branch that
+# both runs are dispatched from. A run dispatched from any other ref releases nothing, release/X.Y.Z itself included.
 #
-# 1. `prepare` with the version, once CHANGELOG.md's section for it is on main and the build workflow has committed the
-#    copies of what merged last, which the `copies` job checks: `craft prepare` checks that section, writes the version
-#    into the npm packages and the crates, commits it on release/X.Y.Z and pushes the branch, whose push runs ci.yml with
-#    the full matrix and the `copies`, `pack` and `module` jobs below.
+# 1. `prepare` with the version, once CHANGELOG.md's section for it is on the base and the build workflow has committed
+#    the copies of what merged last, which the `copies` job checks: `craft prepare` checks that section, writes the
+#    version into the npm packages and the crates, commits it on release/X.Y.Z and pushes the branch, whose push runs
+#    ci.yml with the full matrix and the `copies`, `pack` and `module` jobs below.
 # 2. `publish` with the same version, once that CI is green. The job runs in the `release` environment, which waits for
-#    a maintainer's approval and admits main alone, with no bypass for administrators. Cargo packages and verifies the
-#    published crates once the release commit's `ci`, `pack` and `module` checks have passed, then publishes each crate
-#    whose version crates.io doesn't have yet. `craft publish` then publishes the npm packages from the `pack` job's
-#    tarballs, tags the commit vX.Y.Z, writes the GitHub release from the changelog, tags the commit go/vX.Y.Z for the
-#    Go module, merges the branch into main and deletes it. The job titles the release X.Y.Z and asks Go's proxy for the
-#    module. Its tag is the last target, since the proxy keeps a version for good once anyone has asked for it.
+#    a maintainer's approval and admits the branches that its settings name, with no bypass for administrators: a line
+#    joins them before its first release. Cargo packages and verifies the published crates once the release commit's
+#    `ci`, `pack` and `module` checks have passed, then publishes each crate whose version crates.io doesn't have yet.
+#    `craft publish` then publishes the npm packages from the `pack` job's tarballs, tags the commit vX.Y.Z, writes the
+#    GitHub release from the changelog, tags the commit go/vX.Y.Z for the Go module, merges the branch into the base and
+#    deletes it. The job titles the release X.Y.Z and asks Go's proxy for the module. Its tag is the last target, since
+#    the proxy keeps a version for good once anyone has asked for it.
 #
 # Both stages commit and push as halogen-bot[bot], with an installation token of Halogen Bot, the organization's GitHub
 # App: a push made with the GITHUB_TOKEN starts no workflow, and CI must run on the release branch and the build
-# workflow on main. An installation token lives one hour, so `publish` mints its token right before the step that
+# workflow on the base. An installation token lives one hour, so `publish` mints its token right before the step that
 # pushes. In that step Craft and the GitHub CLI call GitHub's API with the GITHUB_TOKEN variable, and git authenticates
 # through the CLI's credential helper, which reads the same variable. npm and crates.io take the job's OIDC token
 # through trusted publishing, which each package names this workflow and its `release` environment for. crates.io's
@@ -37,7 +38,7 @@ name: release
 # - If GitHub has no tag go/vX.Y.Z, push one at the same commit, `git push origin 'vX.Y.Z^{commit}:refs/tags/go/vX.Y.Z'`.
 #   Never move a `v` or `go/v` tag: a bad version of the module takes a `retract` in the next release's go.mod.
 # - If the release is still named after its changelog heading, run `gh release edit vX.Y.Z --title X.Y.Z`.
-# - Merge release/X.Y.Z into main with `git merge --no-ff`, push main and delete the release branch.
+# - Merge release/X.Y.Z into the base with `git merge --no-ff`, push the base and delete the release branch.
 
 on:
   workflow_dispatch:
@@ -51,8 +52,9 @@ on:
         description: The version, such as 0.3.0
         required: true
         type: string
+  # release/X.Y.Z, and not a line such as release/0.5, whose copies lag behind each merge until the build workflow ends.
   push:
-    branches: ['release/**']
+    branches: ['release/[0-9]+.[0-9]+.*']
 
 permissions: {}
 
@@ -65,7 +67,7 @@ env:
 
 jobs:
   # The crates and the Go module ship the committed copies of the bundle, the catalogs, the stubs and the docs, which lag
-  # behind a merge until the build workflow has run on main, and behind a commit pushed to the release branch itself.
+  # behind a merge until the build workflow has run on the base, and behind a commit pushed to the release branch itself.
   copies:
     if: github.event_name == 'push' || inputs.stage == 'prepare'
     runs-on: ubuntu-latest
@@ -85,13 +87,16 @@ jobs:
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             git status --short | head -20
-            echo "::error::The committed copies are older than their sources. Wait for the build workflow on main, then cut the release from its commit."
+            echo "::error::The committed copies are older than their sources. Wait for the build workflow on the branch, then cut the release from its commit."
             exit 1
           fi
 
   prepare:
     needs: copies
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stage == 'prepare'
+    # main, or the version's line: refs/heads/release/0.5 for 0.5.0.
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.stage == 'prepare' && (github.ref == 'refs/heads/main'
+      || startsWith(format('refs/heads/release/{0}', inputs.version), format('{0}.', github.ref)))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions: {}
@@ -104,7 +109,7 @@ jobs:
           permission-contents: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
           token: ${{ steps.bot.outputs.token }} # zizmor: ignore[artipacked] craft prepare pushes with it
       - uses: ./.github/actions/halogen-bot
@@ -198,7 +203,9 @@ jobs:
           go vet halogenhq.dev/halogen/...
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stage == 'publish'
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.stage == 'publish' && (github.ref == 'refs/heads/main'
+      || startsWith(format('refs/heads/release/{0}', inputs.version), format('{0}.', github.ref)))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: release
@@ -234,7 +241,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
       # Craft's crates target reads a Cargo workspace at the repository's root only, and Halogen's is rust/: Cargo
       # publishes the crates itself, in their dependency order. The renderer's dist that halogen-react embeds is the
-      # one main's build workflow committed, which the release branch carries.
+      # one the build workflow committed on the base, which the release branch carries.
       - name: Verify the crates
         working-directory: rust
         run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
@@ -270,13 +277,14 @@ jobs:
         with:
           token: ${{ steps.bot.outputs.token }}
           app-slug: ${{ steps.bot.outputs.app-slug }}
-      - name: Publish the npm packages, tag the release and merge it into main
+      - name: Publish the npm packages, tag the release and merge it into its base
         env:
           GITHUB_TOKEN: ${{ steps.bot.outputs.token }}
           VERSION: ${{ inputs.version }}
+          BASE: ${{ github.ref_name }}
         run: |
           gh auth setup-git
-          npm exec --yes -- "$CRAFT" publish "$VERSION" --no-status-check
+          npm exec --yes -- "$CRAFT" publish "$VERSION" --no-status-check --merge-target "$BASE"
           # Craft names the release after its changelog heading, `[X.Y.Z] - date`, and has no option for the title.
           gh release edit "v$VERSION" --title "$VERSION"
       # pkg.go.dev lists a version once the proxy has it. The release is out by now, so a slow proxy fails nothing.
