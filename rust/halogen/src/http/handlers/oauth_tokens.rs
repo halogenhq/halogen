@@ -5,6 +5,7 @@ use laravel::http::{HeaderValue, StatusCode, header};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
+use super::authorization_server;
 use super::oauth_consents::server;
 use crate::ai::Grant;
 use crate::ai::oauth::enterprise::{self, AssertionRequest, JWT_BEARER};
@@ -33,9 +34,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     };
     // An identity provider's grant needs no browser, so a client known by its metadata document may
     // come to the token endpoint first, which then fetches the document as the authorization
-    // endpoint does.
+    // endpoint does. A server without one fetches nothing for a request that anyone may send.
+    let has_identity_provider = authorization_server::enterprise(&panel);
     let client = match params.get("grant_type") {
-        Some(JWT_BEARER) => oauth.client(has_registration, client_id).await,
+        Some(JWT_BEARER) if has_identity_provider => oauth.client(has_registration, client_id).await,
         _ => oauth.known_client(has_registration, client_id).await,
     };
     let client = match client {
@@ -86,7 +88,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             },
         },
         // An identity provider's grant is for the MCP server at the panel's URL alone.
-        Some(JWT_BEARER) if panel.ai.mcp.is_some() => match params.get("assertion") {
+        Some(JWT_BEARER) if has_identity_provider => match params.get("assertion") {
             Some(assertion) => {
                 let issuer = panel.root_url("");
                 let resource = Server::Mcp.url(&panel);
