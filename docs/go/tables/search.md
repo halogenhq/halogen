@@ -76,6 +76,8 @@ The table's `Searchable` takes a `table.NewRelatedSearch` beside its field point
 
 The default placeholder names the target **Customer email**, after the relationship and the column. The panel looks the column up on the related model when it boots, and a name that the model lacks fails the boot. Any relationship to one model works: a polymorphic one keeps the related rows whose type column names the list's model, and a through one reads the intermediate model's table, as Laravel for Go reads them. A `morph_to` relates records of several models and fails the boot with `which relates records of several models: search a relationship to one`.
 
+When the related model's resource [soft-deletes](../resources/soft-deletes.md#keep-the-trash-out-of-related-data) its records, the search looks outside its trash, in the list, its exports and a run on every matching record. Through a `belongs_to` it also finds a record in the trash, since the order still shows that customer.
+
 A term reads up to 1,000 matching related rows first, in every mode, and the index of the list's column finds the orders by what they hold: through a `belongs_to` relationship, the customers' keys, and through any other relationship, the orders' own keys, which the related rows or the join table hold. A relationship without a match leaves the search. Past 1,000, a subquery that relates no order finds them, which every engine reads once.
 
 ## Choose a search mode

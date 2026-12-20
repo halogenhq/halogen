@@ -156,3 +156,86 @@ func TestARelationshipThroughJoinRowsLeavesOutTheRecordsInTheTrash(t *testing.T)
 		}
 	}
 }
+
+func TestASearchThroughARelationshipLeavesOutTheRecordsInTheTrash(t *testing.T) {
+	policy := open[models.Comment]()
+	policy.Restore, policy.ForceDelete = policy.Delete, policy.Delete
+	client := fixture(t,
+		panels.NewResource[models.Comment]().Policy(policy).
+			SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
+			Table(func(c *models.Comment) *table.Table { return table.New(table.NewTextColumn(&c.AuthorName)) }),
+		panels.NewResource[discussion]().Policy(open[discussion]()).WithoutCreatePage().
+			Table(func(d *discussion) *table.Table {
+				return table.New(
+					table.NewRelationshipTextColumn(&d.Comments, "author_name").Searchable(),
+					table.NewRelationshipTextColumn(&d.Opening, "body").SearchableIndividually(),
+				)
+			}).
+			Export(func(*discussion) *export.Exporter { return export.New() }).
+			ToolbarActions(action.NewExportAction(), action.NewDeleteBulkAction()),
+		panels.NewResource[report]().Policy(open[report]()).WithoutCreatePage().
+			Table(func(r *report) *table.Table {
+				return table.New(table.NewRelationshipTextColumn(&r.Comment, "author_name").Searchable())
+			}),
+	)
+	ctx := client.Context()
+	gone, err := model.Query[models.Comment]().WhereEq("post_id", 1).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &gone, db.Values{"author_name": "Zyzzyva", "body": "Zyzzyva", "deleted_at": time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.As(t, client, models.RoleEditor)
+	found := func(list string) []any {
+		t.Helper()
+		var ids []any
+		for _, row := range editor.Get("/fixture/" + list).AssertOK().Prop[[]map[string]any]("records.data") {
+			ids = append(ids, row["id"])
+		}
+		return ids
+	}
+	everyMatch := func() {
+		t.Helper()
+		editor.WithoutRedirects().From("/fixture/discussions").
+			PostJSON("/fixture/discussions/bulk-actions/delete?search=zyzzyva", map[string]any{"all": true, "except": []string{}, "input": map[string]any{}}).
+			AssertRedirect("/fixture/discussions")
+	}
+	isLeft := func() bool {
+		t.Helper()
+		left, err := model.Query[discussion]().WhereEq("id", 1).Exists(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return left
+	}
+
+	for _, search := range []string{"search=zyzzyva", "search_columns[opening__body]=zyzzyva"} {
+		if ids := found("discussions?" + search); ids != nil {
+			t.Errorf("%s finds the posts %v by a comment in the trash", search, ids)
+		}
+	}
+	if file := halogentest.ExportRows(t, editor, "/fixture/discussions", halogentest.ExportChoice{Query: "search=zyzzyva"}); len(file) != 1 {
+		t.Errorf("the export holds %q by a comment in the trash", file[1:])
+	}
+	everyMatch()
+	if !isLeft() {
+		t.Error("a run on every match took a post by a comment in the trash")
+	}
+	if ids := found("reports?search=zyzzyva"); !slices.Equal(ids, []any{float64(gone.ID)}) {
+		t.Errorf("the search by the comment that a record names finds %v", ids)
+	}
+
+	if err := model.Update(ctx, &gone, db.Values{"deleted_at": nil}); err != nil {
+		t.Fatal(err)
+	}
+	for _, search := range []string{"search=zyzzyva", "search_columns[opening__body]=zyzzyva"} {
+		if ids := found("discussions?" + search); !slices.Equal(ids, []any{float64(1)}) {
+			t.Errorf("%s finds the posts %v by a restored comment", search, ids)
+		}
+	}
+	everyMatch()
+	if isLeft() {
+		t.Error("a run on every match left the post of a restored comment")
+	}
+}
