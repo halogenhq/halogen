@@ -64,7 +64,7 @@ Register the resource with `.resource::<ProductResource>()` on the panel. The [q
 
 ## Releases
 
-Match the Laravel minor to the Halogen minor. Before 1.0, a minor release can change public APIs. Review the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) and [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade) when changing versions.
+Halogen 0.5 requires `laravel-rust` 0.4. Before 1.0, a minor release can change public APIs. Review the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) and [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade) when changing versions.
 
 ## License
 

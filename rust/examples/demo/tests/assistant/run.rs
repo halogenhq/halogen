@@ -195,10 +195,9 @@ async fn a_stopped_answer_still_counts_against_the_budget(app: Application) -> l
 async fn a_stopped_answer_counts_what_its_step_sent_and_wrote(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let provider = app.fake_assistant().script([
-        Reply::text("Ask away."),
-        Reply::text("Let me write it all out").held(),
-    ]);
+    let provider = app
+        .fake_assistant()
+        .script([Reply::text("Ask away."), Reply::text("Let me write it all out").held()]);
     let assistant = app.halogen().tenant(&forge).assistant(&editor);
     assistant
         .send("Are you there?")

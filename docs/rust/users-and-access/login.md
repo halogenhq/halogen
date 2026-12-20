@@ -31,7 +31,7 @@ Unknown accounts, incorrect passwords and denied admission all produce **These c
 
 ## Limit failed logins
 
-The default allows five failures per minute per network: an IPv4 address, or an IPv6 `/64`, as Laravel's own limits count. To allow ten, import `laravel::rate_limit::Limit` and pass `Limit::per_minute(10)` to `Panel::login_rate_limit`.
+The default allows five failures per minute per network, whatever the logins. A network is an IPv4 address alone, or an IPv6 address with the rest of its `/64`, which one host often holds whole. To allow ten, import `laravel::rate_limit::Limit` and pass `Limit::per_minute(10)` to `Panel::login_rate_limit`.
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/1]{meta='title="src/admin/mod.rs"'}
 

@@ -336,8 +336,12 @@ impl<U: PanelUser> Working<U> {
             && !matches!(streamed, Streamed::Answered(_))
         {
             let estimate = unreported(&request, written);
-            self.spend(if tokens(going) > tokens(estimate) { going } else { estimate })
-                .await?;
+            self.spend(if tokens(going) > tokens(estimate) {
+                going
+            } else {
+                estimate
+            })
+            .await?;
         }
         let response = match streamed {
             Streamed::Answered(response) => response,

@@ -21,6 +21,8 @@ Add the server and renderer crates from the application root.
 cargo add halogen halogen-react
 ```
 
+Halogen 0.5 requires `laravel-rust` 0.4, as the application skeleton's v0.4.0 does. An application on a later 0.4 patch keeps it.
+
 In `src/app.rs`, keep the builder returned by `configure()`. Add the command provider to its `with_providers` block alongside your existing providers. Preserve your migrations, authentication, routes and middleware.
 
 ::include[../../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/2]{meta='title="src/app.rs"'}

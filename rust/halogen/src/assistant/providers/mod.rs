@@ -147,9 +147,13 @@ pub fn is_failoverable(error: &laravel::Error) -> bool {
         return false;
     };
     let said = failed.message().to_lowercase();
-    let out_of_credits = ["credit balance is too low", "insufficient_quota", "insufficient credits"]
-        .iter()
-        .any(|words| said.contains(words));
+    let out_of_credits = [
+        "credit balance is too low",
+        "insufficient_quota",
+        "insufficient credits",
+    ]
+    .iter()
+    .any(|words| said.contains(words));
     failed.lost
         || out_of_credits
         || said.contains("overloaded")

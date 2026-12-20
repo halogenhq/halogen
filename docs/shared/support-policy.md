@@ -23,7 +23,7 @@ Before 1.0, only the latest minor line receives bug and security fixes. A minor 
 | 0.2 | 0.3 | 2026-12-10 | None, superseded by 0.3 |
 | 0.1 | 0.2 | 2026-12-08 | None, superseded by 0.2 |
 
-`main` leads to 0.5.0, which runs on Laravel 0.5 in both editions and is the Go edition's first release. Until then, the Go module has no release, and a Go application follows `main` by a commit's pseudo-version.
+0.5 runs on Laravel 0.4 in both editions, and 0.5.0 is the Go edition's first release. Before it, a Go application follows the module by a commit's pseudo-version.
 
 The [changelog](changelog.md) records each release. Each edition's [compatibility reference](../rust/getting-started/compatibility.md) lists the compiler, framework and database versions that it supports. The languages, the Laravel editions and the database vendors set their own support periods, and Halogen's coverage doesn't extend them.
 
@@ -37,9 +37,9 @@ Go needs no such ending: a literal that names its fields leaves an added field a
 
 ## Laravel versions [#laravel-versions]
 
-Each Halogen minor runs on the Laravel minor of the same number, in both editions: Halogen 0.4 on Laravel 0.4, and Halogen 0.5 on Laravel 0.5.
+Each Halogen minor requires one Laravel minor, the same in both editions, and its number is Halogen's own: Halogen 0.4 and 0.5 both run on Laravel 0.4.
 
-- **One Laravel minor per Halogen minor.** Halogen 0.4 requires `laravel-rust` 0.4 and `go.laravel.com` v0.4.0. A range over two minors could resolve two copies of Laravel whose types don't match, and Laravel's types are part of Halogen's public API.
+- **One Laravel minor per Halogen minor.** Halogen 0.5 requires `laravel-rust` 0.4 and `go.laravel.com` v0.4.0. A range over two minors could resolve two copies of Laravel whose types don't match, and Laravel's types are part of Halogen's public API.
 - **Each Laravel minor brings a Halogen minor,** never a patch. Your application takes Laravel's changes and Halogen's in the same step, with both upgrade guides.
 - **A Laravel patch release needs no Halogen release.** The repository tests each edition at its minimum, at the framework's latest patch release and, each week, on its `0.x` branch, which shows the next minor's changes before Laravel tags it.
 - **Between two Laravel minors, Halogen ships patch releases.** A change that would break an application waits for the next minor.
@@ -60,7 +60,7 @@ The Go module joins the tagged releases at 0.5.0. From that release on, `go/vX.Y
 
 ## Feature and fix policy
 
-Features land on `main`, the development branch. They ship in the next patch release of the latest line when they break nothing, and in the next minor release when they do. While `main` leads to 0.5.0, everything that lands on it ships in 0.5.0.
+Features land on `main`, the development branch. They ship in the next patch release of the latest line when they break nothing, and in the next minor release when they do.
 
 | Coverage | Before 1.0 | From 1.0 |
 |---|---|---|
@@ -81,7 +81,7 @@ Tags never move. A later release corrects a bad one, and a later release's `go.m
 
 ## Schema compatibility
 
-Every resource and schema page carries the schema version as `v: 1`. It's an integer of its own, apart from the product version: every release up to 0.4 writes schema version 1.
+Every resource and schema page carries the schema version as `v: 1`. It's an integer of its own, apart from the product version: every release up to 0.5 writes schema version 1.
 
 Before 1.0, schema version 1 stays open. A patch release adds optional properties at most. A minor release may rename or remove a property within it, as 0.3 [renamed several flags](../rust/upgrade/0-3.md#schema-flags), and its upgrade guide lists each change.
 
@@ -144,7 +144,7 @@ The contract covers what a theme may rely on, not what your application's own st
 
 ## Documentation lines
 
-`0.x` serves the documentation of the latest release, and `main` serves the development branch. Read the line that matches your resolved packages: `0.x` for an application on the latest release's crates and npm packages, and `main` for a Go application, whose module resolves by pseudo-version until 0.5.0. Switching editions keeps the version, page and anchor where the other edition has them. Shared pages describe the common wire, browser behavior and project policies.
+`0.x` serves the documentation of the latest release, and `main` serves the development branch. Read the line that matches your resolved packages: `0.x` for an application on the latest release's crates, npm packages or Go module, and `main` for one that builds on a commit. Switching editions keeps the version, page and anchor where the other edition has them. Shared pages describe the common wire, browser behavior and project policies.
 
 ## See also
 

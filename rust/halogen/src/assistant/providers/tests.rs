@@ -229,11 +229,7 @@ async fn differences(wire: &str, case: &Case) -> Vec<String> {
         None => {}
         Some(sends) => {
             if sent.len() != case.answers.len() {
-                differences.push(format!(
-                    "{} requests are sent, not {}",
-                    sent.len(),
-                    case.answers.len()
-                ));
+                differences.push(format!("{} requests are sent, not {}", sent.len(), case.answers.len()));
             }
             for request in &sent {
                 if *request.method() != Method::from_bytes(sends.method.as_bytes()).expect("a method") {
@@ -421,11 +417,17 @@ fn no_debug_shows_a_gateway_s_credentials_that_its_url_holds() {
             "{:?}",
             OpenAi::default().base_url(format!("https://gateway.example/v1?api-key={secret}"))
         ),
-        format!("{:?}", OpenAiCompatible::new(format!("https://gateway.example/v1#{secret}"))),
+        format!(
+            "{:?}",
+            OpenAiCompatible::new(format!("https://gateway.example/v1#{secret}"))
+        ),
     ];
     for shown in shown {
         assert!(!shown.contains(secret), "{shown} shows a gateway's credentials");
-        assert!(shown.contains("gateway.example/v1") || shown.contains("localhost"), "{shown}");
+        assert!(
+            shown.contains("gateway.example/v1") || shown.contains("localhost"),
+            "{shown}"
+        );
     }
 }
 

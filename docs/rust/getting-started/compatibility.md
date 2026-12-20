@@ -25,11 +25,11 @@ Halogen's Rust edition needs the language and framework versions that its releas
 
 ## Framework and package versions [#one-version-for-every-piece]
 
-Each Halogen minor runs on the Laravel for Rust minor of the same number: Halogen 0.4 on `laravel-rust` 0.4. Cargo's caret requirement takes the framework's 0.4 patch releases and refuses 0.5, whose types differ, so a new Laravel minor arrives with the next Halogen minor. The [support policy](../../shared/support-policy.md#laravel-versions) lists each line's framework.
+Halogen 0.5 runs on Laravel for Rust 0.4. Its crates require `laravel-rust = "0.4.0"`, which takes the framework's 0.4 patch releases and refuses 0.5, whose types differ, so a Laravel minor arrives with a Halogen minor that requires it. The [support policy](../../shared/support-policy.md#laravel-versions) lists each line's framework.
 
 Install `halogen` and `halogen-react` of the same release. Each of Halogen's crates requires the others at its own exact version, so Cargo refuses a mix of releases. `halogen` re-exports the schema's types and the macros, so your application declares neither crate. Commit `Cargo.lock` to record the versions that the build resolves.
 
-The repository tests Laravel for Rust at Halogen's minimum, at its latest patch release and on its `0.x` branch, where the next minor takes shape. Before 1.0, a minor release may change public APIs, and only the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) before moving between minors, with Laravel for Rust's own [upgrade guide](https://laravel.com/rust/docs/upgrading) for the framework's changes, and the [changelog](../../shared/changelog.md) for each release's changes.
+The repository tests Laravel for Rust at Halogen's minimum on each pull request, at its latest patch release each night and on its `0.x` branch, where the next minor takes shape, each week. Before 1.0, a minor release may change public APIs, and only the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) before moving between minors, with Laravel for Rust's own [upgrade guide](https://laravel.com/rust/docs/upgrading) for the framework's changes, and the [changelog](../../shared/changelog.md) for each release's changes.
 
 ### Security support [#security-fixes]
 
