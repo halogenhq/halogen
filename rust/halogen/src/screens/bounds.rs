@@ -42,7 +42,7 @@ fn add(error: &ValidationError<'_>, faults: &mut Faults) {
     faults.add(path(error.instance_path()), worded(error));
 }
 
-// The bound that a value passes, in the words of Go's edition too.
+// The bound that a value passes, in the words of the Go implementation too.
 fn worded(error: &ValidationError<'_>) -> String {
     let counted = |limit: u64, one: &str, many: &str| format!("{limit} {}", if limit == 1 { one } else { many });
     match error.kind() {

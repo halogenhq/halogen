@@ -1,4 +1,4 @@
-// Package samples runs the samples of the Go edition's pages whose tests no
+// Package samples runs the samples of the Go implementation's pages whose tests no
 // page shows, one file for each page, on Shop's seed. On PostgreSQL and MySQL
 // its tests share one test database, migrated once, so a sample that migrates
 // tables of its own runs in a package beside its page.

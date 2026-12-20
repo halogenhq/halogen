@@ -91,7 +91,7 @@ func FormattingLocale(ctx context.Context) string {
 var zones sync.Map
 
 // LoadZone returns the time zone of the IANA database named name, such as
-// Asia/Ho_Chi_Minh. Laravel for Go embeds the database in every
+// Asia/Ho_Chi_Minh. Laravel Go embeds the database in every
 // application, so every name loads on a server that has none installed.
 func LoadZone(name string) (*time.Location, error) {
 	if zone, ok := zones.Load(name); ok {

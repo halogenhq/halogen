@@ -158,7 +158,7 @@ func (f *field[F]) ExistsInWhere[R, V any](column func(*R) *V, scope func(*model
 
 func existsIn[R any](column string, scope func(*model.Builder[R]) *model.Builder[R]) (exists validation.Rule, err error) {
 	related := reflect.TypeFor[R]()
-	// Laravel for Go's rule panics on a type that is no model.
+	// Laravel Go's rule panics on a type that is no model.
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			exists, err = nil, fmt.Errorf("its exists rule over %s: %v", related, recovered)
@@ -383,7 +383,7 @@ func valueText(value any) string {
 	return string(encoded)
 }
 
-// Laravel for Go's rules read the value that its binder bound, which takes "on" and "yes" for true.
+// Laravel Go's rules read the value that its binder bound, which takes "on" and "yes" for true.
 var sentBoolean validation.Rule = sentBooleanRule{}
 
 type sentBooleanRule struct{}

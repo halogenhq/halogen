@@ -99,7 +99,7 @@ const (
 	kindJoinRow
 )
 
-// As Laravel for Go's model tags name them.
+// As Laravel Go's model tags name them.
 var aggregates = map[columnKind]string{kindExists: "exists", kindSum: "sum", kindAvg: "avg"}
 
 func newColumn[C any](self C, ptr any) column[C] {

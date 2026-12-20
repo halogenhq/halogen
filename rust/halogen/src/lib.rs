@@ -1,4 +1,4 @@
-//! Admin panels for Laravel for Rust. A [`Panel`] registers resources, checks access and serves
+//! Admin panels for Laravel Rust. A [`Panel`] registers resources, checks access and serves
 //! the pages that its [`Renderer`] draws from Inertia props.
 //!
 //! # Quick start

@@ -99,7 +99,7 @@ func (c *ColorPicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 	return component, []bind.Input{resolved.input}, err
 }
 
-// Laravel for Go's hex_color rule checks the hex format.
+// Laravel Go's hex_color rule checks the hex format.
 type notation struct {
 	format schema.ColorFormat
 }

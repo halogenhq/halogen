@@ -28,7 +28,7 @@ type devMCPCase struct {
 }
 
 // AssertDevMCPCases runs each case of the file at path, such as conformance/dev-mcp/cases.json, which
-// every edition answers the same, as a subtest. A case's persona, such as editor, is the user with
+// every implementation answers the same, as a subtest. A case's persona, such as editor, is the user with
 // the lowest key whose column holds it, and the user's key is the call's as.
 func AssertDevMCPCases[U auth.Authenticatable](t *testing.T, client *laraveltest.Client, path, column string) {
 	t.Helper()

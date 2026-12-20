@@ -53,7 +53,7 @@ func (c *TextColumn) WithoutGlobalSearch() *TextColumn {
 //     unaccent marked immutable, which the host's migration creates;
 //   - SearchModeFullText finds the search's words in the full-text index of
 //     the model's searchable text columns, the most relevant records first
-//     while the list asks for no sort: Laravel for Go's WhereFullText on
+//     while the list asks for no sort: Laravel Go's WhereFullText on
 //     PostgreSQL, MySQL and MariaDB, and on SQLite the FTS5 table
 //     {table}_fts, whose columns are named after the model's;
 //   - SearchModeEngine keeps the records whose keys the model's search

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The product form's tags select writes each tag that it links with the product's join row values, `curated`, which each edition's docs sample reads back from `product_tag`: an admin creates a tag, finds it among the select's options by its key, which another test's tags on the same database may have moved, creates a product with it, and the edit page holds the one tag.",
+    "description": "The product form's tags select writes each tag that it links with the product's join row values, `curated`, which each implementation's docs sample reads back from `product_tag`: an admin creates a tag, finds it among the select's options by its key, which another test's tags on the same database may have moved, creates a product with it, and the edit page holds the one tag.",
     "persona": "admin",
     "steps": [
         {

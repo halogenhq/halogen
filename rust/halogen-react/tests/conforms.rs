@@ -1,5 +1,5 @@
 //! The React renderer keeps the renderer contract with the bundle that `packages/react` builds, and its
-//! stubs are the copies of `packages/react/stubs`, which the generators of both editions write from.
+//! stubs are the copies of `packages/react/stubs`, which the generators of both implementations write from.
 
 use halogen::Renderer;
 use halogen_react::React;

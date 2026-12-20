@@ -1,5 +1,5 @@
 //! Checks `docs/` against the `writing-halogen-docs` skill: the pages, their sidebars and
-//! the skill's outline, their front matter, the samples each edition includes from its
+//! the skill's outline, their front matter, the samples each language includes from its
 //! Shop by region, the frozen samples of roadmap pages and historic upgrade guides, the
 //! previews, the links and anchors, and the words the skill rejects. It reads each page
 //! as CommonMark, as the site does.
@@ -488,7 +488,7 @@ fn phases() -> BTreeMap<String, bool> {
 
 /// Whether a `related` or `prerequisites` entry names a page: `shared/glossary` a shared
 /// page, and any other entry, as `forms/validation` or the section `forms`, a page of the
-/// Rust edition.
+/// Rust docs.
 fn names_a_page(entry: &str) -> bool {
     let (dir, entry) = match entry.strip_prefix("shared/") {
         Some(entry) => (shared_dir(), entry),
@@ -539,7 +539,7 @@ fn filtered(items: &[String], keep: impl Fn(&str) -> bool) -> Vec<String> {
 }
 
 /// A section of the skill's `outline.md`: its band, its sidebar title, its folder, and
-/// its pages, each with whether the outline marks it as the Rust edition's alone.
+/// its pages, each with whether the outline marks it as the Rust docs' alone.
 struct OutlineSection {
     band: String,
     title: String,
@@ -547,7 +547,7 @@ struct OutlineSection {
     pages: BTreeMap<String, bool>,
 }
 
-/// The mark of the outline's Go column for a page that has no Go edition, as a historic
+/// The mark of the outline's Go column for a page that has no Go page, as a historic
 /// upgrade guide.
 const RUST_ONLY: &str = "Rust only";
 
@@ -714,7 +714,7 @@ fn every_page_has_its_front_matter() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-/// The outline names each section of the editions' sidebar in its band, in
+/// The outline names each section of the languages' sidebar in its band, in
 /// `docs/rust/meta.json`'s order and with its folder's title, and each page of the
 /// section once.
 #[test]
@@ -796,7 +796,7 @@ struct KnownMissing {
 /// Go's pages are Rust's: the same slugs, titles and types, its sidebars Rust's with only
 /// the pages it has. Every Rust page without its Go page is in
 /// `docs/go/known-missing.json` with a phase that isn't done, unless the outline marks it
-/// as the Rust edition's alone.
+/// as the Rust docs' alone.
 #[test]
 fn go_pages_mirror_rust_pages() {
     let mut problems = Vec::new();
@@ -816,14 +816,14 @@ fn go_pages_mirror_rust_pages() {
     for (name, page) in &go_pages {
         let Some(rust) = rust_pages.get(name) else {
             problems.push(format!(
-                "{}: the Rust edition has no `{name}`",
+                "{}: the Rust docs have no `{name}`",
                 relative(page)
             ));
             continue;
         };
         if rust_only.contains(name) {
             problems.push(format!(
-                "{}: the outline marks `{name}` as the Rust edition's alone",
+                "{}: the outline marks `{name}` as the Rust docs' alone",
                 relative(page)
             ));
         }
@@ -877,7 +877,7 @@ fn go_pages_mirror_rust_pages() {
         }
         if !rust_pages.contains_key(&entry.page) {
             problems.push(format!(
-                "known-missing.json: the Rust edition has no `{}`",
+                "known-missing.json: the Rust docs have no `{}`",
                 entry.page
             ));
         }
@@ -889,7 +889,7 @@ fn go_pages_mirror_rust_pages() {
         }
         if rust_only.contains(&entry.page) {
             problems.push(format!(
-                "known-missing.json: the outline marks `{}` as the Rust edition's alone",
+                "known-missing.json: the outline marks `{}` as the Rust docs' alone",
                 entry.page
             ));
         }
@@ -918,14 +918,14 @@ fn go_pages_mirror_rust_pages() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-/// Each edition's guide to a release, which holds the changes that its own hosts make.
+/// Each language's guide to a release, which holds the changes that its own hosts make.
 fn is_upgrade_guide(name: &str) -> bool {
     name.strip_prefix("upgrade/")
         .is_some_and(|guide| guide.starts_with(|first: char| first.is_ascii_digit()))
 }
 
 /// A Go page has its Rust page's H2 and H3 anchors in order, so the site's switch between
-/// the editions keeps the reader's place. An upgrade guide has its edition's changes.
+/// the languages keeps the reader's place. An upgrade guide has its language's changes.
 #[test]
 fn go_headings_match_rust_headings() {
     let rust_pages = pages_in(&rust_dir());
@@ -953,8 +953,8 @@ fn go_headings_match_rust_headings() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-/// An edition's sample is a region of its Shop that the page includes, never code typed
-/// into the page, and a shared page holds neither edition's code.
+/// A language's sample is a region of its Shop that the page includes, never code typed
+/// into the page, and a shared page holds no language's code.
 #[test]
 fn the_pages_include_their_samples() {
     let mut problems = Vec::new();
@@ -973,7 +973,7 @@ fn the_pages_include_their_samples() {
         if path.starts_with(shared_dir()) {
             for include in &page.includes {
                 problems.push(format!(
-                    "{}: a sample belongs on the edition's page",
+                    "{}: a sample belongs on a language's page",
                     page.at(include.line)
                 ));
             }
@@ -1125,8 +1125,8 @@ fn every_test_sample_is_in_a_test_target() {
 }
 
 /// A Go page includes regions of Go Shop under the IDs that its Rust page includes, so
-/// the editions' samples line up, and every region of Go Shop carries such an ID. An
-/// upgrade guide's samples are its edition's own.
+/// the languages' samples line up, and every region of Go Shop carries such an ID. An
+/// upgrade guide's samples are its language's own.
 #[test]
 fn go_includes_name_regions_their_rust_page_includes() {
     let go_guides = pages_in(&go_dir())

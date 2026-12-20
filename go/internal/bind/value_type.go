@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// JSONValue returns the type that t, Laravel for Go's db.JSON over a Go type,
+// JSONValue returns the type that t, Laravel Go's db.JSON over a Go type,
 // wraps, and whether t is one.
 func JSONValue(t reflect.Type) (reflect.Type, bool) {
 	if t.Kind() != reflect.Struct || t.PkgPath() != "go.laravel.com/db" || !strings.HasPrefix(t.Name(), "JSON[") {

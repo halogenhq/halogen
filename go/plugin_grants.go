@@ -47,7 +47,7 @@ type PolicyAbility struct {
 // each dashboard's VisibleFor, with their actions' and fields'. A setter's
 // plain function, which package ability doesn't declare, has no name that a
 // role could hold, so it runs as it is written, without the hooks. A guest
-// skips the hooks, as Laravel for Go denies a guest before an ability runs.
+// skips the hooks, as Laravel Go denies a guest before an ability runs.
 //
 // A check whose allowing restricts the user runs without the hooks, declared
 // or not, since a hook that denies what a role lacks would lift the

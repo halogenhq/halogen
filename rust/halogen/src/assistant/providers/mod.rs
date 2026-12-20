@@ -26,7 +26,7 @@ pub use self::openai_compatible::OpenAiCompatible;
 use super::Settings;
 use super::provider::{BoxTextProvider, ProviderError, StepEvent, StepRequest, StepStream, TextProvider};
 
-// `conformance/assistant/providers/limits.json` holds both editions to these.
+// `conformance/assistant/providers/limits.json` holds both implementations to these.
 const ATTEMPTS: u32 = 3;
 const IDLE_MINUTES: i64 = 5;
 const EVENT_BYTES: usize = 1 << 20;

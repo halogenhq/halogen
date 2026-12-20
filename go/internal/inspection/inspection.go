@@ -2,7 +2,7 @@
 // database has it, for halogen:doctor and a panel's checkup.
 //
 // The comparison is driver-free: it reads only the presence of the columns,
-// their nullability and the indexes, through Laravel for Go's schema
+// their nullability and the indexes, through Laravel Go's schema
 // inspection, since every engine names its types its own way.
 package inspection
 
