@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -97,29 +98,53 @@ func TestTheHooksAroundAReorderSeeTheSectionsInTheirNewOrder(t *testing.T) {
 		}).
 		AfterReorder(func(_ context.Context, records []*models.Category) error {
 			after = slugs(records)
+			for i, record := range records {
+				if record.Position != int32(i+1) {
+					t.Errorf("AfterReorder saw %s at position %d, want %d", record.Slug, record.Position, i+1)
+				}
+			}
+			if records[0].Slug == "web" {
+				return errors.New("the menu could not be published")
+			}
 			return nil
 		})
 	client := fixture(t, sections)
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	order := []string{"releases", "news", "industry", "tutorials", "databases", "web", "opinion"}
-	keys := make([]any, len(order))
-	for i, slug := range order {
-		keys[i] = slug
+	reorder := func(slugs []string) *webtest.Response {
+		t.Helper()
+		before, after = nil, nil
+		keys := make([]any, len(slugs))
+		for i, slug := range slugs {
+			keys[i] = slug
+		}
+		return halogentest.Reorder(editor.From("/fixture/categories"), "/fixture/categories", keys...)
 	}
 
-	halogentest.Reorder(editor.From("/fixture/categories"), "/fixture/categories", keys...).AssertFound()
+	reorder(order).AssertFound()
 	if !slices.Equal(before, order) || !slices.Equal(after, order) {
 		t.Errorf("the hooks saw %v before and %v after, not %v", before, after, order)
 	}
 
-	led := append([]any{"opinion"}, keys[:6]...)
-	halogentest.Reorder(editor.From("/fixture/categories"), "/fixture/categories", led...).AssertServerError()
-	first, err := model.Query[models.Category]().WhereEq("publication_id", 1).OrderBy("position").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first.Slug != "releases" {
-		t.Errorf("a refused reorder moved %s to the top", first.Slug)
+	for _, lead := range []string{"opinion", "web"} {
+		proposed := slices.Clone(order)
+		i := slices.Index(proposed, lead)
+		proposed[0], proposed[i] = proposed[i], proposed[0]
+		reorder(proposed).AssertServerError()
+		wantAfter := proposed
+		if lead == "opinion" {
+			wantAfter = nil
+		}
+		if !slices.Equal(before, proposed) || !slices.Equal(after, wantAfter) {
+			t.Errorf("leading with %s, the hooks saw %v before and %v after", lead, before, after)
+		}
+		stored, err := model.Query[models.Category]().WhereEq("publication_id", 1).OrderBy("position").Pluck[string](client.Context(), "slug")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(stored, order) {
+			t.Errorf("the refused reorder left %v, want %v", stored, order)
+		}
 	}
 }
 
