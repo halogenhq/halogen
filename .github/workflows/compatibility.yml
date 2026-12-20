@@ -1,7 +1,7 @@
 name: compatibility
 
 # The plugin directory's check, apart from the other workflows, whose results it leaves alone: an application on each
-# Halogen release that an edition allows checks the plugin as the directory's own runs do.
+# Halogen release that a language's package allows checks the plugin as the directory's own runs do.
 on:
   pull_request:
   push:
@@ -38,15 +38,15 @@ jobs:
   rust:
     needs: rust-manifest
     if: needs.rust-manifest.outputs.patched == 'false'
-    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
     with:
-      edition: rust
+      language: rust
       package: halogen-translatable
       plugin: halogen_translatable::Translatable
 
   go:
-    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
     with:
-      edition: go
+      language: go
       package: github.com/halogenhq/halogen-translatable/go
       plugin: translatable.New
