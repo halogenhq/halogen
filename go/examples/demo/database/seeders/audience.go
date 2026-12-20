@@ -46,6 +46,16 @@ func (is issue) preheaders() *db.JSON[any] {
 	return new(db.NewJSON[any](lines))
 }
 
+// What the newsletter's provider reported of The Forge's first three issues:
+// the addresses that took each, the readers who opened it and the addresses
+// that refused it. The third tracks no opens, and the fourth waits for its
+// report.
+var deliveries = []models.Delivery{
+	{Delivered: 482, Opened: 213, Bounced: 6},
+	{Delivered: 488, Opened: 197, Bounced: 4},
+	{Delivered: 491, Opened: 0, Bounced: 3},
+}
+
 var issues = []issue{
 	{"Rust 1.92 lands", "Plus: a year of Rust in production", "Thêm: một năm chạy Rust trong sản xuất", "The release we've been waiting for is here.", "Rust 1.92: what changed", ""},
 	{"Faster queries, fewer indexes", "Our PostgreSQL workshop, written up", "Ghi chép buổi workshop PostgreSQL của chúng tôi", "Bring a slow query to our next workshop.", "", "Hands-on PostgreSQL tuning"},
@@ -142,6 +152,13 @@ func audience(ctx context.Context) error {
 		}
 		if err := model.Create(ctx, &created); err != nil {
 			return err
+		}
+		if i < len(deliveries) {
+			delivery := deliveries[i]
+			delivery.IssueID = created.ID
+			if err := model.Create(ctx, &delivery); err != nil {
+				return err
+			}
 		}
 		if status == models.IssueStatusScheduled {
 			next = &created

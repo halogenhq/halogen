@@ -38,6 +38,9 @@ func (s writeSchema) document() map[string]any {
 // writeSchema is the form's fields that operation writes for the user, in the request's words, as the resource's
 // description gives them. It answers too the fields that a create requires and that a program can't fill.
 func (e exposed) writeSchema(ctx context.Context, operation schema.Operation) (writeSchema, []string, error) {
+	if !e.resource.hasPages() {
+		return e.resource.inputWriteSchema(), nil, nil
+	}
 	access, err := e.resource.fieldAccess(ctx)
 	if err != nil {
 		return writeSchema{}, nil, err

@@ -147,7 +147,7 @@ func TestAPanelRefusesAResourceWithNoTableOrAnIDThatIsntKebabCase(t *testing.T) 
 	message := boot(t, halogen.NewPanel("Admin", everyone).Resources(posts))
 	for _, want := range []string{
 		`the panel's ID "Admin" isn't in kebab case`,
-		`it has no table: give it one with Table`,
+		`it has no form and no table, so no pages`,
 		`its slug "Blog_Posts" isn't in kebab case: set one with Slug, such as "blog-posts"`,
 	} {
 		if !strings.Contains(message, want) {

@@ -145,6 +145,7 @@ type resource struct {
 	exporter            func(probe *bind.Probe) (bind.Exporter, error)
 	importer            func(probe *bind.Probe) (bind.Importer, error)
 	accesses            [bind.Interfaces]func(probe *bind.Probe) (bind.Exposure, error)
+	withoutPages        withoutPages
 	rules               []columnRules
 	// The pointer to a new extra input of the form, whose fields no column holds.
 	newExtra        func() any
@@ -1045,8 +1046,18 @@ func (r *resource) bootProblems() []error {
 	}
 	var table bind.Table
 	tableBound := false
+	problems = append(problems, r.pagelessProblems()...)
 	if r.table == nil {
-		problems = append(problems, fmt.Errorf("it has no table: give it one with Table"))
+		if r.managed || r.lens != nil {
+			problems = append(problems, fmt.Errorf("it has no table: give it one with Table"))
+		}
+		// A resource without pages lists its records in their default order and pages, with no column to search or
+		// sort by.
+		if table, err = emptyTable(probe, r.resolved.titleColumn); err != nil {
+			problems = append(problems, err)
+		} else {
+			tableBound = !r.hasPages()
+		}
 	} else if table, err = r.table(probe, r.resolved.titleColumn); err != nil {
 		problems = append(problems, fmt.Errorf("its table: %w", err))
 	} else {
@@ -1067,7 +1078,11 @@ func (r *resource) bootProblems() []error {
 			problems = append(problems, fmt.Errorf("its RulesFunc: %w", err))
 			continue
 		}
-		if !slices.ContainsFunc(form.Inputs, func(input bind.Input) bool { return input.Field.Column == field.Column }) {
+		switch {
+		case !r.hasPages() && !r.inputTakes(field.Column):
+			problems = append(problems, fmt.Errorf("its RulesFunc checks the %s column, which no member of its Input takes: add the member, or remove the rules", field.Column))
+			continue
+		case r.hasPages() && !slices.ContainsFunc(form.Inputs, func(input bind.Input) bool { return input.Field.Column == field.Column }):
 			problems = append(problems, fmt.Errorf("its RulesFunc checks the %s column, which no field of its form writes: add a field of the column to the form, or remove the rules", field.Column))
 			continue
 		}
@@ -1079,7 +1094,8 @@ func (r *resource) bootProblems() []error {
 	if r.labels.catalog.model != nil && !r.pluralSet {
 		problems = append(problems, errors.New("its model label from a catalog derives no plural: give PluralModelLabel too"))
 	}
-	if r.labels.catalog.plural != nil && !r.navigationSet {
+	// A resource without pages has no navigation item to label.
+	if r.labels.catalog.plural != nil && !r.navigationSet && r.hasPages() {
 		problems = append(problems, errors.New("its plural model label from a catalog derives no navigation label: give NavigationLabel too"))
 	}
 	if r.in != nil {

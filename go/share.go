@@ -213,7 +213,7 @@ type navigationEntry struct {
 func creatable(r *web.Request, base string, resources []*resource) ([]schema.CreatableResource, error) {
 	found := []schema.CreatableResource{}
 	for _, resource := range resources {
-		if resource.isNested() {
+		if resource.isNested() || !resource.hasPages() {
 			continue
 		}
 		creates, err := isAllowed(resource.authorizeCreate(r))

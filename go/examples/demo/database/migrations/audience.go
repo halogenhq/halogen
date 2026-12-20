@@ -70,3 +70,15 @@ func createIssuesTable(ctx context.Context) error {
 		table.Index("publication_id", "sent_at")
 	})
 }
+
+func createDeliveriesTable(ctx context.Context) error {
+	return schema.Create(ctx, "deliveries", func(table *schema.Blueprint) {
+		table.ID()
+		// The newsletter's provider reports each issue once, and again as its readers open it.
+		table.ForeignID("issue_id").Unique().Constrained().CascadeOnDelete()
+		table.Integer("delivered")
+		table.Integer("opened")
+		table.Integer("bounced")
+		table.Timestamps()
+	})
+}

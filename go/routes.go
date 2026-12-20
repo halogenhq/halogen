@@ -125,7 +125,7 @@ func (p *panel) resourceRoutes(route *routing.Router) {
 	p.dashboardRoutes(gated)
 	p.clusterRoutes(gated)
 	for _, resource := range p.resources {
-		if resource.isNested() {
+		if resource.isNested() || !resource.hasPages() {
 			continue
 		}
 		pages := &resourcePages{panel: p, resource: resource}
