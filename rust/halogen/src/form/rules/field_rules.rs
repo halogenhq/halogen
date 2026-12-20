@@ -304,6 +304,15 @@ impl FieldRules {
         self.one_of(Choices::Codes(codes.clone()), Allowed::Codes(codes), list);
     }
 
+    /// Whether the field chooses one of fixed options or codes, none of which is an empty text.
+    pub(crate) fn offers_no_empty_text(&self) -> bool {
+        match &self.choices {
+            Some((Choices::Options(options), false)) => options.iter().all(|(value, _)| !value.is_empty()),
+            Some((Choices::Codes(_), false)) => true,
+            _ => false,
+        }
+    }
+
     /// What each code is that the field takes, for a program that fills it in.
     pub(crate) fn code_description(&self) -> Option<&'static str> {
         match &self.choices {
@@ -519,5 +528,10 @@ impl ValidationRule for OneOf {
         } else {
             Err(field.reject(Message::new(word("validation.in").await)))
         }
+    }
+
+    // The framework skips any other rule on a text of spaces.
+    fn implicit(&self) -> bool {
+        true
     }
 }

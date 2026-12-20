@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -633,5 +634,67 @@ func TestAnOptionGroupsHeadingAndEnumOptionsFromACatalogReadInEachRequest(t *tes
 	vi.Schema = adjusted
 	if got := headings(vi); !slices.Equal(got, []string{"Thư điện tử:", "Thư điện tử", "Phone:", "Call", "Tin nhắn"}) {
 		t.Errorf("the groups in vi are %q", got)
+	}
+}
+
+func TestAChoiceTakesNoBlankTextAndAnEmptyOneChoosesNothing(t *testing.T) {
+	a, none := form.Option("a", "A"), form.Option("", "None")
+	for name, test := range map[string]struct {
+		field func(i *issue) *form.Form
+		// What a null and an empty text make of the column, or nothing where they fail.
+		nothing, empty string
+	}{
+		"a select": {func(i *issue) *form.Form { return form.New(form.NewSelect(&i.Keywords).Options(a)) }, "null", "null"},
+		"a radio":  {func(i *issue) *form.Form { return form.New(form.NewRadio(&i.Keywords).Options(a)) }, "null", "null"},
+		"toggle buttons": {
+			func(i *issue) *form.Form { return form.New(form.NewToggleButtons(&i.Keywords).Options(a)) }, "null", "null",
+		},
+		"a select of codes": {
+			func(i *issue) *form.Form { return form.New(form.NewLanguageSelect(&i.Keywords)) }, "null", "null",
+		},
+		"an option for none": {
+			func(i *issue) *form.Form { return form.New(form.NewSelect(&i.Keywords).Options(none, a)) }, "null", `""`,
+		},
+		"a column that isn't nullable": {
+			func(i *issue) *form.Form { return form.New(form.NewSelect(&i.Status).Options(a)) }, "", "",
+		},
+		"a yes or no that isn't nullable": {
+			func(i *issue) *form.Form { return form.New(form.NewSelect(&i.TrackOpens).Boolean()) }, "", "",
+		},
+		"an option for none on a column that isn't nullable": {
+			func(i *issue) *form.Form { return form.New(form.NewSelect(&i.Status).Options(none, a)) }, `""`, `""`,
+		},
+	} {
+		inputs := mustBindIssue(t, test.field).Inputs
+		column := inputs[0].Field.Column
+		for _, operation := range []schema.Operation{schema.OperationCreate, schema.OperationEdit} {
+			for sent, want := range map[string]string{"null": test.nothing, `""`: test.empty, `"  "`: "", "": ""} {
+				submitted := validate.Form{Inputs: inputs, Operation: operation, Values: map[string]jsontext.Value{}, Whole: true}
+				if sent != "" {
+					submitted.Values[column] = jsontext.Value(sent)
+				}
+				checked, err := validate.Check(t.Context(), submitted)
+				// The column's own default, or the boot's check, gives a create that leaves it out a value.
+				if sent == "" {
+					if err != nil || operation == schema.OperationEdit && len(checked.Written) > 0 {
+						t.Errorf("%s writes %v of a write that leaves it out on %s, with %v", name, checked.Written, operation, err)
+					}
+					continue
+				}
+				if want == "" {
+					if err == nil {
+						t.Errorf("%s takes %q on %s", name, sent, operation)
+					}
+					continue
+				}
+				if err != nil {
+					t.Errorf("%s refuses %q on %s: %v", name, sent, operation, err)
+					continue
+				}
+				if written, err := json.Marshal(checked.Wire.Elem().Field(0).Interface()); err != nil || string(written) != want {
+					t.Errorf("%s makes %s of %q on %s, want %s, with %v", name, written, sent, operation, want, err)
+				}
+			}
+		}
 	}
 }

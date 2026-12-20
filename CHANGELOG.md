@@ -313,6 +313,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A select, a radio or toggle buttons save no blank text, in both editions. A text of spaces, which Laravel's rules skip, is a `422`, and an empty text chooses nothing, which is `null`. In Go, such a field of a column that isn't a pointer refuses a save with nothing chosen, as Rust does, where it wrote the column's empty value: give "" an option of its own where the column takes it.
 - On PostgreSQL, a full-text search reads the scores of its matches and the keys that it found once, in both editions, whatever plan the table's statistics lead to. Statistics that counted no post, as an emptied table's after a vacuum, had a list of ten thousand found posts scan the table again and parse the keys again for each post, past ten seconds.
 - In Go, the JSON Schema of a moment has the format `date-time` and that of a calendar date the format `date`, in `describe-resources`, the API's document and a representation, as in Rust.
 - In Go, a list's page sums its columns over its records by their keys, as in Rust. It searched and filtered again for them, so a searched page looked its related records up twice and, on PostgreSQL, read a full-text search's keys twice.

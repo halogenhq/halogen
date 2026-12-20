@@ -573,7 +573,20 @@ impl Field {
         self.trims && !self.password && self.trim.unwrap_or_else(|| FormDefaults::current().is_trimmed())
     }
 
+    // An empty text chooses nothing, unless an option has it for its value. Only a nullable column holds the `null` that
+    // it reads as.
+    fn is_empty_choice(&self, value: &Value) -> bool {
+        value.as_str() == Some("")
+            && (self.rules.offers_no_empty_text()
+                || self.relationship().is_some()
+                || self.options_from().is_some()
+                || self.search_options().is_some())
+    }
+
     fn clean(&self, value: Value) -> Value {
+        if self.is_empty_choice(&value) {
+            return Value::Null;
+        }
         let trim = self.is_trimmed();
         if !trim && self.strip_characters.is_empty() {
             return value;

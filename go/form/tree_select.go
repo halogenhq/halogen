@@ -145,6 +145,7 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	tree := &schema.TreeSelect{FieldBase: resolved.base, Relationship: *source.relationship}
 	setFlags(map[**bool]bool{&tree.Expanded: t.expanded, &tree.Nullable: isNullable(column.Type)})
 	input := resolved.input
+	withoutEmptyChoice(&input, column.Type, nil)
 	input.Related = source.related
 	input.Exists = source.exists
 	input.Options = source.options

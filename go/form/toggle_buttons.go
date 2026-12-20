@@ -246,6 +246,7 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	})
 	input := resolved.input
 	input.Wire, input.Dehydrate = unwrapped(column.Type)
+	withoutEmptyChoice(&input, column.Type, t.values())
 	component, err := schema.ComponentOf(schema.BuiltinComponent{ToggleButtons: buttons})
 
 	return component, []bind.Input{input}, err

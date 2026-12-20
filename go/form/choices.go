@@ -98,21 +98,47 @@ func (c *choices) rule() validation.Rule {
 
 // Laravel for Go's rule.In refuses an empty list, which Laravel's in rule passes.
 func in(values ...string) validation.Rule {
-	return listIn{in: rule.In(values...)}
+	return listIn{in: rule.In(values...), empty: slices.Contains(values, "")}
 }
 
 type listIn struct {
 	in validation.Rule
+	// empty is whether an empty text is one of the values, which In refuses whatever they are.
+	empty bool
 }
 
-// Validate passes an empty list, and checks any other value with In.
+// Validate passes no choice, which is null or an empty list, and checks any
+// other value with In.
 func (l listIn) Validate(ctx context.Context, field validation.Field) error {
 	value := reflect.ValueOf(field.Value)
-	if (value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.Len() == 0 {
+	if !value.IsValid() || (value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.Len() == 0 {
+		return nil
+	}
+	if l.empty && field.Value == "" {
 		return nil
 	}
 
 	return l.in.Validate(ctx, field)
+}
+
+// Implicit runs the rule on a text of spaces, which Laravel skips as blank.
+func (listIn) Implicit() bool {
+	return true
+}
+
+// An empty text chooses nothing, unless an option has it for its value: the field reads it as null, which only a
+// nullable column holds.
+func withoutEmptyChoice(input *bind.Input, column reflect.Type, options []string) {
+	if bind.IsList(column) || slices.Contains(options, "") {
+		return
+	}
+	input.NeedsValue = !isNullable(column)
+	input.Clean = func(_ context.Context, value any) any {
+		if value == "" {
+			return nil
+		}
+		return value
+	}
 }
 
 func holds(t reflect.Type, value string) bool {

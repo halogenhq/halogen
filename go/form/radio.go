@@ -159,9 +159,11 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 		Options:         r.options,
 	}
 	setFlags(map[**bool]bool{&radio.Boolean: r.boolean, &radio.Inline: r.inline, &radio.Nullable: isNullable(column.Type)})
+	input := resolved.input
+	withoutEmptyChoice(&input, column.Type, r.values())
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Radio: radio})
 
-	return component, []bind.Input{resolved.input}, err
+	return component, []bind.Input{input}, err
 }
 
 func keysOf[V any](keyed map[string]V) map[string]bool {
