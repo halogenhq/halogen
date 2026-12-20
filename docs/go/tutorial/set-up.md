@@ -20,7 +20,7 @@ Follow [Build the Shop](index.md) to prepare your tools. Create an empty Postgre
 
 ## The application connects to its database
 
-Use Laravel for Go 0.4 and install the module that includes Halogen and its renderer.
+Use Laravel Go 0.4 and install the module that includes Halogen and its renderer.
 
 ```shell
 laravel new shop --go
