@@ -71,6 +71,8 @@ On a narrow screen, where the list shows each order as a card, the same summarie
 
 A [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A [table widget](../widgets/table-widgets.md) does the same over the records that it keeps: its query, search, filters and tab, those past its `limit` too, with **This page** when it has other numbered or simple pages.
 
+A table that [searches in the browser](client-side.md) sums up the records that its search leaves, in the browser, as the server would: **All orders** while the list holds every match, and **This page** alone when its records come in several batches.
+
 ## Summaries of each group
 
 [Group the orders](grouping.md) to see a summary below each group's rows. It covers all matches in that group across pages, so a day of **Day placed** that runs onto the next page counts that page's orders too. A day holds the orders from its first moment to its last in the [request's time zone](../panels/time-zones.md), and a `civil::Date` column's day is its date. Collapsing the group hides its summary too.

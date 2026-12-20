@@ -1604,6 +1604,45 @@ describe('the footer', () => {
         expect(screen.getByText('1 to 1 of 1')).not.toBeNull();
     });
 
+    // T26.7: the browser sums up the records that its search leaves, of every match while the list holds them all, and
+    // of its batch alone when there are more.
+    it('sums up the records that a client-side table holds after its search in the browser', async () => {
+        const capacity = { ...column('capacity', 'Capacity'), summarizers: [{ kind: 'sum', label: 'Seats' }] };
+        const held = {
+            ...records,
+            data: [
+                { id: 1, title: 'Hanoi hall', capacity: 120 },
+                { id: 2, title: 'Saigon loft', capacity: 40 },
+                { id: 3, title: 'Hanoi garage', capacity: 30 },
+            ],
+        } as unknown as Records;
+        const table = {
+            clientSide: true,
+            columns: [{ ...column('title', 'Title'), searchable: true }, capacity],
+        } as Partial<Resource['table']>;
+        await act(async () => {
+            renderTable(undefined, table, { records: held, query: { ...query, search: 'hanoi' } });
+            await vi.dynamicImportSettled();
+        });
+        await act(() => vi.dynamicImportSettled());
+        const all = (await screen.findByRole('rowheader', { name: 'All posts' })).closest('tr') as HTMLElement;
+        expect(all.textContent).toContain('150');
+        expect(screen.queryByRole('rowheader', { name: 'This page' })).toBeNull();
+        cleanup();
+
+        await act(async () => {
+            renderTable(undefined, table, {
+                records: { ...held, next_page_url: '/admin/posts?page=2' } as unknown as Records,
+                query,
+            });
+            await vi.dynamicImportSettled();
+        });
+        await act(() => vi.dynamicImportSettled());
+        const page = (await screen.findByRole('rowheader', { name: 'This page' })).closest('tr') as HTMLElement;
+        expect(page.textContent).toContain('190');
+        expect(screen.queryByRole('rowheader', { name: 'All posts' })).toBeNull();
+    });
+
     // T49.7: the table is built once, with the features that search in the browser, which fold accents as the server.
     it("searches a client-side table from its first paint, as the server's search folds accents", async () => {
         await act(async () => {

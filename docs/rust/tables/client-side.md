@@ -30,6 +30,10 @@ Search compares the complete input as one substring. It ignores case and accents
 
 Include each search target in the returned columns. To search other attributes or use database indexes, choose [server search](search.md).
 
+## Sum up the loaded records
+
+A column's [summaries](summaries.md) cover the categories that the search leaves, which the browser sums up as it searches. The server sends no summaries of a browser table, and the browser computes each kind as the database does: an exact sum, even of a `Decimal` or of whole numbers past what a JavaScript number holds, a `Decimal`'s average rounded to its scale, and a range of text without case. While the list holds every match, the footer heads them **All categories**. A result past the cap heads them **This page**, since the browser holds one batch.
+
 ## Keep the collection bounded
 
 `client_side()` uses `without_pagination()`. Each batch holds at most `MAX_CLIENT_SIDE_RECORDS` (1,000). You can lower the cap with `max_selectable_records`.

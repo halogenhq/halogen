@@ -100,7 +100,9 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 							table.NewTextColumn(&v.Name).Weight(schema.FontWeightSemibold).Sortable().Searchable(),
 							table.NewTextColumn(&v.City).Sortable().Searchable(),
 						),
-						table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(newsroom.Words.Label("venues.seats_suffix")).Sortable(),
+						// An organiser who searches a city reads how many seats
+						// its venues hold together.
+						table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(newsroom.Words.Label("venues.seats_suffix")).Sortable().Summarize(table.NewSum()),
 					).From(schema.ContainerSizeXS),
 					table.NewPanel(table.NewCustomColumn(&v.Location, "LocationColumn").Props(LocationAt(15))).Collapsed(),
 				).

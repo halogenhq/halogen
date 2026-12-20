@@ -28,7 +28,7 @@ export {
 export { RECORD_PROPS } from './record-props';
 export { type ListParams, LIST_PROPS, ROW_PROPS, LIST_SEARCH, listsTableOrder } from './table-query';
 export { searchPlaceholder, searchDebounce } from './table-search';
-export { summarizers, summaryTexts, type SummaryText } from './table-summary';
+export { summarizeRecords, summarizers, summaryTexts, type SummaryText } from './table-summary';
 export { type AllSummariesOptions, createAllSummaries } from './all-summaries';
 export { bulkActionUrl, bulkSelection, isInSelection } from './bulk-actions';
 export {

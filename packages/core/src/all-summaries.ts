@@ -8,7 +8,7 @@ const PROP = 'allSummaries';
 // for a table without any.
 type Summaries = ColumnSummaries | null | undefined;
 
-export type AllSummariesOptions = { values: Summaries; query: TableQuery; clientSide: boolean };
+export type AllSummariesOptions = { values: Summaries; query: TableQuery };
 
 type AllSummaries = {
     subscribe: (listener: () => void) => () => void;
@@ -98,7 +98,7 @@ export function createAllSummaries(initial: AllSummariesOptions): AllSummaries {
     };
 }
 
-// A client-side table searches in the browser, which the summaries don't follow.
-function matching({ query: { search, searchColumns, filters, tab }, clientSide }: Omit<AllSummariesOptions, 'values'>) {
-    return JSON.stringify(clientSide ? [filters, tab] : [filters, tab, search, searchColumns]);
+// A client-side table sums up its records in the browser, so a list's are the server's whatever it searches.
+function matching({ query: { search, searchColumns, filters, tab } }: Omit<AllSummariesOptions, 'values'>) {
+    return JSON.stringify([filters, tab, search, searchColumns]);
 }
