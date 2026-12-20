@@ -237,11 +237,18 @@ func (r *resource) forceDelete(ctx context.Context, record any) error {
 	if err := r.authorizeForceDelete(ctx, record); err != nil {
 		return err
 	}
+	files, err := r.recordFiles(ctx, record)
+	if err != nil {
+		return err
+	}
 	deleted, err := r.deletedEvent(ctx, record)
 	if err != nil {
 		return err
 	}
 	if err = r.model.Delete(ctx, record); err != nil {
+		return err
+	}
+	if err = files.deleteAfterCommit(ctx, deleted); err != nil {
 		return err
 	}
 	return dispatchWrite(ctx, deleted)

@@ -870,6 +870,14 @@ impl<M, V> RichEditor<M, V> {
         self.spec.upload_mut().rules.max_size = Some(kilobytes);
         self
     }
+
+    /// Keeps the attached images on their disk when their record is deleted for good, such as those of content that
+    /// the application publishes elsewhere. Without it they go with the record, as
+    /// [`FileUpload::without_deleting_files_with_record`](crate::form::FileUpload::without_deleting_files_with_record) tells.
+    pub fn without_deleting_files_with_record(mut self) -> Self {
+        self.spec.upload_mut().without_deleting_with_record = true;
+        self
+    }
 }
 
 impl RichEditorSpec {

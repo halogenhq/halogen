@@ -16,7 +16,7 @@ use crate::macro_support::{
 };
 use crate::resource::engine::deletes::may_restore;
 use crate::resource::engine::model::ModelFacts;
-use crate::resource::engine::writes::{preview_store, preview_update};
+use crate::resource::engine::writes::{EditForm, preview_store, preview_update};
 use crate::resource::{BoxFuture, ErasedRecord, Preview, Reordering, ResourceAbility, Write};
 use crate::{PanelUser, Resource};
 
@@ -99,6 +99,10 @@ impl<U: PanelUser> ResourceWrites<U> for DeclaredResource<'_, U> {
 
     fn delete_model<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
         self.typed.delete_model(user, record)
+    }
+
+    fn edit_form(&self) -> Option<EditForm<'_>> {
+        Some(DeclaredResource::edit_form(self))
     }
 
     fn has_soft_deletes(&self) -> bool {

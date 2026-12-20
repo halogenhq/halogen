@@ -228,7 +228,7 @@ Follow the order in `writes.go` when placing a hook or a replacement. Return a h
 - **Edit.** Check `FormLockedFunc`. Validate the input and related values, then store files. Call `MutateBeforeSave` and `BeforeSave`. Write a belongs-to layout's record, then update the record or call `SaveRecordFunc`. Write the other related values, and touch `updated_at` when one whose change moves it changed alone, before `AfterSave` and the event.
 
 A value beside the columns is a related value: a belongs-to-many field's links, a repeater's join rows, a has-many repeater's items, a layout's record, a relation manager's join row and a plugin's value. `related_values.go` gives each the `relatedValue` interface, through which the write path loads, narrows the access, checks, writes before or after the row, versions it and reports its change. Add a kind there, never as a branch of `writes.go`.
-- **Delete.** Call `BeforeDelete`, delete the record or call `DeleteRecordFunc`, then call `AfterDelete` and dispatch the event.
+- **Delete.** Read the files that the record holds with `recordFiles`. Call `BeforeDelete`, delete the record or call `DeleteRecordFunc`, then call `AfterDelete`, queue the files with `deleteAfterCommit` and dispatch the event.
 
 A hook can change a stored column through `FormData.Set` only when a field writes that column. `FormWithExtra` adds a second probe through `Probe.WithExtra`. Fields marked `Extra` use their JSON names. Keep their values separate in `written` and expose them to hooks through `written.hooked` and `form.Extra`. Skip them when walking model columns.
 
@@ -242,7 +242,7 @@ Use `uploadTarget` on the `uploads` route to locate the field in a resource form
 
 An insert or save with file fields uses `db.Transaction` even when panel-wide transactions are off. Defer `stored.Settle(ctx, err)` in a closure that sees the final error. Call `stored.Hold(ctx)` when a write could start referring to the stored files. Follow the enclosing transaction until its outcome is known.
 
-- On commit remove temporary uploads and replaced files.
+- On commit remove temporary uploads, replaced files and, through `record_files.go`, the files of a deleted record that no other row holds.
 - On rollback remove the copies.
 - Keep all files if the outcome is uncertain or an operation outside a transaction fails after `Hold`.
 

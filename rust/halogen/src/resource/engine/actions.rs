@@ -267,9 +267,9 @@ async fn run_on_related(
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
         trace.authorize(run.authorize(&record)).await?;
         if deletes {
-            let written_by = run.writer().written_by();
+            let writer = run.writer();
             let mut hooks = engine.delete(record, run.delete_write())?;
-            boxed(|| delete_in(engine, written_by, &mut *hooks)).await?;
+            boxed(|| delete_in(engine, &*writer, &mut *hooks)).await?;
             return Ok(ActionResult::none());
         }
         let before = engine.source().record().copy(&record)?;
@@ -359,7 +359,7 @@ fn run_record<'a>(
             Some(write) => {
                 input.stop_check()?;
                 let mut hooks = engine.delete(facts.copy(record)?, Some(write))?;
-                delete_in(engine, run.writer().written_by(), &mut *hooks).await?;
+                delete_in(engine, &*run.writer(), &mut *hooks).await?;
                 (run.deleted().await?, StoredFiles::default())
             }
             None => run.run(record, input).await?,

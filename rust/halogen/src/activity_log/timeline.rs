@@ -23,10 +23,15 @@ use crate::resource::{PageReader, Seen};
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 use crate::{PanelUser, Resource};
 
-pub(crate) const WRITES: [(&str, ActivityKind, &str); 4] = [
+pub(crate) const WRITES: [(&str, ActivityKind, &str); 5] = [
     ("created", ActivityKind::Created, "activity.event.created"),
     ("updated", ActivityKind::Updated, "activity.event.updated"),
     ("deleted", ActivityKind::Deleted, "activity.event.deleted"),
+    (
+        "files_not_deleted",
+        ActivityKind::Deleted,
+        "activity.event.files_not_deleted",
+    ),
     (PAGE_SAVED, ActivityKind::Updated, "activity.event.page_saved"),
 ];
 

@@ -53,6 +53,7 @@ error[E0277]: a text field can't edit a column of type `laravel::numeric::Decima
 | [Attachment directory](#file_attachments_directory) | `file_attachments_directory` | `&str` | Set the attachment directory. |
 | [Attachment types](#file_attachments_accepted_file_types) | `file_attachments_accepted_file_types` | MIME types | Restrict accepted image types. |
 | [Attachment size](#file_attachments_max_size) | `file_attachments_max_size` | `u32` | Limit each attachment. |
+| [Images of a deleted record](#without_deleting_files_with_record) | `without_deleting_files_with_record` | None | Keep the images when their record is deleted. |
 | [Initial value](#default) | `default` | `impl Into<String>` | Start with fixed Markdown. |
 | [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Generate starting text per user. |
 
@@ -127,6 +128,12 @@ External image URLs stay in the Markdown. Without the tool, image syntax remains
 Set `file_attachments_max_size` in units of 1,024 bytes. Each image has its own limit, which defaults to 12,288 units (12 MiB). The upload must also fit the server’s request limit.
 
 [`file_attachments_max_size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_max_size)
+
+### Images of a deleted record [#without_deleting_files_with_record]
+
+The attached images go with their record once its delete for good commits, unless another record holds them, as [a file field's files](file-upload.md#without_deleting_files_with_record) do. `without_deleting_files_with_record` keeps them on their disk, such as when the application publishes the content elsewhere.
+
+[`without_deleting_files_with_record` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.without_deleting_files_with_record)
 
 ## Defaults
 

@@ -12,9 +12,9 @@ use serde_json::{Value, json};
 use super::store::{NewActivity, UserActivity, key_text};
 use super::{BATCH, PAGE_SAVED};
 use crate::events::{
-    ActionChange, ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, ImportEnd, ImportEnded,
-    ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved, PanelActionRan, PasswordReset, RecordCreated,
-    RecordDeleted, RecordUpdated, ResourceActionRan,
+    ActionChange, ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, FilesNotDeleted,
+    ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved, PanelActionRan,
+    PasswordReset, RecordCreated, RecordDeleted, RecordUpdated, ResourceActionRan,
 };
 use crate::panel::AnyPanel;
 
@@ -79,6 +79,7 @@ pub(crate) fn listen<U: 'static>(
         RecordCreated => |event| "created".to_owned(), None, event.changes.clone();
         RecordUpdated => |event| "updated".to_owned(), None, event.changes.clone();
         RecordDeleted => |event| "deleted".to_owned(), None, event.changes.clone();
+        FilesNotDeleted => |event| "files_not_deleted".to_owned(), None, event.changes.clone();
         ActionRan => |event| event.action.clone(), None, ran(&event.changes, &event.action_changes);
         BulkActionRan => |event| event.action.clone(), batch(), ran(&event.changes, &event.action_changes);
     }
