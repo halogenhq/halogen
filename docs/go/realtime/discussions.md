@@ -97,7 +97,7 @@ The panels' paths keep their discussions apart, even about one order. A delivery
 
 ## Test it
 
-Post as staff and check the admin's notification, through `halogentest`'s helpers and Laravel for Go's notification fake:
+Post as staff and check the admin's notification, through `halogentest`'s helpers and Laravel Go's notification fake:
 
 ::include[../../../go/examples/shop/docs/realtime/discussions/tests/orders_test.go#realtime/discussions/7]{meta='title="tests/orders_test.go"'}
 

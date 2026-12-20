@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Field basics"
+// Package admin holds the samples of the page "Field basics"
 // (docs/go/forms/field-basics.md) that a panel's package holds.
 package admin
 

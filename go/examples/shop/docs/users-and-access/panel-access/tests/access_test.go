@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Decide who may use a
-// panel" (docs/go/users-and-access/panel-access.md).
+// Package tests holds the test of the page "Decide who may use a panel"
+// (docs/go/users-and-access/panel-access.md).
 package tests
 
 //#region users-and-access/panel-access/7

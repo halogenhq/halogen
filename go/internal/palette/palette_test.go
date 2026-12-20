@@ -51,8 +51,8 @@ func TestEveryBrandColorDerivesShadesThatPass(t *testing.T) {
 	}
 }
 
-// As the Rust edition's palette derives them: solid, foreground, hover, subtle, text, ring and chart.
-var editionShades = []struct {
+// As the Rust implementation's palette derives them: solid, foreground, hover, subtle, text, ring and chart.
+var sharedShades = []struct {
 	brand       string
 	light, dark [7]string
 }{
@@ -68,8 +68,8 @@ var editionShades = []struct {
 	},
 }
 
-func TestBothEditionsDeriveTheSameShades(t *testing.T) {
-	for _, want := range editionShades {
+func TestBothImplementationsDeriveTheSameShades(t *testing.T) {
+	for _, want := range sharedShades {
 		brand, ok := parseBrandColor(want.brand)
 		if !ok {
 			t.Fatalf("%s isn't a brand color", want.brand)

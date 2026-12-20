@@ -38,7 +38,7 @@ func TestTheRendererConforms(t *testing.T) {
 }
 
 // The stubs are CI's copies of packages/react/stubs, which the generators of
-// both editions write from.
+// both implementations write from.
 func TestTheStubsArePackagesReacts(t *testing.T) {
 	stubs := react.New().Bundle().Stubs
 	source := filepath.Join("..", "..", "packages", "react", "stubs")

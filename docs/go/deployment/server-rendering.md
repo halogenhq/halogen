@@ -81,7 +81,7 @@ Then keep the process under the supervisor that keeps the application:
 node bootstrap/ssr/app.js
 ```
 
-It listens on `127.0.0.1:13714`, which is where Laravel for Go looks for it, and answers `GET /health` once it's ready. `INERTIA_SSR_URL` names another address, for a process in a container of its own. Its `app.js` then listens beyond the loopback interface:
+It listens on `127.0.0.1:13714`, which is where Laravel Go looks for it, and answers `GET /health` once it's ready. `INERTIA_SSR_URL` names another address, for a process in a container of its own. Its `app.js` then listens beyond the loopback interface:
 
 ```js {title="bootstrap/ssr/app.js"}
 import { serve } from './halogen.js';

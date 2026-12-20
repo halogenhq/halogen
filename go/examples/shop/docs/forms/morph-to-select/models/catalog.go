@@ -1,4 +1,4 @@
-// Package models holds the banner of the Go edition's page "MorphToSelect"
+// Package models holds the banner of the page "MorphToSelect"
 // (docs/go/forms/morph-to-select.md), beside the products and the categories
 // that it opens, which a reader's models package already has.
 package models

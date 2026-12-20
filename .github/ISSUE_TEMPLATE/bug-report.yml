@@ -2,9 +2,9 @@ name: Bug report
 description: Report a reproducible problem with Halogen.
 body:
   - type: dropdown
-    id: edition
+    id: language
     attributes:
-      label: Edition
+      label: Language
       options:
         - Rust
         - Go

@@ -1,5 +1,5 @@
 // Package admin holds the orders resource with the count of its pending
-// orders of the Go edition's page "Keep lists, records and widgets live"
+// orders of the page "Keep lists, records and widgets live"
 // (docs/go/realtime/live-data.md).
 package admin
 

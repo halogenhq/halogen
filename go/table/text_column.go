@@ -111,7 +111,7 @@ func NewRelationshipTextColumn[R any](relation *R, column string) *TextColumn {
 //
 // The column is named after the relationship and _count, comments_count,
 // which the model holds in its field tagged model:"count" and named for the
-// relationship and Count, as Laravel for Go loads a count:
+// relationship and Count, as Laravel Go loads a count:
 //
 //	CommentsCount *int64 `json:"comments_count,omitzero" model:"count"`
 //

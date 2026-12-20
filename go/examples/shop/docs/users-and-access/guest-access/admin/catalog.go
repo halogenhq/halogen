@@ -1,5 +1,5 @@
-// Package admin holds the catalog that guests read, of the Go edition's page
-// "Open pages to guests" (docs/go/users-and-access/guest-access.md).
+// Package admin holds the catalog that guests read, of the page "Open pages
+// to guests" (docs/go/users-and-access/guest-access.md).
 package admin
 
 //#region users-and-access/guest-access/1

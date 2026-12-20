@@ -55,7 +55,7 @@ What the deployment decides, the plugin reads from the environment in its `Insta
 STOCK_ALERTS_THRESHOLD=10
 ```
 
-`Install` reads the environment once for the application, from the process's variables and `.env`, as Laravel for Go's [packages guide](https://laravel.com/go/docs/0.x/packages#configuration) has a package read its configuration. What differs between panels belongs in the plugin's value instead. A setting that the plugin requires and the deployment doesn't set, or sets to a value it can't run with, fails the startup with `Install`'s error, naming the panel and the plugin:
+`Install` reads the environment once for the application, from the process's variables and `.env`, as Laravel Go's [packages guide](https://laravel.com/go/docs/0.x/packages#configuration) has a package read its configuration. What differs between panels belongs in the plugin's value instead. A setting that the plugin requires and the deployment doesn't set, or sets to a value it can't run with, fails the startup with `Install`'s error, naming the panel and the plugin:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's stock-alerts plugin: STOCK_ALERTS_THRESHOLD is 0, but a product runs low below a number of units, such as 10

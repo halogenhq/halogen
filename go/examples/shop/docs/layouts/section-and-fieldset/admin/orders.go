@@ -1,6 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Section, Fieldset
-// and Group" (docs/go/layouts/section-and-fieldset.md) that a panel's package
-// holds.
+// Package admin holds the samples of the page "Section, Fieldset and Group"
+// (docs/go/layouts/section-and-fieldset.md) that a panel's package holds.
 package admin
 
 //#region layouts/section-and-fieldset/1

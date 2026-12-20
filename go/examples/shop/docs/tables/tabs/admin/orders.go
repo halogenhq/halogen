@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Add tabs to a
-// list" (docs/go/tables/tabs.md).
+// Package admin holds the samples of the page "Add tabs to a list"
+// (docs/go/tables/tabs.md).
 package admin
 
 //#region tables/tabs/1

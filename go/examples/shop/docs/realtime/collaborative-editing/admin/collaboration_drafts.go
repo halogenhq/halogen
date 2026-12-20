@@ -1,5 +1,5 @@
-// Package admin holds the product descriptions that admins write together,
-// of the Go edition's page "Write rich text together"
+// Package admin holds the product descriptions that admins write together, of
+// the page "Write rich text together"
 // (docs/go/realtime/collaborative-editing.md).
 package admin
 

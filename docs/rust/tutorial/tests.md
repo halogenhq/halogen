@@ -17,7 +17,7 @@ Test the five resources you built and the shipping decisions the team relies on.
 
 ## Before you start
 
-Finish [Build the shop's dashboard](dashboard.md). Use the Laravel for Rust [test setup](https://laravel.com/rust/docs/0.x/testing) with `refresh_database()` and a disposable test connection. For PostgreSQL or MySQL, give the test account permission to create isolated databases.
+Finish [Build the shop's dashboard](dashboard.md). Use the Laravel Rust [test setup](https://laravel.com/rust/docs/0.x/testing) with `refresh_database()` and a disposable test connection. For PostgreSQL or MySQL, give the test account permission to create isolated databases.
 
 ## The registered panel passes its boot check
 

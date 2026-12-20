@@ -47,7 +47,7 @@ Write the model, its policy and its factory:
 
 ::include[../../../go/examples/shop/docs/getting-started/quickstart/database/factories/product.go#getting-started/quickstart/4]{meta='title="database/factories/product.go"'}
 
-Laravel for Go reads each exported field as the column of its snake-case name, so `SKU` is `sku`. The `db:",default"` tag lets an insert leave `stock` to its database default, and tells the panel that a create needn't set it. Each ability is a function that returns an `auth.Ability[models.User]`; `DeleteProduct` returns a reason when stock prevents deletion. Run `go build ./...` to catch a misspelled field or a mismatched type.
+Laravel Go reads each exported field as the column of its snake-case name, so `SKU` is `sku`. The `db:",default"` tag lets an insert leave `stock` to its database default, and tells the panel that a create needn't set it. Each ability is a function that returns an `auth.Ability[models.User]`; `DeleteProduct` returns a reason when stock prevents deletion. Run `go build ./...` to catch a misspelled field or a mismatched type.
 
 ## The panel has a form and searchable list
 

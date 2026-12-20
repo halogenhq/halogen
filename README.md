@@ -5,7 +5,9 @@
   </picture>
 </h1>
 
-Build admin panels for Laravel for Rust and Laravel for Go. Declare a resource against a model, give it a policy and choose how the team sees and edits its records.
+Open-source admin panels for Laravel.
+
+Declare a resource against a model, give it a policy and choose how the team sees and edits its records. Halogen runs on Laravel Rust and Laravel Go, and Laravel PHP is next on the [roadmap](roadmap/README.md).
 
 [![crates.io](https://img.shields.io/crates/v/halogen)](https://crates.io/crates/halogen) [![docs.rs](https://img.shields.io/docsrs/halogen)](https://docs.rs/halogen) [![npm](https://img.shields.io/npm/v/@halogenhq/react)](https://www.npmjs.com/package/@halogenhq/react) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md)
 
@@ -29,13 +31,13 @@ Build admin panels for Laravel for Rust and Laravel for Go. Declare a resource a
 
 In [Shop](rust/examples/shop/README.md), a product has a category, a price and a status. The resource binds form fields and table columns to the model. A policy decides who can read the catalog and who can change it. The panel sends the schema and authorized data through Inertia to the embedded React renderer.
 
-Both editions support record actions, dashboards, notifications, imports and exports, tenant panels and plugins. The renderer ships with the backend, so serving a panel needs no frontend build. Explore the [magazine demo](https://demo.halogenhq.dev) or follow the store tutorial in [Rust](https://halogenhq.dev/rust/docs/0.x/tutorial) or [Go](https://halogenhq.dev/go/docs/main/tutorial).
+Both languages support record actions, dashboards, notifications, imports and exports, tenant panels and plugins. The renderer ships with the backend, so serving a panel needs no frontend build. Explore the [magazine demo](https://demo.halogenhq.dev) or follow the store tutorial in [Rust](https://halogenhq.dev/rust/docs/0.x/tutorial) or [Go](https://halogenhq.dev/go/docs/main/tutorial).
 
 ## Quick start
 
 ### Rust
 
-In a Laravel for Rust application, install the panel and renderer.
+In a Laravel Rust application, install the panel and renderer.
 
 ```shell
 cargo add halogen halogen-react
@@ -68,7 +70,7 @@ Register `.resource::<ProductResource>()` on the panel. Follow the [quickstart](
 
 ### Go
 
-Install the development branch in a Laravel for Go application.
+Install the development branch in a Laravel Go application.
 
 ```shell
 go get halogenhq.dev/halogen/console@main

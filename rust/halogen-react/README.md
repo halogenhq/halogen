@@ -2,7 +2,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/halogen-react)](https://crates.io/crates/halogen-react) [![docs.rs](https://img.shields.io/docsrs/halogen-react)](https://docs.rs/halogen-react)
 
-Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
+React renderer for Halogen, open-source admin panels for Laravel.
 
 This crate embeds the bundle that `@halogenhq/react` builds. Its `React` type implements `halogen::Renderer`, so your application binary serves the panel without a Node process.
 

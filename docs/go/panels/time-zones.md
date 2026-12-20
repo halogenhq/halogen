@@ -27,7 +27,7 @@ The zone applies to date and time columns, and to pickers that set no zone of th
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel: the panel's time zone: "Mars/Olympus" isn't a time zone of the IANA database, such as "Asia/Ho_Chi_Minh": unknown time zone Mars/Olympus
 ```
 
-Laravel for Go embeds the IANA database in every application, so a zone loads on a server that has none installed.
+Laravel Go embeds the IANA database in every application, so a zone loads on a server that has none installed.
 
 ## Respect a user preference
 
@@ -55,7 +55,7 @@ Use the request's zone when formatting a timestamp in application code:
 
 ::include[../../../go/examples/shop/docs/panels/time-zones/widgets/orders_by_day.go#panels/time-zones/5]{meta='title="widgets/orders_by_day.go"'}
 
-`i18n.Timezone(ctx)` returns the `*time.Location` that the panel's `Timezone` or `TimezoneFunc` chose for the request. Outside a panel request, as in a console command, it returns UTC. Go's `time.Format` writes English weekday and month names, so translating the panel doesn't translate that output. For daily reports, take the local calendar day with Laravel for Go's `date.Of(t.In(zone))`, and the day's first instant with its `In(zone)`, before querying the corresponding instants.
+`i18n.Timezone(ctx)` returns the `*time.Location` that the panel's `Timezone` or `TimezoneFunc` chose for the request. Outside a panel request, as in a console command, it returns UTC. Go's `time.Format` writes English weekday and month names, so translating the panel doesn't translate that output. For daily reports, take the local calendar day with Laravel Go's `date.Of(t.In(zone))`, and the day's first instant with its `In(zone)`, before querying the corresponding instants.
 
 ## Use the shared formatting helpers
 

@@ -9,7 +9,7 @@ import { scenePage, SceneView } from './scene';
 
 /*
  * The docs' preview frame: it draws the frozen scene of a docs sample's region (`conformance/previews/<region>.json`,
- * which both editions' samples are compared with), named by the frame's `?scene=forms/text-input/3`, in the panel's
+ * which both implementations' samples are compared with), named by the frame's `?scene=forms/text-input/3`, in the panel's
  * stylesheet and fonts, light or dark as `?appearance=` says. Beside the
  * scene, the file holds the options that its selects load from their `fields/{field}/options` endpoint, which the
  * frame's HTTP client answers. Every preview of a page loads the same frame, so the browser fetches its scripts and

@@ -1,5 +1,5 @@
 // Package widgets holds the orders that wait to leave the warehouse, of the
-// Go edition's page "Write a widget" (docs/go/widgets/write-a-widget.md).
+// page "Write a widget" (docs/go/widgets/write-a-widget.md).
 package widgets
 
 //#region widgets/write-a-widget/2

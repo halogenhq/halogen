@@ -1,5 +1,5 @@
-// Package bootstrap holds the application's options of the Go edition's page
-// "Upgrade to 0.4 from 0.3" (docs/go/upgrade/0-4.md).
+// Package bootstrap holds the application's options of the page "Upgrade to
+// 0.4 from 0.3" (docs/go/upgrade/0-4.md).
 package bootstrap
 
 import (

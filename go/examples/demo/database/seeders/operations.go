@@ -21,7 +21,7 @@ type batchJob struct{ id, status string }
 // subscribers that is going on, and an import of a meetup's sign-up sheet
 // that stopped at a row. The batches and the run are rows of the queue's and
 // the workflows' tables, as their migrations describe them, with the
-// workflow that the subscribers' import names in this edition.
+// workflow that the subscribers' import names in Go.
 func operations(ctx context.Context) error {
 	if err := refusedEmail(ctx); err != nil {
 		return err

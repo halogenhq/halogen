@@ -1,5 +1,5 @@
-// Package admin holds the orders' list with its chart above it, of the Go
-// edition's page "Write a widget" (docs/go/widgets/write-a-widget.md).
+// Package admin holds the orders' list with its chart above it, of the page
+// "Write a widget" (docs/go/widgets/write-a-widget.md).
 package admin
 
 import (

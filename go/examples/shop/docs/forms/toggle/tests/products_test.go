@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Toggle"
+// Package tests holds the test of the page "Toggle"
 // (docs/go/forms/toggle.md).
 package tests
 

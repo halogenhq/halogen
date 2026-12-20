@@ -338,7 +338,7 @@ func installSkill(c *console.Console, base string) error {
 	return nil
 }
 
-// Laravel for Go's workflow.CreateTables creates the tables.
+// Laravel Go's workflow.CreateTables creates the tables.
 func workflowTables(c *console.Console, base, name string) error {
 	source, err := os.ReadFile(filepath.Join(base, "database", "migrations", "migrations.go"))
 	if err != nil && !os.IsNotExist(err) {

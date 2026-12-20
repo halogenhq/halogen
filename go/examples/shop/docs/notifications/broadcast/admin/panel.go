@@ -1,5 +1,5 @@
-// Package admin holds the panel and the stock alerts of the Go edition's page
-// "Broadcast a notification" (docs/go/notifications/broadcast.md).
+// Package admin holds the panel and the stock alerts of the page "Broadcast a
+// notification" (docs/go/notifications/broadcast.md).
 package admin
 
 //#region notifications/broadcast/1

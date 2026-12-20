@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Content components"
+// Package tests holds the test of the page "Content components"
 // (docs/go/layouts/content.md).
 package tests
 

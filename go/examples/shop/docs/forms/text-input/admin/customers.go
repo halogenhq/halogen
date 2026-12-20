@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "TextInput"
+// Package admin holds the samples of the page "TextInput"
 // (docs/go/forms/text-input.md) that a panel's package holds.
 package admin
 

@@ -28,7 +28,7 @@ The panel broadcasts its own writes. A write that your application makes outside
 
 ::include[../../../go/examples/shop/docs/realtime/live-data/events/order_placed.go#realtime/live-data/2]{meta='title="events/order_placed.go"'}
 
-Dispatch it where the checkout saves the order, with `event.Dispatch(ctx, events.OrderPlaced{OrderID: order.ID})`, as [Laravel for Go's broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#broadcasting-events) describes. Then have the table follow it with `LiveOnChannel`, naming the event's type and the channel without its `private-` prefix:
+Dispatch it where the checkout saves the order, with `event.Dispatch(ctx, events.OrderPlaced{OrderID: order.ID})`, as [Laravel Go's broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#broadcasting-events) describes. Then have the table follow it with `LiveOnChannel`, naming the event's type and the channel without its `private-` prefix:
 
 ::include[../../../go/examples/shop/docs/realtime/live-data/storefront/orders.go#realtime/live-data/3]{meta='title="admin/orders.go"'}
 

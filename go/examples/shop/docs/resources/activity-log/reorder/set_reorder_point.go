@@ -1,6 +1,6 @@
-// Package admin holds the record action of the Go edition's page "Keep an
-// activity log" (docs/go/resources/activity-log.md) that reports what it
-// changed beyond the product's columns.
+// Package admin holds the record action of the page "Keep an activity log"
+// (docs/go/resources/activity-log.md) that reports what it changed beyond the
+// product's columns.
 package admin
 
 //#region resources/activity-log/reorder-point

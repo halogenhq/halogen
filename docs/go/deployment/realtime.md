@@ -32,11 +32,11 @@ REVERB_PORT=443
 REVERB_SCHEME=https
 ```
 
-`laravel reverb:start` serves local development alone. [Laravel for Go's WebSockets guide](https://laravel.com/go/docs/0.x/websockets#production) points production at Laravel Cloud's managed Reverb.
+`laravel reverb:start` serves local development alone. [Laravel Go's WebSockets guide](https://laravel.com/go/docs/0.x/websockets#production) points production at Laravel Cloud's managed Reverb.
 
 ## Run a worker for the broadcasts
 
-A write's broadcast goes out once its transaction commits, and reaches the browsers when a worker delivers it. A Reverb server that is briefly unreachable makes the job retry. If other jobs delay the updates, give the broadcasts a queue or a connection of their own with `BROADCAST_QUEUE` or `BROADCAST_QUEUE_CONNECTION`, as [Laravel for Go's broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#delivery-and-transactions) describes.
+A write's broadcast goes out once its transaction commits, and reaches the browsers when a worker delivers it. A Reverb server that is briefly unreachable makes the job retry. If other jobs delay the updates, give the broadcasts a queue or a connection of their own with `BROADCAST_QUEUE` or `BROADCAST_QUEUE_CONNECTION`, as [Laravel Go's broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#delivery-and-transactions) describes.
 
 ## Let the browsers connect
 
@@ -50,7 +50,7 @@ Forward the channels' authorization requests to the application, let the panel's
 
 ## Keep field focus working
 
-A focus event carries a field's path, never its value. Reverb's `members` policy for client events, its default, lets a channel's members relay them; `none` turns off the focus avatars, while live data, notifications and presence keep working. [Laravel for Go's WebSockets guide](https://laravel.com/go/docs/0.x/websockets#client-events) covers `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM`.
+A focus event carries a field's path, never its value. Reverb's `members` policy for client events, its default, lets a channel's members relay them; `none` turns off the focus avatars, while live data, notifications and presence keep working. [Laravel Go's WebSockets guide](https://laravel.com/go/docs/0.x/websockets#client-events) covers `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM`.
 
 ## Understand the channel boundaries
 

@@ -1,5 +1,5 @@
-// Package policies holds who discusses an order, of the Go edition's page
-// "Discuss records and pages" (docs/go/realtime/discussions.md).
+// Package policies holds who discusses an order, of the page "Discuss records
+// and pages" (docs/go/realtime/discussions.md).
 package policies
 
 //#region realtime/discussions/5

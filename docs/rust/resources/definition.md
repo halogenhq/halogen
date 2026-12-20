@@ -24,7 +24,7 @@ The attribute goes on `impl halogen::ResourceHooks for OrderResource`. This decl
 
 The macro declares the `OrderResource` struct too. `Panel::resource::<OrderResource>()` registers it, and the panel builds its schemas and collects its configuration errors at boot.
 
-**Binds to** a Laravel for Rust model's columns and relations, or a record store's row.
+**Binds to** a Laravel Rust model's columns and relations, or a record store's row.
 
 **Compiles only on** that model or row, with columns that meet each component's bounds, a policy that has the methods its pages need, and hooks with the trait's names and signatures. A misspelt hook gives:
 
@@ -52,7 +52,7 @@ A flag such as `simple` stands alone, and a boolean argument such as `navigation
 
 ### Record source
 
-`model` names a type that Laravel for Rust's `#[model]` declares, and brings its typed columns. For data that no model holds, `store` names a [record store](record-stores.md), which the container resolves, and the attribute goes on `impl halogen::StoreHooks`.
+`model` names a type that Laravel Rust's `#[model]` declares, and brings its typed columns. For data that no model holds, `store` names a [record store](record-stores.md), which the container resolves, and the attribute goes on `impl halogen::StoreHooks`.
 
 A store resource takes no argument that reads a model's table. The macro refuses `version`, `input`, `parent`, `soft_deletes`, `database_transactions`, `without_projection`, `discussions` and the global search's arguments on one, and it takes no tenant ownership.
 
@@ -241,7 +241,7 @@ a resource without pages has nothing for `infolist` to build or word: remove it
 error[E0277]: the trait bound `Draft: Model` is not satisfied
 ```
 
-Name a type that Laravel for Rust's `#[model]` declares.
+Name a type that Laravel Rust's `#[model]` declares.
 
 ### Untyped icon
 

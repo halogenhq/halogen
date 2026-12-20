@@ -1,5 +1,5 @@
-// Package verification holds the page that the verification links of the Go
-// edition's page "Require verified email addresses" open
+// Package verification holds the page that the verification links of the page
+// "Require verified email addresses" open
 // (docs/go/users-and-access/email-verification.md).
 package verification
 

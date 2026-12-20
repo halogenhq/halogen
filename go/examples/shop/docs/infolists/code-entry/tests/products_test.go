@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "CodeEntry"
+// Package tests holds the test of the page "CodeEntry"
 // (docs/go/infolists/code-entry.md).
 package tests
 

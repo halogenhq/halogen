@@ -1,4 +1,4 @@
-// Package admin holds the sample of the Go edition's page "ColorColumn"
+// Package admin holds the sample of the page "ColorColumn"
 // (docs/go/tables/color-column.md) that a panel's package holds.
 package admin
 

@@ -1,6 +1,6 @@
 // Package admin holds the panel with its own toast for a body over the
-// server's limit of the Go edition's page "Customize failed-request
-// feedback" (docs/go/panels/errors.md).
+// server's limit of the page "Customize failed-request feedback"
+// (docs/go/panels/errors.md).
 package admin
 
 //#region panels/errors/1

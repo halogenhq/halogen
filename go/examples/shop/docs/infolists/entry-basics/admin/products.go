@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Entry basics"
+// Package admin holds the samples of the page "Entry basics"
 // (docs/go/infolists/entry-basics.md) that a panel's package holds.
 package admin
 

@@ -200,7 +200,7 @@ A list's icons stay on one line. This customer table labels the column **Via** a
 
 ## Related record presence [#iconcolumnexists]
 
-`table.NewExistsIconColumn` takes the customer's `Orders` relationship and shows a check or a cross for whether the customer has any. The column is named `orders_exists`. Laravel for Go's `WithExists` loads it, without loading the orders, into the model's field `OrdersExists *bool`, tagged `json:"orders_exists,omitzero" model:"exists=orders"`.
+`table.NewExistsIconColumn` takes the customer's `Orders` relationship and shows a check or a cross for whether the customer has any. The column is named `orders_exists`. Laravel Go's `WithExists` loads it, without loading the orders, into the model's field `OrdersExists *bool`, tagged `json:"orders_exists,omitzero" model:"exists=orders"`.
 
 The panel fails to boot when the model has no such field, and its error names the field to add. The boolean icon and color options apply.
 

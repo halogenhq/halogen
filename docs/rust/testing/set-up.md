@@ -15,7 +15,7 @@ After [installation](../getting-started/installation.md), give each test an isol
 
 ## Import the preludes
 
-Bring `halogen::testing::prelude::*` and `laravel::testing::prelude::*` into your test module. Laravel for Rust's prelude supplies the application, the HTTP requests and their assertions. Halogen's prelude adds the traits whose methods your tests call, such as `app.halogen()` and `assert_halogen()`, and `FormData`, the typed input of a write.
+Bring `halogen::testing::prelude::*` and `laravel::testing::prelude::*` into your test module. Laravel Rust's prelude supplies the application, the HTTP requests and their assertions. Halogen's prelude adds the traits whose methods your tests call, such as `app.halogen()` and `assert_halogen()`, and `FormData`, the typed input of a write.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/set_up.rs#testing/set-up/1]{meta='title="tests/orders.rs"'}
 

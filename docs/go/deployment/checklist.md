@@ -29,7 +29,7 @@ After migrating, run `./shop halogen:doctor --strict` with the release's [enviro
 | Check | How to verify it |
 |---|---|
 | Public origin | Set `APP_URL` to the public HTTPS origin. Follow a password reset link through the deployed proxy and check the host and scheme. |
-| Secure cookies | Set `SESSION_SECURE_COOKIE=true` and inspect the session cookie's `Secure` flag after login. [Laravel for Go](https://laravel.com/go/docs/0.x/session) otherwise derives it from whether the request arrived over HTTPS. |
+| Secure cookies | Set `SESSION_SECURE_COOKIE=true` and inspect the session cookie's `Secure` flag after login. [Laravel Go](https://laravel.com/go/docs/0.x/session) otherwise derives it from whether the request arrived over HTTPS. |
 | Trusted proxies | Set `Middleware.Proxies` to the [load balancer networks](deployment.md#trust-the-load-balancer-and-the-hosts). Check that throttling sees the client address and Laravel sees HTTPS. |
 | Trusted hosts | Configure `middleware.TrustHosts` for the application, panel and tenant hosts. A request reaching the application with an unlisted host should return `400`. |
 | Tenant cookies | If tenants share a login across subdomains, set `SESSION_DOMAIN` to their common parent and test switching hosts. |

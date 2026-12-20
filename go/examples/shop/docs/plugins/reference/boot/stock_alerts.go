@@ -1,5 +1,5 @@
-// Package plugins holds the Stock alerts plugin's boot of the Go edition's
-// page "Plugin registration and lifecycle" (docs/go/plugins/reference.md).
+// Package plugins holds the Stock alerts plugin's boot of the page "Plugin
+// registration and lifecycle" (docs/go/plugins/reference.md).
 package plugins
 
 //#region plugins/reference/12

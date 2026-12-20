@@ -29,7 +29,7 @@ The server serves a renderer's bundle under `/vendor/halogen-{id}/`, so the buil
 
 The renderer adds an entry for each module of its framework's runtime, and a renderer that [renders on the server](#render-on-the-server) has `ssr.js` beside them. Chunks and fonts ship beside the fixed entries. A versioned URL is cached for good, and the main script, the main stylesheet and the fonts' stylesheet count in Inertia's asset version.
 
-The [edition's renderer guide](../rust/extending/renderer-integration.md) covers the server package, the embedded assets and the packaging checks, which compare the schema version, the required files, the manifest's entries, the pages' entries and the generator templates.
+Your language's [renderer guide](../rust/extending/renderer-integration.md) covers the server package, the embedded assets and the packaging checks, which compare the schema version, the required files, the manifest's entries, the pages' entries and the generator templates.
 
 ### Compressed copies
 
@@ -152,7 +152,7 @@ The map leaves `@ui-sdk/*` out, so an application's React control composes the p
 
 Resolve the whole [inventory of page components](pages.md#page-components). A typed map keyed by core's generated `PageComponent` catches a missing built-in page. Keep the application's pages outside `Halogen/` and resolve them through the registry.
 
-Load each built-in page as a lazy import of its own source module, which the bundler splits into a chunk and the manifest lists as a dynamic entry. Its key is the pages' source directory, the page component's name without `Halogen/` and the framework's file extension: the React renderer's `Halogen/Resources/Index` is `src/pages/Resources/Index.tsx`. Each edition's server package names the directory and the extension, and its packaging check fails on a page whose entry or chunk is missing.
+Load each built-in page as a lazy import of its own source module, which the bundler splits into a chunk and the manifest lists as a dynamic entry. Its key is the pages' source directory, the page component's name without `Halogen/` and the framework's file extension: the React renderer's `Halogen/Resources/Index` is `src/pages/Resources/Index.tsx`. Each language's server package names the directory and the extension, and its packaging check fails on a page whose entry or chunk is missing.
 
 Resolving a page receives the page's props, so start the code that they name there without waiting for it: the chunks of the form's controls, the charts and the tables. Wait for the [page's messages](javascript-core.md#the-pages-messages) beside the page's module, and keep the [icons' drawings](write-a-renderer.md#draw-the-icons) before it renders.
 
@@ -228,7 +228,7 @@ A renderer provides six templates, named `component.field`, `component.column`, 
 
 The Vite template builds in library mode into a directory of its own, emptied on each build, with `build.manifest: 'manifest.json'` and Vite's default chunk names, which hold each chunk's content hash. The [asset module contract](asset-module-contract.md#vite-builds) explains how the server reads that manifest.
 
-The templates have one source, the renderer's frontend package: the React renderer keeps them in `packages/react/stubs`, where its tests fill each one as the generators do and type-check the result with TypeScript's compiler. Each edition's server package carries a copy of that directory, and its tests fail when the copy differs from the source.
+The templates have one source, the renderer's frontend package: the React renderer keeps them in `packages/react/stubs`, where its tests fill each one as the generators do and type-check the result with TypeScript's compiler. Each language's server package carries a copy of that directory, and its tests fail when the copy differs from the source.
 
 ## Conformance
 

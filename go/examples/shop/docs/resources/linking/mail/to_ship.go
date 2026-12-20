@@ -1,5 +1,5 @@
-// Package mail holds the shipping link of the Go edition's page "Link to
-// pages and actions" (docs/go/resources/linking.md).
+// Package mail holds the shipping link of the page "Link to pages and
+// actions" (docs/go/resources/linking.md).
 package mail
 
 //#region resources/linking/4

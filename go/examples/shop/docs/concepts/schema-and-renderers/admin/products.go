@@ -1,6 +1,6 @@
-// Package admin holds the sample of the Go edition's page "Declarations, the
-// schema and the renderer" (docs/go/concepts/schema-and-renderers.md) that a
-// panel's package holds.
+// Package admin holds the sample of the page "Declarations, the schema and
+// the renderer" (docs/go/concepts/schema-and-renderers.md) that a panel's
+// package holds.
 package admin
 
 //#region concepts/schema-and-renderers/1

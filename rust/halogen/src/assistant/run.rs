@@ -880,7 +880,7 @@ mod tests {
     }
 
     #[test]
-    fn the_instructions_are_the_editions_shared_ones() {
+    fn the_instructions_are_the_shared_ones() {
         let path =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/assistant/instructions.json");
         let shared: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("the instructions read"))

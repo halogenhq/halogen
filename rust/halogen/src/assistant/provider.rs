@@ -1,4 +1,4 @@
-//! One step of the model as the run and its stored steps hold it, in the shape that both editions share.
+//! One step of the model as the run and its stored steps hold it, in the shape that both implementations share.
 //! [`super::providers`] hands it to Laravel's AI SDK in the SDK's own types.
 
 use laravel::stream::BoxStream;

@@ -60,7 +60,7 @@ The deterministic seed creates eight categories, eighteen products, sixty custom
 
 ## The Forge's reference workflows
 
-[`go/examples/demo`](https://github.com/halogenhq/halogen/tree/main/go/examples/demo) models a software magazine and its community, on the same domain and seed as the Rust edition's. Its personas are policy roles, including editors, authors, contributors, moderators and viewers. Use its [README](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/README.md) for local configuration and login requirements.
+[`go/examples/demo`](https://github.com/halogenhq/halogen/tree/main/go/examples/demo) models a software magazine and its community, on the same domain and seed as the Rust Forge. Its personas are policy roles, including editors, authors, contributors, moderators and viewers. Use its [README](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/README.md) for local configuration and login requirements.
 
 The coverage map names each feature's domain use and links its source and tests. HTTP cases live in `conformance/http`, the schema corpus in `conformance/corpus`, and browser scenarios in `conformance/browser`. Builder parity checks declarations against corpus data. The Forge's Go feature tests live beside their domain areas under `go/examples/demo/tests`.
 
@@ -70,7 +70,7 @@ The [public demo](https://demo.halogenhq.dev) lets you inspect the reference wor
 
 A documentation store keeps products, orders and users understandable while teaching an API. A reference magazine gives broader feature combinations an honest domain purpose.
 
-Keeping the two applications distinct lets the tutorial finish a defined workflow. The shared contract and conformance cases still hold both backend editions to the same observable behaviour, without requiring tutorial readers to reproduce the framework's entire verification application.
+Keeping the two applications distinct lets the tutorial finish a defined workflow. The shared contract and conformance cases still hold every language to the same observable behaviour, without requiring tutorial readers to reproduce the framework's entire verification application.
 
 ## See also
 

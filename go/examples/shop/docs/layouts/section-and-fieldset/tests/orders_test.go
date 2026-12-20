@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Section, Fieldset
-// and Group" (docs/go/layouts/section-and-fieldset.md).
+// Package tests holds the test of the page "Section, Fieldset and Group"
+// (docs/go/layouts/section-and-fieldset.md).
 package tests
 
 //#region layouts/section-and-fieldset/16

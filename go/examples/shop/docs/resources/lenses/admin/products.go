@@ -1,5 +1,5 @@
-// Package admin holds the sample of the Go edition's page "Offer another view
-// of a resource" (docs/go/resources/lenses.md).
+// Package admin holds the sample of the page "Offer another view of a
+// resource" (docs/go/resources/lenses.md).
 package admin
 
 //#region resources/lenses/1

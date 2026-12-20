@@ -16,8 +16,8 @@ import (
 	"demo/tests"
 )
 
-// What a coding agent reads of The Forge through halogen:mcp, which every edition's Forge answers the same.
-func TestEachToolAnswersAsEveryEditionDoes(t *testing.T) {
+// What a coding agent reads of The Forge through halogen:mcp, which every Forge answers the same.
+func TestEachToolAnswersAsEveryImplementationDoes(t *testing.T) {
 	client := tests.New(t)
 	cases := filepath.Join("..", "..", "..", "..", "..", "conformance", "dev-mcp", "cases.json")
 	conformance.AssertDevMCPCases[models.User](t, client, cases, "role")

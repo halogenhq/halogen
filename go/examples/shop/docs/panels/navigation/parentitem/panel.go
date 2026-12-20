@@ -1,5 +1,5 @@
 // Package admin holds the panel whose item for the categories sets its own
-// parent, of the Go edition's page "Organize the navigation"
+// parent, of the page "Organize the navigation"
 // (docs/go/panels/navigation.md).
 package admin
 

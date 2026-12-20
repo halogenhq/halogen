@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "React to input on
-// the server" (docs/go/forms/live-fields.md).
+// Package admin holds the samples of the page "React to input on the server"
+// (docs/go/forms/live-fields.md).
 package admin
 
 //#region forms/live-fields/1

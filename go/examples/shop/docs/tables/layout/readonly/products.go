@@ -1,5 +1,5 @@
-// Package admin holds the read-only catalog of the Go edition's page "Lay
-// out a table on every screen" (docs/go/tables/layout.md).
+// Package admin holds the read-only catalog of the page "Lay out a table on
+// every screen" (docs/go/tables/layout.md).
 package admin
 
 //#region tables/layout/6

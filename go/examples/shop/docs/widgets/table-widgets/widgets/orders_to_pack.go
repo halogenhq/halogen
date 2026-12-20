@@ -1,5 +1,5 @@
-// Package widgets holds the table widgets of the Go edition's page "Table
-// widgets" (docs/go/widgets/table-widgets.md).
+// Package widgets holds the table widgets of the page "Table widgets"
+// (docs/go/widgets/table-widgets.md).
 package widgets
 
 //#region widgets/table-widgets/1

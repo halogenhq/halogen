@@ -188,8 +188,8 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 	)
 	assertHolds(t, read(t, base, root+".github/dependabot.yml"), "  - package-ecosystem: gomod\n    directory: /go\n", "      default-days: 7\n  - package-ecosystem: npm\n    directory: /ui\n")
 	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
-		"uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 ",
-		"      edition: go\n      package: github.com/acme/acme-halogen-link-checker/go\n      plugin: linkchecker.New\n      renderers: fixture\n",
+		"uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 ",
+		"      language: go\n      package: github.com/acme/acme-halogen-link-checker/go\n      plugin: linkchecker.New\n      renderers: fixture\n",
 	)
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"),
 		"tags: ['v*']",
@@ -204,7 +204,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		`"copy:go": "rm -rf ../go/dist ../go/resources/js && cp -R dist ../go/dist && cp -R resources/js ../go/resources/js"`,
 	)
 	assertHolds(t, read(t, base, root+"README.md"),
-		"| [Laravel for Go](go/README.md) | [`github.com/acme/acme-halogen-link-checker/go`](https://pkg.go.dev/github.com/acme/acme-halogen-link-checker/go) |",
+		"| [Laravel Go](go/README.md) | [`github.com/acme/acme-halogen-link-checker/go`](https://pkg.go.dev/github.com/acme/acme-halogen-link-checker/go) |",
 		"`halogen:doctor --advisories`",
 	)
 	assertHolds(t, read(t, base, root+"go/README.md"), "go get github.com/acme/acme-halogen-link-checker/go", "Plugins(linkchecker.New[models.User]())", "## Migrations")
@@ -258,7 +258,7 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n", "  npm:\n    needs: check\n", "ui/package.json is at $version")
 	assertHolds(t, read(t, base, root+"stylelint.config.mjs"), "ignoreProperties: ['/^--/']")
 	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
-		"      edition: go\n      package: github.com/halogenhq/halogen-soft-theme/go\n      plugin: softtheme.New\n      mode: theme\n",
+		"      language: go\n      package: github.com/halogenhq/halogen-soft-theme/go\n      plugin: softtheme.New\n      mode: theme\n",
 		"checks the theme as the directory's own runs do")
 	requireHalogen(t, filepath.Join(base, root, "go"), "github.com/halogenhq/halogen-soft-theme/go")
 	compiles(t, filepath.Join(base, root, "go"))
@@ -284,7 +284,7 @@ func TestMakeIconSetWritesAnIconSetModule(t *testing.T) {
 	assertHolds(t, read(t, base, root+"README.md"), "The Phosphor icon set of [Halogen]", "## Drawings", "starts with `phosphor-icons-`")
 	assertHolds(t, read(t, base, root+"CHANGELOG.md"), "- The Phosphor icon set.")
 	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
-		"      edition: go\n      package: github.com/halogenhq/halogen-phosphor-icons/go\n      plugin: phosphoricons.New\n      mode: icon-set\n",
+		"      language: go\n      package: github.com/halogenhq/halogen-phosphor-icons/go\n      plugin: phosphoricons.New\n      mode: icon-set\n",
 		"checks the icon set as the directory's own runs do")
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n")
 	dependabot := read(t, base, root+".github/dependabot.yml")

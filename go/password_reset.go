@@ -55,10 +55,10 @@ type PasswordReset struct {
 // after the same time, so the page tells no one who has an account, and a
 // failure to queue the email is reported rather than answered.
 //
-// The email is Laravel for Go's auth.ResetPasswordEmail, which the queue
+// The email is Laravel Go's auth.ResetPasswordEmail, which the queue
 // sends, so a worker must run, and the user type must be a
 // mail.Recipient. A link works once, for 60 minutes, and a reset logs the
-// user out of their other sessions. Laravel for Go's passwords link the
+// user out of their other sessions. Laravel Go's passwords link the
 // route named password.reset, so one panel of an application resets
 // passwords.
 func (p *Panel[U]) PasswordReset() *Panel[U] {

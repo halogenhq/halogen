@@ -164,7 +164,7 @@ A share above 100 colors the bar of a value that far above its maximum.
 
 ## Related record count [#progresscolumncount]
 
-`table.NewCountProgressColumn` shows how many records a relationship relates to each record. In the customers' list, each order counts toward the tenth, which earns a discount. The column is named `orders_count`, after the model's field `OrdersCount *int64`, tagged `json:"orders_count,omitzero" model:"count"`, which Laravel for Go loads with the page.
+`table.NewCountProgressColumn` shows how many records a relationship relates to each record. In the customers' list, each order counts toward the tenth, which earns a discount. The column is named `orders_count`, after the model's field `OrdersCount *int64`, tagged `json:"orders_count,omitzero" model:"count"`, which Laravel Go loads with the page.
 
 ::include[../../../go/examples/shop/docs/tables/progress-column/admin/stock.go#tables/progress-column/8]{meta='title="admin/customers.go"'}
 

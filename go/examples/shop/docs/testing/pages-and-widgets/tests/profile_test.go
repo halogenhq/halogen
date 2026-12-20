@@ -1,5 +1,5 @@
-// Package tests holds the profile's test of the Go edition's page "Test
-// pages, dashboards and widgets" (docs/go/testing/pages-and-widgets.md).
+// Package tests holds the profile's test of the page "Test pages, dashboards
+// and widgets" (docs/go/testing/pages-and-widgets.md).
 package tests
 
 //#region testing/pages-and-widgets/2

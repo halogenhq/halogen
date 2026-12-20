@@ -43,7 +43,7 @@ Use the [shared schema reference](../../shared/schema.md) for wire definitions a
 
 ## Why it works this way
 
-Halogen uses Laravel for Rust's models, policies and services rather than requiring a second application stack. Its versioned schema separates server decisions from browser drawing. The same contract serves the Rust and Go editions; each edition expresses declarations in its own language.
+Halogen uses Laravel Rust's models, policies and services rather than requiring a second application stack. Its versioned schema separates server decisions from browser drawing. The same contract serves Rust and Go, and each language expresses declarations in its own idiom.
 
 Read [Laravel foundations](../getting-started/new-to-laravel.md) before building if those framework services are unfamiliar. Use [testing](../testing/index.md) to check the resulting workflow.
 

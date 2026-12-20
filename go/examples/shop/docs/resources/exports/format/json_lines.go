@@ -1,4 +1,4 @@
-// Package admin holds the JSON Lines format and the products that offer it of the Go edition's page "Export records"
+// Package admin holds the JSON Lines format and the products that offer it of the page "Export records"
 // (docs/go/resources/exports.md).
 package admin
 

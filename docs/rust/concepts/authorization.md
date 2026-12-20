@@ -26,7 +26,7 @@ The [panel access rule](../users-and-access/panel-access.md) admits a user to th
 | `delete` | Deleting a reachable record |
 | `restore`, `force_delete` | Recovering or permanently deleting a trashed record |
 
-Shop's `OrderPolicy` uses `bool` for three decisions that apply to everyone on the team. The other two use Laravel for Rust's `Access` so the panel can explain a refusal.
+Shop's `OrderPolicy` uses `bool` for three decisions that apply to everyone on the team. The other two use Laravel Rust's `Access` so the panel can explain a refusal.
 
 ::include[../../../rust/examples/shop/docs/concepts/src/authorization.rs#concepts/authorization/1]{meta='title="src/models/order.rs"'}
 

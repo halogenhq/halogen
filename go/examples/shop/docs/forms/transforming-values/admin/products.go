@@ -1,6 +1,6 @@
-// Package admin holds the samples of the Go edition's page "Transform values
-// on the way in and out" (docs/go/forms/transforming-values.md) that a
-// panel's package holds.
+// Package admin holds the samples of the page "Transform values on the way in
+// and out" (docs/go/forms/transforming-values.md) that a panel's package
+// holds.
 package admin
 
 //#region forms/transforming-values/1

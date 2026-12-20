@@ -51,7 +51,7 @@ admin/orders.go:35:27: numeric.Decimal does not satisfy form.Textual (numeric.De
 | [Initial value](#default) | `Default` | `string` | Seed the editor on Create. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (string, error)` | Compute the Create value for the request. |
 
-[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`. `MaxLength` and `MinLength` limit the text's length in the browser and on the server, with the messages that [Validation rules](validation-rules.md#text-rules) gives. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`. `MaxLength` and `MinLength` limit the text's length in the browser and on the server, with the messages that [Validation rules](validation-rules.md#text-rules) gives. `Rules` adds any of Laravel Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Toolbar
 
@@ -149,7 +149,7 @@ A default starts the Create form and fills a writable field that a create reques
 
 ## Testing
 
-Submit an accepted value and a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. `PatchJSON` answers invalid input with `422` and the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertInvalid`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+Submit an accepted value and a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. `PatchJSON` answers invalid input with `422` and the errors by field, which [Laravel Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertInvalid`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/markdown-editor/tests/orders_test.go#forms/markdown-editor/8]{meta='title="tests/orders_test.go"'}
 

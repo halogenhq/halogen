@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-`halogen::events` tells your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model dispatches Laravel for Rust's model events instead. The events of tokens and AI clients are on [Give clients scoped access](../integrations/access.md#follow-token-and-client-events).
+`halogen::events` tells your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model dispatches Laravel Rust's model events instead. The events of tokens and AI clients are on [Give clients scoped access](../integrations/access.md#follow-token-and-client-events).
 
 ## Write events
 

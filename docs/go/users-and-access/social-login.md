@@ -16,7 +16,7 @@ Let staff sign in to Shop with a work account. The provider identifies the perso
 
 ## Offer providers
 
-Pass the providers to `Panel.SocialLogin` in the order that their buttons show. `accounts.NewProvider` takes the name of one of Laravel for Go's `social` providers. Shop offers GitHub first:
+Pass the providers to `Panel.SocialLogin` in the order that their buttons show. `accounts.NewProvider` takes the name of one of Laravel Go's `social` providers. Shop offers GitHub first:
 
 ::include[../../../go/examples/shop/docs/users-and-access/social-login/admin/panel.go#users-and-access/social-login/1]{meta='title="admin/panel.go"'}
 
@@ -35,7 +35,7 @@ The button opens `{panel}/auth/{provider}/redirect`, and each panel names its ow
 
 A provider that the application registers itself keeps the client it was registered with. Set that client's `RedirectURI` to the panel's callback, such as `/admin/auth/gitlab/callback`.
 
-Laravel for Go checks the OAuth state against the session before the panel looks the profile up. See [Social login](https://laravel.com/go/docs/0.x/social-login#configuration) for each provider's settings.
+Laravel Go checks the OAuth state against the session before the panel looks the profile up. See [Social login](https://laravel.com/go/docs/0.x/social-login#configuration) for each provider's settings.
 
 ## Match the returned profile
 
@@ -45,7 +45,7 @@ The user model finds the account of a profile: the panel's user type implements 
 
 The panel calls the method on a new `User`, so it reads nothing of its receiver. A call of `SocialLogin` on a panel whose user type has no `FindForSocialLogin` doesn't compile, and the compiler's error names the missing method.
 
-`VerifiedEmail` returns an empty string when the provider hasn't verified the address. Return `nil, nil` to refuse a profile, as Laravel for Go's `FindByEmail` does when no user matches, and an error when the lookup itself fails.
+`VerifiedEmail` returns an empty string when the provider hasn't verified the address. Return `nil, nil` to refuse a profile, as Laravel Go's `FindByEmail` does when no user matches, and an error when the lookup itself fails.
 
 For a link that survives email changes, store `profile.Provider` and `profile.ID` together as a unique pair. If the lookup can create accounts, check your invitation or sign-up requirements before creating one.
 
@@ -57,7 +57,7 @@ The panel checks [panel access](panel-access.md) for the matched account. A user
 
 A cancellation returns to the login page with a message, and counts no failure. An unmatched profile or a refused account dispatches `halogen.LoginFailed`. Each failure counts against the provider account's limit on that network, five a minute, and against the network's [login limit](login.md#limit-failed-logins). While either limit holds, the panel dispatches `halogen.Lockout` and returns to the login page.
 
-Laravel for Go's [own login events](login.md#observe-failures-and-success) fire beside these. Both name the login by provider and account ID, such as `github:1234`. [Security events](../reference/events.md) lists the panel's.
+Laravel Go's [own login events](login.md#observe-failures-and-success) fire beside these. Both name the login by provider and account ID, such as `github:1234`. [Security events](../reference/events.md) lists the panel's.
 
 ## Customize the offered button
 

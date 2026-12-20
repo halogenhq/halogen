@@ -1,5 +1,5 @@
-// Package admin holds the orders' lines of the Go edition's page "Nest a
-// resource under its parent" (docs/go/resources/nested-resources.md).
+// Package admin holds the orders' lines of the page "Nest a resource under
+// its parent" (docs/go/resources/nested-resources.md).
 package admin
 
 //#region resources/nested-resources/1

@@ -135,7 +135,7 @@ func (t *TagsInput) WithoutMaxItemsForProcessing() *TagsInput {
 	return t
 }
 
-// TagRules adds Laravel for Go's validation rules, which run on each tag:
+// TagRules adds Laravel Go's validation rules, which run on each tag:
 //
 //	form.NewTagsInput(&p.Tags).TagRules(rule.Max(20))
 func (t *TagsInput) TagRules(rules ...validation.Rule) *TagsInput {

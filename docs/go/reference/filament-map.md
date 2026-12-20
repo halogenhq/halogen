@@ -68,7 +68,7 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 | `->resources([...])`, `->pages([...])` | `.Resources(Orders(), Customers())`, `.Pages(SettingsPage())` |
 | `$title`, `$navigationLabel`, `$navigationIcon`, `$shouldRegisterNavigation` on a page | The title that `halogen.NewPage` takes, then `.NavigationLabel(..)`, `.NavigationIcon(..)` and `.WithoutNavigation()`, which a custom page and a dashboard take too |
 | `->plugin(...)` | `.Plugins(reviews.New[models.User]())`, with the plugin's own setters on its value |
-| Filament's plugin marketplace | The [plugin directory](../plugins/publish.md#list-it-in-the-plugin-directory), where a listing names the package of each edition and the releases it was checked on. The application installs the module with `go get`. |
+| Filament's plugin marketplace | The [plugin directory](../plugins/publish.md#list-it-in-the-plugin-directory), where a listing names the package of each language and the releases it was checked on. The application installs the module with `go get`. |
 | A second `PanelProvider` with `->id('wholesale')` | A second `halogen.NewPanel("wholesale", ..)`, listed beside the first |
 | `->domain('wholesale.example.com')` | `.Domain("wholesale.example.com")` |
 | `Filament::getCurrentPanel()->getId() === 'wholesale'` | `panels.CurrentPanel(ctx).ID() == "wholesale"`, in a request and in the jobs that it dispatches |
@@ -183,7 +183,7 @@ Fields take pointers into the model's probe, and [Forms](../forms/index.md) cove
 | `->live(onBlur: true)`, `->live(debounce: 500)` | `.LiveOnBlur()`, `.LiveDebounced(500 * time.Millisecond)` |
 | `->suffixAction(Action::make(..)..)` | `.SuffixAction(action.NewFormAction(UseCustomerCountry{}))`, a form action type |
 | `->unique(ignoreRecord: true)` | `.Unique()`, which ignores the edited record |
-| `->rules([..])`, `->regex(..)` | `.Rules(..)` with Laravel for Go's rules, `.Regex(..)`, `.MinLength(..)`, and the resource's `RulesFunc` |
+| `->rules([..])`, `->regex(..)` | `.Rules(..)` with Laravel Go's rules, `.Regex(..)`, `.MinLength(..)`, and the resource's `RulesFunc` |
 | `Section`, `Fieldset`, `Grid`, `Group`, `Tabs`, `Wizard`, `Flex`, `FusedGroup` | The same names, with `New` |
 | `->columns(['sm' => 2])`, `->columnSpan(['md' => 2])` | `.Columns(2)`, `.ColumnSpan(2)`, and `.ResponsiveColumnSpan(..)` measured on the container, not the window |
 | `__('shop.in_stock')` as a label | `.Label(Text.Label(ShopTextInStock))`, a key of a catalog of `i18n.NewCatalog` |
@@ -310,7 +310,7 @@ These Filament capabilities have no matching Halogen declaration. Choose an appl
 | Strict authorization mode | None: every resource is strict. A policy without a function that the resource needs fails the boot. |
 | `make:filament-livewire-form`, `-table`, `-schema`, standalone forms and tables outside a panel | None. Forms and tables live in resources, pages and widgets. |
 | `make:filament-rich-content-custom-block` | None. Write the block's config type by hand for `form.NewCustomBlock`. |
-| The Spatie plugins and Shield | None. Use Laravel for Go's policies and your own models. |
+| The Spatie plugins and Shield | None. Use Laravel Go's policies and your own models. |
 
 ## Halogen only
 

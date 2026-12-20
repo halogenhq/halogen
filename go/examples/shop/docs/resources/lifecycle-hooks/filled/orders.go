@@ -1,6 +1,6 @@
-// Package admin holds the orders resource of the Go edition's page "Run code
-// around a write" (docs/go/resources/lifecycle-hooks.md) whose edit page
-// shows a shipment time that the order lacks.
+// Package admin holds the orders resource of the page "Run code around a
+// write" (docs/go/resources/lifecycle-hooks.md) whose edit page shows a
+// shipment time that the order lacks.
 package admin
 
 //#region resources/lifecycle-hooks/4
