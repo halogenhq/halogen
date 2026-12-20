@@ -81,7 +81,7 @@ The maximum follows its own column's access. Where the infolist holds an entry o
 
 ### Computed maximum [#max_with]
 
-`MaxFunc` runs a function over the record on the server, here over the two stock levels that the warehouse keeps. `0` shows the value alone.
+`MaxFunc` runs a function over the record on the server, here over the two stock levels that the warehouse keeps. `0` shows the value alone. Every user who sees the bar reads the result, so leave out of the function a column that the page withholds from some of them.
 
 ::include[../../../go/examples/shop/docs/infolists/progress-entry/admin/products.go#infolists/progress-entry/4]{meta='title="admin/products.go"'}
 

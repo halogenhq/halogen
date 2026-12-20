@@ -83,7 +83,7 @@ The maximum follows its own column's access. Where the infolist holds an entry o
 
 ### Computed maximum [#max_with]
 
-`max_with` runs a closure over the record on the server, here over the two stock levels that the warehouse keeps. `None` shows the value alone.
+`max_with` runs a closure over the record on the server, here over the two stock levels that the warehouse keeps. `None` shows the value alone. Every user who sees the bar reads the result, so leave out of the closure a column that the page withholds from some of them.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/progress_entry.rs#infolists/progress-entry/4]
 

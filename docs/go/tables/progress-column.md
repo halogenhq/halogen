@@ -96,7 +96,7 @@ Each row carries its maximum under `$maxValues`, by the name of the column that 
 
 ### Computed maximum [#max_with]
 
-`MaxFunc` runs a function on the server for each row, here over the two stock levels that the warehouse keeps. `0` shows the value alone.
+`MaxFunc` runs a function on the server for each row, here over the two stock levels that the warehouse keeps. `0` shows the value alone. Every user who sees the bar reads the result, so leave out of the function a column that the table withholds from some of them.
 
 ::include[../../../go/examples/shop/docs/tables/progress-column/admin/stock.go#tables/progress-column/4]{meta='title="admin/products.go"'}
 

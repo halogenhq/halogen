@@ -98,7 +98,7 @@ Each row carries its maximum under `$maxValues`, by the name of the column that 
 
 ### Computed maximum [#max_with]
 
-`max_with` runs a closure on the server for each row, here over the two stock levels that the warehouse keeps. `None` shows the value alone.
+`max_with` runs a closure on the server for each row, here over the two stock levels that the warehouse keeps. `None` shows the value alone. Every user who sees the bar reads the result, so leave out of the closure a column that the table withholds from some of them.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/progress_column.rs#tables/progress-column/4]
 
