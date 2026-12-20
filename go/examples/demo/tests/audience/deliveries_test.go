@@ -41,6 +41,9 @@ func TestTheProviderReportsAnIssueAndThenItsOpens(t *testing.T) {
 	}
 
 	created := provider.Post("deliveries", report(0)).AssertStatus(http.StatusCreated)
+	if etag := created.Header.Get("ETag"); etag != "" {
+		t.Errorf("a report has no version to send back, and its answer has the ETag %s", etag)
+	}
 	if read := created.JSON[map[string]any](); read["delivered"] != float64(480) || read["opened"] != float64(0) || len(read) != 4 {
 		t.Errorf("the created delivery reads %v", read)
 	}
@@ -51,9 +54,8 @@ func TestTheProviderReportsAnIssueAndThenItsOpens(t *testing.T) {
 
 	// An issue has one delivery, which the provider reports again as it changes.
 	halogentest.AssertProblem(t, provider.Post("deliveries", report(0)), http.StatusUnprocessableEntity, "/issue_id")
-	etag := created.Header.Get("ETag")
-	halogentest.AssertProblem(t, provider.WithHeader("If-Match", etag).Patch("deliveries", delivery.ID, report(481)), http.StatusUnprocessableEntity, "/opened")
-	opened := provider.WithHeader("If-Match", etag).Patch("deliveries", delivery.ID, report(212)).AssertOK()
+	halogentest.AssertProblem(t, provider.Patch("deliveries", delivery.ID, report(481)), http.StatusUnprocessableEntity, "/opened")
+	opened := provider.Patch("deliveries", delivery.ID, report(212)).AssertOK()
 	if read := opened.JSON[map[string]any](); read["opened"] != float64(212) {
 		t.Errorf("the reported delivery reads %v", read)
 	}

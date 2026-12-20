@@ -219,10 +219,10 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 ```
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has no form and no table, so no pages: give it a Representation, which its records read as, or a form and a table
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has no form and no table, so no pages: give it a Representation, which its records read as, or a table
 ```
 
-Give the resource its `Table`, or neither a `Form` nor a `Table` and a `Representation`. A resource without pages refuses a setter that builds or words a page:
+Give the resource its `Table`, or neither setter and a `Representation`. A resource without pages refuses a setter that builds or words a page:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has no pages, so nothing for its Infolist to build or word: remove it

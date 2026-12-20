@@ -88,7 +88,7 @@ func (r *resource) pagelessProblems() []error {
 	case r.form != nil && r.table == nil:
 		return []error{errors.New("it has a form and no table: give it one with Table, or neither for a resource without pages")}
 	case r.form == nil && r.table == nil && declared.represent == nil:
-		return []error{errors.New("it has no form and no table, so no pages: give it a Representation, which its records read as, or a form and a table")}
+		return []error{errors.New("it has no form and no table, so no pages: give it a Representation, which its records read as, or a table")}
 	case r.table != nil && declared.represent != nil:
 		return []error{errors.New("its Representation is the shape of a resource without pages: this one's records read as its pages show them, which api.Access's Representation replaces for the HTTP API")}
 	case r.table != nil && declared.input != nil:

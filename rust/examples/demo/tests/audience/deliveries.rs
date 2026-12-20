@@ -30,6 +30,7 @@ async fn the_provider_reports_an_issue_and_then_its_opens(app: Application) -> l
 
     let created = provider.post::<DeliveryResource>(report(0)).await;
     created.assert_status(201);
+    assert!(created.header("etag").is_none(), "a report has no version to send back");
     assert_eq!(created.json(), report(0));
     let delivery = Delivery::query()
         .filter(Delivery::issue_id.eq(issue.id))
@@ -43,16 +44,11 @@ async fn the_provider_reports_an_issue_and_then_its_opens(app: Application) -> l
         .post::<DeliveryResource>(report(0))
         .await
         .assert_problem(422, "/issue_id");
-    let etag = created.header("etag").expect("the delivery's ETag").to_owned();
     provider
         .patch::<DeliveryResource>(delivery.id, report(481))
-        .header("if-match", &etag)
         .await
         .assert_problem(422, "/opened");
-    let opened = provider
-        .patch::<DeliveryResource>(delivery.id, report(212))
-        .header("if-match", &etag)
-        .await;
+    let opened = provider.patch::<DeliveryResource>(delivery.id, report(212)).await;
     opened.assert_ok();
     assert_eq!(opened.json()["opened"], 212);
     assert_eq!(Delivery::find_or_fail(delivery.id).await?.opened, 212);

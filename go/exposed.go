@@ -364,7 +364,7 @@ func remarshal(value, into any) error {
 }
 
 // exposedRecord is a record as a program reads it, with the version that its edit page carries and the entity tag over
-// it.
+// it, which a resource without its version check has none of.
 type exposedRecord struct {
 	key        string
 	attributes schema.ResourceRecord
@@ -409,9 +409,14 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	if err != nil {
 		return exposedRecord{}, err
 	}
-	etag, err := httpapi.ETag(routeKey, version)
+	var etag string
+	if !e.resource.withoutVersionCheck {
+		if etag, err = httpapi.ETag(routeKey, version); err != nil {
+			return exposedRecord{}, err
+		}
+	}
 
-	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), version: version, etag: etag, record: record, shown: view.Resource}, err
+	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), version: version, etag: etag, record: record, shown: view.Resource}, nil
 }
 
 // represented is what the host builds from each of records, which the user may view. It holds the record whole, so what

@@ -140,7 +140,7 @@ The marketing platform issues Shop's coupons through the API, and nobody edits o
 
 A write decodes the body into `IssuedCoupon`, refusing a member that the struct doesn't declare, and checks it with its `Rules` method and the resource's `RulesFunc` of each member's column, as [Laravel checks a struct](https://laravel.com/go/docs/0.x/validation#validating-data-without-a-request) outside a request. The policy and the hooks run next, and `Input`'s function copies the input into the record. An update takes the whole input, and the OpenAPI document requires its members on a `PATCH` too. A write's event carries the changes of the representation's fields, which hold nothing that a client may not read.
 
-Without `Input`, the resource writes nothing, and `Register` refuses an access that opens a create or an update. It also refuses a `Representation` beside a `Table`, and a setter that builds or words a page:
+Without `Input`, the resource writes nothing, and `Register` refuses an access that opens a create or an update. It also refuses an access's own `Input`, which fills a form that the resource doesn't have, a `Representation` beside a `Table`, and a setter that builds or words a page:
 
 ```text
 halogen: the admin panel's coupons resource: it has no pages, so nothing for its Infolist to build or word: remove it

@@ -171,8 +171,7 @@ impl<'a> Declaration<'a> {
         })
     }
 
-    /// Whether the resource has pages, which a resource declares with its form and its table, and a relation manager
-    /// always has.
+    /// Whether the resource has pages, which a resource declares with its table, and a relation manager always has.
     pub(crate) fn has_pages(&self) -> bool {
         self.manager.is_some() || self.args.representation.is_none()
     }
