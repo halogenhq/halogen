@@ -235,15 +235,15 @@
                             "versions": "$any"
                         },
                         "dynamic": true,
-                        "title": "Run Publish selected"
+                        "title": "Run Publish"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Publish selected",
-                            "summary": "Publish selected 8 posts",
+                            "label": "Publish",
+                            "summary": "Publish 8 posts",
                             "records": "$any",
                             "expiresAt": "$any",
                             "undoable": false

@@ -668,10 +668,9 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
         .from(&app.halogen().tenant(&forge).index_url::<SubscriberResource>())
         .follow_redirects()
         .await;
-    emailed.assert_halogen().assert_notified(
-        Status::Info,
-        "Email the selected subscribers is running in the background.",
-    );
+    emailed
+        .assert_halogen()
+        .assert_notified(Status::Info, "Email is running in the background.");
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
         notification.title == "Emailed 2 readers." && notification.status == Status::Success
     });

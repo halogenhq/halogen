@@ -4,13 +4,13 @@ use std::error::Error;
 use std::fmt;
 
 use laravel::http::header::VARY;
-use laravel::http::middleware::Throttle;
 use laravel::http::{HeaderValue, Middleware, Next, NoContent};
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::{Deserialize, Serialize};
 
+use crate::http::network::ThrottleByNetwork;
 use crate::schema::FormStatePatch;
 
 pub(crate) const FORM_STATE_HEADER: &str = "halogen-form-state";
@@ -19,8 +19,8 @@ const KEY: &str = "halogen.precognition";
 
 const PER_MINUTE: u32 = 60;
 
-pub(crate) fn throttle() -> Throttle {
-    Throttle::per_minute(PER_MINUTE).bucket(KEY)
+pub(crate) fn throttle() -> ThrottleByNetwork {
+    ThrottleByNetwork::per_minute(PER_MINUTE, KEY)
 }
 
 // A panel validates in its handlers' write path, which Laravel's `.precognitive()` answers before. So no route of a panel

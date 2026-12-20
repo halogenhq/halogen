@@ -41,7 +41,7 @@ The panel serves `{panel}/register` and adds **Sign up** to login. On **Create a
 
 Each sign-up dispatches Laravel's `laravel::auth::events::Registered` with the user, and then `halogen::events::Registered` with the panel and IP address. The panel dispatches both, so `register` only creates the account.
 
-Registration allows two attempts per minute per IP address and two per login, whose capitals and accents don't count. Further attempts leave the form open and show the wait.
+Registration allows two attempts per minute per network, an IPv4 address or an IPv6 `/64`, and two per login, whose capitals and accents don't count. Further attempts leave the form open and show the wait.
 
 ## Collect additional requirements
 

@@ -51,7 +51,7 @@ Leave the password of such an account null, so that `auth_password()` returns `N
 
 The panel checks [panel access](panel-access.md) for the matched account. A user with an enabled second factor must pass [its challenge](mfa.md#complete-challenges-and-enrollment). A completed login dispatches `LoggedIn` and goes to the intended page.
 
-A cancellation returns to the login page with a message. An unmatched profile or a refused account dispatches `LoginFailed`, and counts against the provider account and IP pair and against the address's login limit. While either limit holds, the panel returns to the login page.
+A cancellation returns to the login page with a message. An unmatched profile or a refused account dispatches `LoginFailed`, and counts against the provider account's limit on that network and against the network's [login limit](login.md#limit-failed-logins). While either limit holds, the panel returns to the login page.
 
 Laravel for Rust's [own login events](login.md#observe-failures-and-success) fire beside these. Both name the login by provider and account ID, such as `github:1234`.
 

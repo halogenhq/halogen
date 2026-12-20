@@ -249,7 +249,7 @@ func (a *Accounts) resend(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// The next answer from the address waits as long for its turn.
+// The next answer from the network waits as long for its turn.
 const confirmationTurn = 10 * time.Second
 
 func (a *Accounts) confirm(r *web.Request) *web.Response {
@@ -273,16 +273,17 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	case len(enabled) > 0:
 		field, key = "code", "auth.multi_factor.challenge.invalid"
 	}
-	// An answer counts against the user's limit before it's verified, and an address's answers take turns, since only
+	// An answer counts against the user's limit before it's verified, and a network's answers take turns, since only
 	// a wrong one counts against its limit, so that answers sent at once outrun neither.
-	own := "halogen.password_confirmation:" + panel + "|" + auth.ID(r) + "|" + r.IP()
+	network := Network(r.IP())
+	own := "halogen.password_confirmation:" + panel + "|" + auth.ID(r) + "|" + network
 	if _, err := rate.Attempt(r, own, rate.PerMinute(5)); err != nil {
 		return a.rateError(r, field, err)
 	}
-	address := "halogen.password_confirmation.ip:" + r.IP()
+	byNetwork := "halogen.password_confirmation.ip:" + network
 	var valid bool
-	err := cache.Lock("halogen.password_confirmation.turn:"+r.IP(), confirmationTurn).BlockRun(r, confirmationTurn, func(context.Context) error {
-		if _, err := rate.Check(r, address, a.services.LoginLimit); err != nil {
+	err := cache.Lock("halogen.password_confirmation.turn:"+network, confirmationTurn).BlockRun(r, confirmationTurn, func(context.Context) error {
+		if _, err := rate.Check(r, byNetwork, a.services.LoginLimit); err != nil {
 			return err
 		}
 		var err error
@@ -298,7 +299,7 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 			return err
 		}
 
-		return rate.Hit(r, address, a.services.LoginLimit)
+		return rate.Hit(r, byNetwork, a.services.LoginLimit)
 	})
 	if err != nil {
 		return a.rateError(r, field, err)

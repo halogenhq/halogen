@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor runs Publish selected, which runs ten times a minute, eleven times in a row: the first ten go back to the list, each rejecting the already published post that it was given, and the eleventh answers 429 with Retry-After before it runs on any record, so the ready post that it names stays unpublished.",
+    "description": "An editor runs Publish on the selected posts, which runs ten times a minute, eleven times in a row: the first ten go back to the list, each rejecting the already published post that it was given, and the eleventh answers 429 with Retry-After before it runs on any record, so the ready post that it names stays unpublished.",
     "persona": "editor",
     "steps": [
         {
