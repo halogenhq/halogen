@@ -50,6 +50,8 @@ func Deliveries() *Resource[models.Delivery] {
 	return panels.NewResource[models.Delivery]().
 		ModelLabel(newsroom.Words.Label("deliveries.model")).
 		PluralModelLabel(newsroom.Words.Label("deliveries.plural")).
+		// It names the deliveries where a staff member gives a token access to them.
+		NavigationLabel(newsroom.Words.Label("deliveries.navigation")).
 		TenantOwnershipRelationship(func(d *models.Delivery) **models.Issue { return &d.Issue }).
 		Policy(Policy[models.Delivery]{
 			Owner:   "DeliveryPolicy",

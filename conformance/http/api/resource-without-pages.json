@@ -1,0 +1,124 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The newsletter's provider reports how each issue reached its readers through the deliveries, a resource with no form and no table, and so no pages. Its report fills a delivery and reads back as the script reads it. An issue has one delivery, and no more readers open it than took it, by the input's own rules and the resource's. The report again with the tag that it read saves the opens. The deliveries have no page, and a board member's token, which may only read, reads one and reports none.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": { "recovery_code": "forgeadmin-singlecode" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": { "name": "Newsletter provider", "scopes": ["read", "write"], "resources": ["deliveries"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "provider" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/deliveries",
+                "headers": { "authorization": "Bearer {provider}" },
+                "json": { "issue_id": 4, "delivered": 480, "opened": 0, "bounced": 5 }
+            },
+            "response": {
+                "status": 201,
+                "headers": { "location": { "$capture": "delivery" }, "etag": { "$capture": "reported" } },
+                "json": { "issue_id": 4, "delivered": 480, "opened": 0, "bounced": 5 }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/deliveries",
+                "headers": { "authorization": "Bearer {provider}" },
+                "json": { "issue_id": 4, "delivered": 480, "opened": 0, "bounced": 5 }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/issue_id" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "{delivery}",
+                "headers": { "authorization": "Bearer {provider}", "if-match": "{reported}" },
+                "json": { "issue_id": 4, "delivered": 480, "opened": 481, "bounced": 5 }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/opened" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "{delivery}",
+                "headers": { "authorization": "Bearer {provider}", "if-match": "{reported}" },
+                "json": { "issue_id": 4, "delivered": 480, "opened": 212, "bounced": 5 }
+            },
+            "response": {
+                "status": 200,
+                "json": { "issue_id": 4, "delivered": 480, "opened": 212, "bounced": 5 }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/deliveries", "persona": "admin" },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "viewer",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "viewer",
+                "json": { "name": "Board report", "scopes": ["read"], "resources": ["deliveries"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "board" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/api/deliveries/1", "headers": { "authorization": "Bearer {board}" } },
+            "response": { "status": 200, "json": { "issue_id": 1, "delivered": 482, "opened": 213, "bounced": 6 } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/deliveries",
+                "headers": { "authorization": "Bearer {board}" },
+                "json": { "issue_id": 5, "delivered": 1, "opened": 0, "bounced": 0 }
+            },
+            "response": {
+                "status": 403,
+                "headers": { "content-type": "application/problem+json" },
+                "json": { "title": "Forbidden", "status": 403, "detail": "$any" }
+            }
+        }
+    ]
+}

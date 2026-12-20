@@ -136,7 +136,6 @@ fn refuse_page_parts(declaration: &Declaration) -> syn::Result<()> {
         }
     }
     let spanned = [
-        ("navigation_label", tokens(&args.navigation_label)),
         ("navigation_icon", tokens(&args.navigation_icon)),
         ("navigation_group", tokens(&args.navigation_group)),
         ("navigation_sort", tokens(&args.navigation_sort)),

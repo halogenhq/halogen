@@ -48,6 +48,7 @@ pub struct ReportedDelivery {
     policy = DeliveryPolicy,
     model_label = Newsroom::DeliveriesModel,
     plural_model_label = Newsroom::DeliveriesPlural,
+    navigation_label = Newsroom::DeliveriesNavigation,
     tenant = Publication,
     tenant_ownership_relationship = Delivery::issue,
     representation = DeliveryStats,

@@ -1094,8 +1094,7 @@ func (r *resource) bootProblems() []error {
 	if r.labels.catalog.model != nil && !r.pluralSet {
 		problems = append(problems, errors.New("its model label from a catalog derives no plural: give PluralModelLabel too"))
 	}
-	// A resource without pages has no navigation item to label.
-	if r.labels.catalog.plural != nil && !r.navigationSet && r.hasPages() {
+	if r.labels.catalog.plural != nil && !r.navigationSet {
 		problems = append(problems, errors.New("its plural model label from a catalog derives no navigation label: give NavigationLabel too"))
 	}
 	if r.in != nil {

@@ -149,9 +149,7 @@ impl Args {
         }
         let (model_label, plural_model_label, navigation_label) =
             (expr(model_label), expr(plural_model_label), expr(navigation_label));
-        // A resource without pages has no navigation item to label.
-        let labelled_navigation = representation.is_none().then_some(&navigation_label);
-        check_labels(&model_label, &plural_model_label, labelled_navigation)?;
+        check_labels(&model_label, &plural_model_label, Some(&navigation_label))?;
         let record_title_attribute = expr(record_title_attribute)
             .map(|column| title_column(column, &model))
             .transpose()?;
