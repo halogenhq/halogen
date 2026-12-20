@@ -719,6 +719,17 @@ impl FormInput {
         }
     }
 
+    /// The input of a resource without pages: `write`'s values, checked already, as the whole of the
+    /// resource's input, which [`take_input`](Self::take_input) decodes.
+    pub(crate) fn whole_input(write: Write) -> Self {
+        let Write { values, check, .. } = write;
+        Self {
+            inputs: values,
+            check,
+            ..Self::of(Map::new())
+        }
+    }
+
     /// Validates the values of `user`'s `write` and keeps what `operation` writes.
     ///
     /// The fields' expressions are evaluated as the browser evaluates them, over the values the page

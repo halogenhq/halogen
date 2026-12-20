@@ -196,6 +196,7 @@ const fn store_writes(version_check: bool, has_form_locked: bool) -> WriteFacts 
         links: Vec::new(),
         children: Vec::new(),
         trash: None,
+        representation: None,
     }
 }
 
@@ -322,6 +323,7 @@ impl<R: StoreResource> StoreParts<R> {
                 edit: pages.edit,
                 delete: can(Capability::Delete),
             },
+            has_pages: true,
         };
         let writes =
             &STORE_WRITES[usize::from(declaration.version_check) * 2 + usize::from(hooks.form_locked.is_some())];
@@ -359,6 +361,7 @@ impl<R: StoreResource> StoreParts<R> {
             sub_navigation: record_sub_navigation.map_or_else(Vec::new, crate::SubNavigation::into_vec),
             ai,
             api,
+            program: Exposure::whole(),
             edit_attributes: None,
             record: RecordFacts::row::<R::Model>(),
             model: None,

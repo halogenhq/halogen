@@ -235,6 +235,13 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
         false
     }
 
+    /// Whether the resource has pages. One that declares no form and no table has none: its page URLs are a `404`,
+    /// the sidebar and the global search leave it out, and it reaches its users through the HTTP API, the MCP server
+    /// and the application's code alone.
+    fn has_pages(&self) -> bool {
+        true
+    }
+
     /// The slug of a configurable resource's registration with its configuration's `Default`, which
     /// the type's URLs name where no request reaches it through another registration, or none for a
     /// resource without a configuration.
@@ -583,6 +590,13 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     fn api_access(&self) -> &Exposure {
         static CLOSED: Exposure = Exposure::none();
         &CLOSED
+    }
+
+    /// What the application's own code reaches: everything the resource has, with the representation and the input of
+    /// a resource without pages.
+    fn program_access(&self) -> &Exposure {
+        static WHOLE: Exposure = Exposure::whole();
+        &WHOLE
     }
 
     /// The resource as a client outside the panel's pages reads and writes it for `user`, through

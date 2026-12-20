@@ -10,12 +10,15 @@ import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-// Turning the authenticator app on, or replacing the codes, flashes them as `recoveryCodes`. Clicking away doesn't
-// close the dialog, since the server never shows them again.
+// Turning the authenticator app on, or replacing the codes, flashes them as `recoveryCodes`. Neither clicking away nor a
+// reload that carries no flash, such as the navigation's badges right after the page, closes the dialog, since the
+// server never shows them again.
 export function RecoveryCodesDialog() {
-    const codes = usePage().flash.recoveryCodes;
+    const flashed = usePage().flash.recoveryCodes;
     const t = useTranslator();
+    const [codes, setCodes] = useState(flashed);
     const [saved, setSaved] = useState<string[] | null>(null);
+    if (flashed?.length && flashed !== codes) setCodes(flashed);
     if (!codes?.length) return null;
     const text = codes.join('\n');
 

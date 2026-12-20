@@ -36,6 +36,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -43,30 +44,30 @@ jobs:
           - &postgres-15
             name: PostgreSQL 15
             feature: postgres
-            postgres: public.ecr.aws/docker/library/postgres:15
+            postgres: ghcr.io/halogenhq/ci/postgres:15
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - &mysql-8
             name: MySQL 8.4
             feature: mysql
-            mysql: public.ecr.aws/docker/library/mysql:8.4
+            mysql: ghcr.io/halogenhq/ci/mysql:8.4
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen
           - &mysql-9
             name: MySQL 9.7
             feature: mysql
-            mysql: public.ecr.aws/docker/library/mysql:9.7
+            mysql: ghcr.io/halogenhq/ci/mysql:9.7
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen
           - &mariadb-10
             name: MariaDB 10.11
             feature: mysql
-            mysql: public.ecr.aws/docker/library/mariadb:10.11
+            mysql: ghcr.io/halogenhq/ci/mariadb:10.11
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen
           - &mariadb-12
             name: MariaDB 12.3
             feature: mysql
-            mysql: public.ecr.aws/docker/library/mariadb:12.3
+            mysql: ghcr.io/halogenhq/ci/mariadb:12.3
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen
           # U31: a parallel test can reclaim a SQLite file before the previous one rolls back.
@@ -79,6 +80,9 @@ jobs:
     services: &services
       postgres:
         image: ${{ matrix.postgres || '' }}
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen
@@ -89,6 +93,9 @@ jobs:
       # MySQL or MariaDB, whose image reads the MYSQL_ variables too.
       mysql:
         image: ${{ matrix.mysql || '' }}
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           MYSQL_ROOT_PASSWORD: password
           MYSQL_DATABASE: halogen
@@ -140,6 +147,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -173,6 +181,7 @@ jobs:
     needs: copies
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/laravel.yml
     with:
       copies: full-copies
@@ -182,6 +191,7 @@ jobs:
     needs: copies
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/e2e.yml
     with:
       copies: full-copies
@@ -196,9 +206,13 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+      packages: read
     services: &skeleton-services
       postgres:
-        image: public.ecr.aws/docker/library/postgres:19
+        image: ghcr.io/halogenhq/ci/postgres:19
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: skeleton
@@ -291,6 +305,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      packages: read
     services: *skeleton-services
     env:
       DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/skeleton

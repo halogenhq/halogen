@@ -41,7 +41,7 @@ use std::collections::BTreeMap;
 
 use laravel::auth::Access;
 use laravel::validation::{Rules, Unique};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use self::deletes::{DeleteWrite, RecordDelete};
 use self::records::Records;
@@ -127,6 +127,18 @@ pub trait ResourceEngine: Send + Sync {
 
     /// Takes the values of the form's columns from `form`, decoded as a save takes them.
     fn decode(&self, form: &mut FormInput);
+
+    /// Checks `values` as the whole input of a resource without pages, by the input's own rules and
+    /// the resource's `rules` for `record`, and decodes them as the save will: `None` for a resource
+    /// whose form validates its values.
+    fn check_input<'a>(
+        &'a self,
+        values: &'a Map<String, Value>,
+        record: Option<&'a ErasedRecord<'a>>,
+    ) -> Option<BoxFuture<'a, ()>> {
+        let _ = (values, record);
+        None
+    }
 
     /// The viewer's save of a record, with the extra input that it takes from `form`, where an
     /// action's replaced write writes in place of the model when `replaceable`.

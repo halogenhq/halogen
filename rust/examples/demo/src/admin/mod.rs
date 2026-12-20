@@ -267,6 +267,7 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::VenueResource>()
         .resource::<resources::SubscriberResource>()
         .resource::<resources::IssueResource>()
+        .resource::<resources::DeliveryResource>()
         .resource::<resources::StaffResource>()
         .page::<pages::SettingsPage>()
         .custom_page::<pages::CalendarPage>()

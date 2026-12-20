@@ -57,6 +57,9 @@ pub struct WriteFacts {
     pub children: Vec<ChildFact>,
     /// The writes of the resource's trash, when it soft-deletes its records.
     pub trash: Option<Trash>,
+    /// The representation of a resource without pages, whose fields' changes a write's event carries, as the
+    /// clients that read them see them.
+    pub representation: Option<fn(&ErasedRecord<'_>) -> laravel::Result<Value>>,
 }
 
 /// A resource's form as its pages show a record and its saves write one.
@@ -364,9 +367,10 @@ impl<'f> EditForm<'f> {
         before: Option<&ErasedRecord<'_>>,
         after: Option<&ErasedRecord<'_>>,
     ) -> laravel::Result<Vec<FieldChange>> {
-        match self.model {
-            Some(model) => changes(model, self.writes, before, after),
-            None => field_changes(self.record, self.form, before, after),
+        match (self.writes.representation, self.model) {
+            (Some(represent), _) => represented_changes(represent, before, after),
+            (None, Some(model)) => changes(model, self.writes, before, after),
+            (None, None) => field_changes(self.record, self.form, before, after),
         }
     }
 
@@ -927,6 +931,16 @@ fn validate<'a>(
     files: &'a RelatedFiles,
 ) -> BoxFuture<'a, FormInput> {
     Box::pin(async move {
+        // A resource without pages has no form: its input checks itself, and the resource's rules check it too.
+        let checked = match engine.check_input(&write.values, record.map(|(record, _)| record)) {
+            Some(checked) => Some(checked.await?),
+            None => None,
+        };
+        if checked.is_some() {
+            let input = FormInput::whole_input(write);
+            writer.stop_precognition(&input, form, operation, &mut |_| {}).await?;
+            return Ok(input);
+        }
         let edit = engine.edit_form();
         let facts = edit.record;
         let (record, stored) = record.unzip();
@@ -1082,6 +1096,36 @@ pub fn changes(
             label: None,
             old: shown(&old, old_value),
             new: shown(&new, new_value),
+        });
+    }
+    Ok(changes)
+}
+
+// What a write changed in the fields of a record's representation, which hold nothing that a client may not read.
+fn represented_changes(
+    represent: fn(&ErasedRecord<'_>) -> laravel::Result<Value>,
+    before: Option<&ErasedRecord<'_>>,
+    after: Option<&ErasedRecord<'_>>,
+) -> laravel::Result<Vec<FieldChange>> {
+    let fields = |record: Option<&ErasedRecord<'_>>| -> laravel::Result<Map<String, Value>> {
+        match record.map(represent).transpose()? {
+            Some(Value::Object(fields)) => Ok(fields),
+            _ => Ok(Map::new()),
+        }
+    };
+    let (old, new) = (fields(before)?, fields(after)?);
+    let names = new.keys().chain(old.keys().filter(|name| !new.contains_key(*name)));
+    let mut changes = Vec::new();
+    for name in names {
+        let (old_value, new_value) = (old.get(name), new.get(name));
+        if before.is_some() && after.is_some() && old_value == new_value {
+            continue;
+        }
+        changes.push(FieldChange {
+            field: name.clone(),
+            label: None,
+            old: old_value.cloned().unwrap_or(Value::Null),
+            new: new_value.cloned().unwrap_or(Value::Null),
         });
     }
     Ok(changes)

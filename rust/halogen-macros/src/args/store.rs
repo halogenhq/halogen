@@ -57,9 +57,10 @@ struct StoreResourceArgs {
     labels: Labels<Navigation<()>>,
 }
 
-const MODEL_ARGUMENTS: [(&str, &str); 12] = [
+const MODEL_ARGUMENTS: [(&str, &str); 13] = [
     ("version", "a model's version column"),
     ("input", "a model's write hooks"),
+    ("representation", "a model's records"),
     ("parent", "a model's relation to its parent"),
     ("parent_relationship", "a model's relation to its parent"),
     ("soft_deletes", "a model's deletion time"),

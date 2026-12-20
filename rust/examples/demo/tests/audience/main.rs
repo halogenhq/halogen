@@ -7,6 +7,7 @@ mod support;
 use laravel::broadcast::{BroadcastFake, Broadcasted};
 
 mod api;
+mod deliveries;
 mod export;
 mod import;
 mod issues;

@@ -4,12 +4,13 @@ use syn::LitStr;
 use syn::ext::IdentExt;
 
 // `related` are the `#[belongs_to]` relations whose records the form's layouts create first, whose keys the builder's
-// setters take.
+// setters take. `fill` fills the builder from the input of a resource without pages.
 pub(super) fn write(
     kind: TokenStream,
     builder: TokenStream,
     columns: &[syn::Ident],
     related: &[syn::Ident],
+    fill: &TokenStream,
 ) -> TokenStream {
     let mutable = (!columns.is_empty() || !related.is_empty()).then(|| quote!(mut));
     let names = related
@@ -18,6 +19,7 @@ pub(super) fn write(
     quote! {
         let #mutable form = form;
         let #mutable #kind = #builder;
+        #fill
         #(
             if let ::core::option::Option::Some(value) = take(&mut form, ResourceModel::#columns) {
                 #kind = through(&ResourceModel::#columns, #kind).#columns(value);

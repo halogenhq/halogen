@@ -404,7 +404,7 @@ impl<U: PanelUser> AnyPanel<U> {
 fn pages<U>(resource: &dyn Resource<U>, development: &dyn ResourceDevelopment<U>) -> Vec<ResourcePageName> {
     let is_simple = resource.identity().is_simple();
     let pages = [
-        (ResourcePageName::Index, true),
+        (ResourcePageName::Index, resource.identity().has_pages()),
         (
             ResourcePageName::Create,
             !is_simple && resource.authorization().has_create_page(),

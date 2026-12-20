@@ -213,17 +213,26 @@ pub async fn exposed_schema<U: Clone + Send + Sync + 'static>(
         })
         .collect();
     let mut create_requires = form.required_uploads(Operation::Create, access);
-    let create = write_schema(
-        form.json_schema(Operation::Create, access).to_value(),
-        excluded,
-        &mut create_requires,
-    );
-    let update = write_schema(
-        form.json_schema(Operation::Edit, access).to_value(),
-        excluded,
-        &mut Vec::new(),
-    );
-    let update = without_required(update);
+    // An input of the interface's own, or of a resource without pages, is the whole of what a write takes.
+    let (create, update) = match exposure.input_schema() {
+        Some(input) => {
+            let input = input.to_value();
+            (input.clone(), input)
+        }
+        None => {
+            let create = write_schema(
+                form.json_schema(Operation::Create, access).to_value(),
+                excluded,
+                &mut create_requires,
+            );
+            let update = write_schema(
+                form.json_schema(Operation::Edit, access).to_value(),
+                excluded,
+                &mut Vec::new(),
+            );
+            (create, without_required(update))
+        }
+    };
     let search_columns = table.searchable_columns();
     Ok(ExposedSchema {
         fields,

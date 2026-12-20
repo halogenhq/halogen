@@ -166,4 +166,15 @@ describe('MultiFactorAuthentication', () => {
         fireEvent.click(screen.getByRole('button', { name: "I've saved them" }));
         return waitFor(() => expect(screen.queryByRole('dialog', { name: 'Recovery codes' })).toBeNull());
     });
+
+    it('keeps the recovery codes when a reload that carries no flash lands before the user saved them', () => {
+        page.flash = { recoveryCodes: ['aaaa-bbbb', 'cccc-dddd'] };
+        const { rerender } = render(<MultiFactorAuthentication state={state()} />);
+        // The navigation's badges reload right after the page, and their response flashes nothing.
+        page.flash = {};
+        rerender(<MultiFactorAuthentication state={state()} />);
+        expect(screen.getByRole('dialog', { name: 'Recovery codes' }).textContent).toContain('aaaa-bbbb');
+        fireEvent.click(screen.getByRole('button', { name: "I've saved them" }));
+        return waitFor(() => expect(screen.queryByRole('dialog', { name: 'Recovery codes' })).toBeNull());
+    });
 });

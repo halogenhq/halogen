@@ -269,6 +269,9 @@ func actionNames(refs []bind.ActionRef) []string {
 }
 
 func (r *resource) developmentPages() []string {
+	if !r.hasPages() {
+		return []string{}
+	}
 	pages := []string{"index"}
 	if !r.simple && !r.pages.withoutCreate {
 		pages = append(pages, "create")

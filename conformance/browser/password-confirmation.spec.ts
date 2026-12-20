@@ -5,7 +5,7 @@
 import { appCode, expect, logInThroughForm, records, SECRETS, test, toast } from './support';
 
 test('a role change waits for the admin to confirm it is them, then resumes', async ({ browser }) => {
-    // A login of its own rather than the run's shared session, where another scenario may have confirmed it's her.
+    // A login of its own, with one of her recovery codes: the run's shared session confirmed it's her in the setup.
     const page = await (await browser.newContext()).newPage();
     const staff = records(page.getByRole('table', { name: 'Staff', exact: true }));
     const row = staff.filter({ hasText: 'An Pham' });
@@ -28,7 +28,7 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     // No recent confirmation: the run changes nothing and leads to the confirm page, which asks for the second factor.
     await page.waitForURL((url) => url.pathname === '/admin/confirm-password');
     await expect(page.getByRole('heading', { name: "Confirm it's you" })).toBeVisible();
-    await page.getByLabel('Code', { exact: true }).fill(await appCode(SECRETS['test@example.com']));
+    await page.getByLabel('Code', { exact: true }).fill(appCode(SECRETS['test@example.com']));
 
     // The confirmation resumes on the list, with the modal open again on An Pham.
     await page.waitForURL((url) => url.pathname === '/admin/forge/staff');

@@ -295,6 +295,7 @@ func newsroomResources(posts *Resource[models.Post], comments *Resource[models.C
 				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}).On(halogenwidgets.PageIndex),
 			),
 		Issues().NavigationIcon(schema.IconSend).NavigationGroup(deskAudience).NavigationSort(2),
+		Deliveries(),
 		Staff(posts).NavigationIcon(schema.IconUsers).NavigationGroup(deskAdministration),
 	}
 }

@@ -10,8 +10,8 @@ use super::staff::member;
 use super::{at, ulid_at};
 use crate::admin::pages::Settings;
 use crate::models::{
-    DiscussionMessage, EDITIONS, HeadingBlock, Issue, IssueSection, IssueStatus, Leadable, Meetup, Post, Publication,
-    SponsorBlock, StoryBlock, Subscriber, SubscriberStatus,
+    Delivery, DiscussionMessage, EDITIONS, HeadingBlock, Issue, IssueSection, IssueStatus, Leadable, Meetup, Post,
+    Publication, SponsorBlock, StoryBlock, Subscriber, SubscriberStatus,
 };
 
 const FIRST_NAMES: [&str; 20] = [
@@ -85,6 +85,10 @@ const ISSUES: [SeededIssue; 6] = [
     ),
 ];
 
+/// What the newsletter's provider reported of The Forge's first three issues: the addresses that took each, the readers
+/// who opened it and the addresses that refused it. The third tracks no opens, and the fourth waits for its report.
+const DELIVERIES: [(i32, i32, i32); 3] = [(482, 213, 6), (488, 197, 4), (491, 0, 3)];
+
 /// The Anvil's issues, numbered from 1 as The Forge's are, with the same parts.
 const ANVIL_ISSUES: [SeededIssue; 2] = [
     (
@@ -111,9 +115,9 @@ fn preheader(english: &str, vietnamese: Option<&str>) -> Option<Json<Value>> {
 }
 
 /// The audience desk: The Forge's 500 subscribers across statuses, editions and languages, the first of
-/// them from its launch year, six issues of its newsletter (four sent, one scheduled, one draft), the
-/// editors' thread on the scheduled one, and the publication's settings; then The Anvil's 60 readers,
-/// whose addresses also read The Forge, and its two issues, one sent and one draft.
+/// them from its launch year, six issues of its newsletter (four sent, one scheduled, one draft) with the
+/// deliveries of the first three, the editors' thread on the scheduled one, and the publication's settings;
+/// then The Anvil's 60 readers, whose addresses also read The Forge, and its two issues, one sent and one draft.
 #[seeder]
 pub async fn audience() -> laravel::Result<()> {
     super::publications().await?;
@@ -159,6 +163,15 @@ pub async fn audience() -> laravel::Result<()> {
             created_at: at(written, 1, 0)?,
         })
         .await?;
+        if let Some(&(delivered, opened, bounced)) = DELIVERIES.get(usize::try_from(number - 1)?) {
+            create!(Delivery {
+                issue_id: issue.id,
+                delivered,
+                opened,
+                bounced,
+            })
+            .await?;
+        }
         if status == IssueStatus::Scheduled {
             next = Some(issue);
         }
