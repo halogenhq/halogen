@@ -132,6 +132,9 @@ func (r *resource) pagelessExposure(at bind.Interface, exposure *bind.Exposure) 
 	if exposure.Represent == nil {
 		exposure.Represent, exposure.Representation = r.withoutPages.represent, r.withoutPages.representation
 	}
+	if exposure.Input != nil {
+		return []error{fmt.Errorf("its %s access's Input fills a form, which a resource without pages has none of: its own Input takes the write", at)}
+	}
 	input := r.withoutPages.input
 	if input == nil {
 		if exposure.Creates || exposure.Updates {
