@@ -443,6 +443,19 @@ pub async fn check_input<I: crate::Input>(
     I::decode(values.clone()).map(drop)
 }
 
+/// `record`, a record of a resource without pages over the model `M`, as its representation `T` reads it.
+///
+/// # Errors
+///
+/// When `record` isn't an `M`, or `T` doesn't serialize.
+pub fn represent<M, T>(record: &ErasedRecord<'_>) -> laravel::Result<Value>
+where
+    M: Send + Sync + 'static,
+    T: serde::Serialize + for<'a> From<&'a M>,
+{
+    Ok(serde_json::to_value(T::from(record.downcast_ref::<M>()?))?)
+}
+
 /// `exposure`, which reads the records of a resource without pages as `T` unless it replaces it.
 pub fn represented<M, T>(mut exposure: Exposure) -> Exposure
 where

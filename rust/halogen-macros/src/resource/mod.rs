@@ -524,6 +524,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     );
     let write_facts = write_facts(Facts {
         generic_model: declaration.generic_model,
+        representation: args.representation.as_ref(),
         declared_transactions: &declared_transactions,
         has_tree,
         lifecycle: &lifecycle,

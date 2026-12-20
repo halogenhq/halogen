@@ -279,6 +279,7 @@ impl Saving {
 
 pub(super) struct Facts<'a> {
     pub(super) generic_model: bool,
+    pub(super) representation: Option<&'a syn::Path>,
     pub(super) declared_transactions: &'a TokenStream,
     pub(super) has_tree: bool,
     pub(super) lifecycle: &'a Lifecycle,
@@ -294,6 +295,7 @@ pub(super) struct Facts<'a> {
 pub(super) fn write_facts(facts: Facts) -> TokenStream {
     let Facts {
         generic_model,
+        representation,
         declared_transactions,
         has_tree,
         lifecycle,
@@ -307,6 +309,12 @@ pub(super) fn write_facts(facts: Facts) -> TokenStream {
     let (has_form_locked, creates_itself) = (lifecycle.has_form_locked, saving.creates_itself);
     let (version_check, version_column) = (version.is_checked, &version.column);
     let (links, children) = (&links.facts, &children.facts);
+    let representation = match representation {
+        Some(representation) => quote!(::core::option::Option::Some(
+            ::halogen::macro_support::represent::<ResourceModel, #representation>
+        )),
+        None => quote!(::core::option::Option::None),
+    };
     let kept = super::engine::kept_facts(
         generic_model,
         quote!(::halogen::macro_support::WriteFacts),
@@ -325,6 +333,7 @@ pub(super) fn write_facts(facts: Facts) -> TokenStream {
                 links: ::std::vec![#(#links),*],
                 children: ::std::vec![#(#children),*],
                 trash: #trash,
+                representation: #representation,
             }
         },
     );

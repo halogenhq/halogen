@@ -58,6 +58,8 @@
     "subscribers.navigation": "Subscribers",
     "issues.model": "issue",
     "issues.plural": "issues",
+    "deliveries.model": "delivery",
+    "deliveries.plural": "deliveries",
     "issues.navigation": "Issues",
     "staff.model": "staff member",
     "staff.plural": "staff",

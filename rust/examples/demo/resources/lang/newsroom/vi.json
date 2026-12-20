@@ -57,6 +57,8 @@
     "subscribers.navigation": "Người đăng ký",
     "issues.model": "số bản tin",
     "issues.plural": "số bản tin",
+    "deliveries.model": "lượt gửi",
+    "deliveries.plural": "lượt gửi",
     "issues.navigation": "Số bản tin",
     "staff.model": "thành viên",
     "staff.plural": "nhân sự",

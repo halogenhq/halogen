@@ -196,6 +196,7 @@ const fn store_writes(version_check: bool, has_form_locked: bool) -> WriteFacts 
         links: Vec::new(),
         children: Vec::new(),
         trash: None,
+        representation: None,
     }
 }
 

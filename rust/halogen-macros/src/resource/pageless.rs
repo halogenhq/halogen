@@ -135,33 +135,16 @@ fn refuse_page_parts(declaration: &Declaration) -> syn::Result<()> {
             ));
         }
     }
-    let spanned: [(&str, Option<&dyn ToTokens>); 8] = [
-        (
-            "navigation_icon",
-            args.navigation_icon.as_ref().map(|it| it as &dyn ToTokens),
-        ),
-        (
-            "navigation_group",
-            args.navigation_group.as_ref().map(|it| it as &dyn ToTokens),
-        ),
-        (
-            "navigation_sort",
-            args.navigation_sort.as_ref().map(|it| it as &dyn ToTokens),
-        ),
-        (
-            "navigation_parent_item",
-            args.navigation_parent_item.as_ref().map(|it| it as &dyn ToTokens),
-        ),
-        (
-            "navigation_active_icon",
-            args.navigation_active_icon.as_ref().map(|it| it as &dyn ToTokens),
-        ),
-        (
-            "max_content_width",
-            args.max_content_width.as_ref().map(|it| it as &dyn ToTokens),
-        ),
-        ("autosave", args.autosave.as_ref().map(|it| it as &dyn ToTokens)),
-        ("cluster", args.cluster.as_ref().map(|it| it as &dyn ToTokens)),
+    let spanned = [
+        ("navigation_label", tokens(&args.navigation_label)),
+        ("navigation_icon", tokens(&args.navigation_icon)),
+        ("navigation_group", tokens(&args.navigation_group)),
+        ("navigation_sort", tokens(&args.navigation_sort)),
+        ("navigation_parent_item", tokens(&args.navigation_parent_item)),
+        ("navigation_active_icon", tokens(&args.navigation_active_icon)),
+        ("max_content_width", tokens(&args.max_content_width)),
+        ("autosave", tokens(&args.autosave)),
+        ("cluster", tokens(&args.cluster)),
     ];
     for (name, argument) in spanned {
         if let Some(argument) = argument {
@@ -189,6 +172,10 @@ fn refuse_page_parts(declaration: &Declaration) -> syn::Result<()> {
         }
     }
     Ok(())
+}
+
+fn tokens<T: ToTokens>(argument: &Option<T>) -> Option<&dyn ToTokens> {
+    argument.as_ref().map(|argument| argument as &dyn ToTokens)
 }
 
 /// The engine's check of the whole input of a resource without pages, which no form validates: none for one with

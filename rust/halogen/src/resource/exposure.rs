@@ -241,21 +241,13 @@ impl Representation {
         T: Serialize + schemars::JsonSchema + for<'a> From<&'a M>,
     {
         Self {
-            serialize: represent::<M, T>,
+            serialize: crate::macro_support::represent::<M, T>,
             schema: || {
                 schemars::SchemaGenerator::new(schemars::generate::SchemaSettings::draft2020_12())
                     .into_root_schema_for::<T>()
             },
         }
     }
-}
-
-fn represent<M, T>(record: &ErasedRecord<'_>) -> laravel::Result<Value>
-where
-    M: Send + Sync + 'static,
-    T: Serialize + for<'a> From<&'a M>,
-{
-    Ok(serde_json::to_value(T::from(record.downcast_ref::<M>()?))?)
 }
 
 #[derive(Clone, Copy)]
