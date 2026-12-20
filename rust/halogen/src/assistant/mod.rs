@@ -4,7 +4,7 @@
 
 mod calls;
 pub(crate) mod conversation;
-mod provider;
+pub(crate) mod provider;
 mod providers;
 mod run;
 mod settings;
@@ -17,11 +17,14 @@ use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::ai::IntoProvider;
 use laravel::rate_limit::Limit;
 use laravel::time::{ToSpan, ZonedDateTimeArithmetic};
 
-pub(crate) use self::providers::Provider;
+pub use self::provider::{
+    BoxTextProvider, ContentPart, FinishReason, Message, ReplayBlock, Role, StepEvent, StepRequest, StepResponse,
+    StepStream, TextProvider, ToolCall, ToolDefinition, ToolResult, Usage,
+};
+pub use self::providers::{Anthropic, OpenAi, OpenAiCompatible, is_failoverable};
 pub use self::settings::Settings;
 pub use self::store::{
     ConversationCursor, ConversationRow, ConversationStore, MessageRow, NewConversation, NewMessage,
@@ -62,10 +65,10 @@ pub struct Assistant<U> {
     pub(crate) max_steps: u32,
 }
 
-type BoxProviderWith<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Provider> + Send + Sync>;
+type BoxProviderWith<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, BoxTextProvider> + Send + Sync>;
 
 enum Source<U> {
-    Fixed(Provider),
+    Fixed(BoxTextProvider),
     PerUser(BoxProviderWith<U>),
 }
 
@@ -104,7 +107,7 @@ impl<U> Clone for Source<U> {
 }
 
 /// A callback that gives a user's provider: an `async fn` or an async closure that takes the user and
-/// returns what `laravel::ai`'s `provider` takes, such as `Anthropic::with_api_key(..)` or a `ProviderTarget`.
+/// returns a [`TextProvider`].
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a callback that gives a `{U}`'s provider",
     label = "expected an async closure or function that takes `&{U}`",
@@ -112,7 +115,7 @@ impl<U> Clone for Source<U> {
 )]
 pub trait ProviderWith<'a, U: 'a>: Fn(&'a U) -> Self::Future {
     /// The provider that it gives.
-    type Provider: IntoProvider + 'static;
+    type Provider: TextProvider;
     /// The callback's future.
     type Future: Future<Output = laravel::Result<Self::Provider>> + Send + 'a;
 }
@@ -121,7 +124,7 @@ impl<'a, U: 'a, F, Fut, P> ProviderWith<'a, U> for F
 where
     F: Fn(&'a U) -> Fut,
     Fut: Future<Output = laravel::Result<P>> + Send + 'a,
-    P: IntoProvider + 'static,
+    P: TextProvider,
 {
     type Provider = P;
     type Future = Fut;
@@ -139,10 +142,10 @@ pub(crate) fn budget_day(zone: &str) -> laravel::Result<(laravel::time::Timestam
 
 /// The provider that answers in every panel's place, which the test kit's fake sets with `app.swap`.
 #[derive(Clone, Default)]
-pub(crate) struct Answering(pub(crate) Option<Provider>);
+pub(crate) struct Answering(pub(crate) Option<BoxTextProvider>);
 
 impl Answering {
-    async fn provider() -> Option<Provider> {
+    async fn provider() -> Option<BoxTextProvider> {
         laravel::resolve::<Self>()
             .await
             .ok()
@@ -310,19 +313,20 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         self
     }
 
-    /// Answers with `provider`, anything that `laravel::ai`'s `provider` takes, in place of the one
-    /// that the environment names, such as an endpoint that `AI_PROVIDER` doesn't list:
+    /// Answers with `provider` in place of the one that the environment names, such as an endpoint
+    /// that `AI_PROVIDER` doesn't list:
     ///
     /// ```ignore
     /// assistant.provider(OpenAiCompatible::new("https://api.groq.com/openai/v1").api_key(key).default_model("openai/gpt-oss-120b"))
     /// ```
     #[must_use]
-    pub fn provider(mut self, provider: impl IntoProvider + 'static) -> Self {
-        self.provider = Some(Source::Fixed(Provider::new(provider)));
+    pub fn provider(mut self, provider: impl TextProvider) -> Self {
+        self.provider = Some(Source::Fixed(BoxTextProvider::new(provider)));
         self
     }
 
-    /// Answers each user with the provider that `provider` gives, such as their tenant's own key.
+    /// Answers each user with the provider that `provider` gives, such as their tenant's own key. A
+    /// callback whose users differ in the wire returns a [`BoxTextProvider`].
     ///
     /// ```ignore
     /// assistant.provider_with(async |_: &User| Ok(Anthropic::with_api_key(publication().await?.ai_key)))
@@ -334,14 +338,14 @@ impl<U: Send + Sync + 'static> Assistant<U> {
     {
         self.provider = Some(Source::PerUser(Arc::new(move |user| {
             let provider = provider(user);
-            Box::pin(async move { Ok(Provider::new(provider.await?)) })
+            Box::pin(async move { Ok(BoxTextProvider::new(provider.await?)) })
         })));
         self
     }
 
     /// The provider that answers `user`: [`provider_with`](Self::provider_with)'s, the one that
     /// [`provider`](Self::provider) sets, or the environment's, which may be none.
-    pub(crate) async fn provider_for(&self, user: &U) -> laravel::Result<Option<Provider>> {
+    pub(crate) async fn provider_for(&self, user: &U) -> laravel::Result<Option<BoxTextProvider>> {
         if let Some(provider) = Answering::provider().await {
             return Ok(Some(provider));
         }
@@ -351,8 +355,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
             None => Ok(laravel::config()
                 .section::<Settings>()
                 .provider()
-                .map_err(laravel::Error::msg)?
-                .map(Provider::new)),
+                .map_err(laravel::Error::msg)?),
         }
     }
 

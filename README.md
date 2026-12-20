@@ -123,7 +123,7 @@ These tables use the Rust builder names. See the [Go package map](https://haloge
 
 ## Requirements
 
-Use Rust 1.99 or later or Go 1.27 or later with the matching Laravel minor. Halogen 0.4 uses Laravel 0.4. The application supplies the driver for PostgreSQL, MySQL, MariaDB or SQLite. Check the [support policy](https://halogenhq.dev/docs/main/shared/support-policy#laravel-versions) and [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) before upgrading.
+Use Rust 1.99 or later or Go 1.27 or later with Laravel 0.4, which Halogen 0.5 runs on in both editions. The application supplies the driver for PostgreSQL, MySQL, MariaDB or SQLite. Check the [support policy](https://halogenhq.dev/docs/main/shared/support-policy#laravel-versions) and [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) before upgrading.
 
 ## Contributing
 

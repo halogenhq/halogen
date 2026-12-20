@@ -79,7 +79,7 @@ This one answers every message with a notice while the store renews its contract
 
 A provider keeps no state between steps: the assistant holds the conversation and runs the tools. It yields an error before its first event when the provider refuses the request, and an error in the stream ends the step. Its errors never show the key. A call's arguments that aren't JSON don't end the step: the call carries their text as a JSON string, and the model reads what was wrong with it.
 
-A provider that answers in another's place while that one is busy asks `assistant.IsFailoverable(err)` of the error that the other yields before its first event. It reports a rate limit, credits or a quota run out, an overloaded or failing server and a lost connection, the failures after which the Rust edition's SDK fails over.
+A provider that answers in another's place while that one is busy asks `assistant.IsFailoverable(err)` of the error that the other yields before its first event. It reports a rate limit, credits or a quota run out, an overloaded or failing server and a lost connection.
 
 ## How the requests go
 

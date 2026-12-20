@@ -1,9 +1,9 @@
 use app::models::{ActivityEntry, Comment, CommentStatus, Post, Role, Stage};
 use halogen::ai::Tool;
+use halogen::assistant::Role as Speaker;
 use halogen::schema::{ConversationPart, MessageStatus, Proposal, ToolOutput};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssistantAnswer, Reply};
-use laravel::ai::Role as Speaker;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;

@@ -2,8 +2,7 @@
 
 pub mod compatible_endpoint {
     //#region integrations/providers/compatible-endpoint
-    use halogen::assistant::Assistant;
-    use laravel::config::ai::OpenAiCompatible;
+    use halogen::assistant::{Assistant, OpenAiCompatible};
 
     use crate::models::User;
 
@@ -20,9 +19,9 @@ pub mod compatible_endpoint {
 
 pub mod provider_for_each_user {
     //#region integrations/providers/provider-for-each-user
-    use halogen::assistant::{Assistant, Settings};
-    use laravel::ai::ProviderTarget;
-    use laravel::config::ai::{Anthropic, OpenAiCompatible};
+    use halogen::assistant::{
+        Anthropic, Assistant, BoxTextProvider, OpenAiCompatible, Settings,
+    };
 
     use crate::models::User;
 
@@ -33,14 +32,14 @@ pub mod provider_for_each_user {
             if !user.is_admin() {
                 let ollama = OpenAiCompatible::new("http://ollama.internal:11434/v1")
                     .default_model("llama3.3");
-                return Ok(ProviderTarget::from(ollama));
+                return Ok(BoxTextProvider::new(ollama));
             }
             let key = laravel::config()
                 .section::<Settings>()
                 .anthropic_api_key
                 .clone()
                 .ok_or_else(|| laravel::Error::msg("ANTHROPIC_API_KEY isn't set"))?;
-            Ok(ProviderTarget::from(Anthropic::with_api_key(key)))
+            Ok(BoxTextProvider::new(Anthropic::with_api_key(key)))
         })
     }
     //#endregion integrations/providers/provider-for-each-user
@@ -50,9 +49,8 @@ pub mod paused {
     //#region integrations/providers/provider-of-your-own
     use std::future::Future;
 
-    use halogen::assistant::Assistant;
-    use laravel::ai::{
-        StepEvent, StepRequest, StepResponse, StepStream, TextProvider, custom_provider,
+    use halogen::assistant::{
+        Assistant, StepEvent, StepRequest, StepResponse, StepStream, TextProvider,
     };
 
     use crate::models::User;
@@ -69,7 +67,6 @@ pub mod paused {
             let notice = "The assistant is paused until Monday.".to_owned();
             let events = [
                 StepEvent::TextDelta {
-                    id: "notice".to_owned(),
                     delta: notice.clone(),
                 },
                 StepEvent::Finish(StepResponse {
@@ -87,7 +84,7 @@ pub mod paused {
     }
 
     pub fn assistant() -> Assistant<User> {
-        Assistant::new().provider(custom_provider(Paused))
+        Assistant::new().provider(Paused)
     }
     //#endregion integrations/providers/provider-of-your-own
 }

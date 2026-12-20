@@ -1,4 +1,4 @@
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv6Addr};
 
 use laravel::auth::events as laravel_events;
 use laravel::auth::{Auth, Authenticatable};
@@ -133,9 +133,9 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     // One bucket for the login from the network, and one for the network whatever the login, so
     // that a network can't try one password on many accounts. The network's logins take turns
     // through the check, the password and the count, so that several at once can't all pass the
-    // check before the first failure counts. A network is an IPv4 address or an IPv6 `/64`, as the
-    // framework's own limits count.
-    let ip = request.ip_network();
+    // check before the first failure counts. A network is an IPv4 address or an IPv6 `/64`, which
+    // one host holds whole.
+    let ip = network(request.ip());
     let buckets = [
         (format!("halogen.login:{}|{ip}", login_key(login)), LOGIN_LIMIT),
         (format!("halogen.login.ip:{ip}"), panel.auth.login_rate_limit),
@@ -212,6 +212,14 @@ pub(crate) async fn logout<U: PanelUser, I: PanelId>(
     panel.redirect_to_own_page(panel.login_url(), StatusCode::FOUND)
 }
 
+// The rule of the framework's `Request::ip_network`, which laravel-rust 0.4 doesn't have.
+fn network(ip: IpAddr) -> String {
+    match ip.to_canonical() {
+        IpAddr::V4(address) => address.to_string(),
+        IpAddr::V6(address) => format!("{}/64", Ipv6Addr::from_bits(address.to_bits() & !u128::from(u64::MAX))),
+    }
+}
+
 fn form<P: Login>(panel: &AnyPanel<P::User>) -> FormSpec {
     P::form(Form::new().columns(1), LoginFields::new(panel)).into()
 }
@@ -224,4 +232,23 @@ pub(crate) fn throttled<U: PanelUser>(panel: &AnyPanel<U>, field: &str, too_many
     InvalidInput::new()
         .with(field, panel.trans_choice("auth.throttled", seconds))
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::network;
+
+    #[test]
+    fn an_ipv6_address_counts_in_its_slash_64_and_an_ipv4_address_alone() {
+        for (ip, counted) in [
+            ("203.0.113.7", "203.0.113.7"),
+            ("2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"),
+            ("2001:DB8:1:2::1", "2001:db8:1:2::/64"),
+            ("2001:db8:1:3::1", "2001:db8:1:3::/64"),
+            ("::1", "::/64"),
+            ("::ffff:203.0.113.7", "203.0.113.7"),
+        ] {
+            assert_eq!(network(ip.parse().unwrap()), counted, "{ip}");
+        }
+    }
 }
