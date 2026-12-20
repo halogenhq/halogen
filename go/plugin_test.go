@@ -202,7 +202,7 @@ func TestThePluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, checked, "backup", schemas)
 }
 
-// The abilities that a role grants, by the names that the Rust edition's test
+// The abilities that a role grants, by the names that the Rust crate's test
 // expects too.
 func TestThePanelListsThePluginsAbilitiesByName(t *testing.T) {
 	admin := panel(backup.New[user]())

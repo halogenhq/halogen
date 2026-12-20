@@ -1,6 +1,6 @@
 # halogen-backup
 
-The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup for Go](https://spatie.be/docs/laravel-backup-go). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them. **Back up now** makes a backup on the queue, and the page follows it to its end. The [repository's README](../README.md) says what the page does, who may see it and where the editions differ.
+The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup for Go](https://spatie.be/docs/laravel-backup-go). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them. **Back up now** makes a backup on the queue, and the page follows it to its end. The [repository's README](../README.md) says what the page does, who may see it and where Rust and Go differ.
 
 ## Installation
 
@@ -80,7 +80,7 @@ With `--isolated` a scheduled backup and **Back up now** never run at once. `bac
 
 ## Compatibility
 
-The module has no release yet, since it requires a commit of Halogen, whose Go edition has none. Both follow once Halogen tags it.
+The module has no release yet, since it requires a commit of Halogen, which has no Go release yet. Both follow once Halogen tags it.
 
 ## Development
 
