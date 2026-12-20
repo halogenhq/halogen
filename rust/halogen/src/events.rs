@@ -24,6 +24,9 @@
 //! resource. Only the panel's own writes dispatch them, and those always write one record at a time:
 //! a bulk action, such as the bulk delete, writes each record on its own.
 //!
+//! A delete for good takes the files of the record's file fields with it once it commits, and
+//! [`FilesNotDeleted`] follows with those that the disk kept.
+//!
 //! [`PageSaved`] follows the save of a schema page's form, such as the application's settings, in the
 //! same way, and the run of an action on no record dispatches [`ResourceActionRan`], [`PageActionRan`]
 //! or [`PanelActionRan`], by where the action shows.
@@ -258,6 +261,13 @@ write_event!(
 write_event!(
     /// A panel deleted a record. Its changes hold the value each of the form's fields had.
     RecordDeleted
+);
+
+write_event!(
+    /// Files of a record that a panel deleted stay on their disk, since the disk refused to delete them or the database
+    /// couldn't tell whether another record holds them. Its changes hold the paths of each field, in the items of a
+    /// list as the record held them. The panel dispatches it once the delete commits, and reports each error.
+    FilesNotDeleted
 );
 
 macro_rules! action_event {

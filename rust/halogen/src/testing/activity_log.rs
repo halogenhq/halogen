@@ -111,6 +111,8 @@ pub enum ActivityEvent {
     Updated,
     /// The record was deleted.
     Deleted,
+    /// Files of the deleted record stay on their disk, which its changes name.
+    FilesNotDeleted,
     /// An action ran on the record, by its name, or the application's own code wrote the entry
     /// under its own name.
     Action(String),
@@ -134,6 +136,7 @@ impl ActivityEvent {
             ("created", _) => Self::Created,
             ("updated", _) => Self::Updated,
             ("deleted", _) => Self::Deleted,
+            ("files_not_deleted", _) => Self::FilesNotDeleted,
             (name, Some(_)) => Self::BulkAction(name.to_owned()),
             (name, None) => Self::Action(name.to_owned()),
         }

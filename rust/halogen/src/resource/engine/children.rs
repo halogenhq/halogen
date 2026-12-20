@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use super::finders::key_value;
 use super::model::ModelFacts;
+use super::record_files::Table;
 use super::related::missing_rule;
 use super::related_values::{PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, Taken};
 use super::writer::{ChildAccess, Writer};
@@ -44,6 +45,14 @@ impl ChildFact {
 
     pub(super) fn path(&self) -> &'static str {
         self.path
+    }
+
+    pub(super) fn nested_children(&self) -> &[Self] {
+        &self.nested
+    }
+
+    pub(super) fn table(&self) -> Table {
+        self.records.table()
     }
 
     // Whether the field is a layout over the one record of the relation.
@@ -180,6 +189,8 @@ impl fmt::Debug for ChildFact {
 }
 
 trait ChildRecords: Send + Sync {
+    fn table(&self) -> Table;
+
     fn load<'a>(
         &'a self,
         parent: &'a ErasedRecord<'a>,
@@ -219,6 +230,14 @@ struct ChildOf<P, N> {
 }
 
 impl<P: Model, N: Model + Serialize> ChildRecords for ChildOf<P, N> {
+    fn table(&self) -> Table {
+        Table {
+            connection: N::META.connection,
+            name: N::META.table,
+            columns: N::META.columns.iter().map(|column| column.name).collect(),
+        }
+    }
+
     fn load<'a>(
         &'a self,
         parent: &'a ErasedRecord<'a>,

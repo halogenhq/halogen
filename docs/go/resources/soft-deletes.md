@@ -42,7 +42,7 @@ Name the timestamp with `SoftDeletes`, a function that returns a pointer to the 
 
 ::include[../../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/soft-deletes/3]{meta='title="admin/customers.go"'}
 
-**Delete** sets the timestamp with no confirmation, since the trash keeps the record. **Restore** clears it, and **Force delete** asks for confirmation before it removes the row. A bulk action checks each record and skips the rows in the wrong state. A permanent deletion from a record page returns to the list.
+**Delete** sets the timestamp with no confirmation, since the trash keeps the record. **Restore** clears it, and **Force delete** asks for confirmation before it removes the row and the [files that its fields stored](../forms/file-upload.md#without_deleting_files_with_record), which the trash keeps. A bulk action checks each record and skips the rows in the wrong state. A permanent deletion from a record page returns to the list.
 
 The filter offers **Without deleted records**, **With deleted records** and **Only deleted records**. A list without the filter leaves the trash out.
 
@@ -61,7 +61,7 @@ A table of another resource leaves the trash out of its aggregates over this res
 - `table.NewCountTextColumn`, `NewExistsTextColumn`, `NewSumTextColumn` and `NewAvgTextColumn`.
 - A sort by a count, which orders the rows by the count that they show.
 
-A [relationship column](../tables/relationship-columns.md) over several records, such as each customer's order numbers, leaves out those in the trash, in the list and in its export. Over a `belongs_to` it reads the record without the trash condition, so an order whose customer is in the trash still shows the customer's name.
+A [relationship column](../tables/relationship-columns.md) over several records, such as each customer's order numbers, leaves out those in the trash, in the list and in its export, and a [search](../tables/search.md#search-a-related-records-column) through the relationship looks outside the trash too. Over a `belongs_to` both read the record without the trash condition, so an order whose customer is in the trash still shows the customer's name and is found by it.
 
 ## Keep write history
 

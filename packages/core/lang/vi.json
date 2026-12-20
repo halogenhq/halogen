@@ -98,6 +98,7 @@
     "activity.event.created": "Đã tạo",
     "activity.event.updated": "Đã cập nhật",
     "activity.event.deleted": "Đã xóa",
+    "activity.event.files_not_deleted": "Không xóa được tệp",
     "activity.event.page_saved": "Đã lưu",
     "activity.event.logged_in": "Đã đăng nhập",
     "activity.event.logged_out": "Đã đăng xuất",

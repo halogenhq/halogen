@@ -19,6 +19,7 @@ prerequisites:
 | `RecordCreated` | A create. Its changes hold each field of the form, each from `null`. |
 | `RecordUpdated` | A save that changes a field, with the fields that it changed. A [record page](../resources/record-pages.md)'s save, with the page's own fields beside the form's. A restore from the trash, and each record that a reorder moves, with its position. A save that changes nothing dispatches none. |
 | `RecordDeleted` | A delete, a move to the trash or a delete for good, with the values before it, each to `null`. |
+| `FilesNotDeleted` | [Files of a deleted record](../forms/file-upload.md#without_deleting_files_with_record) that stay on their disk, since the disk refused to delete them or the database couldn't tell whether another record holds them. Its changes hold the paths, each to `null`. It follows the delete's commit. |
 | `ActionRan` | A record action's run, with the form's columns that it changed and what the action reported that it changed beyond them. |
 | `BulkActionRan` | A bulk run on one record, with its changes and what the run on that record reported. A record that the run skipped or rolled back dispatches none. |
 | `PageSaved` | A save of a [schema page](../pages/schema-pages.md) that changes a field from what its `mount` gave, with those fields. A save that changes nothing dispatches none. |

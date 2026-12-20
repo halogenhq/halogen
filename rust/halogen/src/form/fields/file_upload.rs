@@ -36,6 +36,8 @@ const LINK_LIFETIME_MINUTES: i64 = 30;
 
 const AVATAR_SIZE: u32 = 500;
 
+const STORED_NAME_LENGTH: usize = 40;
+
 /// Who may download a stored file: anyone with its URL, or only the holders of a signed URL that
 /// expires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +72,13 @@ impl FileStorage {
 
     fn disk(&self) -> laravel::Result<Disk> {
         disk(self.disk.as_deref())
+    }
+
+    pub(crate) fn disk_name(&self) -> String {
+        match &self.disk {
+            Some(name) => name.clone(),
+            None => laravel::config().filesystems.default.clone(),
+        }
     }
 
     pub(crate) async fn exists(&self, path: &str) -> laravel::Result<bool> {
@@ -136,6 +145,9 @@ pub(crate) struct Upload {
     pub(super) names: Option<&'static str>,
     pub(super) downloadable: bool,
     pub(super) file_name: Option<FileNameFn>,
+    // Whether the column holds a JSON list of paths.
+    pub(super) list: bool,
+    pub(super) without_deleting_with_record: bool,
 }
 
 impl Upload {
@@ -149,6 +161,18 @@ impl Upload {
 
     pub(crate) fn content(&self) -> Option<&Content> {
         self.content.as_ref()
+    }
+
+    pub(crate) fn storage(&self) -> &FileStorage {
+        &self.storage
+    }
+
+    pub(crate) fn directory(&self) -> &str {
+        &self.directory
+    }
+
+    pub(crate) fn is_list(&self) -> bool {
+        self.list
     }
 
     async fn base(&self) -> laravel::Result<Option<String>> {
@@ -210,16 +234,16 @@ impl Upload {
         let file = match &self.file_name {
             Some(FileNameFn(file_name)) => format!(
                 "{}/{}",
-                laravel::str::random(40),
+                laravel::str::random(STORED_NAME_LENGTH),
                 safe_name(&file_name(&safe_name(name)))
             ),
             None => {
                 let stored = temporary.rsplit('/').next().unwrap_or(temporary);
                 match stored.rsplit_once('.') {
                     Some((_, extension)) if !extension.is_empty() => {
-                        format!("{}.{extension}", laravel::str::random(40))
+                        format!("{}.{extension}", laravel::str::random(STORED_NAME_LENGTH))
                     }
-                    _ => laravel::str::random(40),
+                    _ => laravel::str::random(STORED_NAME_LENGTH),
                 }
             }
         };
@@ -227,6 +251,23 @@ impl Upload {
             "" => file,
             directory => format!("{directory}/{file}"),
         }
+    }
+
+    // The random part of `path`, when `destination` gave it. Any other path, such as a default image's that the host
+    // put there, or one that reached the column past the field, names a file that isn't the field's.
+    pub(crate) fn stored_name<'p>(&self, path: &'p str) -> Option<&'p str> {
+        let file = match self.directory.as_str() {
+            "" => path,
+            directory => path.strip_prefix(directory)?.strip_prefix('/')?,
+        };
+        let (name, rest) = file.split_at(file.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(file.len()));
+        let is_file = match rest.split_at_checked(1) {
+            None => true,
+            Some((".", extension)) => !extension.contains(['/', '\\']),
+            Some(("/", given)) => !given.is_empty() && safe_name(given) == given,
+            Some(_) => false,
+        };
+        (name.len() == STORED_NAME_LENGTH && is_file).then_some(name)
     }
 }
 
@@ -520,7 +561,10 @@ impl<M, V> FileUpload<M, V> {
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
         }
-        field.set_upload(Upload::default());
+        field.set_upload(Upload {
+            list: V::LIST,
+            ..Upload::default()
+        });
         Self {
             spec: FileUploadSpec {
                 field,
@@ -726,6 +770,14 @@ impl<M, V> FileUpload<M, V> {
     /// Keeps the user from removing a file once it is chosen: they replace one, or add others.
     pub fn without_deleting(mut self) -> Self {
         self.spec.display.without_deleting = true;
+        self
+    }
+
+    /// Keeps the files on their disk when their record is deleted for good, such as files that another
+    /// table or a published page names. Without it they go with the record, once its delete commits,
+    /// unless another file field of the panel holds them.
+    pub fn without_deleting_files_with_record(mut self) -> Self {
+        self.spec.upload_mut().without_deleting_with_record = true;
         self
     }
 
@@ -1516,11 +1568,53 @@ fn settle_items<'a>(
     })
 }
 
+/// A file that a save of a form stored, which a record holds.
+#[derive(Debug, Clone)]
+pub(crate) struct RecordFile {
+    pub(crate) storage: FileStorage,
+    pub(crate) directory: String,
+    pub(crate) path: String,
+    // The random part of the path, which names the file alone.
+    pub(crate) name: String,
+    // The field of the form that holds it, itself or in its items.
+    pub(crate) field: String,
+    pub(crate) stays: bool,
+}
+
+impl RecordFile {
+    pub(crate) async fn delete(&self) -> laravel::Result<()> {
+        self.storage.disk()?.delete(&self.path).await
+    }
+}
+
+/// The files that a save of `form` stored, which `record` holds in its file fields, in the items of its lists and as
+/// the attachments of its content.
+pub(crate) async fn record_files(form: &FormSpec, record: &Value) -> laravel::Result<Vec<RecordFile>> {
+    let mut files = Vec::new();
+    for (field, HeldFiles { upload, paths, .. }) in held_files(form.fields(), record, true).await? {
+        let field = field.split('.').next().unwrap_or(&field);
+        for path in paths {
+            let Some(name) = upload.stored_name(&path).map(str::to_owned) else {
+                continue;
+            };
+            files.push(RecordFile {
+                storage: upload.storage.clone(),
+                directory: upload.directory.clone(),
+                path,
+                name,
+                field: field.to_owned(),
+                stays: upload.without_deleting_with_record,
+            });
+        }
+    }
+    Ok(files)
+}
+
 pub(crate) fn has_uploads(form: &FormSpec) -> bool {
     form.fields().any(uploads)
 }
 
-pub(super) fn uploads(field: &Field) -> bool {
+pub(crate) fn uploads(field: &Field) -> bool {
     field.upload().is_some()
         || field
             .items()
@@ -1651,6 +1745,42 @@ mod tests {
 
     fn schema<V: 'static>(field: FileUpload<Post, V>) -> Value {
         serde_json::to_value(field.spec.to_schema()).unwrap()
+    }
+
+    #[test]
+    fn a_path_is_the_fields_own_when_a_save_could_have_given_it() {
+        let name = "a".repeat(STORED_NAME_LENGTH);
+        let mut upload = Upload {
+            directory: "covers".into(),
+            ..Upload::default()
+        };
+        for path in [
+            upload.destination("Cover.PNG", "halogen-tmp/1/x.png"),
+            upload.destination("cover", "halogen-tmp/1/x"),
+        ] {
+            assert!(upload.stored_name(&path).is_some(), "{path}");
+        }
+        for path in [
+            "covers/default.png".to_owned(),
+            format!("{name}.png"),
+            format!("avatars/{name}.png"),
+            format!("covers/2027/{name}.png"),
+            format!("covers/../covers/{name}.png"),
+            format!("covers/{name}x.png"),
+            format!("covers/{name}/"),
+            format!("covers/{name}/.."),
+            format!("covers/{name}/../../secret.txt"),
+            format!("covers/{name}.png/../../secret.txt"),
+        ] {
+            assert_eq!(upload.stored_name(&path), None, "{path}");
+        }
+
+        upload.file_name = Some(FileNameFn(Arc::new(|name: &str| name.to_lowercase())));
+        let path = upload.destination("Ảnh bìa.PNG", "halogen-tmp/1/x.png");
+        assert!(upload.stored_name(&path).is_some(), "{path}");
+        upload.directory = String::new();
+        assert_eq!(upload.stored_name(&format!("{name}.png")), Some(name.as_str()));
+        assert_eq!(upload.stored_name(&format!("covers/{name}.png")), None);
     }
 
     #[test]

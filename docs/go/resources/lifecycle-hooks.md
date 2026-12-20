@@ -30,11 +30,11 @@ The refusal stops the delete and shows its message in a danger toast. A bulk del
 
 ## Run follow-up work
 
-`AfterCreate` and `AfterSave` receive the saved record. `AfterDelete` receives the record as it was. This product resource deletes each image from the public disk with Laravel for Go's `storage`.
+`AfterCreate` and `AfterSave` receive the saved record. `AfterDelete` receives the record as it was. The storefront keeps its catalog in the cache, so this product resource forgets the cached catalog once the delete commits.
 
 ::include[../../../go/examples/shop/docs/resources/lifecycle-hooks/admin/products.go#resources/lifecycle-hooks/2]{meta='title="admin/products.go"'}
 
-A database rollback can't restore a file. Defer the delete until the commit if the write can still fail. If you restore products, keep their images until the permanent delete.
+A rollback undoes the database's changes alone. `db.AfterCommit` holds any other work until the delete commits, and drops it when the delete rolls back. Files need no hook: those that a [file field](../forms/file-upload.md#without_deleting_files_with_record) stored go with their record.
 
 ## Change validated values [#change-the-forms-values-before-theyre-written]
 

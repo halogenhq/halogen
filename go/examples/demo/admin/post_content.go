@@ -139,6 +139,8 @@ func contentEditor(p *models.Post) *form.RichEditor {
 		FileAttachmentsDirectory("posts").
 		FileAttachmentsAcceptedFileTypes("image/jpeg", "image/png", "image/webp").
 		FileAttachmentsMaxSize(4096).
+		// The Media library keeps an article's images for another one.
+		WithoutDeletingFilesWithRecord().
 		ColumnSpanFull()
 }
 

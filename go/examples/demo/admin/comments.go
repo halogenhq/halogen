@@ -83,7 +83,14 @@ func Comments() *Resource[models.Comment] {
 				form.NewSelect(&c.PostID).Relationship(&c.Post, "title").Label(newsroom.Words.Label("comments.post")).Searchable().TableSelect().Required(),
 				form.NewTextInput(&c.AuthorName).Required().MaxLength(255),
 				form.NewTextInput(&c.AuthorEmail).Email().Required(),
-				form.NewMarkdownEditor(&c.Body).Required().MaxLength(10000).FileAttachmentsDirectory("comments").MaxHeight("32rem"),
+				form.NewMarkdownEditor(&c.Body).Required().MaxLength(10000).
+					ToolbarButtons(
+						[]schema.MarkdownEditorTool{schema.MarkdownEditorToolBold, schema.MarkdownEditorToolItalic, schema.MarkdownEditorToolLink},
+						[]schema.MarkdownEditorTool{schema.MarkdownEditorToolBlockquote, schema.MarkdownEditorToolCodeBlock, schema.MarkdownEditorToolBulletList, schema.MarkdownEditorToolOrderedList},
+						[]schema.MarkdownEditorTool{schema.MarkdownEditorToolAttachFiles},
+						[]schema.MarkdownEditorTool{schema.MarkdownEditorToolUndo, schema.MarkdownEditorToolRedo},
+					).
+					FileAttachmentsDirectory("comments").MaxHeight("32rem"),
 				form.NewSelect(&c.Status).EnumOptions(moderation...).Required(),
 				form.NewTextInput(&c.IPAddress).Label(newsroom.Words.Label("comments.ip_address")).ReadOnly(),
 			)

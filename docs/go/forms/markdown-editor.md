@@ -47,6 +47,7 @@ admin/orders.go:35:27: numeric.Decimal does not satisfy form.Textual (numeric.De
 | [Attachment directory](#file_attachments_directory) | `FileAttachmentsDirectory` | `string` | Store images under the directory on their disk. |
 | [Attachment types](#file_attachments_accepted_file_types) | `FileAttachmentsAcceptedFileTypes` | MIME types | Restrict images by MIME type, checked from the file's content. |
 | [Attachment size](#file_attachments_max_size) | `FileAttachmentsMaxSize` | `int` | Limit each image in kilobytes of 1,024 bytes. |
+| [Images of a deleted record](#without_deleting_files_with_record) | `WithoutDeletingFilesWithRecord` | None | Keep the images when their record is deleted. |
 | [Initial value](#default) | `Default` | `string` | Seed the editor on Create. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (string, error)` | Compute the Create value for the request. |
 
@@ -119,6 +120,12 @@ An image whose URL is on the attachments' disk must be one that the record alrea
 `FileAttachmentsMaxSize` limits each image in units of 1,024 bytes, 12,288 by default, which is 12 MiB. The upload must also fit the server's request limit.
 
 [`MarkdownEditor.FileAttachmentsMaxSize` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MarkdownEditor.FileAttachmentsMaxSize)
+
+### Images of a deleted record [#without_deleting_files_with_record]
+
+The attached images go with their record once its delete for good commits, unless another record holds them, as [a file field's files](file-upload.md#without_deleting_files_with_record) do. `WithoutDeletingFilesWithRecord` keeps them on their disk, such as when the application publishes the content elsewhere.
+
+[`MarkdownEditor.WithoutDeletingFilesWithRecord` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MarkdownEditor.WithoutDeletingFilesWithRecord)
 
 ## Defaults
 
