@@ -1,5 +1,6 @@
 import { foldSearch, type Column, type TableQuery } from '@halogenhq/core';
-import { summarizeRecords, summarizers } from '@halogenhq/core/table';
+import { summarizeRecords } from '@halogenhq/core/record-summaries';
+import { summarizers } from '@halogenhq/core/table';
 import {
     columnFilteringFeature,
     constructFilterFn,
