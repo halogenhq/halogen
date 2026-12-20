@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A client finds its way to a panel from two public documents: the protected resource's, which names the MCP server at the very URL that the client called, the panel's or a tenant's, and its authorization server (RFC 9728), and the authorization server's, which names its endpoints under the panel's URL as the issuer, PKCE with S256, public clients and the `iss` of its answers (RFC 8414). A panel with neither an MCP server nor an HTTP API has neither.",
+    "description": "A client finds its way to a panel from two public documents: the protected resource's, which names the MCP server at the very URL that the client called, the panel's or a tenant's, and its authorization server (RFC 9728), and the authorization server's, which names its endpoints under the panel's URL as the issuer, PKCE with S256, public clients and the `iss` of its answers (RFC 8414). The contributors' portal, whose MCP server takes its writers' personal access tokens alone, names no authorization server and has no document of one.",
     "steps": [
         {
             "request": { "method": "GET", "path": "/.well-known/oauth-protected-resource/admin/mcp" },
@@ -52,8 +52,12 @@
             }
         },
         {
-            "request": { "method": "GET", "path": "/.well-known/oauth-protected-resource/write/mcp" },
-            "response": { "status": 404 }
+            "request": { "method": "GET", "path": "/.well-known/oauth-protected-resource/write/forge/mcp" },
+            "response": {
+                "status": 200,
+                "headers": { "cache-control": "public, max-age=3600", "set-cookie": null },
+                "json": { "resource": "http://localhost/write/forge/mcp", "authorization_servers": [], "$etc": true }
+            }
         },
         {
             "request": { "method": "GET", "path": "/.well-known/oauth-authorization-server/write" },

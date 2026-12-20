@@ -260,7 +260,7 @@ pub(crate) async fn state<U: PanelUser>(
         ..AiAccessState::default()
     };
     if let Some(store) = &panel.ai.access_tokens {
-        let tokens = store.tokens(user).await?;
+        let tokens = store.tokens(panel, user).await?;
         state.tokens = tokens.iter().map(|token| item(panel, tenants, token, now)).collect();
         state.tokens_url = Some(panel.url(&format!("{base}{TOKENS}")));
     }
@@ -283,8 +283,13 @@ fn oauth<U>(panel: &AnyPanel<U>) -> Option<&super::Oauth<U>> {
     panel.ai.oauth.as_ref().filter(|_| has_servers)
 }
 
+// The current tenant's in a panel with tenants, where a call runs under one.
 pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> Option<String> {
-    panel.ai.mcp.is_some().then(|| panel.root_url(MCP))
+    panel.ai.mcp.as_ref()?;
+    let tenant = crate::tenancy::current_segment()
+        .filter(|_| panel.has_tenancy())
+        .and_then(|segment| panel.tenant_url(&segment, MCP));
+    Some(tenant.unwrap_or_else(|| panel.root_url(MCP)))
 }
 
 pub(crate) fn item<U: PanelUser>(

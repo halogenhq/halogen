@@ -12,6 +12,7 @@ func createAccessTokensTable(ctx context.Context) error {
 	return schema.Create(ctx, "halogen_access_tokens", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("panel")
 		table.String("name")
 		table.String("token_hash").Length(64)
 		table.JSON("scopes")

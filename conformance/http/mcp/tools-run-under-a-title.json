@@ -1,0 +1,100 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A viewer's AI client reads what the viewer's pages show and nothing more. The Roles page is the editor-in-chief's, since the viewers' role doesn't hold it, and the title's MCP server refuses the roles as the page does. The panel's own MCP URL runs no call: a title's roles answer the panel's checks, and outside every title there are none, so a client calls the server under a title's URL.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/roles",
+                "persona": "viewer"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "viewer",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "viewer",
+                "json": { "name": "Reading assistant", "scopes": ["read"], "expiresInDays": 30 }
+            },
+            "response": {
+                "status": 200,
+                "json": { "plainText": { "$capture": "agent" }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "roles" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "roles" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": { "error": "forbidden", "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

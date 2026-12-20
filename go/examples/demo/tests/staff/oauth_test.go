@@ -178,7 +178,7 @@ func callAt(t testing.TB, app *laraveltest.Client, bearer, server, place string)
 // assertAccepted fails the test unless the MCP server lets a call with bearer in, or refuses it.
 func assertAccepted(t testing.TB, app *laraveltest.Client, bearer string, want bool) {
 	t.Helper()
-	answer := halogentest.NewMCP(t, app, "admin", "/admin/mcp", nil).Token(bearer).Call("tools/list", nil)
+	answer := halogentest.NewMCP(t, app, "admin", "/admin/forge/mcp", nil).Token(bearer).Call("tools/list", nil)
 	if want {
 		answer.AssertOK()
 		return
@@ -671,12 +671,13 @@ func TestATokenWorksAtTheServerThatTheClientAskedForAlone(t *testing.T) {
 		AssertProp("isStepUp", true).
 		AssertProp("scopes.0.isGranted", true)
 	mcp := script.exchange(script.answer(script.allow(page, "read")).Get("code")).AssertOK().JSON[issued]()
-	assertAnswers(mcp.AccessToken, http.StatusUnauthorized, http.StatusOK, http.StatusOK)
+	// The MCP server's token works under each title, and the panel's own URL runs no call.
+	assertAnswers(mcp.AccessToken, http.StatusUnauthorized, http.StatusForbidden, http.StatusOK)
 
 	// A refresh token stays with its server.
 	script.refresh(mcp.RefreshToken, "resource", forgeAPI).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_target")
 	refreshed := script.refresh(mcp.RefreshToken).AssertOK().JSON[issued]()
-	assertAnswers(refreshed.AccessToken, http.StatusUnauthorized, http.StatusOK, http.StatusOK)
+	assertAnswers(refreshed.AccessToken, http.StatusUnauthorized, http.StatusForbidden, http.StatusOK)
 
 	// Her profile lists the client once, with what it may do at each server.
 	access := halogentest.ReadAIAccess(t, script.browser.Get(profile).AssertOK())

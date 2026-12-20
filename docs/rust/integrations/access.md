@@ -1,6 +1,6 @@
 ---
 title: Give clients scoped access
-description: Create scoped personal access tokens for AI clients, choose their lifetime and resources, and revoke them from the account page.
+description: Create scoped personal access tokens for AI clients, choose their lifetime and resources, keep each to its panel, and revoke them from the account page.
 type: how-to
 related:
   - integrations/oauth
@@ -11,7 +11,7 @@ prerequisites:
   - integrations
 ---
 
-Give a client a personal access token that reads orders and products. Its owner keeps control of the grant and revokes it from their account. [APIs and AI](index.md) explains how a resource, a token and the user's policy each limit a request.
+Give a client a personal access token that reads orders and products. Its owner keeps control of the grant and revokes it from their account, and only the panel that issued it accepts it. [APIs and AI](index.md) explains how a resource, a token and the user's policy each limit a request.
 
 ## Register the token store
 
@@ -21,11 +21,11 @@ Run `laravel halogen:install --ai` and migrate. It writes the `AccessToken` mode
 
 `Mcp::token_prefix` replaces the default `halogen_` prefix with `shop_`, so a secret scanner tells whose a leaked token is. `Mcp::max_token_lifetime` lowers the longest lifetime from 90 days to 30. Every token expires, even under the default.
 
-The `AccessToken` model maps to `halogen_access_tokens`, and derives `halogen::AccessTokenStore` after its `#[model(..)]`. The derive implements `halogen::store::AccessTokenStore`, whose queries each keep to one user's tokens by the user's key. It takes `#[access_token(user = ..)]` only when the panel's user isn't `crate::models::User`.
+The `AccessToken` model maps to `halogen_access_tokens`, and derives `halogen::AccessTokenStore` after its `#[model(..)]`. The derive implements `halogen::store::AccessTokenStore`, whose queries each keep to one user's tokens by the user's key, and to one panel's. It takes `#[access_token(user = ..)]` only when the panel's user isn't `crate::models::User`.
 
 ::include[../../../rust/examples/shop/src/models/access_token.rs#integrations/access/2]{meta='title="src/models/access_token.rs"'}
 
-A row holds a ULID, its owner, a name, the secret's SHA-256 hash and a `Json<Grant>`, and `#[serde(skip)]` keeps `token_hash` out of the model's JSON. The timestamps keep the expiry, the last use and the revocation, and Halogen records a use at most once a minute. Deleting a user deletes their tokens.
+A row holds a ULID, its owner, the panel that issued it, a name, the secret's SHA-256 hash and a `Json<Grant>`, and `#[serde(skip)]` keeps `token_hash` out of the model's JSON. The timestamps keep the expiry, the last use and the revocation, and Halogen records a use at most once a minute. Deleting a user deletes their tokens.
 
 An MCP server needs a credential to accept. Without `access_tokens` or [`oauth`](oauth.md), the boot refuses the panel with ``its MCP server accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, or let clients ask for access with `.oauth::<S>()` ``. An [HTTP API](http-api.md) without either fails the same way.
 
@@ -52,7 +52,7 @@ In a [panel with tenants](../tenancy/index.md), a token works in every tenant of
 |---|---|
 | North Shop's MCP server or API | As to any other token of the user |
 | Another tenant's | `404`, as for a tenant that the user doesn't belong to |
-| The MCP server outside the tenants, `/admin/mcp` | `403`, whose message says that the credential is limited |
+| The panel's own MCP URL, `/admin/mcp` | `403`, as to every credential, since a call runs under a tenant |
 
 The grant names a tenant by its model and its key, so a tenant that takes another's slug gets none of its tokens. A user who leaves a tenant takes their tokens' access to it along. The limit is part of the `Grant` that the token's `scopes` column holds, so a store that keeps the grant keeps the limit.
 
@@ -64,13 +64,27 @@ The resource's and the tenant's scopes bound the records that a client reaches, 
 
 Users manage their own grants. Managing another user's access needs `revoke_ai_access` on the [user policy](../users-and-access/policies.md#resource-abilities), which denies it by default.
 
+## Keep each token in its panel [#token-panel]
+
+A token belongs to the panel whose account page created it. That panel's MCP server and HTTP API accept it, under each tenant that its grant reaches. Every other panel refuses it with the `401` of an unknown token, even a panel that keeps its tokens in the same table, for the same user. A grant that one panel's access rule, resources and policies chose never reaches another panel's.
+
+Each panel lists and revokes its own tokens alone, so a user who works in two panels keeps a token for each. Several panels share one table when they have the same user type.
+
+The `panel` column holds the panel's path, such as `/admin`, or its domain and its path, such as `admin.example.com/`, when it has a domain of its own. A panel that moves to another path or domain leaves its tokens under the old value. Change their `panel` in the migration that moves it, or let their users create new ones.
+
+A token without a panel, which the [0.5 upgrade](../upgrade/0-5.md#token-panel) leaves on the rows that it doesn't give to one, gets a `401` whose challenge says why:
+
+```text
+WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known/oauth-protected-resource/admin/mcp", scope="read", error="invalid_token", error_description="The token was issued before tokens belonged to a panel, and no panel accepts it: create a new one."
+```
+
 ## Offer tokens on the account page [#let-users-create-tokens]
 
 The profile generator includes `AiAccess`. On your [profile page](../users-and-access/profile.md), put it after the name and email inputs, in the `components` function that takes and returns `Form<Profile>`:
 
 ::include[../../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/4]{meta='title="src/admin/pages/profile.rs"'}
 
-The section lists the personal tokens, each row with its creation, last use, expiry and **Revoke**. With an [OAuth server](oauth.md), it lists the connected clients too. The account page offers tokens in a panel with an MCP server, an [HTTP API](http-api.md) or both.
+The section lists the panel's personal tokens, each row with its creation, last use, expiry and **Revoke**. With an [OAuth server](oauth.md), it lists the connected clients too. The account page offers tokens in a panel with an MCP server, an [HTTP API](http-api.md) or both.
 
 To create a token, the user enters a name and chooses its scopes, resources, tenants and expiry among the choices open to them: the resources that the panel's MCP server and HTTP API open, and the tenants that the user belongs to. The lifetimes are 7, 30 and 90 days, up to `max_token_lifetime`, so Shop offers the first two. The server checks the choice again and answers a wrong one with a `422`.
 
@@ -86,7 +100,7 @@ Authorization: Bearer shop_01jf8z7w2m3k4q5r6s7t8v9w0x...
 
 A token is a prefix, a ULID, a random secret and a checksum. Halogen parses it from the end, so a changed prefix leaves the existing tokens working. It refuses a malformed value before any lookup, and compares hashes in constant time.
 
-A missing, expired or revoked token gets a `401` challenge, which names the metadata of the panel's MCP server:
+A missing, expired or revoked token, and another panel's, gets a `401` challenge, which names the metadata of the panel's MCP server:
 
 ```text
 WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known/oauth-protected-resource/admin/mcp", scope="read"
@@ -100,7 +114,7 @@ A scope that the token lacks gets a `403` with `insufficient_scope`, which names
 
 ::include[../../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/7]{meta='title="src/policies/user.rs"'}
 
-The member's View page lists their tokens and clients with **Revoke** alone, under the reserved slugs `access-tokens` and `ai-clients`. `halogen:prune` deletes credentials a day after they expire or are revoked.
+The member's View page lists their tokens of the panel and their clients with **Revoke** alone, under the reserved slugs `access-tokens` and `ai-clients`. `halogen:prune` deletes credentials a day after they expire or are revoked.
 
 ## Follow token and client events
 
@@ -115,17 +129,18 @@ Halogen logs these [security events](../reference/events.md#security-events) thr
 | `AiScopeElevated` | A user grants more scopes | `actor: Value`, `client: String`, `added: Grant` | `info` |
 | `AiGrantRefused` | An identity provider's grant is refused | `issuer: Option<String>`, `client: String`, `reason: String`, `ip: String` | `warn` |
 
-`token` is the token's ID.
+`panel` is the path of the panel where it happened, and `token` is the token's ID.
 
 ## Test token authentication
 
-`app.halogen().access_token(&user)` creates a token without the password confirmation, with `scopes`, `only::<R>()`, `only_tenants` and `expires_in` to shape it. It holds `Scope::Read` over every resource for the longest lifetime unless set. `create` returns its plain text and dispatches `AccessTokenCreated`, which the event fake and `assert_security_event` [check](../testing/mcp.md#create-an-access-token).
+`app.halogen().access_token(&user)` creates a token of the panel without the password confirmation, with `scopes`, `only::<R>()`, `only_tenants` and `expires_in` to shape it. `app.halogen().panel::<P>()` names another panel by its ID type before `access_token`. The token holds `Scope::Read` over every resource for the longest lifetime unless set. `create` returns its plain text and dispatches `AccessTokenCreated`, which the event fake and `assert_security_event` [check](../testing/mcp.md#create-an-access-token).
 
-Check an allowed read and a refused write, then change the user's access and call again, which the policy still decides.
+Check an allowed read and a refused write, then change the user's access and call again, which the policy still decides. Where two panels share the table, call one panel with the other's token and check its `401`.
 
 ## See also
 
 - How-to: [Connect clients with OAuth](oauth.md)
 - How-to: [Serve an MCP server](mcp-server.md)
+- How-to: [Upgrade to 0.5](../upgrade/0-5.md#token-panel)
 - Reference: [Policy methods](../users-and-access/policies.md)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)

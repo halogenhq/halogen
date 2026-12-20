@@ -3,9 +3,10 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Fields, ItemStruct, Type};
 
-const COLUMNS: [&str; 9] = [
+const COLUMNS: [&str; 10] = [
     "id",
     "user_id",
+    "panel",
     "name",
     "token_hash",
     "scopes",
@@ -32,13 +33,16 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let model_key = quote!(<#ident as ::laravel::model::Model>::Key);
     let user_meta = quote!(<#user as ::laravel::model::Model>::META);
 
-    // Each query of the user's tokens is filtered by the user's key.
+    // Each query of the user's tokens is filtered by the user's key and the panel's path.
     let mine = quote! {
-        #ident::query().filter(#ident::user_id.eq(::core::clone::Clone::clone(#user_meta.key.get(user))))
+        #ident::query()
+            .filter(#ident::user_id.eq(::core::clone::Clone::clone(#user_meta.key.get(user))))
+            .filter(#ident::panel.eq(panel))
     };
     let to_token = quote! {
         |row: #ident| #ai::PersonalAccessToken {
             id: ::std::string::ToString::to_string(&row.id),
+            panel: row.panel,
             name: row.name,
             grant: row.scopes.0,
             last_used_at: row.last_used_at,
@@ -51,16 +55,19 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     Ok(quote! {
         impl ::halogen::store::AccessTokenStore<#user> for #ident {
             async fn create(user: &#user, row: #ai::AccessTokenRow) -> ::laravel::Result<#ai::PersonalAccessToken> {
-                let #ai::AccessTokenRow { name, token_hash, grant, expires_at } = row;
+                let #ai::AccessTokenRow { panel, name, token_hash, grant, expires_at } = row;
                 let user_id: #user_key = ::core::clone::Clone::clone(#user_meta.key.get(user));
                 let scopes = ::laravel::db::Json(grant);
                 let created =
-                    ::laravel::model::create!(#ident { user_id, name, token_hash, scopes, expires_at }).await?;
+                    ::laravel::model::create!(#ident { user_id, panel, name, token_hash, scopes, expires_at }).await?;
                 let token = #to_token;
                 ::core::result::Result::Ok(token(created))
             }
 
-            async fn tokens(user: &#user) -> ::laravel::Result<::std::vec::Vec<#ai::PersonalAccessToken>> {
+            async fn tokens(
+                user: &#user,
+                panel: &str,
+            ) -> ::laravel::Result<::std::vec::Vec<#ai::PersonalAccessToken>> {
                 let tokens = #mine
                     .filter(#ident::revoked_at.is_null())
                     .order_by(#ident::created_at.desc())
@@ -100,7 +107,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 ::core::result::Result::Ok(())
             }
 
-            async fn revoke(user: &#user, id: &str) -> ::laravel::Result<()> {
+            async fn revoke(user: &#user, panel: &str, id: &str) -> ::laravel::Result<()> {
                 let key = ::halogen::macro_support::parse_key::<#model_key>(id)?;
                 let rows = ::laravel::model::update!(
                     #mine.filter(#ident::id.eq(key)).filter(#ident::revoked_at.is_null()) {
@@ -142,9 +149,9 @@ fn user_key_type(model: &ItemStruct) -> syn::Result<&Type> {
             &model.ident,
             format!(
                 "the access tokens' model has no `{missing}`: it needs `id: Ulid`, `user_id` of the user's key type, \
-                 `name: String`, `token_hash: String`, `scopes: Json<halogen::ai::Grant>`, `expires_at: Timestamp`, \
-                 `last_used_at: Option<Timestamp>`, `revoked_at: Option<Timestamp>` and `created_at: Timestamp`, as \
-                 `halogen:install --ai` writes them"
+                 `panel: String`, `name: String`, `token_hash: String`, `scopes: Json<halogen::ai::Grant>`, \
+                 `expires_at: Timestamp`, `last_used_at: Option<Timestamp>`, `revoked_at: Option<Timestamp>` and \
+                 `created_at: Timestamp`, as `halogen:install --ai` writes them"
             ),
         ));
     }
@@ -164,6 +171,7 @@ mod tests {
             pub struct AccessToken {
                 pub id: Ulid,
                 pub user_id: i64,
+                pub panel: String,
                 pub name: String,
                 pub token_hash: String,
                 pub scopes: Json<halogen::ai::Grant>,
@@ -212,10 +220,7 @@ mod tests {
         )
         .unwrap_err()
         .to_string();
-        assert!(
-            error.contains("the access tokens' model has no `token_hash`"),
-            "{error}"
-        );
+        assert!(error.contains("the access tokens' model has no `panel`"), "{error}");
         let error = expand(quote!(model = User), model()).unwrap_err().to_string();
         assert_eq!(error, "Unknown field: `model`. Available values: `user`");
     }

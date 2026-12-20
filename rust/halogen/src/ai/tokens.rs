@@ -7,9 +7,10 @@ use laravel::auth::Authenticatable;
 use laravel::time::{SignedDuration, Timestamp, ToSpan, ZonedDateTimeArithmetic};
 use subtle::ConstantTimeEq;
 
-use super::{Grant, Mcp};
+use super::Grant;
 use crate::events::{self, AccessTokenCreated, AccessTokenRevoked};
 use crate::hash::sha256_hex;
+use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
 
 const ID_LENGTH: usize = 26;
@@ -27,6 +28,10 @@ const LAST_USED_RESOLUTION: SignedDuration = SignedDuration::from_mins(1);
 pub struct PersonalAccessToken {
     /// The row's ID, a ULID, which the plain text holds after its prefix.
     pub id: String,
+    /// The panel that issued it, the only one that accepts it, by its path after its domain, such as
+    /// `/admin` or `admin.example.com/`. Empty for a token issued before tokens belonged to their panel,
+    /// which no panel accepts.
+    pub panel: String,
     /// The name the user gave it, such as the client it's for.
     pub name: String,
     /// What the token lets an AI client do.
@@ -48,6 +53,29 @@ impl PersonalAccessToken {
     }
 }
 
+/// Why [`AccessTokens::authenticate`] refused a bearer credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TokenRefusal {
+    /// Malformed, unknown, expired, revoked, or another panel's.
+    Invalid,
+    /// Issued before tokens belonged to their panel: no panel accepts it, and its user creates a new one.
+    WithoutPanel,
+}
+
+impl TokenRefusal {
+    /// What the `401` tells the client, as its challenge's `error_description`.
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Invalid => {
+                "The credential is unknown, expired, revoked or for another server: send a token that works here."
+            }
+            Self::WithoutPanel => {
+                "The token was issued before tokens belonged to a panel, and no panel accepts it: create a new one."
+            }
+        }
+    }
+}
+
 /// A token just created, with the plain text that the client sends as `Authorization: Bearer ..`.
 /// The plain text exists only here: the table holds its hash, so the response that shows it is the
 /// only one that ever holds it. That response is `Cache-Control: no-store` and kept out of Inertia's
@@ -61,7 +89,7 @@ pub struct NewAccessToken {
 }
 
 impl NewAccessToken {
-    /// The token that the client sends: the panel's [prefix](Mcp::token_prefix), the row's ID, 40
+    /// The token that the client sends: the panel's [prefix](super::Mcp::token_prefix), the row's ID, 40
     /// random letters and digits, and the CRC32 of the ID and those letters in hex, which lets
     /// secret scanners match a leaked token by its prefix and check it offline.
     pub fn plain_text(&self) -> &str {
@@ -90,6 +118,8 @@ impl fmt::Debug for NewAccessToken {
 /// The row of a token to store, which [`AccessTokenStore::create`] inserts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccessTokenRow {
+    /// The panel that issues the token, by its path after its domain.
+    pub panel: String,
     /// The token's name.
     pub name: String,
     /// The SHA-256 of the token's random part, in lowercase hex.
@@ -122,15 +152,17 @@ impl<U> fmt::Debug for TokenCredential<U> {
 /// implements with `#[derive(halogen::AccessTokenStore)]` and `halogen:install --ai` writes with
 /// its migration.
 ///
-/// Each query of a user's tokens filters by the user's key, so that one of another user's tokens is
-/// a `404`. When the framework ships personal access tokens, the panel moves to them, with the
-/// grant's scopes as their abilities and the same format, so that issued tokens stay valid.
+/// Each query of a user's tokens filters by the user's key and the panel's path, so that one of
+/// another user's tokens, or of another panel, is a `404`. When the framework ships personal access
+/// tokens, the panel moves to them, with the grant's scopes as their abilities and the same format, so
+/// that issued tokens stay valid.
 pub trait AccessTokenStore<U>: Send + Sync + 'static {
     /// Stores `row` as one of the user's tokens, with a new ULID as its ID.
     fn create(user: &U, row: AccessTokenRow) -> impl Future<Output = laravel::Result<PersonalAccessToken>> + Send;
 
-    /// The user's tokens that aren't revoked, newest first, the expired ones included.
-    fn tokens(user: &U) -> impl Future<Output = laravel::Result<Vec<PersonalAccessToken>>> + Send;
+    /// The user's tokens of the panel at `panel` that aren't revoked, newest first, the expired ones
+    /// included.
+    fn tokens(user: &U, panel: &str) -> impl Future<Output = laravel::Result<Vec<PersonalAccessToken>>> + Send;
 
     /// The token whose ID is `id`, with its user and its hash, by the table's key. None when no row
     /// has the ID, `id` isn't a ULID, or the token's user no longer exists.
@@ -139,9 +171,9 @@ pub trait AccessTokenStore<U>: Send + Sync + 'static {
     /// Sets the token's `last_used_at` to now.
     fn touch(id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
-    /// Revokes one of the user's tokens, which stops it at the next request. A `404` when the user
-    /// has no token with the ID that isn't revoked yet.
-    fn revoke(user: &U, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
+    /// Revokes one of the user's tokens of the panel at `panel`, which stops it at the next request. A
+    /// `404` when the user has no such token with the ID that isn't revoked yet.
+    fn revoke(user: &U, panel: &str, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
     /// Deletes the tokens that expired or were revoked before `before`, and returns how many.
     fn prune(before: Timestamp) -> impl Future<Output = laravel::Result<u64>> + Send;
@@ -164,13 +196,13 @@ pub trait AccessTokenStore<U>: Send + Sync + 'static {
 trait UserAccessTokens<U>: Send + Sync {
     fn create<'a>(&self, user: &'a U, row: AccessTokenRow) -> BoxFuture<'a, PersonalAccessToken>;
 
-    fn tokens<'a>(&self, user: &'a U) -> BoxFuture<'a, Vec<PersonalAccessToken>>;
+    fn tokens<'a>(&self, user: &'a U, panel: &'a str) -> BoxFuture<'a, Vec<PersonalAccessToken>>;
 
     fn find<'a>(&self, id: &'a str) -> BoxFuture<'a, Option<TokenCredential<U>>>;
 
     fn touch<'a>(&self, id: &'a str) -> BoxFuture<'a, ()>;
 
-    fn revoke<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()>;
+    fn revoke<'a>(&self, user: &'a U, panel: &'a str, id: &'a str) -> BoxFuture<'a, ()>;
 
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64>;
 
@@ -184,8 +216,8 @@ impl<S: AccessTokenStore<U> + laravel::model::Model, U: Sync + 'static> UserAcce
         Box::pin(S::create(user, row))
     }
 
-    fn tokens<'a>(&self, user: &'a U) -> BoxFuture<'a, Vec<PersonalAccessToken>> {
-        Box::pin(S::tokens(user))
+    fn tokens<'a>(&self, user: &'a U, panel: &'a str) -> BoxFuture<'a, Vec<PersonalAccessToken>> {
+        Box::pin(S::tokens(user, panel))
     }
 
     fn find<'a>(&self, id: &'a str) -> BoxFuture<'a, Option<TokenCredential<U>>> {
@@ -196,8 +228,8 @@ impl<S: AccessTokenStore<U> + laravel::model::Model, U: Sync + 'static> UserAcce
         Box::pin(S::touch(id))
     }
 
-    fn revoke<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()> {
-        Box::pin(S::revoke(user, id))
+    fn revoke<'a>(&self, user: &'a U, panel: &'a str, id: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(S::revoke(user, panel, id))
     }
 
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64> {
@@ -238,14 +270,19 @@ impl<U: Authenticatable> AccessTokens<U> {
         }
     }
 
-    /// A token for `user` named `name`, under the panel's MCP settings `mcp`. Await it to store the
-    /// token: it lets a client do what [`grant`](PendingAccessToken::grant) says, and stops working
-    /// after [`expires_in`](PendingAccessToken::expires_in), the settings' longest lifetime unless
-    /// set.
-    pub fn create<'a>(&'a self, mcp: &'a Mcp, user: &'a U, name: impl Into<String>) -> PendingAccessToken<'a, U> {
+    /// A token of `panel` for `user` named `name`. Await it to store the token: `panel` alone accepts
+    /// it, under its MCP settings' prefix, it lets a client do what
+    /// [`grant`](PendingAccessToken::grant) says, and it stops working after
+    /// [`expires_in`](PendingAccessToken::expires_in), the settings' longest lifetime unless set.
+    pub fn create<'a>(
+        &'a self,
+        panel: &'a AnyPanel<U>,
+        user: &'a U,
+        name: impl Into<String>,
+    ) -> PendingAccessToken<'a, U> {
         PendingAccessToken {
             tokens: self,
-            mcp,
+            panel,
             user,
             name: name.into(),
             grant: Grant::default(),
@@ -253,27 +290,33 @@ impl<U: Authenticatable> AccessTokens<U> {
         }
     }
 
-    /// The user's tokens that aren't revoked, newest first, the expired ones included.
+    /// The user's tokens of `panel` that aren't revoked, newest first, the expired ones included.
     ///
     /// # Errors
     ///
     /// Fails when the tokens can't be read.
-    pub async fn tokens(&self, user: &U) -> laravel::Result<Vec<PersonalAccessToken>> {
-        self.store.tokens(user).await
+    pub async fn tokens(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<Vec<PersonalAccessToken>> {
+        self.store.tokens(user, &panel.channel_path()).await
     }
 
     /// The user and the token that `bearer`, the credential of an `Authorization: Bearer` header,
-    /// authenticates: it reads the row's ID from the token's end, loads the row by its key and
-    /// compares the hash of the token's random part with the stored one in constant time. None for a
-    /// malformed, unknown, expired or revoked token. A use writes the token's `last_used_at` at most
-    /// once a minute, and a failure to write it is reported without failing the request.
+    /// authenticates at `panel`: it reads the row's ID from the token's end, loads the row by its key
+    /// and compares the hash of the token's random part with the stored one in constant time. A
+    /// malformed, unknown, expired or revoked token, and another panel's, is
+    /// [`TokenRefusal::Invalid`], and one without a panel [`TokenRefusal::WithoutPanel`]. A use writes
+    /// the token's `last_used_at` at most once a minute, and a failure to write it is reported without
+    /// failing the request.
     ///
     /// # Errors
     ///
     /// Fails when the token can't be read.
-    pub async fn authenticate(&self, bearer: &str) -> laravel::Result<Option<(U, PersonalAccessToken)>> {
+    pub async fn authenticate(
+        &self,
+        panel: &AnyPanel<U>,
+        bearer: &str,
+    ) -> laravel::Result<Result<(U, PersonalAccessToken), TokenRefusal>> {
         let Some((id, secret)) = parse(bearer) else {
-            return Ok(None);
+            return Ok(Err(TokenRefusal::Invalid));
         };
         let Some(TokenCredential {
             user,
@@ -281,11 +324,17 @@ impl<U: Authenticatable> AccessTokens<U> {
             token_hash,
         }) = self.store.find(id).await?
         else {
-            return Ok(None);
+            return Ok(Err(TokenRefusal::Invalid));
         };
         let now = laravel::now().timestamp();
         if !bool::from(sha256_hex(secret).as_bytes().ct_eq(token_hash.as_bytes())) || !token.is_active(now) {
-            return Ok(None);
+            return Ok(Err(TokenRefusal::Invalid));
+        }
+        if token.panel.is_empty() {
+            return Ok(Err(TokenRefusal::WithoutPanel));
+        }
+        if token.panel != panel.channel_path() {
+            return Ok(Err(TokenRefusal::Invalid));
         }
         if token.last_used_at.is_none_or(|used| used + LAST_USED_RESOLUTION <= now) {
             match self.store.touch(&token.id).await {
@@ -293,21 +342,21 @@ impl<U: Authenticatable> AccessTokens<U> {
                 Err(error) => laravel::report(error),
             }
         }
-        Ok(Some((user, token)))
+        Ok(Ok((user, token)))
     }
 
-    /// Revokes the token of `user` whose ID is `id`, on behalf of `actor`: the user, or an admin
-    /// whom the policy lets revoke another user's AI access. Dispatches
+    /// Revokes the token of `panel` and of `user` whose ID is `id`, on behalf of `actor`: the user, or
+    /// an admin whom the policy lets revoke another user's AI access. Dispatches
     /// [`AccessTokenRevoked`](crate::events::AccessTokenRevoked).
     ///
     /// # Errors
     ///
     /// A `404` when the user has no such token that isn't revoked yet, or fails when it can't be
     /// written.
-    pub async fn revoke(&self, actor: &U, user: &U, id: &str) -> laravel::Result<()> {
-        self.store.revoke(user, id).await?;
+    pub async fn revoke(&self, panel: &AnyPanel<U>, actor: &U, user: &U, id: &str) -> laravel::Result<()> {
+        self.store.revoke(user, &panel.channel_path(), id).await?;
         events::dispatch_security(AccessTokenRevoked {
-            panel: panel(),
+            panel: panel.path.to_string(),
             actor: serde_json::to_value(actor.auth_id())?,
             user: serde_json::to_value(user.auth_id())?,
             token: id.to_owned(),
@@ -340,7 +389,7 @@ impl<U> AccessTokens<U> {
 #[must_use = "a token is created only when awaited"]
 pub struct PendingAccessToken<'a, U> {
     tokens: &'a AccessTokens<U>,
-    mcp: &'a Mcp,
+    panel: &'a AnyPanel<U>,
     user: &'a U,
     name: String,
     grant: Grant,
@@ -365,7 +414,7 @@ impl<U> PendingAccessToken<'_, U> {
     }
 
     /// Stops the token after `lifetime`, such as `30.days()`, which is at most the panel's
-    /// [`max_token_lifetime`](Mcp::max_token_lifetime).
+    /// [`max_token_lifetime`](super::Mcp::max_token_lifetime).
     pub fn expires_in(mut self, lifetime: impl Into<ZonedDateTimeArithmetic>) -> Self {
         self.expires_in = Some(lifetime.into());
         self
@@ -386,9 +435,10 @@ impl<U: Authenticatable> PendingAccessToken<'_, U> {
         if self.grant.is_empty() {
             return Err(laravel::abort_with(422, "An access token needs at least one scope."));
         }
+        let mcp = self.panel.mcp_settings();
         let now = laravel::now();
         let out_of_range = |error| laravel::Error::msg(format!("the token's expiry is out of range: {error}"));
-        let latest = now.checked_add(self.mcp.max_token_lifetime).map_err(out_of_range)?;
+        let latest = now.checked_add(mcp.max_token_lifetime).map_err(out_of_range)?;
         let expires_at = match self.expires_in {
             Some(lifetime) => now.checked_add(lifetime).map_err(out_of_range)?,
             None => latest.clone(),
@@ -401,6 +451,7 @@ impl<U: Authenticatable> PendingAccessToken<'_, U> {
         }
         let secret = laravel::str::random(SECRET_LENGTH);
         let row = AccessTokenRow {
+            panel: self.panel.channel_path(),
             name: self.name,
             token_hash: sha256_hex(&secret),
             grant: self.grant,
@@ -415,7 +466,7 @@ impl<U: Authenticatable> PendingAccessToken<'_, U> {
         }
         let actor = serde_json::to_value(self.user.auth_id())?;
         events::dispatch_security(AccessTokenCreated {
-            panel: panel(),
+            panel: self.panel.path.to_string(),
             actor,
             token: token.id.clone(),
             name: token.name.clone(),
@@ -424,16 +475,10 @@ impl<U: Authenticatable> PendingAccessToken<'_, U> {
         })
         .await;
         Ok(NewAccessToken {
-            plain_text: plain_text(&self.mcp.token_prefix, &token.id, &secret),
+            plain_text: plain_text(&mcp.token_prefix, &token.id, &secret),
             token,
         })
     }
-}
-
-fn panel() -> String {
-    laravel::context::Context::current()
-        .and_then(|_| laravel::context::get_hidden::<String>(events::PANEL))
-        .unwrap_or_default()
 }
 
 fn plain_text(prefix: &str, id: &str, secret: &str) -> String {
@@ -518,6 +563,7 @@ mod tests {
         let now = Timestamp::from_second(1_800_000_000).unwrap();
         let token = PersonalAccessToken {
             id: ID.to_owned(),
+            panel: "/admin".to_owned(),
             name: "Claude Code".to_owned(),
             grant: Grant::new([super::super::Scope::Read]),
             last_used_at: None,
@@ -540,6 +586,7 @@ mod tests {
         let token = NewAccessToken {
             token: PersonalAccessToken {
                 id: ID.to_owned(),
+                panel: "/admin".to_owned(),
                 name: "CI".to_owned(),
                 grant: Grant::default(),
                 last_used_at: None,

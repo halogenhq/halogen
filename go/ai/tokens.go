@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	"hash/crc32"
 	"net/http"
@@ -19,7 +20,9 @@ import (
 const MaxTokenLifetime = 90 * 24 * time.Hour
 
 // AccessTokens keeps the users' personal access tokens in a table of the
-// application's database, which a panel takes with AccessTokens.
+// application's database, which a panel takes with AccessTokens. Several
+// panels may share one table: each token belongs to the panel that issued it,
+// which alone accepts it.
 //
 // A token is a prefix, its row's ULID, 40 random letters and digits, and the
 // CRC32 of both, by which a secret scanner checks a leaked one offline. The
@@ -31,8 +34,8 @@ type AccessTokens struct {
 }
 
 // NewAccessTokens returns the tokens kept in table, such as
-// "halogen_access_tokens", whose columns are id (a ULID), user_id, name,
-// token_hash, scopes (JSON), expires_at, last_used_at, revoked_at and
+// "halogen_access_tokens", whose columns are id (a ULID), user_id, panel,
+// name, token_hash, scopes (JSON), expires_at, last_used_at, revoked_at and
 // created_at.
 func NewAccessTokens(table string) *AccessTokens {
 	return &AccessTokens{table: table, prefix: "halogen_", maxLifetime: MaxTokenLifetime}
@@ -72,6 +75,11 @@ type AccessToken struct {
 	ID string
 	// User is its user's key.
 	User string
+	// Panel is the panel that issued it, the only one that accepts it, by its
+	// path after its domain, such as /admin or admin.example.com/. It is empty
+	// for a token issued before tokens belonged to their panel, which no panel
+	// accepts.
+	Panel string
 	// Name is the name that the user gave it, such as the client it is for.
 	Name string
 	// Grant is what it lets a client ask for.
@@ -116,9 +124,15 @@ func (t CreatedAccessToken) String() string {
 // GoString returns what String does.
 func (t CreatedAccessToken) GoString() string { return t.String() }
 
+// ErrTokenWithoutPanel is what Authenticate returns for a token issued
+// before tokens belonged to their panel, which no panel accepts: its user
+// creates a new one.
+var ErrTokenWithoutPanel = errors.New("halogen: the token was issued before tokens belonged to a panel, and no panel accepts it")
+
 type tokenRow struct {
 	ID         string
 	UserID     string
+	Panel      string
 	Name       string
 	TokenHash  string
 	Scopes     db.JSON[Grant]
@@ -130,13 +144,13 @@ type tokenRow struct {
 
 func (r tokenRow) token() AccessToken {
 	return AccessToken{
-		ID: r.ID, User: r.UserID, Name: r.Name, Grant: r.Scopes.V,
+		ID: r.ID, User: r.UserID, Panel: r.Panel, Name: r.Name, Grant: r.Scopes.V,
 		LastUsedAt: r.LastUsedAt, ExpiresAt: r.ExpiresAt, CreatedAt: r.CreatedAt,
 	}
 }
 
-func (t *AccessTokens) mine(user string) *db.Query {
-	return db.Table(t.table).WhereEq("user_id", user).WhereNull("revoked_at")
+func (t *AccessTokens) mine(panel, user string) *db.Query {
+	return db.Table(t.table).WhereEq("user_id", user).WhereEq("panel", panel).WhereNull("revoked_at")
 }
 
 // HasTable reports whether the database has the tokens' table.
@@ -144,10 +158,11 @@ func (t *AccessTokens) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, t.table)
 }
 
-// Create stores token as one of the tokens of the user whose key is user. It
-// refuses a token without a scope, and one that would outlast the longest
-// lifetime, with a 422.
-func (t *AccessTokens) Create(ctx context.Context, user string, token TokenOptions) (CreatedAccessToken, error) {
+// Create stores token as one of the tokens of the user whose key is user, which
+// the panel at panel, its path after its domain, alone accepts. It refuses a
+// token without a scope, and one that would outlast the longest lifetime, with
+// a 422.
+func (t *AccessTokens) Create(ctx context.Context, panel, user string, token TokenOptions) (CreatedAccessToken, error) {
 	if token.Grant.IsEmpty() {
 		return CreatedAccessToken{}, web.Errorf(http.StatusUnprocessableEntity, "An access token needs at least one scope.")
 	}
@@ -160,11 +175,12 @@ func (t *AccessTokens) Create(ctx context.Context, user string, token TokenOptio
 	}
 	at, secret := now(ctx), str.Random(secretLength)
 	created := AccessToken{
-		ID: str.ULID(), User: user, Name: token.Name, Grant: token.Grant, ExpiresAt: at.Add(lifetime), CreatedAt: at,
+		ID: str.ULID(), User: user, Panel: panel, Name: token.Name, Grant: token.Grant, ExpiresAt: at.Add(lifetime), CreatedAt: at,
 	}
 	err := db.Table(t.table).Insert(ctx, db.Values{
 		"id":           created.ID,
 		"user_id":      user,
+		"panel":        panel,
 		"name":         created.Name,
 		"token_hash":   hash(secret),
 		"scopes":       db.NewJSON(created.Grant),
@@ -181,10 +197,11 @@ func (t *AccessTokens) Create(ctx context.Context, user string, token TokenOptio
 }
 
 // Authenticate returns the token that bearer, the credential of a request's
-// Authorization header, is, or nil for one that is malformed, unknown, expired
-// or revoked. A malformed one reads no row. It records the token's use at most
-// once a minute.
-func (t *AccessTokens) Authenticate(ctx context.Context, bearer string) (*AccessToken, error) {
+// Authorization header, is at the panel at panel, or nil for one that is
+// malformed, unknown, expired, revoked or another panel's, and
+// ErrTokenWithoutPanel for one without a panel. A malformed one reads no row.
+// It records the token's use at most once a minute.
+func (t *AccessTokens) Authenticate(ctx context.Context, panel, bearer string) (*AccessToken, error) {
 	id, secret, ok := parseToken(bearer)
 	if !ok {
 		return nil, nil
@@ -196,6 +213,12 @@ func (t *AccessTokens) Authenticate(ctx context.Context, bearer string) (*Access
 	row, at := rows[0], now(ctx)
 	matches := subtle.ConstantTimeCompare([]byte(hash(secret)), []byte(row.TokenHash)) == 1
 	if !matches || row.RevokedAt != nil || !row.ExpiresAt.After(at) {
+		return nil, nil
+	}
+	if row.Panel == "" {
+		return nil, ErrTokenWithoutPanel
+	}
+	if row.Panel != panel {
 		return nil, nil
 	}
 	token := row.token()
@@ -211,10 +234,10 @@ func (t *AccessTokens) Authenticate(ctx context.Context, bearer string) (*Access
 	return &token, nil
 }
 
-// List returns user's tokens that aren't revoked, the newest first, the
-// expired ones among them.
-func (t *AccessTokens) List(ctx context.Context, user string) ([]AccessToken, error) {
-	rows, err := t.mine(user).OrderByDesc("created_at").OrderByDesc("id").Get[tokenRow](ctx)
+// List returns user's tokens of the panel at panel that aren't revoked, the
+// newest first, the expired ones among them.
+func (t *AccessTokens) List(ctx context.Context, panel, user string) ([]AccessToken, error) {
+	rows, err := t.mine(panel, user).OrderByDesc("created_at").OrderByDesc("id").Get[tokenRow](ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -226,10 +249,11 @@ func (t *AccessTokens) List(ctx context.Context, user string) ([]AccessToken, er
 	return tokens, nil
 }
 
-// Revoke stops user's token id at its next request, and reports whether they
-// had it: another user's token, or one revoked already, isn't theirs.
-func (t *AccessTokens) Revoke(ctx context.Context, user, id string) (bool, error) {
-	revoked, err := t.mine(user).WhereEq("id", id).Update(ctx, db.Values{"revoked_at": now(ctx)})
+// Revoke stops user's token id of the panel at panel at its next request, and
+// reports whether they had it: another user's token, another panel's, or one
+// revoked already, isn't theirs.
+func (t *AccessTokens) Revoke(ctx context.Context, panel, user, id string) (bool, error) {
+	revoked, err := t.mine(panel, user).WhereEq("id", id).Update(ctx, db.Values{"revoked_at": now(ctx)})
 
 	return revoked > 0, err
 }

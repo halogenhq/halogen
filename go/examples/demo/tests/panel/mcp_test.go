@@ -22,13 +22,13 @@ import (
 	"demo/tests"
 )
 
-// The newsroom's MCP server, /admin/mcp, past its resource server: what it
-// tells an AI client about itself, the tools that it lists to the caller alone
-// and the resources that they reach at the panel's own URL, the scope that a
-// narrowed token steps up to, the calls a minute that it lets in, the span of
-// each call, and MCP's own checks of each request.
+// The newsroom's MCP server under The Forge, /admin/forge/mcp, past its
+// resource server: what it tells an AI client about itself, the tools that it
+// lists to the caller alone, the panel's own URL, which runs no call, the scope
+// that a narrowed token steps up to, the calls a minute that it lets in, the
+// span of each call, and MCP's own checks of each request.
 
-const newsroomMCP = "/admin/mcp"
+const newsroomMCP = "/admin/forge/mcp"
 
 func clientOf(t *testing.T, client *laraveltest.Client, role models.Role) *halogentest.MCP {
 	t.Helper()
@@ -84,12 +84,22 @@ func TestTheToolsListIsTheCallersOwnAndNoCacheKeepsIt(t *testing.T) {
 	}
 }
 
-func TestAViewersClientListsTheReadToolsAlone(t *testing.T) {
+// The viewers create nothing, so a viewer's client lists no create-record. An
+// update that the list offers, since a post's own policy decides it, refuses a
+// post that the viewer didn't write.
+func TestAViewersClientCreatesNothingAndUpdatesNoColleaguesPost(t *testing.T) {
 	client := tests.New(t)
+	mcp := clientOf(t, client, models.RoleViewer).Scopes(ai.Scopes()...)
 
-	clientOf(t, client, models.RoleViewer).Scopes(ai.Scopes()...).Tools().
-		AssertListed("describe-resources", "list-records", "get-record", "search-records").
-		AssertNotListed("create-record", "update-record", "delete-record")
+	mcp.Tools().AssertListed("describe-resources", "list-records", "get-record", "search-records").AssertNotListed("create-record")
+	post := mcp.Tool("list-records", map[string]any{"resource": "posts", "per_page": 1}).AssertOK().Structured[struct {
+		Records []struct {
+			Key     string `json:"key"`
+			Version any    `json:"version"`
+		} `json:"records"`
+	}]().Records[0]
+	mcp.Tool("update-record", map[string]any{"resource": "posts", "key": post.Key, "version": post.Version, "values": map[string]any{"title": "Hijacked"}}).
+		AssertToolError("forbidden")
 }
 
 type described struct {
@@ -103,26 +113,20 @@ type described struct {
 	} `json:"panelActions"`
 }
 
-// The titles' records belong to The Forge or The Anvil, so the panel's own
-// URL, outside both, reaches the newsroom's shared records alone: its staff,
-// meetups and venues.
-func TestOutsideATitleTheToolsReachTheNewsroomsSharedRecordsAlone(t *testing.T) {
+// A title's roles answer the panel's checks, so the panel's own URL, outside
+// both titles, runs no call: an admin's client reads the staff under a title,
+// as the Staff page does.
+func TestOutsideATitleTheServerRunsNoCall(t *testing.T) {
 	client := tests.New(t)
-	mcp := clientOf(t, client, models.RoleAdmin)
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
+	outside := halogentest.NewMCP(t, client, "admin", "/admin/mcp", admin)
 
-	var slugs []string
-	for _, resource := range mcp.Tool("describe-resources", nil).AssertOK().Structured[described]().Resources {
-		slugs = append(slugs, resource.Resource)
+	refused := outside.Call("tools/list", nil).AssertStatus(http.StatusForbidden)
+	if !strings.Contains(refused.Body, "under the URL of one of yours") {
+		t.Errorf("the refusal doesn't say where to call: %s", refused.Body)
 	}
-	if !slices.Contains(slugs, "staff") {
-		t.Errorf("the staff aren't among %v", slugs)
-	}
-	for _, slug := range []string{"posts", "comments", "subscribers", "issues"} {
-		if slices.Contains(slugs, slug) {
-			t.Errorf("%s is described outside a title", slug)
-		}
-		mcp.Tool("list-records", map[string]any{"resource": slug}).AssertToolError("not_found")
-	}
+	outside.Tool("list-records", map[string]any{"resource": "staff"}).AssertStatus(http.StatusForbidden)
+	clientOf(t, client, models.RoleAdmin).Tool("list-records", map[string]any{"resource": "staff"}).AssertOK()
 }
 
 func TestATokenNarrowedToTheStaffStepsUpForAnotherResource(t *testing.T) {
@@ -231,8 +235,8 @@ func TestTheServerRefusesWhatMCPsTransportForbids(t *testing.T) {
 	// The server keeps no session, so it has no stream to open or end.
 	token := halogentest.CreateAccessToken(t, client, "admin", tests.Staff(t, client.Context(), models.RoleEditor), ai.TokenOptions{})
 	browser := client.NewBrowser().WithToken(token)
-	browser.Get(newsroomMCP).AssertStatus(http.StatusMethodNotAllowed)
-	browser.Delete(newsroomMCP).AssertStatus(http.StatusMethodNotAllowed)
+	browser.Get("/admin/mcp").AssertStatus(http.StatusMethodNotAllowed)
+	browser.Delete("/admin/mcp").AssertStatus(http.StatusMethodNotAllowed)
 }
 
 func TestAnEditorsAgentPurgesTheWebsitesCacheOnceSheConfirmsIt(t *testing.T) {

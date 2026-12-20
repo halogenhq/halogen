@@ -3,6 +3,7 @@ package staff
 import (
 	"crypto/sha256"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"hash/crc32"
 	"slices"
@@ -41,7 +42,7 @@ func TestAnEditorCreatesAReadTokenForPostsAndCommentsThatShowsOnce(t *testing.T)
 	created := browser.PostJSON(tokensURL, readToken("Claude Code", "posts", "comments")).AssertOK().
 		AssertHeader("Cache-Control", "no-store").
 		AssertJSONPath("token.grant", map[string]any{"scopes": []string{"read"}, "resources": []string{"Bài viết", "Bình luận"}}).
-		AssertJSONPath("mcpUrl", "http://example.com/admin/mcp").
+		AssertJSONPath("mcpUrl", "http://example.com/admin/forge/mcp").
 		JSON[schema.CreatedAccessToken]()
 	if !strings.HasPrefix(created.PlainText, "halogen_") {
 		t.Errorf("the token's text doesn't start with halogen_")
@@ -64,7 +65,7 @@ func TestAnEditorCreatesAReadTokenForPostsAndCommentsThatShowsOnce(t *testing.T)
 		t.Errorf("the profile lists %+v", access.Tokens)
 	}
 
-	token, err := admin.AccessTokens.Authenticate(client.Context(), created.PlainText)
+	token, err := admin.AccessTokens.Authenticate(client.Context(), "/admin", created.PlainText)
 	if err != nil || token == nil || token.User != editor.AuthIdentifier() {
 		t.Fatalf("the token authenticates %+v: %v", token, err)
 	}
@@ -175,7 +176,7 @@ func TestNewTokenLeavesOutTheSubscribersWhoseDataStaysOutOfAIClients(t *testing.
 
 func assertHasNoToken(t testing.TB, client *laraveltest.Client, role models.Role) {
 	t.Helper()
-	tokens, err := admin.AccessTokens.List(client.Context(), tests.Staff(t, client.Context(), role).AuthIdentifier())
+	tokens, err := admin.AccessTokens.List(client.Context(), "/admin", tests.Staff(t, client.Context(), role).AuthIdentifier())
 	if err != nil || len(tokens) > 0 {
 		t.Errorf("the %s has the tokens %+v: %v", role, tokens, err)
 	}
@@ -194,7 +195,7 @@ func TestStaffRevokeTheirOwnTokensAndNoOneElses(t *testing.T) {
 
 	// A colleague's token is no token of the editor's.
 	tests.As(t, client, models.RoleEditor).WithoutRedirects().From(profile).Delete(tokensURL + "/" + theirs.ID).AssertNotFound()
-	if token, err := admin.AccessTokens.Authenticate(client.Context(), plain); err != nil || token == nil {
+	if token, err := admin.AccessTokens.Authenticate(client.Context(), "/admin", plain); err != nil || token == nil {
 		t.Fatalf("the author's token stopped: %v", err)
 	}
 
@@ -204,7 +205,7 @@ func TestStaffRevokeTheirOwnTokensAndNoOneElses(t *testing.T) {
 	halogentest.AssertSecurityEvent(t, events, func(e ai.AccessTokenRevoked) bool {
 		return e.Actor == author.AuthIdentifier() && e.User == author.AuthIdentifier() && e.Token == theirs.ID
 	})
-	if token, err := admin.AccessTokens.Authenticate(client.Context(), plain); err != nil || token != nil {
+	if token, err := admin.AccessTokens.Authenticate(client.Context(), "/admin", plain); err != nil || token != nil {
 		t.Fatalf("a revoked token authenticates %+v: %v", token, err)
 	}
 }
@@ -243,14 +244,14 @@ func TestAnAdminRevokesAContributorsTokenFromHisStaffPage(t *testing.T) {
 	halogentest.AssertSecurityEvent(t, events, func(e ai.AccessTokenRevoked) bool {
 		return e.Actor == tests.Staff(t, ctx, models.RoleAdmin).AuthIdentifier() && e.User == contributor.AuthIdentifier()
 	})
-	if token, err := admin.AccessTokens.Authenticate(ctx, plain); err != nil || token != nil {
+	if token, err := admin.AccessTokens.Authenticate(ctx, "/admin", plain); err != nil || token != nil {
 		t.Fatalf("a revoked token authenticates %+v: %v", token, err)
 	}
 }
 
 func onlyToken(t testing.TB, client *laraveltest.Client, user *models.User) ai.AccessToken {
 	t.Helper()
-	tokens, err := admin.AccessTokens.List(client.Context(), user.AuthIdentifier())
+	tokens, err := admin.AccessTokens.List(client.Context(), "/admin", user.AuthIdentifier())
 	if err != nil || len(tokens) != 1 {
 		t.Fatalf("%s has the tokens %+v: %v", user.Name, tokens, err)
 	}
@@ -265,7 +266,7 @@ func TestATokenWorksUntilItExpiresAndPruneDeletesItADayLater(t *testing.T) {
 	plain := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{ExpiresIn: 7 * 24 * time.Hour})
 	works := func() bool {
 		t.Helper()
-		token, err := admin.AccessTokens.Authenticate(ctx, plain)
+		token, err := admin.AccessTokens.Authenticate(ctx, "/admin", plain)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -306,8 +307,28 @@ func TestATokenAuthenticatesWithItsOwnSecretAlone(t *testing.T) {
 		"a cut":                  own[:len(own)-1],
 		"nothing":                "",
 	} {
-		if token, err := admin.AccessTokens.Authenticate(client.Context(), text); err != nil || token != nil {
+		if token, err := admin.AccessTokens.Authenticate(client.Context(), "/admin", text); err != nil || token != nil {
 			t.Errorf("%s authenticates %+v: %v", name, token, err)
 		}
 	}
+}
+
+// A token that the 0.5 upgrade gives to no panel works nowhere, and its challenge tells its client why.
+func TestATokenWithoutAPanelIsRefusedWithWhy(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	plain := halogentest.CreateAccessToken(t, client, "admin", editor, ai.TokenOptions{})
+	if _, err := db.Table("halogen_access_tokens").WhereEq("user_id", editor.ID).Update(client.Context(), db.Values{"panel": ""}); err != nil {
+		t.Fatal(err)
+	}
+
+	if token, err := admin.AccessTokens.Authenticate(client.Context(), "/admin", plain); token != nil || !errors.Is(err, ai.ErrTokenWithoutPanel) {
+		t.Errorf("a token without a panel authenticates %+v: %v", token, err)
+	}
+	why := `error="invalid_token", error_description="The token was issued before tokens belonged to a panel, and no panel accepts it: create a new one."`
+	client.NewBrowser().WithToken(plain).PostJSON("/admin/forge/mcp", map[string]any{}).AssertUnauthorized().
+		AssertHeader("WWW-Authenticate", `Bearer resource_metadata="http://example.com/.well-known/oauth-protected-resource/admin/forge/mcp", scope="read", `+why)
+	client.NewBrowser().WithToken(plain).Get("/admin/forge/api/posts").AssertUnauthorized().
+		AssertHeader("WWW-Authenticate", `Bearer resource_metadata="http://example.com/.well-known/oauth-protected-resource/admin/forge/api", scope="read", `+why).
+		AssertJSONPath("detail", "The token was issued before tokens belonged to a panel, and no panel accepts it: create a new one.")
 }

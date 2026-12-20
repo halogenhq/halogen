@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -138,14 +139,17 @@ func (p *panel) authenticateClient(r *web.Request, resource string) (*caller, *w
 	}
 	bearer := r.BearerToken()
 	if bearer == "" {
-		return nil, unauthenticated(resource, ""), nil
+		return nil, unauthenticated(resource, "", ""), nil
 	}
 	caller, err := p.callerOf(r, bearer, p.mcpURL(r), resource)
+	if errors.Is(err, ai.ErrTokenWithoutPanel) {
+		return nil, unauthenticated(resource, "invalid_token", tokenWithoutPanel), nil
+	}
 	if err != nil {
 		return nil, nil, err
 	}
 	if caller == nil {
-		return nil, unauthenticated(resource, "invalid_token"), nil
+		return nil, unauthenticated(resource, "invalid_token", ""), nil
 	}
 	allowed, err := isAllowed(p.admits(r, caller.user))
 	if err != nil {
@@ -158,12 +162,12 @@ func (p *panel) authenticateClient(r *web.Request, resource string) (*caller, *w
 	return caller, nil, nil
 }
 
-// An OAuth token works only where one of audiences is the URL that it was issued for, and nowhere without one. A token
-// whose user is gone names nobody.
+// A personal access token works only at the panel that issued it, and an OAuth token only where one of audiences is the
+// URL that it was issued for, and nowhere without one. A token whose user is gone names nobody.
 func (p *panel) callerOf(ctx context.Context, bearer string, audiences ...string) (*caller, error) {
 	found, id := &caller{}, ""
 	if p.ai.tokens != nil {
-		token, err := p.ai.tokens.Authenticate(ctx, bearer)
+		token, err := p.ai.tokens.Authenticate(ctx, p.channelPath(), bearer)
 		if err != nil {
 			return nil, err
 		}
@@ -212,14 +216,25 @@ func (p *panel) clientName(ctx context.Context, user, id string) (string, error)
 	return id, nil
 }
 
+// What the challenge describes of a token without a panel, since its client holds its secret.
+const tokenWithoutPanel = "The token was issued before tokens belonged to a panel, and no panel accepts it: create a new one."
+
 // The challenge at resource, the URL that the client called, names that URL's metadata.
-func unauthenticated(resource, failure string) *web.Response {
-	value := fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", metadataURL(resource), ai.ScopeRead)
+func unauthenticated(resource, failure, description string) *web.Response {
+	return web.Text("").WithStatus(http.StatusUnauthorized).WithHeader("WWW-Authenticate", bearerChallenge(metadataURL(resource), failure, description))
+}
+
+// RFC 6750's challenge, which leads a client to the metadata at metadata.
+func bearerChallenge(metadata, failure, description string) string {
+	value := fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", metadata, ai.ScopeRead)
 	if failure != "" {
 		value += fmt.Sprintf(", error=%q", failure)
 	}
+	if description != "" {
+		value += fmt.Sprintf(", error_description=%q", description)
+	}
 
-	return web.Text("").WithStatus(http.StatusUnauthorized).WithHeader("WWW-Authenticate", value)
+	return value
 }
 
 // The panel's ability of user, who isn't the request's own.
@@ -229,9 +244,10 @@ func (p *panel) admits(r *web.Request, user auth.Authenticatable) error {
 	return err
 }
 
-// What the panel's stack gives the request of the caller, without its session. The tenant that the URL names must be one
-// of the user's and one that the credential works in. Either refusal is the same 404, so that a credential doesn't tell
-// which tenants exist.
+// What the panel's stack gives the request of the caller, without its session. In a panel with tenants, a call runs
+// under a tenant, as the panel's pages do, since its checks and the grant hooks that answer them hold per tenant. The
+// tenant that the URL names must be one of the user's and one that the credential works in. Either refusal is the same
+// 404, so that a credential doesn't tell which tenants exist.
 func (p *panel) actingAs(r *web.Request, caller *caller) (*web.Request, error) {
 	ctx, err := p.languages.resolve(r, caller.user)
 	if err != nil {
@@ -239,12 +255,15 @@ func (p *panel) actingAs(r *web.Request, caller *caller) (*web.Request, error) {
 	}
 	ctx = asksOnce(p.serves(p.forms(p.users.With(ctx, caller.user), r.URL.RawQuery)), r)
 	tenants, limited := caller.grant.Tenants()
-	if p.tenancy == nil || r.PathValue("tenant") == "" {
+	if p.tenancy == nil {
 		if limited {
 			return nil, web.Errorf(http.StatusForbidden, "The credential is limited to some tenants: call the server under the URL of one of them.")
 		}
 
 		return r.WithContext(ctx), nil
+	}
+	if r.PathValue("tenant") == "" {
+		return nil, web.Errorf(http.StatusForbidden, "The panel has tenants: call the server under the URL of one of yours.")
 	}
 	current, err := p.tenancy.identify(r.WithContext(ctx), caller.user)
 	if err != nil {
