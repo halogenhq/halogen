@@ -135,10 +135,10 @@ const groups = [
             '/react/src/lib/modal-width\\.ts$',
         ),
     },
-    // What a resource's pages share: their header actions, a record's place in its list, the cells of a column or an entry, a table's rows, the
-    // form's width, which the relation managers under it take, and the managers' prop name and loading table, each of
-    // which would be a chunk of its own between the pages, the managers' tabs and their table. A discussion, which a page
-    // opens on intent, stays out of every group, in a chunk of its own.
+    // What a resource's pages share: their header actions, a record's place in its list, the cells of a column or an
+    // entry, a table's rows, the form's width, which the relation managers under it take, and the managers' prop name and
+    // loading table, each of which would be a chunk of its own between the pages, the managers' tabs and their table. A
+    // discussion, which a page opens on intent, stays out of every group, in a chunk of its own.
     {
         name: 'records',
         test: modules(
