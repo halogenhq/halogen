@@ -1,8 +1,18 @@
 # Halogen's vocabulary and setter grammar
 
-Use the same term in a declaration, on the wire, in tests and in the docs. Take Filament concepts from Filament 6.x and framework concepts from Laravel. Follow the Rust API Guidelines and Laravel for Rust in one edition, Effective Go and Laravel for Go in the other. Both `label_with` and `LabelFunc` give the renderer a `label`.
+Use the same term in a declaration, on the wire, in tests and in the docs. Take Filament concepts from Filament 6.x and framework concepts from Laravel. Follow the Rust API Guidelines and Laravel Rust in the Rust implementation, and Effective Go and Laravel Go in the Go implementation. Both `label_with` and `LabelFunc` give the renderer a `label`.
 
 ## Terms
+
+### Halogen and its languages
+
+| Term | Meaning | Never |
+|---|---|---|
+| Halogen | Open-source admin panels for Laravel, in each language that Laravel ships: Laravel Rust and Laravel Go, with Laravel PHP next (D85) | Rust admin panel, Go admin panel |
+| language | One of Laravel's languages that Halogen ships for. A data key, a parameter or a control that picks one is `language`, with the values `rust`, `go` and `php` | edition, flavor, port |
+| implementation | One language's code of Halogen, in contributor text: "the Rust implementation", "each implementation". User text says "Halogen for Laravel Rust", or "in Rust" once the context is set | edition, port, SDK, adapter |
+
+Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and no product that spans languages calls one language's code an edition. It stays only in `edition = "2024"` and in The Forge's newsletter editions. Code that names each language reads one list, so that a language joins as an entry.
 
 ### The panel and its parts
 
@@ -110,14 +120,14 @@ A secret stays plain text in memory and JSON. A page store or action handler enc
 | hook | A callback named for its moment, such as `before_create` | listener, event |
 | rule | A Laravel validation rule | expression, constraint, check |
 | ability | A check for one operation, such as an action's `authorize`. A role can grant a named ability. An unnamed function runs as written | permission, role, gate |
-| ability name | A declared `Owner::method`, such as `ProductPolicy::view_cost`. The owner starts with a letter and the method uses snake case in both editions | permission name, function name, key |
+| ability name | A declared `Owner::method`, such as `ProductPolicy::view_cost`. The owner starts with a letter and the method uses snake case in every implementation | permission name, function name, key |
 | grant hook | What the panel asks before a named access check. Restrictions such as `required_for` and `read_only_for` stay with the policy | policy override, role check |
 | policy | The type whose abilities govern access to records | guard, ACL |
 | query | A database query a callback can narrow | scope, filter |
 | scope | The resource restriction every read and write keeps | query, filter, tenant |
 | boot check | A check of declarations at startup. Rust panics and Go's `Register` returns the joined problems | request validation, assertion |
 
-### Languages
+### Locales
 
 | Term | Meaning | Never |
 |---|---|---|
@@ -208,7 +218,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 
 | Concept | Rust | Go |
 |---|---|---|
-| Core messages and catalog overrides | `Panel::translations(locale, json)` changes core messages. `Panel::catalog_translations::<C>(locale, json)` adds or overrides a locale for a registered catalog | `Translations` and `CatalogTranslations(catalog, locale, messages)` take JSON bytes. Both editions use `validation.attributes.<column>` for a shared column label |
+| Core messages and catalog overrides | `Panel::translations(locale, json)` changes core messages. `Panel::catalog_translations::<C>(locale, json)` adds or overrides a locale for a registered catalog | `Translations` and `CatalogTranslations(catalog, locale, messages)` take JSON bytes. Both implementations use `validation.attributes.<column>` for a shared column label |
 | Notification language | `Panel::preferred_locale_with` selects the recipient's locale for `send_to_database`, `queue_to_database` and `broadcast` | `PreferredLocaleFunc`, `SendToDatabase`, `QueueToDatabase` and `Broadcast` |
 | Content languages | `content_locale` names each choice. `translation_driver` supplies the record's translations and `fallback_locale` | `ContentLocale`, `TranslationDriver` and `FallbackLocale` |
 | Translated values | `translatable()` on a field, `TextColumn` or `TextEntry`. `UntranslatedFilter::new` finds missing values and `required_locales` names required languages | `Translatable()`, `table.NewUntranslatedFilter` and `RequiredLocales` |
@@ -291,4 +301,4 @@ These declarations belong to the named branches. Check the target branch before 
 |---|---|---|
 | Manager over a nested resource (`feat/nested-resource-manager`) | `RelationManagers::resource::<AgendaItemResource>()` reuses the nested resource. `resource_with` configures its manager | `halogen.NewResourceRelationManager(agenda)` takes the nested resource value |
 | Manager visibility (`feat/nested-resource-manager`) | `RelationManager::hidden_on(Operation::Edit)` omits the manager on Edit. Only Edit and View have managers | `HiddenOn(schema.OperationEdit)` applies to ordinary and resource managers |
-| Shared join-row values (`p28/pivot-data`) | `Select::pivot_data` takes values convertible to `JoinValues<J>` for the relation's join row | `PivotData` takes a struct of columns. Both editions write the same values on every added or retained link |
+| Shared join-row values (`p28/pivot-data`) | `Select::pivot_data` takes values convertible to `JoinValues<J>` for the relation's join row | `PivotData` takes a struct of columns. Both implementations write the same values on every added or retained link |

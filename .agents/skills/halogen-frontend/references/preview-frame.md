@@ -10,7 +10,7 @@ halogenhq.dev shows each previewed sample in an `<iframe>` that draws the sample
 | `rest.ts` | `atRest`, when a scene has stopped changing |
 | `index.html` | The document, with a padding around the scene and no minimum height |
 
-A scene's kinds are types of `conformance/corpus/case.schema.json`. `sceneKind` and `isScene` of `@halogenhq/conformance/scene` tell them apart. A new kind joins the schema, `SceneView` and both editions' mappings.
+A scene's kinds are types of `conformance/corpus/case.schema.json`. `sceneKind` and `isScene` of `@halogenhq/conformance/scene` tell them apart. A kind that you add joins the schema, `SceneView` and each implementation's mappings.
 
 ## Build it
 

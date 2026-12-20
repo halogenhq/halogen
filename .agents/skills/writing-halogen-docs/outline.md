@@ -2,9 +2,9 @@
 
 Use this outline to decide where a subject belongs. The bands and sections follow `docs/rust/meta.json`. Each table follows its folder's `meta.json`, which also sets the sidebar groups. A slug names a Markdown file. Read its front matter for the title and page type. Each section opens with `index`.
 
-Rust covers the full outline. Go keeps the same slugs, titles, types and ordered H2 and H3 anchors for the pages it can verify. A blank Go cell means the editions teach the same procedure with their own APIs. A † keeps the headings but gives Go its own steps. `Rust only` excludes a page from both Go and `docs/go/known-missing.json`. That file lists every other missing counterpart with an unfinished phase. Shared has one copy for both sidebars.
+Rust covers the full outline. Go keeps the same slugs, titles, types and ordered H2 and H3 anchors for the pages it can verify. A blank Go cell means both languages teach the same procedure with their own APIs. A † keeps the headings but gives Go its own steps. `Rust only` excludes a page from both Go and `docs/go/known-missing.json`. That file lists every other missing counterpart with an unfinished phase. Shared has one copy for both sidebars.
 
-D60 includes AI access and OAuth, the MCP server, the assistant and the HTTP API in v1 for both editions. Rust covers them in P54, P55, P56 and P59 respectively. P70 brings Go access and the server interfaces in G12 and the assistant in G13. Keep headings for a feature awaiting Go support on its own pages so readers can switch editions on the common pages.
+D60 includes AI access and OAuth, the MCP server, the assistant and the HTTP API in v1 for Rust and Go. Rust covers them in P54, P55, P56 and P59 respectively. P70 brings Go access and the server interfaces in G12 and the assistant in G13. Keep headings for a feature awaiting Go support on its own pages so readers can switch languages on the common pages.
 
 See [the writing guide](SKILL.md) for page templates and checks and [Shop](shop.md) for samples. Shop's `tests/docs_pages.rs` reads the bands, section headings and first two cells of each row. Keep each page in exactly one row.
 
@@ -16,7 +16,7 @@ Help a developer choose Halogen, install it and get one resource working. Leave 
 
 | Page | Go | Purpose |
 |---|---|---|
-| `index` |  | Choose a reading path from a screenshot of Shop and a description of the two editions and Shared. |
+| `index` |  | Choose a reading path from a screenshot of Shop and a description of the languages' pages and Shared. |
 | `alternatives` |  | Compare Halogen with Filament 6 and other admin frameworks using sourced trade-offs. |
 | `compatibility` | † | Check language, framework, database, browser and OS requirements and version support. |
 | `installation` | † | Install Halogen and a renderer, choose a driver, create a user and sign in. |
@@ -88,7 +88,7 @@ Register the panel and shape the shell around its pages. Use the configuration r
 
 ### Resources · `resources`
 
-Build a record workflow around a model or record store. Keep the declaration reference together across editions, including Rust's macro and traits and Go's interfaces.
+Build a record workflow around a model or record store. Keep the declaration reference together across languages, including Rust's macro and traits and Go's interfaces.
 
 | Page | Go | Purpose |
 |---|---|---|
@@ -395,7 +395,7 @@ Use an existing plugin or package a reusable panel feature. Distinguish the cons
 
 ### Testing · `testing`
 
-Test the behaviour of the reader's application. Keep frontend conformance in Shared. Browser tests belong here because server startup and seeding vary by edition.
+Test the behaviour of the reader's application. Keep frontend conformance in Shared. Browser tests belong here because server startup and seeding vary by language.
 
 | Page | Go | Purpose |
 |---|---|---|
@@ -441,16 +441,16 @@ Release the panel and run the processes it depends on. Link to the framework gui
 
 ### Server reference · `reference`
 
-Look up server details by edition. Group diagnostics by the declaration to fix. Keep component options in their feature sections and wire formats in Shared.
+Look up server details by language. Group diagnostics by the declaration to fix. Keep component options in their feature sections and wire formats in Shared.
 
 | Page | Go | Purpose |
 |---|---|---|
 | `index` |  | Find a component reference, contract document or package API. |
-| `contributing` | † | Run the edition's development tools and contribution checks. |
+| `contributing` | † | Run the language's development tools and contribution checks. |
 | `server-api` | † | Navigate packages, modules, exports and generated API documentation. |
 | `commands` | † | Find generator and panel commands, flags and links to integration commands. |
 | `configuration` | † | Match configuration sections to environment variables. |
-| `optional-features` | † | Identify optional capabilities and defaults using each edition's mechanism. |
+| `optional-features` | † | Identify optional capabilities and defaults using each language's mechanism. |
 | `databases` |  | Compare supported engines, versions, search and ordering. |
 | `events` | † | Look up write, security, account and realtime event payloads. |
 | `routes` | † | Register panel routes and construct typed URLs. |
@@ -470,7 +470,7 @@ Guide one minor release at a time, newest first. Rank changes by impact, give th
 | Page | Go | Purpose |
 |---|---|---|
 | `index` | † | Choose a release guide and plan verification. |
-| `0-5` | † | Upgrade to 0.5. The newest guide of each edition holds its own changes. Rust checks before code with trybuild, and both compile after code in Shop. |
+| `0-5` | † | Upgrade to 0.5. The newest guide of each language holds its own changes. Rust checks before code with trybuild, and both compile after code in Shop. |
 | `0-4` | † | Upgrade to 0.4. Rust's historic guide preserves its release samples in `samples/upgrade/0-4.rs`, and Go's compile in Shop. |
 | `0-3` | Rust only | Upgrade to 0.3. The historic guide preserves its release samples in `samples/upgrade/0-3.rs`. |
 | `0-2` | Rust only | Upgrade to 0.2. The historic guide preserves its release samples in `samples/upgrade/0-2.rs`. |
@@ -479,7 +479,7 @@ Guide one minor release at a time, newest first. Rank changes by impact, give th
 
 ### Shared · `shared`
 
-Write the contract, frontend, client protocols and project policies once for both editions. Use language-independent examples and link to edition pages for server work.
+Write the contract, frontend, client protocols and project policies once for every language. Use language-independent examples and link to a language's pages for server work.
 
 | Page | Go | Purpose |
 |---|---|---|

@@ -1,13 +1,13 @@
 ---
 name: writing-halogen-go-packages
-description: Use when working on Halogen's Go module in go/, from Laravel package registration, sealed builders and field pointers to resource boot, page props, validation, actions and queued work. Covers accounts, tenancy, plugins, renderers, the HTTP API, both MCP servers, the assistant and the test kit. For application code in a host or an example, follow the Laravel for Go skills.
+description: Use when working on Halogen's Go module in go/, from Laravel package registration, sealed builders and field pointers to resource boot, page props, validation, actions and queued work. Covers accounts, tenancy, plugins, renderers, the HTTP API, both MCP servers, the assistant and the test kit. For application code in a host or an example, follow the Laravel Go skills.
 ---
 
 # Write Halogen's Go packages
 
 Start with a call a host can make in `halogenhq.dev/halogen`. Trace what its builder records, what the panel resolves at boot and what a request supplies. These have different lifetimes. A resource can have two registrations, two users can see different actions on one registration, and one request can check a form and then save it.
 
-Work from `go/` unless a path starts at the repository root. Run `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh` there for the resolved framework's guides. Check its public source beside them and cite the file and line for the behaviour you depend on. Start with `packages.md` for registration, `routing.md` and `middleware.md` for requests, and `inertia.md`, `validation.md` and `database.md` for the page and its writes. The LG entries in `roadmap/README.md` record framework gaps. See `roadmap/spike/s6-go-edition.md` for the edition's design.
+Work from `go/` unless a path starts at the repository root. Run `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh` there for the resolved framework's guides. Check its public source beside them and cite the file and line for the behaviour you depend on. Start with `packages.md` for registration, `routing.md` and `middleware.md` for requests, and `inertia.md`, `validation.md` and `database.md` for the page and its writes. The LG entries in `roadmap/README.md` record framework gaps. See `roadmap/spike/s6-go-edition.md` for the Go implementation's design.
 
 ## Find the declaration and its callers
 
@@ -35,7 +35,7 @@ For a command, start at `console.New[U]()`. The Go generators read `console/stub
 
 ## Design the host's call
 
-Use the [vocabulary and setter grammar](../halogen-components/references/vocabulary.md) to match the Rust edition. Check how a host will write the whole declaration before choosing a signature.
+Use the [vocabulary and setter grammar](../halogen-components/references/vocabulary.md) to match the Rust implementation. Check how a host will write the whole declaration before choosing a signature.
 
 - Return a pointer from a builder constructor such as `form.NewTextInput`. Chain setters on pointer receivers and take children together, as in `form.New(fields...)` and `halogen.NewRelationGroup(label, managers...)`. Keep options on the builder.
 - A host can keep `panels := halogen.For[models.User]()` in its panel package (D77). Define constructors that need this user type on `Typed[U]` beside their result types. A caller can then write `panels.NewResource[models.Product]()` or `panels.NewDashboard[F](slug)`. When the ability already determines the user, keep a function such as `NewPanel(id, access)` or `NewPage[D](title, access)`.
@@ -362,7 +362,7 @@ Use `testing-halogen` to select the suite. Follow the maintainer's local limits 
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Wire data                        | Follow `contract/README.md`. Change `contract/v1` and both backend copies together. `halogentest` checks page props, partial reloads and JSON responses against the contract.                                                                                                                                           |
 | Builder output                   | Declare each corpus file in `halogentest/parity`. Derive expectations from the contract. In `conformance/parity` record gaps with a phase in `known-missing.json` and intentional differences with a reason in `accepted.json`.                                                                                         |
-| Behaviour shared across editions | Add a case under `conformance/http`. The Forge runs it through `HTTPCases.RunEach`. Each entry in the suite's `known-missing.json` must identify a case and phase. A listed case that passes fails the run.                                                                                                             |
+| Behaviour every language shares  | Add a case under `conformance/http`. The Forge runs it through `HTTPCases.RunEach`. Each entry in the suite's `known-missing.json` must identify a case and phase. A listed case that passes fails the run.                                                                                                             |
 | Application code                 | Use `halogentest` helpers such as `AssertPanelBoots`, `AssertResourceBoots`, `AssertResourceSmoke`, `AssertTenantIsolation`, `ReadList`, `ReadFormPage` and `ReadRelationManager`. Use `internal/testhook` for access beyond the public API. Ship assertions over Laravel's fakes for queued work and broadcasts (D35). |
 | Invalid declarations             | Use a failing host fixture for compiler diagnostics. For boot errors configure an invalid panel alongside the package and assert the message. Use `halogentest.NewFixtureRenderer()` when the test draws no page.                                                                                                       |
 | Assistant responses              | Script replies with `halogentest.FakeAssistant`, send messages and approve proposals with `NewAssistant` and check screens with `ResolveScreen`. In `conformance/assistant` use `streams` for events, `providers` for provider wires and `script.json` for The Forge.                                                   |
@@ -370,4 +370,4 @@ Use `testing-halogen` to select the suite. Follow the maintainer's local limits 
 
 Match `gofmt` to `go.mod` for generic methods. Start an exported name's doc comment with that name. Match errors with `errors.Is` or `errors.AsType`. The module and examples share `go/.golangci.yml`, which enables standard linters, `errorlint` and `revive` and exempts Shop's docs samples from `revive`.
 
-Place a feature in The Forge where the magazine needs it. Rewrite the [coverage map](../../../rust/examples/demo/README.md#coverage-map) with the declaration and tests in each edition. Use Shop for guide samples. When a capability is missing, record a task in the owning phase before trying to demonstrate it.
+Place a feature in The Forge where the magazine needs it. Rewrite the [coverage map](../../../rust/examples/demo/README.md#coverage-map) with the declaration and tests in each implementation. Use Shop for guide samples. When a capability is missing, record a task in the owning phase before trying to demonstrate it.
