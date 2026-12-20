@@ -1,6 +1,6 @@
 ---
 title: KeyValueEntry
-description: Display a JSON map of text as a read-only table with configurable column headings.
+description: Display text by key, a JSON map or a list of pairs in its order, as a read-only table with configurable column headings.
 type: reference
 related:
   - infolists/entry-basics
@@ -12,7 +12,7 @@ prerequisites:
 filament: KeyValueEntry
 ---
 
-`KeyValueEntry` turns a JSON map of strings into a read-only table with one row per pair.
+`KeyValueEntry` turns text by key into a read-only table with one row per pair.
 
 ## Usage
 
@@ -20,12 +20,12 @@ In `Infolist<Product>`, bind the entry to `Product::specifications`. Give the fi
 
 ::include[../../../rust/examples/shop/docs/infolists/src/key_value_entry.rs#infolists/key-value-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s specifications as a table of keys and values for its weight, battery and Bluetooth version."'}
 
-**Binds to:** `Json<BTreeMap<String, String>>` or its `Option` form.
+**Binds to:** `Json<BTreeMap<String, String>>`, `Json<Vec<(String, String)>>`, or the `Option` of either. A map's rows follow the order of its keys, and a list's rows the order of its pairs, as a [KeyValue](../forms/key-value.md#pairs-in-order) field over the column keeps them.
 
-**Compiles only on:** Columns whose values implement `TextMap`. A product description holds optional text, so it can't supply the rows.
+**Compiles only on:** columns whose values implement `TextMap`. A product description holds optional text, so it can't supply the rows.
 
 <details>
-<summary>Why a description fails the map bound</summary>
+<summary>Why a description fails the bound</summary>
 
 ::include[../../../rust/examples/shop/tests/compile_fail/infolists/key_value_entry/usage_2.rs#infolists/key-value-entry/2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
@@ -46,7 +46,7 @@ Set the table's label, span and empty state through [entry options](entry-basics
 
 ## Headers
 
-Headings describe the map's contents, in words or by a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog). They leave the keys and values intact. Without a placeholder an empty map displays a dash.
+Headings describe the pairs, in words or by a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog). They leave the keys and values intact. Without a placeholder an empty column displays a dash.
 
 ### Key heading [#key_label]
 
@@ -64,7 +64,7 @@ Headings describe the map's contents, in words or by a [catalog key](../panels/l
 
 ## Testing
 
-The [View test](../testing/resources.md) saves a `BTreeMap` with one pair and requests the product by slug. `assert_infolist_entry_state` checks that `Weight` maps to `250 g` before the browser adds the headings.
+The [View test](../testing/resources.md) saves a `BTreeMap` with one pair and requests the product by slug. `assert_infolist_entry_state` checks that `Weight` maps to `250 g` before the browser adds the headings. Over a list of pairs, the state is a list of `[key, value]` pairs in their order.
 
 ::include[../../../rust/examples/shop/docs/infolists/tests/samples/key_value_entry.rs#infolists/key-value-entry/5]{meta='title="tests/product_view.rs"'}
 

@@ -6131,7 +6131,7 @@
             ]
         },
         "KeyValue": {
-            "description": "An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.",
+            "description": "An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings, or as a\nlist of `[key, value]` pairs in their order where the field is `reorderable`.",
             "type": "object",
             "allOf": [
                 {
@@ -6147,6 +6147,14 @@
                         "keyPlaceholder": {
                             "description": "Text shown in an empty key input.",
                             "type": "string"
+                        },
+                        "reorderable": {
+                            "description": "Whether the pairs keep the order that the user gives them, by dragging a row's handle or with the\nkeyboard, as a column that holds a list of pairs does. The value is then a list of `[key, value]`\npairs rather than an object.",
+                            "type": "boolean"
+                        },
+                        "reorderableWithButtons": {
+                            "description": "Whether each row of reorderable pairs also has buttons that move it up and down.",
+                            "type": "boolean"
                         },
                         "valueLabel": {
                             "description": "The heading of the values' column. The renderer's default is the catalog's.",
@@ -6177,7 +6185,7 @@
             ]
         },
         "KeyValueEntry": {
-            "description": "An entry that shows a JSON object of text as a table, one row per key.",
+            "description": "An entry that shows a JSON object of text, or a list of `[key, value]` pairs in their order, as a table,\none row per pair.",
             "type": "object",
             "allOf": [
                 {
@@ -9328,7 +9336,7 @@
                     "type": "boolean"
                 },
                 "clientSide": {
-                    "description": "Whether the browser sorts and searches the records, which the list receives all at once, up\nto `maxSelectableRecords`, while its filters and tabs still ask the server.",
+                    "description": "Whether the browser sorts and searches the records, which the list receives all at once, up\nto `maxSelectableRecords`, while its filters and tabs still ask the server. The browser sums up\nthe records that its search leaves: all of them when the list holds every match, else its own.",
                     "type": "boolean"
                 },
                 "columnBorders": {

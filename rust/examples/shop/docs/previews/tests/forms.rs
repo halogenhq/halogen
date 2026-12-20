@@ -270,6 +270,12 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
+            "forms/key-value/support-hours",
+            form_scene(forms_rich_fields::key_value::support_hours::form(
+                Form::new(),
+            )),
+        ),
+        (
             "forms/markdown-editor/1",
             form_scene(forms_rich_fields::markdown_editor::usage::form(Form::new())),
         ),

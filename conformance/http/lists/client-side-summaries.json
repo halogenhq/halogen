@@ -1,0 +1,27 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The venues' list, which the browser sorts and searches, sums up their seats in the browser over the venues that its search leaves, so the server sends neither the page's summaries nor those of every venue, even when asked for them alone.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "pageSummaries": null, "allSummaries": null, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["allSummaries"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "allSummaries": null }
+            }
+        }
+    ]
+}

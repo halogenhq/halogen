@@ -6,19 +6,21 @@ use serde_json::{Map, Value};
 
 use crate::form::{Field, FormValue, field};
 use crate::i18n::Label;
-use crate::model_column::{ModelColumn, TextMap};
+use crate::model_column::{ModelColumn, TextMap, TextPairs};
 use crate::schema;
 
-/// An editor of text by key, a row per key, bound to a `Json<BTreeMap<String, String>>` column or an
-/// `Option` of one. The browser sends the pairs as a JSON object, and leaves out a row without a key.
-/// It starts without any pair.
+/// An editor of text by key, a row per key, bound to a `Json<BTreeMap<String, String>>` column, a
+/// `Json<Vec<(String, String)>>` that keeps the pairs' order, or an `Option` of one. The browser sends
+/// the pairs as a JSON object, or as a list of `[key, value]` pairs in the order of their rows, and
+/// leaves out a row without a key. The rows of a list move by their handles, dragged or from the
+/// keyboard. It starts without any pair.
 ///
 /// ```ignore
-/// KeyValue::new(Meetup::details).key_label("Property").value_label("Value")
+/// KeyValue::new(Venue::details).key_label("Detail").value_label("Value")
 /// ```
-pub struct KeyValue<M> {
+pub struct KeyValue<M, V> {
     spec: KeyValueSpec,
-    model: PhantomData<fn() -> M>,
+    model: PhantomData<fn() -> (M, V)>,
 }
 
 struct KeyValueSpec {
@@ -31,9 +33,11 @@ struct KeyValueSpec {
     without_deleting: bool,
     without_editing_keys: bool,
     without_editing_values: bool,
+    reorderable: bool,
+    reorderable_with_buttons: bool,
 }
 
-impl<M> std::fmt::Debug for KeyValue<M> {
+impl<M, V> std::fmt::Debug for KeyValue<M, V> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("KeyValue")
@@ -45,20 +49,27 @@ impl<M> std::fmt::Debug for KeyValue<M> {
             .field("without_deleting", &self.spec.without_deleting)
             .field("without_editing_keys", &self.spec.without_editing_keys)
             .field("without_editing_values", &self.spec.without_editing_values)
+            .field("reorderable", &self.spec.reorderable)
+            .field("reorderable_with_buttons", &self.spec.reorderable_with_buttons)
             .finish_non_exhaustive()
     }
 }
 
-impl<M> KeyValue<M> {
+impl<M, V> KeyValue<M, V> {
     /// A list of key-value pairs that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
-        C: ModelColumn<M>,
-        C::Value: TextMap,
+        C: ModelColumn<M, Value = V>,
+        V: TextMap,
     {
-        let mut field = Field::of(&column, <C::Value as TextMap>::NULLABLE);
-        field.set_json_schema(<Json<BTreeMap<String, String>> as FormValue>::json_schema);
-        field.set_default(Value::Object(Map::new()));
+        let mut field = Field::of(&column, V::NULLABLE);
+        if V::ORDERED {
+            field.set_json_schema(<Json<Vec<(String, String)>> as FormValue>::json_schema);
+            field.set_default(Value::Array(Vec::new()));
+        } else {
+            field.set_json_schema(<Json<BTreeMap<String, String>> as FormValue>::json_schema);
+            field.set_default(Value::Object(Map::new()));
+        }
         Self {
             spec: KeyValueSpec {
                 field,
@@ -70,6 +81,8 @@ impl<M> KeyValue<M> {
                 without_deleting: false,
                 without_editing_keys: false,
                 without_editing_values: false,
+                reorderable: V::ORDERED,
+                reorderable_with_buttons: false,
             },
             model: PhantomData,
         }
@@ -123,6 +136,15 @@ impl<M> KeyValue<M> {
         self.spec.without_editing_values = true;
         self
     }
+
+    /// Adds buttons that move each row up and down, beside the handle that a list of pairs gives it.
+    pub fn reorderable_with_buttons(mut self) -> Self
+    where
+        V: TextPairs,
+    {
+        self.spec.reorderable_with_buttons = true;
+        self
+    }
 }
 
 impl KeyValueSpec {
@@ -137,11 +159,13 @@ impl KeyValueSpec {
             without_deleting: self.without_deleting,
             without_editing_keys: self.without_editing_keys,
             without_editing_values: self.without_editing_values,
+            reorderable: self.reorderable,
+            reorderable_with_buttons: self.reorderable_with_buttons,
         }
     }
 }
 
-field!(KeyValue, KeyValueSpec);
+field!(KeyValue<V>, KeyValueSpec);
 
 #[cfg(test)]
 mod tests {
@@ -168,6 +192,18 @@ mod tests {
                 "valuePlaceholder": "Its value",
             })
         );
+    }
+
+    #[test]
+    fn a_list_of_pairs_reorders_its_rows() {
+        let links = serde_json::to_value(KeyValue::new(Post::LINKS).spec.to_schema()).unwrap();
+        assert_eq!(links["default"], json!([]));
+        assert_eq!(links["reorderable"], json!(true));
+        assert!(links.get("reorderableWithButtons").is_none());
+        let buttons = serde_json::to_value(KeyValue::new(Post::LINKS).reorderable_with_buttons().spec.to_schema());
+        assert_eq!(buttons.unwrap()["reorderableWithButtons"], json!(true));
+        let details = serde_json::to_value(KeyValue::new(Post::DETAILS).spec.to_schema()).unwrap();
+        assert!(details.get("reorderable").is_none(), "a map keeps no order");
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import type { Column, TableQuery } from '@halogenhq/core';
+import type { Column, Records, ResourceRecord, TableQuery } from '@halogenhq/core';
 import {
     columnOrderingFeature,
     columnPinningFeature,
@@ -7,6 +7,7 @@ import {
     rowSortingFeature,
     tableFeatures,
 } from '@tanstack/react-table';
+import type { FooterSummaries } from '@/components/table/data-table-summary';
 
 // The server sorts, searches and pages the records.
 export const listFeatures = tableFeatures({
@@ -23,4 +24,6 @@ export type ListFeatures = typeof listFeatures;
 export type ClientTable = {
     features: ListFeatures;
     table: (columns: Column[], query: TableQuery) => { options: object; state: object };
+    // The footer's summaries of `held`, the records that the search in the browser leaves, null without any.
+    summaries: (columns: Column[], records: Records, held: ResourceRecord[]) => FooterSummaries | null;
 };

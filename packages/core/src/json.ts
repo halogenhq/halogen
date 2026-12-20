@@ -1,3 +1,5 @@
+import { isBlankText } from './whitespace';
+
 export function isObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -28,4 +30,24 @@ export function keepSame<T extends object>(previous: T | undefined, next: T): T 
         else isSame = false;
     }
     return isSame ? previous : kept;
+}
+
+// A pair of text of a key-value field, as a list of pairs holds it.
+export type KeyValuePair = [key: string, value: string];
+
+// A key-value field's pairs: a list's in its order, or an object's in the order of its keys.
+export function keyValuePairs(value: unknown): KeyValuePair[] {
+    const entries = Array.isArray(value) ? value.filter(isPair) : isObject(value) ? Object.entries(value) : [];
+    return entries.map(([key, text]) => [key, text == null ? '' : String(text)]);
+}
+
+// The value of the pairs that have a key, each key once with its last pair's value, at its first pair's place: a list
+// where the field keeps the pairs' order, and an object otherwise.
+export function keyValueOf(pairs: KeyValuePair[], ordered: boolean): KeyValuePair[] | Record<string, string> {
+    const kept = new Map(pairs.filter(([key]) => !isBlankText(key)));
+    return ordered ? [...kept] : Object.fromEntries(kept);
+}
+
+function isPair(item: unknown): item is [string, unknown] {
+    return Array.isArray(item) && item.length === 2 && typeof item[0] === 'string';
 }

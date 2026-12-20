@@ -175,7 +175,7 @@ type RecordsTableProps = Omit<ComponentProps<typeof DataTable>, 'summaries'> &
 function RecordsTable({ lazyStates, pageSummaries, allSummaries, ...props }: RecordsTableProps) {
     const { resource, records, query } = props;
     const routeKey = resource.recordRouteKeyName;
-    const all = useAllSummaries(allSummaries, query, !!resource.table.clientSide);
+    const all = useAllSummaries(allSummaries, query);
     const summaries = useMemo(() => (all === null ? null : { page: pageSummaries, all }), [pageSummaries, all]);
     const [asked, setAsked] = useState<LazyStateRows>(NO_ROWS);
     const rows = useMemo(

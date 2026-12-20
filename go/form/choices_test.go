@@ -29,6 +29,7 @@ type issue struct {
 	Channels    db.JSON[[]string]          `json:"channels"`
 	Keywords    *string                    `json:"keywords"`
 	Sources     db.JSON[map[string]string] `json:"sources"`
+	Links       db.JSON[[][2]string]       `json:"links"`
 	AccentColor *string                    `json:"accent_color"`
 	SendAt      *string                    `json:"send_at"`
 	LaunchAt    *time.Time                 `json:"launch_at"`
@@ -381,6 +382,33 @@ func TestPairsAndListsInAJSONColumnBindAsTheirValues(t *testing.T) {
 	}
 	if got := messages(t, bound.Inputs[1], []string{"web", "print", "radio"}); len(got) == 0 {
 		t.Error("three tags pass a limit of two")
+	}
+}
+
+func TestPairsInAListKeepTheirOrderAndMoveWithButtons(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewKeyValue(&i.Links).ReorderableWithButtons(), form.NewKeyValue(&i.Sources))
+	})
+	if props := component(t, bound, 0); props["reorderable"] != true || props["reorderableWithButtons"] != true {
+		t.Errorf("the list's pairs reorder with %v", props)
+	}
+	if props := component(t, bound, 1); props["reorderable"] != nil {
+		t.Errorf("a map's pairs reorder with %v", props["reorderable"])
+	}
+	if got := string(bound.Inputs[0].Default); got != "[]" {
+		t.Errorf("the list starts as %s", got)
+	}
+	pairs := [][2]string{{"Docs", "https://laravel.com"}, {"API", "https://api.laravel.com"}}
+	column := reflect.New(reflect.TypeFor[db.JSON[[][2]string]]()).Elem()
+	if err := bound.Inputs[0].Dehydrate(reflect.ValueOf(pairs), column); err != nil {
+		t.Fatal(err)
+	}
+	if got := column.Interface().(db.JSON[[][2]string]).V; !reflect.DeepEqual(got, pairs) {
+		t.Errorf("the pairs are written as %v", got)
+	}
+	_, err := bindIssue(t, func(i *issue) *form.Form { return form.New(form.NewKeyValue(&i.Sources).ReorderableWithButtons()) })
+	if err == nil || !strings.Contains(err.Error(), "keeps its pairs in no order") {
+		t.Errorf("a map's rows move with buttons: %v", err)
 	}
 }
 

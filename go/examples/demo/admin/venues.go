@@ -100,7 +100,9 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 							table.NewTextColumn(&v.Name).Weight(schema.FontWeightSemibold).Sortable().Searchable(),
 							table.NewTextColumn(&v.City).Sortable().Searchable(),
 						),
-						table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(newsroom.Words.Label("venues.seats_suffix")).Sortable(),
+						// An organiser who searches a city reads how many seats
+						// its venues hold together.
+						table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(newsroom.Words.Label("venues.seats_suffix")).Sortable().Summarize(table.NewSum()),
 					).From(schema.ContainerSizeXS),
 					table.NewPanel(table.NewCustomColumn(&v.Location, "LocationColumn").Props(LocationAt(15))).Collapsed(),
 				).
@@ -211,7 +213,8 @@ func venueForm(v *models.Venue) *form.Form {
 			Multiple().
 			ColumnSpanFull(),
 		// The door code and the Wi-Fi are the community team's, who open the
-		// venue on the night.
+		// venue on the night and read the details in the order that they set,
+		// the door code first.
 		form.NewKeyValue(&v.Details).
 			VisibleFor(policies.ViewVenueDetails).
 			KeyLabel(newsroom.Words.Label("venues.detail")).

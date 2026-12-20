@@ -2751,7 +2751,7 @@
                                     "type": "null"
                                 }
                             ],
-                            "description": "The summaries of all the records that the list's search, filters and tab match, which load after\nthe page: none for a table without any."
+                            "description": "The summaries of all the records that the list's search, filters and tab match, which load after\nthe page: none for a table without any, and for a client-side table, whose records the browser\nsums up."
                         },
                         "bulkActions": {
                             "anyOf": [
@@ -2846,7 +2846,7 @@
                                     "type": "null"
                                 }
                             ],
-                            "description": "The summaries of the page's records, for the columns that summarize their values: none for a table\nwithout any, and for a list with one page or one that scrolls on without pages."
+                            "description": "The summaries of the page's records, for the columns that summarize their values: none for a table\nwithout any, for a list with one page or one that scrolls on without pages, and for a client-side\ntable, whose records the browser sums up."
                         },
                         "query": {
                             "$ref": "./query.schema.json#/$defs/TableQuery",

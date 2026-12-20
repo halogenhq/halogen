@@ -151,7 +151,8 @@ pub(super) async fn list<U: PanelUser>(
     } else {
         Vec::new()
     };
-    let summarized = summarizes(&table);
+    // The browser sums up a client-side table's records, which it searches.
+    let summarized = summarizes(&table) && !table.client_side;
     let after_page = loaded_after_page(table.lazy_loaded);
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
@@ -291,7 +292,7 @@ async fn guest_list<U: PanelUser>(
     };
     let page = (&resource, None, &query, None);
     // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
-    let summarized = summarizes(&table);
+    let summarized = summarizes(&table) && !table.client_side;
     let after_page = loaded_after_page(table.lazy_loaded);
     let props = props! {
         resource => schema_prop,

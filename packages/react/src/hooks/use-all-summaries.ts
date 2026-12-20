@@ -7,9 +7,8 @@ import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'reac
 export function useAllSummaries(
     values: ColumnSummaries | null | undefined,
     query: TableQuery,
-    clientSide: boolean,
 ): ColumnSummaries | null | undefined {
-    const options = { values, query, clientSide };
+    const options = { values, query };
     const [session] = useState(() => createAllSummaries(options));
     useLayoutEffect(() => session.setOptions(options));
     useEffect(() => session.start(), [session]);

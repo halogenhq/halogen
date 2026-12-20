@@ -171,6 +171,20 @@ describe('EntryView', () => {
             'themedark',
             'size—',
         ]);
+        cleanup();
+        render(
+            <EntryView
+                component={{ component: 'KeyValueEntry', name: 'details', label: 'Details' }}
+                value={[
+                    ['door', '2468#'],
+                    ['wifi', 'forge-guest'],
+                ]}
+            />,
+        );
+        expect(
+            screen.getAllByRole('row').map((row) => row.textContent),
+            'a list in its order',
+        ).toEqual(['KeyValue', 'door2468#', 'wififorge-guest']);
     });
 
     it('shows an image, described by its alt, or its placeholder', () => {

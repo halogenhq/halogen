@@ -1516,7 +1516,9 @@ type Table struct {
 	// `maxSelectableRecords`, which `paginationPageOptions` then holds.
 	AllPaginationPageOption *bool `json:"allPaginationPageOption,omitzero"`
 	// ClientSide is whether the browser sorts and searches the records, which the list receives all at
-	// once, up to `maxSelectableRecords`, while its filters and tabs still ask the server.
+	// once, up to `maxSelectableRecords`, while its filters and tabs still ask the server. The browser
+	// sums up the records that its search leaves: all of them when the list holds every match, else
+	// its own.
 	ClientSide *bool `json:"clientSide,omitzero"`
 	// ColumnBorders is whether lines part the columns as they part the rows.
 	ColumnBorders *bool `json:"columnBorders,omitzero"`

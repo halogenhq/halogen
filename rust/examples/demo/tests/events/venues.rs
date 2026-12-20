@@ -3,8 +3,6 @@
 //! too, whose props are what their `.schema.json` describes; the View page's logistics, its meetups and the footer widget that counts them; "Schedule a
 //! meetup", the View page's wizard; and the Meetups manager.
 
-use std::collections::BTreeMap;
-
 use app::admin::actions::{
     CancelMeetup, CancelMeetupInput, LocateOnMap, NOMINATIM, ScheduleMeetup, ScheduleMeetupInput,
 };
@@ -40,6 +38,13 @@ fn venue_input(name: &str, fields: Value) -> Value {
         input.as_object_mut().unwrap().extend(fields);
     }
     input
+}
+
+fn pairs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    pairs
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect()
 }
 
 async fn saved(name: &str) -> laravel::Result<Venue> {
@@ -250,7 +255,7 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
                 "phone": "+84 24 3826 0100",
                 "website": "https://loft.theforge.example",
                 "amenities": ["wifi", "projector"],
-                "details": { "Wi-Fi": "Forge-Guest", "Door code": "2468#" },
+                "details": [["Wi-Fi", "Forge-Guest"], ["Door code", "2468#"]],
             }),
         ))
         .acting_as_past_challenge(&moderator)
@@ -261,13 +266,37 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
     assert_eq!(loft.amenities.0, [Amenity::Wifi, Amenity::Projector]);
     assert_eq!(
         loft.details.0,
-        BTreeMap::from([
-            ("Door code".to_owned(), "2468#".to_owned()),
-            ("Wi-Fi".to_owned(), "Forge-Guest".to_owned())
-        ])
+        pairs(&[("Wi-Fi", "Forge-Guest"), ("Door code", "2468#")])
     );
 
+    // The team moves the door code first, as the organiser opens the door before they need the Wi-Fi.
     let edit = app.halogen().tenant(&forge).edit_url::<VenueResource>(loft.id);
+    app.halogen()
+        .tenant(&forge)
+        .update_raw::<VenueResource>(
+            loft.id,
+            venue_input(
+                "The Forge Loft",
+                json!({ "details": [["Door code", "2468#"], ["Wi-Fi", "Forge-Guest"]] }),
+            ),
+        )
+        .acting_as_past_challenge(&moderator)
+        .submitted_from(&edit)
+        .await
+        .assert_redirect_contains("/edit");
+    let reordered = [("Door code", "2468#"), ("Wi-Fi", "Forge-Guest")];
+    assert_eq!(saved("The Forge Loft").await?.details.0, pairs(&reordered));
+    app.halogen()
+        .tenant(&forge)
+        .edit::<VenueResource>(loft.id)
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_halogen()
+        .equals(
+            "record.details",
+            json!([["Door code", "2468#"], ["Wi-Fi", "Forge-Guest"]]),
+        );
+
     let invalid = [
         (json!({ "postal_code": "1000" }), "postal_code"),
         (json!({ "postal_code": "10000a" }), "postal_code"),
@@ -276,7 +305,9 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
         (json!({ "country_code": "V1" }), "country_code"),
         (json!({ "website": "loft.theforge.example" }), "website"),
         (json!({ "amenities": ["sauna"] }), "amenities"),
-        (json!({ "details": { "Floor": 2 } }), "details"),
+        (json!({ "details": [["Floor", 2]] }), "details"),
+        (json!({ "details": [["Floor"]] }), "details"),
+        (json!({ "details": { "Floor": "2" } }), "details"),
         (json!({ "capacity": 0 }), "capacity"),
     ];
     for (fields, name) in invalid {
@@ -315,7 +346,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
     let loft = create!(Venue::factory() {
         name: "The Forge Loft",
         photos: Json(vec!["venues/hanoi-1.jpg".to_owned(), "venues/hanoi-2.jpg".to_owned()]),
-        details: Json(BTreeMap::from([("Wi-Fi".to_owned(), "Forge-Guest".to_owned())])),
+        details: Json(pairs(&[("Door code", "2468#"), ("Wi-Fi", "Forge-Guest")])),
     })
     .await?;
     create!(Meetup::factory() { title: "Rust night", venue: &loft, paid: true, price: 150_000 }).await?;
@@ -328,7 +359,10 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         .await
         .assert_halogen();
     show.equals("resource.infolist.columns", json!({ "default": 1, "md": 2 }))
-        .equals("record.details", json!({ "Wi-Fi": "Forge-Guest" }))
+        .equals(
+            "record.details",
+            json!([["Door code", "2468#"], ["Wi-Fi", "Forge-Guest"]]),
+        )
         .equals("record.meetups.0.values.title", "Rust night")
         .equals("record.meetups.0.values.price", 150_000)
         .has_count("record.photos", 2);

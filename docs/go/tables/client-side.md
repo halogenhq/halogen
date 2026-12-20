@@ -30,6 +30,10 @@ The search compares the complete input as one substring. It ignores case and acc
 
 Show each value that the search looks in as a column. To search other columns or a related record, or to use the database's indexes, keep the [search on the server](search.md).
 
+## Sum up the loaded records
+
+A column's [summaries](summaries.md) cover the categories that the search leaves, which the browser sums up as it searches. The server sends no summaries of a browser table, and the browser computes each kind as the database does: an exact sum, even of whole numbers past what a JavaScript number holds, and a range of text without case. While the list holds every match, the footer heads them **All categories**. A result past the cap heads them **This page**, since the browser holds one batch.
+
 ## Keep the collection bounded
 
 `ClientSide` calls `WithoutPagination`, so each batch holds at most `MaxSelectableRecords`, 1,000 by default, which is the most a browser table takes. `MaxSelectableRecords` lowers the cap.

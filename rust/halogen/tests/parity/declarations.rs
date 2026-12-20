@@ -110,6 +110,7 @@ support::model!(Post {
     tags: Json<Vec<String>>,
     keywords: Option<String>,
     sources: Json<BTreeMap<String, String>>,
+    links: Json<Vec<(String, String)>>,
     cover: Option<String>,
     gallery: Json<Vec<String>>,
     author_id: i64,
@@ -810,15 +811,25 @@ fn tags_input() -> Vec<Built> {
 }
 
 fn key_value() -> Vec<Built> {
-    vec![Built::form(
-        Form::<Post>::new()
-            .components((KeyValue::new(Post::sources)
-                .key_label("Outlet")
-                .value_label("Link")
-                .key_placeholder("The Forge")
-                .value_placeholder("https://"),))
-            .to_schema(),
-    )]
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((KeyValue::new(Post::sources)
+                    .key_label("Outlet")
+                    .value_label("Link")
+                    .key_placeholder("The Forge")
+                    .value_placeholder("https://"),))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Post>::new()
+                .components((KeyValue::new(Post::links)
+                    .key_label("Outlet")
+                    .value_label("Link")
+                    .reorderable_with_buttons(),))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn color_picker() -> Vec<Built> {
@@ -1809,13 +1820,20 @@ fn image_entry() -> Vec<Built> {
 }
 
 fn key_value_entry() -> Vec<Built> {
-    vec![Built::infolist(
-        Infolist::<Post>::new()
-            .components((KeyValueEntry::new(Post::sources)
-                .key_label("Outlet")
-                .value_label("Link"),))
-            .to_schema(),
-    )]
+    vec![
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((KeyValueEntry::new(Post::sources)
+                    .key_label("Outlet")
+                    .value_label("Link"),))
+                .to_schema(),
+        ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((KeyValueEntry::new(Post::links),))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn repeatable_entry() -> Vec<Built> {
