@@ -39,7 +39,7 @@ A model reads only what a tool returns. The assistant sends nothing to a provide
 
 ## Submitted values and browser execution [#what-comes-in]
 
-The panel applies the application's CSRF check to browser writes. On the server, Halogen checks the operation and field permissions, decodes typed input and applies the validation rules. Changing a disabled control in the browser can't grant the right to write its field.
+Browser writes pass a CSRF check: your application's, as its web stack configures it, or the framework's `ValidateCSRFToken` when that stack has none, so leaving the check out of your own pages never leaves it out of the panel. On the server, Halogen checks the operation and field permissions, decodes typed input and applies the validation rules. Changing a disabled control in the browser can't grant the right to write its field.
 
 An upload needs permission to write its destination field. Halogen validates the file and gives the browser an encrypted token tied to its context and session. The save checks the token and the file's rules again. Set content and size rules on the field.
 
