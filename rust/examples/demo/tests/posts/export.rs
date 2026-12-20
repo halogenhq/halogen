@@ -131,17 +131,18 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
 }
 
 // Nested loops alone are the plan that statistics counting no post lead PostgreSQL to, which would run the search's
-// union again for each post of the list: ten thousand times over ten thousand rows.
+// union again for each post of the list: ten thousand times over ten thousand rows. The search finds the posts through
+// the index and through their writer's name, more of them than it matches beside the index.
 #[cfg(feature = "postgres")]
 #[laravel::test]
 async fn a_search_reads_the_posts_it_finds_once_whatever_postgresql_plans(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let ann = staff(Role::Author).await?;
-    many_posts(&ann, 9_998).await?;
-    create!(Post::factory().published() { user: &ann, title: "Zyzzyva release notes" })
+    let wes = create!(User::factory().has(User::publications, &forge).author() { name: "Wes Zyzzyva" }).await?;
+    many_posts(&wes, 9_998).await?;
+    create!(Post::factory().published() { user: &wes, title: "Zyzzyva release notes" })
         .recycle(&forge)
         .await?;
-    draft(&ann, "Zyzzyva pitch").await?;
+    draft(&wes, "Zyzzyva pitch").await?;
     laravel::db::query!("SET LOCAL enable_hashjoin = off")
         .statement()
         .await?;
@@ -157,17 +158,17 @@ async fn a_search_reads_the_posts_it_finds_once_whatever_postgresql_plans(app: A
         .tenant(&forge)
         .search("zyzzyva")
         .index::<PostResource>()
-        .acting_as_past_challenge(&ann)
+        .acting_as_past_challenge(&wes)
         .await
         .assert_halogen()
-        .assert_count_table_records(2);
+        .assert_count_table_records(10_000);
     let exported = app
         .halogen()
         .tenant(&forge)
         .search("zyzzyva")
-        .export_rows::<PostResource>(&ann)
+        .export_rows::<PostResource>(&wes)
         .await?;
-    assert_eq!(column(&exported, "Title").len(), 2);
+    assert_eq!(column(&exported, "Title").len(), 10_000);
     Ok(())
 }
 
