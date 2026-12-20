@@ -19,7 +19,7 @@ Read [Requirements and compatibility](../getting-started/compatibility.md). Have
 
 ## The team has a panel
 
-[Set up the shop](set-up.md) creates a Laravel for Rust application, installs Halogen and adds `Role::{Admin, Staff}`. Two development accounts can sign in to the branded dashboard.
+[Set up the shop](set-up.md) creates a Laravel Rust application, installs Halogen and adds `Role::{Admin, Staff}`. Two development accounts can sign in to the branded dashboard.
 
 Code blocks name their destination files. Hidden setup lines used by Shop's documentation harness aren't application code you need to copy. Keep module declarations and exports when replacing a complete file.
 

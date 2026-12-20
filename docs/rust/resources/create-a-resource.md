@@ -12,7 +12,7 @@ prerequisites:
 filament: make:filament-resource
 ---
 
-Give your team a searchable customer list and forms for entering and editing customers. [Install Halogen](../getting-started/installation.md), declare the model with Laravel for Rust's `#[model]` and run its migration before you generate the [resource](index.md).
+Give your team a searchable customer list and forms for entering and editing customers. [Install Halogen](../getting-started/installation.md), declare the model with Laravel Rust's `#[model]` and run its migration before you generate the [resource](index.md).
 
 ## Generate the files
 

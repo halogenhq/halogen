@@ -1,5 +1,5 @@
 //! The samples of docs/rust/tables' filter layout and filter pages that run as tests or
-//! declare items that Laravel for Rust discovers, which the pages include by region.
+//! declare items that Laravel Rust discovers, which the pages include by region.
 
 // The samples keep the reader's private items, which no test calls.
 #![allow(dead_code)]

@@ -11,9 +11,9 @@ prerequisites:
   - shared/schema
 ---
 
-A renderer turns Halogen's contract into an interactive panel. Build its browser package on core, then package its bundle for each backend edition.
+A renderer turns Halogen's contract into an interactive panel. Build its browser package on core, then package its bundle for each language's backend.
 
-Before you start, read the [schema](schema.md) and the [renderer requirements](renderer-contract.md). The [edition's renderer guide](../rust/extending/renderer-integration.md) covers the server package, the renderer's declaration and its packaging checks.
+Before you start, read the [schema](schema.md) and the [renderer requirements](renderer-contract.md). Your language's [renderer guide](../rust/extending/renderer-integration.md) covers the server package, the renderer's declaration and its packaging checks.
 
 ## Establish the package boundary
 

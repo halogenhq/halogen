@@ -27,13 +27,13 @@ For Stock Alerts, the section sets the number of units that trigger a warning. T
 
 ## What a plugin installs
 
-A plugin can add resources, pages, navigation, render hooks, routes and asset modules to its panel. What belongs to the whole application, its settings, migrations, commands, listeners and services, comes from the `ServiceProvider` that the crate ships, as in any Laravel for Rust package. The panel adds that provider, and Laravel registers it once however many panels use the plugin.
+A plugin can add resources, pages, navigation, render hooks, routes and asset modules to its panel. What belongs to the whole application, its settings, migrations, commands, listeners and services, comes from the `ServiceProvider` that the crate ships, as in any Laravel Rust package. The panel adds that provider, and Laravel registers it once however many panels use the plugin.
 
 Each panel checks its registrations together. Duplicate slugs, missing configuration and incompatible assets stop startup. After those checks, `boot` can inspect the finished panel and reject unsupported settings.
 
 ## Assets and compatibility
 
-A plugin crate embeds its browser files. Choose one that supports your renderer or ships custom elements. Check the schema version separately from the release number. A plugin with packages for both editions shares its ID, settings and browser contract across them.
+A plugin crate embeds its browser files. Choose one that supports your renderer or ships custom elements. Check the schema version separately from the release number. A plugin with packages for several languages shares its ID, settings and browser contract across them.
 
 ## Why it works this way
 

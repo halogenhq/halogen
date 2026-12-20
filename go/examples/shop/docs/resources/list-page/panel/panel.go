@@ -1,6 +1,6 @@
-// Package admin holds the panel of the Go edition's page "Customize the List
-// page" (docs/go/resources/list-page.md), which adds an action and a column
-// to every resource's list.
+// Package admin holds the panel of the page "Customize the List page"
+// (docs/go/resources/list-page.md), which adds an action and a column to
+// every resource's list.
 package admin
 
 //#region resources/list-page/6

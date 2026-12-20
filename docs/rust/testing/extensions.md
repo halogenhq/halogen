@@ -43,7 +43,7 @@ the panel `suppliers` doesn't add the `maintenance-banner` plugin: add it as the
 
 ## Test a plugin crate
 
-A plugin crate has no application of its own. `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds one around the panel that a test passes it, signed into by the panel's users. Enable Laravel for Rust's `database-sqlite` feature in the dev-dependencies. `configure` returns the `ApplicationBuilder`, and `create` builds the application for `#[laravel::test(app = create)]`.
+A plugin crate has no application of its own. `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds one around the panel that a test passes it, signed into by the panel's users. Enable Laravel Rust's `database-sqlite` feature in the dev-dependencies. `configure` returns the `ApplicationBuilder`, and `create` builds the application for `#[laravel::test(app = create)]`.
 
 A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) that asks nothing more of it runs on `FixtureUser`. It serializes and deserializes, so a resource whose queued work carries the user runs its jobs with it.
 
@@ -61,7 +61,7 @@ The builder sets the testing environment, a session guard over the panel's users
 
 A panel with a queued action shows database notifications. Give the test's panel the test kit's own with `.database_notifications::<FixtureNotification>()`, which keeps any user's by their key. They queue no run, since a job reads its user again by key from a table. A test of the run itself derives `halogen::DatabaseNotificationStore` over a model of the tests' users, with that model's table among the tests' migrations.
 
-Keep this test in a target that uses nothing of an application's crate. Laravel for Rust collects every `#[laravel::auth::page]` that the test binary links, and refuses to start when no route serves one. An application's email verification page also needs a user type that derives `MustVerifyEmail`, which these users don't. To test the plugin inside an application, use that application's own `app`.
+Keep this test in a target that uses nothing of an application's crate. Laravel Rust collects every `#[laravel::auth::page]` that the test binary links, and refuses to start when no route serves one. An application's email verification page also needs a user type that derives `MustVerifyEmail`, which these users don't. To test the plugin inside an application, use that application's own `app`.
 
 The plugin directory's check signs in a user of the crate's own, which the crate exports: see [Check a plugin that needs the application's types](../plugins/publish.md#check-a-plugin-that-needs-the-applications-types).
 

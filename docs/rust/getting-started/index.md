@@ -9,7 +9,7 @@ related:
   - concepts
 ---
 
-Build an admin panel in Laravel for Rust or Laravel for Go. Start with [one resource](quickstart.md) to see how a form, a table and a policy work together. Follow the [Shop tutorial](../tutorial/index.md) to build a store workflow.
+Halogen builds admin panels for Laravel. It runs on Laravel Rust and Laravel Go, and Laravel PHP is next on the [roadmap](https://github.com/halogenhq/halogen/blob/main/roadmap/README.md). These pages cover Halogen for Laravel Rust. Start with [one resource](quickstart.md) to see how a form, a table and a policy work together. Follow the [Shop tutorial](../tutorial/index.md) to build a store workflow.
 
 ![Shop's orders list with customer names, status tabs and shipping actions.](../../../art/orders-light.webp)
 
@@ -23,7 +23,7 @@ A resource describes how the team works with one kind of record. Here `CustomerR
 
 The form asks for a name, a unique email address and a country. The table shows each email under the customer's name. Users can search by name and sort by name or order count.
 
-Register the resource on a panel to serve its pages. Laravel for Rust runs the policy and validates submissions. The renderer draws a single-page application from the schema and record values the server sends. [Panel concepts](../concepts/index.md) explains how the parts fit together.
+Register the resource on a panel to serve its pages. Laravel Rust runs the policy and validates submissions. The renderer draws a single-page application from the schema and record values the server sends. [Panel concepts](../concepts/index.md) explains how the parts fit together.
 
 ## Guides
 
@@ -31,7 +31,7 @@ Register the resource on a panel to serve its pages. Laravel for Rust runs the p
 - [Install Halogen](installation.md) and sign in to your panel.
 - [Run the app locally](development.md) and diagnose startup failures.
 - [Build a Products resource](quickstart.md) with a smoke test.
-- Find the [Laravel for Rust guides](new-to-laravel.md) behind the panel.
+- Find the [Laravel Rust guides](new-to-laravel.md) behind the panel.
 - Translate [Filament concepts](coming-from-filament.md) to Rust declarations.
 - [Configure coding agents](coding-agents.md) to read the documentation and inspect a panel.
 - Run [Shop and The Forge](example-apps.md) to explore finished applications.
@@ -40,11 +40,11 @@ Register the resource on a panel to serve its pages. Laravel for Rust runs the p
 
 Check [compatibility](compatibility.md) before choosing a toolchain, database and browser. Once a resource is registered, choose a [test](../testing/index.md) for the decisions each role depends on.
 
-## The editions and shared pages
+## Languages and shared pages
 
-Choose the Rust edition for typed model columns or the Go edition for field pointers. Each uses its own Shop application. The edition switcher keeps your section and heading where a counterpart exists.
+In Rust, a resource binds its controls to typed model columns. In Go, it binds them to field pointers. Each language has its own Shop application, and the language switch keeps your section and heading where the other language has a counterpart.
 
-Shared pages cover browser extensions, project policies and the JSON contract both editions use. That contract describes the schema and page props a renderer receives.
+Shared pages cover browser extensions, project policies and the JSON contract that every language uses. That contract describes the schema and page props a renderer receives.
 
 ## See also
 

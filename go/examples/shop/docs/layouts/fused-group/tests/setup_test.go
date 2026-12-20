@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "FusedGroup"
+// Package tests holds the test of the page "FusedGroup"
 // (docs/go/layouts/fused-group.md).
 package tests
 

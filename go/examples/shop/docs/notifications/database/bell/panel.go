@@ -1,6 +1,5 @@
-// Package admin holds the panel of the Go edition's page "Keep database
-// notifications" (docs/go/notifications/database.md) whose bell sits in the
-// sidebar.
+// Package admin holds the panel of the page "Keep database notifications"
+// (docs/go/notifications/database.md) whose bell sits in the sidebar.
 package admin
 
 //#region notifications/database/11

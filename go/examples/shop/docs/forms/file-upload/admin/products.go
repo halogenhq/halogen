@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "FileUpload"
+// Package admin holds the samples of the page "FileUpload"
 // (docs/go/forms/file-upload.md).
 package admin
 

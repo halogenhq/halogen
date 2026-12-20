@@ -38,7 +38,7 @@ Its registrations go through the same boot check as your own. A duplicate ID, a 
 
 A module embeds its asset module with `//go:embed`, so a deployment needs no copy in the public directory. A module for one renderer, named by its `halogen.RendererID`, serves panels drawn by that renderer. A module of custom elements serves every renderer. The plugin declares the schema version that its assets were built for, apart from its module's release number. It ships a JSON Schema of each component's props, against which its conformance test checks the props that it sets once. Its stylesheet compiles Halogen's utilities with the Tailwind CLI, below the panel's and your theme's, so its elements look like the panel's own.
 
-A plugin that ships for both editions keeps the same ID, settings names and wire contract in each. It builds its frontend once for both packages: the Go module and the Rust crate embed the same bundle.
+A plugin that ships for several languages keeps the same ID, settings names and wire contract in each. It builds its frontend once for all its packages: the Go module and the Rust crate embed the same bundle.
 
 ## Why it works this way
 

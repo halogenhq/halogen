@@ -19,8 +19,8 @@
   rust:
     needs: rust-manifest
     if: needs.rust-manifest.outputs.patched == 'false'
-    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
     with:
-      edition: rust
+      language: rust
       package: {{ name }}
       plugin: {{ lib }}::{{ plugin }}{{ renderers }}{{ mode }}

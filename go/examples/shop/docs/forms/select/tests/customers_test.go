@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Select"
+// Package tests holds the test of the page "Select"
 // (docs/go/forms/select.md).
 package tests
 

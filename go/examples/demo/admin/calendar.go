@@ -23,7 +23,7 @@ import (
 )
 
 // CalendarProps is what the Calendar page component receives as props,
-// which the Rust edition's resources/js/halogen/calendar.schema.json
+// which the Rust Forge's resources/js/halogen/calendar.schema.json
 // describes.
 type CalendarProps struct {
 	// Month is the month shown, as 2026-12.

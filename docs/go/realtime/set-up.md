@@ -25,7 +25,7 @@ A write of a resource that has a navigation badge also sends `halogen.navigation
 
 ## Connect to Reverb
 
-Laravel for Go publishes to Reverb with no package of yours. Configure the application's credentials and connection:
+Laravel Go publishes to Reverb with no package of yours. Configure the application's credentials and connection:
 
 ```ini {title=".env"}
 BROADCAST_CONNECTION=reverb
@@ -43,7 +43,7 @@ Start the local server beside the application:
 laravel reverb:start
 ```
 
-The panel reads the default broadcast connection when it registers. The browser receives the key and the address, and the secret stays on the server. The panel adds the connection's origin to its [Content Security Policy](../deployment/csp.md)'s `connect-src`. [Laravel for Go's broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#configuration) covers the connection's configuration.
+The panel reads the default broadcast connection when it registers. The browser receives the key and the address, and the secret stays on the server. The panel adds the connection's origin to its [Content Security Policy](../deployment/csp.md)'s `connect-src`. [Laravel Go's broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#configuration) covers the connection's configuration.
 
 A `log` or `discard` connection, or a Reverb connection without a key, gives the browser no socket. The lists of a panel that broadcasts then poll every 15 seconds, and forms and badges load with their page. A configured socket that loses its connection doesn't start polling.
 

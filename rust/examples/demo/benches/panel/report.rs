@@ -22,7 +22,7 @@ const PLANS_SHOWN: usize = 3;
 #[derive(Serialize, Deserialize)]
 pub struct Report {
     #[serde(default)]
-    pub edition: String,
+    pub language: String,
     pub engine: String,
     /// The engine's version, and the settings that decide what it keeps in memory.
     #[serde(default)]

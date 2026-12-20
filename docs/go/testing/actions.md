@@ -53,7 +53,7 @@ Then read the records. The action decides which records it skips: **Mark as ship
 
 A form action runs through `halogentest.ResourceAt(list).FormAction(name, state)`, with `Record(key)` for an Edit form. Its `Send` answers the form's changed state without saving, which `AssertSet` checks.
 
-An action that the place doesn't register answers `404`, a denied or disabled run `403`, and a run over the action's rate limit `429`. Fake an external HTTP service with Laravel for Go's `httpclienttest`.
+An action that the place doesn't register answers `404`, a denied or disabled run `403`, and a run over the action's rate limit `429`. Fake an external HTTP service with Laravel Go's `httpclienttest`.
 
 ## Open an action's modal
 
@@ -91,7 +91,7 @@ Without a fake, the test's synchronous queue runs everything during the request.
 
 ## Validate an action's input without running it
 
-Laravel for Go's test client sends a [Precognition request](https://laravel.com/go/docs/0.x/validation#precognition) from `browser.WithPrecognition()`, which adds `Precognition: true` and `Accept: application/json`. Post the input as JSON to the run's endpoint: `{record}/actions/{name}` for a record action, as `CallAction` does, or `{list}/bulk-actions/{name}` with `keys` and `input`, as `CallBulkAction` does.
+Laravel Go's test client sends a [Precognition request](https://laravel.com/go/docs/0.x/validation#precognition) from `browser.WithPrecognition()`, which adds `Precognition: true` and `Accept: application/json`. Post the input as JSON to the run's endpoint: `{record}/actions/{name}` for a record action, as `CallAction` does, or `{list}/bulk-actions/{name}` with `keys` and `input`, as `CallBulkAction` does.
 
 Name the fields of one step with `WithHeader("Precognition-Validate-Only", "percent")`, by the keys of the input's JSON, as a wizard's step names its own. `AssertSuccessfulPrecognition()` checks the `204` of valid input. `AssertStatus(422)` with `AssertInvalid("percent")` checks the errors of invalid input. Neither request runs the action or writes a record.
 

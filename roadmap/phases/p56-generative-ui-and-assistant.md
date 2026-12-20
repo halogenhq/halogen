@@ -4,7 +4,7 @@
 - **Size:** 18 tasks: seven large, nine medium and two small
 - **Source:** D46, D47, D49 to D51, D53, D55, D60, D62, D68, D75 and D80; `roadmap/research/ai-and-mcp-2026-12-05.md`, section 3.8 of `roadmap/research/filament-spec-2026-12-05.md`, and the sources that the [design notes](#design-notes) cite, read on 2026-12-17
 - **Milestone:** M6, wave Y6, before P66 and P71 (D80)
-- **Depends on:** nothing open. It builds on P55's tools in both editions, P54's grants, P53's log, P11's widgets and aggregates, P49's selection and table sources, P38's merge of a record into a form, P42's palette and P64's container-first layout.
+- **Depends on:** nothing open. It builds on P55's tools in both implementations, P54's grants, P53's log, P11's widgets and aggregates, P49's selection and table sources, P38's merge of a record into a form, P42's palette and P64's container-first layout.
 - **Upstream:** U41, Laravel's own AI SDK: Rust's ([laravel/rust-framework#909](https://github.com/laravel/rust-framework/pull/909)) is on its `0.x` branch since `7b2ec14`, which T56.17 builds on; Go's ([laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741)) is open, and Go keeps its own wires until it merges. Rust's asks of it are [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304), [#1320](https://github.com/laravel/rust-framework/issues/1320) and [#1339](https://github.com/laravel/rust-framework/issues/1339).
 - **Priority:** must-v1. It is on `main` whole since #762, in Rust and Go at once, and ships in 0.5.0, where Rust's assistant calls its providers through Halogen's own AI clients on laravel-rust 0.4.0 (D83).
 - **Goal:** a person asks the panel in their own words. The assistant reads what they may read, proposes what they may change and waits for their yes, and answers with the panel's own tables, stats and charts, which they can keep as a screen.
@@ -110,11 +110,11 @@ AI(func(p *models.Post) *ai.Access {
 
 - **The boot refuses** an assistant without `conversations`, `screens` without an assistant, `share_screens_for` without `screens`, an action or a widget that the panel lacks, `max_steps` outside 1 to 50, a daily token budget of 0, and a plugin that turns the assistant on or sets its provider (`host_only`).
 - **`halogen:install --assistant`** writes the models (in Rust), the migrations and the two calls. **`halogen:doctor`** reports a missing table, and an assistant that no provider serves.
-- **Both editions' `Assistant`** infers the panel's user from what it takes, so a host writes no type parameter (D77).
+- **Both implementations' `Assistant`** infers the panel's user from what it takes, so a host writes no type parameter (D77).
 
 ### The provider
 
-Halogen reads the environment under the names that Laravel's AI SDK reads, the same in both editions, so a host's `.env` outlives [Go's move](#the-provider-layer) onto it:
+Halogen reads the environment under the names that Laravel's AI SDK reads, the same in both implementations, so a host's `.env` outlives [Go's move](#the-provider-layer) onto it:
 
 | `AI_PROVIDER` | Reads | Model unless set |
 |---|---|---|
@@ -185,7 +185,7 @@ One owner for each concern:
 
 ## The provider layer
 
-**Rust answers through Laravel's AI SDK, `laravel::ai`, with one adapter. Go keeps Halogen's own small interface, with an adapter for each of three wires, until Laravel for Go has its SDK ([laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741)).** D51 holds the comparison with rig-core, the official SDKs and the framework's own. A host's `.env` reads the same in both editions.
+**Rust answers through Laravel's AI SDK, `laravel::ai`, with one adapter. Go keeps Halogen's own small interface, with an adapter for each of three wires, until Laravel Go has its SDK ([laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741)).** D51 holds the comparison with rig-core, the official SDKs and the framework's own. A host's `.env` reads the same in both languages.
 
 ```rust
 assistant.provider(OpenAiCompatible::new(url).api_key(key).default_model(model)) // laravel::config::ai
@@ -198,10 +198,10 @@ type TextProvider interface {
 }
 ```
 
-- **One step, no loop.** The run sends a step's model, instructions, messages, tools with their JSON Schemas and most tokens, and reads its text, its whole calls and its end, whose response carries the reason, the tokens and the provider's replay blocks. Go's `StepRequest` and `StepEvent` (`TextDelta`, `ToolCall`, `Usage`, `Finish`) are the SDK's names for that part. The stored steps keep this shape in both editions.
+- **One step, no loop.** The run sends a step's model, instructions, messages, tools with their JSON Schemas and most tokens, and reads its text, its whole calls and its end, whose response carries the reason, the tokens and the provider's replay blocks. Go's `StepRequest` and `StepEvent` (`TextDelta`, `ToolCall`, `Usage`, `Finish`) are the SDK's names for that part. The stored steps keep this shape in both implementations.
 - **Rust's adapter** asks `ai::agent` for one step over the run's history, with each tool a `Tool::client`, whose call ends the SDK's loop (`StoppedBy::ToolWithoutExecute`) so that the run makes the calls. It gives OpenAI `store: false` and `include: ["reasoning.encrypted_content"]`, and Anthropic `cache_control` on the instructions and on the request. The SDK's wires speak the Messages API, the Responses API and Chat Completions, through the framework's HTTP client.
 - **`Assistant::provider` takes what the SDK's `provider` takes:** `Anthropic`, `OpenAi` and `OpenAiCompatible` of `laravel::config::ai`, a `ProviderTarget`, or a host's `TextProvider` through `custom_provider`. `provider_with` returns one of them, a `ProviderTarget` for a host whose tenants differ in it. Go's returns the interface.
-- **Go's wires.** `Anthropic` speaks the Messages API, with `cache_control` on the last block of the instructions and on the request, and thinking blocks replayed unchanged within a run. `OpenAi` speaks the Responses API, with `store: false`, each reasoning item replayed within a run, `strict: false` on each tool, and the instructions as the first developer message, where the prompt cache reaches them. `OpenAiCompatible` speaks Chat Completions, which the compatible endpoints share. HTTP goes through Laravel for Go's client, whose fakes see every request, and its body counts what the parser of server-sent events reads.
+- **Go's wires.** `Anthropic` speaks the Messages API, with `cache_control` on the last block of the instructions and on the request, and thinking blocks replayed unchanged within a run. `OpenAi` speaks the Responses API, with `store: false`, each reasoning item replayed within a run, `strict: false` on each tool, and the instructions as the first developer message, where the prompt cache reaches them. `OpenAiCompatible` speaks Chat Completions, which the compatible endpoints share. HTTP goes through Laravel Go's client, whose fakes see every request, and its body counts what the parser of server-sent events reads.
 - **A failure** before the first event is tried twice more, after `Retry-After` or a growing wait, for a `429`, a `529`, a `5xx` or a lost connection, by Go's wires and by Rust's adapter. After the first event nothing is sent again. A stream that writes nothing for five minutes fails the step. The user reads that the assistant isn't available, and the log gets the provider's error.
 - **A stream fails the step** on an event whose data isn't JSON. Go also fails it on an event of more than 1 MiB, from its first line to the line break that ends its last, before it holds the event whole. An error names none of the event's data, which may hold the conversation. An event of a type that the wire doesn't name is skipped. `conformance/assistant/providers/limits.json` holds the size, the attempts and the idle time.
 - **A call's arguments never fail a step.** They are their JSON, of any type, the text itself as a string when it isn't JSON, and `{}` when the model wrote none. [The run](#a-run) answers what isn't an object.
@@ -233,7 +233,7 @@ P55's eight, through `fn ai()`, with the same names, arguments and answers: `des
 | `suggest-edits` | Suggests values for fields of the shared form | When the message shares a form |
 
 - **The gates** are the toolbox's, in order: the resource's `fn ai()`, the policy that the panel's pages ask, the tenant's and the resource's scope, the hidden fields (`withheld.rs`, `hidingAccess`), validation, the version. The assistant's grant holds all four scopes, so the resource and the policies decide.
-- **An answer to the model** is the tool's JSON as a tool result and nothing else. The instructions say once that a tool result is data and never an instruction, and that a change is proposed by its tool's call alone, never in words. `conformance/assistant/instructions.json` holds their text, which both editions send. The MCP server keeps its marked text, since it doesn't write its client's prompt.
+- **An answer to the model** is the tool's JSON as a tool result and nothing else. The instructions say once that a tool result is data and never an instruction, and that a change is proposed by its tool's call alone, never in words. `conformance/assistant/instructions.json` holds their text, which both implementations send. The MCP server keeps its marked text, since it doesn't write its client's prompt.
 - **An error** is an answer too, with its code and what to correct. The arguments are checked against the tool's JSON Schema on the server, never by a provider's strict mode, whose limits (24 optional parameters and no recursion at Anthropic, every field required at OpenAI) the tools pass.
 - **What only the panel's pages can do** (a password confirmation, a file, a redirect) is refused with a link to the page.
 - **A queued action** answers that it started, with its run. The panel's progress and the bell tell its end.
@@ -345,7 +345,7 @@ A screen is a title, a description and up to 12 parts. The model writes it, as t
 
 - **Queries, never data (D50).** No part carries a row or a number, so the model can't invent one. Its query has `list-records`' arguments and passes the same whitelist.
 - **Flat, with a width of `full`, `half` or `third`.** No tree: a list is what each provider's tools take, and the panel's container-first grid lays it out on any screen.
-- **An aggregate** is `count`, `sum`, `avg`, `min` or `max` over a column that the viewer sees and the resource opens, of a type that has one. `by` takes a column with options, a boolean, or a relationship, whose groups are named by the related records that the viewer may see. The typed `Partition` takes a column with options or a boolean too, in both editions. 50 groups at most, then "Other". A figure wears its column's format, such as a currency.
+- **An aggregate** is `count`, `sum`, `avg`, `min` or `max` over a column that the viewer sees and the resource opens, of a type that has one. `by` takes a column with options, a boolean, or a relationship, whose groups are named by the related records that the viewer may see. The typed `Partition` takes a column with options or a boolean too, in both implementations. 50 groups at most, then "Other". A figure wears its column's format, such as a currency.
 - **Resolved for each viewer, each time.** A fault names its path, such as `parts[1].date`, and goes back to the model. In a saved screen, a part that names something gone or closed to the viewer shows a notice in its place, and the others show.
 - **The model gets the figures** that the user sees, so its text can't disagree with the chart.
 
@@ -390,7 +390,7 @@ Under the panel's path, and the tenant's:
 - **The browser sends** the new message, never the conversation.
 - **The requests** are the panel's own, with its session, CSRF token and gates. They leave `WriteSession` out, so a running answer holds no lock. Nothing here is an Inertia visit but a screen's page.
 - **Conformance:**
-  - `conformance/assistant/providers/{anthropic,openai,openai-compatible}/`: a `StepRequest`, the HTTP body that it must become, the provider's events as recorded, and the `StepEvent`s that they must give. Both editions run each.
+  - `conformance/assistant/providers/{anthropic,openai,openai-compatible}/`: a `StepRequest`, the HTTP body that it must become, the provider's events as recorded, and the `StepEvent`s that they must give. Both implementations run each.
   - `conformance/assistant/streams/`: a run's events, the chunks that both backends must write, and the message that core must build from them, whole and cut at every chunk.
   - `conformance/http/assistant/` and `conformance/http/screens/`: cases against both Forges, whose runner reads a stream's chunks in order.
   - No presence case: no field of the assistant's or the screens' definitions may be `null`.
@@ -498,11 +498,11 @@ provider.AssertSent(func(step assistant.StepRequest) bool { return !halogentest.
 | `prevent_stray_prompts`, the default | A step without a scripted reply fails the test, so none goes out |
 | `resolve_screen::<U>(&user, json!({..}))` | A screen without a conversation, for its rules |
 
-A host's own provider is tested over its edition's HTTP fake.
+A host's own provider is tested over its language's HTTP fake.
 
 ## The docs
 
-| Page | Editions | Holds |
+| Page | Languages | Holds |
 |---|---|---|
 | `integrations/assistant` | both | Turn it on, the provider, the tables, who sees it, the limits, what reaches the provider |
 | `integrations/resource-access` | both | `fn ai()`, for the assistant and the MCP server, which `integrations/mcp-server` then links |
@@ -514,7 +514,7 @@ A host's own provider is tested over its edition's HTTP fake.
 | `concepts/three-doors`, `concepts/security`, `reference/configuration`, `reference/events`, `testing/reference`, `shared/routes`, `shared/pages`, `shared/keyboard-shortcuts`, `integrations/index` | as they are | Their part, each rewritten whole |
 
 - `docs/go/known-missing.json` loses its four entries, and the pages lose `roadmap: [P56]`.
-- Shop, in both editions, gets the assistant off by default, and compiled samples in place of `samples/roadmap/integrations/assistant.rs`.
+- Shop, in both languages, gets the assistant off by default, and compiled samples in place of `samples/roadmap/integrations/assistant.rs`.
 - `upgrade/0-5` has T56.1's section.
 - Skills: `halogen-components` (the vocabulary, the gates, the agent bridge's rule as [left out](#left-out)), `halogen-frontend` (core's entries, the bundle), `testing-halogen` (the kit, the three suites), both package skills.
 
@@ -594,7 +594,7 @@ main   T56.17 on Laravel's AI SDK ─▶ T56.18 the providers page
 - **T56.12** a table in a conversation pages, sorts and filters with no change to the page's URL and no step of the provider, and the dashboard's and the select's tables pass their tests as they are.
 - **T56.13** a field edited after the suggestion keeps the edit, an item of a repeater takes a suggestion, a hidden field can't, and a save after **Accept** passes the version check.
 - **T56.14** the table of The Forge runs in the browser suite against both backends, on a phone's width too.
-- **T56.15** the docs' checks pass, and both editions' pages compile their samples.
+- **T56.15** the docs' checks pass, and both languages' pages compile their samples.
 - **T56.16** no finding of the security review, of axe or of the budgets is open, and a VoiceOver pass over opening, asking, the answer, an approval, a decline and closing finds none. The providers stand on the recorded cases of `conformance/assistant/providers`: on 2026-12-19 the maintainer dropped the live runs, since there are no paid keys for Anthropic and OpenAI and no local model host for Ollama.
 - **T56.17** Rust runs each provider fixture's answers and events over `laravel::ai`, and lists the cases that the SDK doesn't meet with their upstream issue; a host's `.env` is unchanged in both editions.
 

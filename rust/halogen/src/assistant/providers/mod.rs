@@ -24,8 +24,8 @@ use super::provider::{
     ToolDefinition, Usage,
 };
 
-// `conformance/assistant/providers/limits.json` holds both editions to these. Rust holds an event to no size, as the
-// SDK reads each whole, from an endpoint that the host chose.
+// `conformance/assistant/providers/limits.json` holds both implementations to these. Rust holds an event to no size,
+// as the SDK reads each whole, from an endpoint that the host chose.
 const ATTEMPTS: u32 = 3;
 const IDLE_MINUTES: u64 = 5;
 

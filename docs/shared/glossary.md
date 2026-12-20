@@ -8,7 +8,7 @@ related:
   - reference/filament-map
 ---
 
-Halogen uses one word for each concept, in both editions, on the wire and in the browser. Each edition spells the API in its own language, so the table gives the concept, not a declaration. The last column names the closest Filament 6 concept, which may work differently.
+Halogen uses one word for each concept, in every language, on the wire and in the browser. Each language spells the API in its own idiom, so the table gives the concept, not a declaration. The last column names the closest Filament 6 concept, which may work differently.
 
 | Term | Meaning | Filament counterpart |
 |---|---|---|
@@ -128,7 +128,7 @@ A setter says by its name what it takes and where that runs:
 - **An ability** asks the policy on the server.
 - **A container size** applies the setting from that width of the component's container up.
 
-Each edition spells these with its own suffixes. Calling all of them callbacks hides where each runs and what it can read.
+Each language spells these with its own suffixes. Calling all of them callbacks hides where each runs and what it can read.
 
 ## Shared boundaries
 

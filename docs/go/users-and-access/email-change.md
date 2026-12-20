@@ -20,7 +20,7 @@ Call `Panel.EmailChangeVerification` and register the profile page on the same [
 
 ::include[../../../go/examples/shop/docs/users-and-access/email-change/admin/panel.go#users-and-access/email-change/1]{meta='title="admin/panel.go"'}
 
-Shop's `User` already implements Laravel for Go's [`auth.MustVerifyEmail`](email-verification.md#enable-the-verified-address-gate) and [`mail.Recipient`](password-reset.md). Add `ChangeEmail` to satisfy `accounts.HasEmailChangeVerification`, from Halogen's `halogenhq.dev/halogen/accounts`. Both routes use `auth.ModelUsers` from Laravel for Go to load the account by its authentication key.
+Shop's `User` already implements Laravel Go's [`auth.MustVerifyEmail`](email-verification.md#enable-the-verified-address-gate) and [`mail.Recipient`](password-reset.md). Add `ChangeEmail` to satisfy `accounts.HasEmailChangeVerification`, from Halogen's `halogenhq.dev/halogen/accounts`. Both routes use `auth.ModelUsers` from Laravel Go to load the account by its authentication key.
 
 ::include[../../../go/examples/shop/models/accounts.go#users-and-access/email-change/2]{meta='title="models/accounts.go"'}
 

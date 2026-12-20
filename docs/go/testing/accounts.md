@@ -53,7 +53,7 @@ An action that [asks for the password again](../users-and-access/password-confir
 
 Run the impersonation action with the `X-Inertia` header, and open the signed link that `halogentest.ImpersonationURL` reads from the answer. `halogentest.AssertImpersonating` checks whom the page shows and where the banner's stop link goes. The link is a `403` to anyone else.
 
-Send `DELETE /admin/impersonation` from that browser and check `halogentest.AssertNotImpersonating`. Each switch dispatches its event, which `halogentest.AssertSecurityEvent` finds in Laravel for Go's event fake. To start in the middle of an impersonation, use `halogentest.ImpersonatedBy`.
+Send `DELETE /admin/impersonation` from that browser and check `halogentest.AssertNotImpersonating`. Each switch dispatches its event, which `halogentest.AssertSecurityEvent` finds in Laravel Go's event fake. To start in the middle of an impersonation, use `halogentest.ImpersonatedBy`.
 
 ## Change an email address
 

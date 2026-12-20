@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Shop publishes product photos and keeps pending files and customer exports private. Configure the disks in [Laravel for Go](https://laravel.com/go/docs/0.x/filesystem) before naming them on the panel.
+Shop publishes product photos and keeps pending files and customer exports private. Configure the disks in [Laravel Go](https://laravel.com/go/docs/0.x/filesystem) before naming them on the panel.
 
 ## Choose a disk for each kind of file
 
@@ -30,7 +30,7 @@ A field on the disk named `public` uses public URLs by default. Other fields use
 
 Use durable storage that the web application and its workers share. A worker can finish an export on a different machine from the one that serves the download. Replacing a server during deployment must leave the file available.
 
-For S3-compatible storage, configure a private bucket and give the application and workers access to it. Laravel for Go adds the `s3` disk when you set `AWS_BUCKET`. For example, with credentials supplied by the runtime role, the disk settings can be
+For S3-compatible storage, configure a private bucket and give the application and workers access to it. Laravel Go adds the `s3` disk when you set `AWS_BUCKET`. For example, with credentials supplied by the runtime role, the disk settings can be
 
 ```ini {title=".env"}
 FILESYSTEM_DISK=s3

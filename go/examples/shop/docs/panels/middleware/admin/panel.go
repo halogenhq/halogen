@@ -1,5 +1,5 @@
-// Package admin holds the panel that times its requests, of the Go
-// edition's page "Add panel middleware" (docs/go/panels/middleware.md).
+// Package admin holds the panel that times its requests, of the page "Add
+// panel middleware" (docs/go/panels/middleware.md).
 package admin
 
 import (

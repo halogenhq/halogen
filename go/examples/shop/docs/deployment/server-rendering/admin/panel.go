@@ -1,6 +1,5 @@
 // Package admin holds a panel that renders its pages on the server, of the
-// Go edition's page "Render pages on the server"
-// (docs/go/deployment/server-rendering.md).
+// page "Render pages on the server" (docs/go/deployment/server-rendering.md).
 package admin
 
 //#region deployment/server-rendering/panel

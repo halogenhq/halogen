@@ -1,6 +1,5 @@
-// Package tests holds the tests of the Go edition's page "Test events,
-// notifications and collaboration"
-// (docs/go/testing/events-and-notifications.md).
+// Package tests holds the tests of the page "Test events, notifications and
+// collaboration" (docs/go/testing/events-and-notifications.md).
 package tests
 
 //#region testing/events-and-notifications/1

@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Entry basics"
+// Package tests holds the test of the page "Entry basics"
 // (docs/go/infolists/entry-basics.md).
 package tests
 

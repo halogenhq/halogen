@@ -2,7 +2,9 @@
 
 [![crates.io](https://img.shields.io/crates/v/halogen)](https://crates.io/crates/halogen) [![docs.rs](https://img.shields.io/docsrs/halogen)](https://docs.rs/halogen)
 
-Declare an admin panel for Laravel for Rust with typed model columns and policy methods. This crate handles requests, validates input and sends an Inertia schema to your renderer. The `halogen-react` crate embeds the browser assets.
+Open-source admin panels for Laravel.
+
+This crate is Halogen for Laravel Rust. Declare an admin panel with typed model columns and policy methods, and the crate handles requests, validates input and sends an Inertia schema to your renderer. The `halogen-react` crate embeds the browser assets.
 
 ## Install
 

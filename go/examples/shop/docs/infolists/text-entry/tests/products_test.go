@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "TextEntry"
+// Package tests holds the test of the page "TextEntry"
 // (docs/go/infolists/text-entry.md).
 package tests
 

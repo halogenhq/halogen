@@ -13,7 +13,7 @@ A product form starts with a Go declaration. The server describes the controls, 
 
 ## Declarations produce descriptions
 
-Builders take pointers to the fields of a Laravel for Go model and produce schema values. This form binds a product's SKU and category:
+Builders take pointers to the fields of a Laravel Go model and produce schema values. This form binds a product's SKU and category:
 
 ::include[../../../go/examples/shop/docs/concepts/schema-and-renderers/admin/products.go#concepts/schema-and-renderers/1]{meta='title="admin/products.go"'}
 
@@ -21,7 +21,7 @@ The browser receives field names, labels and options such as `maxLength`. A fiel
 
 Functions, policies and hooks remain server code. Their answers can enter page props; their code doesn't. Expressions passed to `VisibleWhen` are data that both the browser and the server evaluate.
 
-## One contract for both editions
+## One contract for every language
 
 The hand-written JSON Schema files under `contract/v1` define the wire. They cover the UI schema, pages, shared props, records, errors, query strings, uploads and broadcasts. Go's types in `halogenhq.dev/halogen/schema` implement that contract on `encoding/json/v2`; their tests validate every frozen case against a copy of the contract that the package embeds, and read each one into its type and back. Core's TypeScript types are generated from the contract, with no backend language as their source.
 
@@ -57,7 +57,7 @@ The visible resource schema supplies the content hash for an Inertia `once` prop
 
 ## Why it works this way
 
-A neutral contract lets different backends and renderers agree on observable behaviour. The Rust and Go editions emit the same schema, and one renderer draws both. It also makes projection testable without a browser. A renderer must implement that contract and its conformance suite; choosing another renderer is more work than replacing a stylesheet.
+A neutral contract lets different backends and renderers agree on observable behaviour. Halogen for Laravel Rust and Halogen for Laravel Go emit the same schema, and one renderer draws both. It also makes projection testable without a browser. A renderer must implement that contract and its conformance suite; choosing another renderer is more work than replacing a stylesheet.
 
 PHP Filament's Blade and Livewire drawing sits closer to server components. Halogen uses a serialized boundary so presentation can vary independently of typed declarations. Its initial schema has a transfer cost, which browser reuse reduces on subsequent visits.
 

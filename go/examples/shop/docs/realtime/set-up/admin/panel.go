@@ -1,8 +1,7 @@
 // Package admin holds the broadcasting panel and the shipping notice of the
-// Go edition's page "Set up broadcasting" (docs/go/realtime/set-up.md),
-// whose panel the pages "Realtime and collaboration"
-// (docs/go/realtime/index.md) and "Run realtime in production"
-// (docs/go/deployment/realtime.md) show too.
+// page "Set up broadcasting" (docs/go/realtime/set-up.md), whose panel the
+// pages "Realtime and collaboration" (docs/go/realtime/index.md) and "Run
+// realtime in production" (docs/go/deployment/realtime.md) show too.
 package admin
 
 //#region realtime/index/1

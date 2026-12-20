@@ -593,7 +593,7 @@ func reviewThread(ctx context.Context, editor, admin *models.User) error {
 	return err
 }
 
-// It writes the table's row itself, with the ULID of the moment it was posted, as The Forge's Rust edition does.
+// It writes the table's row itself, with the ULID of the moment it was posted, as the Rust Forge does.
 func message(
 	ctx context.Context,
 	contextType, contextKey string,

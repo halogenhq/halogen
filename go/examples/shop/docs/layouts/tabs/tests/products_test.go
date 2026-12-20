@@ -1,5 +1,4 @@
-// Package tests holds the test of the Go edition's page "Tabs"
-// (docs/go/layouts/tabs.md).
+// Package tests holds the test of the page "Tabs" (docs/go/layouts/tabs.md).
 package tests
 
 //#region layouts/tabs/10

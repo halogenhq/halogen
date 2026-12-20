@@ -1,5 +1,5 @@
 // Package admin holds the orders' lines that the palette finds under their
-// order, of the Go edition's page "Make records findable from global search"
+// order, of the page "Make records findable from global search"
 // (docs/go/resources/global-search.md).
 package admin
 

@@ -1,5 +1,5 @@
-// Package policies holds the products' policy of the Go edition's page
-// "Authorize a resource" (docs/go/resources/authorization.md).
+// Package policies holds the products' policy of the page "Authorize a
+// resource" (docs/go/resources/authorization.md).
 package policies
 
 //#region resources/authorization/1

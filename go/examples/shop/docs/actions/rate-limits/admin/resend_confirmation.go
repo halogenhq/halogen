@@ -1,5 +1,5 @@
-// Package admin holds the order confirmation that a user resends three
-// times an hour, of the Go edition's page "Limit how often an action runs"
+// Package admin holds the order confirmation that a user resends three times
+// an hour, of the page "Limit how often an action runs"
 // (docs/go/actions/rate-limits.md).
 package admin
 

@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Add a View page"
+// Package admin holds the samples of the page "Add a View page"
 // (docs/go/resources/view-page.md).
 package admin
 

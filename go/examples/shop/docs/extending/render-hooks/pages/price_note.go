@@ -1,5 +1,5 @@
 // Package admin holds the price note on the product's create and edit pages
-// of the Go edition's page "Insert content with render hooks"
+// of the page "Insert content with render hooks"
 // (docs/go/extending/render-hooks.md).
 package admin
 

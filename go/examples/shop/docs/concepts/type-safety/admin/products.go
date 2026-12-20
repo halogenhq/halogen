@@ -1,6 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Types, boot
-// checks and request checks" (docs/go/concepts/type-safety.md) that a
-// panel's package holds.
+// Package admin holds the samples of the page "Types, boot checks and request
+// checks" (docs/go/concepts/type-safety.md) that a panel's package holds.
 package admin
 
 //#region concepts/type-safety/1

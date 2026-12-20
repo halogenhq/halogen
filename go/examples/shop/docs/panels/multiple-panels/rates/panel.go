@@ -1,5 +1,5 @@
 // Package warehouse holds the warehouse's panel with its own options of a
-// shared page, of the Go edition's page "Run several panels"
+// shared page, of the page "Run several panels"
 // (docs/go/panels/multiple-panels.md).
 package warehouse
 

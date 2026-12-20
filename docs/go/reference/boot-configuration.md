@@ -500,7 +500,7 @@ Your application supplies its own labels in English and each language configured
 halogen: the admin panel: the panel's time zone: "Asia/Saigon City" isn't a time zone of the IANA database, such as "Asia/Ho_Chi_Minh": unknown time zone Asia/Saigon City
 ```
 
-Pass `Timezone` a zone of the IANA database, such as `Asia/Ho_Chi_Minh`. Laravel for Go embeds the database, so every valid name loads on any server.
+Pass `Timezone` a zone of the IANA database, such as `Asia/Ho_Chi_Minh`. Laravel Go embeds the database, so every valid name loads on any server.
 
 ### An invalid formatting locale
 

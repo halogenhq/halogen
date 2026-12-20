@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Build a page
-// from fields, tables and widgets" (docs/go/pages/schema-pages.md).
+// Package admin holds the samples of the page "Build a page from fields,
+// tables and widgets" (docs/go/pages/schema-pages.md).
 package admin
 
 //#region pages/schema-pages/2

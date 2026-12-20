@@ -12,7 +12,7 @@ const host = path.join(root, '.stubs');
 
 const stub = (file: string) => readFileSync(path.join(stubs, file), 'utf8');
 
-// As both editions' generators replace each `{{ key }}`.
+// As both implementations' generators replace each `{{ key }}`.
 function fill(text: string, values: Record<string, string>): string {
     return Object.entries(values).reduce((filled, [key, value]) => filled.replaceAll(`{{ ${key} }}`, value), text);
 }

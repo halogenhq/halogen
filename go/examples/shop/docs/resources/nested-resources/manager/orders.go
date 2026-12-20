@@ -1,5 +1,5 @@
-// Package manager holds the orders whose lines show in a relation manager,
-// of the Go edition's page "Nest a resource under its parent"
+// Package manager holds the orders whose lines show in a relation manager, of
+// the page "Nest a resource under its parent"
 // (docs/go/resources/nested-resources.md).
 package manager
 

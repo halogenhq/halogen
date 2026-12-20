@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Filter basics"
+// Package tests holds the test of the page "Filter basics"
 // (docs/go/tables/filter-basics.md).
 package tests
 

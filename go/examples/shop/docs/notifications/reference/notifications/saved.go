@@ -1,5 +1,5 @@
-// Package notifications holds the notifications of the Go edition's page
-// "Notification options" (docs/go/notifications/reference.md).
+// Package notifications holds the notifications of the page "Notification
+// options" (docs/go/notifications/reference.md).
 package notifications
 
 //#region notifications/reference/1

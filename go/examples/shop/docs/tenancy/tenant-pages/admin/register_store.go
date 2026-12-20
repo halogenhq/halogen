@@ -1,6 +1,5 @@
-// Package admin holds the pages that register and edit a store, of the Go
-// edition's page "Switch, register and manage tenants"
-// (docs/go/tenancy/tenant-pages.md).
+// Package admin holds the pages that register and edit a store, of the page
+// "Switch, register and manage tenants" (docs/go/tenancy/tenant-pages.md).
 package admin
 
 //#region tenancy/tenant-pages/3

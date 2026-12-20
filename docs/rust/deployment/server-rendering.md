@@ -77,7 +77,7 @@ Keep the process running beside the application, under the same supervisor:
 node bootstrap/ssr/app.js
 ```
 
-It listens on `127.0.0.1:13714`, where Laravel for Rust sends each page. `GET /health` answers once it's ready. Outside debug mode Laravel looks for `bootstrap/ssr/app.js` once, so start the application after the command.
+It listens on `127.0.0.1:13714`, where Laravel Rust sends each page. `GET /health` answers once it's ready. Outside debug mode Laravel looks for `bootstrap/ssr/app.js` once, so start the application after the command.
 
 Start the process again whenever you run the command. A build of the theme, of an asset module or of a catalog changes the panel's asset version, and a process from before it renders none of the panel's pages.
 

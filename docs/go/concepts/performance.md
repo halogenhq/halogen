@@ -123,7 +123,7 @@ Each count is the most that the page may take, with the requests' headers in its
 
 ## The benchmark
 
-The Go Forge's [panel benchmark](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/bench/bench_test.go) sends each request through routing, middleware, policies, Halogen and the database, without a socket. It grows the subscribers, posts and comments to each requested number of rows, with the rows and the cases of the Rust edition's benchmark, under the same names.
+The Go Forge's [panel benchmark](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/bench/bench_test.go) sends each request through routing, middleware, policies, Halogen and the database, without a socket. It grows the subscribers, posts and comments to each requested number of rows, with the rows and the cases of the Rust Forge's benchmark, under the same names.
 
 Each case reports its median and 99th-percentile latency, CPU time, queries, policy calls, payload and allocations, with the plans of its queries. It samples for the `-benchtime` that the command gives, ten seconds below.
 
@@ -271,7 +271,7 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
     go test -tags bench ./bench -run '^$' -bench . -benchtime 10s -timeout 0
 ```
 
-An SQLite URL, such as `sqlite:///tmp/halogen_bench.sqlite`, measures that engine. `BENCH_REUSE=1` keeps the database that an earlier run left, `BENCH_OUT` names the JSON report to write, and `BENCH_BASELINE` an earlier report to compare with. The tables go to standard output. `bench.yml` runs both editions' benchmarks on PostgreSQL each Monday and on demand, against the last passing report.
+An SQLite URL, such as `sqlite:///tmp/halogen_bench.sqlite`, measures that engine. `BENCH_REUSE=1` keeps the database that an earlier run left, `BENCH_OUT` names the JSON report to write, and `BENCH_BASELINE` an earlier report to compare with. The tables go to standard output. `bench.yml` runs the Go and Rust benchmarks on PostgreSQL each Monday and on demand, against the last passing report.
 
 Against a baseline, a run fails when a case's queries or policy calls grow, or its payload by more than 5%. It lists the medians more than 30% and 5 ms slower without failing, since latency follows the machine. A run on demand without the comparison makes the next baseline, after a change whose cost is intended.
 

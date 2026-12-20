@@ -3,7 +3,7 @@ name: writing-laravel-rust-packages
 description: Use for Halogen's Rust packages and generated host code. Covers panel registration, plugins, model and store resources, related values, writes and actions, rendering, middleware, routes, jobs, Inertia, accounts, tokens, the API, MCP, assistant and saved screens. Includes references for tenants, billing, assets, commands and generators. Pair with halogen-components for builders or wire changes.
 ---
 
-# Writing Halogen's packages for Laravel for Rust
+# Writing Halogen's packages for Laravel Rust
 
 Follow a host declaration from the service provider to a request that uses it. Identify what the host decides when it builds the panel, what registration can check and what depends on the caller. For example, a plugin can add a column to several resources at boot. Each list still needs to decide whether this user can see the column or search its values in this tenant.
 
@@ -215,7 +215,7 @@ In `RequestContext`, set the locale, handle a remembered login and resolve appea
 
 ### Catalogs
 
-Change `packages/core/lang/en.json` and `packages/core/lang/vi.json` together. Include accessible names and check the interpolation variables in both languages. CI copies the catalogs to `rust/halogen/resources/lang/` and `go/internal/lang/`. See `i18n/mod.rs` for the Rust embeds. A host can offer `vi` directly and override individual messages with `Panel::translations`. The Forge's overrides live in `rust/examples/demo/resources/lang/overrides/`.
+Change `packages/core/lang/en.json` and `packages/core/lang/vi.json` together. Include accessible names and check the interpolation variables in both locales. CI copies the catalogs to `rust/halogen/resources/lang/` and `go/internal/lang/`. See `i18n/mod.rs` for the Rust embeds. A host can offer `vi` directly and override individual messages with `Panel::translations`. The Forge's overrides live in `rust/examples/demo/resources/lang/overrides/`.
 
 For application labels, register a typed catalog with `Panel::catalog`. Supply panel-specific translations with `catalog_translations`. Cover all panel locales in the host. A plugin supplies English and can fall back to it for a locale it omits. Check every supplied locale for missing keys at boot. Ship complete English and Vietnamese catalogs for official plugins.
 

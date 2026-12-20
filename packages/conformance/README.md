@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@halogenhq/conformance)](https://www.npmjs.com/package/@halogenhq/conformance) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/frontend-conformance)
 
-Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
+Conformance suites for the renderers and plugins of Halogen, open-source admin panels for Laravel.
 
 This package tests renderers and custom elements against Halogen's shared contract. It supplies the schema corpus, the element fixtures, the list's and the action's cases and the suites for behaviour and accessibility. The suites have no UI framework dependency.
 

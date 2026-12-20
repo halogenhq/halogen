@@ -1,5 +1,5 @@
 // Package plugins holds a plugin whose resource the panel files in its
-// cluster, of the Go edition's page "Group resources in a cluster"
+// cluster, of the page "Group resources in a cluster"
 // (docs/go/panels/clusters.md).
 package plugins
 

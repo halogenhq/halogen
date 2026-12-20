@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Wizard"
+// Package admin holds the samples of the page "Wizard"
 // (docs/go/layouts/wizard.md) that a panel's package holds.
 package admin
 

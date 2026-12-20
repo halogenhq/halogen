@@ -1,4 +1,4 @@
-// Package admin holds the sample of the Go edition's page "CodeEntry"
+// Package admin holds the sample of the page "CodeEntry"
 // (docs/go/infolists/code-entry.md) that a panel's package holds.
 package admin
 

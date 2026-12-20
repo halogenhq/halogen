@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Column basics"
+// Package tests holds the test of the page "Column basics"
 // (docs/go/tables/column-basics.md).
 package tests
 

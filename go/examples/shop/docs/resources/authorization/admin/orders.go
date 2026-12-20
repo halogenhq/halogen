@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Authorize a
-// resource" (docs/go/resources/authorization.md).
+// Package admin holds the samples of the page "Authorize a resource"
+// (docs/go/resources/authorization.md).
 package admin
 
 //#region resources/authorization/2

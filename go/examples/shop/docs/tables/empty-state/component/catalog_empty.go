@@ -1,5 +1,5 @@
-// Package admin holds the empty list's own component of the Go edition's
-// page "Design the empty state" (docs/go/tables/empty-state.md).
+// Package admin holds the empty list's own component of the page "Design the
+// empty state" (docs/go/tables/empty-state.md).
 package admin
 
 import "halogenhq.dev/halogen/table"

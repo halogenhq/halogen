@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Handle
-// concurrent edits" (docs/go/resources/stale-saves.md).
+// Package admin holds the samples of the page "Handle concurrent edits"
+// (docs/go/resources/stale-saves.md).
 package admin
 
 //#region resources/stale-saves/2

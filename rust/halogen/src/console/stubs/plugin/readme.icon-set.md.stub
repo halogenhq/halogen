@@ -1,5 +1,5 @@
 ## Drawings
 
-Each edition's `icons.json` holds the set's drawings, which its package embeds: an object from an icon's name, which starts with `{{ id }}-`, to its SVG elements on a grid of 24 by 24, in the format of [`lucide-static`'s `icon-nodes.json`](https://lucide.dev/guide/packages/lucide-static). An element is one of SVG's basic shapes with its geometry and paint attributes, over lucide's defaults: no fill, a stroke of the text's color 2 wide, round caps and joins. Keep the editions' copies the same.
+Each language's `icons.json` holds the set's drawings, which its package embeds: an object from an icon's name, which starts with `{{ id }}-`, to its SVG elements on a grid of 24 by 24, in the format of [`lucide-static`'s `icon-nodes.json`](https://lucide.dev/guide/packages/lucide-static). An element is one of SVG's basic shapes with its geometry and paint attributes, over lucide's defaults: no fill, a stroke of the text's color 2 wide, round caps and joins. Keep the languages' copies the same.
 
 The set starts with a square for each place where a panel shows an icon of its own. Draw each, and keep an icon for every place, which the tests check.

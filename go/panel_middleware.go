@@ -3,7 +3,7 @@ package halogen
 import "go.laravel.com/web"
 
 // Middleware adds middleware to every route of the panel, its login page
-// included, such as Laravel for Go's CacheHeaders:
+// included, such as Laravel Go's CacheHeaders:
 //
 //	panel.Middleware(middleware.CacheHeaders{Private: true, NoCache: true})
 //

@@ -46,7 +46,7 @@ A report over a time range of the user's choosing takes a query type as `Props`'
 
 ::include[../../../go/examples/shop/docs/pages/custom-pages/query/scan_to_ship.go#pages/custom-pages/2]{meta='title="admin/scan_to_ship.go"'}
 
-Laravel for Go's `r.Query` reads `ScanQuery` from the query string by its `json` tags before `Props` runs. An optional parameter that doesn't fit its field stays at its zero value, and a required one that fails is a `400`. The page defaults to 12 hours and clamps the window to 1 through 72 hours, so a visit can't ask for an unbounded report.
+Laravel Go's `r.Query` reads `ScanQuery` from the query string by its `json` tags before `Props` runs. An optional parameter that doesn't fit its field stays at its zero value, and a required one that fails is a `400`. The page defaults to 12 hours and clamps the window to 1 through 72 hours, so a visit can't ask for an unbounded report.
 
 ## Authorize every write
 

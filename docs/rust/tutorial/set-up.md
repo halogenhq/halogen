@@ -116,7 +116,7 @@ Visit `/admin` at the address the server prints. Sign in as Olivia, switch colou
 
 ## What you built
 
-- A Laravel for Rust application connected to Shop's database.
+- A Laravel Rust application connected to Shop's database.
 - A team model with admin and staff factory states.
 - Two development accounts that pass the panel access check.
 - A branded dashboard at `/admin`.
