@@ -2,18 +2,19 @@
 // the login page. No parameter fits beside a catch-all, so each resource's path is fixed.
 
 use laravel::http::MiddlewareGroup;
-use laravel::http::middleware::{LimitBody, Throttle};
+use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
 use super::auth::{AuthenticateApi, METADATA_PATH, metadata};
 use super::handlers::{self, Place, RouteParams, panel_actions, runs, search};
 use super::openapi;
 use crate::http::middleware::ReportMaintenance;
+use crate::http::network::ThrottleByNetwork;
 use crate::panel::AnyPanel;
 use crate::{Panel, PanelId, PanelUser};
 
 // The limits per user narrow it once the credential is read (D49).
-const PER_ADDRESS: u32 = 600;
+const PER_NETWORK: u32 = 600;
 
 const MAX_BODY: usize = 4 << 20;
 
@@ -34,14 +35,14 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
     let (has_search, has_actions) = (api.has_search, !api.actions.is_empty());
     let served = served(panel);
     let stack = MiddlewareGroup::new()
-        .with(Throttle::per_minute(PER_ADDRESS).bucket("halogen.api"))
+        .with(ThrottleByNetwork::per_minute(PER_NETWORK, "halogen.api"))
         .with(LimitBody::bytes(MAX_BODY))
         .with(ReportMaintenance)
         .with(AuthenticateApi(panel.clone()));
     let register = |route: &mut Router| {
         route
             .get(&format!("{METADATA_PATH}{path}"), metadata::<U, I>)
-            .middleware(Throttle::per_minute(60).bucket("halogen.api-metadata"));
+            .middleware(ThrottleByNetwork::per_minute(60, "halogen.api-metadata"));
         route.prefix(&path).middleware(stack).group(|route| {
             route.get("/openapi.json", openapi::show::<U, I>);
             if has_search {

@@ -133,7 +133,8 @@ func (a *Accounts) socialCallback(r *web.Request, p accountsession.SocialProvide
 		return web.Fail(err)
 	}
 	account := string(p.Name) + ":" + profile.ID
-	limits := []bucket{{"halogen.login:" + account + "|" + r.IP(), rate.PerMinute(5)}, {"halogen.login.ip:" + r.IP(), a.services.LoginLimit}}
+	network := Network(r.IP())
+	limits := []bucket{{"halogen.login:" + account + "|" + network, rate.PerMinute(5)}, {"halogen.login.ip:" + network, a.services.LoginLimit}}
 	for _, b := range limits {
 		if _, err := rate.Check(r, b.key, b.limit); err != nil {
 			tooMany, locked := errors.AsType[*rate.TooManyAttemptsError](err)

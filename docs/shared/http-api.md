@@ -56,7 +56,7 @@ WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known
 
 A token that is unknown, expired, revoked or for another server gets the same `401`, whose challenge ends with `error="invalid_token"`.
 
-The metadata answers at that URL, at most 60 times a minute from one address, with `Cache-Control: public, max-age=3600`. Its `resource` is the API's URL that the script called, the panel's or a tenant's. With the panel's [OAuth server](../rust/integrations/oauth.md), `authorization_servers` names the panel's URL, and a client asks the user for a token with the API's URL as its `resource` (RFC 8707). An OAuth token works only at the URL that it was issued for, so the API refuses one for the MCP server, or for another tenant's API, as `invalid_token`.
+The metadata answers at that URL, at most 60 times a minute from one network, an IPv4 address or an IPv6 `/64`, with `Cache-Control: public, max-age=3600`. Its `resource` is the API's URL that the script called, the panel's or a tenant's. With the panel's [OAuth server](../rust/integrations/oauth.md), `authorization_servers` names the panel's URL, and a client asks the user for a token with the API's URL as its `resource` (RFC 8707). An OAuth token works only at the URL that it was issued for, so the API refuses one for the MCP server, or for another tenant's API, as `invalid_token`.
 
 | Scope | Opens |
 |---|---|
@@ -256,7 +256,7 @@ The panel's own pages report failed validation as [Inertia errors](flash-and-err
 |---|---|
 | Calls of one user, across their tokens | 120 a minute |
 | Writes and action runs among those calls | 30 a minute |
-| Calls from one address, before the token is read | 600 a minute |
+| Calls from one network, before the token is read | 600 a minute |
 | Searches of one user | 60 a minute |
 | Records on a page | 50 |
 | A request's body | 4 MiB |

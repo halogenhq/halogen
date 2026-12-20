@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -16,7 +15,7 @@ import (
 )
 
 // A minute, counted apart, since a form sends them as the user fills it in.
-var precognitionThrottle = middleware.ThrottlePerMinute(60).WithBucket("halogen.precognition")
+var precognitionThrottle = throttlePerMinute(60, "halogen.precognition")
 
 var errPrecognitionValid = errors.New("halogen: the precognitive request's input is valid")
 

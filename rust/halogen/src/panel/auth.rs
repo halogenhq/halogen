@@ -178,7 +178,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// login page. The sign-up logs the new user in; with
     /// [`email_verification`](Self::email_verification), it sends them a link and keeps them on the
     /// prompt, so they open the panel only once their address is verified. Two sign-ups a minute from
-    /// one address, and two for one login, are allowed, and each dispatches Laravel's own `Registered`
+    /// one network, and two for one login, are allowed, and each dispatches Laravel's own `Registered`
     /// and [`Registered`](crate::events::Registered).
     pub fn registration<P: Registration<User = U>>(mut self) -> Self {
         self.checks.sets("registration");
@@ -305,8 +305,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// passkey or a recovery code when they turned a second factor on, and keeps when they answered in
     /// the session, for that user alone. A user with neither, whose
     /// [`auth_password`](laravel::auth::Authenticatable::auth_password) is `None`, confirms by logging
-    /// in. It allows 5 wrong answers a minute for a user from an address and
-    /// the [`login_rate_limit`](Self::login_rate_limit) for the address, and dispatches
+    /// in. It allows 5 wrong answers a minute for a user from a network and
+    /// the [`login_rate_limit`](Self::login_rate_limit) for the network, and dispatches
     /// [`PasswordConfirmed`](crate::events::PasswordConfirmed) or
     /// [`PasswordConfirmationFailed`](crate::events::PasswordConfirmationFailed).
     ///
@@ -332,7 +332,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Set it above the slowest path on the panel's hardware, a password check at the application's
     /// bcrypt cost with the user's queries. A request that takes longer answers at once and logs a
     /// warning with its budget and the time it took. A throttled attempt answers at once, since the
-    /// throttle counts by address and login whether or not the account exists.
+    /// throttle counts by network and login whether or not the account exists.
     ///
     /// # Panics
     ///
@@ -441,11 +441,12 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Throttles the failed logins from one IP address, whatever login they try, to `limit`, rather
-    /// than five a minute, as in `login_rate_limit(Limit::per_minute(10))`. Above it, every attempt
-    /// from the address, a right password's too, is a `429` until the limit lets one through. A
-    /// success doesn't count, so staff who share an office's address don't lock each other out.
-    /// The address is `request.ip()`: behind a load balancer, trust it with
+    /// Throttles the failed logins from one network, an IPv4 address or an IPv6 `/64`, whatever login
+    /// they try, to `limit`, rather than five a minute, as in
+    /// `login_rate_limit(Limit::per_minute(10))`. Above it, every attempt from the network, a right
+    /// password's too, is refused on the login field until the limit lets one through. A success
+    /// doesn't count, so staff who share an office's address don't lock each other out. The network
+    /// is that of `request.ip()`: behind a load balancer, trust it with
     /// `middleware.trust_proxies([..])`, or every user shares its address.
     pub fn login_rate_limit(mut self, limit: Limit) -> Self {
         self.checks.sets("login_rate_limit");

@@ -157,7 +157,7 @@ type bucket struct {
 }
 
 func limitLink(r *web.Request, scope, panel, id string) error {
-	for _, key := range []string{scope + ".ip:" + panel + "|" + r.IP(), scope + ":" + panel + "|" + id} {
+	for _, key := range []string{scope + ".ip:" + panel + "|" + Network(r.IP()), scope + ":" + panel + "|" + id} {
 		if _, err := rate.Attempt(r, key, rate.PerMinute(6)); err != nil {
 			return err
 		}
