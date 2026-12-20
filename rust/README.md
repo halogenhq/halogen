@@ -78,7 +78,7 @@ The roles page's policy is `RolePolicy`, whose abilities a role grants like any 
 | `RolePolicy::update` | Edit a role, except the super-admin role and, under a tenant, the application's roles, which are a super admin's |
 | `RolePolicy::delete` | Delete a role, except the super-admin role, which nobody deletes, and, under a tenant, the application's roles |
 
-The Go edition names them the same. Give a policy of your own another owner than `RolePolicy`, since one grant would answer both.
+The Go module names them the same. Give a policy of your own another owner than `RolePolicy`, since one grant would answer both.
 
 ## Panels and tenants
 
@@ -104,7 +104,7 @@ laravel-permission reads its settings from the environment, such as `PERMISSION_
 
 `Permissions::cluster::<C>()` files the roles page in a cluster instead of a sidebar group.
 
-The plugin's texts are in its catalog, `lang/en.json`, which the Go edition matches key for key.
+The plugin's texts are in its catalog, `lang/en.json`, which the Go module matches key for key.
 
 ## Compatibility
 
