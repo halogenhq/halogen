@@ -791,7 +791,7 @@ On 2026-12-20 the maintainer decided:
 - **Rust's assistant in 0.5 calls its providers through Halogen's own AI clients,** for Anthropic, OpenAI and Groq, because laravel-rust 0.4.0 has no AI SDK. `main` keeps P56 T56.17's adapter over `laravel::ai`.
 - **Halogen 0.6.0 moves to Laravel 0.5.**
 
-Why: the maintainer wants the features and the pending security fixes out without waiting for an unscheduled Laravel 0.5. A build on 0.4.0 fails only on `laravel::ai` in Rust, and on one IPv6 helper in Go.
+Why: the maintainer wants the features out without waiting for an unscheduled Laravel 0.5. A build on 0.4.0 fails only on `laravel::ai` in Rust, and on one IPv6 helper in Go.
 
 Amends:
 - **D75:** each Halogen minor names the Laravel minor it requires, and Halogen's number doesn't follow Laravel's.
