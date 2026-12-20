@@ -4,25 +4,28 @@ description: Configure isolated databases, contract checks and authenticated req
 type: how-to
 related:
   - testing/index
+  - testing/reference
   - concepts/type-safety
   - concepts/writes
 prerequisites:
-  - testing/set-up
+  - testing/index
 ---
 
 Build feature tests with one database per test and users whose roles match your policies. [Install Halogen](../getting-started/installation.md) before you configure the test application.
 
 ## Import the test packages [#import-the-preludes]
 
-A panel test imports Laravel for Go's `laraveltest` through your application's `tests` package, and Halogen's `halogentest`. `tests.New(t)` boots the application for one test. `ActingAs` returns a client that sends its requests as the user. `webtest`'s assertions read the response: `AssertInertia` checks the page's component and `AssertProp` a prop at its dotted path.
+A panel test imports your application's `tests` package, whose `tests.New(t)` boots the application for one test through Laravel for Go's `laraveltest`, and Halogen's `halogentest`. `ActingAs` returns a client that sends its requests as the user. The response has Laravel's assertions: `AssertOK` checks its status, and `AssertProp` a prop of the page at its dotted path. `halogentest.ReadList` checks that the page is a resource's list and returns its table's assertions.
 
 ::include[../../../go/examples/shop/docs/testing/set-up/tests/orders_test.go#testing/set-up/1]{meta='title="tests/orders_test.go"'}
 
-Paths are the panel's own: Shop's admin panel is at `/admin`, and its orders list at `/admin/orders`. `halogentest`'s assertions take the response and the test's `t`. They fail the test with what they expected and what the page holds.
+Paths are the panel's own: Shop's admin panel is at `/admin`, and its orders list at `/admin/orders`. `halogentest`'s functions take the response and the test's `t`. They fail the test with what they expected and what the page holds.
+
+Keep `AssertInertia` for the pages of your application. It also looks for the component's file in `resources/js/pages`, the directory of the pages in Laravel for Go's skeleton. A panel's pages come with its renderer, so there it fails with `the Inertia page "Halogen/Resources/Index" has no file in …/resources/js/pages`. [The readers](reference.md#assertions-on-a-page) tell a panel's pages apart.
 
 ## Check every page against the contract
 
-`halogentest` checks every page it reads against `contract/v1`, with nothing to configure. It checks a full visit's props against its component's definition, a partial reload's props one at a time, the flash, the validation errors and the JSON that the endpoints answer. A failure names the page's component and each rule it breaks.
+`halogentest` checks every page that it reads against `contract/v1`, with nothing to configure. It checks a full visit's props against its component's definition, a partial reload's props one at a time, the flash, the validation errors and the JSON that the endpoints answer. A failure names the page's component and each rule that it breaks.
 
 The contract's files are embedded in the module that your `go.mod` requires, so the checks match the Halogen version that your application runs on. Only your `_test.go` files import `halogentest`, so your application's binary leaves the checks out.
 
@@ -42,7 +45,7 @@ go test ./...
 
 ## Make a user of each role
 
-Create records through factories and set the values your assertions depend on. Shop's user factory makes an admin, and the `factories.Staff` state makes a member of the staff. Leave out `ActingAs` to send a guest's request.
+Create records through factories and set the values that your assertions depend on. Shop's user factory makes an admin, and the `factories.Staff` state makes a member of the staff. Leave out `ActingAs` to send a guest's request.
 
 ::include[../../../go/examples/shop/docs/testing/set-up/tests/customers_test.go#testing/set-up/5]{meta='title="tests/customers_test.go"'}
 
@@ -50,7 +53,7 @@ The record assertions take the record's route key, the customer's ID here. A lis
 
 ## Pass the second factor and the tenant
 
-Logging in alone doesn't pass the panel's multi-factor challenge. When a test exercises a protected feature rather than the challenge, give the client a context in which the user passed it. Call `client.WithContext` with a function that returns `halogentest.WithMultiFactorChallengePassed(ctx, &user)`. Leave the challenge in place for [account tests](accounts.md).
+A login alone doesn't pass the panel's multi-factor challenge. When a test exercises a protected feature rather than the challenge, give the client a context in which the user passed it. Call `client.WithContext` with a function that returns `halogentest.WithMultiFactorChallengePassed(ctx, &user)`. Leave the challenge in place for [account tests](accounts.md).
 
 A panel with tenants takes the tenant in the path, such as `/shops/{tenant}/orders` with a store's slug in place of `{tenant}`, once the user is a member. Another panel answers at its own path. Keep repeated session setup in a helper of your `tests` package.
 

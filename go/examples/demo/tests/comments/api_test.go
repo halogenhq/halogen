@@ -103,3 +103,35 @@ func TestTheSweepHearsWhichPartOfItsSelectionTheQueueDoesntTake(t *testing.T) {
 		t.Errorf("the read token moved the comment from %s to %s", before, after)
 	}
 }
+
+func TestTheQueueTheScriptAndTheAgentCountPendingCommentsOnOnePost(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	post := publicPost(t, ctx, "Borrowing a slice", nil)
+	other := publicPost(t, ctx, "Moving a vector", nil)
+	commented(t, ctx, post, "Lan", models.CommentStatusPending)
+	commented(t, ctx, post, "Hoa", models.CommentStatusPending)
+	commented(t, ctx, post, "Mai", models.CommentStatusSpam)
+	commented(t, ctx, other, "Mai", models.CommentStatusPending)
+
+	filter := "filter%5Bpost%5D=" + strconv.FormatInt(post.ID, 10)
+	tests.As(t, client, models.RoleModerator).Get("/admin/forge/comments?tab=pending&"+filter).
+		AssertOK().ReloadOnly("allSummaries").AssertProp("allSummaries.created_at.count", 2)
+
+	type page struct {
+		Summaries struct {
+			All map[string]map[string]int `json:"all"`
+		} `json:"summaries"`
+	}
+	api := halogentest.NewAPI(t, client, "admin", "/admin/forge/api", tests.Staff(t, ctx, models.RoleModerator)).
+		Scopes(ai.ScopeRead).Request(http.MethodGet, "/comments?read=pending&summaries=true&"+filter, nil).AssertOK().JSON[page]()
+	agent := agentOf(t, client, models.RoleModerator).Scopes(ai.ScopeRead).
+		Tool("list-records", map[string]any{
+			"resource": "comments", "read": "pending", "filters": map[string]any{"post": post.ID}, "summaries": true,
+		}).AssertOK().Structured[page]()
+	for name, list := range map[string]page{"API": api, "list-records": agent} {
+		if got := list.Summaries.All["created_at"]["count"]; got != 2 {
+			t.Errorf("%s counted %d pending comments, want 2", name, got)
+		}
+	}
+}

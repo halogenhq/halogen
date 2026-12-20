@@ -216,6 +216,54 @@ func TestEachReaderOpensThePostFromTheNotificationThroughThePageTheyReach(t *tes
 	}
 }
 
+func TestAMentionRechecksMembershipBeforeDelivery(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	writer, reviewer, post := inReview(t, ctx)
+	notifications, emails := notificationtest.New(client), mailtest.New(client)
+	halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post),
+		halogentest.NewMessageInput("Can you check the benchmarks?").Mention(reviewer)).AssertCreated()
+	halogentest.AssertDiscussionNotified(t, notifications, reviewer)
+
+	if removed, err := model.DetachFrom(ctx, &reviewer, "publications", post.PublicationID); err != nil || removed != 1 {
+		t.Fatalf("removed %d memberships: %v", removed, err)
+	}
+	if err := halogentest.DeliverDiscussionNotification(t, ctx, notifications, &reviewer); err != nil {
+		t.Fatal(err)
+	}
+	if stored := delivered(t, ctx, reviewer); len(stored) != 0 {
+		t.Errorf("the former member got %+v", stored)
+	}
+	halogentest.AssertDiscussionNotMailed(t, emails, &reviewer)
+}
+
+func TestPruneDropsOnlyTheThreadOfTheMissingPost(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	_, reviewer, gone := inReview(t, ctx)
+	kept := unpublishedPostOfAnother(t, ctx, models.RoleContributor)
+	editor := tests.AsUser(client, &reviewer)
+	post := func(record models.Post, body string) string {
+		t.Helper()
+		response := halogentest.PostMessage(editor, pageOf(record), halogentest.NewMessageInput(body)).AssertCreated()
+		return halogentest.ReadDiscussionPosted(t, response).Message.ID
+	}
+	first := post(gone, "Can we cut the intro?")
+	second := post(gone, "Keep the benchmarks.")
+	other := post(kept, "Ready for publication.")
+	if _, err := db.Table("posts").WhereEq("id", gone.ID).Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const messages = "halogen_discussion_messages"
+	client.AssertDatabaseHas(messages, db.Values{"id": first})
+	client.AssertDatabaseHas(messages, db.Values{"id": second})
+
+	client.Command("halogen:prune").AssertSuccessful()
+	client.AssertDatabaseMissing(messages, db.Values{"id": first})
+	client.AssertDatabaseMissing(messages, db.Values{"id": second})
+	client.AssertDatabaseHas(messages, db.Values{"id": other})
+}
+
 func TestAQueuedNotificationToSomeoneWhoLostThePostIsDropped(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

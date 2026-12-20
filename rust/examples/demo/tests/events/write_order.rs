@@ -3,19 +3,22 @@
 
 use std::sync::Mutex;
 
-use app::models::{Role, User, Venue, VenuePolicy};
+use app::models::{Meetup, MeetupPolicy, Role, User, Venue, VenuePolicy};
 use app::policies::AdminPolicy;
-use halogen::action::{Actions, DeleteAction};
+use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::events::{RecordCreated, RecordDeleted, RecordUpdated};
-use halogen::form::{Form, TextInput};
+use halogen::form::{DateTimePicker, Form, TextInput};
+use halogen::relation_manager::RelationManagers;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Panel, PanelId};
 use halogen_react::React;
 use laravel::Application;
 use laravel::event::Event;
+use laravel::model::create;
 use serde_json::{Value, json};
 
+use crate::STARTS_AT;
 use crate::support::staff;
 
 struct Journal;
@@ -52,6 +55,10 @@ impl halogen::ResourceHooks for RoomResource {
         actions.add::<DeleteAction>()
     }
 
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<BookingsRelationManager>()
+    }
+
     async fn after_create(_venue: &Venue, _input: &(), _user: &User) -> laravel::Result<()> {
         step("after_create").await
     }
@@ -65,6 +72,42 @@ impl halogen::ResourceHooks for RoomResource {
     }
 }
 
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, user = User, without_tenant_scope)]
+impl halogen::ResourceHooks for JournalMeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((TextInput::new(Meetup::title).required(),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),))
+    }
+}
+
+#[halogen::relation_manager(relationship = Venue::meetups, user = User)]
+impl halogen::RelationManagerHooks for BookingsRelationManager {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            TextInput::new(Meetup::title).required(),
+            DateTimePicker::new(Meetup::starts_at).required(),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<EditAction>(EditAction::save_with(rename))
+    }
+}
+
+async fn rename(mut meetup: Meetup, data: FormData<Meetup>, _user: &User) -> laravel::Result<Meetup> {
+    step("rename").await?;
+    let title = data.get(Meetup::title).expect("the required title");
+    meetup.update().title(format!("Booking: {title}")).await?;
+    Ok(meetup)
+}
+
 fn with_journal() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
@@ -73,7 +116,8 @@ fn with_journal() -> Application {
                     .id::<Journal>()
                     .path("/journal")
                     .renderer::<React>()
-                    .resource::<RoomResource>(),
+                    .resource::<RoomResource>()
+                    .resource::<JournalMeetupResource>(),
             );
         })
         .with_services(|app| {
@@ -128,5 +172,33 @@ async fn an_after_hook_runs_before_its_writes_event(app: Application) -> laravel
             "deleted"
         ]
     );
+    Ok(())
+}
+
+#[laravel::test(app = with_journal)]
+async fn only_a_submitted_edit_runs_the_booking_managers_save(app: Application) -> laravel::Result<()> {
+    let organiser = staff(Role::Moderator).await?;
+    let hall = Venue::factory().create().await?;
+    let meetup = create!(Meetup::factory() { venue: &hall, title: "Rust night" }).await?;
+    let bookings = app
+        .halogen()
+        .panel::<Journal>()
+        .relation_manager::<RoomResource, BookingsRelationManager>(hall.id);
+    let edit = || {
+        bookings
+            .update_raw(meetup.id, json!({"title": "Go night", "starts_at": STARTS_AT}))
+            .acting_as(&organiser)
+    };
+    let steps = app.resolve::<Steps>().await;
+
+    edit().precognitive().await.assert_successful_precognition();
+    assert!(steps.0.lock().unwrap().is_empty());
+    assert_eq!(Meetup::find_or_fail(meetup.id).await?.title, "Rust night");
+
+    edit().await.assert_redirect();
+    assert_eq!(*steps.0.lock().unwrap(), ["rename", "updated"]);
+    let saved = Meetup::find_or_fail(meetup.id).await?;
+    assert_eq!(saved.title, "Booking: Go night");
+    assert_eq!(saved.venue_id, Some(hall.id));
     Ok(())
 }

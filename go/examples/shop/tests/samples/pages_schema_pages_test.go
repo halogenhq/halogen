@@ -31,7 +31,7 @@ func TestTheTeamReadsTheSettingsThatAnAdminChanges(t *testing.T) {
 
 	const settingsURL = "/admin/store/settings"
 	client.ActingAs(&staff).WithoutRedirects().Get("/admin/store").AssertRedirect(settingsURL)
-	read := client.ActingAs(&staff).Get(settingsURL).AssertOK().AssertInertia("Halogen/Pages/Show")
+	read := client.ActingAs(&staff).Get(settingsURL).AssertOK()
 	read.AssertProp("subNavigation.0.url", settingsURL).AssertProp("subNavigation.0.isActive", true)
 	read.AssertProp("breadcrumbs.0.title", "Store")
 	page := read.Prop[schema.Page]("page")
@@ -68,7 +68,7 @@ func TestAnArrivalEntersTheCatalog(t *testing.T) {
 	arrival := map[string]any{"name": "Desk lamp", "sku": shelved.SKU, "category_id": shelved.CategoryID, "price": "49.00"}
 
 	staff.Get(page).AssertForbidden()
-	browser.Get(page).AssertOK().AssertInertia("Halogen/Pages/Show")
+	browser.Get(page).AssertOK().AssertProp("page.slug", "receive-stock")
 	if found := browser.GetJSON(page + "/fields/category_id/options").AssertOK().JSON[[]schema.SelectOption](); len(found) == 0 {
 		t.Error("the page offers no category")
 	}
