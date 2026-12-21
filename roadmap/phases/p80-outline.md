@@ -1,13 +1,13 @@
 # P80 outline: the docs after the restructure
 
-T80.0 of [P80](p80-docs.md), under D89. Each row is one source page, written once and rendered at `/rust/docs/<version>/<path>` and `/go/docs/<version>/<path>`, or once at `/docs/<version>/shared/<page>` for a page that names no language. The 13 sections hold 128 pages, the upgrade guides 3 and the shared area 16: 147 in all, from 627 files. It is drawn from the external report's R2 and the audit's merge map, measured on `main` at `ffeaf8b1c5`.
+T80.0 of [P80](p80-docs.md), under D89. Each row is a page in each language's tree, `docs/rust/<path>.md` and `docs/go/<path>.md`, served at `/rust/docs/<version>/<path>` and `/go/docs/<version>/<path>`, or a page written once at `/docs/<version>/shared/<page>` for a page that names no language. The 13 sections hold 128 pages, the upgrade guides 3 and the shared area 16: 147 in all, from 627 files. It is drawn from the external report's R2 and the audit's merge map, measured on `main` at `ffeaf8b1c5`.
 
 ## How to read it
 
-- **Page** is the new path, `<section>/<page>` in `docs/<section>/<page>.mdx`. `index` is the section's landing, at the section's URL.
-- **Type** is Diátaxis's. **Words** is the budget of prose words in one language's rendering, tables included and samples aside, under D89: a reference page at most 1,200 and 500 at the median, a how-to 800, an explanation 1,200, a tutorial chapter 1,500 and an upgrade guide 2,000.
+- **Page** is the new path, `<section>/<page>`, the same in both trees. `index` is the section's landing, at the section's URL.
+- **Type** is Diátaxis's. **Words** is the budget of prose words in one language's page, tables included and samples aside, under D89: a reference page at most 1,200 and 500 at the median, a how-to 800, an explanation 1,200, a tutorial chapter 1,500 and an upgrade guide 2,000.
 - **Absorbs** lists the old pages that the page replaces. A slug names `docs/rust/<slug>.md` and `docs/go/<slug>.md`, and `shared/<page>` names `docs/shared/<page>.md`. (Rust) marks a page that only Rust has. The first is the primary. Each other one gets the H2 that follows its arrow, with that custom anchor, so a component or task keeps a heading that search scores and its old URL redirects to it. "Opening" folds a page into the text before the first H2.
-- **Language** is blank where the page has language blocks only where Rust and Go differ. `whole` names the parts that keep a whole block per language, the procedures that differ end to end: an installation, a test setup, a deployment or a package's integration. `none` is the shared area, which names no language.
+- **Language** names the parts that each language writes on its own, D63's †, because the procedure differs end to end: an installation, a test setup, a deployment or a package's integration. `whole: all` is a page written on its own in each tree. Blank is a page whose Go version follows its Rust version's structure and samples. `none` is the shared area, which names no language.
 - Each section keeps its rationale and its comparison with Filament on one page, named in the line under its heading. The old `Why it works this way`, `See also` and `Testing` sections go: rationale to that page, related pages to the front matter, tests to Test and deploy.
 
 ### Samples
@@ -44,7 +44,7 @@ The samples tables give, per page, the regions that move with it in Rust and Go,
 | | **The user sidebar** | | | **131** | **99,400** |
 | | **All** | | | **147** | **109,900** |
 
-The budgets add up to 99,400 words per language in the user sidebar and 10,500 in the shared area, 209,300 over both renderings: D89's 220,000 is the ceiling, and a page that needs less stops short of its budget.
+The budgets add up to 99,400 words per language in the user sidebar and 10,500 in the shared area, 209,300 over both trees: D89's 220,000 is the ceiling, and a page that needs less stops short of its budget.
 
 - The upgrade guides keep their folder, `upgrade`, and their URLs, which the doctor, the boot errors and the changelog link. The root `meta.json` lists the folder in the Start band after Get started. It holds the current minor and the one before it.
 - The shared area, `docs/shared`, leaves the user sidebar for a sidebar tab of its own (Fumadocs' `root: true` folder). It holds the pages for renderer and protocol authors and the project's pages that name no language. The pages that link into it are named in each row's section. Reference's landing links the glossary, the support policy and the contributing guide.
