@@ -36,7 +36,7 @@ List it with `.Resources(Customers())` on the panel.
 
 The command parses the files of the `models` package for the struct, its fields with their tags, and its enums. It takes the table from the model's `TableName` method, or else from the struct's name in snake case and plural, and reads that table's columns and indexes from the database. It writes into the panel's package, `admin` unless `--dir` names another, and leaves the model, the panel and `go.mod` alone. It formats the files as `gofmt` does.
 
-Without `--generate`, you get an empty form and a list with the ID column, and the command reads no table. With it, the command fills the form, the list and its filters in, and writes a relation manager for each `model:"has_many"` and `model:"belongs_to_many"` field from the related model's table.
+Without `--generate`, you get an empty form and a list with the ID column, and the command reads no table. With it, the command fills the form, the list and its filters in, and writes a [relation manager](relation-managers.md) from the related model's table for each field that lists records: `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
 
 :::warning
 A generated policy lets every panel user list, create, edit and delete records. [Restrict those abilities](authorization.md) before you deploy.
