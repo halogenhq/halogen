@@ -69,6 +69,7 @@
                             "Settings · RebuildSearchIndex::authorize": "Denied",
                             "Settings · SendTestEmail::authorize": "Depends on the record",
                             "Settings · SettingsPage::authorize_submit": "Denied",
+                            "The Forge · AdminPolicy::delete_own_account": "Denied",
                             "The Forge · AdminPolicy::share_screens": "Denied",
                             "The Forge · AdminPolicy::view_activity": "Denied",
                             "The Forge · AdminPolicy::view_analytics": "Denied",

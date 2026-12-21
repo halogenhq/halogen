@@ -1,6 +1,6 @@
 import { afterVisits, type AccountDeletionState } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { LockIcon } from 'lucide-react';
+import { InfoIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Section } from '@/components/patterns/section';
@@ -54,7 +54,7 @@ export function AccountDeletion({ state }: { state: AccountDeletionState }) {
         <Section aside title={t('auth.account_deletion.title')} description={t('auth.account_deletion.description')}>
             {state.denial ? (
                 <Alert role="note">
-                    <LockIcon aria-hidden />
+                    <InfoIcon aria-hidden />
                     <AlertDescription>{state.denial}</AlertDescription>
                 </Alert>
             ) : (
