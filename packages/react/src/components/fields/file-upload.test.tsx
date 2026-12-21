@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { http } from '@inertiajs/react';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accepted } from '@/components/fields/file-drop-zone';
 import { FileUploadField } from '@/components/fields/file-upload';
 import { base, controlled } from '@/test/fields';
@@ -11,6 +11,12 @@ afterEach(cleanup);
 describe('FileUploadField', () => {
     const cover = { ...base, name: 'cover', label: 'Cover', image: true, maxSize: 1 };
     const posts = { resource: 'posts', record: '7' };
+
+    // jsdom has no Blob URLs, which an uploaded image's preview takes.
+    beforeEach(() => {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:photo');
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    });
 
     // Answers each upload with the token of its file's name, once `release` lets it through.
     function serve() {
@@ -334,8 +340,6 @@ describe('FileUploadField', () => {
 
     it('opens the image editor for an image, whose row holds its place, and skipping it uploads nothing', async () => {
         const { request } = serve();
-        URL.createObjectURL = vi.fn(() => 'blob:photo');
-        URL.revokeObjectURL = vi.fn();
         const avatar = { ...base, name: 'avatar', label: 'Avatar', image: true, imageEditor: true, avatar: true };
         controlled(null, (props) => <FileUploadField component={avatar} target={{ page: 'profile' }} {...props} />);
         choose(new File(['png'], 'me.png', { type: 'image/png' }));
