@@ -4,7 +4,7 @@ description: Show the people editing a record, indicate their focused fields, an
 type: how-to
 related:
   - realtime/set-up
-  - resources/stale-saves
+  - resources/lifecycle-hooks
   - realtime/collaborative-editing
   - forms/field-authorization
 prerequisites:
@@ -37,7 +37,7 @@ Suppose Olivia changes the shipping country while Sam edits the courier notes. W
 2. Olivia's shipping country stays in the form, including any typing during the request.
 3. If Sam changed the country too, the form marks a conflict on that field.
 
-**Review changes** opens the [stale-save dialog](../resources/stale-saves.md). Applying a choice changes the form without saving it. The form takes the server's version once all conflicts are resolved. Saving earlier still runs the resource's version check.
+**Review changes** opens the [stale-save dialog](../../resources/lifecycle-hooks.md#stale-saves). Applying a choice changes the form without saving it. The form takes the server's version once all conflicts are resolved. Saving earlier still runs the resource's version check.
 
 ## Know who deleted a record
 

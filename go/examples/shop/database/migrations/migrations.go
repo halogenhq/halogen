@@ -254,7 +254,7 @@ func addDeletedAtToCustomersTable(ctx context.Context) error {
 
 //#endregion resources/soft-deletes/1
 
-//#region resources/stale-saves/1
+//#region resources/lifecycle-hooks/stale-saves-1
 
 func addLockVersionToOrdersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
@@ -264,7 +264,7 @@ func addLockVersionToOrdersTable(ctx context.Context) error {
 	})
 }
 
-//#endregion resources/stale-saves/1
+//#endregion resources/lifecycle-hooks/stale-saves-1
 
 func addRegionToCustomersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {

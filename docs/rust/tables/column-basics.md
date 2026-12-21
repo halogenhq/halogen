@@ -225,7 +225,7 @@ The related model's resource decides the destination for each record:
 | `view` denies it or the policy has none, and `update` allows it | Its Edit page |
 | Neither allows it, or the resource's query leaves it out | The row's page, as a cell without a link |
 
-Shop's `CustomerPolicy` has no `view`, so a customer's name opens the Edit page. The URL carries the related resource's [route key](../resources/labels-and-urls.md): a link to an order ends in its number. A guest gets no link.
+Shop's `CustomerPolicy` has no `view`, so a customer's name opens the Edit page. The URL carries the related resource's [route key](../../resources/labels-and-urls.md): a link to an order ends in its number. A guest gets no link.
 
 Each linked column adds one query to the page of records, which reads the related records for their policy. A `#[belongs_to]` relation's foreign key must hold the related record's primary key.
 
@@ -235,7 +235,7 @@ The panel refuses to boot when the relation holds several records, as an order's
 OrderResource can't link `items__quantity` to its related record: `items` relates several records. Link a column of a relation to one record, or drop `url_to_related()`
 ```
 
-It also refuses a related model without a resource of its own in the panel. A [nested resource](../resources/nested-resources.md) doesn't count, since its URL needs a parent that the cell doesn't name. Link such a cell with [`url_with`](#url_with).
+It also refuses a related model without a resource of its own in the panel. A [nested resource](../../resources/relation-managers.md#nested-resources) doesn't count, since its URL needs a parent that the cell doesn't name. Link such a cell with [`url_with`](#url_with).
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url_to_related)
 

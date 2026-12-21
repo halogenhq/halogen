@@ -90,7 +90,7 @@ The list ignores a value in the URL outside the declared set. A filter without o
 
 `options_with` reads the choices on the server as each visit of the list asks, for choices that only the data knows, such as the distinct values of a plugin's table. Its async closure takes the panel's user and returns `(value, label)` pairs, as `options` takes them, each value one of the column's: `options_with(|user: User| async move { shipping_countries(&user).await })`.
 
-The page loads the choices after the records, as it loads a relationship filter's related records, so the resource's schema, which every user with the same answer shares, holds none. A value outside them filters the list as any value of the column does, within the records that the list shows the user. Keep a record from a user with the resource's scope, not with the choices. A [record store's](../resources/record-stores.md) list receives the chosen value as it does for any select filter.
+The page loads the choices after the records, as it loads a relationship filter's related records, so the resource's schema, which every user with the same answer shares, holds none. A value outside them filters the list as any value of the column does, within the records that the list shows the user. Keep a record from a user with the resource's scope, not with the choices. A [record store's](../../resources/record-stores.md) list receives the chosen value as it does for any select filter.
 
 `options_with` panics on a filter that has its `options` or offers related records, and `options` panics after `options_with`, so that the panel fails to boot. A closure over another user type than the panel's fails the boot too, with a problem that names the filter and both types.
 

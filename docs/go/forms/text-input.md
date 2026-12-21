@@ -143,7 +143,7 @@ Each check spends one of the user's five tries a minute, which the panel's passw
 
 ### Secrets [#secret]
 
-`form.Secret` is text that a form takes and never shows back, such as a payment gateway's key. A text input over a `form.Secret` field is a password without a `Password` call. It masks the typed text, the page never sends the value to the browser, and a blank input keeps the value that the form started from. The [activity log](../resources/activity-log.md#keep-a-secret-out) stores `[redacted]` in its place. A `*form.Secret` field holds no key until one is typed.
+`form.Secret` is text that a form takes and never shows back, such as a payment gateway's key. A text input over a `form.Secret` field is a password without a `Password` call. It masks the typed text, the page never sends the value to the browser, and a blank input keeps the value that the form started from. The [activity log](../../resources/activity-log.md#keep-a-secret-out) stores `[redacted]` in its place. A `*form.Secret` field holds no key until one is typed.
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/payment-gateway-key]{meta='title="admin/settings.go"'}
 
@@ -153,7 +153,7 @@ The JSON Schema of the data keeps a `form.Secret` `writeOnly` wherever the data 
 
 A `form.Secret` belongs to the data of a schema page, an action's modal or a page store. It marshals as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in a [`crypt.Encrypted`](https://laravel.com/go/docs/0.x/encryption#encrypting-model-columns) column of Laravel Go. The database stores that column encrypted, it refuses to encode as JSON, and the log redacts it. It takes no field, so a page's store or an action's handler writes it from a `form.Secret`, as [the settings' store](../pages/schema-pages.md#read-and-save-through-a-store) does.
 
-A table's rows are what its list, the HTTP API and the MCP server read. The row of a [record store](../resources/record-stores.md) or of a page's [table source](../tables/custom-data.md) holds no `form.Secret`, and the boot refuses one with a problem that names its field:
+A table's rows are what its list, the HTTP API and the MCP server read. The row of a [record store](../../resources/record-stores.md) or of a page's [table source](../tables/custom-data.md) holds no `form.Secret`, and the boot refuses one with a problem that names its field:
 
 ```text
 its rows hold a form.Secret in Key, which the lists, the API and MCP read: keep the secret in the store, out of its rows

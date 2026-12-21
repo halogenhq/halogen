@@ -58,10 +58,10 @@ Each storage flag adds a model and its migration and prints the call that gives 
 |---|---|
 | `--notifications` | The users' [database notifications](../notifications/database.md) |
 | `--saved-views` | The lists' [saved views](../tables/saved-views.md) |
-| `--activity-log` | The [activity log](../resources/activity-log.md) |
+| `--activity-log` | The [activity log](../../resources/activity-log.md) |
 | `--discussions` | The [discussions](../realtime/discussions.md) of records and pages |
 | `--collaboration` | The drafts of the [collaborative fields](../realtime/collaborative-editing.md) |
-| `--imports` | The `imported_rows` table of the [imports](../resources/imports.md), and the workflow tables unless a migration declares `workflow::tables!`. It warns when the queue's batch tables or the database notifications are missing. |
+| `--imports` | The `imported_rows` table of the [imports](../../resources/exports.md#imports), and the workflow tables unless a migration declares `workflow::tables!`. It warns when the queue's batch tables or the database notifications are missing. |
 | `--ai` | The users' [personal access tokens](../integrations/access.md) and the [OAuth server's](../integrations/oauth.md) clients, consents, codes, tokens and identities |
 | `--assistant` | The [assistant](../integrations/assistant.md)'s conversations and saved [screens](../integrations/screens.md), and prints the code that turns the assistant on |
 | `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`, and prints the command that starts the development server |
@@ -94,7 +94,7 @@ laravel make:halogen-resource Product --generate
 | `MODEL` | The model, such as `Product` |
 | `--record-title-attribute <COLUMN>` | The column that labels the records, such as `sku`, in place of a text column such as `name` or `title` |
 | `--view` | Authorizes the View page with the policy's own `view`, in place of `update` |
-| `--simple` | A [simple resource](../resources/simple-resources.md), whose list creates and edits in modals |
+| `--simple` | A [simple resource](../../resources/pages.md#simple-resources), whose list creates and edits in modals |
 | `--all` | Writes a resource for each model that has none. It takes no model, `--path` or `--record-title-attribute`. |
 | `-G`, `--generate` | Fills the form, the table and the filters in, writes a relation manager for each has-many and belongs-to-many relation, and writes `tests/products_resource.rs`, the resource's smoke and snapshot tests |
 

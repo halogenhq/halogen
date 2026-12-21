@@ -227,7 +227,7 @@ The resource that the panel has for the related model decides where each cell le
 | `View` denies it or the policy has none, and `Update` allows it | Its edit page |
 | Neither allows it, the resource has no such page, or its query leaves the record out | The row's page, as a cell without a link |
 
-The customers' policy has no `View`, so a name opens the edit page. The URL holds the related model's [route key](../resources/labels-and-urls.md#choose-valid-route-segments), which is the number for an order. A guest gets no link.
+The customers' policy has no `View`, so a name opens the edit page. The URL holds the related model's [route key](../../resources/labels-and-urls.md#choose-a-path), which is the number for an order. A guest gets no link.
 
 Each linked column costs one more query for a page of the list, which reads the related records through their resource.
 
@@ -237,7 +237,7 @@ A relationship to several records has no one page to open, and fails the boot. F
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table's column 1: the items__quantity column can't link to its related record: the items relationship relates several records. Link a column of a relationship to one record, or drop URLToRelated
 ```
 
-So does a related model that the panel has no resource of, or only a [nested one](../resources/nested-resources.md), whose URL needs a parent that the cell doesn't name. Link such a cell with [`URLFunc`](#url_with).
+So does a related model that the panel has no resource of, or only a [nested one](../../resources/relation-managers.md#nested-resources), whose URL needs a parent that the cell doesn't name. Link such a cell with [`URLFunc`](#url_with).
 
 [`TextColumn.URLToRelated` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.URLToRelated)
 

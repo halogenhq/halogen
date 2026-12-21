@@ -221,8 +221,13 @@ test('every folder lists its pages in its meta.json', () => {
         }
     }
     for (const section of sections) {
-        for (const slug of slugs.filter((slug) => existsSync(join(docs, slug, section)))) {
-            problems.push(`docs/${slug}/${section}: the section is in docs/${section}; delete one of them`);
+        const moved = new Set(meta(join(docs, section)).pages);
+        for (const slug of slugs.filter((slug) => isFile(join(docs, slug, section, 'meta.json')))) {
+            const legacy = join(docs, slug, section);
+            if (!moved.has('index')) problems.push(`docs/${section}: move the section's landing page with it`);
+            for (const item of meta(legacy).pages.filter((item) => !isSeparator(item))) {
+                if (moved.has(item)) problems.push(`${at(legacy)}: \`${item}\` is also in docs/${section}`);
+            }
         }
     }
     assert.deepEqual(problems, []);

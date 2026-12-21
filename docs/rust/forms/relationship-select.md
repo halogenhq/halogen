@@ -99,7 +99,7 @@ Values of another join row, or of a relation without one, stop the boot:
 ProductResource's field `tags` writes the join row `Pinned` with `pivot_data`, and the `tags` relation's is `ProductTag`: give it `joined!(ProductTag { .. })`
 ```
 
-The values are the same for every record. To edit each record's join row, use a relation manager's [join-row form](../resources/relation-managers.md#show-the-join-rows-columns).
+The values are the same for every record. To edit each record's join row, use a relation manager's [join-row form](../../resources/relation-managers.md#show-the-join-rows-columns).
 
 [`Select::pivot_data` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.pivot_data)
 

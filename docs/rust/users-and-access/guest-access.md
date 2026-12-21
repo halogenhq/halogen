@@ -5,7 +5,7 @@ type: how-to
 related:
   - users-and-access/policies
   - resources/scoping
-  - resources/view-page
+  - resources/pages
   - concepts/authorization
 prerequisites:
   - concepts/authorization
@@ -25,7 +25,7 @@ For a guest, a policy accepting `Option<&User>` runs with `None`. One requiring 
 
 ## Keep public reads limited
 
-Guests get no actions, selection, saved views, widgets or relationship filters. They can visit the lists and View pages their policies allow. Other protected pages, including the dashboard, redirect to login. JSON requests receive a refusal. [Record stores](../resources/record-stores.md) require a user.
+Guests get no actions, selection, saved views, widgets or relationship filters. They can visit the lists and View pages their policies allow. Other protected pages, including the dashboard, redirect to login. JSON requests receive a refusal. [Record stores](../../resources/record-stores.md) require a user.
 
 The View page shows a guest the resource's infolist, or else its form, read-only. Each column, entry and field shows when its `visible_for` admits a guest, and a relationship's label shows when the related resource's policy lets a guest list its records. Here the infolist shows the product name, category, USD price and HTML description.
 
@@ -59,5 +59,5 @@ On a panel with guest access enabled, also request `index::<CatalogResource>()` 
 
 - **Explanation** [Policies and record scopes](../concepts/authorization.md)
 - **How-to** [Scope resource records](../resources/scoping.md)
-- **Reference** [View page](../resources/view-page.md)
+- **Reference** [View page](../../resources/pages.md#view-page)
 - **Testing** [Test authorization](../testing/authorization.md)

@@ -216,9 +216,9 @@ Fix the setting or create the missing table, then run the doctor again with the 
 | No personal access tokens table | Run the token store's migration, which `halogen:install --ai` writes for [AI access](../integrations/access.md). |
 | Personal access tokens without a panel, which every panel refuses | Give each token that should keep working to its panel, as the [0.5 upgrade guide](../upgrade/0-5.md#token-panel) shows. The others' users create new ones. The doctor counts the tokens that are neither revoked nor expired. |
 | No saved views table | Run the [saved views](../tables/saved-views.md) migration. |
-| No activity log table | Run the [activity log](../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
+| No activity log table | Run the [activity log](../../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
 | No discussion messages table | Run the [discussions](../realtime/discussions.md) migration. |
-| No `imported_rows` or workflow table | Run `halogen:install --imports`, then migrate, for the [imports](../resources/imports.md). |
+| No `imported_rows` or workflow table | Run `halogen:install --imports`, then migrate, for the [imports](../../resources/exports.md#imports). |
 
 ```text
 The default queue `sync` is `sync`, so queued exports, imports and notifications run inside the request.

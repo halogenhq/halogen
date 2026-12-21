@@ -4,14 +4,12 @@ description: Follow authorization, validation, hooks, persistence, events and co
 type: explanation
 related:
   - resources/lifecycle-hooks
-  - resources/stale-saves
-  - resources/replacing-writes
   - reference/events
 prerequisites:
   - concepts/authorization
 ---
 
-When a staff member saves an order, Halogen checks the submitted values against the order as it is stored, writes it and tells the rest of the application. Your [hooks](../resources/lifecycle-hooks.md) and listeners join that path at fixed stages. The stage that a step runs in decides what a failure undoes.
+When a staff member saves an order, Halogen checks the submitted values against the order as it is stored, writes it and tells the rest of the application. Your [hooks](../../resources/lifecycle-hooks.md) and listeners join that path at fixed stages. The stage that a step runs in decides what a failure undoes.
 
 ## From input to stored record
 
@@ -53,7 +51,7 @@ An Edit page carries the record's version with its values. It's the column that 
 
 The next save compares that version with the stored record's. On a mismatch it writes nothing, and the panel redirects back with a `conflict` flash that holds the other save's values, so the form can show both and the user resolves the edit. Inertia keeps its own `409` for a stale asset version. [Autosave](../forms/drafts-and-autosave.md) makes the same comparison.
 
-A version guards against an accidental overwrite when the request sends one. It authorizes nobody, and the database still needs its constraints. [Handle concurrent edits](../resources/stale-saves.md) covers the choice of a version.
+A version guards against an accidental overwrite when the request sends one. It authorizes nobody, and the database still needs its constraints. [Handle concurrent edits](../../resources/lifecycle-hooks.md#stale-saves) covers the choice of a version.
 
 ## Hooks and write events
 
@@ -69,13 +67,13 @@ A write's [event](../reference/events.md#write-events) holds the panel, the reso
 
 Register it with [`laravel.ListenAtDispatch`](https://laravel.com/go/docs/0.x/events#running-listeners-in-the-transaction), and it runs in the write's transaction, where its error rolls the write back. Any other listener waits for the commit, and a rollback drops its event. Once the record is saved, a listener's error can't undo the write: the error is reported, and the user reads that the order saved.
 
-The jobs of a queued action, an export and an import carry the panel, the tenant and the user of the request that queued them. The panel's [activity log](../resources/activity-log.md) builds each record's history from the write events, and needs a store of its own.
+The jobs of a queued action, an export and an import carry the panel, the tenant and the user of the request that queued them. The panel's [activity log](../../resources/activity-log.md) builds each record's history from the write events, and needs a store of its own.
 
 Test the change of status and the stock that the database holds after it. Decide what happens when an order reopens and is cancelled again.
 
 ## Why it works this way
 
-Forms, relation managers and imports go through the same stages, so a hook runs at the same point in each. [`CreateRecordFunc`, `SaveRecordFunc` and `DeleteRecordFunc`](../resources/replacing-writes.md) replace the model's write and keep the checks around it.
+Forms, relation managers and imports go through the same stages, so a hook runs at the same point in each. [`CreateRecordFunc`, `SaveRecordFunc` and `DeleteRecordFunc`](../../resources/lifecycle-hooks.md#replacing-writes) replace the model's write and keep the checks around it.
 
 Filament has lifecycle hooks at the same stages. Halogen's receive the record and the form's values as Go types.
 
@@ -85,7 +83,7 @@ Choose where a failure belongs. A stock change that must succeed with the order 
 
 ## See also
 
-- How-to: [Run code around a write](../resources/lifecycle-hooks.md)
-- How-to: [Replace a write](../resources/replacing-writes.md)
+- How-to: [Run code around a write](../../resources/lifecycle-hooks.md)
+- How-to: [Replace a write](../../resources/lifecycle-hooks.md#replacing-writes)
 - Reference: [Events](../reference/events.md)
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)

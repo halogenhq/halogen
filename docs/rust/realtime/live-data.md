@@ -89,7 +89,7 @@ Define `navigation_badge` on `OrderResource`. The async method takes `&User` and
 
 An unscoped count could reveal orders the viewer can't read. Every write of a resource that has a badge tells the panel's navigation channel, and the sidebar's badges reload together on it and on the events that their resources' lists follow. A page authorizes that channel once, however many badges it shows, and each reload counts every badge again under the viewer's access, at most once every two seconds. [Know the channels](set-up.md#know-the-channels) says what that channel tells someone who can't list orders.
 
-Sub-navigation badges load after the page opens. A [nested resource](../resources/nested-resources.md) follows changes under the current parent. In a [cluster](../panels/clusters.md), each member's badge follows its resource for viewers with `view_any`.
+Sub-navigation badges load after the page opens. A [nested resource](../../resources/relation-managers.md#nested-resources) follows changes under the current parent. In a [cluster](../panels/clusters.md), each member's badge follows its resource for viewers with `view_any`.
 
 ## Keep open records current
 
@@ -99,6 +99,6 @@ Edit forms merge saves independently of `auto_refresh`. Unchanged fields take th
 
 - How-to: [Set up broadcasting](set-up.md)
 - Reference: [Stats widgets](../../widgets/stats.md)
-- How-to: [Handle concurrent edits](../resources/stale-saves.md)
+- How-to: [Handle concurrent edits](../../resources/lifecycle-hooks.md#stale-saves)
 - Testing: [Test events and notifications](../testing/events-and-notifications.md)
 - Explanation: [Where a panel spends its time](../concepts/performance.md)

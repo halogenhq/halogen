@@ -10,9 +10,9 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
-	options "shop/docs/resources/imports/options"
-	relation "shop/docs/resources/imports/relation"
-	update "shop/docs/resources/imports/update"
+	options "shop/docs/resources/exports/imports/options"
+	relation "shop/docs/resources/exports/imports/relation"
+	update "shop/docs/resources/exports/imports/update"
 	"shop/models"
 )
 

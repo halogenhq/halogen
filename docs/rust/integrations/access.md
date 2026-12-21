@@ -118,7 +118,7 @@ The member's View page lists their tokens of the panel and their clients with **
 
 ## Follow token and client events
 
-Halogen logs these [security events](../reference/events.md#security-events) through `tracing` before it dispatches them. They carry identifiers and the grant's metadata, and none holds a secret. A refused grant records its reason without the assertion. The [activity log](../resources/activity-log.md) keeps none of them, so listen to them where you need a record.
+Halogen logs these [security events](../reference/events.md#security-events) through `tracing` before it dispatches them. They carry identifiers and the grant's metadata, and none holds a secret. A refused grant records its reason without the assertion. The [activity log](../../resources/activity-log.md) keeps none of them, so listen to them where you need a record.
 
 | Event | Dispatched when | Payload beyond `panel: String` | Level |
 |---|---|---|---|

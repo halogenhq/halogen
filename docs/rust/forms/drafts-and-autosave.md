@@ -54,7 +54,7 @@ A changed record dispatches one `RecordUpdated` event. An unchanged save dispatc
 
 ## Handle a conflict
 
-If another user saves first, the submitted version can differ from the stored version. Halogen refuses the write and returns the current values. The user chooses how to resolve fields changed on both sides. See [Handle concurrent edits](../resources/stale-saves.md).
+If another user saves first, the submitted version can differ from the stored version. Halogen refuses the write and returns the current values. The user chooses how to resolve fields changed on both sides. See [Handle concurrent edits](../../resources/lifecycle-hooks.md#stale-saves).
 
 ## Test an autosave
 

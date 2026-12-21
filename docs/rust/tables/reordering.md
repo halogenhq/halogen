@@ -51,7 +51,7 @@ The panel refuses to boot when a reorderable table can't show the whole order, a
 | ``CategoryResource keeps its order in `position`, so it lists its records by it: set `default_sort(..::position, SortDirection::Asc)` alone as the table's default sort`` | Sort by the position column alone, in the reorder direction. |
 | ``CategoryResource's `reorder_direction(..)` orders nothing: add `reorderable(..)` to the table`` | Add `reorderable`, or remove the direction. |
 
-Reorder related records in their own resource: a relation manager's reorderable table fails to compile with “a relation manager's table can't keep its records' order”. A [lens](../resources/lenses.md) can't reorder the records either, since it holds some of the resource's. A [record store](../resources/record-stores.md) refuses `reorderable`, which writes the positions through a model's query.
+Reorder related records in their own resource: a relation manager's reorderable table fails to compile with “a relation manager's table can't keep its records' order”. A [lens](../../resources/lenses.md) can't reorder the records either, since it holds some of the resource's. A [record store](../../resources/record-stores.md) refuses `reorderable`, which writes the positions through a model's query.
 
 ## When the list's order is out of view
 

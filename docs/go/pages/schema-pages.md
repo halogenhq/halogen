@@ -57,13 +57,13 @@ Two admins may have the settings open at once. Give `SettingsPage` a `VersionFun
 
 ::include[../../../go/examples/shop/docs/pages/schema-pages/admin/version.go#pages/schema-pages/settings-version]{meta='title="admin/settings.go"'}
 
-When another save came first, the late one writes nothing. The form takes the other admin's values for the fields that this admin left alone, and asks which value to keep where both changed a field, as [an edit page does](../resources/stale-saves.md). Any text that changes with the data serves as a version, and a page whose version is empty takes every save.
+When another save came first, the late one writes nothing. The form takes the other admin's values for the fields that this admin left alone, and asks which value to keep where both changed a field, as [an edit page does](../../resources/lifecycle-hooks.md#stale-saves). Any text that changes with the data serves as a version, and a page whose version is empty takes every save.
 
 The page reads the version before `MountFunc`, so a save between the two is a conflict rather than a lost change. A save that carries a version runs in a transaction, whatever the panel's setting, and calls `VersionFunc` again inside it, where `LockForUpdate` keeps another save waiting until this one ends.
 
 The form sends the version under the name `version`. The boot refuses a page with a `VersionFunc` whose form has a field of that name, and one with a `VersionFunc` and no `SubmitFunc`.
 
-With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, and the page's `WithoutActivityLog` leaves it out. A field over a [`form.Secret`](../forms/text-input.md#secret), or a `Password` input, [never leaves its value](../resources/activity-log.md#keep-a-secret-out) in the log.
+With an [activity log](../../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, and the page's `WithoutActivityLog` leaves it out. A field over a [`form.Secret`](../forms/text-input.md#secret), or a `Password` input, [never leaves its value](../../resources/activity-log.md#keep-a-secret-out) in the log.
 
 ## Read and save through a store
 
@@ -152,12 +152,12 @@ Generate the data, `MountFunc`, `SubmitFunc` and a page test with `--form`:
 laravel make:halogen-page Settings --form
 ```
 
-`--read-only` generates a page that shows its mounted data without a submit, and `--dir` writes into another panel's package. For work on one product, declare a [record page](../resources/record-pages.md) with `panels.NewRecordPage`.
+`--read-only` generates a page that shows its mounted data without a submit, and `--dir` writes into another panel's package. For work on one product, declare a [record page](../../resources/record-pages.md) with `panels.NewRecordPage`.
 
 ## See also
 
 - Explanation: [Page kinds](index.md)
-- How-to: [Add pages under a record](../resources/record-pages.md)
+- How-to: [Add pages under a record](../../resources/record-pages.md)
 - How-to: [Place actions on pages](../actions/placing-actions.md)
 - Reference: [Validation rules](../forms/validation-rules.md)
 - Testing: [Test pages and widgets](../testing/pages-and-widgets.md)

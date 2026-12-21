@@ -76,7 +76,7 @@ The list ignores a value in the URL outside the choices, and one that doesn't de
 
 `OptionsFunc` reads the choices on the server as each visit of the list asks, for choices that only the data knows, such as the distinct values of a plugin's table. Its function takes the request's context and the panel's user, and returns `schema.SelectOption` choices in display order, worded in the request's locale, each value one of the column's as text.
 
-The page loads the choices after the records, as it loads a relationship filter's related records, so the resource's schema, which every user with the same answer shares, holds none. A value outside them filters the list as any value of the column does, within the records that the list shows the user. Keep a record from a user with the resource's scope, not with the choices. A [record store's](../resources/record-stores.md) `Records` receives the chosen value in its `SourceQuery.Filters`, as it does for any select filter.
+The page loads the choices after the records, as it loads a relationship filter's related records, so the resource's schema, which every user with the same answer shares, holds none. A value outside them filters the list as any value of the column does, within the records that the list shows the user. Keep a record from a user with the resource's scope, not with the choices. A [record store's](../../resources/record-stores.md) `Records` receives the chosen value in its `SourceQuery.Filters`, as it does for any select filter.
 
 A filter that also has `Options`, or a relationship, stops the boot with `a select filter's OptionsFunc gives its options, which Options or a relationship gives too: keep one`. So does a function over another user type than the panel's:
 

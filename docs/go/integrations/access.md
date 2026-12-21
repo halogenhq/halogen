@@ -132,7 +132,7 @@ The member's View page lists their tokens of the panel and their clients with **
 
 ## Follow token and client events
 
-Halogen logs these [security events](../reference/events.md#security-events) through `log/slog` before it dispatches them. They live in `halogenhq.dev/halogen/ai`, and none holds a secret. A refused grant records its reason without the assertion. The [activity log](../resources/activity-log.md) keeps none of them, so listen to them where you need a record.
+Halogen logs these [security events](../reference/events.md#security-events) through `log/slog` before it dispatches them. They live in `halogenhq.dev/halogen/ai`, and none holds a secret. A refused grant records its reason without the assertion. The [activity log](../../resources/activity-log.md) keeps none of them, so listen to them where you need a record.
 
 | Event | Dispatched when | Fields beside `Panel` | Level |
 |---|---|---|---|

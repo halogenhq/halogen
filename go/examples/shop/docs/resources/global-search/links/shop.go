@@ -1,6 +1,5 @@
-// Package admin holds the customers whose results link to an email, of the
-// page "Make records findable from global search"
-// (docs/go/resources/global-search.md).
+// Package admin holds the customers whose results link to an email, of the page
+// "Global search" (docs/resources/global-search.md).
 package admin
 
 import (

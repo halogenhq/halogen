@@ -30,8 +30,8 @@ List the panel in `laravel.Options.Packages` in `bootstrap/app.go`. The tables g
 | `Path`, `Domain` | `/<id>`, every host | Mount path and optional host |
 | `Renderer` | None | Renderer required for browser pages |
 | `AuthorizeFunc` | No hooks | [Answers to policy checks](../users-and-access/policies.md) ahead of the policies |
-| `Resources` | Empty | [Resources](../resources/index.md), in the navigation's order |
-| `ResourcesFunc` | No functions | [Actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) on every resource, at boot |
+| `Resources` | Empty | [Resources](../../resources/index.md), in the navigation's order |
+| `ResourcesFunc` | No functions | [Actions, columns and filters](../../resources/pages.md#extend-several-lists) on every resource, at boot |
 | `Pages` | Empty | [Schema pages](../pages/schema-pages.md), each a value configured for this panel |
 | `CustomPages` | Empty | [Custom pages](../pages/custom-pages.md) |
 | `Dashboards` | None | The [home dashboard](../../widgets/dashboards.md), at the empty slug, and the others |
@@ -186,7 +186,7 @@ Every model-backed resource in a tenant panel declares [ownership](../tenancy/ow
 | `WithoutDatabaseNotificationsPolling` | Polling on | Turn off bell polling |
 | `DatabaseNotificationsPosition` | `schema.DatabaseNotificationsPositionTopbar` | Bell placement |
 | `NotificationsPosition` | Bottom end | Toast placement |
-| `ActivityLog`, `ActivityLogPage` | Off | [Activity storage](../resources/activity-log.md) and the Activity page's ability |
+| `ActivityLog`, `ActivityLogPage` | Off | [Activity storage](../../resources/activity-log.md) and the Activity page's ability |
 | `ActivityLogRetention` | Forever | Age beyond which `halogen:prune` removes entries |
 | `Discussions`, `DiscussionMail` | Off | [Discussion storage](../realtime/discussions.md) and its mail |
 | `SavedViews` | Off | [Remembered list views](../tables/saved-views.md) |
@@ -195,9 +195,9 @@ Every model-backed resource in a tenant panel declares [ownership](../tenancy/ow
 | `Broadcasting` | Off | [Write broadcasts](../realtime/set-up.md) |
 | `GlobalSearchDebounce` | 500 milliseconds | [Search delay](command-palette.md) |
 | `GlobalSearchKeyBindings` | `mod+k` | Palette bindings |
-| `WithoutGlobalSearch`, `GlobalSearchProviders` | Record search on; no providers | Remove record search, or add [searches of your own](../resources/global-search.md#search-your-own-sources) |
+| `WithoutGlobalSearch`, `GlobalSearchProviders` | Record search on; no providers | Remove record search, or add [searches of your own](../../resources/global-search.md#search-your-own-sources) |
 | `WithoutSplitGlobalSearchTerms` | Each word matches | Match the whole phrase in every resource |
-| `WorkbookImports` | CSV only | [Excel workbooks](../resources/imports.md#bound-file-parsing) in every import of the panel |
+| `WorkbookImports` | CSV only | [Excel workbooks](../../resources/exports.md#bound-file-parsing) in every import of the panel |
 | `AccessTokens`, `OAuth` | Off | [Client grants](../integrations/access.md) and the [authorization server](../integrations/oauth.md) |
 | `MCP`, `API`, `WithoutUI` | Browser pages only | Serve an [MCP server](../integrations/mcp-server.md) or an [HTTP API](../integrations/http-api.md), with or without pages |
 | `Assistant`, `Conversations` | Off | The [in-panel assistant](../integrations/assistant.md) and the store of its conversations, which it requires |

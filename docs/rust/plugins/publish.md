@@ -147,7 +147,7 @@ The Announcements crate defines `AnnouncementsUser`, its own `Announcement` mode
 
 Use `AnnouncementPolicy::view_any` to let the team list announcements. `can_publish_announcements` controls creation, updates and deletion. The resource requires a searchable title. `AnnouncementsServiceProvider` registers migrations and `Announcements` adds the provider and `AnnouncementResource<U>`.
 
-The application implements `halogen_announcements::AnnouncementsUser` for its `User` and registers `.plugin::<Announcements>()`. The resource macro carries the bound on `U` into the generated resource and its `Resource<U>` implementation. The same generic form works for a resource over [a record store](../resources/record-stores.md), whose store implements `TableSource<U>` and `RecordStore<U>` for each such `U`, and for `#[halogen::page]` and `#[halogen::relation_manager]`.
+The application implements `halogen_announcements::AnnouncementsUser` for its `User` and registers `.plugin::<Announcements>()`. The resource macro carries the bound on `U` into the generated resource and its `Resource<U>` implementation. The same generic form works for a resource over [a record store](../../resources/record-stores.md), whose store implements `TableSource<U>` and `RecordStore<U>` for each such `U`, and for `#[halogen::page]` and `#[halogen::relation_manager]`.
 
 A resource can also take the application's model, as Spatie's tags take the application's tag model. The tag manager's trait names the columns that the resource reads as constants, the model's `query` and `delete`, and the writes that the plugin makes. Its resource takes the model as a parameter after the user:
 

@@ -12,7 +12,7 @@ prerequisites:
 filament: Virtual fields and dehydrated(false)
 ---
 
-An order form can ask whether to email the customer without a column on `Order` for the answer. Declare the answer beside the resource and read it in a [lifecycle hook](../resources/lifecycle-hooks.md).
+An order form can ask whether to email the customer without a column on `Order` for the answer. Declare the answer beside the resource and read it in a [lifecycle hook](../../resources/lifecycle-hooks.md).
 
 ## Add an input to a resource's form
 

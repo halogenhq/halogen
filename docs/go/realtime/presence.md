@@ -5,7 +5,7 @@ type: how-to
 related:
   - realtime/set-up
   - forms/field-authorization
-  - resources/stale-saves
+  - resources/lifecycle-hooks
   - realtime/collaborative-editing
 prerequisites:
   - realtime

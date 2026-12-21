@@ -21,7 +21,7 @@ Put the order status beside the searchable order number. In `OrderResource`, imp
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its status as a colored icon, a truck, a package and a clock."'}
 
-**Binds to:** a model column through `IconColumn::new`, a list column through `IconColumn::list`, a relation through `IconColumn::exists`, or a column of a [relation manager](../resources/relation-managers.md)'s join row through `IconColumn::join_row`.
+**Binds to:** a model column through `IconColumn::new`, a list column through `IconColumn::list`, a relation through `IconColumn::exists`, or a column of a [relation manager](../../resources/relation-managers.md)'s join row through `IconColumn::join_row`.
 
 **Compiles only on:** keys of the column's type for the value mappings, a `bool` column for the boolean options, and a list column for `IconColumn::list`. `sortable` exists only on a column of one stored value, and `wrap` only on a list. A stock count can't use boolean display:
 

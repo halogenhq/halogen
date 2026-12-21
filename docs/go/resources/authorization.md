@@ -20,7 +20,7 @@ Shop's products policy lets the whole team list the products. Its other three fu
 
 ::include[../../../go/examples/shop/docs/resources/authorization/policies/products.go#resources/authorization/1]{meta='title="policies/products.go"'}
 
-The [resource](index.md) takes a `halogen.Policy` whose fields hold these functions: `Policy(halogen.Policy[models.Product, models.User]{ViewAny: policies.ViewAnyProducts, ...})`. Each is Laravel Go's `auth.Ability[U]`, a function of the request's context and the user that returns `nil` to allow or an error to refuse. `auth.Deny` gives the user a reason, and `auth.Allow(bool)` turns a condition into an answer.
+The [resource](../../resources/index.md) takes a `halogen.Policy` whose fields hold these functions: `Policy(halogen.Policy[models.Product, models.User]{ViewAny: policies.ViewAnyProducts, ...})`. Each is Laravel Go's `auth.Ability[U]`, a function of the request's context and the user that returns `nil` to allow or an error to refuse. `auth.Deny` gives the user a reason, and `auth.Allow(bool)` turns a condition into an answer.
 
 A policy without `ViewAny`, `Create`, `Update` or `Delete` stops the boot, so no operation is open by omission:
 
@@ -28,7 +28,7 @@ A policy without `ViewAny`, `Create`, `Update` or `Delete` stops the boot, so no
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its policy leaves out Delete: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in
 ```
 
-A resource over a [record store](record-stores.md) needs `ViewAny`, then only the abilities that its pages and its Delete action call: `Create` for its create page, `Update` for its edit page and for its View page while `View` is unset, and `Delete` for a Delete action. Nobody has an ability that such a policy leaves out. The list drops it from what each user may do with each record. An action that `Panel.ResourcesFunc` adds stays off the rows when it asks for that ability, as it asks for `Update` unless its `Ability` names another, and a request for it answers `404`.
+A resource over a [record store](../../resources/record-stores.md) needs `ViewAny`, then only the abilities that its pages and its Delete action call: `Create` for its create page, `Update` for its edit page and for its View page while `View` is unset, and `Delete` for a Delete action. Nobody has an ability that such a policy leaves out. The list drops it from what each user may do with each record. An action that `Panel.ResourcesFunc` adds stays off the rows when it asks for that ability, as it asks for `Update` unless its `Ability` names another, and a request for it answers `404`.
 
 ## Match abilities to requests
 
@@ -44,7 +44,7 @@ A resource over a [record store](record-stores.md) needs `ViewAny`, then only th
 | `Import()` | The import. Unset, it is `Create`, or `ViewAny` for an import that only updates records. |
 | `Reorder()` | Putting the records of a reorderable table in order |
 
-A [relation manager](relation-managers.md)'s export and import ask the policy of its records' resource, with the same stand-ins. An order's items manager that exports asks `OrderItemPolicy::export`, whether or not the order items resource exports.
+A [relation manager](../../resources/relation-managers.md)'s export and import ask the policy of its records' resource, with the same stand-ins. An order's items manager that exports asks `OrderItemPolicy::export`, whether or not the order items resource exports.
 
 Halogen leaves out the controls of a denied operation. A direct visit to a denied page answers `403`, and a refused write keeps the input and shows the reason. A record outside the query scope or the tenant answers `404`, whatever the policy says.
 
@@ -66,7 +66,7 @@ A value that the server supplies belongs in a `Hidden` field's `FillOnCreateFunc
 
 A field checks its `VisibleFor` and `EditableFor`, as [field authorization](../forms/field-authorization.md) shows. `Table.ReadOnlyFor` takes selection and actions away from the users that it matches, and refuses their action requests. `FormLockedFunc` stops a form's saves with a reason.
 
-A custom action checks its own `Authorize`, and a [record page](record-pages.md) its `VisibleFor` and `SubmitFor`, beside the resource's `View` and `Update`. A relationship select that creates a record goes through the related resource's policy, rules and write path. Test each route as a user who lacks access.
+A custom action checks its own `Authorize`, and a [record page](../../resources/record-pages.md) its `VisibleFor` and `SubmitFor`, beside the resource's `View` and `Update`. A relationship select that creates a record goes through the related resource's policy, rules and write path. Test each route as a user who lacks access.
 
 ## List the abilities that the panel checks
 
@@ -135,7 +135,7 @@ In a panel with tenants, the panel checks its access rule before it identifies t
 
 A role editor lists `Panel.Abilities` and stores grants under each ability's `Name`, such as `ProductPolicy::update`. The name is the text that you declared, so it holds across releases of Go and Halogen, and Rust gives the same declaration the same name, as [the shared cases](https://github.com/halogenhq/halogen/blob/main/conformance/vectors/ability-names.json) check. The hook resolves the user's roles by the user's key, `AuthIdentifier`, never by its type.
 
-An **Assign roles** action on the users resource alone goes in [`Panel.ResourcesFunc`](list-page.md#add-actions-and-columns-to-every-resource), whose function receives each of the panel's resources as a `halogen.PanelResource`. The users resource is the one whose slug, in `resource.Labels().Slug`, is theirs.
+An **Assign roles** action on the users resource alone goes in [`Panel.ResourcesFunc`](../../resources/pages.md#extend-several-lists), whose function receives each of the panel's resources as a `halogen.PanelResource`. The users resource is the one whose slug, in `resource.Labels().Slug`, is theirs.
 
 ## Troubleshooting
 

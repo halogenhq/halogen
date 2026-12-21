@@ -5,7 +5,7 @@ type: how-to
 related:
   - widgets/write-a-widget
   - widgets/stats
-  - resources/list-page
+  - resources/pages
   - testing/pages-and-widgets
 prerequisites:
   - widgets

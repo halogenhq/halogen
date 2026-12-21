@@ -19,7 +19,7 @@ The module is `halogenhq.dev/halogen`, and its root package is `halogen`. Each o
 
 | Package | What it holds |
 |---|---|
-| `halogen` | The panel, resources, [relation managers](../resources/relation-managers.md), pages and their registration with Laravel |
+| `halogen` | The panel, resources, [relation managers](../../resources/relation-managers.md), pages and their registration with Laravel |
 | `react` | The React renderer and its embedded bundle. `Renderer(react.New())` on the panel chooses it, and the panel registers it. |
 | `schema` | The wire's types: the schema, shared props, page props, enums such as `Operation`, `Status`, `IconAlias` and `FileVisibility`, and `Nullable[T]` for a value that tells absence from `null` |
 | `console` | Halogen's [commands](commands.md), which `console.New[U]()` registers as a package |
@@ -32,7 +32,7 @@ Each path below is relative to the module. Application code imports these packag
 |---|---|
 | `accounts` | [Account flows](../users-and-access/index.md): login, registration, password reset, email verification and change, impersonation, social login and second factors |
 | `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results, the resource abilities that a panel-wide action checks, and `Changed` with `NewChange`, which report what a run on one record changed beyond its form |
-| `activitylog` | `New`, which keeps the [activity log](../resources/activity-log.md) in a table: it writes the entries and reads them for the timelines and the Activity page |
+| `activitylog` | `New`, which keeps the [activity log](../../resources/activity-log.md) in a table: it writes the entries and reads them for the timelines and the Activity page |
 | `ai` | What each resource [opens to AI](../integrations/resource-access.md), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
 | `api` | [The panel's HTTP API](../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
 | `assistant` | [The in-panel assistant](../integrations/assistant.md), which `assistant.New` configures, its [providers](../integrations/providers.md), and `NewConversations` and `NewScreens`, which keep its conversations and [saved screens](../integrations/screens.md) in tables |
@@ -40,12 +40,12 @@ Each path below is relative to the module. Application code imports these packag
 | `databasenotifications` | `New`, which keeps the notifications of the [notification drawer](../notifications/index.md) in a table |
 | `discussions` | `New`, which keeps the messages of the record and page discussions in a table and finds their recipients, with `ContextRef`, `Message` and `StoredMessage`, and `NewChannel`, the notification channel that delivers their mentions and replies |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
-| `export`, `export/xlsx` | [Export](../resources/exports.md) columns, the CSV format and the Excel workbook |
+| `export`, `export/xlsx` | [Export](../../resources/exports.md#exports) columns, the CSV format and the Excel workbook |
 | `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, [`Secret`](../forms/text-input.md#secret) and `FormData`, the record and input that the write hooks receive |
 | `halogentest` | [Feature test helpers](../testing/index.md): the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms`, `AssertIconSetConforms` and the clients of the [MCP server](../testing/mcp.md) and the [HTTP API](../testing/http-api.md) |
 | `halogentest/conformance` | The runners of the [HTTP cases](../testing/reference.md#http-conformance-cases) and the other suites that test Halogen itself |
 | `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown words takes, and the request's locale and [time zone](../panels/time-zones.md) |
-| `imports`, `imports/xlsx` | [Import](../resources/imports.md) columns, mapping and validation, `IsRun`, which tells an import's workflow run, and `WorkbookReader`, which `Panel.WorkbookImports` takes and `imports/xlsx` implements |
+| `imports`, `imports/xlsx` | [Import](../../resources/exports.md#imports) columns, mapping and validation, `IsRun`, which tells an import's workflow run, and `WorkbookReader`, which `Panel.WorkbookImports` takes and `imports/xlsx` implements |
 | `mcp` | [The panel's MCP server](../integrations/mcp-server.md), which `mcp.New` configures |
 | `navigation` | Groups, items, the navigation builder and [menu items](../panels/user-menu.md) |
 | `richcontent` | [Rich-text](../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
@@ -67,7 +67,7 @@ Each path below is relative to the module. Application code imports these packag
 | [Records for one user](#records-for-one-user) | `Panel.Records`, which opens `UserRecords`, with its queries, inputs and results and `StaleRecordError` |
 | Pages | `NewPage`, `PageStore`, which [`Page.Store`](../pages/schema-pages.md#read-and-save-through-a-store) takes, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster`, `Placement`, `PageURL` |
 | External records | `TableSource`, `NewSourceTable`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreExister`, `StoreVersioner`, `Stored` |
-| Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
+| Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, and the [write and broadcast events](events.md), whose `FieldChange` and `ActionChange` give what a write changed |
 | Stores of optional features | `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore`, `ConversationStore`, `ScreenStore` |
 | AI and script access | `MCPServer`, `AIAccess`, `APIServer`, `APIAccess` and `AssistantSettings`, which the constructors of `mcp`, `ai`, `api` and `assistant` return, for `Panel.MCP`, `Resource.AI`, `Panel.API`, `Resource.API` and `Panel.Assistant` |
@@ -75,13 +75,13 @@ Each path below is relative to the module. Application code imports these packag
 | Requests | `IsSessionReadOnly`, `UserNameOf`, `OriginOf` |
 | Browser protections | `Directive` and its constants, such as `DirectiveImgSrc`, which [`Panel.ContentSecurityPolicy`](../deployment/csp.md) takes |
 
-`PanelResource[U]` is what a panel of users `U` lists. `NewResource` and `NewStoreResource` are the only ways to make one, and the method that carries `U` is unexported, so `Resources` refuses a resource of another user type at compile time. A `PanelResource` offers `Labels`, its slug and [labels](../resources/labels-and-urls.md), which a plugin or a `ResourcesFunc` picks a resource out by.
+`PanelResource[U]` is what a panel of users `U` lists. `NewResource` and `NewStoreResource` are the only ways to make one, and the method that carries `U` is unexported, so `Resources` refuses a resource of another user type at compile time. A `PanelResource` offers `Labels`, its slug and [labels](../../resources/labels-and-urls.md), which a plugin or a `ResourcesFunc` picks a resource out by.
 
-`ResourcesFunc` hands its function each resource and its `ResourceAdditions`, on which a plugin adds actions, `PanelColumn`s and `PanelFilter`s to every list. A [`PanelFilter`](../resources/list-page.md#add-a-filter) keeps the records whose keys a query of the plugin's own tables selects.
+`ResourcesFunc` hands its function each resource and its `ResourceAdditions`, on which a plugin adds actions, `PanelColumn`s and `PanelFilter`s to every list. A [`PanelFilter`](../../resources/pages.md#extend-several-lists) keeps the records whose keys a query of the plugin's own tables selects.
 
 A `Resource` keeps its builder methods, its URL helpers (`IndexURL`, `CreateURL`, `EditURL`, `ViewURL`, their `In` forms, `ActionURL` and `RunURL`), `ScopedQuery`, `Under` and `Clone`. The panel reads everything else of it, such as its lists, finds, writes and policy checks, through methods of its own. A test reaches a resource's boot and schema through `halogentest.AssertResourceBoots` and `halogentest.ResourceSchema`.
 
-A table source lists rows, and a [record store](../resources/record-stores.md) implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit. `NewStoreResource` returns a `StoreResource`, whose setters are the ones a store serves: a query scope, soft deletes, global search, relation managers, exports, imports, tenant ownership and the other features that read a model's table aren't among them.
+A table source lists rows, and a [record store](../../resources/record-stores.md) implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit. `NewStoreResource` returns a `StoreResource`, whose setters are the ones a store serves: a query scope, soft deletes, global search, relation managers, exports, imports, tenant ownership and the other features that read a model's table aren't among them.
 
 `NewIconSet` returns the `IconSet` of a module's drawings of custom icons, with the icon that it gives each `schema.IconAlias`, which `Panel.IconSet` adds. See [Icon sets](../panels/icons.md#icon-sets).
 

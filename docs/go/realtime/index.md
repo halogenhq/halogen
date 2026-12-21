@@ -28,7 +28,7 @@ A panel that broadcasts without a Reverb connection polls its lists every 15 sec
 
 A list collects the changes that arrive behind a refresh pill, unless its table's `AutoRefresh` reloads it at once. An edit form merges a colleague's saved values into the fields that its user left alone and keeps the user's own edits. A field that both of them changed waits for the user's review, and the resource's version check refuses a save over a record that changed since the form loaded it.
 
-The user's unsaved input is a draft in their own browser, which [Keep drafts and autosave](../forms/drafts-and-autosave.md) recovers and saves. A [collaborative rich editor](collaborative-editing.md) keeps its shared draft apart from the record, and the save still checks access and validates the record. [Discussions](discussions.md) store messages and replies with their own access checks. An [activity log](../resources/activity-log.md) records each committed write, whether or not the panel broadcasts.
+The user's unsaved input is a draft in their own browser, which [Keep drafts and autosave](../forms/drafts-and-autosave.md) recovers and saves. A [collaborative rich editor](collaborative-editing.md) keeps its shared draft apart from the record, and the save still checks access and validates the record. [Discussions](discussions.md) store messages and replies with their own access checks. An [activity log](../../resources/activity-log.md) records each committed write, whether or not the panel broadcasts.
 
 ## Why it works this way
 
@@ -50,6 +50,6 @@ The panel broadcasts from its own listeners of the write events that a host's li
 
 ## See also
 
-- How-to: [Keep an activity log](../resources/activity-log.md)
+- How-to: [Keep an activity log](../../resources/activity-log.md)
 - How-to: [Run realtime in production](../deployment/realtime.md)
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)

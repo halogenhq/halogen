@@ -32,7 +32,7 @@ A call without a working token answers `401`. Its `WWW-Authenticate` challenge n
 
 ## Open a resource's operations
 
-A resource opens nothing until its `API` function returns an access. A [store resource](../resources/record-stores.md) has the same setter. The orders open their reads, their updates, both shipping actions and the items' manager:
+A resource opens nothing until its `API` function returns an access. A [store resource](../../resources/record-stores.md) has the same setter. The orders open their reads, their updates, both shipping actions and the items' manager:
 
 ::include[../../../go/examples/shop/docs/integrations/http-api/admin/orders.go#integrations/http-api/3]{meta='title="admin/orders.go"'}
 
@@ -108,7 +108,7 @@ curl -X POST https://shop.example.com/admin/api/orders/actions/mark-selected-as-
 
 Each record is authorized, the input is validated and the action's rate limit applies. The answer holds the action's data and one outcome a record: `succeeded`, `rejected`, `failed` or `notAttempted`. A validation error points under `/input` or `/selection`.
 
-A [versioned action](../resources/stale-saves.md#cover-other-edit-paths) needs `If-Match`, with one tag for each key in bulk. `RequiresConfirmation` asks the panel's users alone, since the call is the confirmation. An action with `RequiresPasswordConfirmation` answers `423`, and one that answers with a file `406`, before either runs.
+A [versioned action](../../resources/lifecycle-hooks.md#stale-saves) needs `If-Match`, with one tag for each key in bulk. `RequiresConfirmation` asks the panel's users alone, since the call is the confirmation. An action with `RequiresPasswordConfirmation` answers `423`, and one that answers with a file `406`, before either runs.
 
 ## Follow a queued run
 
@@ -118,9 +118,9 @@ The run answers its own user, in the panel and tenant where it started, for a da
 
 ## Link related records
 
-`RelationManager` opens what the [relation manager](../resources/relation-managers.md) itself offers: attach or associate, and detach or dissociate. Shop's items manager has none of them, so it answers `403` until you add one.
+`RelationManager` opens what the [relation manager](../../resources/relation-managers.md) itself offers: attach or associate, and detach or dissociate. Shop's items manager has none of them, so it answers `403` until you add one.
 
-`POST /admin/api/orders/10263/relationships/items` then links the records in `keys`. It binds the manager as the order's edit page does, checks each related record's policy, and answers `204`. A record that the manager can't link answers `422` at `/keys`. An attach with a [`JoinRowForm`](../resources/relation-managers.md#show-the-join-rows-columns) takes the join row's values in `input`, with errors at pointers such as `/input/lead_time_days`, and any other link refuses a member of `input`. `DELETE` with `keys` unlinks the records and answers each one's outcome.
+`POST /admin/api/orders/10263/relationships/items` then links the records in `keys`. It binds the manager as the order's edit page does, checks each related record's policy, and answers `204`. A record that the manager can't link answers `422` at `/keys`. An attach with a [`JoinRowForm`](../../resources/relation-managers.md#show-the-join-rows-columns) takes the join row's values in `input`, with errors at pointers such as `/input/lead_time_days`, and any other link refuses a member of `input`. `DELETE` with `keys` unlinks the records and answers each one's outcome.
 
 ## Shape what scripts read and write
 
@@ -171,13 +171,13 @@ halogen: the integrations panel: it has no UI, so no renderer draws it: drop Ren
 
 A [panel with tenants](../tenancy/index.md) serves the API under each tenant, at `/admin/{tenant}/api`, or at `/admin/api` on the tenant's own host. It checks the user's membership, and another tenant's record answers `404`. A token that its user [limited to some tenants](access.md#limit-a-token-to-some-tenants) gets a `404` from the others.
 
-A [nested resource](../resources/nested-resources.md) answers at `/admin/api/{parent}/{parent_key}/{resource}`, after its parent's scope and `View`. A child of another parent answers `404`.
+A [nested resource](../../resources/relation-managers.md#nested-resources) answers at `/admin/api/{parent}/{parent_key}/{resource}`, after its parent's scope and `View`. A child of another parent answers `404`.
 
 ## Limits and origin
 
 A user makes 120 calls a minute across their tokens, of which 30 may write or run an action. `api.New().RateLimit(rate.PerMinute(300))` and `WriteRateLimit` change each, and a call past either answers `429` with `Retry-After`.
 
-A script's writes dispatch the panel's [write events](../reference/events.md#write-events), and a policy's refusal dispatches `AuthorizationDenied`. Both name the token's user as `Actor`. Their `Origin` has the `Kind` `schema.ActivityOriginKindAPI`, the token's name or the OAuth client's as `Client`, and the token's ID as `Token`. The [activity log](../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via the API”.
+A script's writes dispatch the panel's [write events](../reference/events.md#write-events), and a policy's refusal dispatches `AuthorizationDenied`. Both name the token's user as `Actor`. Their `Origin` has the `Kind` `schema.ActivityOriginKindAPI`, the token's name or the OAuth client's as `Client`, and the token's ID as `Token`. The [activity log](../../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via the API”.
 
 ## Export the API description
 

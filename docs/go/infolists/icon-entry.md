@@ -20,7 +20,7 @@ Show a product's status and whether the home page features it as icons. The stat
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/1]{meta='title="admin/products.go"'}
 
-`table.ValueIcon`, `table.ValueColor` and `table.ValueLabel` pair a value with its icon, color and words. Shop builds the pairs from each status's `Icon`, `Color` and `Label` methods. `Resource.Infolist` takes the function, as [Add a View page](../resources/view-page.md) shows.
+`table.ValueIcon`, `table.ValueColor` and `table.ValueLabel` pair a value with its icon, color and words. Shop builds the pairs from each status's `Icon`, `Color` and `Label` methods. `Resource.Infolist` takes the function, as [Add a View page](../../resources/pages.md#view-page) shows.
 
 A `schema.Icon` is a Lucide icon, such as `schema.IconStar`, or a custom one that an [icon set](../panels/icons.md#icon-sets) draws, named with `schema.CustomIcon`. The page's response carries the drawing of each icon that the entry names.
 
@@ -159,7 +159,7 @@ Check the stored value with `AssertInfolistEntryState`. The icons, colors and wo
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [Entry basics](entry-basics.md)
 - Reference: [IconColumn](../tables/icon-column.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

@@ -79,6 +79,6 @@ Halogen uses Filament's terms hydration and dehydration for filling fields and c
 
 - How-to: [Transform values on the way in and out](transforming-values.md)
 - How-to: [Validate input](validation.md)
-- How-to: [Run code around a write](../resources/lifecycle-hooks.md)
+- How-to: [Run code around a write](../../resources/lifecycle-hooks.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test forms](../testing/forms.md)

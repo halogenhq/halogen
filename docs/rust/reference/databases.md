@@ -6,7 +6,7 @@ related:
   - getting-started/compatibility
   - tables/search
   - tables/sort
-  - resources/stale-saves
+  - resources/lifecycle-hooks
   - concepts/performance
 prerequisites:
   - concepts/schema-and-renderers
@@ -100,7 +100,7 @@ End the index with the key in the direction of the last level. MySQL, MariaDB an
 
 ## Concurrent saves
 
-When the Edit form sends a version, the save reads the record again in a transaction, checks its authorization and the version, and writes nothing when another save changed it. The panel then redirects back with a `conflict` flash, which holds the stored values that the user may see and their version. [Handle concurrent edits](../resources/stale-saves.md) shows the form's side.
+When the Edit form sends a version, the save reads the record again in a transaction, checks its authorization and the version, and writes nothing when another save changed it. The panel then redirects back with a `conflict` flash, which holds the stored values that the user may see and their version. [Handle concurrent edits](../../resources/lifecycle-hooks.md#stale-saves) shows the form's side.
 
 PostgreSQL, MySQL and MariaDB lock the record's row with `FOR UPDATE`. SQLite starts each transaction with `BEGIN IMMEDIATE`, which takes the write lock, so the second save waits for the first before it reads. An action that requires the record's version checks it the same way. Keep a rule over several records, such as a unique order number, in a database constraint.
 

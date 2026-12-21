@@ -23,7 +23,7 @@ Use the `Department` enum to give resources a choice of two sidebar groups. The 
 
 `ShopDashboard` supplies the home page. The four resource registrations put orders, customers, products and categories in the panel. The builder also sets Shop's accent color and hides seconds on time inputs.
 
-Register the resources that your forms and [relation managers](../resources/relation-managers.md) use too. With Shop's full resource definitions, add `resources::OrderItemResource` for the Items manager and `resources::TagResource` for the product tag selector.
+Register the resources that your forms and [relation managers](../../resources/relation-managers.md) use too. With Shop's full resource definitions, add `resources::OrderItemResource` for the Items manager and `resources::TagResource` for the product tag selector.
 
 Add `providers.add(admin::panel())` in `src/app.rs`. The default identity is `Admin`. The service provider checks the [relationships](../reference/boot-resources.md#relationships) at boot and mounts the panel's routes under `/admin`.
 

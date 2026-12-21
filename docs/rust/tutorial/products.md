@@ -6,7 +6,7 @@ related:
   - forms/toggle-buttons
   - forms/tree-selects
   - tables/select-filter
-  - resources/simple-resources
+  - resources/pages
   - tutorial/roles
 prerequisites:
   - tutorial/set-up
@@ -91,7 +91,7 @@ The [category tree](../forms/tree-selects.md) follows `Category::parent_id` and 
 
 ## Categories edit in modals under the catalog
 
-Mark `CategoryResource` as [simple](../resources/simple-resources.md) to keep the list open while you edit a category. Here the tree writes to `Category::parent_id`. Call `ignore_record` to exclude the current category and its descendants.
+Mark `CategoryResource` as [simple](../../resources/pages.md#simple-resources) to keep the list open while you edit a category. Here the tree writes to `Category::parent_id`. Call `ignore_record` to exclude the current category and its descendants.
 
 ::include[../../../rust/examples/shop/docs/tutorial/src/products.rs#tutorial/products/10]{meta='title="src/admin/resources/categories.rs"'}
 

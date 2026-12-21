@@ -41,7 +41,7 @@ Chain a built-in's own setters where you list it. This menu reads an order in a 
 
 ::include[../../../go/examples/shop/docs/actions/built-in-actions/admin/orders.go#actions/built-in-actions/1]{meta='title="admin/orders.go"'}
 
-`InModal` on `ViewAction` opens a read-only modal even when the resource has a View page. Simple resources and [relation managers](../resources/relation-managers.md) edit in modals, and a regular resource's Edit trigger navigates to its Edit page.
+`InModal` on `ViewAction` opens a read-only modal even when the resource has a View page. Simple resources and [relation managers](../../resources/relation-managers.md) edit in modals, and a regular resource's Edit trigger navigates to its Edit page.
 
 ## Copy a record
 
@@ -65,11 +65,11 @@ The copy options are `ReplicateAction`'s alone, and each takes functions over th
 | `EditAction.SaveFunc` | The context, the stored record and the form's `db.Values` | A supported modal save |
 | `DeleteAction.DeleteFunc` | The context and the record | Delete at that placement |
 
-Each returns an `error`. Authorization, validation, version checks, hooks, transactions and events still surround them. `SaveFunc` on an Edit action whose resource opens an Edit page stops the boot, since only a modal saves through the action. [Replace a resource's writes](../resources/replacing-writes.md) covers the Edit page's save.
+Each returns an `error`. Authorization, validation, version checks, hooks, transactions and events still surround them. `SaveFunc` on an Edit action whose resource opens an Edit page stops the boot, since only a modal saves through the action. [Replace a resource's writes](../../resources/lifecycle-hooks.md#replacing-writes) covers the Edit page's save.
 
 ## Soft deletes
 
-Name the resource's trash column with `SoftDeletes` and add its trash filter before you offer Restore and Force delete. The policy sets their abilities, and [Delete, trash and restore records](../resources/soft-deletes.md) lists the boot errors. A soft delete offers **Restore** without asking for confirmation. A permanent delete asks for confirmation and reports **Deleted permanently.**
+Name the resource's trash column with `SoftDeletes` and add its trash filter before you offer Restore and Force delete. The policy sets their abilities, and [Delete, trash and restore records](../../resources/soft-deletes.md) lists the boot errors. A soft delete offers **Restore** without asking for confirmation. A permanent delete asks for confirmation and reports **Deleted permanently.**
 
 ## Testing
 
@@ -78,7 +78,7 @@ Call a built-in by name with `halogentest.CallAction(browser, record, "replicate
 ## See also
 
 - How-to: [Place actions on pages](placing-actions.md)
-- How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
+- How-to: [Delete, trash and restore records](../../resources/soft-deletes.md)
 - How-to: [Let users undo](undo.md)
-- How-to: [Manage related records](../resources/relation-managers.md)
+- How-to: [Manage related records](../../resources/relation-managers.md)
 - Explanation: [The life of a write](../concepts/writes.md)

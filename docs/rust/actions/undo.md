@@ -23,7 +23,7 @@ Call `ActionDefinition::undoable` on the shipping action. `MarkSelectedAsShipped
 
 The [optimistic patch](optimistic.md#patch-the-selected-rows) shows the predicted status during the request. After the write, **Undo** appears after the other toast buttons. If there was no toast, Halogen supplies **Done.**
 
-For a run from a [relation manager](../resources/relation-managers.md), the related resource owns the offer. Shipping from a customer's Orders tab uses the orders resource's form and update path.
+For a run from a [relation manager](../../resources/relation-managers.md), the related resource owns the offer. Shipping from a customer's Orders tab uses the orders resource's form and update path.
 
 ## Understand which values are restored [#know-what-an-undo-puts-back]
 
@@ -58,7 +58,7 @@ Register the reversal in the row or record header actions. The completed record 
 
 ## Restore a deleted record
 
-A [soft delete](../resources/soft-deletes.md) offers **Restore** when `restore` allows it. The toast stays until dismissed. A row uses `RestoreAction` and a bulk restore runs in one transaction. A manager uses the related resource's restore route.
+A [soft delete](../../resources/soft-deletes.md) offers **Restore** when `restore` allows it. The toast stays until dismissed. A row uses `RestoreAction` and a bulk restore runs in one transaction. A manager uses the related resource's restore route.
 
 ## Test an undo
 
@@ -67,6 +67,6 @@ Read `undo_url()` from the returned page and post as the original user. Check th
 ## See also
 
 - How-to: [Show the outcome at once](optimistic.md)
-- How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
+- How-to: [Delete, trash and restore records](../../resources/soft-deletes.md)
 - Reference: [Action definitions and results](reference.md)
 - Explanation: [The life of a write](../concepts/writes.md)

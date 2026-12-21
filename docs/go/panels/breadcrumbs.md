@@ -12,7 +12,7 @@ prerequisites:
 filament: Breadcrumbs
 ---
 
-Every page below a resource's list shows the way back to it. On an order's Edit page, the trail reads **Orders**, the order's title, then **Edit**. Each name comes from the [resource's labels and the record's title](../resources/labels-and-urls.md), so a trail needs no declaration of its own.
+Every page below a resource's list shows the way back to it. On an order's Edit page, the trail reads **Orders**, the order's title, then **Edit**. Each name comes from the [resource's labels and the record's title](../../resources/labels-and-urls.md), so a trail needs no declaration of its own.
 
 ## Read the generated trail
 
@@ -28,17 +28,17 @@ The record's title is what the resource's `RecordTitleFunc` returns, or else the
 Other pages extend the trail at its start:
 
 - A resource or page in a [cluster](clusters.md) starts with the cluster's crumb.
-- A [nested resource](../resources/nested-resources.md) starts with the parent's list and the parent record.
-- A [record page](../resources/record-pages.md) starts with the resource's list and the record.
-- A [lens](../resources/lenses.md) adds the resource's list before its own name.
+- A [nested resource](../../resources/relation-managers.md#nested-resources) starts with the parent's list and the parent record.
+- A [record page](../../resources/record-pages.md) starts with the resource's list and the record.
+- A [lens](../../resources/lenses.md) adds the resource's list before its own name.
 
 Every link stays in the panel and the tenant that served the page.
 
 ## Change the wording
 
-To change a cluster's crumb, call its `Breadcrumb`, as `halogen.NewCluster("Store").Breadcrumb("Store settings")`. It defaults to the cluster's title. To change **Orders**, change the resource's labels. To change the order's crumb, set the [record title](../resources/labels-and-urls.md#name-individual-records), which the headings and global search use too.
+To change a cluster's crumb, call its `Breadcrumb`, as `halogen.NewCluster("Store").Breadcrumb("Store settings")`. It defaults to the cluster's title. To change **Orders**, change the resource's labels. To change the order's crumb, set the [record title](../../resources/labels-and-urls.md#name-individual-records), which the headings and global search use too.
 
-To change the last crumb of one resource's pages, set the `Breadcrumb` field of the `schema.PageHeading` that the resource's [`PageHeadingFunc` or `RecordHeadingFunc`](../resources/labels-and-urls.md#word-the-page-headings) returns. `PageHeadingFunc` covers the list and Create pages. `RecordHeadingFunc` covers Edit and View, and takes the record that the page loaded. Both take the user.
+To change the last crumb of one resource's pages, set the `Breadcrumb` field of the `schema.PageHeading` that the resource's [`PageHeadingFunc` or `RecordHeadingFunc`](../../resources/labels-and-urls.md#name-individual-records) returns. `PageHeadingFunc` covers the list and Create pages. `RecordHeadingFunc` covers Edit and View, and takes the record that the page loaded. Both take the user.
 
 To change **Create**, **Edit** and **View** in every resource, give the `resources.pages.create.breadcrumb`, `resources.pages.edit.breadcrumb` and `resources.pages.view.breadcrumb` keys new messages with the panel's [`Translations`](languages.md#reword-english-messages).
 

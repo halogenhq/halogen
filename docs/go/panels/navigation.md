@@ -27,7 +27,7 @@ Ungrouped items, the home dashboard among them, come first. The declared groups 
 
 A resource's `ViewAny` or a page's policy decides whether its link shows, and an empty group disappears. A resource's, a page's or a dashboard's `WithoutNavigation` leaves out its link, and its routes stay open. Account and tenant pages have menus of their own.
 
-A resource sets its item with `NavigationLabel`, `NavigationIcon`, `NavigationActiveIcon`, `NavigationGroup`, `NavigationSort` and `NavigationParentItem`, as [its labels](../resources/labels-and-urls.md#arrange-navigation) describe. A schema page, a custom page and a dashboard take `NavigationLabel`, `NavigationIcon`, `NavigationGroup` and `NavigationSort` on their registration, and an item of the panel nests them with its `ParentItem`.
+A resource sets its item with `NavigationLabel`, `NavigationIcon`, `NavigationActiveIcon`, `NavigationGroup`, `NavigationSort` and `NavigationParentItem`, as [its labels](../../resources/labels-and-urls.md#arrange-navigation) describe. A schema page, a custom page and a dashboard take `NavigationLabel`, `NavigationIcon`, `NavigationGroup` and `NavigationSort` on their registration, and an item of the panel nests them with its `ParentItem`.
 
 The expanded sidebar shows each group's label, and each top-level item shows its own icon or a document icon. A group's `Icon` gives the collapsed rail one shape for the group, which opens a menu of its items. `Collapsible` lets users fold a group and `Collapsed` starts it folded, and the browser remembers the choice until logout.
 

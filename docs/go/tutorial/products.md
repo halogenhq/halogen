@@ -89,7 +89,7 @@ The slug follows the name until you edit it. The database backs the form's check
 
 ## Categories edit in modals under the catalog
 
-Mark the categories' resource [simple](../resources/simple-resources.md) with `Simple`, to create and edit categories from the list in a modal. The parent's tree writes the category's own parent, and `IgnoreRecord` leaves out the category you're editing and its descendants.
+Mark the categories' resource [simple](../../resources/pages.md#simple-resources) with `Simple`, to create and edit categories from the list in a modal. The parent's tree writes the category's own parent, and `IgnoreRecord` leaves out the category you're editing and its descendants.
 
 ::include[../../../go/examples/shop/docs/tutorial/admin/categories.go#tutorial/products/10]{meta='title="admin/categories.go"'}
 

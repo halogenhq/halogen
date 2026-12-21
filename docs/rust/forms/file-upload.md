@@ -267,7 +267,7 @@ Edit and View display the record's files. Display settings don't expand the set 
 
 ### Files of a deleted record [#without_deleting_files_with_record]
 
-Deleting a product for good deletes its photos and its manual too, once the delete commits. A move to the [trash](../resources/soft-deletes.md) keeps them until the permanent delete, and a delete that rolls back keeps them all. The rule covers single and bulk deletes, a relation manager's, and those through the HTTP API and the MCP server. It also covers the files in a [repeater](repeater.md)'s items and a [builder](builder.md)'s blocks, and the images attached in a [rich](rich-editor.md) or [Markdown](markdown-editor.md) editor.
+Deleting a product for good deletes its photos and its manual too, once the delete commits. A move to the [trash](../../resources/soft-deletes.md) keeps them until the permanent delete, and a delete that rolls back keeps them all. The rule covers single and bulk deletes, a relation manager's, and those through the HTTP API and the MCP server. It also covers the files in a [repeater](repeater.md)'s items and a [builder](builder.md)'s blocks, and the images attached in a [rich](rich-editor.md) or [Markdown](markdown-editor.md) editor.
 
 Halogen deletes a file only when it can tell that the file belongs to the record. A file stays when:
 
@@ -279,9 +279,9 @@ Set it on files that something outside the panel's file fields uses, such as a t
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/8]{meta='title="src/admin/resources/products.rs"'}
 
-The panel also keeps the files of a [record store](../resources/record-stores.md)'s records, whose `delete` removes what the store holds, of a field that only a [record page](../resources/record-pages.md) has, of related rows that the database's cascade deletes and no form of the record edits, and of a row that the application deletes itself.
+The panel also keeps the files of a [record store](../../resources/record-stores.md)'s records, whose `delete` removes what the store holds, of a field that only a [record page](../../resources/record-pages.md) has, of related rows that the database's cascade deletes and no form of the record edits, and of a row that the application deletes itself.
 
-When the disk refuses to delete a file, Halogen reports the error and dispatches [`FilesNotDeleted`](../reference/events.md#write-events), and the [activity log](../resources/activity-log.md) names the file under the record.
+When the disk refuses to delete a file, Halogen reports the error and dispatches [`FilesNotDeleted`](../reference/events.md#write-events), and the [activity log](../../resources/activity-log.md) names the file under the record.
 
 [`without_deleting_files_with_record` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.without_deleting_files_with_record)
 

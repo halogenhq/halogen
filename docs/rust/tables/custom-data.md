@@ -58,11 +58,11 @@ Return `None` when the carrier can't count. The panel builds a simple page, whos
 
 A column's [summaries](summaries.md) add up the rows that the source returns, since a source computes no aggregate. While the page holds every match, the footer sums them all. When the source pages its rows, the footer sums the page's alone, as **This page**.
 
-A source's rows have no record pages or row actions. Build a [resource over a record store](../resources/record-stores.md) when staff edit the records.
+A source's rows have no record pages or row actions. Build a [resource over a record store](../../resources/record-stores.md) when staff edit the records.
 
 ## See also
 
-- How-to: [Build a resource over other data](../resources/record-stores.md)
+- How-to: [Build a resource over other data](../../resources/record-stores.md)
 - How-to: [Search and sort loaded records in the browser](client-side.md)
 - Reference: [TextColumn](text-column.md)
 - Testing: [Test a table from another source](../testing/tables.md#test-a-table-from-another-source)

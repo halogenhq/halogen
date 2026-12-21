@@ -6,7 +6,7 @@ related:
   - forms/rich-editor
   - realtime/presence
   - realtime/set-up
-  - resources/stale-saves
+  - resources/lifecycle-hooks
 prerequisites:
   - realtime
 filament: RichEditor
@@ -69,6 +69,6 @@ Without broadcasting and a Reverb connection, the field is an ordinary rich edit
 ## See also
 
 - Reference: [Rich editor](../forms/rich-editor.md)
-- How-to: [Handle concurrent edits](../resources/stale-saves.md)
+- How-to: [Handle concurrent edits](../../resources/lifecycle-hooks.md#stale-saves)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test events and notifications](../testing/events-and-notifications.md)

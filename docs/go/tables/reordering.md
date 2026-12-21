@@ -61,7 +61,7 @@ The panel refuses to boot when a reorderable table can't show the whole order, a
 | `it keeps its order in the position column, so it lists its records by it: set DefaultSortBy(table.NewSort(&...position, table.SortDirectionAsc)) alone as its default sort` | Sort by the position column alone, in the reorder direction. |
 | `its ReorderDirection orders nothing: add Reorderable to the table` | Add `Reorderable`, or remove the direction. |
 
-Reorder related records in their own resource: a relation manager's reorderable table fails the boot with `its table is Reorderable, which orders every record of the related resource's scope`. A [lens](../resources/lenses.md) can't reorder the records either, since it holds some of the resource's. A [table source](custom-data.md) and a [record store](../resources/record-stores.md) refuse `Reorderable`, which writes the positions through a model's query.
+Reorder related records in their own resource: a relation manager's reorderable table fails the boot with `its table is Reorderable, which orders every record of the related resource's scope`. A [lens](../../resources/lenses.md) can't reorder the records either, since it holds some of the resource's. A [table source](custom-data.md) and a [record store](../../resources/record-stores.md) refuse `Reorderable`, which writes the positions through a model's query.
 
 ## When the list's order is out of view
 

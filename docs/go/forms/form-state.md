@@ -55,7 +55,7 @@ Conditional requirements add up. A field that an expression hides takes no part 
 
 After validation, `MutateDehydratedStateFunc` changes the valid value, typed as the column is, rather than an arbitrary JSON value. `Hidden.FillOnCreateFunc` sets a value that the server owns, whatever the request sends.
 
-The resource can then change the values that it writes in `MutateBeforeCreate` or `MutateBeforeSave`, through `FormData`, run its `BeforeCreate` or `BeforeSave` hook, and write the record. The links of a belongs-to-many field, the write events and the after hooks follow, each within its own transaction boundary. [Run code around a write](../resources/lifecycle-hooks.md) gives each hook's place. A field's hook replaces none of those guarantees of the resource.
+The resource can then change the values that it writes in `MutateBeforeCreate` or `MutateBeforeSave`, through `FormData`, run its `BeforeCreate` or `BeforeSave` hook, and write the record. The links of a belongs-to-many field, the write events and the after hooks follow, each within its own transaction boundary. [Run code around a write](../../resources/lifecycle-hooks.md) gives each hook's place. A field's hook replaces none of those guarantees of the resource.
 
 | Stage | Use it for |
 |---|---|
@@ -77,6 +77,6 @@ Filament's hydration and dehydration hooks give the lifecycle familiar names. Ha
 
 - How-to: [Validate input](validation.md)
 - How-to: [React to input on the server](live-fields.md)
-- How-to: [Run code around a write](../resources/lifecycle-hooks.md)
+- How-to: [Run code around a write](../../resources/lifecycle-hooks.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test forms](../testing/forms.md)

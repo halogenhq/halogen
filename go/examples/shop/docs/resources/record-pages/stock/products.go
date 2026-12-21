@@ -1,5 +1,5 @@
-// Package admin holds the Stock page of the page "Add pages under a record"
-// (docs/go/resources/record-pages.md).
+// Package admin holds the Stock page of the page "Record pages"
+// (docs/resources/record-pages.md).
 package admin
 
 //#region resources/record-pages/1

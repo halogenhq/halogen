@@ -12,7 +12,7 @@ prerequisites:
 filament: Table
 ---
 
-Start with the question that the list answers. To find active headphones by price, staff search the products' names, filter them by status and sort them by price. Each of those choices belongs in the [resource's](../resources/index.md) `Table` function, and the URL keeps the choices that the user makes.
+Start with the question that the list answers. To find active headphones by price, staff search the products' names, filter them by status and sort them by price. Each of those choices belongs in the [resource's](../../resources/index.md) `Table` function, and the URL keeps the choices that the user makes.
 
 ## A table in a resource
 
@@ -69,13 +69,13 @@ Halogen takes Filament's names for columns and filters. The panel checks at boot
 - [TernaryFilter](ternary-filter.md)
 - [SelectFilter](select-filter.md)
 - [DateFilter](date-filter.md)
-- [TrashedFilter](trashed-filter.md)
+- [TrashedFilter](../../resources/soft-deletes.md#trashed-filter)
 - [QueryFilter](query-filter.md)
 - [QueryBuilder](query-builder.md)
 
 ## See also
 
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
-- How-to: [Customize the List page](../resources/list-page.md)
+- How-to: [Customize the List page](../../resources/pages.md#list-page)
 - Reference: [Query strings and saved-view state](../../shared/query.md)
 - Testing: [Test tables](../testing/tables.md)

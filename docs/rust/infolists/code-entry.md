@@ -55,7 +55,7 @@ Shop places this value in a lazy **Search engines** section. The [View test](../
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [Entry basics](entry-basics.md)
 - Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

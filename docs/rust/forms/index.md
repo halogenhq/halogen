@@ -13,7 +13,7 @@ prerequisites:
 filament: Forms
 ---
 
-Choose the type that receives the user's answers. For a [resource](../resources/index.md), bind fields to the model columns you want to write. For an action modal, schema page or dashboard filter, derive `halogen::Input` on a struct and use its members as keys.
+Choose the type that receives the user's answers. For a [resource](../../resources/index.md), bind fields to the model columns you want to write. For an action modal, schema page or dashboard filter, derive `halogen::Input` on a struct and use its members as keys.
 
 ```mermaid
 flowchart LR

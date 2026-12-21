@@ -119,7 +119,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Item limit
 
-An entry processes at most 1,000 items, `entries.MaxItemsForProcessing`. A record with more answers `413` before Halogen builds the items' states. The limit refuses the record rather than paging its items, so put a collection that can grow past it in a [relation manager](../resources/relation-managers.md).
+An entry processes at most 1,000 items, `entries.MaxItemsForProcessing`. A record with more answers `413` before Halogen builds the items' states. The limit refuses the record rather than paging its items, so put a collection that can grow past it in a [relation manager](../../resources/relation-managers.md).
 
 ```text
 The orders entry processes at most 1000 items.
@@ -147,7 +147,7 @@ Each item's state carries its child entries' values under `values`, beside the `
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [Entry basics](entry-basics.md)
 - Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

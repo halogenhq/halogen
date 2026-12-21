@@ -45,7 +45,7 @@ A notification button can run the next operation, at the endpoint that the resou
 
 ## Choose a destination
 
-Call `Redirect(url)` on the result for an Inertia visit, and `RedirectExternal(url)` for a full page load. `OpenInNewTab` keeps the current page open. A URL that is neither relative nor over the web, mail or the phone fails the run. Build panel destinations with the resource's URL helpers, as [Link to pages and actions](../resources/linking.md) shows.
+Call `Redirect(url)` on the result for an Inertia visit, and `RedirectExternal(url)` for a full page load. `OpenInNewTab` keeps the current page open. A URL that is neither relative nor over the web, mail or the phone fails the run. Build panel destinations with the resource's URL helpers, as [Link to pages and actions](../../resources/labels-and-urls.md#linking) shows.
 
 ## Hand the user a file
 

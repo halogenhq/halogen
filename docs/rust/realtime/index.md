@@ -50,6 +50,6 @@ A colleague may see different orders or different fields on the same order. A ch
 
 ## See also
 
-- How-to: [Keep an activity log](../resources/activity-log.md)
+- How-to: [Keep an activity log](../../resources/activity-log.md)
 - How-to: [Run realtime in production](../deployment/realtime.md)
 - Testing: [Test events and notifications](../testing/events-and-notifications.md)

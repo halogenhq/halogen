@@ -13,7 +13,7 @@ prerequisites:
 filament: Global search
 ---
 
-Let a clerk start an order from the customer list or find a product without leaving the keyboard. To include records, enable [global search](../resources/global-search.md) on the resources users should find, with each resource's `GloballySearchableAttributes`.
+Let a clerk start an order from the customer list or find a product without leaving the keyboard. To include records, enable [global search](../../resources/global-search.md) on the resources users should find, with each resource's `GloballySearchableAttributes`.
 
 ## Open the palette
 
@@ -33,9 +33,9 @@ The browser keeps recent records separate by user and tenant and clears them at 
 
 **Create order** opens the order form directly. The palette lists resources in panel order and checks each resource's `Create` policy. Cluster members and resources hidden from navigation can still appear.
 
-For a [simple resource](../resources/simple-resources.md), the command visits the list with its create modal open. If you're already on that list, opening the modal preserves the search, sort and page.
+For a [simple resource](../../resources/pages.md#simple-resources), the command visits the list with its create modal open. If you're already on that list, opening the modal preserves the search, sort and page.
 
-[Nested resources](../resources/nested-resources.md) need a parent first, so the palette skips them. It skips a resource declared `WithoutCreatePage` too, as a [record store](../resources/record-stores.md) that creates nothing is.
+[Nested resources](../../resources/relation-managers.md#nested-resources) need a parent first, so the palette skips them. It skips a resource declared `WithoutCreatePage` too, as a [record store](../../resources/record-stores.md) that creates nothing is.
 
 The browser reuses the commands with the sidebar through an Inertia `once` prop. A change to the user's attributes, tenant or locale refreshes both. The create page checks the policy again.
 
@@ -52,7 +52,7 @@ halogen: the admin panel's global search needs a key binding that opens the pale
 halogen: the admin panel: GlobalSearchDebounce must be between zero and five seconds
 ```
 
-The panel sends those settings only when a resource supports search or you register a [search provider](../resources/global-search.md#search-your-own-sources) with `GlobalSearchProviders`. Otherwise the default shortcut still opens the palette. `WithoutGlobalSearch` removes record search and keeps pages and actions available. `WithoutSplitGlobalSearchTerms` matches the whole phrase in place of each word.
+The panel sends those settings only when a resource supports search or you register a [search provider](../../resources/global-search.md#search-your-own-sources) with `GlobalSearchProviders`. Otherwise the default shortcut still opens the palette. `WithoutGlobalSearch` removes record search and keeps pages and actions available. `WithoutSplitGlobalSearchTerms` matches the whole phrase in place of each word.
 
 ## Keep results within access
 

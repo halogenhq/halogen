@@ -20,7 +20,7 @@ Show the product's structured data with JSON highlighting and a copy button:
 
 ::include[../../../go/examples/shop/docs/infolists/code-entry/admin/products.go#infolists/code-entry/1]{meta='title="admin/products.go"'}
 
-`Resource.Infolist` takes the function, as [Add a View page](../resources/view-page.md) shows.
+`Resource.Infolist` takes the function, as [Add a View page](../../resources/pages.md#view-page) shows.
 
 **Binds to:** any field of the infolist's model. A `string` or a `*string` keeps its text, and any other value, such as a `db.JSON[T]`, shows as indented JSON.
 
@@ -59,7 +59,7 @@ Shop's products load their structured data with the **Search engines** section, 
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [Entry basics](entry-basics.md)
 - Reference: [CodeEditor](../forms/code-editor.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

@@ -42,7 +42,7 @@ The [panel](../panels/index.md) registers them with `Pages`, `CustomPages` and `
 ## Reference
 
 - [Dashboards](../../widgets/dashboards.md)
-- [Record pages](../resources/record-pages.md)
+- [Record pages](../../resources/record-pages.md)
 - [Panel configuration](../panels/configuration.md)
 
 A schema page can mount a single settings row, and its `SubmitFunc` saves it. A custom page owns its component and its handlers. Keep every query of either kind in the user's scope: counts, initial props and a handler's lookups alike.

@@ -13,7 +13,7 @@ prerequisites:
 filament: Clusters
 ---
 
-Put Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../resources/index.md) keeps its own pages and policy. [Schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../../widgets/dashboards.md) join the same cluster, whether you register them or a plugin does.
+Put Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../../resources/index.md) keeps its own pages and policy. [Schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../../widgets/dashboards.md) join the same cluster, whether you register them or a plugin does.
 
 ## Declare the cluster
 
@@ -61,13 +61,13 @@ A dashboard sets `CLUSTER` on its `PanelPage` too, with a nonempty `SLUG`, and o
 
 A [plugin's](../plugins/reference.md) page joins your cluster through its registration: `page.cluster(ClusterInfo::of::<CatalogCluster>())` inside `page_with` or `custom_page_with` gives it the cluster's prefix and sub-navigation in that panel.
 
-A resource joins through its configuration, whose [`ResourceConfiguration::cluster`](../resources/labels-and-urls.md#register-a-configured-resource) returns the cluster. This one stores an `Option<ClusterInfo>` and returns it unchanged.
+A resource joins through its configuration, whose [`ResourceConfiguration::cluster`](../../resources/labels-and-urls.md#register-a-configured-resource) returns the cluster. This one stores an `Option<ClusterInfo>` and returns it unchanged.
 
 ::include[../../../rust/examples/shop/docs/panels/src/clusters.rs#panels/clusters/4]{meta='title="src/placement.rs"'}
 
 The plugin's builder takes `cluster::<C: Cluster>()` and stores `ClusterInfo::of::<C>()`, and the plugin passes the configuration to `Resource::with_configuration` when it calls `configured_resource`. A cluster that the registration gives overrides the resource's own declaration.
 
-A plugin that lets you choose a cluster or a sidebar group keeps a [`halogen::Placement`](../plugins/reference.md#placement), the configuration that Halogen ships for this, and hands it to each resource and to `page.placement(&placement)`. The placement starts from the plugin's own group, and your cluster takes its place: in a cluster, the resources and pages take no group. [Register a configured resource](../resources/labels-and-urls.md#register-a-configured-resource) covers one resource in two places.
+A plugin that lets you choose a cluster or a sidebar group keeps a [`halogen::Placement`](../plugins/reference.md#placement), the configuration that Halogen ships for this, and hands it to each resource and to `page.placement(&placement)`. The placement starts from the plugin's own group, and your cluster takes its place: in a cluster, the resources and pages take no group. [Register a configured resource](../../resources/labels-and-urls.md#register-a-configured-resource) covers one resource in two places.
 
 A test reaches the routes of a member placed at registration with `app.halogen().in_cluster::<CatalogCluster>()`.
 
@@ -75,7 +75,7 @@ A test reaches the routes of a member placed at registration with `app.halogen()
 
 Members sort by `navigation_sort`, then by registration order, resources before pages. A user sees the resources whose `view_any` allows them and the pages and dashboards whose policy does. A schema page leaves the sub-navigation with `navigation = false`, and a custom page or a dashboard with `SHOULD_REGISTER_NAVIGATION = false` on its `PanelPage`. Its routes stay open.
 
-To put the links above the content of cluster pages and [record pages](../resources/record-pages.md) alike, set `sub_navigation_position` on the panel.
+To put the links above the content of cluster pages and [record pages](../../resources/record-pages.md) alike, set `sub_navigation_position` on the panel.
 
 ::include[../../../rust/examples/shop/docs/panels/src/clusters.rs#panels/clusters/5]{meta='title="src/admin/mod.rs"'}
 
@@ -113,7 +113,7 @@ Access to Products never grants access to Categories.
 ## See also
 
 - **How-to** [Organize the navigation](navigation.md)
-- **How-to** [Add pages under a record](../resources/record-pages.md)
+- **How-to** [Add pages under a record](../../resources/record-pages.md)
 - **Reference** [Navigation and cluster boot errors](../reference/boot-configuration.md#navigation-and-clusters)
 - **How-to** [Keep lists, records and widgets live](../realtime/live-data.md)
 - **Testing** [Test pages and widgets](../testing/pages-and-widgets.md)

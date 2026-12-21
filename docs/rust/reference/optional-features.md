@@ -18,7 +18,7 @@ The default set is `xlsx`, `generators` and `passkeys`. `search` goes in the dep
 
 | Feature | Default | Adds | Brings |
 |---|---|---|---|
-| `xlsx` | On | `halogen::export::Xlsx`, the Excel workbook format of [exports](../resources/exports.md), and `.xlsx` [imports](../resources/imports.md) | `rust_xlsxwriter`, `calamine`, `zip`, `tempfile` |
+| `xlsx` | On | `halogen::export::Xlsx`, the Excel workbook format of [exports](../../resources/exports.md#exports), and `.xlsx` [imports](../../resources/exports.md#imports) | `rust_xlsxwriter`, `calamine`, `zip`, `tempfile` |
 | `generators` | On | `halogen:install`, `halogen:stubs` and every `make:halogen-*` [command](commands.md) | `syn`, `proc-macro2` |
 | `passkeys` | On | `halogen::auth::PasskeyAuthentication` for WebAuthn passkeys as a second factor of [multi-factor authentication](../users-and-access/mfa.md), and `Panel::passkey_login` for [signing in with one](../users-and-access/mfa.md#sign-in-with-a-passkey) | `webauthn-rs`, `uuid` |
 | `search` | Off | `Table::search_engine(Post::search)`, which hands a list's [search](../tables/search.md) to a `#[model(searchable)]` model's search engine | laravel-rust's `search` |
@@ -36,7 +36,7 @@ laravel-rust = { version = "0.4", features = ["database-postgres"] }
 halogen = { version = "0.4", features = ["contract-checks", "testing"] }
 ```
 
-Without `xlsx`, exports offer `Csv` and any [format of your own](../resources/exports.md#write-a-format-of-your-own), and imports read CSV alone.
+Without `xlsx`, exports offer `Csv` and any [format of your own](../../resources/exports.md#write-a-format-of-your-own), and imports read CSV alone.
 
 ## Fewer dependencies
 

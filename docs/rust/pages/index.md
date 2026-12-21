@@ -42,7 +42,7 @@ The [panel](../panels/index.md) registers page types. The [schema and renderer e
 ## Reference
 
 - [Dashboards](../../widgets/dashboards.md)
-- [Record pages](../resources/record-pages.md)
+- [Record pages](../../resources/record-pages.md)
 - [Panel configuration](../panels/configuration.md)
 
 A schema page can mount a single settings row, but it owns the save handler. A custom page owns its component and request handlers. Keep access-scoped queries in either kind, including counts, initial props and handler lookups.

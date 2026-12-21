@@ -84,7 +84,7 @@ If a numbered or simple paginator has another page, **This page** shows the aggr
 
 On a narrow screen, where the list shows each order as a card, the same summaries follow the cards. A card has no column header above it, so a summary that keeps its kind's word takes its column's label too, as **Quantity (Average)**, while a labelled one reads as it is.
 
-A [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A [table widget](../../widgets/table-widgets.md) does the same over the records that it keeps: its query, search, filters and tab, those past its `Limit` too, with **This page** when it has other numbered or simple pages.
+A [relation manager](../../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A [table widget](../../widgets/table-widgets.md) does the same over the records that it keeps: its query, search, filters and tab, those past its `Limit` too, with **This page** when it has other numbered or simple pages.
 
 A table that [searches in the browser](client-side.md) sums up the records that its search leaves, in the browser, as the server would: the last row while the list holds every match, and **This page** alone when its records come in several batches.
 
@@ -94,7 +94,7 @@ A table that [searches in the browser](client-side.md) sums up the records that 
 
 ## Who sees a summary
 
-A summary follows its column's visibility. If `VisibleFor` withholds a column, Halogen leaves its aggregates out of the response for that user. A table over a [custom source](custom-data.md) or a [record store](../resources/record-stores.md) adds up the rows that the source returns, since the source computes no aggregate: every match while the page holds them all, else **This page** alone.
+A summary follows its column's visibility. If `VisibleFor` withholds a column, Halogen leaves its aggregates out of the response for that user. A table over a [custom source](custom-data.md) or a [record store](../../resources/record-stores.md) adds up the rows that the source returns, since the source computes no aggregate: every match while the page holds them all, else **This page** alone.
 
 ## Testing
 

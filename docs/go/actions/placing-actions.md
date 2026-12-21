@@ -90,7 +90,7 @@ Each call of `admin.Orders()` returns a resource of its own, so another panel li
 
 ::include[../../../go/examples/shop/docs/actions/placing-actions/warehouse/panel.go#actions/placing-actions/6]{meta='title="warehouse/panel.go"'}
 
-Another label doesn't narrow what the edit page shows, and the policy still decides who may open it. [Run several panels](../panels/multiple-panels.md) covers the rest of the second panel. [Relation managers](../resources/relation-managers.md) list their own actions and check the parent before its records.
+Another label doesn't narrow what the edit page shows, and the policy still decides who may open it. [Run several panels](../panels/multiple-panels.md) covers the rest of the second panel. [Relation managers](../../resources/relation-managers.md) list their own actions and check the parent before its records.
 
 ## See also
 

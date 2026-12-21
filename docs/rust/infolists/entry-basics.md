@@ -5,7 +5,7 @@ type: reference
 related:
   - infolists
   - infolists/text-entry
-  - resources/view-page
+  - resources/pages
   - layouts/section-and-fieldset
   - testing/resources
 prerequisites:
@@ -297,6 +297,6 @@ Use `assert_infolist_entry_state` for eager values. For a lazy section, request 
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

@@ -62,7 +62,7 @@ Set `type User` to the panel user passed to both callbacks. A mismatch stops boo
 
 ### Supported form contexts [#where-a-form-runs-its-actions]
 
-Resource forms use `{panel}/{resource}/form-actions/{name}`. A [nested resource](../resources/nested-resources.md) uses `{panel}/{parent}/{parent_key}/{resource}/form-actions/{name}` and checks the parent's `view` first. Edit resolves the record within scope. A schema page with `submit` uses `{panel}/{page}/form-actions/{name}`.
+Resource forms use `{panel}/{resource}/form-actions/{name}`. A [nested resource](../../resources/relation-managers.md#nested-resources) uses `{panel}/{parent}/{parent_key}/{resource}/form-actions/{name}` and checks the parent's `view` first. Edit resolves the record within scope. A schema page with `submit` uses `{panel}/{page}/form-actions/{name}`.
 
 A hook can read visible fields and return changes to editable fields. Duplicate names and server actions in modals, relation managers, record pages or dashboard filters stop boot. Server actions inside items panic during construction. Use client actions there.
 

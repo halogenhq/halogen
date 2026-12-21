@@ -15,7 +15,7 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
-	linking "shop/docs/resources/linking/admin"
+	linking "shop/docs/resources/labels-and-urls/linking/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

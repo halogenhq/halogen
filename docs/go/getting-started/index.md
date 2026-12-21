@@ -23,7 +23,7 @@ A resource describes how the team works with one kind of record. `Customers` bin
 
 The form asks for a name, a unique email address and a country. The table shows each email under the customer's name. Users search by name and sort by name or order count.
 
-[Register the resource](../resources/create-a-resource.md) on a panel to serve its pages. The panel runs the policy and validates each submission on the server. The renderer draws a single-page application from the schema and the record values that the server sends. [Panel concepts](../concepts/index.md) explains how the parts fit together.
+[Register the resource](../../resources/index.md#create-a-resource) on a panel to serve its pages. The panel runs the policy and validates each submission on the server. The renderer draws a single-page application from the schema and the record values that the server sends. [Panel concepts](../concepts/index.md) explains how the parts fit together.
 
 ## Guides
 
@@ -49,6 +49,6 @@ Shared pages cover browser extensions, project policies and the JSON contract th
 ## See also
 
 - Tutorial: [Build the Shop](../tutorial/index.md)
-- How-to: [Define and register a resource](../resources/create-a-resource.md)
+- How-to: [Define and register a resource](../../resources/index.md#create-a-resource)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

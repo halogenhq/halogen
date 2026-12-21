@@ -3,16 +3,16 @@ title: Design the empty state
 description: Customize empty-list wording, offer a header action or replace the empty state with an application component.
 type: how-to
 related:
-  - resources/list-page
+  - resources/pages
   - actions/placing-actions
   - extending/render-hooks
-  - resources/imports
+  - resources/exports
 prerequisites:
   - tables
 filament: emptyState
 ---
 
-Give users a way to fill an empty catalog, and a way back to the list when a search hides every product. The [List page](../resources/list-page.md#explain-an-empty-list) shows the empty state where the rows would be.
+Give users a way to fill an empty catalog, and a way back to the list when a search hides every product. The [List page](../../resources/pages.md#list-page) shows the empty state where the rows would be.
 
 ## What every empty list shows
 
@@ -60,7 +60,7 @@ registerHalogenComponent('CatalogEmpty', () =>
 
 ## See also
 
-- How-to: [Customize the List page](../resources/list-page.md)
+- How-to: [Customize the List page](../../resources/pages.md#list-page)
 - How-to: [Insert content with render hooks](../extending/render-hooks.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)

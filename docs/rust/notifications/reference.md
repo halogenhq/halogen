@@ -98,7 +98,7 @@ Pass the complete action list to `actions`. **View order** uses the default link
 
 ::include[../../../rust/examples/shop/docs/notifications/src/reference.rs#notifications/reference/9]{meta='preview="A success toast titled Order #10263 created with a View order link and a Dismiss button."'}
 
-The [naming rule](../reference/routes.md) turns each label into a kebab-case action name. Use [trigger options](../actions/placing-actions.md) for links, buttons, icon buttons, size, badges, tooltips and label placement.
+The [naming rule](../../resources/labels-and-urls.md#routes) turns each label into a kebab-case action name. Use [trigger options](../actions/placing-actions.md) for links, buttons, icon buttons, size, badges, tooltips and label placement.
 
 | Method | Behavior |
 |---|---|

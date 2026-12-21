@@ -1,4 +1,4 @@
-//! The test sample of docs/rust/resources/lenses.md.
+//! The test sample of docs/resources/lenses.md.
 
 mod test_the_lens {
     //#region resources/lenses/2

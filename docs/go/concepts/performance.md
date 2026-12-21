@@ -101,7 +101,7 @@ A search through a relation other than a belongs-to, such as the posts' search o
 
 ## Exports
 
-An [export](../resources/exports.md) streams up to its `Exporter`'s `MaxRows`, 50,000 rows unless set. It reads the keys of its records in one query, in the list's order, then the records 500 at a time, and writes the file as it reads them, never holding the whole file in memory. Streaming 10,000 posts took 89 queries and 227 ms on PostgreSQL.
+An [export](../../resources/exports.md#exports) streams up to its `Exporter`'s `MaxRows`, 50,000 rows unless set. It reads the keys of its records in one query, in the list's order, then the records 500 at a time, and writes the file as it reads them, never holding the whole file in memory. Streaming 10,000 posts took 89 queries and 227 ms on PostgreSQL.
 
 A larger export, a format that can't stream, such as XLSX, and an exporter marked `Queued` run as a queue batch. A planning job freezes the matching keys in ranges of 10,000. Each range's job writes its part a page at a time, and a last job streams the parts into the file, so no job holds a part or the file in memory. A database notification links the user to it. At a million posts, the queued case ran 8,430 queries on PostgreSQL. The benchmark runs the plan, the 100 range jobs and the last job one after another, where your [workers](../deployment/workers.md) run as many at once as you start.
 

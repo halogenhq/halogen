@@ -44,7 +44,7 @@ For a [pattern](validation-rules.md#text-rules) the browser also checks, anchor 
 
 ::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/4]{meta='title="src/admin/resources/categories.rs"'}
 
-For a [schema page](../pages/schema-pages.md#choose-related-records-and-check-unique-values) or [record page](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files), name a column with `unique_in(Product::sku)`. Use `unique_in_where` to narrow the query. A check against the record's own model excludes that record. To prevent duplicates among sibling items, use `distinct`.
+For a [schema page](../pages/schema-pages.md#choose-related-records-and-check-unique-values) or [record page](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files), name a column with `unique_in(Product::sku)`. Use `unique_in_where` to narrow the query. A check against the record's own model excludes that record. To prevent duplicates among sibling items, use `distinct`.
 
 ## Check a value against another table
 
@@ -66,7 +66,7 @@ Import `laravel::validation::Rule` to add a server rule without a field method. 
 
 ::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/6]{meta='title="src/admin/resources/orders.rs"'}
 
-Resource rules supplement field rules for writable values. A rule targeting a column the form never writes stops boot. For a decision about the entire write, use a [lifecycle hook](../resources/lifecycle-hooks.md).
+Resource rules supplement field rules for writable values. A rule targeting a column the form never writes stops boot. For a decision about the entire write, use a [lifecycle hook](../../resources/lifecycle-hooks.md).
 
 ## Word the messages
 

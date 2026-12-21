@@ -57,13 +57,13 @@ Two admins may have the settings open at once. Give `SettingsPage` a `version`, 
 
 ::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/settings-version]{meta='title="src/admin/pages/settings.rs"'}
 
-When another save came first, the late one writes nothing. The form takes the other admin's values for the fields that this admin left alone, and asks which value to keep where both changed a field, as [an edit page does](../resources/stale-saves.md). Any text that changes with the data serves as a version, and a page whose `version` is `None` takes every save.
+When another save came first, the late one writes nothing. The form takes the other admin's values for the fields that this admin left alone, and asks which value to keep where both changed a field, as [an edit page does](../../resources/lifecycle-hooks.md#stale-saves). Any text that changes with the data serves as a version, and a page whose `version` is `None` takes every save.
 
 The page reads the version before `mount`, so a save between the two is a conflict rather than a lost change. A save that carries a version runs in a transaction, whatever the panel's setting, and reads `version` again inside it, where `lock_for_update` keeps another save waiting until this one ends.
 
 The form sends the version under the name `version`. The boot refuses a page with a `version` whose form has a field of that name, and the attribute refuses a `version` without a `submit`.
 
-With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, and `without_activity_log` on the declaration leaves the page out. A field over a [`Secret`](../forms/text-input.md#secret), or a `password` input, [never leaves its value](../resources/activity-log.md#keep-a-secret-out) in the log.
+With an [activity log](../../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, and `without_activity_log` on the declaration leaves the page out. A field over a [`Secret`](../forms/text-input.md#secret), or a `password` input, [never leaves its value](../../resources/activity-log.md#keep-a-secret-out) in the log.
 
 ## Read and save through a store
 
@@ -158,12 +158,12 @@ Generate the typed input, `mount`, `submit` and a page test with `--form`:
 laravel make:halogen-page Settings --form
 ```
 
-`--read-only` generates a page that shows its mounted data without a submit, and `--panel Warehouse` writes into that panel's module. For work on one product, declare a [record page](../resources/record-pages.md) on `impl halogen::RecordPage`.
+`--read-only` generates a page that shows its mounted data without a submit, and `--panel Warehouse` writes into that panel's module. For work on one product, declare a [record page](../../resources/record-pages.md) on `impl halogen::RecordPage`.
 
 ## See also
 
 - Explanation: [Page kinds](index.md)
-- How-to: [Add pages under a record](../resources/record-pages.md)
+- How-to: [Add pages under a record](../../resources/record-pages.md)
 - How-to: [Place actions on pages](../actions/placing-actions.md)
 - Reference: [Validation rules](../forms/validation-rules.md)
 - Testing: [Test pages and widgets](../testing/pages-and-widgets.md)

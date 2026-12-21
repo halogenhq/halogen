@@ -5,7 +5,7 @@ type: how-to
 related:
   - tables
   - tables/saved-views
-  - resources/list-page
+  - resources/pages
   - testing/tables
 prerequisites:
   - tables

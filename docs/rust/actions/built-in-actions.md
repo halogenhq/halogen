@@ -76,6 +76,6 @@ Use `call_action::<R, A>` in [action tests](../testing/actions.md). Exercise bot
 ## See also
 
 - How-to: [Place actions on pages](placing-actions.md)
-- How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
-- How-to: [Manage related records](../resources/relation-managers.md)
+- How-to: [Delete, trash and restore records](../../resources/soft-deletes.md)
+- How-to: [Manage related records](../../resources/relation-managers.md)
 - Explanation: [The life of a write](../concepts/writes.md)

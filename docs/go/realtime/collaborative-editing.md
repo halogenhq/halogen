@@ -6,7 +6,7 @@ related:
   - forms/rich-editor
   - realtime/presence
   - realtime/set-up
-  - resources/stale-saves
+  - resources/lifecycle-hooks
 prerequisites:
   - realtime
 filament: RichEditor
@@ -74,11 +74,11 @@ A retention that isn't positive fails the boot, and so does one without `Collabo
 
 The field's collaboration route, `GET` and `POST {record}/fields/{field}/collaboration`, serves the part of the draft that the browser lacks and merges each update into it. It relays the updates on the document's private channel. An update over 6,000 bytes travels without its content, and the browsers fetch the state they miss. **Undo** and **Redo** undo only the participant's own changes.
 
-The resource's check for [concurrent saves](../resources/stale-saves.md) still protects the submitted record.
+The resource's check for [concurrent saves](../../resources/lifecycle-hooks.md#stale-saves) still protects the submitted record.
 
 ## See also
 
 - Reference: [Rich editor](../forms/rich-editor.md)
-- How-to: [Handle concurrent edits](../resources/stale-saves.md)
+- How-to: [Handle concurrent edits](../../resources/lifecycle-hooks.md#stale-saves)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)

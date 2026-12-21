@@ -40,7 +40,7 @@ A resource and a schema page set their item with the arguments of their attribut
 
 The expanded sidebar shows each group's label, and each top-level item shows its own icon or a document icon. On the collapsed rail, a group's icon opens a menu of its items. `collapsible()` lets users fold a group and `collapsed()` starts it folded, and the browser remembers the choice until logout.
 
-For a plugin's pages, set `navigation_group`, `navigation_label` and `navigation_sort` in `page_with` or `custom_page_with`. A [resource configuration](../resources/labels-and-urls.md#register-a-configured-resource) supplies a resource's group, icon and sort.
+For a plugin's pages, set `navigation_group`, `navigation_label` and `navigation_sort` in `page_with` or `custom_page_with`. A [resource configuration](../../resources/labels-and-urls.md#register-a-configured-resource) supplies a resource's group, icon and sort.
 
 ## Add application links
 

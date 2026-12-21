@@ -142,7 +142,7 @@ Each check spends one of the user's five guesses a minute, which the panel's pas
 
 ### Secrets [#secret]
 
-`Secret`, from `halogen::form`, is text that a form takes and never shows back, such as a payment gateway's key. A text input over a `Secret` member is a password without a `password` call. It masks the typed text, the page never sends the value to the browser, and a blank input keeps the value that the form started from. The [activity log](../resources/activity-log.md#keep-a-secret-out) stores `[redacted]` in its place. An `Option<Secret>` holds no key until one is typed.
+`Secret`, from `halogen::form`, is text that a form takes and never shows back, such as a payment gateway's key. A text input over a `Secret` member is a password without a `password` call. It masks the typed text, the page never sends the value to the browser, and a blank input keeps the value that the form started from. The [activity log](../../resources/activity-log.md#keep-a-secret-out) stores `[redacted]` in its place. An `Option<Secret>` holds no key until one is typed.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/payment-gateway-key]{meta='title="src/admin/pages/settings.rs"'}
 

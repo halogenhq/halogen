@@ -6,7 +6,7 @@ related:
   - tables/toggle-column
   - tables/select-column
   - tables/text-input-column
-  - resources/stale-saves
+  - resources/lifecycle-hooks
   - testing/tables
 prerequisites:
   - concepts/writes
@@ -66,6 +66,6 @@ Also test an allowed edit and read the saved value back. For invalid and stale r
 ## See also
 
 - Reference: [ToggleColumn](toggle-column.md)
-- How-to: [Handle concurrent edits](../resources/stale-saves.md)
+- How-to: [Handle concurrent edits](../../resources/lifecycle-hooks.md#stale-saves)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test tables](../testing/tables.md)

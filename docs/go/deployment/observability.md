@@ -72,7 +72,7 @@ Pass `listeners.All` to `laravel.Options.Listeners` to flag a lockout for review
 
 ::include[../../../go/examples/shop/docs/deployment/observability/listeners/lockouts.go#deployment/observability/3]{meta='title="listeners/lockouts.go"'}
 
-Halogen logs the event before dispatch. It reports a listener's error apart, so a failure to deliver an alert doesn't change the request's result. The [activity log](../resources/activity-log.md) keeps the security events that pass its filters on record timelines and its Activity page. Use a listener for other retention or alerting needs.
+Halogen logs the event before dispatch. It reports a listener's error apart, so a failure to deliver an alert doesn't change the request's result. The [activity log](../../resources/activity-log.md) keeps the security events that pass its filters on record timelines and its Activity page. Use a listener for other retention or alerting needs.
 
 ## Test the trail
 

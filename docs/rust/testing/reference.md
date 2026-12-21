@@ -169,7 +169,7 @@ Set the query and the context before choosing a request helper.
 | [`query(pairs)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.query) | Any pairs, each encoded, such as `tab`, `group`, `page` and `per_page` |
 | [`versions(pairs)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.versions) | The records' versions that the action runs and cell writes send |
 | [`under::<Parent>(key)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.under) | Puts the requests under a parent record, for a nested resource |
-| [`lens(name)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.lens) | Sends the requests of a resource's list to one of its [lenses](../resources/lenses.md) |
+| [`lens(name)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.lens) | Sends the requests of a resource's list to one of its [lenses](../../resources/lenses.md) |
 | [`in_cluster::<C>()`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.in_cluster) | Sends the requests of a resource or page that the panel files in the cluster `C`, but that names no cluster itself |
 | [`panel::<P>()`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.panel) | Sends the requests to the panel whose ID type is `P`, at its path and on its domain |
 | [`tenant(&tenant)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.tenant) | Sends the requests under one of the panel's tenants |

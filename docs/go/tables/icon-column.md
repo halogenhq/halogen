@@ -23,7 +23,7 @@ Put the order status beside the searchable order number. Each `models.OrderStatu
 
 `table.ValueIcon` and `table.ValueColor` pair a value with its icon and its color. The value is the field's own, such as a `models.OrderStatus`, and goes on the wire as JSON.
 
-**Binds to:** a pointer to a field of the probe. `table.NewIconColumn` takes a column, or a list such as a `db.JSON[[]T]`, `table.NewExistsIconColumn` a relationship, and `table.NewJoinRowIconColumn` a column of a [relation manager](../resources/relation-managers.md)'s join row.
+**Binds to:** a pointer to a field of the probe. `table.NewIconColumn` takes a column, or a list such as a `db.JSON[[]T]`, `table.NewExistsIconColumn` a relationship, and `table.NewJoinRowIconColumn` a column of a [relation manager](../../resources/relation-managers.md)'s join row.
 
 **Checked at boot:** the boolean setters on a field that isn't a `bool`, `Boolean` beside `Icons`, a column with neither, `Sortable` on a list, `Wrap` on a single value, and a record function over a model other than the table's.
 

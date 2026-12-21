@@ -214,7 +214,7 @@ The panel deletes a taken upload once the save commits, and keeps it when the sa
 
 A [`ReplicateAction`](../actions/built-in-actions.md#copy-a-record)'s copy goes without the value, unless `replicate` writes it, as tags copy their assignments and a media collection copies its files. `replicate` runs in the copy's save, after the copy's row and its related values.
 
-Set `IMPORTS` to `true` for a value that an [import](../resources/imports.md)'s cell can give, such as tags by their names, and name its field in the import with `ImportColumn::related_value("topics")`. `import` reads the cell, blank ones aside when the column ignores them, and the save checks and writes the value as any other. An `InvalidInput` that names the field fails the row with its message.
+Set `IMPORTS` to `true` for a value that an [import](../../resources/exports.md#imports)'s cell can give, such as tags by their names, and name its field in the import with `ImportColumn::related_value("topics")`. `import` reads the cell, blank ones aside when the column ignores them, and the save checks and writes the value as any other. An `InvalidInput` that names the field fails the row with its message.
 
 ### Checks at boot
 
@@ -224,7 +224,7 @@ The boot refuses a field named like a column or a relation of the model:
 ProductResource's field `stock` keeps a related value in rows of its own under the name of a column or a relation of Product: name the field apart from them
 ```
 
-It also reports each string that `problems` returns, as ``ProductResource's field `reorder_below`: <problem>``, and `CheckboxList::related` panics over a value whose `OPTIONS` is `false`, which gives the list no options. An [import](../resources/imports.md) can't write a value whose `IMPORTS` is `false`:
+It also reports each string that `problems` returns, as ``ProductResource's field `reorder_below`: <problem>``, and `CheckboxList::related` panics over a value whose `OPTIONS` is `false`, which gives the list no options. An [import](../../resources/exports.md#imports) can't write a value whose `IMPORTS` is `false`:
 
 ```text
 the import writes `reorder_below`, a related value that a plugin keeps in rows of its own and reads from no file's text: leave the column out of the import
@@ -236,7 +236,7 @@ A field that a column holds takes no uploads, since the column would keep their 
 ProductResource's field `manual` takes uploads, whose tokens a column would keep in the files' place: give the uploads to a field over a related value, with `CustomField::related`
 ```
 
-A resource over a [record store](../resources/record-stores.md) can't hold the field, since its store writes the record alone:
+A resource over a [record store](../../resources/record-stores.md) can't hold the field, since its store writes the record alone:
 
 ```text
 ProductResource's store writes the record alone, not the related value of its `reorder_below` field, which a plugin keeps in rows of its own: keep the value in the record that the store saves

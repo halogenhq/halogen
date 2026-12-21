@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Relation managers"
-// (docs/go/resources/relation-managers.md).
+// (docs/resources/relation-managers.md).
 package admin
 
 //#region resources/relation-managers/3

@@ -128,7 +128,7 @@ Choose the tenant model on the panel. Declare [ownership](../tenancy/ownership.m
 
 ## Resources
 
-Put `#[halogen::resource(model = Order, policy = OrderPolicy)]` on `impl halogen::ResourceHooks for OrderResource`. The compiler checks each [hook](../resources/lifecycle-hooks.md) against its trait. A [record store](../resources/record-stores.md) implements `StoreHooks` and a [relation manager](../resources/relation-managers.md) implements `RelationManagerHooks`.
+Put `#[halogen::resource(model = Order, policy = OrderPolicy)]` on `impl halogen::ResourceHooks for OrderResource`. The compiler checks each [hook](../../resources/lifecycle-hooks.md) against its trait. A [record store](../../resources/record-stores.md) implements `StoreHooks` and a [relation manager](../../resources/relation-managers.md) implements `RelationManagerHooks`.
 
 | Filament 6                                                                     | Resource declaration                                                                                                                           |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -344,9 +344,9 @@ These Filament features have no direct setting or generator in a Rust panel.
 | Choose how to draw a panel                     | `.renderer::<React>()` selects an embedded bundle. [Custom elements](../extending/custom-elements.md) work across renderers.                                                                                        |
 | Limit the data sent to a page                  | [Projection](../resources/authorization.md) restricts values to what the user may see.                                                                                                                              |
 | Show a change while a request runs             | [Optimistic actions](../actions/optimistic.md) use `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` or `.optimistic_with(..)`. A refusal restores the row.                                   |
-| Recover from a write                           | Offer [undo](../actions/undo.md) in a toast or let the user merge a [stale save](../resources/stale-saves.md).                                                                                                      |
+| Recover from a write                           | Offer [undo](../actions/undo.md) in a toast or let the user merge a [stale save](../../resources/lifecycle-hooks.md#stale-saves).                                                                                                      |
 | Check access as different users                | Use [`assert_resource_smoke`](../testing/smoke-tests.md) for pages and writes, `assert_schema_snapshot` for the visible schema and [`assert_tenant_isolation`](../testing/tenancy.md) for tenant boundaries.        |
-| Share work                                     | Register stores for [saved views](../tables/saved-views.md), [activity](../resources/activity-log.md), [discussions](../realtime/discussions.md) and [collaborative editing](../realtime/collaborative-editing.md). |
+| Share work                                     | Register stores for [saved views](../tables/saved-views.md), [activity](../../resources/activity-log.md), [discussions](../realtime/discussions.md) and [collaborative editing](../realtime/collaborative-editing.md). |
 | Let programs use resources                     | The [MCP server](../integrations/mcp-server.md), [HTTP API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) apply resource policies to the acting user.                                  |
 
 ## See also

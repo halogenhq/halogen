@@ -48,7 +48,7 @@ Add `without_tenant_scope` to share the category list. This simple resource uses
 
 ::include[../../../rust/examples/shop/docs/tenancy/src/ownership.rs#tenancy/ownership/3]{meta='title="src/admin/resources/categories.rs"'}
 
-`CategoryPolicy` and the resource query still apply. [Record stores](../resources/record-stores.md) handle tenant access themselves and take no model ownership declaration.
+`CategoryPolicy` and the resource query still apply. [Record stores](../../resources/record-stores.md) handle tenant access themselves and take no model ownership declaration.
 
 ## Own records through a join table
 
@@ -58,7 +58,7 @@ Set `tenant_ownership_relationship = Supplier::stores` to share suppliers with a
 
 The belongs-to-many relation must target `Store`. Its pivot can hold only the two keys. Rust rejects another target or extra pivot data.
 
-Creation attaches the selected store. A [`create_record`](../resources/replacing-writes.md) that attaches it itself leaves one link, since Halogen attaches only a store the record lacks. Use application code or an authorized action to add another membership. Requests from stores outside the relation can't find the supplier.
+Creation attaches the selected store. A [`create_record`](../../resources/lifecycle-hooks.md#replacing-writes) that attaches it itself leaves one link, since Halogen attaches only a store the record lacks. Use application code or an authorized action to add another membership. Requests from stores outside the relation can't find the supplier.
 
 ## Keep values unique within a tenant
 

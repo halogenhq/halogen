@@ -56,7 +56,7 @@ A changed record dispatches one `halogen.RecordUpdated` event. An unchanged save
 
 ## Handle a conflict
 
-A save sends the version that the form loaded, from the resource's `Version` column or else its `updated_at`. When another user saved first, Halogen refuses the write and returns the current values in the edit page's `conflict` flash, and the user decides on the fields that changed on both sides. An autosave never overwrites without that check: an editor's save between two of a writer's autosaves makes the next one conflict, as a save by hand would. [Handle concurrent edits](../resources/stale-saves.md) covers the conflict.
+A save sends the version that the form loaded, from the resource's `Version` column or else its `updated_at`. When another user saved first, Halogen refuses the write and returns the current values in the edit page's `conflict` flash, and the user decides on the fields that changed on both sides. An autosave never overwrites without that check: an editor's save between two of a writer's autosaves makes the next one conflict, as a save by hand would. [Handle concurrent edits](../../resources/lifecycle-hooks.md#stale-saves) covers the conflict.
 
 ## Test an autosave
 
@@ -68,5 +68,5 @@ A save sends the version that the form loaded, from the resource's `Version` col
 
 - Reference: [Field basics](field-basics.md)
 - Reference: [Validation rules](validation-rules.md)
-- How-to: [Handle concurrent edits](../resources/stale-saves.md)
+- How-to: [Handle concurrent edits](../../resources/lifecycle-hooks.md#stale-saves)
 - Testing: [Test forms](../testing/forms.md)

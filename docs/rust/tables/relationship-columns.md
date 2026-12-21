@@ -48,7 +48,7 @@ Of these constructors, only `relationship` and `count` offer `sortable()`. Only 
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/2]{meta='preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."'}
 
-A missing related record or one excluded by the relation's filter leaves the cell empty. A relation to several records, such as a product's tags, gives a list of values. When the related resource [soft-deletes](../resources/soft-deletes.md) its records, both that list and its [export](../resources/exports.md) omit records in the trash.
+A missing related record or one excluded by the relation's filter leaves the cell empty. A relation to several records, such as a product's tags, gives a list of values. When the related resource [soft-deletes](../../resources/soft-deletes.md) its records, both that list and its [export](../../resources/exports.md#exports) omit records in the trash.
 
 For a `#[belongs_to]` relation and an ordered type such as text or a number, Halogen reads the column with the rows using Laravel Rust's `with_max`. For other types and relations, Halogen loads the page's related records together.
 
@@ -122,7 +122,7 @@ While the cell waits, it shows a skeleton. A screen reader announces **Loading F
 
 The server computes values only for the requested records. It sanitizes Markdown and HTML as it does for values sent with the rows. Scrolling, paging and searching can bring in more rows. If a refresh, poll, live update or cell write replaces a row, the table requests that row's values again.
 
-[Relation managers](../resources/relation-managers.md) and table widgets send computed values with their rows even with `lazy()`. See [Keep large tables fast](large-tables.md#show-the-list-before-its-records) for ways to defer the list itself.
+[Relation managers](../../resources/relation-managers.md) and table widgets send computed values with their rows even with `lazy()`. See [Keep large tables fast](large-tables.md#show-the-list-before-its-records) for ways to defer the list itself.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.lazy)
 
@@ -154,5 +154,5 @@ For a lazy column, check that the initial row in `records.data` omits the value.
 
 - How-to: [Keep large tables fast](large-tables.md)
 - How-to: [Sort a table](sort.md)
-- How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
+- How-to: [Delete, trash and restore records](../../resources/soft-deletes.md)
 - Testing: [Test tables](../testing/tables.md)

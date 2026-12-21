@@ -6,7 +6,7 @@ related:
   - tables/column-basics
   - tables/text-column
   - tables/search
-  - resources/list-page
+  - resources/pages
 prerequisites:
   - concepts/authorization
 filament: Table
@@ -79,12 +79,12 @@ Halogen uses Filament's names for columns and filters. Rust checks their value t
 - [TernaryFilter](ternary-filter.md)
 - [SelectFilter](select-filter.md)
 - [DateFilter](date-filter.md)
-- [TrashedFilter](trashed-filter.md)
+- [TrashedFilter](../../resources/soft-deletes.md#trashed-filter)
 - [QueryFilter](query-filter.md)
 - [QueryBuilder](query-builder.md)
 
 ## See also
 
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
-- How-to: [Customize the List page](../resources/list-page.md)
+- How-to: [Customize the List page](../../resources/pages.md#list-page)
 - Testing: [Test tables](../testing/tables.md)

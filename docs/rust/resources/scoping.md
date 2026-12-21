@@ -16,7 +16,7 @@ Hide archived products from the staff everywhere in the panel, bookmarked record
 
 ## Narrow the base query
 
-`ResourceHooks::query` takes the resource's builder, the user and the registration's [configuration](labels-and-urls.md#register-a-configured-resource), and returns the narrowed builder without running it. `ProductResource` leaves out `ProductStatus::Archived` for anyone who isn't an admin, with Laravel Rust's `Builder::when`:
+`ResourceHooks::query` takes the resource's builder, the user and the registration's [configuration](../../resources/labels-and-urls.md#register-a-configured-resource), and returns the narrowed builder without running it. `ProductResource` leaves out `ProductStatus::Archived` for anyone who isn't an admin, with Laravel Rust's `Builder::when`:
 
 ::include[../../../rust/examples/shop/docs/resources/src/scoping.rs#resources/scoping/1]{meta='title="src/admin/resources/products.rs"'}
 
@@ -26,7 +26,7 @@ On a panel with [tenants](../tenancy/index.md), the builder that the hook receiv
 
 ## Keep all entry points consistent
 
-The scope applies before everything else that the list reads: its search, filters, tabs, groups, counts, summaries and selections. Record pages find their record through it, and so does the [global search](global-search.md). Writes find their records through it too: actions, bulk actions, editable cells, reorders, import updates and exports.
+The scope applies before everything else that the list reads: its search, filters, tabs, groups, counts, summaries and selections. Record pages find their record through it, and so does the [global search](../../resources/global-search.md). Writes find their records through it too: actions, bulk actions, editable cells, reorders, import updates and exports.
 
 Related records keep to the scope of the related model's resource. It bounds a relationship field's options, a relation manager's rows and attach picker, and related entries. A submitted key outside it fails validation. A widget applies the scope to its own queries with `Context::scope`, as [resource widgets](widgets.md#retain-scope-and-current-filters) do.
 
@@ -51,6 +51,6 @@ Open one archived product as staff and as an admin, through the list, its URL an
 ## See also
 
 - Explanation: [Tenant boundaries](../tenancy/index.md)
-- How-to: [Offer another view of a resource](lenses.md)
-- Reference: [Resource definition](definition.md#page-content-and-access)
+- How-to: [Offer another view of a resource](../../resources/lenses.md)
+- Reference: [Resource definition](../../resources/definition.md#options)
 - Testing: [Test resource pages and writes](../testing/resources.md)

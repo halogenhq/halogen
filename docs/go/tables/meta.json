@@ -36,7 +36,6 @@
     "ternary-filter",
     "select-filter",
     "date-filter",
-    "trashed-filter",
     "query-filter",
     "query-builder"
   ]

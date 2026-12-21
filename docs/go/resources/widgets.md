@@ -5,7 +5,7 @@ type: how-to
 related:
   - widgets/write-a-widget
   - widgets/stats
-  - resources/list-page
+  - resources/pages
   - testing/pages-and-widgets
 prerequisites:
   - widgets
@@ -75,6 +75,6 @@ Check each page with [the widget assertions](../testing/pages-and-widgets.md), `
 ## See also
 
 - Reference: [Stats widgets](../../widgets/stats.md)
-- How-to: [Add a View page](view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

@@ -5,7 +5,7 @@ type: tutorial
 related:
   - getting-started/installation
   - tutorial
-  - resources/create-a-resource
+  - resources
   - testing/smoke-tests
 prerequisites:
   - getting-started/installation

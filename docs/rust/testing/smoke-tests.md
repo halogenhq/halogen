@@ -40,7 +40,7 @@ Compare the factory values with the form's required fields and validation rules.
 
 ## Smoke-test a nested resource [#smoke-test-what-the-call-cant-reach]
 
-A [nested resource](../resources/nested-resources.md) needs a parent route key. Call `assert_nested_resource_smoke::<OrderItemResource>(&app, &admin, &order.number, denied, item).await?` with users the policy restricts. Use an empty array if there are none.
+A [nested resource](../../resources/relation-managers.md#nested-resources) needs a parent route key. Call `assert_nested_resource_smoke::<OrderItemResource>(&app, &admin, &order.number, denied, item).await?` with users the policy restricts. Use an empty array if there are none.
 
 Build each item with `OrderItem::factory().for_(OrderItem::order, &order)`. All requests go to `/admin/orders/{order}/order-items`. An item from another order gives a `404`. The top-level helper panics on a nested resource and names the call to use.
 
@@ -66,6 +66,6 @@ Boot checks don't read your tables. After migrations, run `halogen:doctor --stri
 ## See also
 
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
-- **How-to** [Nest a resource under its parent](../resources/nested-resources.md)
+- **How-to** [Nest a resource under its parent](../../resources/relation-managers.md#nested-resources)
 - **Testing** [Test resource pages and writes](resources.md)
 - **Reference** [Testing helpers and assertions](reference.md)

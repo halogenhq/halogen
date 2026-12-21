@@ -13,7 +13,7 @@ prerequisites:
 filament: Global search
 ---
 
-Let a clerk start an order from the customer list or find a product without leaving the keyboard. To include records, enable [global search](../resources/global-search.md) on the resources users should find.
+Let a clerk start an order from the customer list or find a product without leaving the keyboard. To include records, enable [global search](../../resources/global-search.md) on the resources users should find.
 
 ## Open the palette
 
@@ -33,9 +33,9 @@ The browser keeps recent records separate by user and tenant and clears them at 
 
 **Create order** opens the order form directly. The palette lists resources in panel order and checks each resource's `create` policy. Cluster members and resources hidden from navigation can still appear.
 
-For a [simple resource](../resources/simple-resources.md), the command visits the list with its create modal open. If you're already on that list, opening the modal preserves the search, sort and page.
+For a [simple resource](../../resources/pages.md#simple-resources), the command visits the list with its create modal open. If you're already on that list, opening the modal preserves the search, sort and page.
 
-[Nested resources](../resources/nested-resources.md) need a parent first. The palette also skips resources with `without_create_page`, registrations that disable creation and [record stores](../resources/record-stores.md) without create support. A tenant panel offers no Create commands outside a selected tenant.
+[Nested resources](../../resources/relation-managers.md#nested-resources) need a parent first. The palette also skips resources with `without_create_page`, registrations that disable creation and [record stores](../../resources/record-stores.md) without create support. A tenant panel offers no Create commands outside a selected tenant.
 
 The browser reuses the commands with the sidebar through an Inertia `once` prop. A change to the user's attributes, tenant or locale refreshes both. The create page checks the policy again.
 
@@ -47,7 +47,7 @@ Keep the primary K binding and add `/` as a second shortcut. This `panel()` uses
 
 `KeyBinding::primary` uses Cmd on macOS and Ctrl elsewhere. A bare binding takes a key alone. Add modifiers with `alt()` or `shift()`. An empty list or a delay over five seconds fails boot.
 
-The panel sends those settings only when a resource supports search or you register a [search provider](../resources/global-search.md#search-your-own-sources). Otherwise the default shortcut still opens the palette. `without_global_search()` removes record search and keeps pages and actions available.
+The panel sends those settings only when a resource supports search or you register a [search provider](../../resources/global-search.md#search-your-own-sources). Otherwise the default shortcut still opens the palette. `without_global_search()` removes record search and keeps pages and actions available.
 
 ## Keep results within access
 

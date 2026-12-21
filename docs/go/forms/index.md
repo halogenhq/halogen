@@ -13,7 +13,7 @@ prerequisites:
 filament: Forms
 ---
 
-Choose the type that receives the user's answers. For a [resource](../resources/index.md), bind fields to the model's fields that you want to write. For an action modal, a schema page or a dashboard's filters, bind them to the fields of a struct of your own.
+Choose the type that receives the user's answers. For a [resource](../../resources/index.md), bind fields to the model's fields that you want to write. For an action modal, a schema page or a dashboard's filters, bind them to the fields of a struct of your own.
 
 ```mermaid
 flowchart LR

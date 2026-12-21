@@ -52,7 +52,7 @@ For ownership through a parent, point at a belongs-to relationship and register 
 
 ::include[../../../go/examples/shop/docs/tenancy/ownership/categories/categories.go#tenancy/ownership/3]{meta='title="admin/categories.go"'}
 
-A shared resource still applies its `QueryFunc` and its policy. A resource over a [record store](../resources/record-stores.md) handles tenant access in the store and takes no ownership declaration.
+A shared resource still applies its `QueryFunc` and its policy. A resource over a [record store](../../resources/record-stores.md) handles tenant access in the store and takes no ownership declaration.
 
 ## Own records through a join table
 
@@ -62,7 +62,7 @@ A supplier may belong to selected stores:
 
 The relationship targets the tenant model through a join table of the two keys, `store_supplier`. A relationship of another kind, such as a has-many, fails the boot.
 
-Creation attaches the record to the selected store. A [`CreateRecordFunc`](../resources/replacing-writes.md) that attaches it itself leaves one link, since Halogen attaches only a store the record lacks. Another membership needs application code or an authorized action. A request from a store outside the relationship can't find the supplier.
+Creation attaches the record to the selected store. A [`CreateRecordFunc`](../../resources/lifecycle-hooks.md#replacing-writes) that attaches it itself leaves one link, since Halogen attaches only a store the record lacks. Another membership needs application code or an authorized action. A request from a store outside the relationship can't find the supplier.
 
 ## Keep values unique within a tenant
 

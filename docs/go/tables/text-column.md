@@ -13,7 +13,7 @@ prerequisites:
 filament: TextColumn
 ---
 
-`table.NewTextColumn` shows a field of a [resource's](../resources/index.md) record as text or a badge, with optional supporting text, icons and a cell action.
+`table.NewTextColumn` shows a field of a [resource's](../../resources/index.md) record as text or a badge, with optional supporting text, icons and a cell action.
 
 ## Usage
 

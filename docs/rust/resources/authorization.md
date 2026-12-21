@@ -16,7 +16,7 @@ Let staff browse the catalog while only admins change it. A [policy](../concepts
 
 ## Declare operation abilities
 
-Set `policy = ProductPolicy` on the [resource](definition.md). This policy lets everyone on the panel list products, and its other three methods call `keeps_catalog`, so staff get the same reason for each refusal.
+Set `policy = ProductPolicy` on the [resource](../../resources/definition.md). This policy lets everyone on the panel list products, and its other three methods call `keeps_catalog`, so staff get the same reason for each refusal.
 
 ::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/1]{meta='title="src/models/product.rs"'}
 
@@ -35,7 +35,7 @@ An ability returns `bool`, `Access` or a `laravel::Result` wrapping either, and 
 | `export(user)` | The export, after `view_any`. Every user whom `view_any` allows has it by default. |
 | `import(user)` | The import. Defaults to `create`, or to `view_any` for an import that only updates records. |
 
-A [relation manager](relation-managers.md)'s export and import ask the policy of its records' resource, with the same defaults. An order's items manager that exports asks `OrderItemPolicy::export`, whether or not the order items resource exports.
+A [relation manager](../../resources/relation-managers.md)'s export and import ask the policy of its records' resource, with the same defaults. An order's items manager that exports asks `OrderItemPolicy::export`, whether or not the order items resource exports.
 
 Halogen leaves out the controls of denied operations. A direct visit to a denied page answers `403`. A refused write keeps the input and shows the reason. A record outside the query scope answers `404`, even when the policy would allow it.
 
@@ -49,9 +49,9 @@ Use `rules` when a user may edit an order but can't choose every status. Staff g
 
 ## Cover related operation paths
 
-Fields check `visible_for` and `editable_for`, as [field authorization](../forms/field-authorization.md) shows. `Table::read_only_for` removes selection and actions for the users it matches, and refuses their action requests. [A form lock](edit-page.md#lock-a-records-form) stops saves with a reason.
+Fields check `visible_for` and `editable_for`, as [field authorization](../forms/field-authorization.md) shows. `Table::read_only_for` removes selection and actions for the users it matches, and refuses their action requests. [A form lock](../../resources/pages.md#control-changes-to-an-order) stops saves with a reason.
 
-A custom action checks its own `authorize`, and a [record page](record-pages.md) its own `policy` when it names one. A relationship select that creates a record uses the related resource's policy, validation and write hooks. Test each route with a user who lacks access.
+A custom action checks its own `authorize`, and a [record page](../../resources/record-pages.md) its own `policy` when it names one. A relationship select that creates a record uses the related resource's policy, validation and write hooks. Test each route with a user who lacks access.
 
 ## List the abilities that the panel checks
 
@@ -114,11 +114,11 @@ In a panel with tenants, the panel checks its access rule before it identifies t
 
 A role editor can list `Panel::abilities` and store grants under each ability's `name()`, such as `ProductPolicy::update`. The name is the text that you declared, so it stays the same across releases of Rust and Halogen, and Go gives the same declaration the same name. Resolve the user's roles by the user's key and the model's alias in the hook. A plugin over the Spatie permission schema, for example, reads the assignments from `model_has_roles`.
 
-To put **Assign roles** on the users resource alone, add it in [`Panel::resources_with`](list-page.md#add-actions-and-columns-to-every-resource), whose closure receives each resource's `ResourceIdentity`. Compare its `model()` with `TypeId::of::<User>()`, or its `slug()` with `"users"`, and add the action to that resource's `ResourceAdditions`.
+To put **Assign roles** on the users resource alone, add it in [`Panel::resources_with`](../../resources/pages.md#extend-several-lists), whose closure receives each resource's `ResourceIdentity`. Compare its `model()` with `TypeId::of::<User>()`, or its `slug()` with `"users"`, and add the action to that resource's `ResourceAdditions`.
 
 ## Troubleshooting
 
-If staff can list products but can't open one, check whether View falls back to `update`. Add a [separate View ability](view-page.md#separate-reading-from-editing) for readers. If staff can list too many rows, narrow the [query scope](scoping.md).
+If staff can list products but can't open one, check whether View falls back to `update`. Add a [separate View ability](../../resources/pages.md#separate-reading-from-editing) for readers. If staff can list too many rows, narrow the [query scope](scoping.md).
 
 If a hook misses a check, look for its name in the access report. A check that the report leaves out, such as a function passed without `ability!`, never reaches the hook.
 
@@ -127,6 +127,6 @@ If the panel refuses to boot over two checks under one name, rename one owner, o
 ## See also
 
 - Reference: [Policy methods](../users-and-access/policies.md)
-- How-to: [Add actions and columns to every resource](list-page.md#add-actions-and-columns-to-every-resource)
+- How-to: [Add actions and columns to every resource](../../resources/pages.md#extend-several-lists)
 - Reference: [Plugin registration and lifecycle](../plugins/reference.md)
 - Testing: [Test authorization](../testing/authorization.md)

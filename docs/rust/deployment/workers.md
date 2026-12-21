@@ -24,8 +24,8 @@ Use a queue connection that workers read, such as `database`. Supervise `queue:w
 |---|---|
 | Account mail | Password reset links, verification links, address change links and notices, and email codes. |
 | [Queued actions](../actions/queued-actions.md) | A batch of one job for a record or for no record, one job for each 100 records of a bulk action, or one job for the whole selection of an atomic or collection action, then the database notification that sums the run up. |
-| [Queued and Excel exports](../resources/exports.md) | A job that freezes the keys of the export's records, a batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
-| [Imports](../resources/imports.md) | A durable workflow that dispatches batches of jobs, each writing a chunk of rows, waits for each batch, then notifies the user. |
+| [Queued and Excel exports](../../resources/exports.md#exports) | A job that freezes the keys of the export's records, a batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
+| [Imports](../../resources/exports.md#imports) | A durable workflow that dispatches batches of jobs, each writing a chunk of rows, waits for each batch, then notifies the user. |
 | [Broadcasting](realtime.md) | The events of committed writes, one for up to 100 records, and the progress of each user's queued runs. |
 | [Discussions](../realtime/discussions.md) | The notifications of a discussion's mentions and replies, and their emails on a panel with `discussion_mail`. |
 
@@ -62,7 +62,7 @@ An import whose run fails keeps its files and receipts, and its user gets an **I
 
 A batch's callback moves the run on. The queue runs that callback once and reports its error, so the run also reads its batch every ten minutes and goes on once the batch has finished or is gone. An import whose callback was lost finishes at most ten minutes late.
 
-An operator follows and cancels any run by its ID. An import's workflow is named after the path of the `{Resource}Import` type that `#[halogen::resource]` or `#[halogen::relation_manager]` generates beside the declaration, as [Imports](../resources/imports.md#process-rows-durably) describes. A run's `import` attribute holds the import's ID and `rows` its row count. Its `list` attribute is `halogen.import.{user}/{panel}/{tenant}/{list}`, with each key percent-encoded, where `{list}` is the resource's slug or the manager's path under its owner record. A value over 255 characters is stored as its first 190, a dot and its SHA-256. A cancelled run writes no more chunks, and a chunk that's running may finish.
+An operator follows and cancels any run by its ID. An import's workflow is named after the path of the `{Resource}Import` type that `#[halogen::resource]` or `#[halogen::relation_manager]` generates beside the declaration, as [Imports](../../resources/exports.md#process-rows-durably) describes. A run's `import` attribute holds the import's ID and `rows` its row count. Its `list` attribute is `halogen.import.{user}/{panel}/{tenant}/{list}`, with each key percent-encoded, where `{list}` is the resource's slug or the manager's path under its owner record. A value over 255 characters is stored as its first 190, a dot and its SHA-256. A cancelled run writes no more chunks, and a chunk that's running may finish.
 
 ```shell
 ./halogen-shop workflow:list --name=app::admin::resources::customers::CustomerResourceImport
@@ -83,7 +83,7 @@ One prune runs at a time. `halogen:prune` holds a lock in the application's defa
 |---|---|
 | Uploads that no save took | After one day. |
 | Export and import files, abandoned working files included | Past the panel's [`exports_retention`](files.md#keep-export-files-for-as-long-as-you-need), seven days by default. An import's receipts go first, then its files. |
-| [Activity log entries](../resources/activity-log.md) | Past the panel's `activity_log_retention`, when it's set. Otherwise they stay. |
+| [Activity log entries](../../resources/activity-log.md) | Past the panel's `activity_log_retention`, when it's set. Otherwise they stay. |
 | Discussion messages | Once their record is deleted. |
 | [Collaborative drafts](../realtime/collaborative-editing.md) | Past the panel's `collaboration_draft_retention` without an edit, 30 days by default. |
 | Conversations with the [assistant](../integrations/assistant.md) | Past `Assistant::retention` since their last message, 90 days by default. |

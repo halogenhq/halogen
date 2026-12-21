@@ -12,7 +12,7 @@ prerequisites:
 filament: Editable columns
 ---
 
-A catalog admin can correct a stock count, publish a product and feature it on the home page without leaving the list. Start with a [resource](../resources/index.md) that allows updates.
+A catalog admin can correct a stock count, publish a product and feature it on the home page without leaving the list. Start with a [resource](../../resources/index.md) that allows updates.
 
 ## Add editable columns
 

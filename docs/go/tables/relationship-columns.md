@@ -54,7 +54,7 @@ A record without a related record, its foreign key `NULL` or naming no record, s
 
 The list loads the related records with the page, in one query for each relationship, and sends the browser the column's value alone. A customer's email or long notes stay on the server in a list that shows their name.
 
-A relationship to several records, such as `&p.Tags` over a `[]models.Tag` field tagged `model:"belongs_to_many"`, shows the list of their values, which [`List`, `Bulleted` and `LimitList`](text-formatting.md#lists) format. The list leaves out the records in the trash when the related model's resource [soft-deletes](../resources/soft-deletes.md) them, and so does the column's [export](../resources/exports.md). The boot checks the formats against a list of the related column's type, and a relationship to one record's against that type alone, so `Bulleted` on `customer__name` fails the boot.
+A relationship to several records, such as `&p.Tags` over a `[]models.Tag` field tagged `model:"belongs_to_many"`, shows the list of their values, which [`List`, `Bulleted` and `LimitList`](text-formatting.md#lists) format. The list leaves out the records in the trash when the related model's resource [soft-deletes](../../resources/soft-deletes.md) them, and so does the column's [export](../../resources/exports.md#exports). The boot checks the formats against a list of the related column's type, and a relationship to one record's against that type alone, so `Bulleted` on `customer__name` fails the boot.
 
 [Sorting](sort.md) goes through a `belongs_to` alone, and `Sortable` over another kind of relationship fails the boot. `Searchable` matches the related records' text through any relationship to one model, and looks in the records that the cell shows: one in the trash that the list leaves out matches nothing. In a table that pages by cursor, the boot refuses a sort by a related value that may be `NULL`.
 
@@ -66,7 +66,7 @@ A relationship to several records, such as `&p.Tags` over a `[]models.Tag` field
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/3]{meta='title="admin/customers.go"'}
 
-When the related model's resource soft-deletes its records, the count and its sort leave the trash out: a customer whose cancelled order sits in the trash counts the orders that the shop still shows. [Presence](#textcolumnexists), [sums](#textcolumnsum) and [averages](#textcolumnavg) do the same. A related model with no resource in the panel, or whose resource keeps no trash, counts every related record. [Delete, trash and restore records](../resources/soft-deletes.md) sets the trash up.
+When the related model's resource soft-deletes its records, the count and its sort leave the trash out: a customer whose cancelled order sits in the trash counts the orders that the shop still shows. [Presence](#textcolumnexists), [sums](#textcolumnsum) and [averages](#textcolumnavg) do the same. A related model with no resource in the panel, or whose resource keeps no trash, counts every related record. [Delete, trash and restore records](../../resources/soft-deletes.md) sets the trash up.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#NewCountTextColumn)
 
@@ -114,7 +114,7 @@ The type that the function returns is the column's, which the boot checks its fo
 
 The cell shows a skeleton, which a screen reader reads as **Loading Fraud risk…**. Once the table is in view, the page asks for the `lazyStates` prop with the route keys of the rows that wait, as `lazy[]=10263&lazy[]=10264`. The server runs the function for those records alone, a page's worth at a time, and the page's URL stays as it is. The values render as the rows' own would, Markdown and HTML sanitized. `Lazy` on a column that isn't computed fails the boot.
 
-A row waits again whenever it arrives anew: the next rows of a list that scrolls, another page or search, and a refresh, a poll, a live update or a cell's write that brings the row back. A [relation manager's](../resources/relation-managers.md) and a table widget's rows carry the value with them. [Keep large tables fast](large-tables.md#show-the-list-before-its-records) weighs `Lazy` against the list's other loads.
+A row waits again whenever it arrives anew: the next rows of a list that scrolls, another page or search, and a refresh, a poll, a live update or a cell's write that brings the row back. A [relation manager's](../../resources/relation-managers.md) and a table widget's rows carry the value with them. [Keep large tables fast](large-tables.md#show-the-list-before-its-records) weighs `Lazy` against the list's other loads.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Lazy)
 
@@ -142,5 +142,5 @@ The test creates an order without items and searches the list for its number, so
 
 - How-to: [Keep large tables fast](large-tables.md)
 - How-to: [Sort a table](sort.md)
-- How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
+- How-to: [Delete, trash and restore records](../../resources/soft-deletes.md)
 - Testing: [Test tables](../testing/tables.md)

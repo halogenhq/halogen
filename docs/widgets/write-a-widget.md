@@ -126,7 +126,7 @@ The heading runs with the page, before deferred content, so keep expensive work 
 ## Declare a stable name
 
 :::rust
-The [naming rule](../rust/reference/routes.md) turns `OrdersToShip` into `orders-to-ship`. The name identifies the prop and URL state such as `orders-to-ship[page]=2`. To retain it when renaming the type, set it explicitly.
+The [naming rule](../resources/labels-and-urls.md#routes) turns `OrdersToShip` into `orders-to-ship`. The name identifies the prop and URL state such as `orders-to-ship[page]=2`. To retain it when renaming the type, set it explicitly.
 :::
 
 :::go

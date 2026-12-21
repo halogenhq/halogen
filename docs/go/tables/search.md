@@ -76,7 +76,7 @@ The table's `Searchable` takes a `table.NewRelatedSearch` beside its field point
 
 The default placeholder names the target **Customer email**, after the relationship and the column. The panel looks the column up on the related model when it boots, and a name that the model lacks fails the boot. Any relationship to one model works: a polymorphic one keeps the related rows whose type column names the list's model, and a through one reads the intermediate model's table, as Laravel Go reads them. A `morph_to` relates records of several models and fails the boot with `which relates records of several models: search a relationship to one`.
 
-When the related model's resource [soft-deletes](../resources/soft-deletes.md#keep-the-trash-out-of-related-data) its records, the search looks outside its trash, in the list, its exports and a run on every matching record. Through a `belongs_to` it also finds a record in the trash, since the order still shows that customer.
+When the related model's resource [soft-deletes](../../resources/soft-deletes.md#keep-the-trash-out-of-related-data) its records, the search looks outside its trash, in the list, its exports and a run on every matching record. Through a `belongs_to` it also finds a record in the trash, since the order still shows that customer.
 
 A term reads up to 1,000 matching related rows first, in every mode, and the index of the list's column finds the orders by what they hold: through a `belongs_to` relationship, the customers' keys, and through any other relationship, the orders' own keys, which the related rows or the join table hold. A relationship without a match leaves the search. Past 1,000, a subquery that relates no order finds them, which every engine reads once.
 
@@ -136,7 +136,7 @@ When `VisibleFor` withholds an indexed column from a user, their search matches 
 
 `schema.SearchModeEngine` hands the search to the model's search engine, in Laravel Go's [search package](https://pkg.go.dev/go.laravel.com/search). Tag the fields that it reads, such as `search:"text"` on the product's name, and list `models.Product{}` in the `Searchable` option of `bootstrap/app.go`. `SEARCH_ENGINE` selects the service, and the default `database` engine needs none.
 
-Keep a searchable column on the table, which shows the box. The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past 1,000, the list asks the user to narrow the search. The panel's [global search](../resources/global-search.md) asks the engine too, when the resource searches the same columns there as in its list and the user sees every column.
+Keep a searchable column on the table, which shows the box. The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past 1,000, the list asks the user to narrow the search. The panel's [global search](../../resources/global-search.md) asks the engine too, when the resource searches the same columns there as in its list and the user sees every column.
 
 The engine matches a word in each field tagged `text`, `prefix` or `fulltext`, whether or not a searchable column shows it. What it finds could then tell the value of a column that the user doesn't see:
 

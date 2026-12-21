@@ -1,5 +1,5 @@
-// Package policies holds the ability of the page "Export records"
-// (docs/go/resources/exports.md).
+// Package policies holds the ability of the page "Exports and imports"
+// (docs/resources/exports.md).
 package policies
 
 //#region resources/exports/7

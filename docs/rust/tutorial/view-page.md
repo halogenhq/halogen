@@ -3,7 +3,7 @@ title: Show an order
 description: Add a read-only order infolist and an items relation manager, with an item resource and policy.
 type: tutorial
 related:
-  - resources/view-page
+  - resources/pages
   - resources/relation-managers
   - infolists/text-entry
   - tutorial/dashboard
@@ -33,7 +33,7 @@ Import `ViewAction` from `halogen::action`. Replace `record_actions` to put **Vi
 
 ::include[../../../rust/examples/shop/src/admin/resources/orders.rs#tutorial/view-page/2]{meta='title="src/admin/resources/orders.rs"'}
 
-Open **View** on a pending order. Look for the order number, total and shipment placeholder. Both roles can view it because the [View page](../resources/view-page.md) uses the update check when the policy has no separate view rule.
+Open **View** on a pending order. Look for the order number, total and shipment placeholder. Both roles can view it because the [View page](../../resources/pages.md#view-page) uses the update check when the policy has no separate view rule.
 
 ## Items have a policy and resource
 
@@ -51,7 +51,7 @@ Declare the `order_items` module and export `OrderItemResource` from `src/admin/
 
 Declare `pub mod relation_managers;` in `src/admin/mod.rs`. In `src/admin/relation_managers/mod.rs`, declare `mod items;` and `pub use items::ItemsRelationManager;`.
 
-Bind the [relation manager](../resources/relation-managers.md) to `Order::items`. The current order supplies the parent key, so the form asks only for product, quantity and price.
+Bind the [relation manager](../../resources/relation-managers.md) to `Order::items`. The current order supplies the parent key, so the form asks only for product, quantity and price.
 
 ::include[../../../rust/examples/shop/src/admin/relation_managers/items.rs#tutorial/view-page/5]{meta='title="src/admin/relation_managers/items.rs"'}
 

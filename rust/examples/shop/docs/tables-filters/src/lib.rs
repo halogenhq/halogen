@@ -15,4 +15,3 @@ pub mod query_builder;
 pub mod query_filter;
 pub mod select_filter;
 pub mod ternary_filter;
-pub mod trashed_filter;

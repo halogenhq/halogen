@@ -96,7 +96,7 @@ A secret field, such as a password, shows the value that the write puts in it, a
 - Once answered, a proposal leaves one line in the conversation, such as “You approved: Mark as shipped 12 orders” or “You declined: …”. The line opens to the proposal's records, except when its summary names its one record and the list shows no line for it.
 - A proposal lapses after an hour. A message sent in place of an answer declines every proposal that waits.
 
-An approved action whose run offers **Undo** shows it beside the call's line. A write's [activity log](../resources/activity-log.md) entry reads “via the assistant”, with the conversation that made it.
+An approved action whose run offers **Undo** shows it beside the call's line. A write's [activity log](../../resources/activity-log.md) entry reads “via the assistant”, with the conversation that made it.
 
 ## Share what the page shows
 

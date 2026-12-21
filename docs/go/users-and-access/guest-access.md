@@ -5,7 +5,7 @@ type: how-to
 related:
   - users-and-access/policies
   - resources/scoping
-  - resources/view-page
+  - resources/pages
   - concepts/authorization
 prerequisites:
   - concepts/authorization
@@ -21,7 +21,7 @@ Add `GuestAccess` to the panel, and give the resource's policy a `GuestViewAny` 
 
 An `auth.Ability`, such as the policy's `Create`, denies a guest without running. An `auth.GuestAbility` runs with a nil user, so decide there which records a guest reads. The resource's `QueryFunc` receives the same nil user. Keep the catalog to its active products in the query as well as in the policy, since a record outside the query is a `404`.
 
-A resource over a [record store](../resources/record-stores.md) opens to guests the same way. Its store's methods receive the nil user, so return only public records for one.
+A resource over a [record store](../../resources/record-stores.md) opens to guests the same way. Its store's methods receive the nil user, so return only public records for one.
 
 ## Keep public reads limited
 
@@ -53,5 +53,5 @@ Test the public resource as a guest, then a protected resource's redirect to the
 
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Reference: [Policy methods](policies.md)
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Testing: [Test account flows](../testing/accounts.md#test-what-a-guest-reaches)

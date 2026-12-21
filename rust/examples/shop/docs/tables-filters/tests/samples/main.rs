@@ -10,4 +10,3 @@ mod query_builder;
 mod query_filter;
 mod select_filter;
 mod ternary_filter;
-mod trashed_filter;

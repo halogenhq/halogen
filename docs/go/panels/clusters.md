@@ -13,7 +13,7 @@ prerequisites:
 filament: Clusters
 ---
 
-Put Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../resources/index.md) keeps its own pages and policy. [Schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../../widgets/dashboards.md) join the same cluster, whether you register them or a plugin does.
+Put Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../../resources/index.md) keeps its own pages and policy. [Schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../../widgets/dashboards.md) join the same cluster, whether you register them or a plugin does.
 
 ## Declare the cluster
 
@@ -72,13 +72,13 @@ A resource or page that a [plugin](../plugins/reference.md) registers is a value
 
 `Plugins((&plugins.LowStock{}).Cluster(CatalogCluster))` files the list under `/admin/catalog/low-stock` and in the cluster's sub-navigation, as if the resource named the cluster itself.
 
-A plugin that lets you choose a cluster or a sidebar group keeps a [`halogen.Placement`](../plugins/reference.md#placement) and hands it to each value's `Placement`. The placement starts from the plugin's own group, and your cluster takes its place: in a cluster, the values take no group. [Register a resource twice](../resources/labels-and-urls.md#register-a-configured-resource) covers one resource in two places.
+A plugin that lets you choose a cluster or a sidebar group keeps a [`halogen.Placement`](../plugins/reference.md#placement) and hands it to each value's `Placement`. The placement starts from the plugin's own group, and your cluster takes its place: in a cluster, the values take no group. [Register a resource twice](../../resources/labels-and-urls.md#register-a-configured-resource) covers one resource in two places.
 
 ## Order the sub-navigation
 
 Members sort by their `NavigationSort`, then by registration order, resources before pages. A user sees the resources whose `ViewAny` allows them and the pages and dashboards whose policy does. A member's `WithoutNavigation` leaves out its item. Its routes stay open.
 
-To put the links above the content of cluster pages and [record pages](../resources/record-pages.md) alike, set `SubNavigationPosition` on the panel.
+To put the links above the content of cluster pages and [record pages](../../resources/record-pages.md) alike, set `SubNavigationPosition` on the panel.
 
 ::include[../../../go/examples/shop/docs/panels/clusters/subnav/panel.go#panels/clusters/5]{meta='title="admin/panel.go"'}
 
@@ -116,7 +116,7 @@ Access to Products never grants access to Categories.
 ## See also
 
 - How-to: [Organize the navigation](navigation.md)
-- How-to: [Add pages under a record](../resources/record-pages.md)
+- How-to: [Add pages under a record](../../resources/record-pages.md)
 - Reference: [Navigation and cluster boot errors](../reference/boot-configuration.md#navigation-and-clusters)
 - How-to: [Keep lists, records and widgets live](../realtime/live-data.md)
 - Testing: [Test pages and widgets](../testing/pages-and-widgets.md)

@@ -79,7 +79,7 @@ Put `action.NewRecordAction(CopyCategoryToSelected{})` on the source product's r
 
 ## Run on the rows as the user saw them
 
-`RequiresVersion` on the definition runs a versioned resource's action on each [record version](../resources/stale-saves.md) that the page showed. Halogen compares each version with the stored record before it writes. A changed order keeps its values and gets a rejection of its own, while the others proceed.
+`RequiresVersion` on the definition runs a versioned resource's action on each [record version](../../resources/lifecycle-hooks.md#stale-saves) that the page showed. Halogen compares each version with the stored record before it writes. A changed order keeps its values and gets a rejection of its own, while the others proceed.
 
 A selection of every matching record carries no versions, so the run refuses it with **Select the records on this page: this action runs on the records as you saw them.** Test a changed order beside one that the team can still ship.
 

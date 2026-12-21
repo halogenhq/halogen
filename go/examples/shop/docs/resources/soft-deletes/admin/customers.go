@@ -1,5 +1,5 @@
-// Package admin holds the customers' trash of the page "Delete, trash and
-// restore records" (docs/go/resources/soft-deletes.md).
+// Package admin holds the customers' trash of the page "Soft deletes"
+// (docs/resources/soft-deletes.md).
 package admin
 
 //#region resources/soft-deletes/3

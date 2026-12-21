@@ -3,10 +3,10 @@ title: Design the empty state
 description: Customize empty-list wording, offer a header action or replace the empty state with an application component.
 type: how-to
 related:
-  - resources/list-page
+  - resources/pages
   - actions/placing-actions
   - extending/render-hooks
-  - resources/imports
+  - resources/exports
 prerequisites:
   - tables
 filament: emptyState
@@ -56,7 +56,7 @@ registerHalogenComponent('CatalogEmpty', () =>
 
 ## See also
 
-- How-to: [Customize the List page](../resources/list-page.md)
-- How-to: [Import records](../resources/imports.md)
+- How-to: [Customize the List page](../../resources/pages.md#list-page)
+- How-to: [Import records](../../resources/exports.md#imports)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)

@@ -276,19 +276,20 @@ export function meta(dir) {
     return JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8'));
 }
 
-// The folder whose `meta.json` gives the sidebar's folder at `path`, as `widgets`, or `` for the root, in `language`.
-function folder(path, language) {
-    const dirs = language === 'shared' ? [join(docs, path)] : [join(docs, language, path), join(docs, path)];
-    return dirs.find((dir) => isFile(join(dir, 'meta.json')));
+// During a move, pages bound for another section can remain in the language's sidebar.
+function sidebarFolders(path, language) {
+    const dirs = language === 'shared' ? [join(docs, path)] : [join(docs, path), join(docs, language, path)];
+    return dirs.filter((dir) => isFile(join(dir, 'meta.json')));
 }
 
 // Each page that `language` has, `{ page, file }`, in the order of its sidebar. `shared` lists the shared pages.
 export function pages(language) {
     const listed = [];
     const list = (path) => {
-        for (const item of meta(folder(path, language)).pages.filter((item) => !isSeparator(item))) {
+        const items = sidebarFolders(path, language).flatMap((dir) => meta(dir).pages);
+        for (const item of items.filter((item) => !isSeparator(item))) {
             const page = path ? `${path}/${item}` : item;
-            if (folder(page, language)) {
+            if (sidebarFolders(page, language).length) {
                 list(page);
             } else {
                 const file = source(page, language);

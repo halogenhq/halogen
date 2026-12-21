@@ -1,6 +1,5 @@
 // Package admin holds the panel whose palette waits 300 milliseconds, of the
-// page "Make records findable from global search"
-// (docs/go/resources/global-search.md).
+// page "Global search" (docs/resources/global-search.md).
 package admin
 
 //#region resources/global-search/11

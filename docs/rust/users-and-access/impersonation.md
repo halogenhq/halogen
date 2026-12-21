@@ -8,7 +8,7 @@ related:
   - resources/activity-log
   - testing/accounts
 prerequisites:
-  - resources/create-a-resource
+  - resources
 filament: Impersonate plugin
 ---
 

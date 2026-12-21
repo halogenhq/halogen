@@ -214,7 +214,7 @@ The panel deletes a taken upload once the save commits, and keeps it when the sa
 
 A [`ReplicateAction`](../actions/built-in-actions.md#copy-a-record)'s copy goes without the value, unless the value implements `form.RelatedReplicator`, as tags copy their assignments and a media collection copies its files. `Replicate` runs in the copy's save, after the copy's row and its related values.
 
-Implement `form.RelatedImporter` for a value that an [import](../resources/imports.md)'s cell can give, such as tags by their names. `Import` reads the cell, blank ones aside when the column ignores them, and the save checks and writes the value as any other. A `*web.InputError` fails the row with its messages.
+Implement `form.RelatedImporter` for a value that an [import](../../resources/exports.md#imports)'s cell can give, such as tags by their names. `Import` reads the cell, blank ones aside when the column ignores them, and the save checks and writes the value as any other. A `*web.InputError` fails the row with its messages.
 
 ### Checks at boot
 
@@ -224,7 +224,7 @@ Implement `form.RelatedImporter` for a value that an [import](../resources/impor
 a related value's field of Product is a column: give it a field of its own that no column holds, tagged db:"-"
 ```
 
-It refuses a field that the model's JSON leaves out with `json:"-"` too, returns each string that a `Problems` method reports, as `the reorder_below field: <problem>`, and refuses a `form.NewRelatedCheckboxList` over a value that isn't a `form.RelatedOptioner`, which gives the list no options. An [import](../resources/imports.md) can't write a value that doesn't implement `form.RelatedImporter`:
+It refuses a field that the model's JSON leaves out with `json:"-"` too, returns each string that a `Problems` method reports, as `the reorder_below field: <problem>`, and refuses a `form.NewRelatedCheckboxList` over a value that isn't a `form.RelatedOptioner`, which gives the list no options. An [import](../../resources/exports.md#imports) can't write a value that doesn't implement `form.RelatedImporter`:
 
 ```text
 its import writes reorder_below, a related value that a plugin keeps in rows of its own and reads from no file's text: leave the column out of the import
@@ -236,7 +236,7 @@ A field that a column holds takes no uploads, since the column would keep their 
 the manual field takes uploads, which only a related value keeps, as the column would hold their tokens: declare it with form.NewRelatedCustomField
 ```
 
-A resource over a [record store](../resources/record-stores.md) can't hold the field, since its store writes the record alone:
+A resource over a [record store](../../resources/record-stores.md) can't hold the field, since its store writes the record alone:
 
 ```text
 its store writes the record alone, not the related value of its reorder_below field, which a plugin keeps in rows of its own: keep the value in the record that the store saves

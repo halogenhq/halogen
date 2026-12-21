@@ -56,5 +56,5 @@ Exercise the same operation for a subscribed store and an unsubscribed one. Chec
 ## See also
 
 - **Explanation** [Tenant boundaries](index.md)
-- **Reference** [Resource definition](../resources/definition.md)
+- **Reference** [Resource definition](../../resources/definition.md)
 - **Testing** [Test tenant isolation](../testing/tenancy.md)

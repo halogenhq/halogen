@@ -67,7 +67,7 @@ The button asks in a dialog, then sends `DELETE` to the profile's URL, which nee
 
 In one database transaction the panel dispatches `accounts.AccountDeleted`, runs the hook and deletes the user, so an error keeps the account and its records whole. The rows whose foreign keys cascade go with the user's row, as Halogen's tables of access tokens, AI clients, conversations, saved screens, saved views and notifications do. Passkeys are on the row itself. A discussion's messages and the activity log's entries keep their rows with no author, and a discussion shows **Former user**.
 
-The panel then logs the user out of this device and leads to the login page, with **Your account was deleted.** The user's other sessions and remember cookies find no user from then on. `accounts.AccountDeleted` is an [account event](../reference/events.md#account-events), logged at `warn`, and the panel's [activity log](../resources/activity-log.md) records `account_deleted` with the account's key and the IP address.
+The panel then logs the user out of this device and leads to the login page, with **Your account was deleted.** The user's other sessions and remember cookies find no user from then on. `accounts.AccountDeleted` is an [account event](../reference/events.md#account-events), logged at `warn`, and the panel's [activity log](../../resources/activity-log.md) records `account_deleted` with the account's key and the IP address.
 
 A panel with account deletion and no profile fails the boot:
 

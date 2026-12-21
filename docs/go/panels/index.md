@@ -23,7 +23,7 @@ Choose who can enter the panel and where they should land. Shop's sales and cata
 
 `halogen.NewPanel("admin", policies.ViewPanel)` gives the panel the ID `admin` and the path `/admin`. It takes the access ability as the policy's function, which it calls on each check, and the ability's user, `models.User`, types the panel. `halogen.For[models.User]()` keeps that type for the package's resources, pages and dashboards.
 
-Register the resources that your forms and [relation managers](../resources/relation-managers.md) use too. Shop's panel lists `OrderItems()` for the order's Items manager and `Tags()` for the product tag selector.
+Register the resources that your forms and [relation managers](../../resources/relation-managers.md) use too. Shop's panel lists `OrderItems()` for the order's Items manager and `Tags()` for the product tag selector.
 
 List the panel in `laravel.Options.Packages`, beside [Halogen's commands](../getting-started/installation.md#add-the-dependencies-and-command-provider): `Packages: []laravel.Package{console.New[models.User](), admin.Panel()}` in Shop's `bootstrap/app.go`. The panel registers what it takes itself: its renderer and the stores of its features. Its `Register` checks every declaration, such as the [relationships](../reference/boot-resources.md#relationships), as the application starts. The start fails with every problem it finds, joined in one error.
 

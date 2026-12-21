@@ -3,7 +3,7 @@ title: Link out with an action
 description: Place record links in rows, headers and entries, open a list from its header with a count, and control who sees each link.
 type: how-to
 related:
-  - resources/linking
+  - resources/labels-and-urls
   - actions/placing-actions
   - actions/reference
   - testing/actions
@@ -20,7 +20,7 @@ Construct an `action.NewURLAction[M]` with its label, and give it its record's U
 
 ::include[../../../go/examples/shop/docs/actions/url-actions/admin/customers.go#actions/url-actions/1]{meta='title="admin/customers.go"'}
 
-The label supplies the action's kebab-case name. A URL action has no handler and no endpoint: the page it opens authorizes its own requests. **New order** uses the orders resource's prefill URL, so the order it creates still saves through the ordinary form. Pass the resource value that the panel registers, as [Link to pages and actions](../resources/linking.md) explains.
+The label supplies the action's kebab-case name. A URL action has no handler and no endpoint: the page it opens authorizes its own requests. **New order** uses the orders resource's prefill URL, so the order it creates still saves through the ordinary form. Pass the resource value that the panel registers, as [Link to pages and actions](../../resources/labels-and-urls.md#linking) explains.
 
 ## Choose where it opens
 
@@ -78,7 +78,7 @@ A resource action and a page action count for the user the same way, with `Count
 
 ## See also
 
-- How-to: [Link to pages and actions](../resources/linking.md)
+- How-to: [Link to pages and actions](../../resources/labels-and-urls.md#linking)
 - Reference: [Action definitions and results](reference.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test actions](../testing/actions.md)
