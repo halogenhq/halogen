@@ -56,7 +56,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Choices [#options-1]
 
-`Options` takes `form.Option(value, label)` choices in display order, each value one of the column's as text, and a later call replaces them. A label is words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog). This order filter offers two statuses, and labels pending orders **Waiting for payment** and processing orders **Packing**.
+`Options` takes `form.Option(value, label)` choices in display order, each value one of the column's as text, and a later call replaces them. A label is words or a label of one of your [catalogs](../../panels/languages.md#label-your-own-fields-from-a-catalog). This order filter offers two statuses, and labels pending orders **Waiting for payment** and processing orders **Packing**.
 
 ::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/3]{meta='title="admin/orders.go"'}
 

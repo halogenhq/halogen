@@ -4,7 +4,7 @@ description: Match an action registration error to its placement, shortcut, form
 type: reference
 related:
   - actions
-  - actions/key-bindings
+  - panels/command-palette
   - forms/field-basics
   - concepts/type-safety
 prerequisites:
@@ -35,7 +35,7 @@ Put a resource action such as synchronizing all orders in the list header or too
 its list's actions mark-as-shipped and cancel-order both bind alt+shift+s: give each its own
 ```
 
-Check all [key bindings](../actions/key-bindings.md) on the named page. Assign a different combination to one of the actions.
+Check all [key bindings](../../panels/command-palette.md#key-bindings) on the named page. Assign a different combination to one of the actions.
 
 ### An action takes one of the panel's keys
 
@@ -67,7 +67,7 @@ Remove the bindings from the toolbar action. Bind the single-order action if the
 its read-only form can't run the form actions generate-sku: only a resource's create and edit forms and the form of a schema page that submits run them
 ```
 
-Move [Generate SKU](../../forms/field-basics.md#form-actions) to the product's Create or Edit form. On a schema page, give the form a submit handler before registering server actions. A record page's form runs none, with a `SubmitFunc` or without, and its message starts with `its form`.
+Move [Generate SKU](../../forms/field-basics.md) to the product's Create or Edit form. On a schema page, give the form a submit handler before registering server actions. A record page's form runs none, with a `SubmitFunc` or without, and its message starts with `its form`.
 
 ### Impersonation without the panel's support
 
@@ -80,5 +80,5 @@ Enable `Impersonation()` on the panel that owns the user resource or remove `acc
 ## See also
 
 - Explanation: [Actions](../actions/index.md)
-- How-to: [Bind keys to actions](../actions/key-bindings.md)
+- How-to: [Bind keys to actions](../../panels/command-palette.md#key-bindings)
 - How-to: [Test authorization](../testing/authorization.md)

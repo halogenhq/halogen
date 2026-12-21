@@ -65,7 +65,7 @@ A delete runs `BeforeDelete`, removes or trashes the record, calls `AfterDelete`
 
 ## Errors and transactions
 
-Every hook takes the request's `ctx context.Context` first and returns an `error`, which stops the write at its stage. Inside the write's transaction, an after hook's error rolls the database changes back too. A resource leaves the panel's [`DatabaseTransactions`](../panels/configuration.md) with `WithoutDatabaseTransactions`. A version check, a form lock, a belongs-to-many link and a file field run in a transaction either way.
+Every hook takes the request's `ctx context.Context` first and returns an `error`, which stops the write at its stage. Inside the write's transaction, an after hook's error rolls the database changes back too. A resource leaves the panel's [`DatabaseTransactions`](../../panels/configuration.md) with `WithoutDatabaseTransactions`. A version check, a form lock, a belongs-to-many link and a file field run in a transaction either way.
 
 Use [event listeners](../reference/events.md) for shared work. A listener that `laravel.ListenAtDispatch` registers joins the write's transaction. The others wait for the commit.
 

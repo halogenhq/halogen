@@ -5,7 +5,7 @@ type: how-to
 related:
   - resources/edit-page
   - resources/lifecycle-hooks
-  - notifications/reference
+  - panels/notifications
   - testing/resources
 prerequisites:
   - resources
@@ -42,7 +42,7 @@ The header starts empty. `CreateHeaderActions` adds [actions that run without a 
 
 The default toast names the model, as **Customer created**, with the record's title as its body and a **View** link when the user may view the record. `CreatedNotificationFunc` takes a function of the request's context and the created record that returns the toast instead. Return `nil` to send none, or an error to fail the request once the record exists.
 
-Build the toast with `halogen.NewNotification` and its `Status`, `Body` and `Actions`, as the [notification reference](../notifications/reference.md) lists them. Toasts that hooks send with `Notification.Send` appear beside the confirmation.
+Build the toast with `halogen.NewNotification` and its `Status`, `Body` and `Actions`, as the [notification reference](../../panels/notifications.md#options) lists them. Toasts that hooks send with `Notification.Send` appear beside the confirmation.
 
 ## Check creation access
 

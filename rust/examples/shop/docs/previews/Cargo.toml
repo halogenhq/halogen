@@ -26,7 +26,7 @@ halogen-shop-docs-forms-fields = { path = "../forms-fields" }
 halogen-shop-docs-forms-rich-fields = { path = "../forms-rich-fields" }
 halogen-shop-docs-infolists = { path = "../infolists" }
 halogen-shop-docs-layouts = { path = "../layouts" }
-halogen-shop-docs-notifications = { path = "../notifications" }
+halogen-shop-docs-panels = { path = "../panels" }
 halogen-shop-docs-resources = { path = "../resources" }
 halogen-shop-docs-resources-data = { path = "../resources-data" }
 halogen-shop-docs-resources-structure = { path = "../resources-structure" }
@@ -62,8 +62,8 @@ path = "tests/infolists_text_entry.rs"
 harness = false
 
 [[test]]
-name = "notifications"
-path = "tests/notifications.rs"
+name = "panels"
+path = "tests/panels.rs"
 harness = false
 
 [[test]]

@@ -85,7 +85,7 @@ Plugins can supply a format type in the same tuple. A queued download uses the f
 
 CSV streams UTF-8 with a byte order mark, in chunks of 500 records. `max_rows` defaults to 50,000 and `timeout` to five minutes.
 
-Use `queued()` to queue every export. A format that doesn't stream requires the queue too. Enable [database notifications](../notifications/database.md) for the download link, or boot rejects those configurations. Above the streaming cap, Halogen queues the export when it can, and asks the user to narrow the list otherwise.
+Use `queued()` to queue every export. A format that doesn't stream requires the queue too. Enable [database notifications](../../panels/notifications.md#database) for the download link, or boot rejects those configurations. Above the streaming cap, Halogen queues the export when it can, and asks the user to narrow the list otherwise.
 
 A user's queued export of the same records, columns, format and options starts once in ten seconds, so a second click on **Export** queues nothing more. The queue saves the ordered keys in files of 10,000. Each job restores the panel and the tenant, checks access again and skips deleted or excluded records. Later additions stay out, and a changed sort value can't duplicate a row. The final callback assembles the file and notifies the requester.
 

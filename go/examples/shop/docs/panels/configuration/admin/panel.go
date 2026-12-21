@@ -1,5 +1,4 @@
-// Package admin holds the smallest panel of the page "Panel configuration"
-// (docs/go/panels/configuration.md).
+// Package admin holds the smallest panel for docs/panels/configuration.md.
 package admin
 
 //#region panels/configuration/1

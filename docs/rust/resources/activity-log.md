@@ -42,7 +42,7 @@ Halogen records the panel's own work as it dispatches its [write events](../refe
 - A [restore](#restore-an-earlier-value) writes an update's entry under the event `values_restored`, which reads **Restored earlier values** and names the entry that it restored from.
 - [Files of a deleted record](../../forms/file-upload.md#keep-or-remove-stored-files) that their disk kept write an entry that names them, **Files weren't deleted**, once the delete commits.
 - The run of an action on a record has the action's name as its event. A bulk run writes one entry per record, and the entries share a batch.
-- A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's slug and without a record.
+- A save of a [schema page](../../panels/pages.md#schema-pages), such as the store's settings, writes an entry with the fields that it changed, under the page's slug and without a record.
 - A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update. Its entry holds the form's columns and the page's own fields that changed. A save that changes nothing writes none.
 
 The changes cover the form's fields, then what an action [reported](#record-an-actions-own-changes) that it changed beyond them. A [secret](#keep-a-secret-out) is stored as `[redacted]`.
@@ -120,7 +120,7 @@ The panel previews the restore against the order as it stands, in the dialog of 
 
 The restore is the order's update, through the same [write path](../concepts/writes.md) as the Edit page: the policy's `update`, the reader's field access, validation, the hooks and the version check. A field that the entry didn't change keeps its later value. When someone saves the order after the preview, the restore writes nothing, and its toast says that the order changed. A restore that writes leaves an entry of its own, which reads **From the change of** the entry it restored from.
 
-A reader whom the policy denies `update` sees no **Restore**, and both routes answer `403`. The restore refuses a field, with `422` and a message under it, when the log has nothing that it can put back. Each message takes the field's label, and [`Panel::translations`](../panels/languages.md#reword-english-messages) rewords it under its key:
+A reader whom the policy denies `update` sees no **Restore**, and both routes answer `403`. The restore refuses a field, with `422` and a message under it, when the log has nothing that it can put back. Each message takes the field's label, and [`Panel::translations`](../../panels/languages.md#reword-english-messages) rewords it under its key:
 
 | The field | Key | Message |
 |---|---|---|
@@ -179,7 +179,7 @@ On a member's record, pass the member to `actor` in a [URL action](../actions/ur
 
 ## Record background work
 
-Halogen records only what the panel dispatches, so the application's own writes and its jobs leave no entry. A job writes its own with the store's `record`. The queued `RequestProductIndex` job imports `halogen::store::ActivityLogStore` and calls `ActivityEntry::record` with a `NewActivity`, which records an indexing request for the product without field changes. The entry reads **Index requested**, the event's name in words, unless [`Panel::translations`](../panels/languages.md#reword-english-messages) words it for the reader's language under `activity.event.index_requested`.
+Halogen records only what the panel dispatches, so the application's own writes and its jobs leave no entry. A job writes its own with the store's `record`. The queued `RequestProductIndex` job imports `halogen::store::ActivityLogStore` and calls `ActivityEntry::record` with a `NewActivity`, which records an indexing request for the product without field changes. The entry reads **Index requested**, the event's name in words, unless [`Panel::translations`](../../panels/languages.md#reword-english-messages) words it for the reader's language under `activity.event.index_requested`.
 
 ::include[../../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/7]{meta='title="src/jobs/request_product_index.rs"'}
 
@@ -206,5 +206,5 @@ Turn the log on in the test's panel. The test submits a shipping country as staf
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
 - How-to: [Merge stale saves](stale-saves.md)
 - Reference: [Server events](../reference/events.md)
-- How-to: [Organize the navigation](../panels/navigation.md)
+- How-to: [Organize the navigation](../../panels/navigation.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

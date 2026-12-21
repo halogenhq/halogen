@@ -11,7 +11,7 @@ prerequisites:
   - panels/configuration
 ---
 
-Use [panel settings](../panels/configuration.md) for choices that vary by panel and Laravel Go's [configuration](https://laravel.com/go/docs/0.x/configuration) for values shared across the application.
+Use [panel settings](../../panels/configuration.md) for choices that vary by panel and Laravel Go's [configuration](https://laravel.com/go/docs/0.x/configuration) for values shared across the application.
 
 ## Environment variables
 
@@ -28,7 +28,7 @@ Use [panel settings](../panels/configuration.md) for choices that vary by panel 
 | `CACHE_STORE` | A store shared by the servers for throttling and session locks. |
 | `FILESYSTEM_DISK` | Private storage for uploads, imports and exports. Override it with `Panel.FilesDisk`. |
 | `QUEUE_CONNECTION` | A connection your [workers](../deployment/workers.md) consume. With `sync`, jobs run in the request. |
-| `BROADCAST_CONNECTION` | Use `reverb` for [live updates](../deployment/realtime.md). |
+| `BROADCAST_CONNECTION` | Use `reverb` for [live updates](../../panels/realtime.md#production). |
 | `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | The browser needs the key, host, port and scheme. Keep the secret on the server. |
 | `REVERB_APP_MAX_MESSAGE_SIZE` | Reverb's limit for a client message, in bytes. The default is 10,000. |
 | `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` | Pair each [social login](../users-and-access/social-login.md) client with its provider's `_CLIENT_SECRET`. |

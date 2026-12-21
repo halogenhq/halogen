@@ -55,7 +55,7 @@ SESSION_DRIVER=database
 | `SESSION_DRIVER` | A server-side store, such as `database` or `redis`, whose writes the session lock puts in order. The default, `cookie`, keeps the session in the browser, which drops one over 4 KB, and takes no lock. The doctor flags it outside development. |
 | `SESSION_LIFETIME` | The minutes after which an [idle session](#run-one-write-of-a-session-at-a-time) ends, 120 unless set. |
 | `SESSION_DOMAIN` | For [tenant domains](../tenancy/domains.md), their parent domain, such as `.example.com`, so that one login serves them all. |
-| `BROADCAST_CONNECTION`, `REVERB_*` | The credentials that [Run realtime in production](realtime.md) lists, when the panel broadcasts. |
+| `BROADCAST_CONNECTION`, `REVERB_*` | The credentials that [Run realtime in production](../../panels/realtime.md#production) lists, when the panel broadcasts. |
 | Plugin settings | Every variable that a listed plugin's `Install` requires. A missing or invalid one stops the start. |
 
 ## Trust the load balancer and the hosts

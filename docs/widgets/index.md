@@ -49,7 +49,7 @@ The same widget can appear on a schema page or beside records on List, Edit and 
 :::
 
 :::go
-The same widget can appear on a [schema page](../rust/pages/schema-pages.md) or beside records on List, Edit and View, through the `HeaderWidgets` and `FooterWidgets` of the page or the resource. Use the page context when its figures should reflect a specific record or list filter.
+The same widget can appear on a [schema page](../panels/pages.md#schema-pages) or beside records on List, Edit and View, through the `HeaderWidgets` and `FooterWidgets` of the page or the resource. Use the page context when its figures should reflect a specific record or list filter.
 :::
 
 ## Why it works this way
@@ -80,5 +80,5 @@ Apply [authorization](../rust/concepts/authorization.md) before computing privat
 ## See also
 
 - How-to: [Add widgets to resource pages](../rust/resources/widgets.md)
-- How-to: [Build a page from fields, tables and widgets](../rust/pages/schema-pages.md)
+- How-to: [Build a page from fields, tables and widgets](../panels/pages.md#schema-pages)
 - Testing: [Test pages, dashboards and widgets](../rust/testing/pages-and-widgets.md)

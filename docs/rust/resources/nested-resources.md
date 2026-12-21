@@ -44,7 +44,7 @@ Pass the parent's key first in [typed links](linking.md), as in `OrderItemResour
 
 `parent = OrderResource` makes the order's model the `Parent` of the child's `ResourceHooks`, so the `async` hook `navigation_badge` takes the user and the order. The example counts the order's lines and returns `None` for an empty order. When the child's query narrows the rows further, apply that restriction to the count too.
 
-The deferred `subNavigationBadges` prop loads after the page. The count follows **Items** on the order's View, Edit, relation and record pages and on the nested list, and denying `view_any` hides it. With [broadcasting](../realtime/live-data.md), a change of a line refreshes the order's badges on the open pages.
+The deferred `subNavigationBadges` prop loads after the page. The count follows **Items** on the order's View, Edit, relation and record pages and on the nested list, and denying `view_any` hides it. With [broadcasting](../../panels/realtime.md#live-data), a change of a line refreshes the order's badges on the open pages.
 
 ## List the records in a relation manager
 

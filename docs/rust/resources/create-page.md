@@ -5,7 +5,7 @@ type: how-to
 related:
   - resources/edit-page
   - resources/lifecycle-hooks
-  - notifications/reference
+  - panels/notifications
   - testing/resources
 prerequisites:
   - resources
@@ -40,7 +40,7 @@ The header starts empty. Implement `create_header_actions(actions: Actions<Self>
 
 ## Word the confirmation
 
-The default toast says **Created.** Use `created_notification` to build a [notification](../notifications/reference.md) from the saved customer. This synchronous hook returns `Option<Notification>`. Return `None` to omit the confirmation. Messages from other hooks still appear.
+The default toast says **Created.** Use `created_notification` to build a [notification](../../panels/notifications.md#options) from the saved customer. This synchronous hook returns `Option<Notification>`. Return `None` to omit the confirmation. Messages from other hooks still appear.
 
 ## Check creation access
 

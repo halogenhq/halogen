@@ -128,7 +128,7 @@ Keep what `prepare` saves under the `user`, `panel` and `session` of its `Challe
 
 ### Setting it up from the profile
 
-The profile and the set-up page show the provider's label and whether it's on. To let users change that, `actions` adds [actions of the user menu's kind](../panels/user-menu.md#add-links-and-actions) to `ProviderActions`, in the order that they show. Each runs for the signed-in user on no record, and requires a recent confirmation with no setter of yours.
+The profile and the set-up page show the provider's label and whether it's on. To let users change that, `actions` adds [actions of the user menu's kind](../../panels/navigation.md#user-menu) to `ProviderActions`, in the order that they show. Each runs for the signed-in user on no record, and requires a recent confirmation with no setter of yours.
 
 Let `authorize` allow the set-up while the factor is off, and its removal while it's on. A set-up modal can take the code with a [`OneTimeCodeInput`](../../forms/text-input.md#one-time-code-input), and its `handle` verifies the code before it saves the factor, or returns a field error.
 

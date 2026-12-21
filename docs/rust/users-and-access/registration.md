@@ -27,7 +27,7 @@ Implement `Registration` for `RegisterPage`. This version uses the supplied fiel
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/registration.rs#users-and-access/registration/2]{meta='title="src/admin/pages/register.rs"'}
 
-The form lowercases the login with `dehydrate_state_with`. The [uniqueness check](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and the insert both use that value. A guest form has no backing table, so use `unique_in(User::email)`. The page rejects `unique()`. Keep a unique database index to cover concurrent submissions.
+The form lowercases the login with `dehydrate_state_with`. The [uniqueness check](../../panels/pages.md#choose-related-records-and-check-unique-values) and the insert both use that value. A guest form has no backing table, so use `unique_in(User::email)`. The page rejects `unique()`. Keep a unique database index to cover concurrent submissions.
 
 The panel validates the fields, password rules and confirmation before calling `register`. Use `InvalidInput` there for a field error such as the work address refusal. A failed submission keeps the inputs except for the passwords.
 

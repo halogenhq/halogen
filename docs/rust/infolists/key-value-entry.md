@@ -46,7 +46,7 @@ Set the table's label, span and empty state through [entry options](entry-basics
 
 ## Headers
 
-Headings describe the pairs, in words or by a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog). They leave the keys and values intact. Without a placeholder an empty column displays a dash.
+Headings describe the pairs, in words or by a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog). They leave the keys and values intact. Without a placeholder an empty column displays a dash.
 
 ### Key heading [#key_label]
 

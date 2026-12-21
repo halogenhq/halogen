@@ -64,7 +64,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Text alternative [#alt]
 
-`Alt` describes what the images are for, and applies to every image of the column, each item of a list included. A label of your [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language. A column takes `Alt` or `Decorative`, and both fail the boot, as neither does.
+`Alt` describes what the images are for, and applies to every image of the column, each item of a list included. A label of your [catalog](../../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language. A column takes `Alt` or `Decorative`, and both fail the boot, as neither does.
 
 ::include[../../../go/examples/shop/docs/tables/image-column/admin/columns.go#tables/image-column/3]{meta='title="admin/products.go"'}
 

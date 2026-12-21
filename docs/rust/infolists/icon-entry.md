@@ -5,7 +5,7 @@ type: reference
 related:
   - infolists/entry-basics
   - tables/icon-column
-  - panels/icons
+  - panels/branding
   - testing/resources
 prerequisites:
   - infolists
@@ -20,7 +20,7 @@ Build an `Infolist<Product>` with two entries. `ProductStatus` supplies the icon
 
 ::include[../../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s status as a green check icon and its Featured state as a check icon."'}
 
-An `Icon` is a Lucide icon, such as `Icon::Star`, or a custom one that an [icon set](../panels/icons.md#icon-sets) draws, named with `Icon::custom`. The page's response carries the drawing of each icon that the entry names.
+An `Icon` is a Lucide icon, such as `Icon::Star`, or a custom one that an [icon set](../../panels/branding.md#icon-sets) draws, named with `Icon::custom`. The page's response carries the drawing of each icon that the entry names.
 
 **Binds to:** a model column that holds a value or a list of values.
 

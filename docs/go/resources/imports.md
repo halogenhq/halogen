@@ -86,7 +86,7 @@ The start's request may hold the import's `MaxBytes` and a mebibyte for its mapp
 
 ## Process rows durably
 
-Run [queue workers](../deployment/workers.md) and create the job batch tables with `queue.CreateTables`. The panel's [database notifications](../notifications/database.md) come from the installer's `--notifications` flag, and the import's receipts from its `--imports` flag:
+Run [queue workers](../deployment/workers.md) and create the job batch tables with `queue.CreateTables`. The panel's [database notifications](../../panels/notifications.md#database) come from the installer's `--notifications` flag, and the import's receipts from its `--imports` flag:
 
 ```shell
 laravel halogen:install --imports

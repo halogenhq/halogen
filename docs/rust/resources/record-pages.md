@@ -5,7 +5,7 @@ type: how-to
 related:
   - resources/relation-managers
   - resources/nested-resources
-  - pages/schema-pages
+  - panels/pages
   - testing/resources
 prerequisites:
   - resources
@@ -100,7 +100,7 @@ With `User` and `AdminPolicy` in scope, put the panel's sub-navigation above the
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/5]{meta='title="src/admin/mod.rs"'}
 
-`SubNavigationPosition::Start` is the default, and `End` places the sub-navigation after the content. The positions apply to [clusters](../panels/clusters.md) too. The breadcrumbs keep the resource and the record.
+`SubNavigationPosition::Start` is the default, and `End` places the sub-navigation after the content. The positions apply to [clusters](../../panels/navigation.md#clusters) too. The breadcrumbs keep the resource and the record.
 
 ## Check routes and access
 
@@ -115,7 +115,7 @@ Test a record out of scope apart from one in scope whose page policy denies the 
 ## See also
 
 - How-to: [Link to pages and actions](linking.md)
-- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
+- How-to: [Build a page from fields, tables and widgets](../../panels/pages.md#schema-pages)
 - How-to: [Keep an activity log](activity-log.md)
 - Reference: [Validation rules](../../forms/validation.md#validation-rules)
 - Testing: [Test resource pages and writes](../testing/resources.md)

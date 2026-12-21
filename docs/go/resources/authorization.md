@@ -76,7 +76,7 @@ A custom action checks its own `Authorize`, and a [record page](record-pages.md)
 |---|---|
 | The panel, `AbilitySubjectPanel` | Its access, `ActivityLogPage`, its second factor providers' actions' `Authorize`, the `VisibleFor` of its navigation items, user menu items, render hooks, widgets and assistant, with the assistant's `ShareScreensFor`, and its own actions' `Authorize` |
 | A resource, `AbilitySubjectResource` | The policy's abilities that its pages call, its export, import and reorder, and the optional ones that the policy sets, such as `ShareViews` and `RevokeAIAccess`. Then its record pages' `VisibleFor` and `SubmitFor`, each action's own `Authorize`, the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with a `For` setter, except a table's `ReadOnlyFor`, and its relation managers' export and import, by the names of their records' policy |
-| A page, `AbilitySubjectPage` | A [schema page](../pages/schema-pages.md)'s access, `SubmitFor` and `ModerateDiscussionFor`, a [custom page](../pages/custom-pages.md)'s `Authorize` and its handlers', a dashboard's `VisibleFor`, and its actions' and fields' abilities |
+| A page, `AbilitySubjectPage` | A [schema page](../../panels/pages.md#schema-pages)'s access, `SubmitFor` and `ModerateDiscussionFor`, a [custom page](../../panels/pages.md#custom-pages)'s `Authorize` and its handlers', a dashboard's `VisibleFor`, and its actions' and fields' abilities |
 
 A second factor's providers are those that `Panel.MultiFactorAuthenticationProvider` adds, such as a plugin's codes by text message, whose **Turn off** action is listed in the order that the panel takes its providers and each provider its actions.
 

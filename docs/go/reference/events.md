@@ -5,7 +5,7 @@ type: reference
 related:
   - concepts/writes
   - testing/events-and-notifications
-  - realtime/set-up
+  - panels/realtime
   - users-and-access/policies
 prerequisites:
   - concepts/schema-and-renderers
@@ -25,9 +25,9 @@ These types live in `halogenhq.dev/halogen`.
 | `FilesNotDeleted` | [Files of a deleted record](../../forms/file-upload.md#keep-or-remove-stored-files) that stay on their disk, since the disk refused to delete them or the database couldn't tell whether another record holds them. Its changes hold the paths. It follows the delete's commit. |
 | `ActionRan` | A record action's run, with the form's columns that it changed and what the action reported beyond them. |
 | `BulkActionRan` | A bulk action's run on one record, with its changes and what the action reported of that record. `Batch` names the run. A record that the run skipped or rolled back fires none. |
-| `PageSaved` | A save of a [schema page](../pages/schema-pages.md) that changes its form's values from what `MountFunc` gave. A save that changes nothing fires none. |
+| `PageSaved` | A save of a [schema page](../../panels/pages.md#schema-pages) that changes its form's values from what `MountFunc` gave. A save that changes nothing fires none. |
 | `ResourceActionRan` | A resource's action runs on no record, from one of the resource's headers or its toolbar. |
-| `PageActionRan` | A header action runs on a schema page, a [custom page](../pages/custom-pages.md) or a [dashboard](../../widgets/dashboards.md). |
+| `PageActionRan` | A header action runs on a schema page, a [custom page](../../panels/pages.md#custom-pages) or a [dashboard](../../widgets/dashboards.md). |
 | `PanelActionRan` | One of the panel's own actions runs: the user menu's, the tenant menu's, a second factor's, or an `action.Panel` that the panel's `Actions` adds. |
 
 The record and record action events carry these fields:
@@ -129,7 +129,7 @@ Install `eventtest.New(client)` before sending the request, then use `halogentes
 
 ## See also
 
-- How-to: [Set up broadcasting](../realtime/set-up.md)
+- How-to: [Set up broadcasting](../../panels/realtime.md#set-up)
 - How-to: [Keep an activity log](../resources/activity-log.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
 - Reference: [Plugin registration and lifecycle](../plugins/reference.md#write-events)

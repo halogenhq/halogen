@@ -4,7 +4,7 @@ description: ES module registration, declared component manifests, shared import
 type: reference
 related:
   - shared/custom-components
-  - shared/custom-pages
+  - panels/pages
   - shared/renderer-contract
   - shared/element-contract
 ---

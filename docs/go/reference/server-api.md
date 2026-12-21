@@ -37,17 +37,17 @@ Each path below is relative to the module. Application code imports these packag
 | `api` | [The panel's HTTP API](../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
 | `assistant` | [The in-panel assistant](../integrations/assistant.md), which `assistant.New` configures, its [providers](../integrations/providers.md), and `NewConversations` and `NewScreens`, which keep its conversations and [saved screens](../integrations/screens.md) in tables |
 | `collaboration` | `New`, which keeps the drafts of the collaborative rich editors in a table, with its `Document` and `Draft` types |
-| `databasenotifications` | `New`, which keeps the notifications of the [notification drawer](../notifications/index.md) in a table |
+| `databasenotifications` | `New`, which keeps the notifications of the [notification drawer](../../panels/notifications.md) in a table |
 | `discussions` | `New`, which keeps the messages of the record and page discussions in a table and finds their recipients, with `ContextRef`, `Message` and `StoredMessage`, and `NewChannel`, the notification channel that delivers their mentions and replies |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | [Export](../resources/exports.md) columns, the CSV format and the Excel workbook |
 | `form` | [Fields](../../forms/index.md), layouts, expressions, validation rules, [`Secret`](../../forms/text-input.md#secret) and `FormData`, the record and input that the write hooks receive |
 | `halogentest` | [Feature test helpers](../testing/index.md): the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms`, `AssertIconSetConforms` and the clients of the [MCP server](../testing/mcp.md) and the [HTTP API](../testing/http-api.md) |
 | `halogentest/conformance` | The runners of the [HTTP cases](../testing/reference.md#http-conformance-cases) and the other suites that test Halogen itself |
-| `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown words takes, and the request's locale and [time zone](../panels/time-zones.md) |
+| `i18n` | [Catalogs and labels](../../panels/languages.md), `Words`, which a setter of shown words takes, and the request's locale and [time zone](../../panels/languages.md#time-zones) |
 | `imports`, `imports/xlsx` | [Import](../resources/imports.md) columns, mapping and validation, `IsRun`, which tells an import's workflow run, and `WorkbookReader`, which `Panel.WorkbookImports` takes and `imports/xlsx` implements |
 | `mcp` | [The panel's MCP server](../integrations/mcp-server.md), which `mcp.New` configures |
-| `navigation` | Groups, items, the navigation builder and [menu items](../panels/user-menu.md) |
+| `navigation` | Groups, items, the navigation builder and [menu items](../../panels/navigation.md#user-menu) |
 | `richcontent` | [Rich-text](../../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
 | `savedviews` | `New`, which keeps the users' saved views of the lists in a table |
 | `table` | [Columns, filters and list controls](../tables/index.md) |
@@ -65,7 +65,7 @@ Each path below is relative to the module. Application code imports these packag
 | Models, policies and relations | `Resource`, `Policy`, `PolicyAbility`, `PanelAbility`, `RelationManager`, and `NewRelationGroup`, a tab that groups relation managers |
 | The panel's resources | `PanelResource`, which `Panel.Resources`, `Panel.ResourcesFunc`, `RenderHook.Resources` and `NavigationParentItem` take, and `ResourceAdditions` with `NewPanelColumn` and `NewPanelFilter`, which `ResourcesFunc` adds to each resource |
 | [Records for one user](#records-for-one-user) | `Panel.Records`, which opens `UserRecords`, with its queries, inputs and results and `StaleRecordError` |
-| Pages | `NewPage`, `PageStore`, which [`Page.Store`](../pages/schema-pages.md#read-and-save-through-a-store) takes, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster`, `Placement`, `PageURL` |
+| Pages | `NewPage`, `PageStore`, which [`Page.Store`](../../panels/pages.md#read-and-save-through-a-store) takes, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster`, `Placement`, `PageURL` |
 | External records | `TableSource`, `NewSourceTable`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreExister`, `StoreVersioner`, `Stored` |
 | Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, and the [write and broadcast events](events.md), whose `FieldChange` and `ActionChange` give what a write changed |
@@ -83,7 +83,7 @@ A `Resource` keeps its builder methods, its URL helpers (`IndexURL`, `CreateURL`
 
 A table source lists rows, and a [record store](../resources/record-stores.md) implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit. `NewStoreResource` returns a `StoreResource`, whose setters are the ones a store serves: a query scope, soft deletes, global search, relation managers, exports, imports, tenant ownership and the other features that read a model's table aren't among them.
 
-`NewIconSet` returns the `IconSet` of a module's drawings of custom icons, with the icon that it gives each `schema.IconAlias`, which `Panel.IconSet` adds. See [Icon sets](../panels/icons.md#icon-sets).
+`NewIconSet` returns the `IconSet` of a module's drawings of custom icons, with the icon that it gives each `schema.IconAlias`, which `Panel.IconSet` adds. See [Icon sets](../../panels/branding.md#icon-sets).
 
 #### Records for one user
 

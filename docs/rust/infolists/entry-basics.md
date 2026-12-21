@@ -53,7 +53,7 @@ The examples below use `TextEntry`. The same settings apply to the other entry b
 
 ## Labels
 
-An entry's label, like its placeholder, help text and tooltip, takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+An entry's label, like its placeholder, help text and tooltip, takes words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Label
 

@@ -85,7 +85,7 @@ npm test
 
 ## Leave the build output to CI
 
-Edit both [interface catalogs](../panels/languages.md) when you change a message. English defines the keys and fallback text. Vietnamese uses `.other` for every count. The coverage test in `go/examples/demo/tests/panel/languages_test.go` compares the two source files. Official plugins also supply both languages. Boot checks cover every language in a registered catalog, even one the panel never offers.
+Edit both [interface catalogs](../../panels/languages.md) when you change a message. English defines the keys and fallback text. Vietnamese uses `.other` for every count. The coverage test in `go/examples/demo/tests/panel/languages_test.go` compares the two source files. Official plugins also supply both languages. Boot checks cover every language in a registered catalog, even one the panel never offers.
 
 Keep the magazine's publication wording and column names in `rust/examples/demo/resources/lang/overrides`. CI copies those files to the Go Forge along with the newsroom, portal and records catalogs.
 

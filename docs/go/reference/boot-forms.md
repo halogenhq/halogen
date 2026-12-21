@@ -134,7 +134,7 @@ Rename the column, or call `WithoutVersionCheck()` on the resource, which gives 
 halogen: the admin panel's products resource's description editor is collaborative, and the panel keeps no drafts: add CollaborationDrafts to the panel
 ```
 
-Run `laravel halogen:install --collaboration`, which writes the draft store and its migration. Then register `CollaborationDrafts` on the panel before a rich editor [collaborates](../realtime/collaborative-editing.md).
+Run `laravel halogen:install --collaboration`, which writes the draft store and its migration. Then register `CollaborationDrafts` on the panel before a rich editor [collaborates](../../panels/collaboration.md#collaborative-editing).
 
 ## See also
 
