@@ -8,7 +8,7 @@ Halogen is the admin panel framework for Laravel, in every language that Laravel
 - Every backend and renderer must pass the cases in `conformance/`. The data is independent of the language and renderer.
 - Each backend embeds a renderer's prebuilt npm bundle so the host can serve the panel without Node. React is the only renderer shipped (`@halogenhq/react`, the crate `halogen-react` and the Go package `halogenhq.dev/halogen/react`). Select it with `.renderer::<React>()` in Rust or `.Renderer(react.New())` in Go. The panel registers it. Put framework-independent code in `@halogenhq/core` (D57).
 
-Rust sets the schedule for 1.0. P70 brings Go to parity alongside the 1.0 gate. The Go module stays untagged until Halogen 0.5.0, when `go/v0.5.0` and `v0.5.0` tag the same commit (D8). Use `roadmap/decisions.md` as the authority for decisions (D-numbers) and `roadmap/README.md` for phases (P-numbers).
+Rust sets the schedule for 1.0. P70 brings Go to parity alongside the 1.0 gate. Each release tags the crates and npm packages with `vX.Y.Z` and the Go module with `go/vX.Y.Z` on the same commit, from 0.5.0 on (D8). Use `roadmap/decisions.md` as the authority for decisions (D-numbers) and `roadmap/README.md` for phases (P-numbers).
 
 ## Layout
 
