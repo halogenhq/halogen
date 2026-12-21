@@ -2,6 +2,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { isRelatedRecord, type FormField } from './components';
 import { initialValue, isAnotherRecord, type FormValues } from './form-values';
 import { isObject, sameJson } from './json';
+import { withSavedItems, type ItemMove } from './saved-items';
 
 // A field that both this form and a save that overtook it changed: its value here, and theirs.
 export type FieldConflict = {
@@ -86,7 +87,7 @@ function relatesAnother(field: FormField, was: unknown, their: unknown): boolean
 // The values a form starts from once its save of the fields `only` alone, sent as `mine`, lands as `saved`, whose
 // values are `values`: the saved fields as saved, a password's blank again, and the others merged as a save that
 // overtook the form would be, so that the user's changes to them stay, as does what they typed (`latest`) while the
-// save ran.
+// save ran, with the saved keys and files of its items (`moves`).
 export function keepEdits({
     fields,
     base,
@@ -95,6 +96,7 @@ export function keepEdits({
     saved,
     values,
     only,
+    moves,
 }: {
     fields: FormField[];
     base: FormValues;
@@ -103,32 +105,39 @@ export function keepEdits({
     saved: Record<string, unknown>;
     values: FormValues;
     only: string[];
+    moves: ItemMove[];
 }): FormValues {
     const merged = mergeConflict({ fields, base, mine: latest, theirs: saved }).values;
+    const changed = [];
     for (const name of only) {
-        if (name in values && sameJson(latest[name], mine[name])) merged[name] = values[name];
+        if (!(name in values)) continue;
+        if (sameJson(latest[name], mine[name])) merged[name] = values[name];
+        else changed.push(name);
     }
-    return merged;
+    return withSavedItems({ fields, names: changed, sent: mine, saved: values, kept: merged, moves });
 }
 
 // The record as saved, but for the fields whose value the user changed from `mine` while the save ran, which keep
-// their `latest` values, unsaved.
+// their `latest` values, unsaved, with the saved keys and files of their items (`moves`).
 export function keepLater({
     fields,
     mine,
     latest,
     saved,
+    moves,
 }: {
     fields: FormField[];
     mine: FormValues;
     latest: FormValues;
     saved: FormValues;
+    moves: ItemMove[];
 }): FormValues {
     const kept = { ...saved };
-    for (const { name } of fields) {
-        if (name in latest && !sameJson(latest[name], mine[name])) kept[name] = latest[name];
-    }
-    return kept;
+    const changed = fields
+        .map(({ name }) => name)
+        .filter((name) => name in latest && !sameJson(latest[name], mine[name]));
+    for (const name of changed) kept[name] = latest[name];
+    return withSavedItems({ fields, names: changed, sent: mine, saved, kept, moves });
 }
 
 // The value at `path` in `values`: a field's, or an item's field's under its list and index, as `chapters.2.title`.

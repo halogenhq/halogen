@@ -101,7 +101,7 @@ describe('keepEdits', () => {
         const mine = { name: 'Tessa', bio: 'Writes', password: 'correct horse' };
         const saved = { id: 1, name: 'Tess', bio: 'Writes about Rust', version: 2 };
         const values = initialValues(fields, saved);
-        expect(keepEdits({ fields, base, mine, latest: mine, saved, values, only: ['password'] })).toEqual({
+        expect(keepEdits({ fields, base, mine, latest: mine, saved, values, only: ['password'], moves: [] })).toEqual({
             name: 'Tessa',
             bio: 'Writes about Rust',
             password: '',
@@ -113,7 +113,7 @@ describe('keepEdits', () => {
         const latest = { name: 'Tessa', bio: 'Writes', password: 'correct horse battery' };
         const saved = { id: 1, name: 'Tess', bio: 'Writes', version: 2 };
         const values = initialValues(fields, saved);
-        expect(keepEdits({ fields, base, mine, latest, saved, values, only: ['password'] })).toEqual({
+        expect(keepEdits({ fields, base, mine, latest, saved, values, only: ['password'], moves: [] })).toEqual({
             name: 'Tessa',
             bio: 'Writes',
             password: 'correct horse battery',
@@ -128,7 +128,7 @@ describe('keepLater', () => {
         const mine = { title: 'Lifetimes', content: 'Borrowing' };
         const latest = { title: 'Lifetimes', content: 'Borrowing rules' };
         const saved = { title: 'Lifetimes, explained', content: 'Borrowing' };
-        expect(keepLater({ fields, mine, latest, saved })).toEqual({
+        expect(keepLater({ fields, mine, latest, saved, moves: [] })).toEqual({
             title: 'Lifetimes, explained',
             content: 'Borrowing rules',
         });

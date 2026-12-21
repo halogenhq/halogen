@@ -162,7 +162,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let asking = 0;
     let latest = 0;
     const edits = { count: 0, last: new Map<string, number>() };
-    // The moves of lists' items since the oldest request in flight, each after the edit it counts as: an answer to a
+    // The edits when the save in flight was sent, which the moves of its items since follow.
+    let saving: number | null = null;
+    // The moves of lists' items since the oldest request in flight, a save among them, each after the edit it counts as: an answer to a
     // request sent before names the items by where they were.
     let moves: { edit: number; list: string; from: number[] }[] = [];
     let following = followers(fieldsOf(), values);
@@ -386,7 +388,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const moveItems = (list: string, from: number[]) => {
         patches = movedPaths(patches, list, from);
         // With no request in flight, no answer reads the moves before this one.
-        const idle = changed === null && asking === 0 && !runningAction && !validating;
+        const idle = changed === null && asking === 0 && !runningAction && !validating && saving === null;
         moves = [...(idle ? [] : moves), { edit: ++edits.count, list, from }];
         emit();
     };
@@ -462,7 +464,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     // Whether the save's own `onSuccess` follows: a conflict saves again, or waits for the user, instead.
-    const settle = (page: Page, submission: Submission, mine: FormValues): boolean => {
+    const settle = (page: Page, submission: Submission, mine: FormValues, sent: number): boolean => {
         const fields = fieldsOf();
         const conflict = (page.flash as Flash | undefined)?.conflict;
         if (conflict) {
@@ -494,10 +496,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (landed) {
             const saved = initialValues(fields, landed);
             const { only, keep } = submission;
+            const since = moves.filter(({ edit }) => edit > sent);
             const kept = only
-                ? keepEdits({ fields, base, mine, latest: values, saved: landed, values: saved, only })
+                ? keepEdits({ fields, base, mine, latest: values, saved: landed, values: saved, only, moves: since })
                 : keep
-                  ? keepLater({ fields, mine, latest: values, saved })
+                  ? keepLater({ fields, mine, latest: values, saved, moves: since })
                   : saved;
             version = landed.version as Conflict['version'] | undefined;
             recordConflicts = [];
@@ -518,6 +521,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         }
         last = submission;
         const mine = values;
+        const sent = edits.count;
+        saving = sent;
         const all = resolved().values;
         const chosen = only ? Object.fromEntries(Object.entries(all).filter(([name]) => only.includes(name))) : all;
         const submitted = version === undefined ? chosen : { ...chosen, version };
@@ -532,7 +537,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             },
             onSuccess: async (page, details) => {
                 replaceErrors({});
-                const result = settle(page, submission, mine) ? await visit?.onSuccess?.(page, details) : undefined;
+                const result = settle(page, submission, mine, sent)
+                    ? await visit?.onSuccess?.(page, details)
+                    : undefined;
                 if (!defaultsSet) {
                     defaults = values;
                     emit();
@@ -545,6 +552,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             },
             onFinish: (active) => {
                 processing = false;
+                saving = null;
                 keepDraft();
                 emit();
                 return visit?.onFinish?.(active);
