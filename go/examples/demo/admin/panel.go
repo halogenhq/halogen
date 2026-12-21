@@ -229,6 +229,9 @@ func Panel() *halogen.Panel[models.User] {
 		Dashboards(dashboards(comments, meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
+		// The profile's section says why staff don't delete their own
+		// accounts.
+		AccountDeletionFor(policies.DeleteOwnAccount).
 		CustomPages(Calendar(posts, meetups)).
 		// The asset module that the Rust Forge's Vite config builds from
 		// resources/js/halogen, and the theme that Tailwind compiles from its
