@@ -2,29 +2,31 @@ package console
 
 import (
 	"context"
+	"flag"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"go/types"
-	"os"
-	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
+	"go.laravel.com/console"
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
 	"go.laravel.com/str"
+
+	"halogenhq.dev/halogen/internal/names"
 )
 
+func generateFlag(flags *flag.FlagSet, generate *bool, usage string) {
+	flags.BoolVar(generate, "generate", false, usage)
+	flags.BoolVar(generate, "G", false, usage)
+}
+
 type generated struct {
-	fields    []string
-	columns   []string
-	skipped   []skippedColumn
-	relations []string
+	fields  []string
+	columns []string
+	filters []string
+	skipped []skippedColumn
 }
 
 type skippedColumn struct {
@@ -32,65 +34,57 @@ type skippedColumn struct {
 	reason string
 }
 
-type modelField struct {
-	name       string
-	column     string
-	goType     string
-	relation   string
-	foreignKey string
-	// The database fills the column when an insert leaves it out.
-	hasDefault bool
-	// The model keeps the field out of JSON, which the panel's values travel as.
-	hidden bool
+type tableInfo struct {
+	columns map[string]db.ColumnInfo
+	// The columns that a unique index of their own holds.
+	unique map[string]bool
 }
 
-type modelStruct struct {
-	table  string
-	fields []modelField
-}
+// probe is the name that the generated functions give the model's zero value.
+type probe string
 
-var length = regexp.MustCompile(`(?i)char[a-z ]*\((\d+)\)`)
+func (p probe) field(name string) string { return "&" + string(p) + "." + name }
+
+var (
+	length    = regexp.MustCompile(`(?i)char[a-z ]*\((\d+)\)`)
+	timeOfDay = regexp.MustCompile(`(?i)^time(\(\d\))?( without time zone)?$`)
+	// The columns whose JSON document is a rich editor's, rather than a map's location or another shape.
+	prose = []string{"body", "content", "description", "intro", "summary", "bio"}
+)
+
+// The most values of a list of enums that checkboxes show, past which a select does.
+const maxCheckboxes = 6
 
 // The database or the framework writes them, so a form leaves them out.
 var unwritten = map[string]bool{"created_at": true, "updated_at": true, "deleted_at": true, "remember_token": true, "email_verified_at": true}
 
-func generate(ctx context.Context, dir, name string) (generated, error) {
-	models, err := readModels(dir)
+func readTable(ctx context.Context, table string) (tableInfo, error) {
+	infos, err := schema.Columns(ctx, table)
 	if err != nil {
-		return generated{}, err
-	}
-	model, ok := models[name]
-	if !ok {
-		return generated{}, fmt.Errorf("the models package declares no %s struct", name)
-	}
-	infos, err := schema.Columns(ctx, model.table)
-	if err != nil {
-		return generated{}, fmt.Errorf("the %s table's columns can't be read: %w", model.table, err)
+		return tableInfo{}, fmt.Errorf("the %s table's columns can't be read: %w", table, err)
 	}
 	if len(infos) == 0 {
-		return generated{}, fmt.Errorf("the database has no %s table: run the migrations first", model.table)
+		return tableInfo{}, fmt.Errorf("the database has no %s table: run the migrations first", table)
 	}
-	columns := map[string]db.ColumnInfo{}
+	read := tableInfo{columns: map[string]db.ColumnInfo{}, unique: map[string]bool{}}
 	for _, info := range infos {
-		columns[info.Name] = info
+		read.columns[info.Name] = info
 	}
-	indexes, err := schema.Indexes(ctx, model.table)
+	indexes, err := schema.Indexes(ctx, table)
 	if err != nil {
-		return generated{}, fmt.Errorf("the %s table's indexes can't be read: %w", model.table, err)
+		return tableInfo{}, fmt.Errorf("the %s table's indexes can't be read: %w", table, err)
 	}
-	// A unique index on one column makes its field refuse another record's
-	// value.
-	unique := map[string]bool{}
 	for _, index := range indexes {
 		if index.Unique && !index.Primary && len(index.Columns) == 1 {
-			unique[index.Columns[0]] = true
+			read.unique[index.Columns[0]] = true
 		}
 	}
 
-	return generateFrom(models, model, columns, unique), nil
+	return read, nil
 }
 
-func generateFrom(models map[string]modelStruct, model modelStruct, columns map[string]db.ColumnInfo, unique map[string]bool) generated {
+// The relation that a manager shows fills foreignKey in, so its form and its list leave the column out.
+func generate(models map[string]modelStruct, model modelStruct, table tableInfo, p probe, foreignKey string) generated {
 	relations := map[string]modelField{}
 	for _, field := range model.fields {
 		if field.relation == "belongs_to" {
@@ -100,59 +94,90 @@ func generateFrom(models map[string]modelStruct, model modelStruct, columns map[
 
 	var out generated
 	for _, field := range model.fields {
-		if field.relation == "has_many" || field.relation == "belongs_to_many" {
-			out.relations = append(out.relations, field.name)
-		}
-		info, ok := columns[field.column]
-		if field.relation != "" || !ok {
+		info, ok := table.columns[field.column]
+		if field.relation != "" || !ok || field.column == foreignKey {
 			continue
 		}
 		if field.column == "password" {
-			out.skipped = append(out.skipped, skippedColumn{field.column, "a form would store what the user types, not its hash, so have the user set it with a password reset"})
+			out.skip(field, "a form would store what the user types, not its hash, so have the user set it with a password reset")
 			continue
 		}
 		if field.hidden {
 			if !unwritten[field.column] {
-				out.skipped = append(out.skipped, skippedColumn{field.column, "the model keeps it out of JSON, and so out of the panel"})
+				out.skip(field, "the model keeps it out of JSON, and so out of the panel")
 			}
 			continue
 		}
-		p := "&p." + field.name
-		required := !info.Nullable && info.Default == nil && !info.AutoIncrement
-		base := strings.TrimPrefix(field.goType, "*")
-		var input, column string
-		switch {
-		case info.AutoIncrement:
-			out.columns = append(out.columns, fmt.Sprintf("table.NewTextColumn(%s).Label(%q).Sortable()", p, "ID"))
+		ptr := p.field(field.name)
+		if info.AutoIncrement || field.column == "id" {
+			out.columns = append(out.columns, fmt.Sprintf("table.NewTextColumn(%s).Label(%q).Sortable()", ptr, "ID"))
 			continue
-		case relations[field.column].name != "":
-			relation := relations[field.column]
+		}
+		var input, column, filter string
+		// The panel refuses a form that leaves out a column that the model gives no default.
+		given := field.hasDefault || strings.HasPrefix(field.goType, "*")
+		required := !given || !info.Nullable && info.Default == nil
+		base := strings.TrimPrefix(field.goType, "*")
+		value, isJSON := field.json()
+		switch relation := relations[field.column]; {
+		case relation.name != "":
 			if title := titleColumn(models[relation.goType]); title != "" {
-				input = fmt.Sprintf("form.NewSelect(%s).Relationship(&p.%s, %q).Searchable()", p, relation.name, title)
+				input = fmt.Sprintf("form.NewSelect(%s).Relationship(%s, %q).Searchable()", ptr, p.field(relation.name), title)
+				filter = fmt.Sprintf("table.NewRelationshipSelectFilter(%s, %q).Searchable()", p.field(relation.name), title)
 			} else {
-				input = fmt.Sprintf("form.NewTextInput(%s)", p)
+				input = fmt.Sprintf("form.NewTextInput(%s)", ptr)
+				column = fmt.Sprintf("table.NewTextColumn(%s).Sortable()", ptr)
 			}
-			column = fmt.Sprintf("table.NewTextColumn(%s).Sortable()", p)
-		case base == "bool" && field.goType == "bool":
-			input = fmt.Sprintf("form.NewToggle(%s)", p)
-			column = fmt.Sprintf("table.NewIconColumn(%s).Boolean().Sortable()", p)
+		case field.enum != nil && isJSON:
 			required = false
+			if len(field.enum.constants) > maxCheckboxes {
+				input = fmt.Sprintf("form.NewSelect(%s).Multiple().%s", ptr, field.enum.options())
+			} else {
+				input = fmt.Sprintf("form.NewCheckboxList(%s).%s", ptr, field.enum.options())
+			}
+		case field.enum != nil:
+			input = fmt.Sprintf("form.NewSelect(%s).%s", ptr, field.enum.options())
+			column = fmt.Sprintf("table.NewTextColumn(%s).Badge().Sortable().%s", ptr, field.enum.labels())
+			filter = fmt.Sprintf("table.NewSelectFilter(%s).%s", ptr, field.enum.options())
+		case value == "[]string":
+			required = false
+			input = fmt.Sprintf("form.NewTagsInput(%s)", ptr)
+			column = fmt.Sprintf("table.NewTextColumn(%s).Badge()", ptr)
+		case value == "map[string]string" || value == "[][2]string":
+			required = false
+			input = fmt.Sprintf("form.NewKeyValue(%s)", ptr)
+		case value == "map[string]any" && slices.Contains(prose, field.column):
+			input = fmt.Sprintf("form.NewRichEditor(%s)", ptr)
+		case field.goType == "bool":
+			required = false
+			input = fmt.Sprintf("form.NewToggle(%s)", ptr)
+			if !given {
+				input += ".Default(false)"
+			}
+			column = fmt.Sprintf("table.NewIconColumn(%s).Boolean().Sortable()", ptr)
+			filter = fmt.Sprintf("table.NewTernaryFilter(%s)", ptr)
 		case base == "bool":
-			input = fmt.Sprintf("form.NewSelect(%s).Boolean()", p)
-			column = fmt.Sprintf("table.NewIconColumn(%s).Boolean().Sortable()", p)
+			input = fmt.Sprintf("form.NewSelect(%s).Boolean()", ptr)
+			column = fmt.Sprintf("table.NewIconColumn(%s).Boolean().Sortable()", ptr)
 		case base == "time.Time":
-			input = fmt.Sprintf("form.NewDateTimePicker(%s)", p)
-			column = fmt.Sprintf("table.NewTextColumn(%s).DateTime().Sortable()", p)
+			input = fmt.Sprintf("form.NewDateTimePicker(%s)", ptr)
+			column = fmt.Sprintf("table.NewTextColumn(%s).DateTime().Sortable()", ptr)
 		case base == "date.Date":
-			input = fmt.Sprintf("form.NewDatePicker(%s)", p)
-			column = fmt.Sprintf("table.NewTextColumn(%s).Date().Sortable()", p)
+			input = fmt.Sprintf("form.NewDatePicker(%s)", ptr)
+			column = fmt.Sprintf("table.NewTextColumn(%s).Date().Sortable()", ptr)
+		case base == "string" && timeOfDay.MatchString(info.Type):
+			input = fmt.Sprintf("form.NewTimePicker(%s)", ptr)
+			column = fmt.Sprintf("table.NewTextColumn(%s).Sortable()", ptr)
 		case base == "string":
-			input, column = textField(p, field.column, info)
-		case isNumber(base):
-			input = fmt.Sprintf("form.NewTextInput(%s)", p)
-			column = fmt.Sprintf("table.NewTextColumn(%s).Sortable()", p)
+			input, column = textField(ptr, field.column, info)
+		case isInteger(base):
+			input = fmt.Sprintf("form.NewTextInput(%s)", ptr)
+			column = fmt.Sprintf("table.NewTextColumn(%s).Numeric(0).Sortable()", ptr)
+		case base == "float32" || base == "float64" || base == "numeric.Decimal":
+			input = fmt.Sprintf("form.NewTextInput(%s)", ptr)
+			column = fmt.Sprintf("table.NewTextColumn(%s).Numeric(2).Sortable()", ptr)
 		default:
-			out.skipped = append(out.skipped, skippedColumn{field.column, "no field of Halogen's edits its type, " + field.goType + ", yet"})
+			out.skip(field, unedited(models, field))
 			continue
 		}
 		if unwritten[field.column] {
@@ -162,24 +187,50 @@ func generateFrom(models map[string]modelStruct, model modelStruct, columns map[
 		if required {
 			input += ".Required()"
 		}
-		if unique[field.column] {
+		if table.unique[field.column] {
 			input += ".Unique()"
 		}
 		out.fields = append(out.fields, input)
 		if column != "" {
 			out.columns = append(out.columns, column)
 		}
+		if filter != "" {
+			out.filters = append(out.filters, filter)
+		}
 	}
 
 	return out
 }
 
-func textField(p, column string, info db.ColumnInfo) (input, tableColumn string) {
+func (g *generated) report(c *console.Console, model string) {
+	for _, skipped := range g.skipped {
+		c.Warnf("The %s column of %s is left out: %s.", skipped.column, model, skipped.reason)
+	}
+}
+
+func (g *generated) skip(field modelField, reason string) {
+	g.skipped = append(g.skipped, skippedColumn{field.column, reason})
+}
+
+func unedited(models map[string]modelStruct, field modelField) string {
+	value, isJSON := field.json()
+	element, isList := strings.CutPrefix(value, "[]")
+	if _, isStruct := models[element]; isList && isStruct {
+		return fmt.Sprintf("the generator writes no field for a list of %s, so add one by hand, such as a Repeater of its fields", element)
+	}
+	if isJSON {
+		return fmt.Sprintf("the generator writes no field for JSON of the type %s, so add one by hand", value)
+	}
+
+	return "no field of Halogen's edits its type, " + field.goType + ", so add one by hand if you need it"
+}
+
+func textField(ptr, column string, info db.ColumnInfo) (input, tableColumn string) {
 	kind := strings.ToLower(info.Type)
 	if strings.Contains(kind, "text") && !strings.Contains(kind, "char") {
-		return fmt.Sprintf("form.NewTextarea(%s)", p), ""
+		return fmt.Sprintf("form.NewTextarea(%s)", ptr), ""
 	}
-	input = fmt.Sprintf("form.NewTextInput(%s)", p)
+	input = fmt.Sprintf("form.NewTextInput(%s)", ptr)
 	if column == "email" {
 		input += ".Email()"
 	}
@@ -189,137 +240,55 @@ func textField(p, column string, info db.ColumnInfo) (input, tableColumn string)
 		}
 	}
 
-	return input, fmt.Sprintf("table.NewTextColumn(%s).Searchable().Sortable()", p)
+	return input, fmt.Sprintf("table.NewTextColumn(%s).Searchable().Sortable()", ptr)
 }
 
-func isNumber(name string) bool {
-	switch name {
-	case "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "float32", "float64", "numeric.Decimal":
-		return true
+// The setter that gives a select, a checkbox list or a filter each of the enum's values.
+func (e *enum) options() string {
+	if e.labelled {
+		return call("EnumOptions", e.each(func(constant, _ string) string { return constant }))
 	}
 
-	return false
+	return call("Options", e.each(func(constant, label string) string {
+		return fmt.Sprintf("form.Option(string(%s), %q)", constant, label)
+	}))
 }
 
-func titleColumn(model modelStruct) string {
-	for _, title := range []string{"name", "title"} {
-		for _, field := range model.fields {
-			if field.column == title && field.relation == "" {
-				return title
-			}
+func (e *enum) labels() string {
+	return call("Labels", e.each(func(constant, label string) string {
+		if e.labelled {
+			return fmt.Sprintf("table.ValueLabel(%s, %[1]s.Label())", constant)
 		}
-	}
 
-	return ""
+		return fmt.Sprintf("table.ValueLabel(%s, %q)", constant, label)
+	}))
 }
 
-// A table is the TableName method's, or else the struct's name in snake case and plural, as Laravel Go names it.
-func readModels(dir string) (map[string]modelStruct, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, fmt.Errorf("the models package can't be read: %w", err)
-	}
-	set := token.NewFileSet()
-	models := map[string]modelStruct{}
-	tables := map[string]string{}
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(set, filepath.Join(dir, entry.Name()), nil, parser.SkipObjectResolution)
-		if err != nil {
-			return nil, fmt.Errorf("the models package can't be read: %w", err)
-		}
-		for _, decl := range file.Decls {
-			switch decl := decl.(type) {
-			case *ast.GenDecl:
-				for _, spec := range decl.Specs {
-					if spec, ok := spec.(*ast.TypeSpec); ok {
-						if fields, ok := spec.Type.(*ast.StructType); ok {
-							models[spec.Name.Name] = modelStruct{fields: readFields(fields)}
-						}
-					}
-				}
-			case *ast.FuncDecl:
-				if name, table, ok := tableName(decl); ok {
-					tables[name] = table
-				}
-			}
-		}
-	}
-	for name, model := range models {
-		model.table = tables[name]
-		if model.table == "" {
-			model.table = str.Plural(str.Snake(name))
-		}
-		models[name] = model
-	}
-
-	return models, nil
-}
-
-// A column is the db tag's name, or else the field's in snake case, as Laravel Go maps them.
-func readFields(fields *ast.StructType) []modelField {
-	var out []modelField
-	for _, field := range fields.Fields.List {
-		var tag reflect.StructTag
-		if field.Tag != nil {
-			if unquoted, err := strconv.Unquote(field.Tag.Value); err == nil {
-				tag = reflect.StructTag(unquoted)
-			}
-		}
-		goType := types.ExprString(field.Type)
-		for _, name := range field.Names {
-			if !name.IsExported() {
-				continue
-			}
-			read := modelField{name: name.Name, column: db.ColumnName(name.Name), goType: goType, hidden: tag.Get("json") == "-"}
-			if dbTag, ok := tag.Lookup("db"); ok {
-				column, options, _ := strings.Cut(dbTag, ",")
-				if column == "-" {
-					continue
-				}
-				read.hasDefault = slices.Contains(strings.Split(options, ","), "default")
-				if column != "" {
-					read.column = column
-				}
-			}
-			if kind, ok := tag.Lookup("model"); ok {
-				kind, options, _ := strings.Cut(kind, ",")
-				read.relation = kind
-				read.goType = strings.TrimLeft(goType, "*[]")
-				if kind == "belongs_to" {
-					read.foreignKey = read.column + "_id"
-					for option := range strings.SplitSeq(options, ",") {
-						if key, value, _ := strings.Cut(option, "="); key == "foreign_key" {
-							read.foreignKey = value
-						}
-					}
-				}
-			}
-			out = append(out, read)
-		}
+// What write returns for each constant and the words of its name, "In transit" for StatusInTransit.
+func (e *enum) each(write func(constant, label string) string) []string {
+	out := make([]string, len(e.constants))
+	for i, constant := range e.constants {
+		words := names.Words(strings.TrimPrefix(constant, e.name))
+		out[i] = write("models."+constant, str.UpperFirst(strings.Join(words, " ")))
 	}
 
 	return out
 }
 
-func tableName(decl *ast.FuncDecl) (model, table string, ok bool) {
-	if decl.Name.Name != "TableName" || decl.Recv == nil || len(decl.Recv.List) != 1 || decl.Body == nil || len(decl.Body.List) != 1 {
-		return "", "", false
-	}
-	ret, isReturn := decl.Body.List[0].(*ast.ReturnStmt)
-	if !isReturn || len(ret.Results) != 1 {
-		return "", "", false
-	}
-	literal, isLiteral := ret.Results[0].(*ast.BasicLit)
-	if !isLiteral || literal.Kind != token.STRING {
-		return "", "", false
-	}
-	table, err := strconv.Unquote(literal.Value)
-	if err != nil {
-		return "", "", false
+// Arguments that a line can't hold take one each, which gofmt keeps.
+func call(setter string, args []string) string {
+	if inline := setter + "(" + strings.Join(args, ", ") + ")"; len(inline) <= 100 {
+		return inline
 	}
 
-	return strings.TrimLeft(types.ExprString(decl.Recv.List[0].Type), "*"), table, true
+	return setter + "(\n" + strings.Join(args, ",\n") + ",\n)"
+}
+
+func isInteger(name string) bool {
+	switch name {
+	case "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64":
+		return true
+	}
+
+	return false
 }

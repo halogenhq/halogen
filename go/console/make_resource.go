@@ -21,11 +21,11 @@ import (
 
 // makeResourceCommand is make:halogen-resource, which writes a resource over a
 // model of the application's models package, or with --all over each model
-// that has none: with --generate, its form's fields and its table's columns
-// from the model's fields and its table's columns and unique indexes in the
-// database, with a relation manager of each has_many and belongs_to_many
-// relation, and otherwise an empty form and the key's column. Beside it, it
-// writes the resource's smoke and snapshot tests.
+// that has none: with --generate, its form's fields, its table's columns and
+// its filters from the model's fields and its table's columns and unique
+// indexes in the database, with a relation manager of each has_many and
+// belongs_to_many relation, and otherwise an empty form and the key's column.
+// Beside it, it writes the resource's smoke and snapshot tests.
 type makeResourceCommand struct {
 	dir                  string
 	generate             bool
@@ -46,11 +46,11 @@ func (*makeResourceCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "MODEL", Description: "The model's type in the models package, such as Post"}}
 }
 
-// Flags declares --dir, the panel's package directory, --generate,
-// --simple, --view, --record-title-attribute and --all.
+// Flags declares --dir, the panel's package directory, --generate, -G for
+// short, --simple, --view, --record-title-attribute and --all.
 func (m *makeResourceCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
-	flags.BoolVar(&m.generate, "generate", false, "Write the form's fields and the table's columns from the model and its table in the database, and a relation manager of each has_many and belongs_to_many relation")
+	generateFlag(flags, &m.generate, "Write the form's fields, the table's columns and its filters from the model and its table in the database, and a relation manager of each has_many and belongs_to_many relation")
 	flags.BoolVar(&m.simple, "simple", false, "Make a simple resource, whose list creates and edits the records in modals, with no create or edit page")
 	flags.BoolVar(&m.view, "view", false, "Authorize the View page with a View ability of its own, rather than with Update")
 	flags.BoolVar(&m.all, "all", false, "Create a resource for each model of the models package that has none yet")
@@ -116,6 +116,7 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		"Slug":     labels.Slug,
 		"Fields":   []string{},
 		"Columns":  []string{`table.NewTextColumn(&p.ID).Label("ID").Sortable()`},
+		"Filters":  []string{},
 		"Simple":   m.simple,
 		"View":     m.view,
 		"Managers": []string{},
@@ -132,23 +133,36 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		return console.Usagef("%s has no column %s to label its records by", modelName, m.recordTitleAttribute)
 	}
 	if m.generate {
-		generated, err := generate(ctx, filepath.Join(base, "models"), modelName)
+		model, ok := models[modelName]
+		if !ok {
+			return fmt.Errorf("the models package declares no %s struct", modelName)
+		}
+		table, err := readTable(ctx, model.table)
 		if err != nil {
 			return err
 		}
-		data["Fields"], data["Columns"] = generated.fields, generated.columns
-		for _, skipped := range generated.skipped {
-			c.Warnf("The %s column is left out: %s.", skipped.column, skipped.reason)
-		}
-		var managers []string
-		for _, relation := range generated.relations {
-			manager, err := writeRelationManager(c, base, module, m.dir, models, modelName, relation)
+		body := generate(models, model, table, "p", "")
+		// Every table is read before the first file, so a command that stops leaves none behind.
+		var managers []*relationManagerStub
+		for _, field := range model.fields {
+			if !field.isManaged() {
+				continue
+			}
+			manager, err := newRelationManager(ctx, models, modelName, field.name, true)
 			if err != nil {
 				return err
 			}
-			managers = append(managers, manager+"()")
+			managers = append(managers, manager)
 		}
-		data["Managers"] = managers
+		var lists []string
+		for _, manager := range managers {
+			if err := manager.write(c, base, module, m.dir); err != nil {
+				return err
+			}
+			lists = append(lists, manager.function+"()")
+		}
+		body.report(c, modelName)
+		data["Fields"], data["Columns"], data["Filters"], data["Managers"] = body.fields, body.columns, body.filters, lists
 	}
 	source, err := render(base, "resource.go.stub", data)
 	if err != nil {

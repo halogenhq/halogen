@@ -6,6 +6,8 @@ import { isHalogenPage } from '@/lib/pages';
 export const chunks = {
     // A stat writes its moments, sizes and lengths of time with code that no other part of a page needs.
     statsOverview: () => import('@/components/widgets/stats-overview'),
+    // A stat's range picker, on UI SDK's list box, which an overview without ranges never loads.
+    widgetSelect: () => import('@/components/widgets/widget-select'),
     chart: () => import('@/components/widgets/chart'),
     // Chart.js, which draws in the browser alone, after the chart's canvas and table.
     chartDrawing: () => import('@/components/widgets/chart-drawing'),

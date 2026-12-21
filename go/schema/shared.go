@@ -109,6 +109,15 @@ const (
 	DensityCompact Density = "compact"
 )
 
+// EnvironmentIndicator is the mark of the environment that the application runs in, which tells its
+// pages from another's.
+type EnvironmentIndicator struct {
+	// Color is the color of the badge and of the line along the top of the window.
+	Color Color `json:"color"`
+	// Label is the environment's name, such as `Staging`.
+	Label string `json:"label"`
+}
+
 // ErrorNotification is the wording of the toast of a failed request.
 type ErrorNotification struct {
 	// Body is the text under the heading.
@@ -257,6 +266,9 @@ type Panel struct {
 	// Density is how much room the controls, rows and sections take: `comfortable` unless the panel
 	// sets `compact`.
 	Density Density `json:"density"`
+	// Environment is the environment that the application runs in, when the panel marks it: the
+	// renderer draws its label as a badge and its color along the top of the window, on every page.
+	Environment *EnvironmentIndicator `json:"environment,omitzero"`
 	// ErrorNotifications is the panel's own wording of the toast of a request that failed outside a
 	// page, by status, such as a save that the server refused with a `413` before the panel saw it.
 	// The renderer words the statuses this leaves out.

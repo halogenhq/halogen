@@ -1,4 +1,4 @@
-use halogen::widgets::{Context, Interval, ListUrl, Stat, StatsOverviewWidget, Trend, Widget};
+use halogen::widgets::{Context, Interval, ListUrl, Stat, StatRange, StatsOverviewWidget, Trend, Widget};
 use halogen::{Color, Icon};
 use laravel::time::Timestamp;
 
@@ -8,8 +8,9 @@ use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentStatus, Meetup, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
 /// The editor-in-chief's morning: the readers who subscribed over the last 30 days against the 30
-/// before, with their daily trend, for those who may see the readers; the comments waiting for a
-/// moderator, which lead to the moderation queue's Pending tab; and the meetups ahead.
+/// before, or over the last 7 or 90 days or the month so far, with their daily trend of the last 30
+/// days, for those who may see the readers; the comments waiting for a moderator, which lead to the
+/// moderation queue's Pending tab; and the meetups ahead.
 #[derive(Widget)]
 pub struct AudienceOverview;
 
@@ -35,6 +36,15 @@ impl Widget for AudienceOverview {
                 Stat::of(subscribed())
                     .label(Newsroom::NewSubscribers)
                     .compare_previous(Subscriber::created_at, 30)
+                    .ranges(
+                        context,
+                        [
+                            StatRange::days(7),
+                            StatRange::days(30),
+                            StatRange::days(90),
+                            StatRange::MonthToDate,
+                        ],
+                    )
                     .count()
                     .await?
                     .icon(Icon::Users)

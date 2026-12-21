@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -51,8 +52,8 @@ func TestAStatIsLabelledByItsModelOrItsColumnUnlessLabelSaysOtherwise(t *testing
 
 func TestAComparisonCoversOneDayAtLeast(t *testing.T) {
 	opened := func(s *stall) *time.Time { return &s.OpenedAt }
-	if got := NewStatAggregate[stall](nil).ComparePrevious(opened, 0).compare.days; got != 1 {
-		t.Errorf("a comparison over 0 days covers %d", got)
+	if got := NewStatAggregate[stall](nil).ComparePrevious(opened, 0).compare.period; got != schema.StatRangeDays(1) {
+		t.Errorf("a comparison over 0 days covers %s", got)
 	}
 	_, err := NewStatAggregate[stall](nil).ComparePrevious(opened, -1).Count(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "give ComparePrevious one day or more") {
@@ -117,5 +118,32 @@ func TestAChartRefusesALocaleItCantFormat(t *testing.T) {
 	}
 	if _, err := NewBarChart().Locale("vi-VN").data(context.Background(), bind.WidgetRun{}); err != nil {
 		t.Errorf("a chart in vi-VN fails with %v", err)
+	}
+}
+
+func TestAStatCoversTheRangeThatTheUserPicksAmongItsOwn(t *testing.T) {
+	opened := func(s *stall) *time.Time { return &s.OpenedAt }
+	picking := func(picked string) *Context[struct{}, struct{}] {
+		return &Context[struct{}, struct{}]{ctx: context.Background(), run: bind.WidgetRun{Query: url.Values{"range": {picked}}}}
+	}
+	week, month := schema.StatRangeDays(7), schema.StatRangeDays(30)
+	stat := NewStatAggregate[stall](nil).ComparePrevious(opened, 30).Ranges(picking("7d"), week, month, week, schema.StatRangeMonthToDate)
+	if !slices.Equal(stat.ranges, []schema.StatRange{week, month, schema.StatRangeMonthToDate}) || stat.picked != week {
+		t.Errorf("the stat offers %v and covers %q", stat.ranges, stat.picked)
+	}
+	if stat := NewStatAggregate[stall](nil).Ranges(picking("ytd"), week, month); stat.picked != "" {
+		t.Errorf("a range that the stat doesn't offer is picked: %q", stat.picked)
+	}
+	for _, c := range []struct {
+		stat *StatAggregate[stall]
+		want string
+	}{
+		{NewStatAggregate[stall](nil).Ranges(picking(""), week), "offers ranges of the date that ComparePrevious names"},
+		{NewStatAggregate[stall](nil).ComparePrevious(opened, 90).Ranges(picking(""), week, month), "covers 90d until the user picks a range"},
+		{NewStatAggregate[stall](nil).ComparePrevious(opened, 7).Ranges(picking(""), week, schema.StatRangeDays(0)), `"0d" isn't a range`},
+	} {
+		if _, err := c.stat.Count(context.Background()); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("the stat fails with %v, not %q", err, c.want)
+		}
 	}
 }

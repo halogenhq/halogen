@@ -1,6 +1,6 @@
 ---
 title: Stats widgets
-description: Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons, targets, sparklines and links to the measured records.
+description: Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons over a range the user picks, targets, sparklines and links.
 type: reference
 related:
   - widgets/write-a-widget
@@ -11,7 +11,7 @@ prerequisites:
 filament: StatsOverviewWidget
 ---
 
-`StatsOverviewWidget` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, target, description and sparkline.
+`StatsOverviewWidget` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, range picker, target, description and sparkline.
 
 ## Usage
 
@@ -19,7 +19,7 @@ This `ShopOverview` widget shows two stats over the orders that aren't cancelled
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/1]{meta='title="src/admin/widgets/shop_overview.rs"'}
 
-A computed stat reads in one shape. `Stat::of` takes the query, `label` and `compare_previous` shape the stat, and the aggregate ends the chain: `count`, `sum`, `avg`, `min` or `max`. Awaiting it runs the query and returns a `Stat`, whose setters format it, color it and link it.
+A computed stat reads in one shape. `Stat::of` takes the query, `label`, `compare_previous` and `ranges` shape the stat, and the aggregate ends the chain: `count`, `sum`, `avg`, `min` or `max`. Awaiting it runs the query and returns a `Stat`, whose setters format it, color it and link it.
 
 The browser writes a number, a moment, a size and a length of time in the reader's locale, and a moment in their time zone. A text shows as it is, and a missing value shows a dash.
 
@@ -40,6 +40,7 @@ The browser writes a number, a moment, a size and a length of time in the reader
 | [Record scope](#record-scope) | `Stat::of`, `Context::scope` | A query | Chooses the records, those that the user may list. |
 | [Labels](#labels) | `label` | `impl Into<Label>` | Replaces the aggregate's label. |
 | [Period comparisons](#period-comparisons) | `compare_previous` | A date column and a number of days | Compares two adjacent periods. |
+| [Ranges](#ranges) | `ranges` | The widget's `Context` and `StatRange`s | Lets the user pick the period that the stat compares. |
 | [Money](#money) | `money` | An ISO 4217 code | Writes the value as an amount. |
 | [Locale](#locale) | `locale` | A BCP 47 tag | Writes the number in another locale. |
 | [Targets](#targets) | `target` | A number, or the text of an exact one | Fills a bar toward a goal or a limit. |
@@ -139,6 +140,36 @@ A stat over `Product::query()` alone reads every row of the table, whatever the 
 The card shows the change under the value, as in "+12% vs the previous 30 days". Zero days count as one. A rise shows in the success color and a fall in the danger color. A previous value of zero, or none, leaves the comparison out. The direction alone doesn't say whether the result is good for the business, so word the label to make that plain.
 
 The comparison runs a copy of the query, so its builder is `Clone`, as laravel-rust's `Builder` is.
+
+### Ranges
+
+`ranges` puts a picker beside a compared stat's label, from which the user picks the period that the stat covers. It takes the widget's `Context` and the ranges in the picker's order, each a `StatRange` of `halogen::widgets`.
+
+| Range | Covers | The picker shows |
+|---|---|---|
+| `StatRange::days(7)` | The last 7 days | **Last 7 days** |
+| `StatRange::MonthToDate` | The month so far, from midnight UTC on its first day | **Month to date** |
+| `StatRange::YearToDate` | The year so far, from midnight UTC on January 1 | **Year to date** |
+
+Each range ends at the current moment. This stat counts the customers of the last 7, 30 or 90 days, the month so far or the year so far.
+
+::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/ranges]
+
+The stat covers the days of `compare_previous` until the user picks another range, so those days are one of `ranges`. The comparison follows the pick. A range of days compares with as many days before it. The month so far compares with the same stretch of the month before, and the card reads "+12% vs the same period last month". On March 31 that stretch ends on February's last day, and the year so far on February 29 compares with the year before up to February 28.
+
+Picking a range reloads the widget alone, once the panel's writes have finished. The pick travels under the widget's name, as `shop-overview[range]=mtd`, so a reload keeps it, and a widget that caches its content keeps an entry for each range. The stats of one overview that offer ranges share the pick. A missing value, or one that a stat doesn't offer, reads as the stat's default. A stat with a [link](#links) stays a link around its picker.
+
+`StatRange::days(0)` panics. The terminal call returns an error for ranges without `compare_previous`:
+
+```text
+the `New customers` stat offers ranges of the date that `compare_previous` names: give it one
+```
+
+It returns another when `ranges` leaves out the days of `compare_previous`, here 14:
+
+```text
+the `New customers` stat covers 14d until the user picks a range, which isn't one of its `ranges`: add it to them
+```
 
 ### Money
 

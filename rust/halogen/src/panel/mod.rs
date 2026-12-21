@@ -4,6 +4,7 @@ mod any_panel;
 pub(crate) mod assets;
 pub(crate) mod auth;
 pub(crate) mod branding;
+mod environment;
 pub(crate) mod features;
 pub(crate) mod files;
 pub(crate) mod http;
@@ -29,6 +30,7 @@ pub use self::abilities::{
 pub(crate) use self::abilities::{Decider, before, checked};
 pub use self::branding::{Colors, Font, ThemeColor};
 pub(crate) use self::branding::{Theme, attribute, css_length};
+pub use self::environment::EnvironmentIndicator;
 pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name, message, translator};
 pub use self::mounted::{panel, user_name};
 pub(crate) use self::pages::PageActionRunner;

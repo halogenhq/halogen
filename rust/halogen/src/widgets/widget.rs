@@ -262,10 +262,16 @@ impl<W: Widget + ?Sized> Context<'_, W> {
     /// as `{widget}[filter]=value`, or `F`'s default when they picked none, or one that `F` doesn't
     /// have. The chart offers `F`'s options through [`ChartWidget::filter`](super::ChartWidget::filter).
     pub fn chart_filter<F: ChartFilter>(&self) -> F {
-        form_urlencoded::parse(self.query.as_bytes())
-            .find(|(key, _)| key == "filter")
-            .and_then(|(_, value)| F::VALUES.iter().find(|option| filter_value(*option) == value).cloned())
+        self.query_value("filter")
+            .and_then(|value| F::VALUES.iter().find(|option| filter_value(*option) == value).cloned())
             .unwrap_or_default()
+    }
+
+    // The value of the widget's own query key `key`, which the query string carries as `{widget}[key]`.
+    pub(crate) fn query_value(&self, key: &str) -> Option<String> {
+        form_urlencoded::parse(self.query.as_bytes())
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.into_owned())
     }
 
     /// The user the widget shows to.

@@ -114,12 +114,11 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		}
 		return writes.update(r, current, sent)
 	}
-	err = trace.write(r, func(r *web.Request) error {
-		if writes.isStored() {
-			return pg.transaction(r, save)
-		}
-		return db.Transaction(r, func(ctx context.Context) error { return save(r.WithContext(ctx)) })
-	})
+	if writes.isStored() {
+		err = pg.transaction(r, save)
+	} else {
+		err = db.Transaction(r, func(ctx context.Context) error { return save(r.WithContext(ctx)) })
+	}
 	labels := pg.resource.Labels().In(r)
 	var toast *Notification
 	_, conflict := errors.AsType[*conflictError](err)

@@ -48,9 +48,10 @@ func (f *DashboardFilters) Days(ctx context.Context) (date.Date, date.Date) {
 }
 
 // AudienceOverview is the dashboard's row of the newsroom's figures: the
-// readers who subscribed in the last 30 days against the 30 before them,
-// with their days as a sparkline, for the staff who may see readers, the
-// comments waiting for a moderator, and the meetups still to come.
+// readers who subscribed in the last 30 days against the 30 before them, or
+// in the last 7 or 90 days or the month so far, with the last 30 days as a
+// sparkline, for the staff who may see readers, the comments waiting for a
+// moderator, and the meetups still to come.
 type AudienceOverview struct {
 	// Queue returns the URL of the moderation queue's Pending tab.
 	Queue func(ctx context.Context) (string, error)
@@ -68,7 +69,9 @@ func (w AudienceOverview) Content(ctx context.Context, c *widgets.Context[models
 		if err != nil {
 			return nil, err
 		}
-		stat, err := widgets.NewStatAggregate(subscribed()).ComparePrevious(created, 30).Label(newsroom.Words.Label("widgets.new_subscribers")).Count(ctx)
+		stat, err := widgets.NewStatAggregate(subscribed()).ComparePrevious(created, 30).
+			Ranges(c, schema.StatRangeDays(7), schema.StatRangeDays(30), schema.StatRangeDays(90), schema.StatRangeMonthToDate).
+			Label(newsroom.Words.Label("widgets.new_subscribers")).Count(ctx)
 		if err != nil {
 			return nil, err
 		}

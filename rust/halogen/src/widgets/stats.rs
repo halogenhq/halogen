@@ -11,7 +11,7 @@ use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::model_column::ModelColumn;
 use crate::progress::{LOWER_IS_BETTER, add_thresholds};
-use crate::schema::{self, Color, ColumnSpan, DateFormat, Icon, Responsive, StatComparison};
+use crate::schema::{self, Color, ColumnSpan, DateFormat, Icon, Responsive, StatComparison, StatRange};
 use crate::table::FilterValue;
 
 /// A widget's labelled figures, side by side, such as the number of posts and the revenue, each with
@@ -294,6 +294,12 @@ impl Stat {
 
     pub(crate) fn comparison(mut self, comparison: StatComparison) -> Self {
         self.0.comparison = Some(comparison);
+        self
+    }
+
+    pub(crate) fn ranged(mut self, range: StatRange, ranges: Vec<StatRange>) -> Self {
+        self.0.range = Some(range);
+        self.0.ranges = ranges;
         self
     }
 }

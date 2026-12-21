@@ -269,7 +269,9 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 	if s.limit != nil {
 		limit = *s.limit
 	}
-	records, err := bind.Found(ctx, r.scoped(ctx), searched.Searched(), terms, r.resolved.keyColumn, narrow, limit)
+	reading, span := newTrace(r, "global_search").span(ctx, "query")
+	records, err := bind.Found(reading, r.scoped(ctx), searched.Searched(), terms, r.resolved.keyColumn, narrow, limit)
+	span.End()
 	if err != nil {
 		return nil, err
 	}

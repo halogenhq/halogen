@@ -64,7 +64,7 @@ pub(super) enum Kind {
     Time,
     /// An `i16`, `i32` or `i64`, the integers that a number input writes.
     Integer,
-    /// An `f32` or `f64`.
+    /// An `f32`, an `f64` or a `Decimal`.
     Float,
     /// A list of text, as `Json<Vec<String>>`, which a tags input writes.
     List,
@@ -206,7 +206,7 @@ impl Field {
             "Date" => Kind::Date,
             "Time" => Kind::Time,
             "i16" | "i32" | "i64" => Kind::Integer,
-            "f32" | "f64" => Kind::Float,
+            "f32" | "f64" | "Decimal" => Kind::Float,
             "Vec" | "Json" if item.as_deref() == Some("String") => Kind::List,
             "Vec" | "Json" if item.is_some() => Kind::OtherList,
             "Json" if is_text_map(ty) => Kind::TextMap,
@@ -808,6 +808,7 @@ mod tests {
             pub tags: Json<Vec<String>>,
             pub settings: Json<Settings>,
             pub score: f64,
+            pub rate: Option<Decimal>,
             pub opens_at: Option<Time>,
             pub rank: u8,
             #[belongs_to]
@@ -833,6 +834,7 @@ mod tests {
         assert_eq!(field(&user, "tags").kind, Kind::List);
         assert_eq!(field(&user, "settings").kind, Kind::Other);
         assert_eq!(field(&user, "score").kind, Kind::Float);
+        assert_eq!(field(&user, "rate").kind, Kind::Float);
         assert_eq!(field(&user, "opens_at").kind, Kind::Time);
         // A number input writes no `u8`.
         assert_eq!(field(&user, "rank").kind, Kind::Other);

@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AssistantPanel, CreatableResource, DatabaseNotificationsPosition, Density, Icon, IconAlias, IconNodes, KeyBinding,
-    MenuItem, NavigationGroup, NotificationsPosition, RenderHookComponent, Sidebar, SubNavigationPosition, ThemeMode,
-    UserMenu, Width, components, props,
+    AssistantPanel, Color, CreatableResource, DatabaseNotificationsPosition, Density, Icon, IconAlias, IconNodes,
+    KeyBinding, MenuItem, NavigationGroup, NotificationsPosition, RenderHookComponent, Sidebar, SubNavigationPosition,
+    ThemeMode, UserMenu, Width, components, props,
 };
 
 /// The panel shared with every page.
@@ -82,6 +82,9 @@ pub struct Panel {
     /// `compact`.
     #[serde(default)]
     pub density: Density,
+    /// The environment that the application runs in, when the panel marks it: the renderer draws its label
+    /// as a badge and its color along the top of the window, on every page.
+    pub environment: Option<EnvironmentIndicator>,
     /// Whether the user menu leaves out the theme choice, so that every page has the default theme.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_theme_switcher: bool,
@@ -246,6 +249,16 @@ pub struct AssetModule {
     /// The URLs of the stylesheets that load with it, before what it registers renders.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stylesheets: Vec<String>,
+}
+
+/// The mark of the environment that the application runs in, which tells its pages from another's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnvironmentIndicator {
+    /// The environment's name, such as `Staging`.
+    pub label: String,
+    /// The color of the badge and of the line along the top of the window.
+    pub color: Color,
 }
 
 /// The wording of the toast of a failed request.

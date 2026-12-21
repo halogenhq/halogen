@@ -481,6 +481,7 @@
     "activity.title": "Activity",
     "login.held_off": "Your login was held off",
     "login.held_off_body": "Too many wrong passwords came from :ip. If that wasn't you, change your password.",
+    "environment.demo": "Demo",
     "menu.reset_demo": "Reset the demo",
     "menu.reset_demo_description": "Every visitor's changes and uploads are deleted, the sample data comes back, and everyone signs in again.",
     "uploads.too_large": "Too large to save",

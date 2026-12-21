@@ -449,7 +449,7 @@ impl Project<'_> {
 
 /// The model's columns that a generated form has no field for, each with why.
 fn skipped(model: &Model) -> Vec<(&str, String)> {
-    let by_hand = "Halogen can't edit its type yet, so add one by hand if you need it";
+    let by_hand = "the generator writes no field for its type, so add one by hand if you need it";
     model
         .fields
         .iter()
@@ -568,7 +568,8 @@ mod tests {
             ))
         );
         assert!(notes.contains(&Note::Warn(
-            "No form field for `rank`: Halogen can't edit its type yet, so add one by hand if you need it.".to_owned()
+            "No form field for `rank`: the generator writes no field for its type, so add one by hand if you need it."
+                .to_owned()
         )));
         let test = project.read("tests/tags_resource.rs");
         assert!(

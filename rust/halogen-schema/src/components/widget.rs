@@ -1,4 +1,7 @@
 use std::collections::BTreeMap;
+use std::fmt;
+use std::num::NonZeroU32;
+use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -182,6 +185,78 @@ pub struct Stat {
     pub comparison: Option<StatComparison>,
     /// The target that the value fills a bar toward.
     pub progress: Option<StatProgress>,
+    /// The range that the value and its comparison cover, one of `ranges`: the one that the viewer
+    /// picked, which the query string carries as `{widget}[range]=value`, or the stat's default.
+    pub range: Option<StatRange>,
+    /// The ranges that the viewer picks from to reload the widget, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ranges: Vec<StatRange>,
+}
+
+/// A range that a stat covers, up to the current moment, in UTC, which the wire and the query
+/// string carry as `30d`, `mtd` or `ytd`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde_with::SerializeDisplay, serde_with::DeserializeFromStr)]
+pub enum StatRange {
+    /// The last days, which [`StatRange::days`] gives.
+    Days(NonZeroU32),
+    /// The month so far, from its first day.
+    MonthToDate,
+    /// The year so far, from its first day.
+    YearToDate,
+}
+
+impl StatRange {
+    /// The last `days` days, as `StatRange::days(30)`.
+    ///
+    /// # Panics
+    ///
+    /// When `days` is zero.
+    #[track_caller]
+    pub const fn days(days: u32) -> Self {
+        match NonZeroU32::new(days) {
+            Some(days) => Self::Days(days),
+            None => panic!("a stat's range of days spans one day or more"),
+        }
+    }
+}
+
+impl fmt::Display for StatRange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Days(days) => write!(f, "{days}d"),
+            Self::MonthToDate => f.write_str("mtd"),
+            Self::YearToDate => f.write_str("ytd"),
+        }
+    }
+}
+
+/// Why a string isn't a [`StatRange`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatRangeError(String);
+
+impl fmt::Display for StatRangeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "`{}` isn't a stat's range, such as `30d`, `mtd` or `ytd`", self.0)
+    }
+}
+
+impl std::error::Error for StatRangeError {}
+
+impl FromStr for StatRange {
+    type Err = StatRangeError;
+
+    fn from_str(range: &str) -> Result<Self, Self::Err> {
+        match range {
+            "mtd" => Ok(Self::MonthToDate),
+            "ytd" => Ok(Self::YearToDate),
+            _ => range
+                .strip_suffix('d')
+                .filter(|days| days.bytes().all(|digit| digit.is_ascii_digit()) && !days.starts_with('0'))
+                .and_then(|days| days.parse().ok())
+                .map(Self::Days)
+                .ok_or_else(|| StatRangeError(range.to_owned())),
+        }
+    }
 }
 
 /// How the renderer writes a value that a number or a timestamp gives, in the reader's locale and a
@@ -568,6 +643,42 @@ mod tests {
                 }],
             })
         );
+    }
+
+    #[test]
+    fn a_stat_carries_its_ranges_and_the_one_it_covers() {
+        let stat = Stat {
+            label: "New subscribers".into(),
+            value: json!(42),
+            range: Some(StatRange::MonthToDate),
+            ranges: vec![
+                StatRange::days(7),
+                StatRange::days(30),
+                StatRange::MonthToDate,
+                StatRange::YearToDate,
+            ],
+            comparison: Some(StatComparison { change: None, days: 21 }),
+            ..Stat::default()
+        };
+        assert_eq!(
+            round_trip(stat),
+            json!({
+                "label": "New subscribers",
+                "value": 42,
+                "comparison": { "change": null, "days": 21 },
+                "range": "mtd",
+                "ranges": ["7d", "30d", "mtd", "ytd"],
+            })
+        );
+    }
+
+    #[test]
+    fn a_stat_range_reads_only_what_the_contract_writes() {
+        for range in ["0d", "07d", "+7d", "d", "7", "7D", "mtd ", "qtd"] {
+            assert!(range.parse::<StatRange>().is_err(), "{range}");
+        }
+        assert_eq!("90d".parse(), Ok(StatRange::days(90)));
+        assert_eq!("ytd".parse(), Ok(StatRange::YearToDate));
     }
 
     #[test]

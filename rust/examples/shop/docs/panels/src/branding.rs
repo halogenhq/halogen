@@ -57,3 +57,26 @@ pub mod choose_light_dark {
     }
     //#endregion panels/branding/3
 }
+
+pub mod mark_environment {
+    //#region panels/branding/environment
+    use halogen::{Color, EnvironmentIndicator, Panel};
+    use halogen_react::React;
+    use laravel::config::app::Environment;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .environment_indicator_with(|environment| match environment {
+                Environment::Local => None,
+                Environment::Production => {
+                    Some(EnvironmentIndicator::new("Live").color(Color::Danger))
+                }
+                _ => Some(EnvironmentIndicator::of(environment)),
+            })
+    }
+    //#endregion panels/branding/environment
+}

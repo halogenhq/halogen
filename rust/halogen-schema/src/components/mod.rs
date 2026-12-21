@@ -175,7 +175,8 @@ pub use toggle_column::ToggleColumn;
 pub use tree_select::TreeSelect;
 pub use widget::{
     Chart, ChartDataset, ChartFilter, ChartFilterOption, ChartPoint, ChartType, Curve, Dashboard, FormattedValue,
-    Interval, Stat, StatComparison, StatsOverview, TableWidgetData, ValueFormat, Widget, WidgetEmptyState, WidgetLink,
+    Interval, Stat, StatComparison, StatRange, StatRangeError, StatsOverview, TableWidgetData, ValueFormat, Widget,
+    WidgetEmptyState, WidgetLink,
 };
 pub use wizard::{Step, Wizard};
 

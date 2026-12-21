@@ -58,13 +58,24 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 	}
 	write("go.mod", "module app\n\ngo 1.27\n")
 	write("models/models.go", "package models\n\ntype Author struct {\n\tID int64\n\tName string\n\tEmail string\n\tPosts []Post `model:\"has_many\"`\n}\n\n"+
-		"type Post struct {\n\tID int64\n\tTitle string\n\tAuthorID int64\n}\n\ntype Tag struct {\n\tID int64\n\tName string\n}\n\ntype Settings struct {\n\tTheme string\n}\n")
+		"type Post struct {\n\tID int64\n\tTitle string\n\tAuthorID int64\n}\n\ntype Tag struct {\n\tID int64\n\tName string\n}\n\ntype Draft struct {\n\tID int64\n\tAuthors []Author `model:\"has_many\"`\n\tTags []Tag `model:\"belongs_to_many\"`\n}\n\ntype Settings struct {\n\tTheme string\n}\n")
 	write("admin/posts.go", "package admin\n\nfunc Posts() {}\n")
 	migration := func(ctx context.Context) error {
-		return schema.Create(ctx, "authors", func(table *schema.Blueprint) {
+		if err := schema.Create(ctx, "authors", func(table *schema.Blueprint) {
 			table.ID()
 			table.String("name")
 			table.String("email").Unique()
+		}); err != nil {
+			return err
+		}
+		if err := schema.Create(ctx, "drafts", func(table *schema.Blueprint) { table.ID() }); err != nil {
+			return err
+		}
+
+		return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("title")
+			table.BigInteger("author_id")
 		})
 	}
 	panel := halogen.NewPanel[models.User]("admin", func() auth.Ability[models.User] { return func(context.Context, *models.User) error { return nil } }).Renderer(halogentest.NewFixtureRenderer())
@@ -74,7 +85,7 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 		Packages:   []laravel.Package{console.New[models.User](), panel},
 	}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base, "DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}), laraveltest.RefreshDatabase)
 
-	client.Command("make:halogen-resource Author --generate --simple --view").AssertSuccessful().
+	client.Command("make:halogen-resource Author -G --simple --view").AssertSuccessful().
 		AssertErrorOutputContains("Relation manager created at `admin/author_posts.go`.")
 	assertHolds(t, read(t, base, "admin/authors.go"),
 		"Simple().",
@@ -84,7 +95,21 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 		"Required().Unique(),",
 		"RelationManagers(AuthorPosts())",
 	)
-	assertHolds(t, read(t, base, "admin/author_posts.go"), "func AuthorPosts() *halogen.RelationManager[models.Author, models.Post, models.User] {")
+	posts := read(t, base, "admin/author_posts.go")
+	assertHolds(t, posts, "func AuthorPosts() *halogen.RelationManager[models.Author, models.Post, models.User] {", "form.NewTextInput(&r.Title)")
+	if strings.Contains(posts, "AuthorID") {
+		t.Errorf("the manager writes the key that its relation fills in:\n%s", posts)
+	}
+
+	// The tags have no table, so the command stops before it writes the manager of the authors.
+	client.Command("make:halogen-resource Draft --generate").AssertFailed().AssertErrorOutputContains("the database has no tags table: run the migrations first")
+	for _, file := range []string{"admin/draft_authors.go", "admin/drafts.go"} {
+		if _, err := os.Stat(filepath.Join(base, file)); err == nil {
+			t.Errorf("the command left %s behind", file)
+		}
+	}
+	client.Command("make:halogen-relation-manager Draft Tags").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/draft_tags.go"), "return form.New()", `table.NewTextColumn(&r.ID).Label("ID").Sortable(),`)
 
 	client.Command("make:halogen-resource --all").AssertSuccessful().
 		AssertErrorOutputContains("Resource created at `admin/tags.go`.").
