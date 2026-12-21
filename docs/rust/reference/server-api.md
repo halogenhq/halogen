@@ -176,12 +176,12 @@ Implement `PanelPage` alongside a [custom page](../pages/custom-pages.md) or [da
 
 For a type error on a column, first check `ModelColumn`, `HasRelation`, `HoldsValue`, `IntoModelColumns` or `MorphColumn`. Then check the value bound on the builder.
 
-| Value                    | Root exports                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Text and choices         | `Text`, `TextInputValue`, `Code`, `Searchable`, `EnumColumn`, `TextList`, `TextMap`, `TextPairs`, `LocaleMap` |
-| Numbers and flags        | `Numeric`, `Boolean`, `SliderValue`, `Ternary`, `Position`                                                    |
-| Dates and times          | `DateTime`, `Time`, `TimeOfDay`                                                                               |
-| Files and editor content | `FilePath`, `FileNames`, `RichContent`                                                                        |
+| Value                    | Root exports                                                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Text and choices         | `Text`, `TextInputValue`, `Code`, `StandardCode`, `Searchable`, `EnumColumn`, `TextList`, `TextMap`, `TextPairs`, `LocaleMap` |
+| Numbers and flags        | `Numeric`, `Boolean`, `SliderValue`, `Ternary`, `Position`                                                                    |
+| Dates and times          | `DateTime`, `Time`, `TimeOfDay`                                                                                               |
+| Files and editor content | `FilePath`, `FileNames`, `RichContent`                                                                                        |
 
 ## The stores
 

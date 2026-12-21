@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -134,6 +135,9 @@ func fieldProps(components []schema.Component) map[string]map[string]jsontext.Va
 // access hides.
 func fieldSchema(input bind.Input, props map[string]jsontext.Value, access bind.Access) map[string]any {
 	described := typeSchema(input.WireType())
+	if column := input.Field.Type; column != nil && column.Kind() != reflect.Pointer {
+		withoutNull(described)
+	}
 	text := func(name string) string {
 		var value string
 		if raw, ok := props[name]; ok {
@@ -153,8 +157,16 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value, access bind.
 	} else if input.Label != "" {
 		described["title"] = input.Label
 	}
+	descriptions := []string{}
 	if helper := text("helperText"); helper != "" {
-		described["description"] = helper
+		descriptions = append(descriptions, helper)
+	}
+	if input.Codes != nil {
+		descriptions = append(descriptions, input.Codes.Description())
+		offerCodes(described, input.Codes.Only)
+	}
+	if len(descriptions) > 0 {
+		described["description"] = strings.Join(descriptions, " ")
 	}
 	if raw, ok := props["default"]; ok && string(raw) != "null" {
 		described["default"] = raw
@@ -175,7 +187,7 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value, access bind.
 		if raw, ok := props["multiple"]; ok {
 			_ = json.Unmarshal(raw, &multiple)
 		}
-		if multiple || described["type"] == "array" {
+		if multiple || kindOf(described) == "array" {
 			described["items"] = map[string]any{"oneOf": choices}
 		} else {
 			if nullable(described) {
@@ -198,6 +210,25 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value, access bind.
 	}
 
 	return described
+}
+
+// A select of every code of a standard says which it is in words, since a list of them all would fill a program's tool.
+func offerCodes(described map[string]any, only []string) {
+	if len(only) == 0 {
+		return
+	}
+	enum := make([]any, len(only))
+	for i, code := range only {
+		enum[i] = code
+	}
+	if kindOf(described) == "array" {
+		described["items"] = map[string]any{"type": "string", "enum": enum}
+		return
+	}
+	if nullable(described) {
+		enum = append(enum, nil)
+	}
+	described["enum"] = enum
 }
 
 func derefOr(value *float64) float64 {
@@ -296,6 +327,13 @@ func kindOf(described map[string]any) string {
 	}
 
 	return ""
+}
+
+// Go reads null as an empty list or map, which a column that isn't nullable doesn't hold.
+func withoutNull(described map[string]any) {
+	if kind := kindOf(described); kind == "array" || kind == "object" {
+		described["type"] = kind
+	}
 }
 
 func nullable(described map[string]any) bool {

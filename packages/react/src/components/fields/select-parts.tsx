@@ -2,7 +2,7 @@ import { type Select, type SelectOption } from '@halogenhq/core';
 import { ComboboxClear, ComboboxInput, ComboboxStatus } from '@ui-sdk/react/combobox';
 import { type ListData } from '@ui-sdk/react/select';
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
-import type { ComponentProps, ReactNode, RefObject } from 'react';
+import { Fragment, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { chipsBox, controlState, groupControlState } from '@/components/fields/control-state';
 import type { Choice, ListProps } from '@/components/fields/select';
 import { Icon } from '@/components/icon';
@@ -18,11 +18,12 @@ import {
     ComboboxItem,
     ComboboxLabel,
     ComboboxList,
+    ComboboxSeparator,
     ComboboxTrigger,
     ComboboxValue,
 } from '@/components/ui/combobox';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
-import { SelectGroup, SelectItem, SelectLabel, SelectTrigger } from '@/components/ui/select';
+import { SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -33,7 +34,13 @@ export function labelOf(options: SelectOption[], key: string) {
 
 // UI SDK's list knows every label from it before it first opens.
 export function listData(choice: Choice, isDisabled: (key: string) => boolean): ListData {
-    const item = ({ value, label }: SelectOption) => ({ value, label, disabled: isDisabled(value) });
+    const item = ({ value, label }: SelectOption) => ({
+        value,
+        label,
+        disabled: isDisabled(value),
+        // A user may know a country by its code.
+        keywords: choice.codes ? [value] : undefined,
+    });
     if (choice.groups === null) return choice.options.map(item);
     return choice.groups.flatMap((group): ListData =>
         group.label === ''
@@ -150,7 +157,13 @@ export function Chips({
             <ComboboxValue>
                 {(chosen: string[]) =>
                     chosen.map((key) => (
-                        <ComboboxChip key={key} value={key} showRemove={false} className="bg-secondary">
+                        <ComboboxChip
+                            key={key}
+                            value={key}
+                            showRemove={false}
+                            className="bg-secondary"
+                            suppressHydrationWarning={choice.codes}
+                        >
                             {label(key)}
                             {!locked && <ChipRemove label={t('forms.fields.select.remove', { label: label(key) })} />}
                         </ComboboxChip>
@@ -178,9 +191,12 @@ export function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabl
         </SelectItem>
     );
     if (choice.groups === null) return choice.options.map(item);
-    return choice.groups.map((group) =>
+    return choice.groups.map((group, index) =>
         group.label === '' ? (
-            group.items.map(item)
+            <Fragment key={index}>
+                {index > 0 && <SelectSeparator />}
+                {group.items.map(item)}
+            </Fragment>
         ) : (
             <SelectGroup key={group.label}>
                 <SelectLabel>{group.label}</SelectLabel>
@@ -240,9 +256,12 @@ export function Options({
             <ComboboxList>
                 {choice.groups === null
                     ? options.map(item)
-                    : choice.groups.map((group) =>
+                    : choice.groups.map((group, index) =>
                           group.label === '' ? (
-                              group.items.map(item)
+                              <Fragment key={index}>
+                                  {index > 0 && <ComboboxSeparator />}
+                                  {group.items.map(item)}
+                              </Fragment>
                           ) : (
                               <ComboboxGroup key={group.label}>
                                   <ComboboxLabel>{group.label}</ComboboxLabel>
@@ -314,7 +333,7 @@ export function Reorder({ choice, value, onChange }: ListProps) {
     return (
         <ol className="flex flex-col gap-1">
             {value.map((key, index) => {
-                const label = labelOf(choice.options, key);
+                const label = choice.label(key);
                 return (
                     <li key={key} className="flex items-center gap-1 rounded-md border border-border ps-3 pe-1 text-sm">
                         <span className="min-w-0 flex-1 truncate">{label}</span>

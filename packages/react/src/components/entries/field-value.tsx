@@ -10,6 +10,7 @@ import type {
 } from '@halogenhq/core';
 import { BrowserSuspense } from '@/components/suspense';
 import { isBlank } from '@/components/columns/placeholder';
+import type { TextFormat } from '@/components/columns/text-column';
 import { EntryView } from '@/components/entries/entry';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -32,9 +33,10 @@ export function FieldValue({
 }) {
     const { name, label, hiddenLabel, inlineLabel } = component;
     const base = { name, label, hiddenLabel, inlineLabel };
-    const text = (props: Partial<TextEntry>, shown: unknown = value) => (
+    const text = (props: Partial<TextEntry> & Pick<TextFormat, 'codes'>, shown: unknown = value) => (
         <EntryView component={{ component: 'TextEntry', ...base, ...props } as EntryComponent} value={shown} />
     );
+    const source = 'optionsSource' in component ? component.optionsSource : undefined;
     switch (component.component) {
         case 'TextInput':
         case 'Textarea':
@@ -43,7 +45,14 @@ export function FieldValue({
         case 'Radio':
         case 'ToggleButtons':
         case 'CheckboxList':
-            return text({ list: Array.isArray(value) }, chosen(component, value, optionLabel));
+            return text(
+                {
+                    list: Array.isArray(value),
+                    nameOf: source?.kind,
+                    codes: source?.codes,
+                },
+                chosen(component, value, optionLabel),
+            );
         // A tree's records come from the server, which names the chosen one.
         case 'TreeSelect':
             return text({}, chosen({}, value, optionLabel));

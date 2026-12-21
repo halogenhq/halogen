@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/rows"
@@ -105,6 +106,9 @@ type Input struct {
 	Messages map[string]i18n.Label
 	// RequiredOn lists the operations on which the field requires a value.
 	RequiredOn []schema.Operation
+	// NeedsValue is whether the column can't hold that nothing is chosen, so
+	// that a write that sends no choice fails.
+	NeedsValue bool
 	// HiddenOn lists the operations whose pages don't show the field.
 	HiddenOn []schema.Operation
 	// Unwritten lists the operations on which the field is hidden or
@@ -139,6 +143,8 @@ type Input struct {
 	// Related is the model whose records a relationship select chooses, or
 	// nil.
 	Related reflect.Type
+	// Codes are the codes of a standard that the field chooses from, or nil.
+	Codes *codes.Options
 	// JoinRow is whether the field holds a relation manager's join row,
 	// whose fields Items gives, beside the related record's own.
 	JoinRow bool

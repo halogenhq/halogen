@@ -3,7 +3,7 @@ use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::{
     Autocapitalize, Autocomplete, Fieldset, FileUpload, FileVisibility, Form, FormActions, FusedGroup, KeyValue,
-    PanelLayout, TextInput, ToggleButtons,
+    PanelLayout, Select, TextInput, ToggleButtons,
 };
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
@@ -20,6 +20,9 @@ use crate::admin::newsroom::Newsroom;
 use crate::admin::relation_managers::MeetupsRelationManager;
 use crate::admin::widgets::VenueActivity;
 use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
+
+/// The countries where the magazine runs its meetups.
+const COUNTRIES: [&str; 3] = ["VN", "SG", "TH"];
 
 /// The places where the magazine holds its meetups, whose View page tells organisers the logistics
 /// of the night.
@@ -73,14 +76,10 @@ impl halogen::ResourceHooks for VenueResource {
                             .autocomplete(Autocomplete::AddressLevel2)
                             .column_span(2),
                     )),
-                    // The Forge runs meetups in three countries.
-                    TextInput::new(Venue::country_code)
+                    Select::country(Venue::country_code)
                         .label(Newsroom::VenuesCountry)
-                        .required()
-                        .alpha()
-                        .length(2)
-                        .one_of(["VN", "SG", "TH"])
-                        .helper_text(Newsroom::VenuesCountryHelp),
+                        .only(COUNTRIES)
+                        .required(),
                     // Fills the map's pin below from the address, which organisers then adjust by hand.
                     FormActions::new().add::<LocateOnMap>(),
                 )),
@@ -123,7 +122,7 @@ impl halogen::ResourceHooks for VenueResource {
     }
 
     fn infolist(infolist: Infolist<Venue>) -> Infolist<Venue> {
-        // The address beside the capacity, and the city beside the phone: an entry spans both columns
+        // The address beside the capacity, and the city beside its country: an entry spans both columns
         // unless it takes one.
         infolist.columns(2).components((
             TextEntry::new(Venue::address)
@@ -137,9 +136,11 @@ impl halogen::ResourceHooks for VenueResource {
                 .alignment(Alignment::End)
                 .column_span(1),
             TextEntry::new(Venue::city).column_span(1),
-            TextEntry::new(Venue::phone)
-                .placeholder(Newsroom::VenuesNoPhone)
+            TextEntry::new(Venue::country_code)
+                .label(Newsroom::VenuesCountry)
+                .country_name()
                 .column_span(1),
+            TextEntry::new(Venue::phone).placeholder(Newsroom::VenuesNoPhone),
             ImageEntry::new(Venue::photos)
                 .alt(Newsroom::VenuesPhoto)
                 .disk("public")
@@ -250,11 +251,9 @@ pub(super) fn booking_form(form: Form<Venue>) -> Form<Venue> {
             .max_length(255)
             .column_span_full(),
         TextInput::new(Venue::city).required().max_length(100),
-        TextInput::new(Venue::country_code)
+        Select::country(Venue::country_code)
             .label(Newsroom::VenuesCountry)
-            .required()
-            .alpha()
-            .length(2)
-            .one_of(["VN", "SG", "TH"]),
+            .only(COUNTRIES)
+            .required(),
     ))
 }

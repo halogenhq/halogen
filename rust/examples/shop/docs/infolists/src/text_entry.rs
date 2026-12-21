@@ -323,6 +323,16 @@ pub mod locale {
     //#endregion infolists/text-entry/26
 }
 
+pub mod country_name {
+    use crate::models::*;
+    use halogen::entries::*;
+    //#region infolists/text-entry/country-name
+    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((TextEntry::new(Customer::country).country_name(),))
+    }
+    //#endregion infolists/text-entry/country-name
+}
+
 pub mod list {
     use crate::models::*;
     use halogen::entries::*;

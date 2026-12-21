@@ -1,0 +1,132 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An AI client's blank text chooses nothing. The editor-in-chief's client, whose arguments reach the form as sent, gives a post a text of spaces for its visibility, a radio of three options, which the form refuses as it does any text that is none of them, and the post keeps its visibility.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "persona": "admin" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": { "recovery_code": "forgeadmin-singlecode" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "Editing assistant",
+                    "scopes": ["read", "write"],
+                    "resources": ["posts"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "agent" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "get-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "get-record",
+                        "arguments": { "resource": "posts", "key": "5" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": { "version": { "$capture": "read" }, "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "update-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "update-record",
+                        "arguments": {
+                            "resource": "posts",
+                            "key": "5",
+                            "version": "{read}",
+                            "values": { "visibility": "   " }
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "invalid",
+                            "fields": { "visibility": ["The selected visibility is invalid."] },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit", "persona": "admin" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "id": 5, "visibility": "public", "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -29,6 +29,7 @@ This `Infolist<Order>` builder sits in the order resource. The order number head
 - The other date setters take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one.
 - `numeric`, `money` and `locale` take a number.
 - `separator`, `markdown`, `html` and the attachment setters take text.
+- The names of codes take text or a list of it.
 - The list setters take a list column, a computed list or a relationship.
 
 The order number is a `String` even when it holds only digits.
@@ -79,6 +80,7 @@ error[E0277]: a date component can't show a column of type `String`
 | [Decimal places](#numeric) | `numeric` | `u8` | Fixes the digits after the decimal separator. |
 | [Currency](#money) | `money` | An ISO 4217 code | Shows the number as an amount. |
 | [Formatting locale](#locale) | `locale` | A BCP 47 tag | Writes the number in another locale. |
+| [Names of codes](#country_name) | `country_name`, `currency_name`, `language_name`, `time_zone_name` | Nothing | Shows the names of a standard's codes. |
 | [Lines of values](#list) | `list` | Nothing | Starts each item on a line of its own. |
 | [Bullet points](#bulleted) | `bulleted` | Nothing | Shows the items as bullet points. |
 | [Visible item limit](#limit_list) | `limit_list` | `u32` | Shows the first items and counts the rest. |
@@ -346,6 +348,21 @@ A `civil::Time` column doesn't compile with `timezone`.
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/26]{meta='title="src/admin/resources/orders.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.locale)
+
+## Names of codes [#country_name]
+
+Over a column that holds the codes of a standard, these formatters show each code's name in the viewer's language. The codes are those that a [select of codes](../forms/select.md#codes-of-a-standard) writes, and a value that the browser has no name for shows as it is. They need a column of text or a list of it, such as `Json<Vec<String>>`, or an `Option` of one.
+
+| Method | Reads | Shows in English |
+|---|---|---|
+| `country_name` | An ISO 3166-1 country code, `US` | United States |
+| `currency_name` | An ISO 4217 currency code, `USD` | US Dollar (USD) |
+| `language_name` | A BCP 47 language tag, `es` | Spanish |
+| `time_zone_name` | An IANA time zone, `Asia/Tokyo` | Asia/Tokyo (GMT+9) |
+
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/country-name]{meta='title="src/admin/resources/customers.rs" preview="A Country entry showing United States for the stored code US."'}
+
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.country_name)
 
 ## Lists
 

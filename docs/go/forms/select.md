@@ -1,6 +1,6 @@
 ---
 title: Select
-description: Offer fixed, enum, grouped, dependent or searched choices, and write one value or a list of them to a model column.
+description: Offer fixed, enum, grouped, dependent or searched choices, or a standard's codes, and write one value or a list to a model column.
 type: reference
 related:
   - forms/relationship-select
@@ -20,9 +20,9 @@ filament: Select
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/customers.go#forms/select/1]{meta='title="admin/customers.go"'}
 
-**Binds to:** a scalar field, such as a `string`, a number, a `bool` or a type defined over one, or with `Multiple`, a list field such as a `*db.JSON[[]models.Newsletter]`. A pointer makes the column nullable.
+**Binds to:** a scalar field, such as a `string`, a number, a `bool` or a type defined over one, or a list field such as a `*db.JSON[[]models.Newsletter]`, on which the select chooses [several values](#several-values). A pointer makes the column nullable.
 
-**Checked at boot:** `Multiple` on a field that isn't a list, `Boolean` on a field that isn't a `bool`, and `MinItems` or `MaxItems` without `Multiple`. Each option's value must decode as the column's type, or as a list's item, and two options can't share a value. A description or an icon for a value that no option holds stops the boot too.
+**Checked at boot:** `Multiple`, `MinItems` or `MaxItems` on a field that isn't a list, `Boolean` on a field that isn't a `bool`, and the [codes of a standard](#codes-of-a-standard) on a field that isn't text. Each option's value must decode as the column's type, or as a list's item, and two options can't share a value. A default, a description or an icon for a value that no option holds stops the boot too.
 
 <details>
 <summary>Boot error</summary>
@@ -46,9 +46,15 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Dependent choices](#options_with) | `OptionsFunc` | `func(ctx context.Context, parents []string) ([]schema.SelectOption, error)` and pointers to other fields | Loads the choices for the parents' values. |
 | [Remote search](#search_results_with) | `SearchResultsFunc` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)` | Finds the choices on the server as the user types. |
 | [Selected labels](#option_label_with) | `OptionLabelsFunc` | `func(ctx context.Context, values []string) ([]schema.SelectOption, error)` | Labels the chosen values of a remote search. |
+| [Time zones](#time_zone) | `form.NewTimeZoneSelect` | A pointer to a field | Offers the IANA time zones. |
+| [Countries](#country) | `form.NewCountrySelect` | A pointer to a field | Offers the countries of ISO 3166-1. |
+| [Currencies](#currency) | `form.NewCurrencySelect` | A pointer to a field | Offers the currencies of ISO 4217. |
+| [Languages](#language) | `form.NewLanguageSelect` | A pointer to a field | Offers the languages of BCP 47. |
+| [Some of the codes](#only) | `Only` | Codes | Offers these codes alone. |
+| [Codes at the top](#preferred) | `Preferred` | Codes | Shows these codes before the others. |
 | [Default](#default) | `Default` | A value of the column | Starts the create page with a choice. |
 | [Default for the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Starts the create page with the request's choice. |
-| [Multiple selection](#multiple) | `Multiple` | Nothing | Takes several values. |
+| [Multiple selection](#multiple) | `Multiple` | Nothing | States that the user chooses several. |
 | [Minimum count](#min_items) | `MinItems` | `int` | Requires a number of choices. |
 | [Maximum count](#max_items) | `MaxItems` | `int` | Limits the number of choices. |
 | [Stored order](#reorderable) | `Reorderable` | Nothing | Lets the user order the choices. |
@@ -77,7 +83,7 @@ An `i18n.Label` is a [key of your own catalog](../panels/languages.md#label-your
 
 ## Options and values
 
-A select takes its options from one source: fixed options from `Options`, `EnumOptions` and `OptionGroups`, or else `Boolean`, `Relationship`, `OptionsFunc` or `SearchResultsFunc` alone. Each call that gives fixed options adds them after those of the calls before it, and the groups of `OptionGroups` follow the options without a group. Each value is the text that the browser submits. A save accepts only the values of the options, and any other value is a field error.
+A select takes its options from one source: fixed options from `Options`, `EnumOptions` and `OptionGroups`, or else `Boolean`, `Relationship`, `OptionsFunc` or `SearchResultsFunc` alone. The [codes of a standard](#codes-of-a-standard) have constructors of their own. Each call that gives fixed options adds them after those of the calls before it, and the groups of `OptionGroups` follow the options without a group. Each value is the text that the browser submits. A save accepts only the values of the options, and any other value is a field error.
 
 A select with no source, or with two, stops the boot, since no save could choose a value:
 
@@ -157,7 +163,7 @@ the shipping_country select finds its options with SearchResultsFunc and labels 
 
 ### Default [#default]
 
-`Default` sets the choice that the create page starts with, and a create that leaves the field out writes it. On a list field it takes a list. The customer form starts with `models.NewsletterNewArrivals` chosen, and the edit page reads the stored list. A value that doesn't decode as the column's type stops the boot.
+`Default` sets the choice that the create page starts with, and a create that leaves the field out writes it. On a list field it takes a list. The customer form starts with `models.NewsletterNewArrivals` chosen, and the edit page reads the stored list. A value that doesn't decode as the column's type stops the boot, and so does one that no fixed option holds or that `DisabledOptions` or `DisabledOptionsFunc` disables.
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/9]{meta='title="admin/customer_forms.go"'}
 
@@ -169,17 +175,75 @@ the shipping_country select finds its options with SearchResultsFunc and labels 
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/10]{meta='title="admin/order_forms.go"'}
 
-The callback's `V` must be a type that the column takes, which the panel checks at boot. A select with both `Default` and `DefaultFunc` stops the boot.
+The callback's `V` must be a type that the column takes, which the panel checks at boot. A create checks the value that it returns against the options, as it checks one that the user chose. A select with both `Default` and `DefaultFunc` stops the boot.
 
 [`Select.DefaultFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.DefaultFunc)
 
+## Codes of a standard
+
+Four constructors offer the codes of a standard: `form.NewTimeZoneSelect`, `NewCountrySelect`, `NewCurrencySelect` and `NewLanguageSelect`. Each writes the code and shows its name in the viewer's language, and the search finds a code by that name. The names come from the browser, which shows a code that it has no name for as it is. A save takes only the codes of the standard, spelled as it spells them, so `vn` is a field error where `VN` is a country.
+
+The field holds text, or a list of text to choose several, and any other stops the boot. So does a second source of options beside the codes. A column or an entry shows the same names with its [name formatters](../tables/text-formatting.md#country_name).
+
+### Time zones [#time_zone]
+
+`NewTimeZoneSelect` writes a name of the IANA database, such as `Europe/Madrid`, and shows it with its offset from UTC. Here it chooses the zone that one of the team works in.
+
+::include[../../../go/examples/shop/docs/forms/select/admin/team_forms.go#forms/select/time-zone]{meta='title="admin/team_forms.go"'}
+
+The list holds the zones of places, and `UTC`. A save also takes another name of one of them, such as `Asia/Saigon`, the former name of `Asia/Ho_Chi_Minh`, which a browser may report as its own. It refuses a fixed offset, such as `Etc/GMT+5`.
+
+[`NewTimeZoneSelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewTimeZoneSelect)
+
+### Countries [#country]
+
+`NewCountrySelect` writes a two-letter code of ISO 3166-1. A customer whose country is `US` lives in the **United States** for a viewer in English, and in **Estados Unidos** in Spanish.
+
+::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/country]{meta='title="admin/customer_forms.go"'}
+
+[`NewCountrySelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewCountrySelect)
+
+### Currencies [#currency]
+
+`NewCurrencySelect` writes a three-letter code of ISO 4217 and shows its name with the code, such as **US Dollar (USD)**. It leaves out the codes of funds, precious metals and tests.
+
+[`NewCurrencySelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewCurrencySelect)
+
+### Languages [#language]
+
+`NewLanguageSelect` writes a BCP 47 tag, and offers each language that has a two-letter code. For any other tag, such as `pt-BR` or `fil`, name the languages with [`Only`](#only). Its language must be in the IANA registry, so `xx` stops the boot.
+
+[`NewLanguageSelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewLanguageSelect)
+
+### Some of the codes [#only]
+
+`Only` offers the codes that it names, in the order of their names, and a save takes no other. The list is short, so it has no search input unless `Searchable` adds one. The team chooses between two languages here.
+
+::include[../../../go/examples/shop/docs/forms/select/admin/team_forms.go#forms/select/only]{meta='title="admin/team_forms.go"'}
+
+A code that isn't the standard's stops the boot, and so does one that `Only` names twice:
+
+```text
+the locale select offers "es_ES", which isn't a BCP 47 language tag
+```
+
+[`Select.Only` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.Only)
+
+### Codes at the top [#preferred]
+
+`Preferred` puts the codes that it names first, in your order, and the others under them. More of Shop's customers live in the United States and the United Kingdom than anywhere else, so those two lead the list. A code that the select doesn't offer, or that `Preferred` names twice, stops the boot.
+
+::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/preferred]{meta='title="admin/customer_forms.go"'}
+
+[`Select.Preferred` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.Preferred)
+
 ## Several values
 
-`Multiple` takes several choices, which a list field holds, and writes an empty list when none is chosen. A request that sends more than 500 values fails with `422` before any other rule reads them.
+A select on a list field takes several choices and writes an empty list when none is chosen. A request that sends more than 500 values fails with `422` before any other rule reads them.
 
 ### Multiple selection [#multiple]
 
-The customer's newsletters are a `*db.JSON[[]models.Newsletter]`, so the select chooses several. `Multiple` on a field that isn't a list stops the boot.
+The customer's newsletters are a `*db.JSON[[]models.Newsletter]`, so the select chooses several. `Multiple` states it where the form is read, and the boot refuses it on a field of one value.
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/11]{meta='title="admin/customer_forms.go"'}
 
@@ -193,7 +257,7 @@ The customer's newsletters are a `*db.JSON[[]models.Newsletter]`, so the select 
 
 ### Maximum count [#max_items]
 
-`MaxItems` refuses a longer list, and the control stops offering choices once the list is full. This newsletter field takes one or two choices. `MinItems` and `MaxItems` need `Multiple`, or the boot stops.
+`MaxItems` refuses a longer list, and the control stops offering choices once the list is full. This newsletter field takes one or two choices. `MinItems` and `MaxItems` need a list field, or the boot stops.
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/12]{meta='title="admin/customer_forms.go"'}
 
@@ -315,7 +379,7 @@ These setters change what the user sees and leave the stored value as it is.
 
 ### Clearing a choice [#without_selectable_placeholder]
 
-A select on a pointer field that isn't required offers an empty option and a clear button. `WithoutSelectablePlaceholder` removes both, so the user can't go back to no choice once they made one. Add `Required` for the server to insist on a choice.
+A select on a pointer field that isn't required offers an empty option and a clear button. `WithoutSelectablePlaceholder` removes both, so the user can't go back to no choice once they made one. Add `Required` for the server to insist on a choice. In a request, an empty text chooses nothing unless an option holds it, and a text of spaces is a field error.
 
 [`Select.WithoutSelectablePlaceholder` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.WithoutSelectablePlaceholder)
 

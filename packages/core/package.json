@@ -213,6 +213,11 @@
             "types": "./dist/number-input.d.ts",
             "import": "./dist/number-input.js"
         },
+        "./codes": {
+            "@halogenhq/source": "./src/codes.ts",
+            "types": "./dist/codes.d.ts",
+            "import": "./dist/codes.js"
+        },
         "./collaboration": {
             "@halogenhq/source": "./src/collaboration.ts",
             "types": "./dist/collaboration.d.ts",

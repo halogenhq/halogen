@@ -2943,6 +2943,51 @@ fn select_search_results() -> Vec<Built> {
     )]
 }
 
+fn codes() -> Vec<Built> {
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((
+                    Select::country(Post::category)
+                        .label("Country")
+                        .only(["SG", "TH", "VN"])
+                        .preferred(["VN"]),
+                    Select::time_zone(Post::slug)
+                        .label("Time zone")
+                        .only(["Asia/Ho_Chi_Minh", "UTC"]),
+                    Select::currency(Post::status).label("Currency").only(["VND", "USD"]),
+                    Select::language(Post::tags)
+                        .label("Languages")
+                        .multiple()
+                        .only(["en", "vi"]),
+                ))
+                .to_schema(),
+        ),
+        Built::table(
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title),
+                    TextColumn::new(Post::category).label("Country").country_name(),
+                    TextColumn::new(Post::slug).label("Time zone").time_zone_name(),
+                    TextColumn::new(Post::status).label("Currency").currency_name(),
+                    TextColumn::new(Post::tags).label("Languages").language_name(),
+                ))
+                .to_schema(),
+        ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .columns(2)
+                .components((
+                    TextEntry::new(Post::keywords).label("Country").country_name(),
+                    TextEntry::new(Post::slug).label("Time zone").time_zone_name(),
+                    TextEntry::new(Post::status).label("Currency").currency_name(),
+                    TextEntry::new(Post::tags).label("Languages").language_name(),
+                ))
+                .to_schema(),
+        ),
+    ]
+}
+
 mod morphs {
     use laravel::model::{MorphTo, MorphType, model, morph};
 
@@ -3354,6 +3399,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("relation-manager-actions", relation_manager_actions),
         ("select-choices", select_choices),
         ("select-search-results", select_search_results),
+        ("codes", codes),
         ("morph-to-select", morph_to_select),
         ("tree-select", tree_select),
         ("chart-widgets", chart_widgets),

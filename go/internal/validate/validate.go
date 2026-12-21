@@ -172,15 +172,20 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 		return Checked{}, form.unsettled(ctx, unsettled, asked)
 	}
 
-	checked, failed := form.bound(ctx, body, sent, states, defaults, asked)
-	// The binder reports a value of the wrong type whatever the rules, and
-	// binds every field, which the rules of the named fields may read.
-	if err := asked.FailuresOf(failed); err != nil {
-		return Checked{}, err
+	// A default is validated as the create page sends it.
+	for i, start := range defaults {
+		body[form.Inputs[i].Field.Column] = start
 	}
 	chosen := sent
 	if form.Operation == schema.OperationCreate {
 		chosen = values
+	}
+	checked, failed := form.bound(ctx, body, chosen, states, defaults, asked)
+	checked.Sent = sent
+	// The binder reports a value of the wrong type whatever the rules, and
+	// binds every field, which the rules of the named fields may read.
+	if err := asked.FailuresOf(failed); err != nil {
+		return Checked{}, err
 	}
 	submitted, err := Submitted(ctx, form.Inputs, chosen, states, form.Operation)
 	if err != nil {
@@ -192,17 +197,6 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 	}
 	if err := asked.FailuresOf(Choices(ctx, choices, submitted, form.Stored)); err != nil {
 		return Checked{}, err
-	}
-	// Binding sets every field of the wire, so the defaults go in after.
-	for _, i := range checked.Validated {
-		start, ok := defaults[i]
-		if !ok {
-			continue
-		}
-		if err := json.Unmarshal(start, checked.Wire.Elem().Field(i).Addr().Interface()); err != nil {
-			return Checked{}, fmt.Errorf("halogen: the default of the %s field: %w", form.Inputs[i].Field.Column, err)
-		}
-		checked.Written = append(checked.Written, i)
 	}
 
 	return checked, nil
@@ -271,8 +265,8 @@ func (f Form) sent(ctx context.Context) (map[string]jsontext.Value, map[string]a
 	return body, sent, nil
 }
 
-// bound runs the rules of the fields that states leaves and asked names over body, the JSON of sent, but for those that
-// start with a default.
+// bound runs the rules of the fields that states leaves and asked names over body, the JSON of sent, where the fields of
+// defaults hold their own.
 func (f Form) bound(ctx context.Context, body any, sent map[string]any, states bind.States, defaults map[int]jsontext.Value, asked Precognition) (Checked, error) {
 	checked := Checked{Sent: sent, Wire: Wire(f.Inputs, f.Operation), inputs: f.Inputs}
 	var rules []validation.FieldRules
@@ -280,14 +274,13 @@ func (f Form) bound(ctx context.Context, body any, sent map[string]any, states b
 	for i, field := range f.Inputs {
 		column := field.Field.Column
 		value, isSent := sent[column]
-		if !field.Writes(f.Operation) || states.IsExcluded(column) || !asked.Validates(column) || field.Field.Extra && !isSent && f.Formless {
+		_, isDefault := defaults[i]
+		if !field.Writes(f.Operation) || states.IsExcluded(column) || !asked.Validates(column) || field.Field.Extra && f.Formless && (!isSent || isDefault) {
 			continue
 		}
 		checked.Validated = append(checked.Validated, i)
-		if _, ok := defaults[i]; ok {
-			continue
-		}
-		if (isSent || f.Whole && f.Operation == schema.OperationCreate) && field.Dehydrates(value) {
+		written := (isSent || f.Whole && f.Operation == schema.OperationCreate) && field.Dehydrates(value)
+		if written {
 			checked.Written = append(checked.Written, i)
 		}
 		required := states.IsRequired(column) || slices.Contains(field.RequiredOn, f.Operation)
@@ -298,6 +291,9 @@ func (f Form) bound(ctx context.Context, body any, sent map[string]any, states b
 		own, err := f.rules(ctx, field, states.IsRequired(column))
 		if err != nil {
 			return Checked{}, err
+		}
+		if isSent && written && field.NeedsValue && !required {
+			own = append(own, neededValue{})
 		}
 		member := checked.Wire.Elem().Field(i)
 		rules = append(rules, Field{Ptr: member.Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx), Invalid: mismatched(ctx, member.Type())})
@@ -310,6 +306,21 @@ func (f Form) bound(ctx context.Context, body any, sent map[string]any, states b
 	failed := items(ctx, f.Inputs, checked.Validated, checked.Wire, f.Operation, r.ValidateInto(checked.Wire.Interface(), rules...))
 
 	return checked, validateTranslations(ctx, translations, f.Operation, failed)
+}
+
+// The column would hold the empty value of its type, which is no option.
+type neededValue struct{}
+
+func (neededValue) Validate(ctx context.Context, field validation.Field) error {
+	if field.Value != nil {
+		return nil
+	}
+
+	return &validation.Failure{Rule: "invalid", Message: messages.Message(ctx, "validation.invalid")}
+}
+
+func (neededValue) Implicit() bool {
+	return true
 }
 
 type translated struct {
@@ -410,7 +421,8 @@ func (f Form) unsettled(ctx context.Context, columns []string, asked Precognitio
 }
 
 // startValues returns sent with the values that the form's other fields start with, which the expressions read too: on a
-// create their defaults, which come back by the fields' indexes, and on an edit those of the stored record.
+// create their defaults, as the fields clean them, which come back by the fields' indexes, and on an edit those of the
+// stored record.
 func (f Form) startValues(ctx context.Context, sent map[string]any) (map[int]jsontext.Value, map[string]any, error) {
 	defaults := map[int]jsontext.Value{}
 	values := make(map[string]any, len(sent))
@@ -427,12 +439,20 @@ func (f Form) startValues(ctx context.Context, sent map[string]any) (map[int]jso
 		if start == nil {
 			continue
 		}
-		if f.Operation == schema.OperationCreate {
-			defaults[i] = start
-		}
 		var value any
 		if err := json.Unmarshal(start, &value); err != nil {
 			return nil, nil, err
+		}
+		if f.Operation == schema.OperationCreate && field.Clean != nil {
+			if cleaned := cleanEach(ctx, value, field.Clean); !reflect.DeepEqual(cleaned, value) {
+				value = cleaned
+				if start, err = json.Marshal(value); err != nil {
+					return nil, nil, err
+				}
+			}
+		}
+		if f.Operation == schema.OperationCreate {
+			defaults[i] = start
 		}
 		values[column] = value
 	}

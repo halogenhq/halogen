@@ -29,6 +29,7 @@ Pass `OrderInfolist` to the order resource's `Infolist` method. The order number
 - `Time` also takes a string that holds a time of day, with `TimeStyle` beside it. Both refuse a `date.Date`.
 - `Timezone` needs a `time.Time`.
 - `Words`, `Separator`, `Markdown` and `HTML` need text.
+- The names of codes need text or a list of it.
 - `Bulleted` and `ExpandableLimitedList` need a list.
 
 The type is the field's, the related column's, what a computed entry's function returns, or the value type of a loaded entry's map. The order number is a string even when it holds only digits.
@@ -83,6 +84,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Decimal places](#numeric) | `Numeric` | `int` | Fixes the number of fractional digits. |
 | [Currency](#money) | `Money` | an ISO 4217 code | Shows an amount in a currency. |
 | [Formatting locale](#locale) | `Locale` | a BCP 47 tag | Chooses the number conventions. |
+| [Names of codes](#country_name) | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | None | Shows the names of a standard's codes. |
 | [Lines of values](#list) | `List` | None | Starts each item on a line. |
 | [Bullet points](#bulleted) | `Bulleted` | None | Adds a bullet to each line. |
 | [Visible item limit](#limit_list) | `LimitList` | `int` | Counts items beyond the visible subset. |
@@ -360,6 +362,21 @@ Pass `Money` an ISO 4217 code, in either case. Anything other than three ASCII l
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/26]{meta='title="admin/orders.go"'}
 
 [`TextEntry.Locale` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Locale)
+
+## Names of codes [#country_name]
+
+Over a column that holds the codes of a standard, these formatters show each code's name in the viewer's language. The codes are those that a [select of codes](../forms/select.md#codes-of-a-standard) writes, and a value that the browser has no name for shows as it is. They need text or a list of it, and any other type stops the boot.
+
+| Method | Reads | Shows in English |
+|---|---|---|
+| `CountryName` | An ISO 3166-1 country code, `US` | United States |
+| `CurrencyName` | An ISO 4217 currency code, `USD` | US Dollar (USD) |
+| `LanguageName` | A BCP 47 language tag, `es` | Spanish |
+| `TimeZoneName` | An IANA time zone, `Asia/Tokyo` | Asia/Tokyo (GMT+9) |
+
+::include[../../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/country-name]{meta='title="admin/customers.go"'}
+
+[`TextEntry.CountryName` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.CountryName)
 
 ## Lists
 

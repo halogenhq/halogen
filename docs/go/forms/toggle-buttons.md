@@ -68,11 +68,11 @@ A value that two options share and a value that the column can't hold, such as t
 
 ### Initial value [#default]
 
-`Default` starts the Create page on a choice, `models.ProductStatusDraft` in the product's form, and a create writes it when the request leaves the field out. On a list column it takes a list. The Edit page shows the record's value. A default that the column can't take stops the boot.
+`Default` starts the Create page on a choice, `models.ProductStatusDraft` in the product's form, and a create writes it when the request leaves the field out. On a list column it takes a list. The Edit page shows the record's value. A default that the column can't take stops the boot, and so does one that no button holds or whose button is disabled.
 
 ### Initial value from the user [#default_with]
 
-`DefaultFunc` returns the value for the request on `ctx`, such as one that the user's settings give, which a create also writes when the request leaves the field out. The boot checks that its type is one that the column takes, and refuses a field with both `Default` and `DefaultFunc`.
+`DefaultFunc` returns the value for the request on `ctx`, such as one that the user's settings give, which a create also writes when the request leaves the field out. A create checks the value against the options. The boot checks that its type is one that the column takes, and refuses a field with both `Default` and `DefaultFunc`.
 
 ### Multiple selection [#multiple]
 

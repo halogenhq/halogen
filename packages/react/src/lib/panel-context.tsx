@@ -3,7 +3,13 @@ import { usePage } from '@inertiajs/react';
 import { createContext, use, useMemo, type Context, type ReactNode } from 'react';
 import { useKept } from '@/hooks/use-kept';
 
-type Locale = { t: Translator; timeZone: string; formattingLocale: string; direction: 'ltr' | 'rtl' };
+type Locale = {
+    t: Translator;
+    language: string;
+    timeZone: string;
+    formattingLocale: string;
+    direction: 'ltr' | 'rtl';
+};
 
 export const PanelContext = createContext<Panel | null>(null);
 export const AuthContext = createContext<Auth | null>(null);
@@ -37,7 +43,7 @@ export function useLocaleOf(panel: Panel): Locale {
     const formattingLocale = panel?.formattingLocale;
     return useMemo(() => {
         const t = translator({ panel: { locale, catalogUrl } });
-        return { t, timeZone, formattingLocale, direction: directionOf(t) };
+        return { t, language: locale, timeZone, formattingLocale, direction: directionOf(t) };
     }, [locale, timeZone, formattingLocale, catalogUrl]);
 }
 

@@ -1,3 +1,4 @@
+use std::slice;
 use std::sync::Arc;
 
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
@@ -6,8 +7,9 @@ use serde_json::{Map, Value};
 
 use super::messages::{Wording, key_of, word};
 use super::{RuleKind, attribute};
+use crate::codes::CodeOptions;
 use crate::form::Operation;
-use crate::form::json_schema::{ULID, anchored, array_of, one_of, type_of, typed};
+use crate::form::json_schema::{ULID, anchored, array_of, one_of, schema, type_of, typed};
 use crate::i18n::Label;
 use crate::schema::InputMode;
 
@@ -27,11 +29,17 @@ pub(crate) struct FieldRules {
     patterns: Vec<String>,
     input_mode: Option<InputMode>,
     options: Option<usize>,
-    choices: Option<(Vec<(String, Label)>, bool)>,
+    choices: Option<(Choices, bool)>,
     keywords: Map<String, Value>,
     json_patterns: Vec<String>,
     pub(super) each: Vec<(Option<&'static str>, Rule)>,
     invalid_patterns: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone)]
+enum Choices {
+    Options(Vec<(String, Label)>),
+    Codes(CodeOptions),
 }
 
 // Each matches the whole value, as the `regex` rule's check does.
@@ -290,11 +298,54 @@ impl FieldRules {
 
     pub(crate) fn one_of_options(&mut self, options: Vec<(String, Label)>, list: bool) {
         let values = options.iter().map(|(value, _)| value.clone()).collect();
-        self.choices = Some((options, list));
+        self.one_of(Choices::Options(options), Allowed::Values(values), list);
+    }
+
+    pub(crate) fn one_of_codes(&mut self, codes: CodeOptions, list: bool) {
+        self.one_of(Choices::Codes(codes.clone()), Allowed::Codes(codes), list);
+    }
+
+    /// Whether the field chooses one of fixed options or codes, none of which is an empty text.
+    pub(crate) fn offers_no_empty_text(&self) -> bool {
+        match &self.choices {
+            Some((Choices::Options(options), false)) => options.iter().all(|(value, _)| !value.is_empty()),
+            Some((Choices::Codes(_), false)) => true,
+            _ => false,
+        }
+    }
+
+    /// The first choice of `value`, a default, that isn't among the field's fixed options or codes.
+    pub(crate) fn unoffered(&self, value: &Value) -> Option<String> {
+        let (choices, _) = self.choices.as_ref()?;
+        let chosen = match value {
+            Value::Null => &[],
+            Value::Array(items) => &items[..],
+            value => slice::from_ref(value),
+        };
+        let mut texts = chosen.iter().map(|value| match value {
+            Value::String(text) => text.clone(),
+            value => value.to_string(),
+        });
+        texts.find(|text| match choices {
+            Choices::Options(options) => options.iter().all(|(value, _)| value != text),
+            Choices::Codes(codes) => !codes.accepts(text),
+        })
+    }
+
+    /// What each code is that the field takes, for a program that fills it in.
+    pub(crate) fn code_description(&self) -> Option<&'static str> {
+        match &self.choices {
+            Some((Choices::Codes(codes), _)) => Some(codes.description()),
+            _ => None,
+        }
+    }
+
+    fn one_of(&mut self, choices: Choices, allowed: Allowed, list: bool) {
+        self.choices = Some((choices, list));
         let rule = (
             Some(RuleKind::OneOf),
             key_of(RuleKind::OneOf),
-            StoredRule::Built(Rule::custom(OneOfOptions { values, list })),
+            StoredRule::Built(Rule::custom(OneOf { allowed, list })),
         );
         match self.options {
             Some(index) => self.rules[index] = rule,
@@ -307,7 +358,14 @@ impl FieldRules {
 
     pub(crate) fn json_schema(&self, base: Schema) -> Schema {
         let mut schema = match &self.choices {
-            Some((choices, list)) => {
+            Some((Choices::Codes(codes), list)) => match codes.only() {
+                Some(only) => {
+                    let codes = schema(serde_json::json!({ "type": "string", "enum": only }));
+                    if *list { array_of(codes) } else { codes }
+                }
+                None => base,
+            },
+            Some((Choices::Options(choices), list)) => {
                 let kind = if *list {
                     base.get("items").and_then(|items| Schema::try_from(items.clone()).ok())
                 } else {
@@ -449,12 +507,18 @@ impl ValidationRule for IpVersion {
 }
 
 #[derive(Debug, Clone)]
-struct OneOfOptions {
-    values: Vec<String>,
+struct OneOf {
+    allowed: Allowed,
     list: bool,
 }
 
-impl OneOfOptions {
+#[derive(Debug, Clone)]
+enum Allowed {
+    Values(Vec<String>),
+    Codes(CodeOptions),
+}
+
+impl OneOf {
     fn is_option(&self, value: &InputValue) -> bool {
         let text = match (value.as_str(), value.as_number(), value.as_bool()) {
             (Some(text), _, _) => text.to_owned(),
@@ -462,11 +526,14 @@ impl OneOfOptions {
             (_, _, Some(boolean)) => boolean.to_string(),
             _ => return false,
         };
-        self.values.contains(&text)
+        match &self.allowed {
+            Allowed::Values(values) => values.contains(&text),
+            Allowed::Codes(codes) => codes.accepts(&text),
+        }
     }
 }
 
-impl ValidationRule for OneOfOptions {
+impl ValidationRule for OneOf {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
         let valid = match field.value.filter(|value| !value.is_null()) {
             None => true,
@@ -480,5 +547,10 @@ impl ValidationRule for OneOfOptions {
         } else {
             Err(field.reject(Message::new(word("validation.in").await)))
         }
+    }
+
+    // The framework skips any other rule on a text of spaces.
+    fn implicit(&self) -> bool {
+        true
     }
 }
