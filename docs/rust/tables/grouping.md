@@ -32,7 +32,7 @@ The URL holds the choice: `?group=status` groups by status, and `?group=-status`
 
 ## Group by day
 
-`Group::date` takes a timestamp, date or date-time column and gives each day a heading in the reader's language. A timestamp falls on its day in the [request's time zone](../panels/time-zones.md), and a civil date keeps its own. Any other column fails to compile.
+`Group::date` takes a timestamp, date or date-time column and gives each day a heading in the reader's language. A timestamp falls on its day in the [request's time zone](../../panels/languages.md#time-zones), and a civil date keeps its own. Any other column fails to compile.
 
 `descending()` starts with the latest day, and users can still turn the order around. The query orders by the stored value, so the time of day comes before the list's sort within one day.
 

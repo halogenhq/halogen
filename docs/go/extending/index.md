@@ -6,7 +6,7 @@ related:
   - extending/custom-components
   - plugins/build
   - concepts/schema-and-renderers
-  - pages/custom-pages
+  - panels/pages
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -20,7 +20,7 @@ Extend the part of the panel your store needs and keep its routing, authorizatio
 | A control or a record display that Halogen doesn't ship | [Custom field, column or entry](custom-components.md) |
 | One component across renderers | [Custom element](custom-elements.md) |
 | Content beside an existing region | [Render hook](render-hooks.md) |
-| An application-specific screen | [Custom page](../pages/custom-pages.md) |
+| An application-specific screen | [Custom page](../../panels/pages.md#custom-pages) |
 | Extra CSS and compiled utilities | [Theme](themes.md) |
 | A reusable set of registrations | [Plugin](../plugins/build.md) |
 | Records from another data source | [Record store](../../resources/record-stores.md) |
@@ -54,7 +54,7 @@ Read [Declarations, the schema and the renderer](../concepts/schema-and-renderer
 
 ## See also
 
-- How-to: [Integrate a custom page](../pages/custom-pages.md)
+- How-to: [Integrate a custom page](../../panels/pages.md#custom-pages)
 - How-to: [Build a plugin](../plugins/build.md)
 - How-to: [Build a resource over other data](../../resources/record-stores.md)
 - Testing: [Test server extensions and stores](../testing/extensions.md)

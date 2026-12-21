@@ -6,7 +6,7 @@ related:
   - tables/column-basics
   - tables/text-column
   - tables/relationship-columns
-  - panels/icons
+  - panels/branding
   - testing/tables
 prerequisites:
   - tables
@@ -41,7 +41,7 @@ error[E0277]: a boolean component can't show a column of type `i32`
 
 </details>
 
-An `Icon` is a Lucide icon, such as `Icon::Truck`, or a custom one that an [icon set](../panels/icons.md#icon-sets) draws, such as `Icon::custom("shop-icons-mark")`. The list's response carries the drawing of each custom icon that the column names.
+An `Icon` is a Lucide icon, such as `Icon::Truck`, or a custom one that an [icon set](../../panels/branding.md#icon-sets) draws, such as `Icon::custom("shop-icons-mark")`. The list's response carries the drawing of each custom icon that the column names.
 
 ## Options
 
@@ -87,7 +87,7 @@ An `Icon` is a Lucide icon, such as `Icon::Truck`, or a custom one that an [icon
 
 ### Value labels [#labels]
 
-`labels` puts a name beside each icon, words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale, and assistive technology reads it in place of the icon. A boolean column takes boolean keys, as in `[(true, "Featured"), (false, "Not featured")]`. A value given twice keeps its last label.
+`labels` puts a name beside each icon, words or a [catalog's key](../../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale, and assistive technology reads it in place of the icon. A boolean column takes boolean keys, as in `[(true, "Featured"), (false, "Not featured")]`. A value given twice keeps its last label.
 
 Without a label, the icon is named by its value, and a boolean icon by the catalog's yes or no.
 
@@ -221,6 +221,6 @@ On a populated list, find the order by its number before checking row zero.
 
 - How-to: [Lay out a table on every screen](layout.md)
 - Reference: [Column basics](column-basics.md)
-- Reference: [Icons](../panels/icons.md)
+- Reference: [Icons](../../panels/branding.md#icons)
 - Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)

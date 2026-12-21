@@ -5,14 +5,14 @@ type: how-to
 related:
   - actions/bulk-actions
   - deployment/workers
-  - notifications/database
+  - panels/notifications
   - testing/actions
 prerequisites:
   - actions
 filament: BulkAction
 ---
 
-A queued action answers at once with a toast that says it's running, and workers run it while the team keeps using the panel. The run tells its user how it went in a [database notification](../notifications/database.md), so give the panel `DatabaseNotifications` first.
+A queued action answers at once with a toast that says it's running, and workers run it while the team keeps using the panel. The run tells its user how it went in a [database notification](../../panels/notifications.md#database), so give the panel `DatabaseNotifications` first.
 
 ## Queue the action
 
@@ -60,7 +60,7 @@ A job dispatches the events that the same run inside a request dispatches: `Acti
 
 ## Follow and cancel a run
 
-The pages show the user's runs below the top bar, with their progress, through the shared `queuedRuns` prop, which loads after the page. A run on records shows their count, as **Archive on 250 records**, and a run on no record shows its label. A panel that [broadcasts](../realtime/set-up.md) reloads the runs as each job finishes, and otherwise the page polls them every three seconds while a run goes on. Once a run ends, the page reloads what it shows, so the archived products or the new backup appear without another visit.
+The pages show the user's runs below the top bar, with their progress, through the shared `queuedRuns` prop, which loads after the page. A run on records shows their count, as **Archive on 250 records**, and a run on no record shows its label. A panel that [broadcasts](../../panels/realtime.md#set-up) reloads the runs as each job finishes, and otherwise the page polls them every three seconds while a run goes on. Once a run ends, the page reloads what it shows, so the archived products or the new backup appear without another visit.
 
 A run's cancel button, such as **Cancel Archive**, cancels its batch: the jobs that haven't started never run, and what the finished jobs wrote stays written. Only the user who started a run, in the same panel and tenant, sees it and cancels it.
 
@@ -103,6 +103,6 @@ Run `laravel queue:work` against the application's queue connection, and a worke
 ## See also
 
 - How-to: [Act on many records](bulk-actions.md)
-- How-to: [Keep database notifications](../notifications/database.md)
+- How-to: [Keep database notifications](../../panels/notifications.md#database)
 - Reference: [Action definitions and results](reference.md)
 - Explanation: [The life of a write](../concepts/writes.md)

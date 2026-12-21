@@ -79,7 +79,7 @@ Register :rust[`ExportBulkAction`]:go[`NewExportBulkAction`] in the toolbar for 
 
 ### Authorize every stage
 
-The policy's :rust[`export`]:go[`Export`] falls back to :rust[`view_any`]:go[`ViewAny`]. Queued jobs take a snapshot of ordered keys and check access again. Only the requester can download the file. Configure [database notifications](../rust/notifications/database.md) for completion. Use a private :rust[`files_disk`]:go[`FilesDisk`]. :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`] permits public storage, which can expose files outside the panel.
+The policy's :rust[`export`]:go[`Export`] falls back to :rust[`view_any`]:go[`ViewAny`]. Queued jobs take a snapshot of ordered keys and check access again. Only the requester can download the file. Configure [database notifications](../panels/notifications.md) for completion. Use a private :rust[`files_disk`]:go[`FilesDisk`]. :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`] permits public storage, which can expose files outside the panel.
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/7]{meta='title="src/models/customer.rs"'}
 
@@ -139,7 +139,7 @@ Defaults allow 20 MiB and 10,000 rows. Each row can have 200 columns with 32 KiB
 
 ### Process rows durably
 
-Run `laravel halogen:install --imports` and migrate. Configure [queue workers and workflow tables](../rust/deployment/workers.md#give-imports-their-tables) and [database notifications](../rust/notifications/database.md).
+Run `laravel halogen:install --imports` and migrate. Configure [queue workers and workflow tables](../rust/deployment/workers.md#give-imports-their-tables) and [database notifications](../panels/notifications.md).
 
 The policy's :rust[`import`]:go[`Import`] falls back to :rust[`create`]:go[`Create`], or :rust[`view_any`]:go[`ViewAny`] for update-only runs. Each successful row commits a receipt with its write. Chunks contain 100 rows by default. Cancellation keeps completed writes. Retry a stopped import from the notification to skip committed rows. Download the failures file to correct rejected rows.
 

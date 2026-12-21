@@ -7,7 +7,7 @@ related:
   - tenancy/tenant-pages
   - resources/definition
   - testing/tenancy
-  - panels/middleware
+  - panels
 prerequisites:
   - tenancy
 filament: Billing

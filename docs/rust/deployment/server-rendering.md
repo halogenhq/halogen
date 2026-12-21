@@ -5,7 +5,7 @@ type: how-to
 related:
   - deployment/deployment
   - deployment/performance
-  - panels/layout
+  - panels/branding
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -119,7 +119,7 @@ Have the SSR build write it as `bootstrap/ssr/app.js`, the name that Laravel loo
 
 These arrive as they do without `ssr()`:
 
-- The login and the other account pages, the OAuth consent, the error page and your [custom pages](../pages/custom-pages.md), each after its shell.
+- The login and the other account pages, the OAuth consent, the error page and your [custom pages](../../panels/pages.md#custom-pages), each after its shell.
 - Your components and a plugin's, custom elements and asset modules included, and the rich, Markdown and code editors. Their placeholders hold the space.
 - A chart's drawing. The server's page holds the chart's canvas, its legend and its table of values, and Chart.js draws on the canvas.
 - What loads after the page anyway, such as a deferred widget's data.

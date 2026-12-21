@@ -5,7 +5,7 @@ type: how-to
 related:
   - actions/write-an-action
   - actions/bulk-actions
-  - actions/key-bindings
+  - panels/command-palette
   - actions/built-in-actions
 prerequisites:
   - actions
@@ -68,7 +68,7 @@ A page's action implements `action.Page`. `ArchiveSoldOut` archives the active p
 
 ::include[../../../go/examples/shop/docs/actions/placing-actions/admin/dashboard.go#actions/placing-actions/3]{meta='title="admin/dashboard.go"'}
 
-`HeaderActions` takes page actions on a dashboard, a [schema page](../pages/index.md) or a [custom page](../pages/custom-pages.md), each wrapped in `action.NewPageAction`. A run checks access to the page, then the action's `Authorize`. A denied action is hidden unless its definition sets `AuthorizationTooltip` or `AuthorizationNotification`. `CountBadgeFunc` reads a badge for the user once the page shows.
+`HeaderActions` takes page actions on a dashboard, a [schema page](../../panels/pages.md) or a [custom page](../../panels/pages.md#custom-pages), each wrapped in `action.NewPageAction`. A run checks access to the page, then the action's `Authorize`. A denied action is hidden unless its definition sets `AuthorizationTooltip` or `AuthorizationNotification`. `CountBadgeFunc` reads a badge for the user once the page shows.
 
 To gather the upkeep in one place, declare a `ReorderLowStock` page action and group both. This header opens an outlined **Catalog** menu with a **Stock** section:
 
@@ -82,7 +82,7 @@ A change to the signed-in account implements `action.Panel`. `ChangeMyName` asks
 
 ::include[../../../go/examples/shop/docs/actions/placing-actions/admin/change_my_name.go#actions/placing-actions/5]{meta='title="admin/change_my_name.go"'}
 
-Pass `navigation.NewActionMenuItem(action.NewPanelAction(ChangeMyName{}))` to the panel's [`UserMenuItems`](../panels/user-menu.md). The menu has no upload endpoint, so its modal can't hold a file upload.
+Pass `navigation.NewActionMenuItem(action.NewPanelAction(ChangeMyName{}))` to the panel's [`UserMenuItems`](../../panels/navigation.md#user-menu). The menu has no upload endpoint, so its modal can't hold a file upload.
 
 ## Show other actions in each panel
 
@@ -90,7 +90,7 @@ Each call of `admin.Orders()` returns a resource of its own, so another panel li
 
 ::include[../../../go/examples/shop/docs/actions/placing-actions/warehouse/panel.go#actions/placing-actions/6]{meta='title="warehouse/panel.go"'}
 
-Another label doesn't narrow what the edit page shows, and the policy still decides who may open it. [Run several panels](../panels/multiple-panels.md) covers the rest of the second panel. [Relation managers](../../resources/relation-managers.md) list their own actions and check the parent before its records.
+Another label doesn't narrow what the edit page shows, and the policy still decides who may open it. [Run several panels](../../panels/index.md#multiple-panels) covers the rest of the second panel. [Relation managers](../../resources/relation-managers.md) list their own actions and check the parent before its records.
 
 ## See also
 

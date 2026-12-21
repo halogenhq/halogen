@@ -49,7 +49,7 @@ Check which columns the team may edit. Remove private values and check the requi
 
 ### Register the resource
 
-Add the resource to your [panel](../rust/panels/index.md) with :rust[`Panel::resource`]:go[`Panel.Resources`]. Sign in as a user who can list customers and open `/admin/customers`.
+Add the resource to your [panel](../panels/index.md) with :rust[`Panel::resource`]:go[`Panel.Resources`]. Sign in as a user who can list customers and open `/admin/customers`.
 
 ::include[../../rust/examples/shop/docs/resources/src/index.rs#resources/index/create-a-resource-4]{meta='title="src/admin/mod.rs"'}
 

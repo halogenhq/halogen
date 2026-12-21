@@ -48,12 +48,12 @@ Each storage flag writes the store's value in the panel's package and its table'
 
 | Flag | Also writes |
 |---|---|
-| `--notifications` | The users' [database notifications](../notifications/database.md) |
+| `--notifications` | The users' [database notifications](../../panels/notifications.md#database) |
 | `--saved-views` | The lists' [saved views](../tables/saved-views.md) |
 | `--activity-log` | The [activity log](../../resources/activity-log.md) |
-| `--discussions` | The [discussions](../realtime/discussions.md) of records and pages |
-| `--collaboration` | The drafts of the [collaborative fields](../realtime/collaborative-editing.md) |
-| `--imports` | The migration of the `imported_rows` table of the [imports](../../resources/exports.md#imports), and the line that adds the workflow tables with `workflow.CreateTables` |
+| `--discussions` | The [discussions](../../panels/collaboration.md#discussions) of records and pages |
+| `--collaboration` | The drafts of the [collaborative fields](../../panels/collaboration.md#collaborative-editing) |
+| `--imports` | The migration of the `imported_rows` table of the [imports](../../resources/exports.md), and the line that adds the workflow tables with `workflow.CreateTables` |
 | `--ai` | The users' [personal access tokens](../integrations/access.md) and the [OAuth server](../integrations/oauth.md), with the MCP server that AI clients reach through them |
 | `--assistant` | The [assistant](../integrations/assistant.md)'s conversations and saved [screens](../integrations/screens.md), with the setter that turns the assistant on |
 | `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`, and prints the command that starts the development server |
@@ -86,11 +86,11 @@ laravel make:halogen-resource Product --generate
 | `MODEL` | The model's type, such as `Product` |
 | `--record-title-attribute <STRING>` | The column that labels the records, in place of a `name` or `title` column |
 | `--view` | Authorizes the View page with a `View` ability of its own, in place of `Update` |
-| `--simple` | A [simple resource](../../resources/pages.md#simple-resources), whose list creates and edits in modals |
+| `--simple` | A [simple resource](../../resources/pages.md), whose list creates and edits in modals |
 | `--all` | Writes a resource for each model of the `models` package that has none. It takes no `MODEL` or `--record-title-attribute`. |
 | `--generate`, `-G` | Fills the form, the table and the filters in from the model's fields and its table in the database, and writes a relation manager for each has-many and belongs-to-many relation |
 
-[What each type of column becomes](../../resources/index.md#review-the-fields) is the same for a resource and a relation manager. The command names each column it leaves out, with the reason. It reads the table of every relation before it writes a file, and stops at one that the database doesn't have.
+[What each type of column becomes](../../resources/index.md#read-what-it-wrote) is the same for a resource and a relation manager. The command names each column it leaves out, with the reason. It reads the table of every relation before it writes a file, and stops at one that the database doesn't have.
 
 ## Relation manager generation [#makehalogen-relation-manager]
 
@@ -139,10 +139,10 @@ laravel make:halogen-page StoreSettings --form
 
 | Flag | Writes |
 |---|---|
-| None | A [schema page](../pages/schema-pages.md) |
+| None | A [schema page](../../panels/pages.md#schema-pages) |
 | `--form` | A schema page whose form its mount fills and its submit saves |
 | `--read-only` | A schema page whose entries show what its mount reads |
-| `--custom` | A [custom page](../pages/custom-pages.md), which a component of the asset module renders with typed props |
+| `--custom` | A [custom page](../../panels/pages.md#custom-pages), which a component of the asset module renders with typed props |
 | `--element` | With `--custom`, the page's component as a custom element, which every renderer hosts |
 | `--profile` | The logged-in user's [profile](../users-and-access/profile.md), which leads the user menu |
 | `--registration` | The panel's [sign-up page](../users-and-access/registration.md) |
@@ -166,7 +166,7 @@ laravel make:halogen-panel Warehouse --renderer halogenhq.dev/halogen/react
 
 ## Cluster generation [#makehalogen-cluster]
 
-`make:halogen-cluster` writes a [cluster](../panels/clusters.md) as a variable of the panel's package, `CatalogCluster` in `admin/catalog_cluster.go`. A resource, a page or a dashboard joins it through its `Cluster` setter.
+`make:halogen-cluster` writes a [cluster](../../panels/navigation.md#clusters) as a variable of the panel's package, `CatalogCluster` in `admin/catalog_cluster.go`. A resource, a page or a dashboard joins it through its `Cluster` setter.
 
 ```shell
 laravel make:halogen-cluster Catalog
@@ -238,7 +238,7 @@ laravel make:halogen-theme
 
 ## Icon set generation [#makehalogen-icon-set]
 
-`make:halogen-icon-set` writes the repository of an [icon set](../panels/icons.md#icon-sets) under `packages/`, with its Go module in `go/` and no frontend. A trailing `Icons` in the name is dropped, so `Phosphor` and `PhosphorIcons` both write `packages/halogen-phosphor-icons`, whose set has the ID `phosphor-icons` and whose package is `phosphoricons`.
+`make:halogen-icon-set` writes the repository of an [icon set](../../panels/branding.md#icon-sets) under `packages/`, with its Go module in `go/` and no frontend. A trailing `Icons` in the name is dropped, so `Phosphor` and `PhosphorIcons` both write `packages/halogen-phosphor-icons`, whose set has the ID `phosphor-icons` and whose package is `phosphoricons`.
 
 ```shell
 laravel make:halogen-icon-set Phosphor --repository https://github.com/acme/halogen-phosphor-icons

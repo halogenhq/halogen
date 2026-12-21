@@ -90,7 +90,7 @@ A table that [searches in the browser](client-side.md) sums up the records that 
 
 ## Summaries of each group
 
-[Group the orders](grouping.md) by status and count their numbers. The row under **Pending** counts every matching pending order, even when the page ends partway through the group. A group by day sums up its day the same way: it holds the orders from the day's first moment to its last in the [request's time zone](../panels/time-zones.md), and a `date.Date` field's day is its date. Collapsing the group hides its summary too.
+[Group the orders](grouping.md) by status and count their numbers. The row under **Pending** counts every matching pending order, even when the page ends partway through the group. A group by day sums up its day the same way: it holds the orders from the day's first moment to its last in the [request's time zone](../../panels/languages.md#time-zones), and a `date.Date` field's day is its date. Collapsing the group hides its summary too.
 
 ## Who sees a summary
 

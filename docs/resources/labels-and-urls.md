@@ -26,7 +26,7 @@ A resource's labels tell people what they can manage, and its slug identifies th
 | Icons | `navigation_icon`, `navigation_active_icon` | `NavigationIcon`, `NavigationActiveIcon` | Show a different icon while the item is active. |
 | Placement | `navigation_group`, `navigation_parent_item`, `navigation_sort` | `NavigationGroup`, `NavigationParentItem`, `NavigationSort` | Group items, place one beneath another and put lower numbers first. |
 | Visibility | `navigation` | `WithoutNavigation` | Hide the item and keep its routes. :rust[Set `navigation = false`.] |
-| Cluster | `cluster` | `Cluster` | Share a [path prefix and navigation](../rust/panels/clusters.md). |
+| Cluster | `cluster` | `Cluster` | Share a [path prefix and navigation](../panels/navigation.md). |
 | Badge | `navigation_badge` | `NavigationBadgeFunc`, `ParentNavigationBadgeFunc` | Count records for the current user or parent. |
 | Record title | `record_title_attribute`, `record_title` | `RecordTitleAttribute`, `RecordTitleFunc` | Use a column or compose the title. The route key is the fallback. |
 | Headings | `page_heading`, `record_heading` | `PageHeadingFunc`, `RecordHeadingFunc` | Set headings for List and Create or use the record on Edit and View. |
@@ -123,7 +123,7 @@ Use :rust[`create_url_with`]:go[`CreateURL`] for an initial value. Anyone who se
 
 ## Routes and typed URLs [#routes]
 
-Register the panel with the application. Halogen uses :rust[`routing().routes()`]:go[`app.Bare`] for its own [middleware stack](../rust/panels/middleware.md). Wrapping it in another Inertia middleware can cause an asset version conflict on every visit.
+Register the panel with the application. Halogen uses :rust[`routing().routes()`]:go[`app.Bare`] for its own [middleware stack](../panels/index.md). Wrapping it in another Inertia middleware can cause an asset version conflict on every visit.
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/routes-1]{meta='title="src/app.rs"'}
 

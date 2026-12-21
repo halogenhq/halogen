@@ -6,7 +6,7 @@ related:
   - tables/column-basics
   - tables/text-column
   - tables/relationship-columns
-  - panels/icons
+  - panels/branding
   - testing/tables
 prerequisites:
   - tables
@@ -38,7 +38,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 </details>
 
-A `schema.Icon` is a Lucide icon, such as `schema.IconTruck`, or a custom one that an [icon set](../panels/icons.md#icon-sets) draws, such as `schema.CustomIcon("shop-icons-mark")`. The list's response carries the drawing of each custom icon that the column names.
+A `schema.Icon` is a Lucide icon, such as `schema.IconTruck`, or a custom one that an [icon set](../../panels/branding.md#icon-sets) draws, such as `schema.CustomIcon("shop-icons-mark")`. The list's response carries the drawing of each custom icon that the column names.
 
 ## Options
 
@@ -220,6 +220,6 @@ To test the overdue color, put the [record color function](#color_with) on the r
 
 - How-to: [Lay out a table on every screen](layout.md)
 - Reference: [Column basics](column-basics.md)
-- Reference: [Icons](../panels/icons.md)
+- Reference: [Icons](../../panels/branding.md#icons)
 - Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)

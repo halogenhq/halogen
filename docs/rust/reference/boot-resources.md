@@ -45,7 +45,7 @@ A fixed segment of the panel's own routes wins over a slug for the methods that 
 - The panel's endpoints: `uploads`, `database-notifications`, `queued-runs`, `global-search`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready`, and `activity` once the panel opens the Activity page.
 - The integrations: `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients`, `assistant`, `screens`.
 
-[Avoid reserved paths](../../resources/labels-and-urls.md#choose-a-path) lists them with the routes that take them.
+[Avoid reserved paths](../../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them with the routes that take them.
 
 ### An empty label
 
@@ -177,7 +177,7 @@ Bind the select to the foreign key of a declared belongs-to relation, such as `O
 
 ## Pages, record pages and dashboards
 
-A schema page's and a record page's form is an input struct rather than a model's row, so it has no table of its own, and its options come through the related resources' routes. The input of an action's modal has no table either. [Build a page from fields, tables and widgets](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
+A schema page's and a record page's form is an input struct rather than a model's row, so it has no table of its own, and its options come through the related resources' routes. The input of an action's modal has no table either. [Build a page from fields, tables and widgets](../../panels/pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
 
 ### A unique rule without its column
 
@@ -491,7 +491,7 @@ Choose a slug outside the parent record's own routes, such as `items`: `create`,
 ItemReviewResource nests under OrderItemResource, which is nested itself: nest it under a resource of its own
 ```
 
-The panel binds a nested resource's parent from a resource of its own, so a nested resource nests one level deep. Nest the resource under a resource that has its own pages, or show its records in a relation manager of the nested resource. [Nest a resource under its parent](../../resources/relation-managers.md#nested-resources) shows the declaration.
+The panel binds a nested resource's parent from a resource of its own, so a nested resource nests one level deep. Nest the resource under a resource that has its own pages, or show its records in a relation manager of the nested resource. [Nest a resource under its parent](../../resources/relation-managers.md) shows the declaration.
 
 ## See also
 

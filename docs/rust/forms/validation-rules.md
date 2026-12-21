@@ -126,7 +126,7 @@ Use `unique` to check the resource model's table. `unique_where` restricts that 
 
 `unique_in(Product::sku)` checks the named model's connection and table. The check excludes the current record when the model matches. A tenant-owned resource limits the check to the current tenant.
 
-A [schema page](../pages/schema-pages.md#choose-related-records-and-check-unique-values) or [record page](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) needs an explicit column. Calling `unique` there stops boot. Action modals, dashboard filters and repeater items reject uniqueness rules at boot.
+A [schema page](../../panels/pages.md#choose-related-records-and-check-unique-values) or [record page](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) needs an explicit column. Calling `unique` there stops boot. Action modals, dashboard filters and repeater items reject uniqueness rules at boot.
 
 Use a [relationship select](relationship-select.md) when a record must also pass the related resource's policy and query scope.
 

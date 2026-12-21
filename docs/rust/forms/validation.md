@@ -44,7 +44,7 @@ For a [pattern](validation-rules.md#text-rules) the browser also checks, anchor 
 
 ::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/4]{meta='title="src/admin/resources/categories.rs"'}
 
-For a [schema page](../pages/schema-pages.md#choose-related-records-and-check-unique-values) or [record page](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files), name a column with `unique_in(Product::sku)`. Use `unique_in_where` to narrow the query. A check against the record's own model excludes that record. To prevent duplicates among sibling items, use `distinct`.
+For a [schema page](../../panels/pages.md#choose-related-records-and-check-unique-values) or [record page](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files), name a column with `unique_in(Product::sku)`. Use `unique_in_where` to narrow the query. A check against the record's own model excludes that record. To prevent duplicates among sibling items, use `distinct`.
 
 ## Check a value against another table
 
@@ -70,7 +70,7 @@ Resource rules supplement field rules for writable values. A rule targeting a co
 
 ## Word the messages
 
-A rule's message is a `validation.*` key of [Halogen's catalog](../panels/languages.md#load-an-interface-catalog), read in the request's locale: `validation.max.string` for `max_length`, `validation.after` for `after`, and so on. Its English is the framework's own message, and a panel's translations word it in their language.
+A rule's message is a `validation.*` key of [Halogen's catalog](../../panels/languages.md#load-an-interface-catalog), read in the request's locale: `validation.max.string` for `max_length`, `validation.after` for `after`, and so on. Its English is the framework's own message, and a panel's translations word it in their language.
 
 Name the shipment date with `validation_attribute`. Override `RuleKind::Required` with `validation_message`, which wins over the catalog's message. When a shipped order lacks a date, the user sees **A shipped order needs its ship date.**
 

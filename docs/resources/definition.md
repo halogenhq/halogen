@@ -37,7 +37,7 @@ A resource binds one record source to a policy and declares how people and clien
 | Record pages | `record_sub_navigation` | `RecordSubNavigation` | Link [destinations](record-pages.md) for a record. |
 | Registration | `configuration`, `configured_table` | `Clone`, `Table` | Vary the [list and navigation](labels-and-urls.md) by registration. |
 | Projection | `without_projection` | `WithoutProjection` | Send whole records. Check for [private fields](../rust/concepts/security.md) first. |
-| Discussions | `discussions` | `Discussions` | Open a [thread](../rust/realtime/discussions.md) on Edit and View. |
+| Discussions | `discussions` | `Discussions` | Open a [thread](../panels/collaboration.md) on Edit and View. |
 | [Ownership](../rust/tenancy/index.md) | `tenant`, `tenant_ownership_relationship`, `without_tenant_scope` | `TenantOwnershipRelationship`, `WithoutTenantScope` | Name the tenant relationship or share records across tenants. |
 | [Billing](../rust/tenancy/billing.md) | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | Override the panel's subscription requirement. |
 | Clients | `ai`, `api` | `AI`, `API` | Set AI and HTTP access independently. |

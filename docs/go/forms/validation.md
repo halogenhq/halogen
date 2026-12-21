@@ -38,7 +38,7 @@ Choose text constraints from [TextInput](text-input.md)'s setters: length, patte
 
 ::include[../../../go/examples/shop/docs/forms/validation/admin/categories.go#forms/validation/4]{meta='title="admin/categories.go"'}
 
-A [schema page](../pages/schema-pages.md#choose-related-records-and-check-unique-values) or a [record page](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) has no model of its own, so name the column with `UniqueIn(func(p *models.Product) *string { return &p.SKU })`, and narrow its query with `UniqueInWhere`. A check against the record's own model leaves that record out.
+A [schema page](../../panels/pages.md#choose-related-records-and-check-unique-values) or a [record page](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) has no model of its own, so name the column with `UniqueIn(func(p *models.Product) *string { return &p.SKU })`, and narrow its query with `UniqueInWhere`. A check against the record's own model leaves that record out.
 
 ## Check a value against another table
 
@@ -64,7 +64,7 @@ Pass Laravel Go's `validation.Rule` values to `Rules` when the field has no matc
 
 ## Word the messages
 
-A rule's message is a `validation.*` key of [Halogen's catalog](../panels/languages.md#load-an-interface-catalog), read in the request's locale: `validation.max.string` for `Max` on text, `validation.after` for `After`, and so on. Its English is the framework's own message, and a panel's translations word it in their language.
+A rule's message is a `validation.*` key of [Halogen's catalog](../../panels/languages.md#load-an-interface-catalog), read in the request's locale: `validation.max.string` for `Max` on text, `validation.after` for `After`, and so on. Its English is the framework's own message, and a panel's translations word it in their language.
 
 `ValidationAttribute` replaces the name that errors use. `ValidationMessage(form.RuleKind, message)` replaces a known rule's text, over the catalog's, and expands placeholders such as `:attribute`. Give each message the correction that its constraint asks for. The example names the shipment date and says why it's required.
 

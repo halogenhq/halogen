@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"shop/database/factories"
-	timed "shop/docs/panels/middleware/admin"
-	cached "shop/docs/panels/middleware/cache"
+	timed "shop/docs/panels/index/middleware/admin"
+	cached "shop/docs/panels/index/middleware/cache"
 )
 
 func TestThePanelTimesItsLoginPageAndItsMembersPages(t *testing.T) {

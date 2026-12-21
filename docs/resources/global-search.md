@@ -9,7 +9,7 @@ related:
   - panels/command-palette
 ---
 
-Global search finds records across resources from the [command palette](../rust/panels/command-palette.md).
+Global search finds records across resources from the [command palette](../panels/command-palette.md).
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/1]{meta='title="src/admin/resources/customers.rs"'}
 

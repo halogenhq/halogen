@@ -6,13 +6,13 @@ related:
   - tables/pagination
   - testing/tables
   - tables/client-side
-  - pages/schema-pages
+  - panels/pages
 prerequisites:
   - tables
 filament: Custom data
 ---
 
-Show a carrier's shipping rates on a [schema page](../pages/schema-pages.md), cheapest first. The carrier supplies the rows, and a `halogen.TableSource` sorts them and returns the page that the [table](index.md) asks for each time the team changes the sort or the page.
+Show a carrier's shipping rates on a [schema page](../../panels/pages.md#schema-pages), cheapest first. The carrier supplies the rows, and a `halogen.TableSource` sorts them and returns the page that the [table](index.md) asks for each time the team changes the sort or the page.
 
 ## Describe each row
 

@@ -51,7 +51,7 @@ Run the commands on the left with `php artisan` and those on the right with `lar
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component` for a field. Add `--column` or `--entry` for the other kinds.                                                      |
 | `make:filament-theme`                                                                    | `make:halogen-theme` for the application or `make:halogen-theme Soft --crate` for a reusable theme                                          |
 | A plugin skeleton                                                                        | `make:halogen-plugin Reviews --crate`                                                                                                       |
-| An icon package                                                                          | `make:halogen-icon-set Phosphor` generates an [icon set crate](../panels/icons.md#publish-a-set).                                           |
+| An icon package                                                                          | `make:halogen-icon-set Phosphor` generates an [icon set crate](../../panels/branding.md#icon-sets).                                           |
 | Publish generator templates                                                              | `halogen:stubs`                                                                                                                             |
 | `filament:check-translations`                                                            | The boot check validates application catalogs for every panel locale. Interface overrides reject unknown keys and can fall back to English. |
 | `filament:optimize`, `filament:cache-components`, `filament:assets`                      | The binary embeds the renderer bundle. Build your application's themes and asset modules for deployment.                                    |
@@ -59,7 +59,7 @@ Run the commands on the left with `php artisan` and those on the right with `lar
 
 ## Panels
 
-Return a `Panel<User>` from `admin::panel()` and register it with the application's providers. [Panel configuration](../panels/configuration.md) lists the defaults.
+Return a `Panel<User>` from `admin::panel()` and register it with the application's providers. [Panel configuration](../../panels/configuration.md) lists the defaults.
 
 | Filament 6                                                           | Panel registration                                                                                                                                              |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -328,7 +328,7 @@ These Filament features have no direct setting or generator in a Rust panel.
 
 | Filament 6                                                                                     | Where to put the behavior                                                                                                             |
 | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Livewire components and Blade views                                                            | Build a [custom page](../pages/custom-pages.md) or [custom component](../extending/custom-components.md) for the Inertia application. |
+| Livewire components and Blade views                                                            | Build a [custom page](../../panels/pages.md#custom-pages) or [custom component](../extending/custom-components.md) for the Inertia application. |
 | `visibleJs()`, `hiddenJs()`                                                                    | Express the condition with typed fields so the server can check it too.                                                               |
 | Strict authorization switch                                                                    | Declare the required policy methods. A missing one fails compilation.                                                                 |
 | `make:filament-livewire-form`, `make:filament-livewire-table`, `make:filament-livewire-schema` | Put the form or table on a resource, page or widget inside the panel.                                                                 |
@@ -344,14 +344,14 @@ These Filament features have no direct setting or generator in a Rust panel.
 | Choose how to draw a panel                     | `.renderer::<React>()` selects an embedded bundle. [Custom elements](../extending/custom-elements.md) work across renderers.                                                                                        |
 | Limit the data sent to a page                  | [Projection](../resources/authorization.md) restricts values to what the user may see.                                                                                                                              |
 | Show a change while a request runs             | [Optimistic actions](../actions/optimistic.md) use `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` or `.optimistic_with(..)`. A refusal restores the row.                                   |
-| Recover from a write                           | Offer [undo](../actions/undo.md) in a toast or let the user merge a [stale save](../../resources/lifecycle-hooks.md#stale-saves).                                                                                                      |
+| Recover from a write                           | Offer [undo](../actions/undo.md) in a toast or let the user merge a [stale save](../../resources/lifecycle-hooks.md).                                                                                                      |
 | Check access as different users                | Use [`assert_resource_smoke`](../testing/smoke-tests.md) for pages and writes, `assert_schema_snapshot` for the visible schema and [`assert_tenant_isolation`](../testing/tenancy.md) for tenant boundaries.        |
-| Share work                                     | Register stores for [saved views](../tables/saved-views.md), [activity](../../resources/activity-log.md), [discussions](../realtime/discussions.md) and [collaborative editing](../realtime/collaborative-editing.md). |
+| Share work                                     | Register stores for [saved views](../tables/saved-views.md), [activity](../../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions) and [collaborative editing](../../panels/collaboration.md#collaborative-editing). |
 | Let programs use resources                     | The [MCP server](../integrations/mcp-server.md), [HTTP API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) apply resource policies to the acting user.                                  |
 
 ## See also
 
 - **Reference** [Server imports and macros](server-api.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
-- **How-to** [Organize the navigation](../panels/navigation.md)
+- **How-to** [Organize the navigation](../../panels/navigation.md)
 - **Testing** [Find an assertion](../testing/reference.md)

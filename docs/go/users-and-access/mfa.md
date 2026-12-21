@@ -133,7 +133,7 @@ Keep what `Prepare` saves under the `User`, `Panel` and `Session` of its `accoun
 
 ### Setting it up from the profile
 
-The profile and the set-up page show the provider's label and whether it's on. To let users change that, implement `accounts.MultiFactorAuthenticationProviderActions`. Its `Actions` returns [actions of the user menu's kind](../panels/user-menu.md#add-links-and-actions), in the order that they show. Each requires a recent confirmation, with no setter of yours.
+The profile and the set-up page show the provider's label and whether it's on. To let users change that, implement `accounts.MultiFactorAuthenticationProviderActions`. Its `Actions` returns [actions of the user menu's kind](../../panels/navigation.md#user-menu), in the order that they show. Each requires a recent confirmation, with no setter of yours.
 
 Let `Authorize` allow the set-up while the factor is off, and its removal while it's on. A set-up modal can take the code with a [`OneTimeCodeInput`](../forms/one-time-code-input.md), and its `Handle` verifies the code before it saves the factor.
 

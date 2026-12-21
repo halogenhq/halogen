@@ -77,7 +77,7 @@ Keep the number as text, and call `DateTime()` on `&o.PlacedAt`.
 | [Cell action](#action) | [`Action[A]`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Action) | None | Runs a record action from the cell. |
 | [Cell navigation opt-out](#without_click) | [`WithoutClick`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.WithoutClick) | None | Keeps a click on the cell from opening the row. |
 
-`M` is the resource's model. An `i18n.Label` is a key of a [catalog](../panels/languages.md), which each request reads in its own language.
+`M` is the resource's model. An `i18n.Label` is a key of a [catalog](../../panels/languages.md), which each request reads in its own language.
 
 [Column basics](column-basics.md) covers the setters that every column shares, such as `Label`, `Width`, visibility and `URLFunc`. The format's setters, from `Prefix` to `Labels` in the table above, are the ones that an [infolist's text entry](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry) takes too, and both check them against the field's type at boot. The column embeds them from another package, so pkg.go.dev doesn't list them under `TextColumn`, and their links lead to the type. [TextColumn formatting](text-formatting.md) indexes the date, number, list and rich text setters, and [summaries](summaries.md) add totals under a column.
 
@@ -121,7 +121,7 @@ A sort orders text alphabetically, upper and lower case together, as the databas
 
 ## Text
 
-A column's fixed texts, its prefix, suffix, placeholder and tooltip, take words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
+A column's fixed texts, its prefix, suffix, placeholder and tooltip, take words or a [catalog's label](../../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
 
 ### Content locale [#translatable]
 
@@ -205,7 +205,7 @@ A column takes the table's small text. `schema.TextSizeXS` fits a secondary code
 
 ### Icon
 
-`Icon` takes an [icon](../panels/icons.md), here a map pin before the shipping country. `schema.CustomIcon` names one that an icon set or your asset module draws.
+`Icon` takes an [icon](../../panels/branding.md#icons), here a map pin before the shipping country. `schema.CustomIcon` names one that an icon set or your asset module draws.
 
 ::include[../../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/21]{meta='title="admin/columns.go"'}
 
@@ -231,7 +231,7 @@ A column takes the table's small text. `schema.TextSizeXS` fits a secondary code
 
 ### Fallback color [#color]
 
-`Color` colors each value that maps to no color of its own. The panel's [palette](../panels/colors.md) gives the shade, here `schema.ColorInfo` for the customers' countries.
+`Color` colors each value that maps to no color of its own. The panel's [palette](../../panels/branding.md#colors) gives the shade, here `schema.ColorInfo` for the customers' countries.
 
 ::include[../../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/25]{meta='title="admin/columns.go"'}
 

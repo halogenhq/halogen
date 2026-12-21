@@ -7,7 +7,7 @@ related:
   - tenancy/tenant-pages
   - resources/definition
   - testing/tenancy
-  - panels/middleware
+  - panels
 prerequisites:
   - tenancy
 filament: Billing
@@ -61,5 +61,5 @@ Use subscribed and unsubscribed stores. Assert the browser redirect and the JSON
 
 - Explanation: [Tenant boundaries](index.md)
 - How-to: [Switch, register and manage tenants](tenant-pages.md)
-- How-to: [Add panel middleware](../panels/middleware.md)
+- How-to: [Add panel middleware](../../panels/index.md#middleware)
 - Explanation: [Testing a panel](../testing/index.md)

@@ -5,7 +5,7 @@ type: reference
 related:
   - shared/javascript-core
   - shared/custom-components
-  - shared/custom-pages
+  - panels/pages
   - shared/themes
 ---
 
@@ -33,14 +33,14 @@ Keep the [browser import map's entries](renderer-contract.md#the-import-map) ext
 |---|---|
 | `AppLayout` | The persistent panel layout |
 | `LayoutProps` | Types the title, heading, description, breadcrumbs, actions, header filters and maximum content width |
-| `CustomPage<P>` | Types a [custom page](custom-pages.md), which receives `CustomPageProps<P>` and can set a `layout` callback |
+| `CustomPage<P>` | Types a [custom page](../panels/pages.md#draw-a-custom-page), which receives `CustomPageProps<P>` and can set a `layout` callback |
 | `useFormStore`, `UseFormStoreOptions` | Opens a form and returns its store |
 | `useFormSelector` | Reads what a component shows of the store |
 | `FormRenderer` | Draws a form's schema over the store you pass as `store` |
 | `Icon` | Draws a Lucide or registered custom [icon](icons.md) by its schema name |
 | `UnknownComponent` | Names a component that is missing or failed to load |
 
-A custom page's [layout callback](custom-pages.md#configure-the-layout) returns `LayoutProps`. The renderer places the server's authorized header actions after your page's actions.
+A custom page's [layout callback](../panels/pages.md#draw-a-custom-page) returns `LayoutProps`. The renderer places the server's authorized header actions after your page's actions.
 
 ### Forms
 

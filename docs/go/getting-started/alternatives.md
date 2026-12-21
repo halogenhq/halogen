@@ -35,7 +35,7 @@ The `react` package embeds the panel bundle. A change to the form needs a Go bui
 
 [Halogen for Filament developers](coming-from-filament.md) maps familiar declarations to Go. A Filament plugin depends on the PHP application. Estimate how much of its work a Halogen plugin, [render hook](../extending/render-hooks.md) or custom element can cover.
 
-Halogen maintains English (`en`) and Vietnamese (`vi`) in core and every official plugin. Budget for [your own catalog](../panels/languages.md) to add other languages and to translate application labels such as **In stock**.
+Halogen maintains English (`en`) and Vietnamese (`vi`) in core and every official plugin. Budget for [your own catalog](../../panels/languages.md) to add other languages and to translate application labels such as **In stock**.
 
 ## Other Go panels [#other-rust-panels]
 

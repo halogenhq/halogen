@@ -24,10 +24,10 @@ Use a queue connection that workers read, such as `database`. Supervise `queue:w
 |---|---|
 | Account mail | Password reset links, verification links, address change links and notices, and email codes. |
 | [Queued actions](../actions/queued-actions.md) | A batch of one job for a record or for no record, one job for each 100 records of a bulk action, or one job for the whole selection of an atomic or collection action, then the database notification that sums the run up. |
-| [Queued and Excel exports](../../resources/exports.md#exports) | A job that freezes the keys of the export's records, a batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
-| [Imports](../../resources/exports.md#imports) | A durable workflow that dispatches batches of jobs, each writing a chunk of rows, waits for each batch, then notifies the user. |
-| [Broadcasting](realtime.md) | The events of committed writes, one for up to 100 records, and the progress of each user's queued runs. |
-| [Discussions](../realtime/discussions.md) | The notifications of a discussion's mentions and replies, and their emails on a panel with `discussion_mail`. |
+| [Queued and Excel exports](../../resources/exports.md) | A job that freezes the keys of the export's records, a batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
+| [Imports](../../resources/exports.md) | A durable workflow that dispatches batches of jobs, each writing a chunk of rows, waits for each batch, then notifies the user. |
+| [Broadcasting](../../panels/realtime.md#production) | The events of committed writes, one for up to 100 records, and the progress of each user's queued runs. |
+| [Discussions](../../panels/collaboration.md#discussions) | The notifications of a discussion's mentions and replies, and their emails on a panel with `discussion_mail`. |
 
 A relation manager's exports and imports run the same jobs as a resource's, over its owner's related records.
 
@@ -54,7 +54,7 @@ The workflow tables' migration is one macro call. The installer leaves it out wh
 
 ::include[../../../rust/examples/shop/database/migrations/2026_12_10_019002_create_imported_rows_table.rs#deployment/workers/4]{meta='title="database/migrations/2026_12_10_019002_create_imported_rows_table.rs"'}
 
-Each row commits with its receipt, so a chunk that runs again skips the rows it wrote. An import also needs the job batch tables, which the application skeleton's `create_jobs_table` migration creates with `laravel::queue::tables!()`. It needs the panel's [database notifications](../notifications/database.md) too, which `halogen:install --notifications` writes. [The doctor](doctor.md#the-imports-tables) checks the `imported_rows` table on each importing model's connection, and the workflow tables when the default workflow store keeps its runs in the database.
+Each row commits with its receipt, so a chunk that runs again skips the rows it wrote. An import also needs the job batch tables, which the application skeleton's `create_jobs_table` migration creates with `laravel::queue::tables!()`. It needs the panel's [database notifications](../../panels/notifications.md#database) too, which `halogen:install --notifications` writes. [The doctor](doctor.md#the-imports-tables) checks the `imported_rows` table on each importing model's connection, and the workflow tables when the default workflow store keeps its runs in the database.
 
 ## Resume a stopped import
 
@@ -85,7 +85,7 @@ One prune runs at a time. `halogen:prune` holds a lock in the application's defa
 | Export and import files, abandoned working files included | Past the panel's [`exports_retention`](files.md#keep-export-files-for-as-long-as-you-need), seven days by default. An import's receipts go first, then its files. |
 | [Activity log entries](../../resources/activity-log.md) | Past the panel's `activity_log_retention`, when it's set. Otherwise they stay. |
 | Discussion messages | Once their record is deleted. |
-| [Collaborative drafts](../realtime/collaborative-editing.md) | Past the panel's `collaboration_draft_retention` without an edit, 30 days by default. |
+| [Collaborative drafts](../../panels/collaboration.md#collaborative-editing) | Past the panel's `collaboration_draft_retention` without an edit, 30 days by default. |
 | Conversations with the [assistant](../integrations/assistant.md) | Past `Assistant::retention` since their last message, 90 days by default. |
 | The tokens that each of the assistant's steps spent, which the [daily budget](../integrations/assistant.md#set-its-limits) sums | Older than two days, since a day's budget reads its own day's tokens alone. |
 | [Personal access tokens](../integrations/access.md) and the [OAuth server](../integrations/oauth.md)'s codes and tokens | More than a day after they expired or were revoked. |

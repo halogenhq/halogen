@@ -5,7 +5,7 @@ type: reference
 related:
   - infolists/entry-basics
   - tables/icon-column
-  - panels/icons
+  - panels/branding
   - testing/resources
 prerequisites:
   - infolists
@@ -22,7 +22,7 @@ Show a product's status and whether the home page features it as icons. The stat
 
 `table.ValueIcon`, `table.ValueColor` and `table.ValueLabel` pair a value with its icon, color and words. Shop builds the pairs from each status's `Icon`, `Color` and `Label` methods. `Resource.Infolist` takes the function, as [Add a View page](../../resources/pages.md#view-page) shows.
 
-A `schema.Icon` is a Lucide icon, such as `schema.IconStar`, or a custom one that an [icon set](../panels/icons.md#icon-sets) draws, named with `schema.CustomIcon`. The page's response carries the drawing of each icon that the entry names.
+A `schema.Icon` is a Lucide icon, such as `schema.IconStar`, or a custom one that an [icon set](../../panels/branding.md#icon-sets) draws, named with `schema.CustomIcon`. The page's response carries the drawing of each icon that the entry names.
 
 **Binds to:** a field of one value, or a list of values such as a `db.JSON[[]T]`. The boolean setters need a `bool` or `*bool` field.
 

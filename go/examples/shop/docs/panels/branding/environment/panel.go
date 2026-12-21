@@ -1,5 +1,5 @@
-// Package admin holds the panel that marks its environment of the page "Brand
-// a panel" (docs/go/panels/branding.md).
+// Package admin holds the panel that marks its environment for
+// docs/panels/branding.md.
 package admin
 
 //#region panels/branding/environment

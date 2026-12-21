@@ -9,7 +9,7 @@ related:
   - shared/accessibility
 ---
 
-Both backends embed English and Vietnamese. The panel selects a language for each request and merges the host's [interface overrides](../rust/panels/languages.md) into its messages. Official plugins supply both languages too.
+Both backends embed English and Vietnamese. The panel selects a language for each request and merges the host's [interface overrides](../panels/languages.md) into its messages. Official plugins supply both languages too.
 
 | Language | Source | Package export |
 |---|---|---|

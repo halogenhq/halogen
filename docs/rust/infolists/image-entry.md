@@ -64,7 +64,7 @@ Choose the alternative according to what the photo tells the reader.
 
 ### Text alternative [#alt]
 
-`ImageEntry::alt` supplies one description for all images in the entry. In a list, choose wording that applies to every photo. A [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language.
+`ImageEntry::alt` supplies one description for all images in the entry. In a list, choose wording that applies to every photo. A [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.alt)
 

@@ -84,7 +84,7 @@ A table that [searches in the browser](client-side.md) sums up the records that 
 
 ## Summaries of each group
 
-[Group the orders](grouping.md) to see a summary below each group's rows. It covers every match in that group across pages, so a day of **Day placed** that runs onto the next page counts that page's orders too. A day holds the orders from its first moment to its last in the [request's time zone](../panels/time-zones.md), and a `civil::Date` column's day is its date. Collapsing the group hides its summary too.
+[Group the orders](grouping.md) to see a summary below each group's rows. It covers every match in that group across pages, so a day of **Day placed** that runs onto the next page counts that page's orders too. A day holds the orders from its first moment to its last in the [request's time zone](../../panels/languages.md#time-zones), and a `civil::Date` column's day is its date. Collapsing the group hides its summary too.
 
 ## Who sees a summary
 

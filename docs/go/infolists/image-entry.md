@@ -64,7 +64,7 @@ Choose the alternative by what the photo tells the reader.
 
 ### Text alternative [#alt]
 
-`ImageEntry.Alt` gives one description to every image of the entry, so in a list choose words that fit each photo. A label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language.
+`ImageEntry.Alt` gives one description to every image of the entry, so in a list choose words that fit each photo. A label of one of your [catalogs](../../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language.
 
 [`ImageEntry.Alt` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#ImageEntry.Alt)
 

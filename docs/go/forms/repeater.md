@@ -172,7 +172,7 @@ Adding, copying and removing items changes the unsaved list. The server checks t
 
 ### Add-button label [#add_action_label]
 
-`AddActionLabel` says what the button inserts. It takes words or a [label of your catalog](../panels/languages.md#label-your-own-fields-from-a-catalog).
+`AddActionLabel` says what the button inserts. It takes words or a [label of your catalog](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ::include[../../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/14]{meta='title="admin/customers.go"'}
 

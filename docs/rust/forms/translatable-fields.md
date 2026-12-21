@@ -23,7 +23,7 @@ A translatable field writes a JSON object from locale to value, such as `{"en": 
 
 ## Name the panel's content locales
 
-`Panel::content_locale` adds a locale, a BCP 47 tag such as `vi`, with the label that the switcher shows. The label is words or a key of the application's [catalog](../panels/languages.md), read in the reader's language. Name each locale once, in the order that the switcher lists them. `Panel::translation_driver` names the [driver](#write-a-driver) that reads and writes the values.
+`Panel::content_locale` adds a locale, a BCP 47 tag such as `vi`, with the label that the switcher shows. The label is words or a key of the application's [catalog](../../panels/languages.md), read in the reader's language. Name each locale once, in the order that the switcher lists them. `Panel::translation_driver` names the [driver](#write-a-driver) that reads and writes the values.
 
 ::include[../../../rust/examples/shop/src/admin/mod.rs#forms/translatable-fields/panel]{meta='title="src/admin/mod.rs"'}
 
@@ -174,5 +174,5 @@ A test sends the whole map, and reads the column back. This one blanks the Vietn
 - How-to: [Validate input](validation.md)
 - Explanation: [Form state](form-state.md)
 - Reference: [TextColumn](../tables/text-column.md)
-- How-to: [Translate a panel](../panels/languages.md)
+- How-to: [Translate a panel](../../panels/languages.md)
 - Testing: [Test forms](../testing/forms.md)

@@ -5,15 +5,15 @@ type: how-to
 related:
   - users-and-access/email-change
   - users-and-access/mfa
-  - pages/schema-pages
-  - panels/user-menu
+  - panels/pages
+  - panels/navigation
   - testing/accounts
 prerequisites:
-  - pages/schema-pages
+  - panels/pages
 filament: profile
 ---
 
-Give each user one account page for their details, their password, their second factors, the clients that act as them and the deletion of their account. The profile is a [schema page](../pages/schema-pages.md), with a mount function that reads the user and a submit function that saves them.
+Give each user one account page for their details, their password, their second factors, the clients that act as them and the deletion of their account. The profile is a [schema page](../../panels/pages.md#schema-pages), with a mount function that reads the user and a submit function that saves them.
 
 ## Generate the account page
 
@@ -29,7 +29,7 @@ Register the profile and the email change's verification:
 
 ::include[../../../go/examples/shop/docs/users-and-access/email-change/admin/panel.go#users-and-access/profile/3]{meta='title="admin/panel.go"'}
 
-`Profile(ProfilePage())` places the page first in the [user menu](../panels/user-menu.md) rather than in the sidebar, under its title, with its navigation icon or `circle-user`. Its URL is `/admin/profile`, or under the selected tenant.
+`Profile(ProfilePage())` places the page first in the [user menu](../../panels/navigation.md#user-menu) rather than in the sidebar, under its title, with its navigation icon or `circle-user`. Its URL is `/admin/profile`, or under the selected tenant.
 
 ## Save details through typed input
 
