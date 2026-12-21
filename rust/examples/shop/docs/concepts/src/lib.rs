@@ -7,7 +7,6 @@
 // root.
 use app::models;
 
-pub mod authorization;
 pub mod performance;
 pub mod schema_and_renderers;
 pub mod type_safety;

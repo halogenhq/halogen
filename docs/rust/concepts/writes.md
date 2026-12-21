@@ -6,14 +6,14 @@ related:
   - resources/lifecycle-hooks
   - reference/events
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 ---
 
 When a staff member saves an order, Halogen checks the submitted values against the order they can reach. A hook can refuse the operation. A listener can react to the change. Where you put each step determines what happens if it fails.
 
 ## From input to stored record
 
-Create starts with the resource's `create` ability. Update finds the record within the [resource scope](authorization.md#reachable-records) and checks `update`. The server evaluates field access and form expressions before deciding which submitted values participate.
+Create starts with the resource's `create` ability. Update finds the record within the [resource scope](../../users-and-access/authorization.md#reachable-records) and checks `update`. The server evaluates field access and form expressions before deciding which submitted values participate.
 
 Halogen decodes those values using the model column types. It applies validation rules and checks related keys against the available records. Invalid input returns field errors before persistence.
 

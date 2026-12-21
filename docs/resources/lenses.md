@@ -5,7 +5,7 @@ type: how-to
 related:
   - resources/pages
   - resources/labels-and-urls
-  - resources/scoping
+  - users-and-access/authorization
   - resources/exports
 ---
 
@@ -29,7 +29,7 @@ A lens gives a task such as restocking its own list while keeping the resource's
 
 Open `/admin/products/lenses/low-stock`. The lens shares the resource's list permission and leaves out the main list's widgets. Staff see active products below ten units, with the lowest stock first. Set the order with the table's :rust[`default_sort`]:go[`DefaultSort`]. Leave out :rust[`reorderable`]:go[`Reorderable`] because reordering belongs to the full list.
 
-Start from the builder the lens receives. The [resource scope](../rust/resources/scoping.md) already applies. Tab counts, summaries, selections and [exports](exports.md) follow the narrowed query. Use :rust[`visible_for`]:go[`VisibleFor`] on a column to restrict who can see it.
+Start from the builder the lens receives. The [resource scope](../users-and-access/authorization.md) already applies. Tab counts, summaries, selections and [exports](exports.md) follow the narrowed query. Use :rust[`visible_for`]:go[`VisibleFor`] on a column to restrict who can see it.
 
 ## Open a record
 

@@ -49,6 +49,6 @@ Shared pages cover browser extensions, project policies and the JSON contract th
 ## See also
 
 - **Tutorial** [Build the Shop](../tutorial/index.md)
-- **How-to** [Define and register a resource](../../resources/index.md#create-a-resource)
-- **Explanation** [Policies and record scopes](../concepts/authorization.md)
+- **How-to** [Define and register a resource](../../resources/index.md)
+- **Explanation** [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - **Testing** [Smoke-test resources](../testing/smoke-tests.md)

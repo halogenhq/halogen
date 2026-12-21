@@ -247,5 +247,5 @@ Shop's product form creates tags. This [test](../testing/forms.md) submits **Wir
 
 - Reference: [Select](select.md)
 - How-to: [Validate input](validation.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test forms](../testing/forms.md)

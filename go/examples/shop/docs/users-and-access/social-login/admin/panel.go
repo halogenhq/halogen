@@ -1,4 +1,4 @@
-// Package admin holds the provider choices for "Connect social login".
+// Package admin holds the samples for docs/users-and-access/social-login.md.
 package admin
 
 //#region users-and-access/social-login/1

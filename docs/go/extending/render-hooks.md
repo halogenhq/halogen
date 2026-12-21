@@ -76,5 +76,5 @@ Keep the props' `.schema.json`, their Go type and the registry's name aligned. `
 
 - Reference: [Register and serve asset modules](asset-modules.md)
 - How-to: [Build a plugin](../plugins/build.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test server extensions and stores](../testing/extensions.md)

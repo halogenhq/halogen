@@ -4,8 +4,8 @@ description: Check what each role sees, send a forbidden request and verify the 
 type: how-to
 related:
   - testing/index
-  - forms/field-authorization
-  - users-and-access/panel-access
+  - users-and-access/authorization
+  - users-and-access
   - testing/reference
 prerequisites:
   - testing/set-up
@@ -47,11 +47,11 @@ Two roles can share one schema and still differ on an order. Keep the record ass
 
 ## Check who enters the panel
 
-Test [panel admission](../users-and-access/panel-access.md) with an admitted user, a refused user and a guest. The refused user gets `403`, and the guest a redirect to the login page. With `GuestAccess()`, [test what a guest reaches](accounts.md#test-what-a-guest-reaches): each public list and View page, and every write refused.
+Test [panel admission](../../users-and-access/index.md#panel-access) with an admitted user, a refused user and a guest. The refused user gets `403`, and the guest a redirect to the login page. With `GuestAccess()`, [test what a guest reaches](accounts.md#test-what-a-guest-reaches): each public list and View page, and every write refused.
 
 ## See also
 
 - Testing: [Smoke-test every resource](smoke-tests.md)
 - Testing: [Test accounts](accounts.md)
 - Explanation: [Types and boot checks](../concepts/type-safety.md)
-- How-to: [Control field access](../forms/field-authorization.md)
+- How-to: [Control field access](../../users-and-access/authorization.md#field-authorization)

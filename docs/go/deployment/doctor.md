@@ -21,7 +21,7 @@ Run the command with the release's configuration. It inspects each resource of t
 laravel halogen:doctor
 ```
 
-The report has a section for each panel, headed **Panel**, or ``Panel `admin` `` when the application has several. A section gives the panel's findings and its plugins, themes and icon sets. Then, for each resource, it gives a table of the abilities with the policy method that decides each one, named as [the panel lists it](../resources/authorization.md#list-the-abilities-that-the-panel-checks), followed by the resource's findings. A count of the problems closes the report. Shop's report on a production environment, with its seed migrated on SQLite, opens with:
+The report has a section for each panel, headed **Panel**, or ``Panel `admin` `` when the application has several. A section gives the panel's findings and its plugins, themes and icon sets. Then, for each resource, it gives a table of the abilities with the policy method that decides each one, named as [the panel lists it](../../users-and-access/authorization.md#list-the-abilities-that-the-panel-checks), followed by the resource's findings. A count of the problems closes the report. Shop's report on a production environment, with its seed migrated on SQLite, opens with:
 
 ```text
 Panel

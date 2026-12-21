@@ -56,7 +56,7 @@ This resource shows the stock levels to the users whom `CreateProduct` allows, a
 
 ::include[../../../go/examples/shop/docs/resources/widgets/admin/admin_products.go#resources/widgets/3]{meta='title="admin/products.go"'}
 
-`VisibleFor` checks the ability before the page sends the widget's schema, and again on every reload of its data. It takes an ability of the panel's user type, and one of another type fails the boot. `Poll`, `Cache`, `VisibleFrom`, `PlaceholderHeight` and `ColumnSpan` set the widget's refreshes, its cache, the container size it shows from, its placeholder and its span, as the [widgets package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Item) lists. Responsive hiding alone provides no [access check](../concepts/authorization.md).
+`VisibleFor` checks the ability before the page sends the widget's schema, and again on every reload of its data. It takes an ability of the panel's user type, and one of another type fails the boot. `Poll`, `Cache`, `VisibleFrom`, `PlaceholderHeight` and `ColumnSpan` set the widget's refreshes, its cache, the container size it shows from, its placeholder and its span, as the [widgets package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Item) lists. Responsive hiding alone provides no [access check](../../users-and-access/authorization.md#policies-and-scopes).
 
 A widget in both the header and the footer of one page fails the boot. Give each placement its own `On` pages to move a widget between them:
 

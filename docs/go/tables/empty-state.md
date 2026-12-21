@@ -62,5 +62,5 @@ registerHalogenComponent('CatalogEmpty', () =>
 
 - How-to: [Customize the List page](../../resources/pages.md#list-page)
 - How-to: [Insert content with render hooks](../extending/render-hooks.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

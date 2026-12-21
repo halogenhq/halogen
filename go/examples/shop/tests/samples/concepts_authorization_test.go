@@ -13,7 +13,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	authorization "shop/docs/concepts/authorization/admin"
+	authorization "shop/docs/users-and-access/authorization/order-policy/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

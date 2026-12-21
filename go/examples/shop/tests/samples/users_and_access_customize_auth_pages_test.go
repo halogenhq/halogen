@@ -8,11 +8,11 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
 
-	acknowledge "shop/docs/users-and-access/customize-auth-pages/acknowledge"
-	arrange "shop/docs/users-and-access/customize-auth-pages/arrange"
-	network "shop/docs/users-and-access/customize-auth-pages/network"
-	notice "shop/docs/users-and-access/customize-auth-pages/notice"
-	reset "shop/docs/users-and-access/customize-auth-pages/reset"
+	acknowledge "shop/docs/users-and-access/login/customize-auth-pages/acknowledge"
+	arrange "shop/docs/users-and-access/login/customize-auth-pages/arrange"
+	network "shop/docs/users-and-access/login/customize-auth-pages/network"
+	notice "shop/docs/users-and-access/login/customize-auth-pages/notice"
+	reset "shop/docs/users-and-access/login/customize-auth-pages/reset"
 	"shop/models"
 	"shop/policies"
 )

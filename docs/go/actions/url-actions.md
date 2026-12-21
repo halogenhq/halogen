@@ -80,5 +80,5 @@ A resource action and a page action count for the user the same way, with `Count
 
 - How-to: [Link to pages and actions](../../resources/labels-and-urls.md#linking)
 - Reference: [Action definitions and results](reference.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test actions](../testing/actions.md)

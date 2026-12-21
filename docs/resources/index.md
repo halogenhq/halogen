@@ -6,7 +6,7 @@ related:
   - resources/definition
   - resources/pages
   - resources/labels-and-urls
-  - resources/authorization
+  - users-and-access/authorization
   - testing/resources
 filament: Resource
 ---
@@ -21,7 +21,7 @@ Start with a model when Laravel manages the records. Use a [record store](record
 
 ## Create a resource
 
-Start with a migrated model and its [policy](../rust/resources/authorization.md). Run the generator in the application directory.
+Start with a migrated model and its [policy](../users-and-access/authorization.md). Run the generator in the application directory.
 
 ```sh
 laravel make:halogen-resource Customer --generate
@@ -67,7 +67,7 @@ A field takes the model's typed column. The compiler checks whether the field ac
 Pass a pointer to a field of the model probe. The panel resolves the pointer to a column at boot.
 :::
 
-The server sends the [schema](../rust/concepts/schema-and-renderers.md) and the values each page needs. The same renderer draws every resource. The [scope](../rust/resources/scoping.md) limits which records a request can reach. The policy decides what the user can do with them.
+The server sends the [schema](../rust/concepts/schema-and-renderers.md) and the values each page needs. The same renderer draws every resource. The [scope](../users-and-access/authorization.md) limits which records a request can reach. The policy decides what the user can do with them.
 
 ## Guides
 

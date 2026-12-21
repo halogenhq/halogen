@@ -1,6 +1,4 @@
-// Package admin holds the panel that requires a second factor of admins, of
-// the page "Configure multi-factor authentication"
-// (docs/go/users-and-access/mfa.md).
+// Package admin holds the samples for docs/users-and-access/mfa.md.
 package admin
 
 //#region users-and-access/mfa/1

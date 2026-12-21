@@ -137,13 +137,13 @@ Import `halogen::api::ApiAccess` and select both types in `ProductResource`.
 
 ## Serve a resource without pages
 
-The marketing platform issues Shop's coupons for one store at a time. Keep the [coupon policy and tenant ownership](../tenancy/ownership.md#own-records-through-a-tenant-key). Replace `form` and `table` with `representation` and `input`.
+The marketing platform issues Shop's coupons for one store at a time. Keep the [coupon policy and tenant ownership](../../users-and-access/tenancy.md#own-records-through-a-tenant-key). Replace `form` and `table` with `representation` and `input`.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/10]{meta='title="src/admin/resources/coupons.rs"'}
 
 The resource's browser URLs return `404`. The sidebar, global search and create menu omit it. The API, MCP server and application code read coupons as `CouponCode`.
 
-`IssuedCoupon` derives `Input`, `Validate` and `Fill` as a [fill struct](https://laravel.com/rust/docs/0.x/models#fill-structs). The store supplies `store_id`. Each create or update checks the policy. Halogen validates the struct's rules and the resource's [`rules`](../resources/authorization.md), decodes the input and fills the record. Create and save hooks receive that input. The write event reports changes to the representation's fields, so include only values clients may read.
+`IssuedCoupon` derives `Input`, `Validate` and `Fill` as a [fill struct](https://laravel.com/rust/docs/0.x/models#fill-structs). The store supplies `store_id`. Each create or update checks the policy. Halogen validates the struct's rules and the resource's [`rules`](../../users-and-access/authorization.md), decodes the input and fills the record. Create and save hooks receive that input. The write event reports changes to the representation's fields, so include only values clients may read.
 
 A fill struct writes every declared field. Supply both `code` and `percent_off` on create and update. OpenAPI requires both on `PATCH`. Without `input`, opening create or update fails the boot check. So does `ApiAccess::input`, which fills a form that the resource doesn't have.
 
@@ -176,7 +176,7 @@ Boot requires each exposed name to resolve to exactly one page or the panel. A r
 
 ## Tenants and nested resources
 
-A [tenant panel](../tenancy/index.md) serves `/admin/{tenant}/api` or `/admin/api` on the tenant's host. Missing membership, a [token restricted to other tenants](access.md#limit-a-token-to-some-tenants) and another tenant's record all give `404`.
+A [tenant panel](../../users-and-access/tenancy.md) serves `/admin/{tenant}/api` or `/admin/api` on the tenant's host. Missing membership, a [token restricted to other tenants](access.md#limit-a-token-to-some-tenants) and another tenant's record all give `404`.
 
 Call a [nested resource](../../resources/relation-managers.md#nested-resources) at `/admin/api/{parent}/{parent_key}/{resource}`. Halogen checks the parent's scope and `view` first. A child under the wrong parent returns `404`.
 

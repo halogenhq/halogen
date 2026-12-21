@@ -3,7 +3,7 @@ title: Decide who does what
 description: Let staff look up products and categories while reserving catalog changes for admins.
 type: tutorial
 related:
-  - users-and-access/panel-access
+  - users-and-access
   - concepts/request-lifecycle
   - tutorial/tests
 prerequisites:
@@ -42,7 +42,7 @@ Sign out and sign in as Olivia at `admin@example.com`. Open the same URL and edi
 
 ## The rule has a defined scope
 
-[Panel access](../users-and-access/panel-access.md) still admits both roles. Only catalog writes use `keepsCatalog`. The team will be able to update a customer's phone number and ship an open order. The [shipping action](actions.md) checks the order's status separately.
+[Panel access](../../users-and-access/index.md#panel-access) still admits both roles. Only catalog writes use `keepsCatalog`. The team will be able to update a customer's phone number and ship an open order. The [shipping action](actions.md) checks the order's status separately.
 
 ## What you built
 

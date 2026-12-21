@@ -202,5 +202,5 @@ Check who sees the column of each marked field. A user from whom the table withh
 - Reference: [TextColumn](text-column.md)
 - How-to: [Keep large tables fast](large-tables.md)
 - How-to: [Search and sort loaded records in the browser](client-side.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

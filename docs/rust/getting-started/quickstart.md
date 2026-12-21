@@ -65,7 +65,7 @@ Open **Products**. The table shows the SKU under the name, prices in USD and who
 
 Create **Desk lamp** with SKU **LAMP-01**, price **25.00** and stock **5**. Start a second product with the same SKU and leave the price blank. Save to see errors for the duplicate SKU and missing price. Give it a different SKU and a nonnegative price, then save again.
 
-Search for **lamp** and sort by price. Check that the policy keeps the lamp in the catalog while five remain. Set its stock to **0** and save. Deletion is permitted for that record. The [server checks access](../concepts/authorization.md) on the request itself.
+Search for **lamp** and sort by price. Check that the policy keeps the lamp in the catalog while five remain. Set its stock to **0** and save. Deletion is permitted for that record. The [server checks access](../../users-and-access/authorization.md#policies-and-scopes) on the request itself.
 
 ## Request checks and schema snapshots cover the resource
 

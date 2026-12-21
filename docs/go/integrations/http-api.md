@@ -169,7 +169,7 @@ halogen: the integrations panel: it has no UI, so no renderer draws it: drop Ren
 
 ## Tenants and nested resources
 
-A [panel with tenants](../tenancy/index.md) serves the API under each tenant, at `/admin/{tenant}/api`, or at `/admin/api` on the tenant's own host. It checks the user's membership, and another tenant's record answers `404`. A token that its user [limited to some tenants](access.md#limit-a-token-to-some-tenants) gets a `404` from the others.
+A [panel with tenants](../../users-and-access/tenancy.md) serves the API under each tenant, at `/admin/{tenant}/api`, or at `/admin/api` on the tenant's own host. It checks the user's membership, and another tenant's record answers `404`. A token that its user [limited to some tenants](access.md#limit-a-token-to-some-tenants) gets a `404` from the others.
 
 A [nested resource](../../resources/relation-managers.md#nested-resources) answers at `/admin/api/{parent}/{parent_key}/{resource}`, after its parent's scope and `View`. A child of another parent answers `404`.
 

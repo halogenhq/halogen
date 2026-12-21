@@ -14,8 +14,6 @@ mod admin {
     pub mod relation_managers;
 }
 
-pub mod authorization;
 pub mod definition;
 pub mod index;
 pub mod pages;
-pub mod scoping;

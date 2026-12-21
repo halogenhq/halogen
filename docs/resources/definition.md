@@ -25,8 +25,8 @@ A resource binds one record source to a policy and declares how people and clien
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Source | `model`, `store` | `NewResource`, `NewStoreResource` | Choose a model or a [record store](record-stores.md). |
-| [Access](../rust/resources/authorization.md) | `policy`, `user` | `Policy`, `For` | Use the panel's user type. |
-| [Scope](../rust/resources/scoping.md) | `query`, `scoped_query` | `QueryFunc`, `ScopedQuery` | Narrow reads and reuse the restriction in your own queries. |
+| [Access](../users-and-access/authorization.md) | `policy`, `user` | `Policy`, `For` | Use the panel's user type. |
+| [Scope](../users-and-access/authorization.md) | `query`, `scoped_query` | `QueryFunc`, `ScopedQuery` | Narrow reads and reuse the restriction in your own queries. |
 | [Pages](pages.md) | `table`, `form`, `infolist` | `Table`, `Form`, `Infolist` | List records, edit fields and choose what View shows. |
 | [Extra input](../rust/forms/extra-inputs.md) | `input` | `FormWithExtra` | Pass values outside the model to hooks. |
 | Validation | `rules` | `RulesFunc` | Add rules for the user or record. |
@@ -38,8 +38,8 @@ A resource binds one record source to a policy and declares how people and clien
 | Registration | `configuration`, `configured_table` | `Clone`, `Table` | Vary the [list and navigation](labels-and-urls.md) by registration. |
 | Projection | `without_projection` | `WithoutProjection` | Send whole records. Check for [private fields](../rust/concepts/security.md) first. |
 | Discussions | `discussions` | `Discussions` | Open a [thread](../panels/collaboration.md) on Edit and View. |
-| [Ownership](../rust/tenancy/index.md) | `tenant`, `tenant_ownership_relationship`, `without_tenant_scope` | `TenantOwnershipRelationship`, `WithoutTenantScope` | Name the tenant relationship or share records across tenants. |
-| [Billing](../rust/tenancy/billing.md) | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | Override the panel's subscription requirement. |
+| [Ownership](../users-and-access/tenancy.md) | `tenant`, `tenant_ownership_relationship`, `without_tenant_scope` | `TenantOwnershipRelationship`, `WithoutTenantScope` | Name the tenant relationship or share records across tenants. |
+| [Billing](../users-and-access/tenant-pages.md) | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | Override the panel's subscription requirement. |
 | Clients | `ai`, `api` | `AI`, `API` | Set AI and HTTP access independently. |
 
 ## Choose the page structure

@@ -8,7 +8,7 @@ related:
   - tables/search
   - resources/pages
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 filament: Table
 ---
 
@@ -33,7 +33,7 @@ Use a tuple for up to 32 mixed column types. An array or vector holds one type. 
 
 ## Query and access
 
-Share `?search=headphones&sort=-price&filter[status]=active` to open those results with the highest price first. The server checks [list access and record scope](../concepts/authorization.md) for whoever opens the link. Denied list access returns `403`. The scope also limits counts and badges.
+Share `?search=headphones&sort=-price&filter[status]=active` to open those results with the highest price first. The server checks [list access and record scope](../../users-and-access/authorization.md#policies-and-scopes) for whoever opens the link. Denied list access returns `403`. The scope also limits counts and badges.
 
 Only declared filters with usable values narrow the query. Each accepts up to 1,000 values and 16 levels of nested keys. Remove an indicator to drop its condition. Clearing all indicators suppresses defaults. **Reset** restores defaults and clears searches.
 
@@ -79,12 +79,12 @@ Halogen uses Filament's names for columns and filters. Rust checks their value t
 - [TernaryFilter](ternary-filter.md)
 - [SelectFilter](select-filter.md)
 - [DateFilter](date-filter.md)
-- [TrashedFilter](../../resources/soft-deletes.md#trashed-filter)
+- [TrashedFilter](../../resources/soft-deletes.md)
 - [QueryFilter](query-filter.md)
 - [QueryBuilder](query-builder.md)
 
 ## See also
 
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
-- How-to: [Customize the List page](../../resources/pages.md#list-page)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
+- How-to: [Customize the List page](../../resources/pages.md)
 - Testing: [Test tables](../testing/tables.md)

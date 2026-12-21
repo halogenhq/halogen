@@ -23,7 +23,7 @@ halogen-react = { path = "../../../../halogen-react" }
 laravel-rust.workspace = true
 schemars = { workspace = true, features = ["derive"] }
 serde.workspace = true
-tenancy = { package = "halogen-shop-docs-tenancy", path = "../tenancy" }
+users-and-access = { package = "halogen-shop-docs-users-and-access", path = "../users-and-access" }
 
 [dev-dependencies]
 halogen = { path = "../../../../halogen", features = ["contract-checks"] }

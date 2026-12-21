@@ -7,7 +7,7 @@ related:
   - tables/layout
   - tables/search
   - tables/sort
-  - resources/authorization
+  - users-and-access/authorization
 prerequisites:
   - tables
 filament: Column

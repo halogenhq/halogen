@@ -5,7 +5,7 @@ type: reference
 related:
   - reference/boot-errors
   - concepts/type-safety
-  - tenancy/ownership
+  - users-and-access/tenancy
   - resources/relation-managers
 prerequisites:
   - concepts/schema-and-renderers
@@ -386,7 +386,7 @@ An item under itself, or under a resource that the panel doesn't register, fails
 halogen: the shops panel's orders resource doesn't say which tenant owns its records: name what holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope
 ```
 
-Name what holds each record's tenant with `TenantOwnershipRelationship`, or share the records between every tenant with `WithoutTenantScope`. A resource with both fails with `keep TenantOwnershipRelationship or WithoutTenantScope`. [Assign tenant ownership to records](../tenancy/ownership.md) compares the declarations.
+Name what holds each record's tenant with `TenantOwnershipRelationship`, or share the records between every tenant with `WithoutTenantScope`. A resource with both fails with `keep TenantOwnershipRelationship or WithoutTenantScope`. [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership) compares the declarations.
 
 ### A tenant-owned resource in a panel without those tenants
 
@@ -498,7 +498,7 @@ halogen: the shops panel: its tenant domain "shop.example.com" isn't a host with
 halogen: the shops panel: it answers its tenants on their own hosts with TenantDomain, where TenantRoutePrefix has no path to shape: remove it
 ```
 
-Give the host one `{tenant}` label, remove `TenantRoutePrefix` and `TenantSlugAttribute`, and find the tenants by their model's route key, which its `RouteKeyName` method sets. [Serve tenants on their own domains](../tenancy/domains.md) sets one up.
+Give the host one `{tenant}` label, remove `TenantRoutePrefix` and `TenantSlugAttribute`, and find the tenants by their model's route key, which its `RouteKeyName` method sets. [Serve tenants on their own domains](../../users-and-access/tenant-pages.md#domains) sets one up.
 
 ### A subscription that nothing confirms
 
@@ -506,7 +506,7 @@ Give the host one `{tenant}` label, remove `TenantRoutePrefix` and `TenantSlugAt
 halogen: the shops panel: the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with TenantBillingProvider
 ```
 
-Register a billing provider that confirms the subscription, as [Require a tenant subscription](../tenancy/billing.md) shows. The message names the panel and each resource and page whose `RequiresTenantSubscription` or `WithoutTenantSubscription` says whether one is required.
+Register a billing provider that confirms the subscription, as [Require a tenant subscription](../../users-and-access/tenant-pages.md#billing) shows. The message names the panel and each resource and page whose `RequiresTenantSubscription` or `WithoutTenantSubscription` says whether one is required.
 
 ### A billing provider for another model
 
@@ -545,7 +545,7 @@ The panel binds a nested resource's parent from a resource with pages of its own
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
-- How-to: [Assign tenant ownership to records](../tenancy/ownership.md)
+- How-to: [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership)
 - How-to: [Nest a resource under its parent](../../resources/relation-managers.md)
 - How-to: [Add widgets to resource pages](../resources/widgets.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

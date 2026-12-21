@@ -29,7 +29,7 @@ Use a resource's list for work across records and its Create, Edit and View page
 | Heading | `page_heading` | `PageHeadingFunc` | Set the [title and breadcrumb](labels-and-urls.md). |
 | Panel defaults | `resources_with` | `ResourcesFunc` | Choose additions for each registration. |
 
-An action that queries orders must keep the [resource scope](../rust/resources/scoping.md). The action checks its own authorization. Use :rust[`add_resource_action`]:go[`NewResourceAction`] for a header action without a record.
+An action that queries orders must keep the [resource scope](../users-and-access/authorization.md). The action checks its own authorization. Use :rust[`add_resource_action`]:go[`NewResourceAction`] for a header action without a record.
 
 ### Show a summary and split the list
 

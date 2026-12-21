@@ -24,7 +24,7 @@ Use a [switch](toggle-column.md) or [checkbox](checkbox-column.md) for a boolean
 
 ## What guards a cell's write
 
-The stock cell sends `PATCH /admin/products/{record}/columns/stock`. Halogen looks up the product in the resource's scope and checks its update policy. The form's [field access](../forms/field-authorization.md), validation rules and [save hooks](../concepts/writes.md) still apply. A versioned record also has to match the version the list loaded.
+The stock cell sends `PATCH /admin/products/{record}/columns/stock`. Halogen looks up the product in the resource's scope and checks its update policy. The form's [field access](../../users-and-access/authorization.md#field-authorization), validation rules and [save hooks](../concepts/writes.md) still apply. A versioned record also has to match the version the list loaded.
 
 If the form doesn't write `featured` on Edit, registration reports the following problem.
 

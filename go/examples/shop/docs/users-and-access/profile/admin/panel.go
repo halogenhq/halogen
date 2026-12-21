@@ -1,5 +1,4 @@
-// Package admin holds the account deletion for "Provide a profile and account
-// page".
+// Package admin holds the samples for docs/users-and-access/profile.md.
 package admin
 
 //#region users-and-access/profile/delete-account-panel

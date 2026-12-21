@@ -33,7 +33,7 @@ A resource's labels tell people what they can manage, and its slug identifies th
 
 ## Arrange navigation
 
-Set group order with :rust[`navigation_groups`]:go[`NavigationGroups`] on the panel. Register the parent item in the panel. A user still needs permission to list the resource. Count only records the user can reach through the [scope](../rust/resources/scoping.md).
+Set group order with :rust[`navigation_groups`]:go[`NavigationGroups`] on the panel. Register the parent item in the panel. A user still needs permission to list the resource. Count only records the user can reach through the [scope](../users-and-access/authorization.md).
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/3]{meta='title="src/admin/resources/categories.rs"'}
 

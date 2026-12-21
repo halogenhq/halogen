@@ -276,7 +276,7 @@ The database averages an integer or a float column as a float. A `numeric.Decima
 ### Record scope
 
 :::rust
-`Stat::of` takes the query whose rows the stat aggregates, and every computed stat names one. `context.scope::<M>(query)` narrows a query to the records that the user may list through `M`'s resource in the panel, which the resource's [scope](../rust/resources/scoping.md) decides. On a page of a nested resource, it keeps the records under the page's parent record. A model without a resource keeps its query.
+`Stat::of` takes the query whose rows the stat aggregates, and every computed stat names one. `context.scope::<M>(query)` narrows a query to the records that the user may list through `M`'s resource in the panel, which the resource's [scope](../users-and-access/authorization.md#scoping) decides. On a page of a nested resource, it keeps the records under the page's parent record. A model without a resource keeps its query.
 :::
 
 :::go

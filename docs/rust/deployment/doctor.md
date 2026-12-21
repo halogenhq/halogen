@@ -205,7 +205,7 @@ Fix the setting or create the missing table, then run the doctor again with the 
 
 | Finding | Fix |
 |---|---|
-| `any_user` outside `local` and `testing` | Give the panel a [policy method](../users-and-access/panel-access.md), such as `AdminPolicy::view_panel`. |
+| `any_user` outside `local` and `testing` | Give the panel a [policy method](../../users-and-access/index.md#panel-access), such as `AdminPolicy::view_panel`. |
 | A `sync` default queue outside `local` and `testing` | Choose a queue with a [running worker](workers.md#run-a-queue-worker). |
 | A `cookie` session driver outside `local` and `testing` | Choose a [server-side session driver](deployment.md#set-the-production-environment). |
 | The panel's files disk can't be written to | Check the credentials and the write and delete permissions of the [files disk](files.md). |

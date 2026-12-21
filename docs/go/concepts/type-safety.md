@@ -5,7 +5,7 @@ type: explanation
 related:
   - reference/boot-errors
   - concepts/request-lifecycle
-  - concepts/authorization
+  - users-and-access/authorization
   - testing/smoke-tests
 prerequisites:
   - concepts

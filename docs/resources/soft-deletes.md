@@ -67,7 +67,7 @@ On the product policy, reserve both recovery and permanent deletion for admins.
 
 ## Keep the trash out of related data
 
-Use the [scoped query](../rust/resources/scoping.md) in application code. Relationship choices, manager rows and related counts exclude deleted records. A relationship column listing several values omits deleted records too. A belongs-to column can still show the name of a deleted customer on an order.
+Use the [scoped query](../users-and-access/authorization.md) in application code. Relationship choices, manager rows and related counts exclude deleted records. A relationship column listing several values omits deleted records too. A belongs-to column can still show the name of a deleted customer on an order.
 
 | Option | Rust | Go | Does |
 |---|---|---|---|

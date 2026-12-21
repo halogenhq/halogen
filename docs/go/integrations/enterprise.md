@@ -33,7 +33,7 @@ A panel with an OAuth server reads them as it boots. An issuer without its keys,
 halogen: the admin panel's OAuth server: HALOGEN_MCP_IDP_ISSUER names an identity provider without its keys: set HALOGEN_MCP_IDP_JWKS_URI
 ```
 
-The panel finds an identity's user by their verified address, so the user type must implement Laravel's `auth.MustVerifyEmail`, as [email verification](../users-and-access/email-verification.md) describes. The boot names the type that doesn't.
+The panel finds an identity's user by their verified address, so the user type must implement Laravel's `auth.MustVerifyEmail`, as [email verification](../../users-and-access/registration.md#email-verification) describes. The boot names the type that doesn't.
 
 The authorization server's metadata lists the JWT bearer grant and the ID-JAG profile only while an issuer is set.
 
@@ -82,5 +82,5 @@ The account page names the issuer of a connection that a provider granted. The u
 
 - How-to: [Give clients scoped access](access.md)
 - How-to: [Connect clients with OAuth](oauth.md)
-- How-to: [Require verified email addresses](../users-and-access/email-verification.md)
+- How-to: [Require verified email addresses](../../users-and-access/registration.md#email-verification)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)

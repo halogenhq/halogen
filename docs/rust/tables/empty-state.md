@@ -56,7 +56,7 @@ registerHalogenComponent('CatalogEmpty', () =>
 
 ## See also
 
-- How-to: [Customize the List page](../../resources/pages.md#list-page)
-- How-to: [Import records](../../resources/exports.md#imports)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- How-to: [Customize the List page](../../resources/pages.md)
+- How-to: [Import records](../../resources/exports.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

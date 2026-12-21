@@ -73,5 +73,5 @@ Resource and page actions can [count for the user](reference.md#triggers) too.
 
 - How-to: [Link to resource pages and action modals](../../resources/labels-and-urls.md#linking)
 - Reference: [Action definitions and results](reference.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test actions](../testing/actions.md)

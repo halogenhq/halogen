@@ -99,5 +99,5 @@ Open the list with a search, filters or a group as in [Test tables](../testing/t
 - How-to: [Group rows](grouping.md)
 - Reference: [TextColumn](text-column.md)
 - Reference: [Column basics](column-basics.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)
