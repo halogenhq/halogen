@@ -1,4 +1,4 @@
-//#region tutorial/tests/4
+//#region getting-started/tutorial-ship/tests-4
 //! What each role sees of the orders, kept in `tests/snapshots/orders.<role>.json`: a
 //! change to the form, the table or the actions that reaches a role shows in that role's
 //! file.
@@ -21,4 +21,4 @@ async fn staff_see_the_orders(_app: Application) -> laravel::Result<()> {
     assert_schema_snapshot::<OrderResource>(&staff, Role::Staff).await
 }
 //#endregion testing/authorization/2
-//#endregion tutorial/tests/4
+//#endregion getting-started/tutorial-ship/tests-4

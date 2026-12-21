@@ -5,13 +5,12 @@ type: how-to
 related:
   - testing/index
   - testing/reference
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/index
 ---
 
-Build feature tests with one database per test and users whose roles match your policies. [Install Halogen](../getting-started/installation.md) before you configure the test application.
+Build feature tests with one database per test and users whose roles match your policies. [Install Halogen](../../getting-started/installation.md) before you configure the test application.
 
 ## Import the test packages [#import-the-preludes]
 
@@ -76,7 +75,7 @@ Keep order lists, shipping actions and their policy decisions together in `tests
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - Testing: [Smoke-test every resource](smoke-tests.md)
 - Testing: [Test resource pages and writes](resources.md)
 - Testing: [Test server extensions and stores](extensions.md)

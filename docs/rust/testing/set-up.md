@@ -5,13 +5,12 @@ type: how-to
 related:
   - testing/index
   - testing/reference
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/index
 ---
 
-After [installation](../getting-started/installation.md), give each test an isolated application. Use the same roles, policies and seed data that your panel uses.
+After [installation](../../getting-started/installation.md), give each test an isolated application. Use the same roles, policies and seed data that your panel uses.
 
 ## Import the preludes
 
@@ -92,6 +91,6 @@ Keep the order list, shipping action and related policy tests together in `tests
 
 ## See also
 
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Testing** [Smoke-test every resource](smoke-tests.md)
 - **Reference** [Testing helpers and assertions](reference.md)

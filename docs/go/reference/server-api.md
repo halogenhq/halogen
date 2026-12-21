@@ -5,13 +5,13 @@ type: reference
 related:
   - reference/optional-features
   - getting-started/installation
-  - concepts/type-safety
+  - getting-started/how-it-works
   - testing
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Find the package by the declaration you want to change: a resource's access rule is in the root package, a price input in `form` and a sortable price column in `table`. [The schema and the renderer](../concepts/schema-and-renderers.md) explain how a declaration reaches the browser.
+Find the package by the declaration you want to change: a resource's access rule is in the root package, a price input in `form` and a sortable price column in `table`. [The schema and the renderer](../../getting-started/how-it-works.md#schema-and-renderers) explain how a declaration reaches the browser.
 
 ## The Go module [#the-crates]
 
@@ -153,7 +153,7 @@ The AI credentials are concrete types of `ai`: `Panel.AccessTokens` takes `ai.Ne
 
 ## Declarations and builders [#the-macros]
 
-`halogen.For[models.User]()` returns the constructors of what a panel shows its users, which the panel's package keeps as [`panels`](../getting-started/installation.md#define-panel-entry), so `panels.NewResource[models.Product]()` takes the model's type alone. In the form's callback, `form.NewTextInput(&p.Name)` takes a pointer to a field of the product that the builder hands it, so the compiler checks the field's type. At registration the panel resolves each pointer to its column and reports every invalid declaration together.
+`halogen.For[models.User]()` returns the constructors of what a panel shows its users, which the panel's package keeps as [`panels`](../../getting-started/installation.md#define-panel-entry), so `panels.NewResource[models.Product]()` takes the model's type alone. In the form's callback, `form.NewTextInput(&p.Name)` takes a pointer to a field of the product that the builder hands it, so the compiler checks the field's type. At registration the panel resolves each pointer to its column and reports every invalid declaration together.
 
 A page declares its data as a struct, an action implements the methods its constructor asks for, and a catalog declares its keys with `i18n.NewCatalog`. A setter of shown words has a type parameter `T i18n.Words`, so it takes a string or a catalog's `i18n.Label`. A store is registered on the panel that uses it, and [optional capabilities](optional-features.md) lists what the application registers.
 
@@ -169,7 +169,7 @@ go doc halogenhq.dev/halogen.StoreResource
 
 ## See also
 
-- **How-to** [Install Halogen](../getting-started/installation.md)
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **How-to** [Install Halogen](../../getting-started/installation.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Reference** [Console commands](commands.md)
 - **Testing** [Test resource pages and writes](../testing/resources.md)

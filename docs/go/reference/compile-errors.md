@@ -3,17 +3,17 @@ title: Compiler diagnostics
 description: Match a field, model, policy, action or slug diagnostic to the declaration that needs changing.
 type: reference
 related:
-  - concepts/type-safety
-  - getting-started/quickstart
+  - getting-started/how-it-works
+  - getting-started/tutorial
   - actions
   - forms/toggle
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Run `go build ./...` to check the types in your builders, then a test that boots the panel. Go tells a `*bool` from a `*string`, but only the panel knows which product you took the pointer from.
 
-[Types, boot checks and request checks](../concepts/type-safety.md) explains when each check runs. The messages below come from compiling a field or starting a panel with Shop's user type. `Panel.Register` joins the problems it finds, so several messages may arrive together.
+[Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety) explains when each check runs. The messages below come from compiling a field or starting a panel with Shop's user type. `Panel.Register` joins the problems it finds, so several messages may arrive together.
 
 ## Common compile errors
 
@@ -67,7 +67,7 @@ A customer's name and a product's name are both a `*string`. When the products f
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the form's component 1: a field of type string isn't a column of Product: pass a pointer to one of its columns' fields, such as &p.Name
 ```
 
-Take `&p.Name` from the form function's `p *models.Product` argument. For a related value, name the relationship on that same probe. The [product example](../getting-started/coming-from-filament.md#familiar-concepts-and-typed-declarations) binds `&p.CategoryID` and labels the choices with `Relationship(&p.Category, "name")`.
+Take `&p.Name` from the form function's `p *models.Product` argument. For a related value, name the relationship on that same probe. The [product example](../../getting-started/coming-from-filament.md#familiar-concepts-and-typed-declarations) binds `&p.CategoryID` and labels the choices with `Relationship(&p.Category, "name")`.
 
 ## Slug spelling
 
@@ -81,7 +81,7 @@ Keep the default `products` or choose `Slug("shop-products")`, in lowercase ASCI
 
 ## See also
 
-- Tutorial: [Build your first resource](../getting-started/quickstart.md)
+- Tutorial: [Build your first resource](../../getting-started/tutorial.md#quickstart)
 - How-to: [Write an action](../../actions/index.md#write-an-action)
 - Reference: [Resource, relationship and tenancy boot errors](boot-resources.md)
 - Testing: [Test forms](../testing/forms.md)

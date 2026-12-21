@@ -4,13 +4,12 @@ description: Match a renderer, asset, navigation, feature, language, plugin or p
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Match the message in your boot report to the setting below. Substitute your panel, resource, path and type names for Shop's. [Types, boot checks and request checks](../concepts/type-safety.md) explains when each check runs.
+Match the message in your boot report to the setting below. Substitute your panel, resource, path and type names for Shop's. [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety) explains when each check runs.
 
 The panel's `Register` returns every problem that `Panel.Check` finds, joined, and `laravel.New` fails with them, naming the package. Shop without its renderer fails to start with:
 

@@ -1,7 +1,7 @@
 package widgets
 
 //#region widgets/charts/1
-//#region tutorial/dashboard/3
+//#region getting-started/tutorial-actions/dashboard-3
 import (
 	"context"
 	"time"
@@ -45,6 +45,6 @@ func (RevenuePerWeek) Content(ctx context.Context, c *widgets.Context[models.Use
 		YAxis(schema.NumberFormat{Currency: new("USD"), DecimalPlaces: new(0)}), nil
 }
 
-//#endregion tutorial/dashboard/3
+//#endregion getting-started/tutorial-actions/dashboard-3
 
 //#endregion widgets/charts/1

@@ -4,7 +4,7 @@ Shop is the admin panel of an online store. Its team takes and ships orders, imp
 
 Shop exists in both of Halogen's languages, with one domain and one seed. [Go Shop](../../../go/examples/shop/README.md), in `go/examples/shop`, is written with Laravel Go, and the guide's Go samples are regions of its files. Both answer the same smoke cases, from `conformance/http/smoke` at the repository's root.
 
-The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getting-started/index.md). A page is written once and rendered for each language, and the sections that haven't moved to that form keep a page for each language under `docs/rust` and `docs/go`. Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds the framework's feature tests, the HTTP conformance cases, the browser suite's server, the benchmarks and the public demo.
+The guide lives in the repository's top-level [`docs/`](../../../docs/getting-started/index.md). A page is written once and rendered for each language, and the sections that haven't moved to that form keep a page for each language under `docs/rust` and `docs/go`. Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds the framework's feature tests, the HTTP conformance cases, the browser suite's server, the benchmarks and the public demo.
 
 ## The store
 

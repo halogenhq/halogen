@@ -5,7 +5,7 @@ type: how-to
 related:
   - integrations/assistant
   - testing/mcp
-  - concepts/writes
+  - getting-started/how-it-works
   - testing/reference
 prerequisites:
   - testing/set-up
@@ -77,6 +77,6 @@ These sit beside the [testing helpers and assertions](reference.md) of the rest 
 ## See also
 
 - How-to: [Add the in-panel assistant](../../integrations/assistant.md)
-- Explanation: [The life of a write](../concepts/writes.md)
+- Explanation: [The life of a write](../../getting-started/how-it-works.md#writes)
 - Testing: [Test the MCP server](mcp.md)
 - Reference: [Testing helpers and assertions](reference.md)

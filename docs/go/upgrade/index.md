@@ -3,15 +3,15 @@ title: Upgrade an application
 description: Choose a Halogen revision, update the Go module and application assets together, and verify the panel before deployment.
 type: how-to
 related:
-  - getting-started/compatibility
+  - getting-started/installation
   - shared/support-policy
   - testing
   - deployment/files
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Halogen 0.5.0 is the first tagged Go release. If you're adding the panel to an application for the first time, follow [installation](../getting-started/installation.md). If you've built against a commit, identify the code you deployed before changing dependencies.
+Halogen 0.5.0 is the first tagged Go release. If you're adding the panel to an application for the first time, follow [installation](../../getting-started/installation.md). If you've built against a commit, identify the code you deployed before changing dependencies.
 
 ## Pick the guides you need
 
@@ -33,7 +33,7 @@ The repository tag `go/v0.5.0` gives `halogenhq.dev/halogen` and its `react` pac
 go get halogenhq.dev/halogen@v0.5.0
 ```
 
-Keep Laravel Go 0.4 (`go.laravel.com v0.4.0` or a later 0.4 patch) and the drivers in `laravel.Options.Drivers`. Check [compatibility](../getting-started/compatibility.md) and select plugin releases that support Halogen 0.5. Laravel 0.5 goes with Halogen 0.6.0.
+Keep Laravel Go 0.4 (`go.laravel.com v0.4.0` or a later 0.4 patch) and the drivers in `laravel.Options.Drivers`. Check [compatibility](../../getting-started/installation.md#requirements) and select plugin releases that support Halogen 0.5. Laravel 0.5 goes with Halogen 0.6.0.
 
 Match `@halogenhq/core` and `@halogenhq/react` to 0.5.0 if you use them in components, themes or asset modules. Refresh the lock file and rebuild those assets. Rebuild the Go binary to include the renderer. The [schema version](../../shared/schema.md) stays at 1.
 
@@ -41,7 +41,7 @@ Match `@halogenhq/core` and `@halogenhq/react` to 0.5.0 if you use them in compo
 
 1. Read the high, medium and low impact changes. Flag behavior changes that compile without warnings.
 2. Update imports and run `go mod tidy`. Review `go.mod` and `go.sum` together. Fix errors from `go build ./...` and `go vet ./...`, including test code.
-3. Start the application and resolve the [boot errors](../concepts/type-safety.md) the panel reports together. It refuses to serve until they are fixed.
+3. Start the application and resolve the [boot errors](../../getting-started/how-it-works.md#type-safety) the panel reports together. It refuses to serve until they are fixed.
 4. Compare generated files with fresh copies and carry your edits across.
 5. Apply the guide's storage migrations. If a model changed name, verify its table and route key first.
 

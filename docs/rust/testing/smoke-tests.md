@@ -4,8 +4,7 @@ description: Exercise basic resource access and writes for each role, nested res
 type: how-to
 related:
   - testing/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -65,7 +64,7 @@ Boot checks don't read your tables. After migrations, run `halogen:doctor --stri
 
 ## See also
 
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **How-to** [Nest a resource under its parent](../../resources/relation-managers.md#nested-resources)
 - **Testing** [Test resource pages and writes](resources.md)
 - **Reference** [Testing helpers and assertions](reference.md)

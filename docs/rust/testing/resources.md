@@ -5,8 +5,7 @@ type: how-to
 related:
   - testing/index
   - testing/forms
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -125,7 +124,7 @@ Check the customer that Create selects with `form_field(Order::customer_id)`. Th
 
 ## See also
 
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Testing** [Test forms](forms.md)
 - **Testing** [Smoke-test every resource](smoke-tests.md)
 - **Reference** [Testing helpers and assertions](reference.md)

@@ -202,7 +202,7 @@ impl halogen::ResourceHooks for OrderResource {
         managers.add::<ItemsRelationManager>()
     }
 
-    //#region tutorial/view-page/2
+    //#region getting-started/tutorial-actions/3
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<MarkAsShipped>().group(
             ActionGroup::new()
@@ -211,15 +211,15 @@ impl halogen::ResourceHooks for OrderResource {
                 .add::<DeleteAction>(),
         )
     }
-    //#endregion tutorial/view-page/2
+    //#endregion getting-started/tutorial-actions/3
 
-    //#region tutorial/actions/5
+    //#region getting-started/tutorial-actions/5
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions
             .add::<MarkSelectedAsShipped>()
             .add::<DeleteBulkAction>()
     }
-    //#endregion tutorial/actions/5
+    //#endregion getting-started/tutorial-actions/5
 
     /// AI clients read the orders without their notes, ship them, and delete one once the
     /// user confirms it.

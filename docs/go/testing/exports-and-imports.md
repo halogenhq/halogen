@@ -4,8 +4,7 @@ description: Verify exported cells, imported rows, file requests and background 
 type: how-to
 related:
   - testing/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -52,6 +51,6 @@ Install `queuetest.New(client)` and `workflowtest.New(client)` before the import
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - Testing: [Smoke-test every resource](smoke-tests.md)
 - Testing: [Test resource pages and writes](resources.md)

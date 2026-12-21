@@ -5,8 +5,7 @@ type: how-to
 related:
   - testing/index
   - extending/publish-a-plugin
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -107,6 +106,6 @@ Use [frontend conformance tests](../../shared/write-a-renderer.md#frontend-confo
 ## See also
 
 - **How-to** [Package and publish a plugin](../../extending/publish-a-plugin.md)
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Testing** [Smoke-test every resource](smoke-tests.md)
 - **Reference** [Testing helpers and assertions](reference.md)

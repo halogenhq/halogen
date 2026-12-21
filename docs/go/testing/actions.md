@@ -4,8 +4,7 @@ description: Exercise actions through HTTP and check their effects.
 type: how-to
 related:
   - testing/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -107,5 +106,5 @@ Send the requests to each panel's path, as its users reach it. The panel's acces
 
 - How-to: [Write an action](../../actions/index.md#write-an-action)
 - How-to: [Act on many records](../../actions/bulk-actions.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - Testing: [Test forms](forms.md)

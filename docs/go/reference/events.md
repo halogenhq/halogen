@@ -3,15 +3,15 @@ title: Server events
 description: Match a panel write, action run, account operation or broadcast to its event type and payload.
 type: reference
 related:
-  - concepts/writes
+  - getting-started/how-it-works
   - testing/events-and-notifications
   - panels/realtime
   - users-and-access/policies
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Halogen's events tell your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model package dispatches Laravel Go's model events instead. The events of tokens and AI clients live in package `ai`, as [Follow token and client events](../../integrations/access.md#follow-token-and-client-events) shows.
+Halogen's events tell your listeners about the work done through a panel: its [writes](../../getting-started/how-it-works.md#writes), its action runs and its access decisions. A write straight through the model package dispatches Laravel Go's model events instead. The events of tokens and AI clients live in package `ai`, as [Follow token and client events](../../integrations/access.md#follow-token-and-client-events) shows.
 
 ## Write events
 

@@ -5,10 +5,9 @@ type: reference
 related:
   - reference/index
   - extending/generators
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Run a command with `laravel <command>` or `go run . <command>` while you develop, and with your application's built binary in production, such as `./shop halogen:doctor`. `laravel help <command>` lists the arguments and flags of the release you run. `console.New[models.User]()` in `laravel.Options.Packages` registers the commands, and they read the panels that the application lists beside it.
@@ -56,7 +55,7 @@ Each storage flag writes the store's value in the panel's package and its table'
 | `--imports` | The migration of the `imported_rows` table of the [imports](../../resources/exports.md), and the line that adds the workflow tables with `workflow.CreateTables` |
 | `--ai` | The users' [personal access tokens](../../integrations/access.md) and the [OAuth server](../../integrations/oauth.md), with the MCP server that AI clients reach through them |
 | `--assistant` | The [assistant](../../integrations/assistant.md)'s conversations and saved [screens](../../integrations/screens.md), with the setter that turns the assistant on |
-| `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`, and prints the command that starts the development server |
+| `--agents` | The [agent skill](../../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`, and prints the command that starts the development server |
 
 ## User creation [#makehalogen-user]
 
@@ -298,7 +297,7 @@ An error during the inspection fails either mode. [Check a release with halogen:
 
 ## Coding agents [#halogenmcp]
 
-`halogen:mcp` serves the documentation of the installed version, the listed panels' declarations and the doctor's findings to a [coding agent](../getting-started/coding-agents.md), as an MCP server over the standard input and output. It takes no flags and runs until the agent closes the input.
+`halogen:mcp` serves the documentation of the installed version, the listed panels' declarations and the doctor's findings to a [coding agent](../../getting-started/coding-agents.md), as an MCP server over the standard input and output. It takes no flags and runs until the agent closes the input.
 
 ```shell
 go run -tags halogen_dev_mcp . halogen:mcp
@@ -350,5 +349,5 @@ Admit traffic at the load balancer once `halogen:doctor --strict` passes and the
 - **How-to** [Customize the generators](../../extending/generators.md)
 - **How-to** [Deploy a panel](../deployment/deployment.md)
 - **How-to** [Check a release with halogen:doctor](../deployment/doctor.md)
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Reference** [Server API and package map](server-api.md)

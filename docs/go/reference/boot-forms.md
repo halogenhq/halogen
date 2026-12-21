@@ -4,13 +4,12 @@ description: Match a form's boot error to the field, hook or panel setting that 
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Find the message that your panel's `Register` returns, then change the declaration it names. `laravel.New` puts `laravel: the package *halogen.Panel[shop/models.User]: ` before the report's first line, and each line names its panel and resource, as the messages below show with Shop's names. A form's own problems follow `its form:`, with the path of the component that holds them, such as `the form's component 1:`. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run.
+Find the message that your panel's `Register` returns, then change the declaration it names. `laravel.New` puts `laravel: the package *halogen.Panel[shop/models.User]: ` before the report's first line, and each line names its panel and resource, as the messages below show with Shop's names. A form's own problems follow `its form:`, with the path of the component that holds them, such as `the form's component 1:`. [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety) explains when these checks run.
 
 ## Forms
 

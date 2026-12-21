@@ -7,7 +7,7 @@ related:
   - panels/branding
   - deployment/doctor
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 By default a panel's first document holds its painted shell, and the browser draws the page once it has the renderer's bundle. `Panel.SSR` puts the page in that document: the rows of a list, the fields of a form, the figures of a dashboard. It takes a Node process on each host, so it's off until you ask for it, and a panel without it needs only its binary.

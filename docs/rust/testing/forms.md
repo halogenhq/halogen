@@ -5,8 +5,7 @@ type: how-to
 related:
   - testing/index
   - testing/resources
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -78,7 +77,7 @@ A guest's upload answers `401`, a refused one `403`, and an unknown field or a r
 
 ## See also
 
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Testing** [Test resource pages and writes](resources.md)
 - **Testing** [Smoke-test every resource](smoke-tests.md)
 - **Reference** [Testing helpers and assertions](reference.md)

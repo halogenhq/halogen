@@ -53,5 +53,5 @@ Test [panel admission](../../users-and-access/index.md#panel-access) with an adm
 
 - Testing: [Smoke-test every resource](smoke-tests.md)
 - Testing: [Test accounts](accounts.md)
-- Explanation: [Types and boot checks](../concepts/type-safety.md)
+- Explanation: [Types and boot checks](../../getting-started/how-it-works.md#type-safety)
 - How-to: [Control field access](../../users-and-access/authorization.md#field-authorization)

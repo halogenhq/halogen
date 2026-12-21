@@ -8,7 +8,7 @@ related:
   - reference/boot-errors
   - reference/compile-errors
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 When a panel behaves differently on two machines, start with [configuration and environment](configuration.md). When a declaration fails, use the stage that reported it to find the relevant check.
@@ -50,6 +50,6 @@ If `laravel.New` returns a registration error, [diagnose the boot failure](boot-
 
 ## See also
 
-- [Types, boot checks and request checks](../concepts/type-safety.md) explains when Halogen can detect a problem.
-- [Run and develop a panel](../getting-started/development.md) covers the local workflow.
+- [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety) explains when Halogen can detect a problem.
+- [Run and develop a panel](../../getting-started/installation.md#development) covers the local workflow.
 - [Flash data, validation and errors](../../shared/routes.md#flash-and-errors) describes the response to a failed request.

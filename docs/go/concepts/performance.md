@@ -6,7 +6,7 @@ related:
   - tables/large-tables
   - tables/search
   - deployment/performance
-  - concepts/request-lifecycle
+  - getting-started/how-it-works
 ---
 
 Start with the visit that feels slow, and measure its queries, its response and the browser's work apart. In The Forge, at a million posts, the notification bell's reload runs four queries and the posts list runs 16. Three of the bell's open each of The Forge's requests: its title by the address, the user's place on its staff, and their roles, which the Permissions plugin reads once a request. The difference is the props that each visit asks the server for.
@@ -23,7 +23,7 @@ A [lazy list](../../tables/large-tables.md#show-the-list-before-its-records) dra
 
 The browser keeps the schema and the navigation across visits. The server still answers the navigation's checks on each visit, so that a role that changed shows at once, and sends the navigation again only when what it holds differs. The navigation lists the user's pinned [screens](../../integrations/screens.md) too, one query of their table. A relationship filter's options depend on the user, so they travel in a prop of their own beside them.
 
-A list loads whole models, since policies, hooks and computed columns take the record. What reaches the browser is a separate [projection](schema-and-renderers.md#schema-and-request-values) of the shown columns. Move a large document or a binary value that no list needs onto a related model.
+A list loads whole models, since policies, hooks and computed columns take the record. What reaches the browser is a separate [projection](../../getting-started/how-it-works.md#schema-and-request-values) of the shown columns. Move a large document or a binary value that no list needs onto a related model.
 
 A [relationship column](../../tables/relationship-columns.md) loads the related records of the page's rows in one query for each relation, as the posts list loads its authors. A count, a presence check, a sum or an average of a relation takes one query for the page, with a subquery for each value.
 

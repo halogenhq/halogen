@@ -4,10 +4,9 @@ description: Locate package APIs, environment settings, console commands and dec
 type: explanation
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 The server reference connects declarations to their public APIs and searchable diagnostics. Choose the feature guide when building a workflow; use this section when you need a signature, setting or error.
@@ -41,6 +40,6 @@ Start with [Diagnose a failed boot](boot-errors.md). Choose [panel configuration
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - Reference: [Testing helpers and assertions](../testing/reference.md)

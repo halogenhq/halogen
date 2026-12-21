@@ -4,10 +4,9 @@ description: Export panel spans and retain typed security events for investigati
 type: how-to
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Use request spans to locate slow panel operations and typed events to follow access decisions. Configure application logging and restrict who can read the resulting traces and logs.

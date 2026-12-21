@@ -4,8 +4,7 @@ description: Exercise basic resource access and writes for each role, nested res
 type: how-to
 related:
   - testing/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -59,6 +58,6 @@ The boot checks don't read the database. Run `halogen:doctor --strict` after the
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - Testing: [Test resource pages and writes](resources.md)
 - Testing: [Keep each role's view in a snapshot](authorization.md#keep-each-roles-view-in-a-snapshot)

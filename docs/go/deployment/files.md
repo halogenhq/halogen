@@ -4,10 +4,9 @@ description: Choose where Shop keeps product images, pending uploads and generat
 type: how-to
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Shop publishes product photos and keeps pending files and customer exports private. Configure the disks in [Laravel Go](https://laravel.com/go/docs/0.x/filesystem) before naming them on the panel.

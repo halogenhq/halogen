@@ -4,14 +4,14 @@ description: Find exact diagnostics, their causes and configuration fixes for re
 type: reference
 related:
   - reference/boot-errors
-  - concepts/type-safety
+  - getting-started/how-it-works
   - resources/record-pages
   - users-and-access/tenancy
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Find the message that the boot reported for your declaration, then correct the configuration it names. The examples use Shop's names, and your report names your own types, columns and paths. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run, and [Diagnose a failed boot](boot-errors.md) shows the whole report.
+Find the message that the boot reported for your declaration, then correct the configuration it names. The examples use Shop's names, and your report names your own types, columns and paths. [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety) explains when these checks run, and [Diagnose a failed boot](boot-errors.md) shows the whole report.
 
 A resource or a page is named by its type, as `ProductResource` or `SettingsPage`, and a record page by its resource and its slug, as ``ProductResource's record page `shelf` ``. A message that starts with `the` names the resource or the page by its slug.
 

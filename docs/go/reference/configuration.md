@@ -18,7 +18,7 @@ Use [panel settings](../../panels/configuration.md) for choices that vary by pan
 | Variable | What to set |
 |---|---|
 | `APP_NAME` | The default brand and page title suffix. Override it with `Panel.BrandName`. |
-| `APP_ENV`, `APP_DEBUG` | Use `production` and `false` for a release. The generated admission rule and [development tools](../getting-started/coding-agents.md) allow only `local` and `testing`. |
+| `APP_ENV`, `APP_DEBUG` | Use `production` and `false` for a release. The generated admission rule and [development tools](../../getting-started/coding-agents.md) allow only `local` and `testing`. |
 | `APP_KEY` | Share one key across instances. It protects cookies, upload tokens, signed URLs and stored authenticator secrets. |
 | `APP_URL` | The public HTTPS origin for links in mail and notifications. Its host matters for [passkeys](../../users-and-access/mfa.md#offer-passkeys). |
 | `APP_BASE_PATH` | The application directory if you start the binary elsewhere. |

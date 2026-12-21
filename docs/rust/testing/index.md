@@ -4,17 +4,16 @@ description: Choose HTTP tests, framework fakes and browser checks for your pane
 type: explanation
 related:
   - testing/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/request-lifecycle
+  - getting-started/how-it-works
 ---
 
 Start with the decision you want to check. Use an HTTP request to find out which orders a staff member sees. Use a Laravel Rust fake to check what shipping an order dispatches. Open a browser to check where focus lands after the shipping dialog closes.
 
 ## A first request
 
-Follow the [request](../concepts/request-lifecycle.md) through the panel. A read gives you page props to inspect. For a write, check the response and read the saved record.
+Follow the [request](../../getting-started/how-it-works.md#request-lifecycle) through the panel. A read gives you page props to inspect. For a write, check the response and read the saved record.
 
 ```mermaid
 flowchart LR
@@ -54,6 +53,6 @@ Look up the request builders, page assertions and fake helpers in the [test kit 
 
 ## See also
 
-- **Explanation** [The life of a write](../concepts/writes.md)
+- **Explanation** [The life of a write](../../getting-started/how-it-works.md#writes)
 - **How-to** [Test frontend contracts and accessibility](../../shared/write-a-renderer.md#frontend-conformance)
 - **Reference** [Server events](../reference/events.md)

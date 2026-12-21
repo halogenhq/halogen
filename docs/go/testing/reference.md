@@ -390,7 +390,7 @@ The package also runs Halogen's own builder parity, `ReadParity` with its `Asser
 
 ## The development server
 
-[`DevMCP`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#DevMCP) calls the tools of [`halogen:mcp`](../getting-started/coding-agents.md) without its transport, and a test needs no build tag for it.
+[`DevMCP`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#DevMCP) calls the tools of [`halogen:mcp`](../../getting-started/coding-agents.md) without its transport, and a test needs no build tag for it.
 
 | Function or method | Does |
 |---|---|

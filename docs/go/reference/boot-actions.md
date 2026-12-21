@@ -6,12 +6,12 @@ related:
   - actions
   - panels/command-palette
   - forms/field-basics
-  - concepts/type-safety
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Find the panel and resource in the [registration error](../concepts/type-safety.md), then match the message below. The examples use Shop's names. Halogen reports the action's registered name, such as `mark-as-shipped`.
+Find the panel and resource in the [registration error](../../getting-started/how-it-works.md#type-safety), then match the message below. The examples use Shop's names. Halogen reports the action's registered name, such as `mark-as-shipped`.
 
 ## Actions and key bindings
 

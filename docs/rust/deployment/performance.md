@@ -4,10 +4,9 @@ description: Measure panel requests and bound query, count, widget and asset cos
 type: how-to
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Measure a slow panel visit before changing it. Use [request traces](observability.md#export-traces) to separate time in the database from authorization, validation and writes. Compare the result with [how the panel loads data](../concepts/performance.md).

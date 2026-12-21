@@ -5,10 +5,10 @@ type: explanation
 related:
   - testing/forms
   - testing/browser-tests
-  - getting-started/quickstart
-  - concepts/type-safety
+  - getting-started/tutorial
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/request-lifecycle
+  - getting-started/how-it-works
 ---
 
 Start with a decision the panel makes for a user. An HTTP test can tell you which orders a staff member sees. A framework fake can tell you which events a write dispatched. A browser test can tell you where focus goes when a modal closes.
@@ -19,7 +19,7 @@ Shop's `tests.New(t)` boots the application with its seed in an isolated databas
 
 ::include[../../../go/examples/shop/docs/testing/index/tests/orders_test.go#testing/index/2]{meta='title="tests/orders_test.go"'}
 
-`ActingAs` supplies the user for the [request](../concepts/request-lifecycle.md). The request reaches the policies before the page reads its props or a write validates its input, and a write's response comes after its transaction commits. `AssertOK` checks that the list opened. `halogentest.ReadList` reads its table, whose assertions chain: `AssertTableColumnExists` looks up the column by its name in the schema, and the record assertions take the order's route key, its number.
+`ActingAs` supplies the user for the [request](../../getting-started/how-it-works.md#request-lifecycle). The request reaches the policies before the page reads its props or a write validates its input, and a write's response comes after its transaction commits. `AssertOK` checks that the list opened. `halogentest.ReadList` reads its table, whose assertions chain: `AssertTableColumnExists` looks up the column by its name in the schema, and the record assertions take the order's route key, its number.
 
 Both numbers contain `8700`. If the tab stops filtering, the search still finds both orders and the count fails. If the list hides both, the assertion for the pending number fails too.
 
@@ -54,6 +54,6 @@ The [`halogentest` package](https://pkg.go.dev/halogenhq.dev/halogen/halogentest
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - How-to: [Write an action](../../actions/index.md#write-an-action)
 - Testing: [Test frontend contracts and accessibility](../../shared/write-a-renderer.md#frontend-conformance)

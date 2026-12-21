@@ -5,8 +5,7 @@ type: how-to
 related:
   - testing/index
   - reference/events
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -23,7 +22,7 @@ The update sends what the Edit page submits with the country changed, so the cus
 
 The shipment runs `MarkAsShipped` with the order number and empty input. Its predicate checks the resource's slug and the change to shipped. When no event matches, `assert_write_event` lists the events that the fake received.
 
-A [write](../concepts/writes.md) that changes nothing emits no `RecordUpdated`. Transactional events arrive on commit, and secret values stay redacted. Faking events stops the listeners that record activity and undo. To test an undo, install the fake after the original write.
+A [write](../../getting-started/how-it-works.md#writes) that changes nothing emits no `RecordUpdated`. Transactional events arrive on commit, and secret values stay redacted. Faking events stops the listeners that record activity and undo. To test an undo, install the fake after the original write.
 
 ## Assert a security event
 
@@ -64,6 +63,6 @@ Use `assert_draft_synced`, from `AssertsCollaboration`, to check that an edit re
 ## See also
 
 - **Reference** [Server events](../reference/events.md)
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Testing** [Smoke-test every resource](smoke-tests.md)
 - **Reference** [Testing helpers and assertions](reference.md)

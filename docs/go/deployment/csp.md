@@ -4,13 +4,12 @@ description: Allow required content sources and collect policy reports before en
 type: how-to
 related:
   - deployment/index
-  - concepts/request-lifecycle
-  - concepts/type-safety
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Configure the sources your content needs through the panel's Content Security Policy. The first middleware of the [panel's own stack](../concepts/request-lifecycle.md#routes-and-the-panel-stack) sends the policy with a fresh nonce on every response that the stack handles.
+Configure the sources your content needs through the panel's Content Security Policy. The first middleware of the [panel's own stack](../../getting-started/how-it-works.md#routes-and-the-panel-stack) sends the policy with a fresh nonce on every response that the stack handles.
 
 ## Allow the sources your content needs
 
@@ -88,6 +87,6 @@ For blocked images, inspect `img-src` reports and allow the intended origin. Giv
 
 ## See also
 
-- Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
+- Explanation: [Declarations, the schema and the renderer](../../getting-started/how-it-works.md#schema-and-renderers)
 - Reference: [Asset modules, manifests and loading](../../shared/element-contract.md#asset-module-contract)
 - How-to: [Draw custom fields, columns, entries and hook content](../../extending/custom-components.md#draw)

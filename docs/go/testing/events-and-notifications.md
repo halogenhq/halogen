@@ -4,13 +4,12 @@ description: Assert write and security events, notification delivery, broadcasts
 type: how-to
 related:
   - testing/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
 
-Use Laravel Go's fakes to inspect the side effects of the panel's requests. Start with [test setup](set-up.md) and [the life of a write](../concepts/writes.md).
+Use Laravel Go's fakes to inspect the side effects of the panel's requests. Start with [test setup](set-up.md) and [the life of a write](../../getting-started/how-it-works.md#writes).
 
 ## Assert a write event
 
@@ -54,6 +53,6 @@ The broadcast assertions take the record's primary key. `AssertDraftSynced` chec
 
 ## See also
 
-- Explanation: [The life of a write](../concepts/writes.md)
+- Explanation: [The life of a write](../../getting-started/how-it-works.md#writes)
 - Reference: [Server events](../reference/events.md)
 - Testing: [Smoke-test every resource](smoke-tests.md)

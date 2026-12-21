@@ -4,10 +4,9 @@ description: Build, inspect and operate the services that a production panel req
 type: explanation
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 A panel release includes the application binary, its runtime configuration and the services that finish its work. Begin with the [framework deployment guide](https://laravel.com/go/docs/0.x/deployment); this section covers Halogen's access, storage, worker and browser requirements.
@@ -40,6 +39,6 @@ Read [security boundaries](../concepts/security.md) before choosing production a
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - How-to: [Deploy a panel](deployment.md)
 - Explanation: [Testing a panel](../testing/index.md)

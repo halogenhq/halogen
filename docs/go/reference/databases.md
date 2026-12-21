@@ -3,13 +3,13 @@ title: Database compatibility and behavior
 description: Choose a database driver, and check how each engine handles substring search, full-text indexes, sorting and competing saves.
 type: reference
 related:
-  - getting-started/compatibility
+  - getting-started/installation
   - tables/search
   - tables/search
   - resources/lifecycle-hooks
   - concepts/performance
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Shop runs the same orders resource on four database engines. Your application lists the [drivers](https://laravel.com/go/docs/0.x/database#drivers) in `laravel.Options.Drivers`, `DATABASE_URL` names the engine, and Halogen reads the connection's dialect when it builds a query. Search, sorting and write locks differ between engines, as this page lists.

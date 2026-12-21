@@ -5,14 +5,13 @@ type: reference
 related:
   - getting-started/coming-from-filament
   - reference/server-api
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 roadmap: [P65]
 ---
 
-Start with the Filament 6 class or method you use. The right column shows where to put the corresponding declaration in Rust. For a walkthrough, see [Coming from Filament](../getting-started/coming-from-filament.md).
+Start with the Filament 6 class or method you use. The right column shows where to put the corresponding declaration in Rust. For a walkthrough, see [Coming from Filament](../../getting-started/coming-from-filament.md).
 
 ## The rules of the translation
 
@@ -352,6 +351,6 @@ These Filament features have no direct setting or generator in a Rust panel.
 ## See also
 
 - **Reference** [Server imports and macros](server-api.md)
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **How-to** [Organize the navigation](../../panels/navigation.md)
 - **Testing** [Find an assertion](../testing/reference.md)

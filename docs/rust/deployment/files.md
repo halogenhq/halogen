@@ -4,10 +4,9 @@ description: Choose storage and upload limits for a deployed panel.
 type: how-to
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Define the application’s disks in [Laravel Rust](https://laravel.com/rust/docs/0.x/filesystem). Keep working files private. Choose the final destination and visibility of each field’s files separately.

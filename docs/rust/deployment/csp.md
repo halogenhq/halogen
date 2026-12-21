@@ -4,10 +4,9 @@ description: Allow required content sources and collect policy reports before en
 type: how-to
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Allow product images from a CDN while keeping the panel's default restrictions on scripts and styles. Review the [security boundaries](../concepts/security.md) and collect browser reports before enforcing a change.
