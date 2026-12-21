@@ -207,6 +207,15 @@ func (a Access) Hide(record schema.ResourceRecord) {
 	a.HideItems(record)
 }
 
+// HideEntries removes from states, what a form's entries show of its record,
+// the values and the URLs of the names that the access hides.
+func (a Access) HideEntries(states schema.EntryStates) {
+	a.Hide(states.Values)
+	for column := range a.hidden {
+		delete(states.URLs, column)
+	}
+}
+
 // HideItems removes the values of the hidden fields of each list's items
 // from record, and leaves its own.
 func (a Access) HideItems(record schema.ResourceRecord) {

@@ -77,7 +77,11 @@ func reads(t *testing.T, client *laraveltest.Client, role models.Role, resource 
 }
 
 func hiding(slug string) *halogen.Resource[models.Meetup, models.User] {
-	return panels.NewResource[models.Meetup]().Slug(slug).WithoutCreatePage().
+	return creating(slug).WithoutCreatePage()
+}
+
+func creating(slug string) *halogen.Resource[models.Meetup, models.User] {
+	return panels.NewResource[models.Meetup]().Slug(slug).
 		Policy(Policy[models.Meetup]{
 			ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup,
 		}).
@@ -930,5 +934,52 @@ func TestARecordsTagCoversTheRelatedRecordsThatItsReadLeavesOut(t *testing.T) {
 			stale := script.WithHeader("If-Match", saved.Header.Get("ETag")).Patch("evenings", meetup.ID, map[string]any{"title": "Rust Hanoi, again"})
 			halogentest.AssertProblemStatus(t, stale, http.StatusPreconditionFailed)
 		})
+	}
+}
+
+// The entry shows a column beside the field that writes it, and has no ability of its own in a form.
+func TestAFormsEntryGoesByTheAbilityOfTheFieldBesideIt(t *testing.T) {
+	client := feed(t, hiding("prices").
+		Form(func(m *models.Meetup) *form.Form {
+			return form.New(
+				form.NewTextInput(&m.Title),
+				form.NewTextInput(&m.Price).VisibleFor(adminsAlone),
+				entries.NewTextEntry(&m.Price).URLFunc(func(*models.Meetup) string { return "/fees" }),
+			)
+		}).
+		API(func(*models.Meetup) *api.Access { return api.NewReadAccess() }).
+		AI(func(*models.Meetup) *ai.Access { return ai.NewReadAccess() }))
+	meetup := lineUp(t, client)
+	page := "/feed/prices/" + itoa(meetup.ID)
+
+	for role, sees := range map[models.Role]bool{models.RoleAdmin: true, models.RoleEditor: false} {
+		browser := tests.As(t, client, role).WithoutRedirects()
+		type sent struct {
+			record map[string]any
+			urls   map[string]string
+		}
+		ways := map[string]sent{}
+		for way, path := range map[string]string{"the View page": page, "the edit page": page + "/edit"} {
+			answer := browser.Get(path).AssertOK()
+			ways[way] = sent{answer.Prop[map[string]any]("record"), answer.Prop[map[string]string]("entryUrls")}
+		}
+		view := browser.Get(page + "/record-view").AssertOK().JSON[schema.RecordView]()
+		record := map[string]any{}
+		for name, value := range view.Record {
+			record[name] = value
+		}
+		ways["the record's view"] = sent{record, view.EntryURLs}
+		for way, sent := range ways {
+			_, value := sent.record["price"]
+			_, url := sent.urls["price"]
+			if value != sees || url != sees {
+				t.Errorf("%s sends the %s the price: %v, and its URL: %v", way, role, value, url)
+			}
+		}
+		for program, read := range reads(t, client, role, "prices", meetup.ID) {
+			if _, price := read["price"]; price != sees {
+				t.Errorf("the %s's %s reads the price: %v", role, program, price)
+			}
+		}
 	}
 }
