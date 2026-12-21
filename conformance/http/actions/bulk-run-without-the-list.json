@@ -1,0 +1,24 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator may not list the staff, so no bulk run on them starts, whether it names them by key or takes every match of a search: its toast would name them.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/bulk-actions/delete",
+                "query": { "search": "a" },
+                "json": { "all": true }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/bulk-actions/delete",
+                "json": { "keys": ["1", "2"] }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

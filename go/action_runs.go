@@ -773,11 +773,11 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if err := pg.refuseReadOnly(r, action.Schema.Name, runSelection); err != nil {
 		return web.Fail(err)
 	}
+	// The outcomes name records, whichever way they were selected.
+	if err := pg.resource.authorizeViewAny(r); err != nil {
+		return web.Fail(err)
+	}
 	if asksOnly(r) {
-		// A run asks the policy about each record, and these name none.
-		if err := pg.resource.authorizeViewAny(r); err != nil {
-			return web.Fail(err)
-		}
 		return pg.asked(r, action)
 	}
 	if err := pg.panel.accounts.CheckAction(r, action.Schema, nil, false); err != nil {
