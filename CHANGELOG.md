@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A list or a whole selection that a message shares reaches the model as its table's state, its tab, search, filters, sort and group, as `list-records` takes them, never as its whole address, which may carry what isn't the table's, such as a link's token, in Rust and Go.
 - A provider's error shows no part of a key that it quotes. Go cut a long answer before it took the key out, so a key across the cut kept its start. A provider's URL shows without the credentials that a gateway's user, query or fragment may hold, in Rust's `Settings` `Debug` and Go's logs and spans, and Go's spans name a tool that the model made up as `unknown`.
 - In Go, a step stopped before its provider counted a token spends a token of each byte that it sent and wrote, as in Rust, on the answer's row and the user's day. OpenAI counts a step at its end alone, so stopping each answer spared the daily budget. Rust's count of what a cut-short step wrote takes the model's calls too.
+- In Go, a step that a stop or the run's time limit ends right after its provider counted it spends its tokens on the user's day. The day's count ran on the ended run's context, so it failed and the step spent nothing.
 - The assistant runs an approved write once. An approval read before its answer went on to other proposals is a `409`, rather than running the first round's writes again, in Rust and Go. In Rust, a message sent while an approval resumes the answer is a `409` too, rather than a second run beside the first.
 - An approved `delete-record` runs at the version that its card found, also when the call sent `null` or an empty version, so a record saved since is `stale`, in Rust and Go.
 - An approved bulk action that its card narrows to one record runs as the bulk action, never as a record action of the same name, in Rust and Go.
@@ -438,6 +439,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, `--generate` writes a text input and a column for a `Decimal`, as in Go. It left the column out as one that Halogen can't edit.
 - In Go, the panel boots with the form that `--generate` writes over a bool or a column with a database default that the model gives none, and with the resource of an `OrderItem` beside an `Order` with `Items`, whose relation manager took the resource's name and is `OrderItemsManager`.
 - Go's `halogen.*` spans cover an export, a reorder and the global search, and an imported row's check, query and write beside its validation, under `import`, as in Rust. `halogen.write` times the storing of the record alone, whoever saves: a page, the HTTP API, an AI client, an undo or a relation manager.
+- In Go, each request of `halogentest.NewAssistant`, with the run that it starts, is work of its own in the test's transaction, so a test that stops or follows a held run from another goroutine waits for the run's queries. A query of the run, or of the message that started it, that met the stop's open transaction failed with `db.ErrSavepointOpen`, and the run ended before its step.
 
 ## [0.4.1] - 2026-12-17
 
