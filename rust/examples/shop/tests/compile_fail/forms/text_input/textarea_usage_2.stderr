@@ -1,5 +1,5 @@
 error[E0277]: a text field can't edit a column of type `i32`
- --> tests/compile_fail/forms/textarea/usage_2.rs:7:27
+ --> tests/compile_fail/forms/text_input/textarea_usage_2.rs:7:27
   |
 7 |     let _ = Textarea::new(Product::stock);
   |             ------------- ^^^^^^^^^^^^^^ this column isn't text

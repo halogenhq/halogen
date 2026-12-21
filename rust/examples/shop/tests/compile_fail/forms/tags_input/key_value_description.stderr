@@ -1,5 +1,5 @@
 error[E0277]: a key-value field can't edit a column of type `Option<String>`
- --> tests/compile_fail/forms/key_value/description.rs:8:22
+ --> tests/compile_fail/forms/tags_input/key_value_description.rs:8:22
   |
 8 |     form.components((KeyValue::new(Product::description),))
   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't a JSON object of text or a list of pairs of text
