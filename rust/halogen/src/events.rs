@@ -58,6 +58,7 @@
 //! | [`EmailChangeReverted`] | The old address's link that undid or blocked a change | `warn` |
 //! | [`ImpersonationStarted`] | A user who began to act as another | `warn` |
 //! | [`ImpersonationStopped`] | A user who stopped acting as another | `info` |
+//! | [`AccountDeleted`] | A user who deleted their own account from the profile | `warn` |
 //! | [`AccessTokenCreated`] | A user created a personal access token | `info` |
 //! | [`AccessTokenRevoked`] | A user, or an admin, revoked a personal access token | `info` |
 //! | [`AiClientAuthorized`] | A user, or an organization's identity provider, granted an AI client access | `info` |
@@ -66,7 +67,9 @@
 //! | [`AiGrantRefused`] | The authorization server refused an identity provider's grant | `warn` |
 //!
 //! They run their listeners as they are dispatched, outside any transaction. A listener that fails
-//! is reported, and the request goes on.
+//! is reported, and the request goes on. [`AccountDeleted`] is the exception: the deletion's
+//! transaction dispatches it before the user's row goes, so that a listener marked
+//! `#[listener(at_dispatch)]` still finds the user, and the others run once it commits.
 //!
 //! Beside them, the panel dispatches Laravel's own events, `laravel::auth::events`, once for each
 //! login, sign-up and reset, so that a listener of the application's hears the panel's as it hears the
@@ -736,6 +739,24 @@ pub struct EmailChangeReverted {
 impl SecurityEvent for EmailChangeReverted {
     fn log(&self) {
         tracing::warn!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel email change reverted");
+    }
+}
+
+/// A user deleted their own account from the profile. The deletion's transaction dispatches it
+/// before the user's row goes, and logs it at `warn` once it commits.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct AccountDeleted {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user whose account it was.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for AccountDeleted {
+    fn log(&self) {
+        tracing::warn!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel account deleted");
     }
 }
 

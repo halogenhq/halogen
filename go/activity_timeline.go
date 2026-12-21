@@ -27,7 +27,7 @@ const pageSaved = "page_saved"
 // The event of a deleted record's files that their disk keeps.
 const filesNotDeleted = "files_not_deleted"
 
-var activityEvents = []string{"created", "updated", "deleted", filesNotDeleted, pageSaved, "logged_in", "logged_out", "password_reset", "authorization_denied", "export_downloaded", "import_started", "import_finished", "import_failed", "import_cancelled"}
+var activityEvents = []string{"created", "updated", "deleted", filesNotDeleted, pageSaved, "logged_in", "logged_out", "password_reset", "account_deleted", "authorization_denied", "export_downloaded", "import_started", "import_finished", "import_failed", "import_cancelled"}
 
 type timelinePage struct {
 	schema.ActivityPage

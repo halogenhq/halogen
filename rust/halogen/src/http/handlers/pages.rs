@@ -124,6 +124,13 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         nodes.extend(icon_nodes::of(&state));
         props.insert("multiFactorAuthentication", state);
     }
+    if let Some(deletion) = &panel.auth.account_deletion
+        && panel.is_profile(TypeId::of::<P>())
+    {
+        let url = panel.url(&format!("/{}", page.slug()));
+        let state = deletion.state(&panel, &user, request.session()?, url).await?;
+        props.insert("accountDeletion", state);
+    }
     if places_ai_access {
         props.insert("aiAccess", crate::ai::account::own_prop(panel.shared(), &user));
     }

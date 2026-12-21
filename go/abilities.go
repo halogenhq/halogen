@@ -303,6 +303,9 @@ func (p *panel) listAbilities() *abilityList {
 		declared: map[string]*ability.Declaration{}, reported: map[*ability.Declaration]bool{}, resourceOf: p.resourceOf,
 	}
 	list.add(p.access, p.activity.page)
+	if p.accountDeletion != nil {
+		list.add(p.accountDeletion.ability)
+	}
 	if p.factors != nil {
 		for _, provider := range p.factors.Providers() {
 			for _, action := range p.factorActions[provider.ID()] {

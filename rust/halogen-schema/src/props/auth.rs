@@ -268,6 +268,20 @@ pub struct AuthSetUpRequiredMultiFactorAuthenticationProps {
     pub continue_url: Option<Option<String>>,
 }
 
+/// The profile's section that deletes the user's account, which a recent confirmation of the user's
+/// password or second factor comes before.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AccountDeletionState {
+    /// The profile's own URL, where a `DELETE` deletes the account, then logs the user out and leads to
+    /// the login page.
+    pub url: String,
+    /// Why the user may not delete their account, which the section shows in place of its button: the
+    /// policy's reason, or that the user acts as another. Absent when they may.
+    pub denial: Option<String>,
+}
+
 /// The user's multi-factor authentication, by provider, which the profile's section and the set-up
 /// page show and change. A provider that the panel doesn't offer is left out.
 #[serde_with::skip_serializing_none]

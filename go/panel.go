@@ -98,6 +98,7 @@ type panel struct {
 	savedViews            SavedViewStore
 	pages                 []*schemaPage
 	profile               *schemaPage
+	accountDeletion       *accountDeletion
 	mfa                   *accounts.MultiFactorAuthentication
 	factors               *accountflows.MultiFactor
 	factorActions         map[string][]*bind.Action
