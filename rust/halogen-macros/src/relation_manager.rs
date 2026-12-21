@@ -2,7 +2,7 @@ use darling::FromMeta;
 use darling::util::{Flag, PreservedStrExpr};
 use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
-use quote::{quote, quote_spanned};
+use quote::{format_ident, quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::visit::{self, Visit};
 use syn::{GenericArgument, Ident, ImplItem, ItemImpl, LitStr, Path, PathArguments, Type};
@@ -16,11 +16,20 @@ use crate::resource::{self, Context};
 pub(crate) struct Manager {
     pub owner: Path,
     pub relation: Ident,
-    pub foreign_key: Option<Ident>,
+    pub link: Option<Link>,
     pub uses: Uses,
     pub badge: Option<Ident>,
     pub is_visible: Option<Ident>,
     pub join_row: Option<JoinRowForm>,
+}
+
+/// What relates a record to the owner, which an associate writes and a dissociate clears.
+pub(crate) enum Link {
+    /// The related model's column that holds the owner's key, which `foreign_key` names.
+    ForeignKey(Ident),
+    /// The related model's `#[morph_to]` relation, which `morph_to` names, whose type and key columns
+    /// point at the owner.
+    MorphTo(Ident),
 }
 
 pub(crate) struct JoinRowForm {
@@ -88,6 +97,7 @@ struct ManagerArgs {
     icon: Option<PreservedStrExpr>,
     record_title_attribute: Option<PreservedStrExpr>,
     foreign_key: Option<Path>,
+    morph_to: Option<Path>,
     version: Option<Path>,
     input: Option<Path>,
     database_transactions: Option<bool>,
@@ -103,6 +113,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         icon,
         record_title_attribute,
         foreign_key,
+        morph_to,
         version,
         input,
         database_transactions,
@@ -127,19 +138,33 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
     };
     owner.segments.pop_punct();
     let model_ident = &model.segments.last().expect("a path has a segment").ident;
-    let foreign_key = match foreign_key {
-        Some(column) => match &column.segments.iter().collect::<Vec<_>>()[..] {
-            [.., model, column] if model.ident == *model_ident => Some(column.ident.clone()),
-            _ => {
-                return Err(syn::Error::new_spanned(
-                    column,
-                    format!(
-                        "`foreign_key` is the column of `{model_ident}` that holds the owner's key, such as `{model_ident}::user_id`"
-                    ),
-                ));
-            }
-        },
-        None => None,
+    // `Post::user_id` names `user_id` of the related model `Post`.
+    let member = |path: &Path, message: String| match &path.segments.iter().collect::<Vec<_>>()[..] {
+        [.., model, member] if model.ident == *model_ident => Ok(member.ident.clone()),
+        _ => Err(syn::Error::new_spanned(path, message)),
+    };
+    let link = match (foreign_key, morph_to) {
+        (Some(_), Some(morph_to)) => {
+            return Err(syn::Error::new_spanned(
+                morph_to,
+                "`foreign_key` and `morph_to` both name what relates a record to the owner: name `foreign_key` for a \
+                 `#[has_many]` or `#[has_one]` relation, or `morph_to` for a `#[morph_many]` one",
+            ));
+        }
+        (Some(column), None) => Some(Link::ForeignKey(member(
+            &column,
+            format!(
+                "`foreign_key` is the column of `{model_ident}` that holds the owner's key, such as `{model_ident}::user_id`"
+            ),
+        )?)),
+        (None, Some(relation)) => Some(Link::MorphTo(member(
+            &relation,
+            format!(
+                "`morph_to` is the `#[morph_to]` relation of `{model_ident}` that points at the owner, such as \
+                 `{model_ident}::commentable`"
+            ),
+        )?)),
+        (None, None) => None,
     };
     if let (Some(version), true) = (&version, without_version_check) {
         return Err(syn::Error::new_spanned(
@@ -172,12 +197,14 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         (uses.associate, "AssociateAction"),
         (uses.dissociate, "DissociateAction"),
     ] {
-        if let (Some(span), None) = (span, &foreign_key) {
+        if let (Some(span), None) = (span, &link) {
             return Err(syn::Error::new(
                 span,
                 format!(
-                    "`{name}` writes the related records' foreign key: name it, as in \
-                     `#[halogen::relation_manager(relationship = .., foreign_key = {model_ident}::user_id)]`"
+                    "`{name}` writes what relates a record to the owner: name the related records' foreign key, as in \
+                     `#[halogen::relation_manager(relationship = .., foreign_key = {model_ident}::user_id)]`, or the \
+                     `#[morph_to]` relation of a `#[morph_many]` relation's records, as in `morph_to = \
+                     {model_ident}::commentable`"
                 ),
             ));
         }
@@ -235,7 +262,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         Manager {
             owner,
             relation,
-            foreign_key,
+            link,
             uses,
             badge,
             is_visible,
@@ -354,7 +381,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let Manager {
         owner,
         relation,
-        foreign_key,
+        link,
         uses,
         join_row,
         ..
@@ -438,47 +465,150 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
         }
     });
-    let foreign_key_fns = foreign_key.as_ref().map(|column| {
-        quote_spanned!(column.span()=>
-            /// Sets `record`'s foreign key to `value`, the owner's key, or `null`, as the column's type
-            /// decodes it.
-            async fn set_foreign_key(record: &mut ResourceModel, value: Value) -> ::laravel::Result<()> {
-                fn decode<T: ::halogen::form::FormValue>(
-                    _: ::laravel::model::Column<ResourceModel, T>,
-                    value: Value,
-                ) -> ::core::option::Option<T::Input> {
-                    T::decode(value)
-                }
-                let value = decode(ResourceModel::#column, value).ok_or_else(|| {
-                    ::laravel::Error::msg(::std::format!(
-                        "{}'s foreign key `{}::{}` doesn't hold the key of `{}`",
-                        ::core::stringify!(#resource),
-                        ::core::any::type_name::<ResourceModel>(),
-                        ::core::stringify!(#column),
-                        ::core::any::type_name::<OwnerModel>(),
-                    ))
-                })?;
-                through(&ResourceModel::#column, record.update()).#column(value).await?;
-                ::core::result::Result::Ok(())
-            }
-
-            /// Whether the foreign key's column holds `null`, which dissociating writes.
-            fn is_nullable_foreign_key() -> bool {
-                fn nullable<T: ::halogen::form::FormValue>(_: ::laravel::model::Column<ResourceModel, T>) -> bool {
-                    T::NULLABLE
-                }
-                nullable(ResourceModel::#column)
-            }
+    // The relation a link names, checked by its field's type: a foreign key relates the records of a
+    // `#[has_many]` or `#[has_one]` relation, and a `#[morph_to]` relation those of a `#[morph_many]` one.
+    let link_check = |span: Span, kinds: TokenStream, message: &str, note: &str| {
+        quote_spanned!(span=>
+            const _: fn() = || {
+                #[diagnostic::on_unimplemented(message = #message, label = "the owner's relation", note = #note)]
+                trait Linked {}
+                #kinds
+                fn linked<T: Linked>(_: for<'a> fn(&'a OwnerModel) -> &'a T) {}
+                linked(|owner| &owner.#relation);
+            };
         )
+    };
+    let link_fns = link.as_ref().map(|link| match link {
+        Link::ForeignKey(column) => {
+            let check = link_check(
+                column.span(),
+                quote! {
+                    impl<N> Linked for ::laravel::model::HasMany<N> {}
+                    impl<N> Linked for ::laravel::model::HasOne<N> {}
+                },
+                "`foreign_key` names the column of a `#[has_many]` or `#[has_one]` relation's records, and the owner's relation is a `{Self}`",
+                "name a `#[morph_many]` relation's `morph_to`, and a `#[has_many_through]` relation nothing, since it only reads",
+            );
+            quote_spanned!(column.span()=>
+                #check
+
+                /// Sets `record`'s foreign key to `value`, the owner's key, or `null`, as the column's type
+                /// decodes it.
+                async fn set_foreign_key(record: &mut ResourceModel, value: Value) -> ::laravel::Result<()> {
+                    fn decode<T: ::halogen::form::FormValue>(
+                        _: ::laravel::model::Column<ResourceModel, T>,
+                        value: Value,
+                    ) -> ::core::option::Option<T::Input> {
+                        T::decode(value)
+                    }
+                    let value = decode(ResourceModel::#column, value).ok_or_else(|| {
+                        ::laravel::Error::msg(::std::format!(
+                            "{}'s foreign key `{}::{}` doesn't hold the key of `{}`",
+                            ::core::stringify!(#resource),
+                            ::core::any::type_name::<ResourceModel>(),
+                            ::core::stringify!(#column),
+                            ::core::any::type_name::<OwnerModel>(),
+                        ))
+                    })?;
+                    through(&ResourceModel::#column, record.update()).#column(value).await?;
+                    ::core::result::Result::Ok(())
+                }
+
+                /// Relates `record` to `owner` through its foreign key.
+                async fn associate(owner: &OwnerModel, record: &mut ResourceModel) -> ::laravel::Result<()> {
+                    let key = ::halogen::json::to_value(owner)?[<OwnerModel as ::laravel::model::Model>::META.key.name()].clone();
+                    set_foreign_key(record, key).await
+                }
+
+                /// Clears `record`'s foreign key.
+                async fn dissociate(record: &mut ResourceModel) -> ::laravel::Result<()> {
+                    set_foreign_key(record, Value::Null).await
+                }
+
+                /// The columns that relate a record to the owner.
+                fn link_columns() -> ::std::vec::Vec<&'static str> {
+                    ::std::vec![::laravel::model::Column::name(&ResourceModel::#column)]
+                }
+
+                /// Whether the foreign key's column holds `null`, which dissociating writes.
+                fn is_nullable_link() -> bool {
+                    fn nullable<T: ::halogen::form::FormValue>(_: ::laravel::model::Column<ResourceModel, T>) -> bool {
+                        T::NULLABLE
+                    }
+                    nullable(ResourceModel::#column)
+                }
+            )
+        }
+        Link::MorphTo(morph) => {
+            let check = link_check(
+                morph.span(),
+                quote!(impl<N> Linked for ::laravel::model::MorphMany<N> {}),
+                "`morph_to` names the `#[morph_to]` relation of a `#[morph_many]` relation's records, and the owner's relation is a `{Self}`",
+                "name a `#[has_many]` or `#[has_one]` relation's `foreign_key`, and a `#[has_many_through]` relation nothing, since it only reads",
+            );
+            let (morph_type, morph_id) = (format_ident!("{morph}_type"), format_ident!("{morph}_id"));
+            quote_spanned!(morph.span()=>
+                #check
+
+                /// Points `record`'s `#[morph_to]` relation at `owner`, writing its type and key columns.
+                async fn associate(owner: &OwnerModel, record: &mut ResourceModel) -> ::laravel::Result<()> {
+                    record.update().#morph(owner).await?;
+                    ::core::result::Result::Ok(())
+                }
+
+                /// Clears `record`'s `#[morph_to]` relation: its type and key columns hold `null`.
+                async fn dissociate(record: &mut ResourceModel) -> ::laravel::Result<()> {
+                    fn cleared<T: ::halogen::form::FormValue>(
+                        column: ::laravel::model::Column<ResourceModel, T>,
+                    ) -> ::laravel::Result<T::Input> {
+                        T::decode(Value::Null).ok_or_else(|| {
+                            ::laravel::Error::msg(::std::format!(
+                                "{}'s `{}` holds no NULL, which dissociating writes",
+                                ::core::stringify!(#resource),
+                                ::laravel::model::Column::name(&column),
+                            ))
+                        })
+                    }
+                    through(&ResourceModel::#morph_type, record.update())
+                        .#morph_type(cleared(ResourceModel::#morph_type)?)
+                        .#morph_id(cleared(ResourceModel::#morph_id)?)
+                        .await?;
+                    ::core::result::Result::Ok(())
+                }
+
+                /// The columns that relate a record to the owner: the type and the key of its `#[morph_to]`
+                /// relation.
+                fn link_columns() -> ::std::vec::Vec<&'static str> {
+                    ::std::vec![
+                        ::laravel::model::Column::name(&ResourceModel::#morph_type),
+                        ::laravel::model::Column::name(&ResourceModel::#morph_id),
+                    ]
+                }
+
+                /// Whether the `#[morph_to]` relation's columns hold `null`, which dissociating writes.
+                fn is_nullable_link() -> bool {
+                    fn nullable<T: ::halogen::form::FormValue>(_: ::laravel::model::Column<ResourceModel, T>) -> bool {
+                        T::NULLABLE
+                    }
+                    nullable(ResourceModel::#morph_type) && nullable(ResourceModel::#morph_id)
+                }
+            )
+        }
     });
     let dissociate_check = uses.dissociate.map(|_| {
+        let message = match link {
+            Some(Link::MorphTo(morph)) => format!(
+                "{{}} can't dissociate a record: the columns `{morph}_type` and `{morph}_id` of its `#[morph_to]` relation \
+                 hold no NULL. Make both `Option`s, or remove `DissociateAction` and `DissociateBulkAction`"
+            ),
+            _ => String::from(
+                "{} can't dissociate a record: its foreign key holds no NULL. Make the column an `Option`, or remove \
+                 `DissociateAction` and `DissociateBulkAction`",
+            ),
+        };
         quote! {
-            if !is_nullable_foreign_key() {
-                problems.push(::std::format!(
-                    "{} can't dissociate a record: its foreign key holds no NULL. Make the column an `Option`, or \
-                     remove `DissociateAction` and `DissociateBulkAction`",
-                    ::core::stringify!(#resource),
-                ));
+            if !is_nullable_link() {
+                problems.push(::std::format!(#message, ::core::stringify!(#resource)));
             }
         }
     });
@@ -657,10 +787,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             quote! {
                 ::halogen::relation_manager::ManagerAction::Associate => {
                     allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                    let key = ::halogen::json::to_value(scope.owner)?
-                        [<OwnerModel as ::laravel::model::Model>::META.key.name()]
-                        .clone();
-                    set_foreign_key(&mut record, key).await?;
+                    associate(scope.owner, &mut record).await?;
                 }
             }
         });
@@ -681,10 +808,11 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 && candidate.action() != ::halogen::relation_manager::ManagerAction::Create
         })
     };
-    let check_foreign_key = foreign_key.as_ref().map(|column| {
+    // A user to whom the related resource's form locks what relates a record to the owner links none.
+    let check_link = link.as_ref().map(|_| {
         quote! {
             let access = scope.related.schema().form_access(user).await?;
-            if access.is_locked(::laravel::model::Column::name(&ResourceModel::#column)) {
+            if link_columns().into_iter().any(|column| access.is_locked(column)) {
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
         }
@@ -703,7 +831,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         quote! {
             name if name == ::halogen::schema::BuiltinActionName::Dissociate.as_str() => {
                 ::core::option::Option::Some(::std::boxed::Box::pin(async move {
-                    set_foreign_key(record.downcast_mut()?, Value::Null).await
+                    dissociate(record.downcast_mut()?).await
                 }))
             }
         }
@@ -715,7 +843,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     if action == ::halogen::schema::BuiltinActionName::Dissociate.as_str() {
                         let user = self.user.ok_or_else(|| ::laravel::abort(403))?;
                         let scope = self.scope;
-                        #check_foreign_key
+                        #check_link
                     }
                     ::core::result::Result::Ok(())
                 })
@@ -785,7 +913,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 // A check is authorized as the run is, and stops before it links.
                 if input.is_check() {
                     if action == ::halogen::relation_manager::ManagerAction::Associate {
-                        #check_foreign_key
+                        #check_link
                     }
                     for key in keys {
                         let record = match ::halogen::macro_support::parse_key::<Key>(key) {
@@ -1204,6 +1332,35 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             (&managed(OwnerModel::#relation)).join_row()
         }
 
+        // A `#[has_many_through]` relation, which reaches its records through another model and only
+        // reads, told apart from the others by its field's type.
+        struct Loaded<T>(::core::marker::PhantomData<T>);
+
+        trait ReachesThrough {
+            fn is_through(&self) -> bool {
+                true
+            }
+        }
+
+        impl<N> ReachesThrough for Loaded<::laravel::model::HasManyThrough<N>> {}
+
+        trait ReachesDirectly {
+            fn is_through(&self) -> bool {
+                false
+            }
+        }
+
+        impl<T> ReachesDirectly for &Loaded<T> {}
+
+        /// Whether the relation is a `#[has_many_through]`, whose records the manager lists and creates,
+        /// attaches or associates none of.
+        fn is_through() -> bool {
+            fn loaded<T>(_: for<'a> fn(&'a OwnerModel) -> &'a T) -> Loaded<T> {
+                Loaded(::core::marker::PhantomData)
+            }
+            (&loaded(|owner| &owner.#relation)).is_through()
+        }
+
         trait ReadsJoinRows {
             fn join_rows(
                 &self,
@@ -1275,7 +1432,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         #attach_fn
         #detach_fn
         #join_row_fns
-        #foreign_key_fns
+        #link_fns
         #linkable_fn
 
         /// What a run changed in `record` since `before`, as the related resource's write events
@@ -1594,6 +1751,125 @@ mod tests {
         assert!(
             error.starts_with("`join_row_form` fills the join rows that `AttachAction` writes"),
             "{error}"
+        );
+    }
+
+    fn issues_manager(actions: TokenStream) -> TokenStream {
+        quote!(
+            impl halogen::RelationManagerHooks for IssuesRelationManager {
+                fn form(form: Form<Issue>) -> Form<Issue> {
+                    form
+                }
+
+                fn table(table: Table<Issue>) -> Table<Issue> {
+                    table
+                }
+
+                #actions
+            }
+        )
+    }
+
+    #[test]
+    fn a_morph_many_manager_points_the_records_morph_to_relation_at_the_owner() {
+        let manager = issues_manager(quote!(
+            fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+                actions.add::<AssociateAction>()
+            }
+
+            fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+                actions.add::<DissociateAction>()
+            }
+        ));
+        let expanded = expand(
+            quote!(
+                relationship = Post::issues,
+                morph_to = Issue::lead,
+                record_title_attribute = Issue::subject
+            ),
+            manager,
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            expanded.contains("record . update () . lead (owner) . await ?"),
+            "{expanded}"
+        );
+        assert!(
+            expanded.contains(
+                ". lead_type (cleared (ResourceModel :: lead_type) ?) . lead_id (cleared (ResourceModel :: lead_id) ?)"
+            ),
+            "a dissociate clears the type and the key together: {expanded}"
+        );
+        assert!(
+            expanded.contains("impl < N > Linked for :: laravel :: model :: MorphMany < N >"),
+            "the relation's field is checked to be a `#[morph_many]`: {expanded}"
+        );
+    }
+
+    #[test]
+    fn a_manager_names_one_link() {
+        let error = expand(
+            quote!(
+                relationship = Post::issues,
+                foreign_key = Issue::lead_id,
+                morph_to = Issue::lead
+            ),
+            issues_manager(TokenStream::new()),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.starts_with("`foreign_key` and `morph_to` both name what relates a record to the owner"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_morph_to_names_a_relation_of_the_related_model() {
+        let error = expand(
+            quote!(relationship = Post::issues, morph_to = Post::lead),
+            issues_manager(TokenStream::new()),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.starts_with("`morph_to` is the `#[morph_to]` relation of `Issue`"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn an_associate_asks_for_the_link_of_either_kind() {
+        let manager = issues_manager(quote!(
+            fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+                actions.add::<AssociateAction>()
+            }
+        ));
+        let error = expand(
+            quote!(relationship = Post::issues, record_title_attribute = Issue::subject),
+            manager,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("`morph_to = Issue::commentable`"), "{error}");
+    }
+
+    #[test]
+    fn a_through_manager_creates_nothing_by_default() {
+        let expanded = expand(
+            quote!(relationship = Category::comments),
+            issues_manager(TokenStream::new()),
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            expanded.contains("impl < N > ReachesThrough for Loaded < :: laravel :: model :: HasManyThrough < N >>"),
+            "{expanded}"
+        );
+        assert!(
+            expanded.contains("if is_through () { :: halogen :: relation_manager :: HeaderActions :: < IssuesRelationManager > :: new () }"),
+            "{expanded}"
         );
     }
 }

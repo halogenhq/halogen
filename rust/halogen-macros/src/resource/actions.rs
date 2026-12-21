@@ -257,7 +257,12 @@ fn manager_lists(declaration: &Declaration, uses: &Uses) -> syn::Result<TokenStr
         "header_actions",
         "HeaderActions",
         "relation_manager",
-        quote!(::halogen::relation_manager::HeaderActions::<#resource>::new().add::<::halogen::action::CreateAction>()),
+        // A `#[has_many_through]` relation only reads, so its manager's header creates nothing by default.
+        quote!(if is_through() {
+            ::halogen::relation_manager::HeaderActions::<#resource>::new()
+        } else {
+            ::halogen::relation_manager::HeaderActions::<#resource>::new().add::<::halogen::action::CreateAction>()
+        }),
     )?;
     Ok(quote! {
         let record_actions = ::halogen::macro_support::ActionsSpec::from(#record_actions);

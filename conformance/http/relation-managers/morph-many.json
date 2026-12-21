@@ -1,0 +1,118 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A meetup's issues are those whose lead points at the meetup by its type and its key. An editor finds the scheduled issue on the WebAssembly meetup's tab, whose Associate offers the issues that aren't sent and lead with something else. A moderator, who organises the meetup but doesn't compose the newsletter, links nothing. The editor associates the year in review, which the tab then lists, and dissociates it again, and the post whose key the meetup of issue 2 shares lists no issue.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/edit", "query": { "relation": "issues" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:issues": {
+                        "resource": {
+                            "table": {
+                                "headerActions": [
+                                    { "name": "create", "$etc": true },
+                                    { "name": "associate", "$etc": true }
+                                ],
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "records": { "data": [{ "number": 5, "subject": "WebAssembly beyond the browser", "$etc": true }], "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/relations/issues/actions/associate/fields/records/options",
+                "query": { "search": "" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "6", "label": "The year in review" }] }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/relations/issues/actions/associate",
+                "persona": "moderator",
+                "from": "/admin/forge/meetups/6/edit?relation=issues",
+                "json": { "records": ["6"] }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/6/edit?relation=issues" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/edit", "query": { "relation": "issues" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:issues": { "records": { "data": [{ "number": 5, "$etc": true }], "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/relations/issues/actions/associate",
+                "from": "/admin/forge/meetups/6/edit?relation=issues",
+                "json": { "records": ["6"] }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/6/edit?relation=issues" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/edit", "query": { "relation": "issues" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:issues": {
+                        "records": {
+                            "data": [
+                                { "number": 6, "subject": "The year in review", "$etc": true },
+                                { "number": 5, "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/relations/issues/6/actions/dissociate",
+                "from": "/admin/forge/meetups/6/edit?relation=issues",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/6/edit?relation=issues" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/edit", "query": { "relation": "issues" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:issues": { "records": { "data": [{ "number": 5, "$etc": true }], "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/2/edit", "query": { "relation": "issues" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "relationManager:issues": { "records": { "data": [], "$etc": true }, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

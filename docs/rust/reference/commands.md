@@ -102,7 +102,7 @@ Run the migrations first, so that the generator reads the columns' lengths and u
 
 ## Relation manager generation [#makehalogen-relation-manager]
 
-`make:halogen-relation-manager` takes the owner model and the relation, a `#[has_many]`, `#[has_one]` or `#[belongs_to_many]` field. It writes `src/admin/relation_managers/<relation>.rs` and adds the manager to the owner's resource.
+`make:halogen-relation-manager` takes the owner model and the relation, a `#[has_many]`, `#[has_one]`, `#[has_many_through]`, `#[morph_many]`, `#[belongs_to_many]`, `#[morph_to_many]` or `#[morphed_by_many]` field. It writes `src/admin/relation_managers/<relation>.rs` and adds the manager to the owner's resource.
 
 ```shell
 laravel make:halogen-relation-manager Customer orders

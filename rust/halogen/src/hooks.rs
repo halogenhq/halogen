@@ -483,8 +483,8 @@ pub trait RelationManagerHooks: ModelResource + Sized {
     /// The model that owns the related records: `User` in `relationship = User::posts`.
     type Owner: Send + Sync + 'static;
 
-    /// The join row of a `#[belongs_to_many]` relation, whose fields `join_row_form` lays out. `()`
-    /// without one.
+    /// The join row of a `#[belongs_to_many]`, `#[morph_to_many]` or `#[morphed_by_many]` relation,
+    /// whose fields `join_row_form` lays out. `()` without one.
     type JoinRow: Send + Sync + 'static;
 
     /// The form of the create and edit modals, built on `form`.
@@ -524,7 +524,8 @@ pub trait RelationManagerHooks: ModelResource + Sized {
         actions
     }
 
-    /// The actions in the tab's header. Without it, the header shows Create.
+    /// The actions in the tab's header. Without it, the header shows Create, or nothing for a
+    /// `#[has_many_through]` relation, which only reads.
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         actions
     }

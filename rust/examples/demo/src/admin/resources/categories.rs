@@ -1,10 +1,11 @@
-use halogen::Icon;
-use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditAction, ViewAction};
+use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditAction, UrlAction, ViewAction};
 use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
 use halogen::table::{ColorColumn, SortDirection, Table, TextColumn};
+use halogen::{Icon, ResourcePage, SubNavigation};
 
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
+use crate::admin::relation_managers::SectionCommentsRelationManager;
 use crate::admin::resources::PostResource;
 use crate::models::{Category, CategoryPolicy, Publication};
 
@@ -91,13 +92,27 @@ impl halogen::ResourceHooks for CategoryResource {
     }
 
     /// A category shows little, so its row opens it in a modal rather than on its own page, as its
-    /// edit does.
+    /// edit does. Its Comments lead to the readers' comments on the section's posts.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.group(
             ActionGroup::new()
                 .add_with::<ViewAction>(|definition| definition.in_modal())
+                .add_url(
+                    UrlAction::new("Comments")
+                        .label(Newsroom::CommentsNavigation)
+                        .icon(Icon::MessageSquare)
+                        .url_with(|category: &Category| {
+                            let section = CategoryResource::url(ResourcePage::View(&category.slug)).ok()?;
+                            Some(format!("{section}/comments"))
+                        }),
+                )
                 .add::<EditAction>()
                 .add::<DeleteAction>(),
         )
+    }
+
+    /// A section's page and the readers' comments on its posts, which its editor moderates there.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages.view().relation::<SectionCommentsRelationManager>()
     }
 }

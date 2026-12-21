@@ -79,7 +79,8 @@ func Panel() *halogen.Panel[models.User] {
 	// The programme under the meetup's details on its View page, as the
 	// Agenda page lists it, with that page's columns, actions and policy.
 	// The edit form writes the slots itself, so the edit page leaves it out.
-	meetups.RelationManagers(halogen.NewResourceRelationManager(agenda).HiddenOn(schema.OperationEdit))
+	// Beside it, the newsletter's issues that announce the meetup.
+	meetups.RelationManagers(halogen.NewResourceRelationManager(agenda).HiddenOn(schema.OperationEdit), MeetupIssues())
 
 	renderer := react.New()
 
@@ -295,7 +296,7 @@ func newsroomResources(posts *Resource[models.Post], comments *Resource[models.C
 		comments,
 		Media(),
 		archivedPosts(posts),
-		Categories().NavigationIcon(schema.IconFolder).NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
+		withSectionComments(Categories()).NavigationIcon(schema.IconFolder).NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
 		tags,
 		meetups,
 		agenda,

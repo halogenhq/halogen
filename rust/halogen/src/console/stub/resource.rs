@@ -92,11 +92,12 @@ pub(in crate::console) struct RelationManager<'a> {
     pub related_module: &'a str,
     pub relation: &'a str,
     pub related: &'a Model,
-    /// Whether the relation is a `#[belongs_to_many]`, whose records the manager attaches and detaches.
+    /// Whether the relation links its records through a join table, as a `#[belongs_to_many]` does,
+    /// so that the manager attaches and detaches them.
     pub many: bool,
-    /// The related model's column that holds the owner's key, which the relation fills in, so the
-    /// form leaves it out.
-    pub foreign_key: Option<&'a str>,
+    /// The related model's columns that relate a record to the owner, its foreign key or its morph's
+    /// type and key, which the relation fills in, so the form leaves them out.
+    pub filled: &'a [String],
     /// Whether to choose the fields and columns from the related model's fields.
     pub generate: bool,
     pub relations: &'a [Relation],
@@ -113,7 +114,7 @@ impl RelationManager<'_> {
     /// The relation manager, from the template `relation-manager.rs.stub`.
     pub(in crate::console) fn render(&self, project: &Project) -> String {
         let related = &self.related.name;
-        let skip: Vec<&str> = self.foreign_key.into_iter().collect();
+        let skip: Vec<&str> = self.filled.iter().map(String::as_str).collect();
         let mut body = Body::new(
             self.related,
             self.related_module,

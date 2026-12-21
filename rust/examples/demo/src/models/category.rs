@@ -1,10 +1,10 @@
 use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, HasManyThrough, IntoCreate, create, factory, model};
 use laravel::str::Str;
 use laravel::time::Timestamp;
 
-use crate::models::{Post, Publication, Records, Role, User};
+use crate::models::{Comment, Post, Publication, Records, Role, User};
 
 /// A section of the magazine, such as News or Releases under it, found by its slug in URLs, as in
 /// `/admin/categories/news/edit`.
@@ -30,6 +30,9 @@ pub struct Category {
     pub parent: BelongsTo<Option<Category>>,
     #[has_many]
     pub posts: HasMany<Post>,
+    /// The readers' comments on the section's posts, which its editors moderate.
+    #[has_many_through(Category::posts, Post::comments)]
+    pub comments: HasManyThrough<Comment>,
 }
 
 /// The taxonomy is the editors'. Contributors list no categories; everyone else reads them.
