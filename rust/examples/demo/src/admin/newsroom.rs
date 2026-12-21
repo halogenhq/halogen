@@ -127,6 +127,8 @@ pub enum Newsroom {
     IssuesPlural,
     #[key("issues.navigation")]
     IssuesNavigation,
+    #[key("issues.led_with")]
+    IssuesLedWith,
     #[key("deliveries.model")]
     DeliveriesModel,
     #[key("deliveries.plural")]

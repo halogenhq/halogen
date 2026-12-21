@@ -62,6 +62,7 @@
     "deliveries.plural": "deliveries",
     "deliveries.navigation": "Deliveries",
     "issues.navigation": "Issues",
+    "issues.led_with": "Issues that led with it",
     "staff.model": "staff member",
     "staff.plural": "staff",
     "staff.navigation": "Staff",

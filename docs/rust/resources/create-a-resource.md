@@ -34,7 +34,7 @@ Created tests/customers_resource.rs, whose first run writes the schema's snapsho
 
 The command finds the model through the modules and re-exports of `src/lib.rs`, and reads the model's table through its own connection. It exports the resource from `src/admin/resources/mod.rs` and registers it on the panel in `src/admin/mod.rs`, or prints the line to add when it can't place it. It uses `CustomerPolicy`, or writes a policy when the model has none, and leaves the model's file alone. It formats the files with your rustfmt settings.
 
-Without `--generate`, you get an empty form and an empty table, and the command reads no table. With it, the command fills the form, the list and its filters in, and writes a relation manager for each `#[has_many]` and `#[belongs_to_many]` relation, and the resource's tests.
+Without `--generate`, you get an empty form and an empty table, and the command reads no table. With it, the command fills the form, the list and its filters in, and writes the resource's tests and a [relation manager](relation-managers.md) for each relation that lists records: `#[has_many]`, `#[has_many_through]`, `#[morph_many]`, `#[belongs_to_many]`, `#[morph_to_many]` and `#[morphed_by_many]`.
 
 :::warning
 A generated policy lets every panel user list, create, edit and delete records. [Restrict those abilities](authorization.md) before you deploy.

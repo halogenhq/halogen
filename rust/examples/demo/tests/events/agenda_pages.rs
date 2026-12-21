@@ -192,7 +192,10 @@ async fn the_meetups_view_page_lists_its_programme_as_the_agenda_page_does(app: 
     view.component("Halogen/Resources/View")
         .equals(
             "relationManagers",
-            json!([{ "name": "agenda_items", "label": "Agenda", "icon": "list-ordered" }]),
+            json!([
+                { "name": "agenda_items", "label": "Agenda", "icon": "list-ordered" },
+                { "name": "issues", "label": "Issues that led with it", "icon": "send" },
+            ]),
         )
         .equals(
             "relationManager:agenda_items.resource.slug",

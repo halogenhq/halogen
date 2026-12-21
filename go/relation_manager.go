@@ -71,13 +71,17 @@ type relationManager struct {
 	problems []error
 
 	// What the panel resolves, once for each resource of R it binds to.
-	booted    bool
-	bootErr   error
-	resolved  bind.Relation
-	localKey  []int
-	foreign   []int
-	nullable  bool
-	headerSet []bind.ActionItem
+	booted   bool
+	bootErr  error
+	resolved bind.Relation
+	localKey []int
+	foreign  []int
+	nullable bool
+	// A morph_many relation's type column, which holds the owner's morph name beside its key in foreign, and its
+	// field of R.
+	morphType      bind.TypeColumn
+	morphTypeField []int
+	headerSet      []bind.ActionItem
 	// The actions that link records to the owner and unlink them, among attach, associate, detach and dissociate.
 	links   []string
 	pickers map[string]bind.Records
@@ -88,10 +92,12 @@ type relationManager struct {
 }
 
 // NewRelationManager returns the manager of relation, the owner's field of
-// a has_many or belongs_to_many relationship, labelled with the
-// relationship's name as a headline, such as "Reviewed Posts". Its header
-// creates a record, and its rows edit and delete one, unless it sets its own
-// actions.
+// a has_many, has_many_through, morph_many, belongs_to_many, morph_to_many or
+// morphed_by_many relationship, labelled with the relationship's name as a
+// headline, such as "Reviewed Posts". Its header creates a record, and its
+// rows edit and delete one, unless it sets its own actions. A
+// has_many_through relationship only reads, so its header creates nothing
+// by default.
 func (Typed[U]) NewRelationManager[O, R any](relation func(owner *O) *[]R) *RelationManager[O, R, U] {
 	return newRelationManager[U, O, R](func(owner *O) any { return relation(owner) })
 }
@@ -204,8 +210,9 @@ func (m *RelationManager[O, R, U]) FormWithExtra[I any, F FormSchema](build func
 // of records, over a probe of J, the struct of the join table's columns that
 // the table's join-row columns read. An attach validates them and writes
 // what they hold into the join row of each record that it links; a column
-// that no field writes keeps its default. It needs a belongs_to_many
-// relation and action.NewAttachAction in the header. The modal uploads no
+// that no field writes keeps its default. It needs a belongs_to_many,
+// morph_to_many or morphed_by_many relation and action.NewAttachAction in
+// the header. The modal uploads no
 // file and runs no AfterStateUpdated, and a select gives its choices with
 // Options.
 func (m *RelationManager[O, R, U]) JoinRowForm[J any, F FormSchema](build func(row *J) F) *RelationManager[O, R, U] {
@@ -336,10 +343,12 @@ func (m *RelationManager[O, R, U]) AfterDelete(hook func(ctx context.Context, re
 
 // CreateRecordFunc creates the related record through write in place of the
 // model's insert, as a resource's CreateRecordFunc does. write receives the
-// record with a has_one or has_many relation's foreign key set, and the
-// manager attaches the one that it returns through a belongs_to_many
-// relation. The header's action.NewCreateAction with a CreateFunc of its own
-// takes that one.
+// record with a has_one or has_many relation's foreign key set, or a
+// morph_many relation's type and key, and the manager attaches the one that
+// it returns through a relation with a join table. A has_many_through
+// relation relates nothing, so its Create needs one of these creates. The
+// header's action.NewCreateAction with a CreateFunc of its own takes that
+// one.
 func (m *RelationManager[O, R, U]) CreateRecordFunc(write func(ctx context.Context, record *R) (*R, error)) *RelationManager[O, R, U] {
 	(&Resource[R, U]{engine: m.engine.declared}).CreateRecordFunc(write)
 
@@ -364,9 +373,10 @@ func (m *RelationManager[O, R, U]) DeleteRecordFunc(write func(ctx context.Conte
 }
 
 // HeaderActions sets the actions of the manager's header, by default
-// action.NewCreateAction(): any of it, action.NewAttachAction() for a
-// belongs_to_many relation and action.NewAssociateAction() for a has_many
-// one.
+// action.NewCreateAction(), or none for a has_many_through relation: any of
+// it, action.NewAttachAction() for a belongs_to_many, morph_to_many or
+// morphed_by_many relation and action.NewAssociateAction() for a has_many or
+// morph_many one.
 func (m *RelationManager[O, R, U]) HeaderActions(items ...action.Item) *RelationManager[O, R, U] {
 	m.engine.header, m.engine.headerDeclared = items, true
 
@@ -514,11 +524,18 @@ func (m *relationManager) resolveOnce() []error {
 		return []error{err}
 	}
 	m.resolved = relation
-	if !slices.Contains([]string{"has_one", "has_many", "belongs_to_many"}, relation.Kind) {
-		return []error{fmt.Errorf("its %s relation is a %s: a relation manager takes a has_one, a has_many or a belongs_to_many", relation.Name, relation.Kind)}
+	if !slices.Contains([]string{"has_one", "has_many", "has_many_through", "morph_many", "belongs_to_many", "morph_to_many", "morphed_by_many"}, relation.Kind) {
+		return []error{fmt.Errorf("its %s relation is a %s: a relation manager takes a has_one, a has_many, a has_many_through, a morph_many, a belongs_to_many, a morph_to_many or a morphed_by_many", relation.Name, relation.Kind)}
 	}
 	var problems []error
-	if relation.Kind != "belongs_to_many" {
+	switch {
+	case m.joins():
+		key, err := model.KeyField(m.owner.Type())
+		if err != nil {
+			return []error{err}
+		}
+		m.ownerKey = key.Index
+	case !m.isThrough():
 		ownerFields, relatedFields := db.Fields(m.owner.Type()), db.Fields(m.of.Type())
 		local := slices.IndexFunc(ownerFields, func(f db.Field) bool { return f.Column == relation.LocalKey })
 		foreign := slices.IndexFunc(relatedFields, func(f db.Field) bool { return f.Column == relation.ForeignKey })
@@ -527,12 +544,15 @@ func (m *relationManager) resolveOnce() []error {
 		}
 		m.localKey, m.foreign = ownerFields[local].Index, relatedFields[foreign].Index
 		m.nullable = m.of.Type().FieldByIndex(m.foreign).Type.Kind() == reflect.Pointer
-	} else {
-		key, err := model.KeyField(m.owner.Type())
-		if err != nil {
-			return []error{err}
+		m.morphType = relation.MorphType(m.owner.Type())
+		if m.morphType.Column != "" {
+			morphType := slices.IndexFunc(relatedFields, func(f db.Field) bool { return f.Column == m.morphType.Column })
+			if morphType < 0 {
+				return []error{fmt.Errorf("its %s relation's type, %s of %s, isn't a column: add the field", relation.Name, m.morphType.Column, m.of.Type().Name())}
+			}
+			m.morphTypeField = relatedFields[morphType].Index
+			m.nullable = m.nullable && m.of.Type().FieldByIndex(m.morphTypeField).Type.Kind() == reflect.Pointer
 		}
-		m.ownerKey = key.Index
 	}
 	target := bind.ActionTarget{Probe: bind.ProbeOf(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	m.headerSet, m.pickers = nil, map[string]bind.Records{}
@@ -540,6 +560,10 @@ func (m *relationManager) resolveOnce() []error {
 	attaches := false
 	header := m.header
 	if !m.headerDeclared {
+		// A has_many_through relation only reads, so its default header creates nothing.
+		if m.isThrough() {
+			header = nil
+		}
 		header = append(slices.Clone(header), m.defaultTransfers()...)
 	}
 	for i, item := range header {
@@ -562,6 +586,10 @@ func (m *relationManager) resolveOnce() []error {
 		case bind.BuiltinCreate:
 			if action.Create != nil {
 				m.declared.lifecycle.createRecord = action.Create
+			}
+			if m.isThrough() && m.declared.lifecycle.createRecord == nil {
+				problems = append(problems, fmt.Errorf("its %s action creates through the %s relation, a has_many_through, which only reads: give the action its own create with CreateFunc, or the manager a CreateRecordFunc, or leave the action out of HeaderActions", name, relation.Name))
+				continue
 			}
 		case bind.BuiltinExport:
 			if m.declared.exporter == nil {
@@ -617,8 +645,19 @@ func (m *relationManager) resolveOnce() []error {
 	return problems
 }
 
+// joins reports whether the relation links its records through a join table, as a belongs_to_many, a morph_to_many
+// and a morphed_by_many do.
+func (m *relationManager) joins() bool {
+	return slices.Contains([]string{"belongs_to_many", "morph_to_many", "morphed_by_many"}, m.resolved.Kind)
+}
+
+// isThrough reports whether the relation reaches its records through another model's, which only reads.
+func (m *relationManager) isThrough() bool {
+	return m.resolved.Kind == "has_many_through"
+}
+
 func (m *relationManager) resolveJoinForm(attaches bool) []error {
-	if m.resolved.Kind != "belongs_to_many" {
+	if !m.joins() {
 		return []error{fmt.Errorf("its JoinRowForm writes a join row, which the %s relation, a %s, has none of: remove it", m.resolved.Name, m.resolved.Kind)}
 	}
 	if m.joinRow.Kind() != reflect.Struct {
@@ -661,7 +700,7 @@ func (m *relationManager) joinColumnProblems(columns []bind.JoinRowColumn) []err
 	if len(columns) == 0 {
 		return nil
 	}
-	if m.resolved.Kind != "belongs_to_many" {
+	if !m.joins() {
 		return []error{fmt.Errorf("its table shows the %s column of a join row, which the %s relation, a %s, has none of: show a column of %s", columns[0].Field.Column, m.resolved.Name, m.resolved.Kind, m.of.Type().Name())}
 	}
 	row := columns[0].Row
@@ -735,11 +774,15 @@ func (m *relationManager) readJoinRows(ctx context.Context, owner any, row refle
 		{Name: "Row", Type: row, Tag: `db:"halogen_row,embed"`},
 	})))
 	ownerKey := reflect.ValueOf(owner).Elem().FieldByIndex(m.ownerKey).Interface()
-	err := db.Table(relation.JoinTable).
+	query := db.Table(relation.JoinTable).
 		Select(columns...).
 		Where(relation.ParentColumn, "=", ownerKey).
-		WhereIn(relation.RelatedColumn, keys).
-		GetInto(ctx, scanned.Interface())
+		WhereIn(relation.RelatedColumn, keys)
+	// A polymorphic join table holds the rows of every model that the relation links.
+	if morph := relation.MorphType(m.owner.Type()); morph.Column != "" {
+		query = query.Where(relation.JoinTable+"."+morph.Column, "=", morph.Name)
+	}
+	err := query.GetInto(ctx, scanned.Interface())
 	if err != nil {
 		return nil, err
 	}
@@ -849,20 +892,27 @@ func (m *relationManager) rowActions() []*bind.Action {
 	return actions
 }
 
-// Attach and Detach need a belongs_to_many, Associate and Dissociate a has_one or a has_many whose key may be NULL.
+// Attach and Detach need a join table, Associate and Dissociate a has_one, a has_many or a morph_many whose key may be
+// NULL, and a has_many_through links nothing.
 func (m *relationManager) linkProblem(builtin bind.Builtin) error {
 	relation := m.resolved
+	if m.isThrough() {
+		return fmt.Errorf("its %s action links records to the owner, but the %s relation, a has_many_through, only reads: remove it", builtin, relation.Name)
+	}
 	switch builtin {
 	case bind.BuiltinAttach, bind.BuiltinDetach:
-		if relation.Kind != "belongs_to_many" {
+		if !m.joins() {
 			return fmt.Errorf("its %s action links through a join table, which the %s relation, a %s, has none of: use action.New%sAction", builtin, relation.Name, relation.Kind, map[bind.Builtin]string{bind.BuiltinAttach: "Associate", bind.BuiltinDetach: "Dissociate"}[builtin])
 		}
 	case bind.BuiltinAssociate, bind.BuiltinDissociate:
-		if relation.Kind == "belongs_to_many" {
+		if m.joins() {
 			return fmt.Errorf("its %s action sets a foreign key, which the %s relation, a %s, has none of: use action.New%sAction", builtin, relation.Name, relation.Kind, map[bind.Builtin]string{bind.BuiltinAssociate: "Attach", bind.BuiltinDissociate: "Detach"}[builtin])
 		}
 		if builtin == bind.BuiltinDissociate && !m.nullable {
-			return fmt.Errorf("it can't dissociate a record: its foreign key %s holds no NULL. Make %s's field a pointer, or remove action.NewDissociateAction and action.NewDissociateBulkAction", m.resolved.ForeignKey, m.of.Type().Name())
+			if m.morphType.Column != "" {
+				return fmt.Errorf("it can't dissociate a record: its columns %s and %s hold no NULL. Make both of %s's fields pointers, or remove action.NewDissociateAction and action.NewDissociateBulkAction", m.morphType.Column, relation.ForeignKey, m.of.Type().Name())
+			}
+			return fmt.Errorf("it can't dissociate a record: its foreign key %s holds no NULL. Make %s's field a pointer, or remove action.NewDissociateAction and action.NewDissociateBulkAction", relation.ForeignKey, m.of.Type().Name())
 		}
 	}
 
@@ -968,20 +1018,32 @@ func (m *relationManager) binding(owner any) *relationBinding {
 		related: func() rows.Rows { return m.related(owner, name) },
 		pickers: m.pickers,
 	}
-	switch m.resolved.Kind {
-	case "has_one", "has_many":
+	switch {
+	case m.isThrough():
+	case !m.joins():
 		local := reflect.ValueOf(owner).Elem().FieldByIndex(m.localKey).Interface()
-		foreign := m.resolved.ForeignKey
+		foreign, morph := m.resolved.ForeignKey, m.morphType
 		binding.fill = func(record any) error {
-			return setField(reflect.ValueOf(record).Elem().FieldByIndex(m.foreign), local)
+			value := reflect.ValueOf(record).Elem()
+			if morph.Column != "" {
+				if err := setField(value.FieldByIndex(m.morphTypeField), morph.Name); err != nil {
+					return err
+				}
+			}
+			return setField(value.FieldByIndex(m.foreign), local)
+		}
+		// A morph_many relation's records point at the owner by its type and its key.
+		linked, cleared := db.Values{foreign: local}, db.Values{foreign: nil}
+		if morph.Column != "" {
+			linked[morph.Column], cleared[morph.Column] = morph.Name, nil
 		}
 		binding.associate = func(ctx context.Context, record any) error {
-			return m.of.Update(ctx, record, db.Values{foreign: local})
+			return m.of.Update(ctx, record, linked)
 		}
 		binding.dissociate = func(ctx context.Context, record any) error {
-			return m.of.Update(ctx, record, db.Values{foreign: nil})
+			return m.of.Update(ctx, record, cleared)
 		}
-	case "belongs_to_many":
+	default:
 		binding.created = func(ctx context.Context, key any) error {
 			return m.owner.AttachTo(ctx, owner, name, key)
 		}

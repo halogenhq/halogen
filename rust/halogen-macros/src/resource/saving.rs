@@ -1,6 +1,7 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Ident;
+use syn::ext::IdentExt;
 
 use super::Declaration;
 use super::has_many::HasManyCode;
@@ -8,7 +9,7 @@ use super::lifecycle::Lifecycle;
 use super::links::Links;
 use super::version::Version;
 use super::writes::write;
-use crate::relation_manager::Manager;
+use crate::relation_manager::{Link, Manager};
 
 pub(super) struct Saving {
     pub(super) model_create: TokenStream,
@@ -79,10 +80,12 @@ impl Saving {
         // A record that a replaced create returns in a relation manager is the owner's: the owner's key
         // goes into the data for the manager's `foreign_key`, and a `#[belongs_to_many]` relation, which
         // its manager attaches through, attaches it unless the replacement returned a record that the
-        // owner has already. A manager with neither can't relate it, which `new` reports.
+        // owner has already, as a `#[morph_many]` relation's `morph_to` associates it. A manager with
+        // none of them can't relate it, which `new` reports, unless its relation is a
+        // `#[has_many_through]`, which relates nothing.
         let (relate_data, relate_created, relates_created) = match &manager {
-            None => (TokenStream::new(), TokenStream::new(), true),
-            Some(Manager { uses, foreign_key, .. }) => match (uses.attach, foreign_key) {
+            None => (TokenStream::new(), TokenStream::new(), quote!(true)),
+            Some(Manager { uses, link, .. }) => match (uses.attach, link) {
                 (Some(_), _) => (
                     TokenStream::new(),
                     quote! {
@@ -92,9 +95,9 @@ impl Saving {
                             attach(scope.owner, &record).await?;
                         }
                     },
-                    true,
+                    quote!(true),
                 ),
-                (None, Some(column)) => (
+                (None, Some(Link::ForeignKey(column))) => (
                     quote! {
                         let mut values = ::halogen::macro_support::form_values(data);
                         values.insert(
@@ -105,17 +108,31 @@ impl Saving {
                         let data = ::halogen::macro_support::form_data::<ResourceModel>(values);
                     },
                     TokenStream::new(),
-                    true,
+                    quote!(true),
+                ),
+                (None, Some(Link::MorphTo(_))) => (
+                    TokenStream::new(),
+                    quote! {
+                        let key = model_facts().key_column().eq(key_of(&record));
+                        let related = related_query(scope.owner).filter(key).exists().await?;
+                        let mut record = record;
+                        if !related {
+                            associate(scope.owner, &mut record).await?;
+                        }
+                    },
+                    quote!(true),
                 ),
                 (None, None) => (
                     TokenStream::new(),
                     quote! {
-                        ::core::result::Result::<(), ::laravel::Error>::Err(::laravel::Error::msg(::std::format!(
-                            "{} can't relate the record that its replaced create returns to the owner",
-                            ::core::stringify!(#resource),
-                        )))?;
+                        if !is_through() {
+                            ::core::result::Result::<(), ::laravel::Error>::Err(::laravel::Error::msg(::std::format!(
+                                "{} can't relate the record that its replaced create returns to the owner",
+                                ::core::stringify!(#resource),
+                            )))?;
+                        }
                     },
-                    false,
+                    quote!(is_through()),
                 ),
             },
         };
@@ -181,8 +198,9 @@ impl Saving {
                 }
             }
         });
-        let create_write_checks = manager.as_ref().map(|_| {
+        let create_write_checks = manager.as_ref().map(|Manager { relation, .. }| {
             let replaces = replaced_create.is_some();
+            let relation = relation.unraw().to_string();
             quote! {
                 let create = header_actions
                     .iter()
@@ -197,8 +215,18 @@ impl Saving {
                 if !#relates_created && (#replaces || create.is_some_and(|entry| entry.has_replaced_write())) {
                     problems.push(::std::format!(
                         "{} can't relate the record that its replaced create returns to the owner: offer \
-                         `AttachAction` for a `#[belongs_to_many]` relation, or name the relation's `foreign_key`",
+                         `AttachAction` for a `#[belongs_to_many]` relation, name the relation's `foreign_key` for a \
+                         `#[has_many]` one, or its `morph_to` for a `#[morph_many]` one",
                         ::core::stringify!(#resource),
+                    ));
+                }
+                if is_through() && !#replaces && create.is_some_and(|entry| !entry.has_replaced_write()) {
+                    problems.push(::std::format!(
+                        "{} can't create through `{}`, a `#[has_many_through]` relation, which only reads: replace the \
+                         create with `CreateAction::create_with` or `create_record`, or leave `CreateAction` out of \
+                         `header_actions`",
+                        ::core::stringify!(#resource),
+                        #relation,
                     ));
                 }
             }

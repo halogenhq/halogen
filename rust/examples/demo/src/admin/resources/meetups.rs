@@ -27,6 +27,7 @@ use crate::admin::components::{MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::photos::{meetup_photos, thumbnails};
+use crate::admin::relation_managers::MeetupIssuesRelationManager;
 use crate::admin::resources::AgendaItemResource;
 use crate::admin::resources::venues::booking_form;
 use crate::admin::topics::topics;
@@ -604,9 +605,11 @@ impl halogen::ResourceHooks for MeetupResource {
 
     /// The programme under the meetup's details on its View page, as the Agenda page lists it, with
     /// that page's columns, actions and policy. The edit form writes the slots itself, so the edit
-    /// page leaves it out.
+    /// page leaves it out. Beside it, the newsletter's issues that announce the meetup.
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-        managers.resource_with::<AgendaItemResource>(|agenda| agenda.hidden_on(Operation::Edit))
+        managers
+            .resource_with::<AgendaItemResource>(|agenda| agenda.hidden_on(Operation::Edit))
+            .add::<MeetupIssuesRelationManager>()
     }
 }
 
