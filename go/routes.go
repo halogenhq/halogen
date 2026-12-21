@@ -31,6 +31,7 @@ func (p *panel) routes(route *routing.Router) {
 			Limits(web.Limits{Body: 64 << 10})
 	}
 	p.readinessRoute(route)
+	p.passkeyEndpointsRoute(route)
 	p.aiRoutes(route)
 	p.apiRoutes(route)
 	// The messages are the same for everyone, so the route has no session
@@ -64,6 +65,7 @@ func (p *panel) routes(route *routing.Router) {
 			if !p.account.withoutLogin {
 				route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
 				route.Post("/"+p.loginSlug(), p.login)
+				p.passkeyLoginRoutes(route)
 			}
 			p.passwordResetRoutes(route)
 		})

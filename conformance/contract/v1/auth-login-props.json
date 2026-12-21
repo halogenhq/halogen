@@ -30,6 +30,19 @@
     },
     "cases": [
         {
+            "field": "passkeyLoginUrl",
+            "state": "absent"
+        },
+        {
+            "field": "passkeyLoginUrl",
+            "state": "null"
+        },
+        {
+            "field": "passkeyLoginUrl",
+            "state": "value",
+            "value": ""
+        },
+        {
             "field": "registrationUrl",
             "state": "absent"
         },

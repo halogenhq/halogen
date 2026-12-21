@@ -32,6 +32,7 @@ pub(crate) struct Auth<U> {
     pub(crate) registration: Option<AuthRoutes>,
     pub(crate) email_change: Option<EmailChangeRoutes>,
     pub(crate) social_login: Option<SocialLogin>,
+    pub(crate) passkey_login: Option<AuthRoutes>,
     pub(crate) impersonation: Option<ImpersonationRoutes>,
     pub(crate) account_deletion: Option<AccountDeletion<U>>,
     pub(crate) guest_access: bool,
@@ -61,6 +62,7 @@ impl<U: PanelUser> Default for Auth<U> {
             registration: None,
             email_change: None,
             social_login: None,
+            passkey_login: None,
             impersonation: None,
             account_deletion: None,
             guest_access: false,
@@ -85,6 +87,7 @@ impl<U> Clone for Auth<U> {
             registration: self.registration,
             email_change: self.email_change,
             social_login: self.social_login.clone(),
+            passkey_login: self.passkey_login,
             impersonation: self.impersonation,
             account_deletion: self.account_deletion.clone(),
             guest_access: self.guest_access,
@@ -258,6 +261,30 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             routes: routes::social_login::<U, I>,
         });
         self.bind("its social login");
+        self
+    }
+
+    /// Offers **Sign in with a passkey** on the login page, and the browser's passkey autofill in its
+    /// login field: a passkey that the user added on their profile signs them in without a password,
+    /// past the second factor, since it proves possession of the device and its biometric or PIN.
+    ///
+    /// `{panel}/{login}/passkey` answers the WebAuthn request options to a `GET`, 60 a minute per
+    /// network, and signs the user in from the assertion that a `POST` sends, under the login's
+    /// [`timebox`](Self::timebox) and its [`login_rate_limit`](Self::login_rate_limit), as
+    /// `HasPasskeys::find_for_passkey_login` finds them and the panel's access rule lets them in.
+    /// `/.well-known/passkey-endpoints` points password managers at the profile, where users add
+    /// and remove passkeys.
+    ///
+    /// The panel fails to boot without its login page, and without
+    /// [`MultiFactorAuthentication::passkeys`].
+    #[cfg(feature = "passkeys")]
+    pub fn passkey_login(mut self) -> Self
+    where
+        U: crate::auth::HasPasskeys,
+    {
+        self.checks.sets("passkey_login");
+        self.auth.passkey_login = Some(routes::passkey_login::<U, I>);
+        self.bind("its passkey login");
         self
     }
 
@@ -507,6 +534,9 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         problems
             .push("it has a social login and no login page, where its buttons show: drop `without_login()`".to_owned());
     }
+    if panel.auth.passkey_login.is_some() {
+        problems.extend(passkey_login_problems(panel));
+    }
     if panel.auth.account_deletion.is_some() && panel.auth.profile.is_none() {
         problems.push(
             "it has account deletion but no profile, where its section shows: add one with \
@@ -546,6 +576,31 @@ fn multi_factor_authentication_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Ve
         problems.push(
             "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
              `.profile::<EditProfile>()`"
+                .to_owned(),
+        );
+    }
+    problems
+}
+
+fn passkey_login_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut problems = Vec::new();
+    if panel.auth.login.is_none() {
+        problems.push(
+            "it has a passkey login and no login page, where its button shows: drop `without_login()`".to_owned(),
+        );
+    }
+    #[cfg(feature = "passkeys")]
+    let has_passkeys = panel
+        .auth
+        .multi_factor_authentication
+        .as_ref()
+        .is_some_and(|mfa| mfa.passkeys.is_some());
+    #[cfg(not(feature = "passkeys"))]
+    let has_passkeys = false;
+    if !has_passkeys {
+        problems.push(
+            "it has a passkey login but no passkeys, which users add on their profile: add \
+             `MultiFactorAuthentication::new().passkeys(PasskeyAuthentication::new())`"
                 .to_owned(),
         );
     }

@@ -25,6 +25,15 @@ pub struct AuthLoginProps {
         with = "serde_with::rust::double_option"
     )]
     pub request_password_reset_url: Option<Option<String>>,
+    /// Where a passkey signs the user in, when the panel offers it: a `GET` answers the WebAuthn
+    /// request options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as
+    /// `credential` with `remember`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub passkey_login_url: Option<Option<String>>,
     /// The sign-up page, when the panel has a registration.
     #[serde(
         default,

@@ -315,6 +315,8 @@
     "auth.login.sign_up": "Đăng ký",
     "auth.login.continue_with": "Tiếp tục với :provider",
     "auth.login.or": "Hoặc",
+    "auth.login.passkey.action": "Đăng nhập bằng khóa truy cập",
+    "auth.login.passkey.failed": "Không đăng nhập được bằng khóa truy cập này. Hãy thử lại.",
     "auth.registration.title": "Tạo tài khoản",
     "auth.registration.description": "Nhập thông tin của bạn để tạo tài khoản",
     "auth.registration.fields.name": "Họ và tên",

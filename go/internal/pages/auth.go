@@ -41,6 +41,7 @@ func (AuthEmailVerificationPrompt) Component() string {
 type AuthLogin struct {
 	Form                    schema.Form                  `json:"form"`
 	IconNodes               *inertia.Prop                `json:"iconNodes,omitzero"`
+	PasskeyLoginURL         schema.Nullable[string]      `json:"passkeyLoginUrl,omitzero"`
 	RegistrationURL         schema.Nullable[string]      `json:"registrationUrl,omitzero"`
 	RequestPasswordResetURL schema.Nullable[string]      `json:"requestPasswordResetUrl,omitzero"`
 	SocialProviders         []schema.SocialLoginProvider `json:"socialProviders,omitzero"`

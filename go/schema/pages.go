@@ -337,6 +337,10 @@ type AuthLoginProps struct {
 	// Form is the login form: the panel's login page's, its login, password and "Remember me" unless
 	// the page sets others.
 	Form Form `json:"form"`
+	// PasskeyLoginURL is where a passkey signs the user in, when the panel offers it: a `GET` answers
+	// the WebAuthn request options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as
+	// `credential` with `remember`.
+	PasskeyLoginURL Nullable[string] `json:"passkeyLoginUrl,omitzero"`
 	// RegistrationURL is the sign-up page, when the panel has a registration.
 	RegistrationURL Nullable[string] `json:"registrationUrl,omitzero"`
 	// RequestPasswordResetURL is the page that asks for a link to reset a forgotten password, when the

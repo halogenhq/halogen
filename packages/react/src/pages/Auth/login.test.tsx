@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { AuthLoginProps } from '@halogenhq/core';
-import { usePage } from '@inertiajs/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { http, router, usePage } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Login from '@/pages/Auth/Login';
 import { english } from '@/test/catalog';
@@ -9,6 +9,8 @@ import { english } from '@/test/catalog';
 afterEach(() => {
     cleanup();
     document.body.innerHTML = '';
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 const props = {
@@ -53,5 +55,52 @@ describe('the login page', () => {
         const password = screen.getByLabelText<HTMLInputElement>(/^Password/);
         expect(password.value).toBe('secret');
         expect(document.activeElement).toBe(password);
+    });
+
+    it("offers the user's passkeys in the login field's autofill, and a ceremony of its own on the button", async () => {
+        const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
+        vi.mocked(usePage).mockReturnValue(page as unknown as ReturnType<typeof usePage>);
+        const options = { publicKey: { challenge: 'c' }, mediation: 'conditional' };
+        const request = vi.fn(() => Promise.resolve({ data: JSON.stringify(options) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        // The autofill's request waits for a passkey until the button's ceremony aborts it.
+        const get = vi.fn(({ signal, mediation }: { signal: AbortSignal; mediation?: string }) =>
+            mediation
+                ? new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('AbortError'))))
+                : Promise.resolve(new (globalThis.PublicKeyCredential as unknown as new () => object)()),
+        );
+        vi.stubGlobal(
+            'PublicKeyCredential',
+            class {
+                static parseRequestOptionsFromJSON = (publicKey: unknown) => publicKey;
+                static isConditionalMediationAvailable = () => Promise.resolve(true);
+                toJSON = () => ({ id: 'laptop' });
+            },
+        );
+        vi.stubGlobal('navigator', { ...navigator, credentials: { get } });
+
+        render(<Login {...props} passkeyLoginUrl="/admin/login/passkey" />);
+        expect(screen.getByLabelText<HTMLInputElement>(/^Email address/).autocomplete).toBe('username webauthn');
+        await waitFor(() => expect(get).toHaveBeenCalledWith(expect.objectContaining({ mediation: 'conditional' })));
+        const autofill = get.mock.calls[0][0].signal;
+
+        fireEvent.click(screen.getByRole('button', { name: 'Sign in with a passkey' }));
+        await waitFor(() => expect(post).toHaveBeenCalled());
+        expect(autofill.aborted).toBe(true);
+        expect(get).toHaveBeenLastCalledWith(expect.objectContaining({ mediation: undefined }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/login/passkey',
+            { credential: '{"id":"laptop"}', remember: false },
+            expect.anything(),
+        );
+    });
+
+    it('leaves the passkeys out of a browser that has none, and of a panel that offers none', () => {
+        const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
+        vi.mocked(usePage).mockReturnValue(page as unknown as ReturnType<typeof usePage>);
+        render(<Login {...props} passkeyLoginUrl="/admin/login/passkey" />);
+        expect(screen.queryByRole('button', { name: 'Sign in with a passkey' })).toBeNull();
+        expect(screen.getByLabelText<HTMLInputElement>(/^Email address/).autocomplete).toBe('');
     });
 });

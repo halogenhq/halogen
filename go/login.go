@@ -63,6 +63,7 @@ func (p *panel) showLogin(r *web.Request) *web.Response {
 	page := pages.AuthLogin{
 		Form:                    form,
 		URL:                     p.loginURL(r),
+		PasskeyLoginURL:         p.passkeyLoginURL(r),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         p.accounts.RegistrationURL(r),
 		SocialProviders:         p.accounts.SocialButtons(r),

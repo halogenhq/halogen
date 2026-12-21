@@ -3869,6 +3869,12 @@ export type AuthLoginProps = SharedProps & {
      */
     form: Form;
     /**
+     * Where a passkey signs the user in, when the panel offers it: a `GET` answers the WebAuthn request
+     * options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as `credential` with
+     * `remember`.
+     */
+    passkeyLoginUrl?: string | null;
+    /**
      * The sign-up page, when the panel has a registration.
      */
     registrationUrl?: string | null;

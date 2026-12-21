@@ -37,6 +37,8 @@ pub(crate) mod oauth_tokens;
 pub(crate) mod page_action_runs;
 pub(crate) mod pages;
 #[cfg(feature = "passkeys")]
+pub(crate) mod passkey_logins;
+#[cfg(feature = "passkeys")]
 pub(crate) mod passkeys;
 pub(crate) mod password_confirmations;
 pub(crate) mod password_resets;

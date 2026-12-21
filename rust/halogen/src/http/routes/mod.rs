@@ -123,6 +123,8 @@ pub(crate) use crate::http::handlers::email_changes::{
 pub(crate) use crate::http::handlers::impersonations::{
     link as impersonation_link, start_routes as impersonation_start, stop_routes as impersonation_stop,
 };
+#[cfg(feature = "passkeys")]
+pub(crate) use crate::http::handlers::passkey_logins::routes as passkey_login;
 pub(crate) use crate::http::handlers::password_resets::routes as password_reset;
 pub(crate) use crate::http::handlers::registrations::routes as registration;
 pub(crate) use crate::http::handlers::social_logins::routes as social_login;
@@ -221,6 +223,21 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
     }
 }
 
+// A password manager asks for it without the user's cookies, at the root of the panel's host.
+#[cfg(feature = "passkeys")]
+pub(crate) fn passkey_endpoints<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
+    use crate::http::handlers::passkey_logins::{ENDPOINTS_PATH, endpoints};
+    let endpoints = |route: &mut Router| {
+        route
+            .get(ENDPOINTS_PATH, endpoints::<U, I>)
+            .middleware(Throttle::per_minute(60).bucket("halogen.passkey-endpoints"));
+    };
+    match &panel.domain {
+        Some(domain) => route.domain(domain).group(endpoints),
+        None => endpoints(route),
+    }
+}
+
 // The panel lets the user, or a guest, in, then its `auth_middleware` and `gates` run. Without `auth_middleware`
 // between them, the gates let the user in themselves, which saves a middleware's stack.
 fn admitted<U: PanelUser, I: PanelId>(
@@ -293,6 +310,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         panel.auth.impersonation,
     );
     let social_login = panel.auth.social_login.as_ref().map(|social| social.routes);
+    let passkey_login = panel.auth.passkey_login;
     let account_deletion = panel
         .auth
         .account_deletion
@@ -455,7 +473,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                     }
                 });
                 route.middleware(guest).group(|route| {
-                    for routes in [login, password_reset, registration].into_iter().flatten() {
+                    for routes in [login, passkey_login, password_reset, registration]
+                        .into_iter()
+                        .flatten()
+                    {
                         routes(route, &slugs);
                     }
                     if let Some(routes) = social_login {
