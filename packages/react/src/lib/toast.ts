@@ -40,20 +40,21 @@ export function preloadToasts(): void {
 //
 // A host's component shows its own toasts with it, such as `toast({ status: 'success', title: 'Rescheduled' })`. One
 // with the `id` of a toast that still shows takes its place.
-export async function toast({
-    id: ownId,
-    status,
-    title,
-    body,
-    bodyHtml,
-    icon,
-    iconColor,
-    color,
-    duration,
-    actions,
-    iconNodes,
-    button,
-}: Notification & { id?: string; button?: ToastButton }): Promise<void> {
+export async function toast(notification: Notification & { id?: string; button?: ToastButton }): Promise<void> {
+    const {
+        id: ownId,
+        status,
+        title,
+        body,
+        bodyHtml,
+        icon,
+        iconColor,
+        color,
+        duration,
+        actions,
+        iconNodes,
+        button,
+    } = notification;
     keepIconNodes({ iconNodes });
     requestToaster();
     const [{ toaster }, parts] = await Promise.all([
@@ -78,6 +79,10 @@ export async function toast({
                       onAction: (action, _event, run) => {
                           if (action.name === UNDO_ACTION) undone = true;
                           run?.();
+                      },
+                      // Its toast closed with the press, and the server keeps an undo that it rolled back.
+                      onFailure: (action) => {
+                          if (action.name === UNDO_ACTION) void toast(notification);
                       },
                       onClose: () => toaster.dismiss(id),
                   })

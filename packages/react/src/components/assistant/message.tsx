@@ -283,6 +283,9 @@ function Step({
                             }
                             run?.();
                         }}
+                        onFailure={(action) => {
+                            if (action.name === UNDO_ACTION) setUndone(false);
+                        }}
                     />
                 </div>
             )}

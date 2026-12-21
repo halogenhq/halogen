@@ -14,13 +14,15 @@ type NotificationActionsProps = {
     // A link's URL opens after it unless it prevents the click's default. A run passes `run`, which the callback calls
     // once its own request is done, since the run's visit would cancel a visit still on its way.
     onAction?: (action: Action, event: MouseEvent, run?: () => void) => void;
+    // The server failed the action's run, which may be tried again.
+    onFailure?: (action: Action) => void;
     onClose?: () => void;
 };
 
 // The actions alone, which the caller lays out in its own row, beside a toast's own button. A toast shows them outside
 // Inertia's context, which the panel's `Button` reads its messages from, so they are UI SDK's buttons in its styles. The
 // renderer leaves out an action whose URL could run script, as the server refuses it.
-export function NotificationActions({ actions, panelPath, onAction, onClose }: NotificationActionsProps) {
+export function NotificationActions({ actions, panelPath, onAction, onFailure, onClose }: NotificationActionsProps) {
     return actions
         .filter((action) => !action.url || isSafeUrl(action.url))
         .map((action) => (
@@ -29,6 +31,7 @@ export function NotificationActions({ actions, panelPath, onAction, onClose }: N
                 action={action}
                 panelPath={panelPath}
                 onAction={onAction}
+                onFailure={onFailure}
                 onClose={onClose}
             />
         ));
@@ -38,6 +41,7 @@ function NotificationAction({
     action,
     panelPath,
     onAction,
+    onFailure,
     onClose,
 }: { action: Action } & Omit<NotificationActionsProps, 'actions'>) {
     const view = action.view ?? 'link';
@@ -70,7 +74,18 @@ function NotificationAction({
         // The record action's own endpoint authorizes and throttles the run as its button on the record would, and the
         // page shows its toast. The notification stays unless it says to close.
         const run = (event: MouseEvent) => {
-            const send = () => router.post(runUrl, {}, { preserveScroll: true, onError: toastErrors });
+            const send = () =>
+                router.post(
+                    runUrl,
+                    {},
+                    {
+                        preserveScroll: true,
+                        onError: toastErrors,
+                        onHttpException: ({ status }) => {
+                            if (status >= 500) onFailure?.(action);
+                        },
+                    },
+                );
             if (action.close) onClose?.();
             if (onAction) onAction(action, event, send);
             else send();
