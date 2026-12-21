@@ -30,7 +30,7 @@ impl halogen_backup::BackupUser for User {
 }
 ```
 
-Then add the plugin to the panel, in `src/admin/mod.rs`. **Back up now** runs on the queue and tells who pressed it how it went in a database notification, so the panel keeps [database notifications](https://halogenhq.dev/rust/docs/0.x/notifications/database):
+Then add the plugin to the panel, in `src/admin/mod.rs`. **Back up now** runs on the queue and tells who pressed it how it went in a database notification, so the panel keeps [database notifications](https://halogenhq.dev/rust/docs/0.x/panels/notifications#database):
 
 ```rust
 use halogen_backup::Backup;
