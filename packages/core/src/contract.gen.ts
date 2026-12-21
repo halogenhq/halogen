@@ -10882,6 +10882,14 @@ export type SlideOverPosition = 'start' | 'end';
  */
 export type SplitKey = 'Tab' | ' ' | ',' | ';';
 /**
+ * A range that a stat covers, up to the current moment, in UTC: `{n}d` for the last `n` days, as
+ * `30d`, `mtd` for the month so far and `ytd` for the year so far.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "StatRange".
+ */
+export type StatRange = string;
+/**
  * How a `Notification` is shown: its color and icon.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -14387,6 +14395,18 @@ export interface Stat {
      */
     progress?: StatProgress;
     /**
+     * The range that the value and its comparison cover, one of `ranges`: the one that the viewer
+     * picked, which the query string carries as `{widget}[range]=value`, or the stat's default. The
+     * stats of one overview that offer ranges share the widget's key.
+     */
+    range?: StatRange;
+    /**
+     * The ranges that the viewer picks from to reload the widget, in order.
+     *
+     * @minItems 1
+     */
+    ranges?: [StatRange, ...StatRange[]];
+    /**
      * The page that the stat leads to, such as the list of the records it counts.
      */
     url?: string;
@@ -14404,7 +14424,10 @@ export interface Stat {
 }
 /**
  * How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the
- * `days` before them, which the renderer words as "+12% vs the previous 30 days".
+ * `days` before them, which the renderer words as "+12% vs the previous 30 days". Under a stat's `range`
+ * of `mtd` or `ytd`, the value covers the month or the year so far, and the period before it the same
+ * stretch of the month or the year before, which the renderer words as "+12% vs the same period last
+ * month".
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "StatComparison".
@@ -14416,7 +14439,8 @@ export interface StatComparison {
      */
     change: number | null;
     /**
-     * How many days each of the two periods spans.
+     * How many days each of the two periods spans, or under a `range` of `mtd` or `ytd`, the days of
+     * the month or the year so far, today's included.
      */
     days: number;
 }

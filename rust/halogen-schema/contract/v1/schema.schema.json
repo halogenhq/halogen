@@ -9220,6 +9220,18 @@
                     "$ref": "#/$defs/StatProgress",
                     "description": "The target that the value fills a bar toward."
                 },
+                "range": {
+                    "$ref": "#/$defs/StatRange",
+                    "description": "The range that the value and its comparison cover, one of `ranges`: the one that the viewer\npicked, which the query string carries as `{widget}[range]=value`, or the stat's default. The\nstats of one overview that offer ranges share the widget's key."
+                },
+                "ranges": {
+                    "description": "The ranges that the viewer picks from to reload the widget, in order.",
+                    "items": {
+                        "$ref": "#/$defs/StatRange"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                },
                 "url": {
                     "description": "The page that the stat leads to, such as the list of the records it counts.",
                     "type": "string"
@@ -9241,11 +9253,19 @@
                 "label",
                 "value"
             ],
+            "dependentRequired": {
+                "range": [
+                    "ranges"
+                ],
+                "ranges": [
+                    "range"
+                ]
+            },
             "type": "object",
             "additionalProperties": false
         },
         "StatComparison": {
-            "description": "How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the\n`days` before them, which the renderer words as \"+12% vs the previous 30 days\".",
+            "description": "How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the\n`days` before them, which the renderer words as \"+12% vs the previous 30 days\". Under a stat's `range`\nof `mtd` or `ytd`, the value covers the month or the year so far, and the period before it the same\nstretch of the month or the year before, which the renderer words as \"+12% vs the same period last\nmonth\".",
             "properties": {
                 "change": {
                     "description": "The change as a fraction of the previous value, as `0.12` for 12% more, or none when the\nprevious value was zero or none.",
@@ -9255,7 +9275,7 @@
                     ]
                 },
                 "days": {
-                    "description": "How many days each of the two periods spans.",
+                    "description": "How many days each of the two periods spans, or under a `range` of `mtd` or `ytd`, the days of\nthe month or the year so far, today's included.",
                     "minimum": 0,
                     "type": "integer"
                 }
@@ -9287,6 +9307,11 @@
             },
             "type": "object",
             "additionalProperties": false
+        },
+        "StatRange": {
+            "description": "A range that a stat covers, up to the current moment, in UTC: `{n}d` for the last `n` days, as\n`30d`, `mtd` for the month so far and `ytd` for the year so far.",
+            "pattern": "^([1-9][0-9]*d|mtd|ytd)$",
+            "type": "string"
         },
         "StatsOverview": {
             "description": "The data of a `StatsOverviewWidget`.",

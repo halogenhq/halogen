@@ -220,27 +220,74 @@ func DecimalAverage(sum *numeric.Decimal, count int64) *numeric.Decimal {
 	return &average
 }
 
-// Compared returns the aggregate over the rows of the last days days that
-// within gives, as Value does, and how it compares with the days before
-// them: the change from those, none when either has no value or the earlier
-// one is 0.
-func Compared(ctx context.Context, a Aggregate, days int, within func(from, to time.Time) Source) (jsontext.Value, *schema.StatComparison, error) {
-	now := date.Now(ctx).UTC()
-	window := time.Duration(days) * 24 * time.Hour
-	value, current, err := Value(ctx, a, within(now.Add(-window), now))
+// Compared returns the aggregate over the rows within period that within
+// gives, as Value does, and how it compares with the span before it: the
+// change from that one, none when either has no value or the earlier one is
+// 0.
+func Compared(ctx context.Context, a Aggregate, period schema.StatRange, within func(from, to time.Time) Source) (jsontext.Value, *schema.StatComparison, error) {
+	spans, err := Spans(period, date.Now(ctx).UTC())
 	if err != nil {
 		return nil, nil, err
 	}
-	_, previous, err := Value(ctx, a, within(now.Add(-2*window), now.Add(-window)))
+	value, current, err := Value(ctx, a, within(spans.Current[0], spans.Current[1]))
 	if err != nil {
 		return nil, nil, err
 	}
-	comparison := &schema.StatComparison{Days: int64(days)}
+	_, previous, err := Value(ctx, a, within(spans.Previous[0], spans.Previous[1]))
+	if err != nil {
+		return nil, nil, err
+	}
+	comparison := &schema.StatComparison{Days: int64(spans.Days)}
 	if current != nil && previous != nil && *previous != 0 {
 		comparison.Change = new((*current - *previous) / math.Abs(*previous))
 	}
 
 	return value, comparison, nil
+}
+
+// StatSpans is what a stat's range covers up to now, from its first moment
+// to the moment after its last, and the span that it compares with: the days
+// before its last days, or the same stretch of the month or the year before,
+// which ends on the same day of it, or on its last day when that is earlier,
+// as March 31's ends on February 28.
+type StatSpans struct {
+	Current, Previous [2]time.Time
+	// Days is how many days each span covers, or the days of the month or the
+	// year so far, today's included.
+	Days int
+}
+
+// Spans returns what period covers up to now, in UTC.
+func Spans(period schema.StatRange, now time.Time) (StatSpans, error) {
+	now = now.UTC()
+	year, month, day := now.Date()
+	switch period {
+	case schema.StatRangeMonthToDate:
+		start := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
+		return StatSpans{Current: [2]time.Time{start, now}, Previous: [2]time.Time{start.AddDate(0, -1, 0), monthsBefore(now, 1)}, Days: day}, nil
+	case schema.StatRangeYearToDate:
+		start := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
+		return StatSpans{Current: [2]time.Time{start, now}, Previous: [2]time.Time{start.AddDate(-1, 0, 0), monthsBefore(now, 12)}, Days: now.YearDay()}, nil
+	}
+	days, ok := period.Days()
+	if !ok {
+		return StatSpans{}, fmt.Errorf("%q isn't a stat's range, such as 30d, mtd or ytd", period)
+	}
+	window := time.Duration(days) * 24 * time.Hour
+	start := now.Add(-window)
+
+	return StatSpans{Current: [2]time.Time{start, now}, Previous: [2]time.Time{start.Add(-window), start}, Days: days}, nil
+}
+
+// monthsBefore returns at, months earlier, on the same day, or on the last
+// day of its month when that month is shorter, rather than in the next one
+// as time.AddDate normalizes it.
+func monthsBefore(at time.Time, months int) time.Time {
+	year, month, day := at.Date()
+	first := time.Date(year, month-time.Month(months), 1, at.Hour(), at.Minute(), at.Second(), at.Nanosecond(), time.UTC)
+	last := first.AddDate(0, 1, -1).Day()
+
+	return first.AddDate(0, 0, min(day, last)-1)
 }
 
 // Calendar buckets moments by an interval, in UTC, its weeks starting on

@@ -1,5 +1,6 @@
 // The dashboard, the editor-in-chief's morning: the audience figures show with the page, against the 30 days before,
-// and the pending comments lead to the moderation queue; the other widgets load after it, from skeletons, and the
+// the new subscribers cover the range that the user picks, which a reload keeps, and the pending comments lead to the
+// moderation queue; the other widgets load after it, from skeletons, and the
 // charts once they scroll into view; the new subscribers' chart with its table of values, which the days narrow;
 // the pending comments in the moderation queue's own table, whose pages keep apart from the page's query; the next
 // meetup with its place on the map; the writer fees and the subscribers' chart, which only those allowed see; an
@@ -7,7 +8,7 @@
 // violation (WCAG 2.2 AA) in light and dark mode. It changes no data.
 import type { Page } from '@playwright/test';
 
-import { audit, expect, openDashboard, signIn, test } from './support';
+import { audit, dashboardReady, expect, openDashboard, signIn, test } from './support';
 
 /** The ISO date `days` from today. */
 function day(days: number) {
@@ -33,6 +34,31 @@ async function drawCharts(page: Page) {
         await chart.getByRole('img', { includeHidden: true }).waitFor();
     }
 }
+
+test('the new subscribers cover the range that the user picks, which a reload keeps', async ({ page }) => {
+    await signIn(page, 'admin');
+    await openDashboard(page);
+
+    const picker = page.getByRole('combobox', { name: 'Range of New subscribers' });
+    await expect(picker, 'the figure covers the last 30 days until the user picks another range').toHaveText(
+        'Last 30 days',
+    );
+    await picker.click();
+    await expect(page.getByRole('option'), "the picker offers the stat's ranges in order").toHaveText([
+        'Last 7 days',
+        'Last 30 days',
+        'Last 90 days',
+        'Month to date',
+    ]);
+    await page.getByRole('option', { name: 'Month to date' }).click();
+    await page.waitForURL((url) => url.searchParams.get('audience-overview[range]') === 'mtd');
+    await expect(picker, 'the widget reloads with the month so far').toHaveText('Month to date');
+    await expect(page.getByText('vs the previous 30 days'), 'and compares it with the month before').toHaveCount(0);
+
+    await page.reload();
+    await dashboardReady(page);
+    await expect(picker, 'a reload keeps the pick').toHaveText('Month to date');
+});
 
 test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await signIn(page, 'admin');
