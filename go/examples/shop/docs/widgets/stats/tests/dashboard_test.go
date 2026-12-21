@@ -1,5 +1,5 @@
 // Package tests holds the test of the page "Stats widgets"
-// (docs/go/widgets/stats.md).
+// (docs/widgets/stats.md).
 package tests
 
 //#region widgets/stats/16

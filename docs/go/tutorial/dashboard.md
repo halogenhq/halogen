@@ -21,7 +21,7 @@ Finish [Show an order](view-page.md). Keep `ShopDashboard` registered in `Panel`
 
 ## The overview compares two periods
 
-Build `ShopOverview` as a [stats overview](../widgets/stats.md). Its `Content` method scopes the order and customer queries through the widget context before it adds anything up.
+Build `ShopOverview` as a [stats overview](../../widgets/stats.md). Its `Content` method scopes the order and customer queries through the widget context before it adds anything up.
 
 ::include[../../../go/examples/shop/admin/widgets/shop_overview.go#tutorial/dashboard/1]{meta='title="admin/widgets/shop_overview.go"'}
 
@@ -43,11 +43,11 @@ Register it after the overview in `ShopDashboard`.
 
 ::include[../../../go/examples/shop/docs/tutorial/dashboard/revenue/dashboard.go#tutorial/dashboard/4]{meta='title="admin/dashboard.go"'}
 
-Scroll to **Revenue per week**. The [area chart](../widgets/charts.md) asks for its data when it comes into view. It covers 16 weeks and labels the vertical axis in whole US dollars.
+Scroll to **Revenue per week**. The [area chart](../../widgets/charts.md) asks for its data when it comes into view. It covers 16 weeks and labels the vertical axis in whole US dollars.
 
 ## Recent orders appear by status
 
-Partition the orders placed in the last 30 days by their status. `widgets.NewValuesPartition` with `EnumOptions(models.OrderStatuses...)` makes the [partition](../widgets/charts.md#partitions) a slice for each status, in that order and with its label, and `Count` reads them all in one query. A status that no recent order holds is a slice of `0`. This chart includes cancellations.
+Partition the orders placed in the last 30 days by their status. `widgets.NewValuesPartition` with `EnumOptions(models.OrderStatuses...)` makes the [partition](../../widgets/charts.md#partitions) a slice for each status, in that order and with its label, and `Count` reads them all in one query. A status that no recent order holds is a slice of `0`. This chart includes cancellations.
 
 ::include[../../../go/examples/shop/admin/widgets/orders_by_status.go#tutorial/dashboard/5]{meta='title="admin/widgets/orders_by_status.go"'}
 

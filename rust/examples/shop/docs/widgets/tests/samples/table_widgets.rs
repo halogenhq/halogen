@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/widgets/table-widgets.md.
+//! The test samples of docs/widgets/table-widgets.md.
 
 mod testing {
     //#region widgets/table-widgets/8

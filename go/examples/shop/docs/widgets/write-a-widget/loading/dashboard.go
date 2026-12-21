@@ -1,5 +1,5 @@
 // Package admin holds the widgets that keep current and cache their figures,
-// of the page "Write a widget" (docs/go/widgets/write-a-widget.md).
+// of the page "Write a widget" (docs/widgets/write-a-widget.md).
 package admin
 
 import (

@@ -229,7 +229,7 @@ A dashboard at a slug of its own shows none of the panel's widgets, and without 
 halogen: the admin panel's home dashboard leaves out the widget out-of-stock, which the panel's Widgets don't add
 ```
 
-A custom widget's component goes through the same asset module check as the plugin's other components. [Build a dashboard](../widgets/dashboards.md) describes the grid.
+A custom widget's component goes through the same asset module check as the plugin's other components. [Build a dashboard](../../widgets/dashboards.md) describes the grid.
 
 ## Startup hook [#boot]
 

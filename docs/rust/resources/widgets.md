@@ -12,7 +12,7 @@ prerequisites:
 filament: Resource widgets
 ---
 
-Show stock counts above the product list or a customer's spending below their record. [Widgets](../widgets/write-a-widget.md) can use the page's context to decide which records to count.
+Show stock counts above the product list or a customer's spending below their record. [Widgets](../../widgets/write-a-widget.md) can use the page's context to decide which records to count.
 
 ## Register a list summary
 
@@ -60,6 +60,6 @@ Use [widget assertions](../testing/pages-and-widgets.md) on each page, including
 
 ## See also
 
-- Reference: [Stats widgets](../widgets/stats.md)
+- Reference: [Stats widgets](../../widgets/stats.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

@@ -1,4 +1,4 @@
-//! The samples of docs/rust/widgets/charts.md.
+//! The samples of docs/widgets/charts.md.
 
 pub mod chart_kinds {
     use halogen::widgets::{ChartWidget, Dataset};

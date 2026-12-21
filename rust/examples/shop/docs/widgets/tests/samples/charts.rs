@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/widgets/charts.md.
+//! The test samples of docs/widgets/charts.md.
 
 mod testing {
     //#region widgets/charts/13

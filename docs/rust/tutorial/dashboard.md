@@ -21,7 +21,7 @@ Finish [Show an order](view-page.md). Use the seeded sales and the `ShopDashboar
 
 ## The overview compares two periods
 
-Declare `pub mod widgets;` in `src/admin/mod.rs`. Build `ShopOverview` as a [stats widget](../widgets/stats.md). Its `content` method scopes each query through the widget context before it adds anything up.
+Declare `pub mod widgets;` in `src/admin/mod.rs`. Build `ShopOverview` as a [stats widget](../../widgets/stats.md). Its `content` method scopes each query through the widget context before it adds anything up.
 
 ::include[../../../rust/examples/shop/src/admin/widgets/shop_overview.rs#tutorial/dashboard/1]{meta='title="src/admin/widgets/shop_overview.rs"'}
 
@@ -43,11 +43,11 @@ Declare `mod revenue_per_week;` and re-export `RevenuePerWeek` in the widgets mo
 
 ::include[../../../rust/examples/shop/docs/tutorial/src/dashboard.rs#tutorial/dashboard/4]{meta='title="src/admin/dashboard.rs"'}
 
-Scroll to **Revenue per week**. The [area chart](../widgets/charts.md) asks for its data when it comes into view. It covers 16 weeks and labels the vertical axis in whole US dollars.
+Scroll to **Revenue per week**. The [area chart](../../widgets/charts.md) asks for its data when it comes into view. It covers 16 weeks and labels the vertical axis in whole US dollars.
 
 ## Recent orders appear by status
 
-Partition the orders placed in the last 30 days by `Order::status`. `OrderStatus` has options, so the [partition](../widgets/charts.md#partitions) has a slice for each status, in the enum's order and with its label, and `count` reads them all in one query. A status that no recent order holds is a slice of `0`. This chart includes cancellations.
+Partition the orders placed in the last 30 days by `Order::status`. `OrderStatus` has options, so the [partition](../../widgets/charts.md#partitions) has a slice for each status, in the enum's order and with its label, and `count` reads them all in one query. A status that no recent order holds is a slice of `0`. This chart includes cancellations.
 
 ::include[../../../rust/examples/shop/src/admin/widgets/orders_by_status.rs#tutorial/dashboard/5]{meta='title="src/admin/widgets/orders_by_status.rs"'}
 

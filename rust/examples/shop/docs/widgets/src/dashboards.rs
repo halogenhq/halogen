@@ -1,4 +1,4 @@
-//! The samples of docs/rust/widgets/dashboards.md.
+//! The samples of docs/widgets/dashboards.md.
 
 pub mod arrange_grid {
     use halogen::widgets::{Columns, ContainerSize, Responsive};

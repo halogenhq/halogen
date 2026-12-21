@@ -69,7 +69,7 @@ Name the models whose writes change a widget with its `Live`:
 
 ::include[../../../go/examples/shop/docs/realtime/live-data/admin/dashboard.go#realtime/live-data/6]{meta='title="admin/dashboard.go"'}
 
-`Live[models.Order]()` reloads the widget on each write of an order, and on each event that the orders list follows, for a user whom the orders resource lets `ViewAny`. Halogen doesn't infer the models from the widget's query. A [table widget](../widgets/table-widgets.md) follows its resource with no declaration. A live widget, as a live list does, reloads on its channels rather than on its poll interval, which it keeps for a panel without a broadcast connection.
+`Live[models.Order]()` reloads the widget on each write of an order, and on each event that the orders list follows, for a user whom the orders resource lets `ViewAny`. Halogen doesn't infer the models from the widget's query. A [table widget](../../widgets/table-widgets.md) follows its resource with no declaration. A live widget, as a live list does, reloads on its channels rather than on its poll interval, which it keeps for a panel without a broadcast connection.
 
 ## Keep navigation counts current
 
@@ -90,7 +90,7 @@ An edit form follows its record's channel whatever the list's settings. Fields t
 ## See also
 
 - How-to: [Set up broadcasting](set-up.md)
-- Reference: [Stats widgets](../widgets/stats.md)
+- Reference: [Stats widgets](../../widgets/stats.md)
 - How-to: [Add tabs to a list](../tables/tabs.md)
 - Reference: [Broadcast wire data](../../shared/broadcasts.md)
 - Explanation: [Where a panel spends its time](../concepts/performance.md)

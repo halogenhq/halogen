@@ -294,7 +294,7 @@ Shop declares `MarkAsShipped` once and places it on orders. The [action](../acti
 
 ## Dashboards and widgets
 
-Implement `PanelPage` and `Dashboard` on the [dashboard](../widgets/dashboards.md) type. The dashboard places widgets and supplies their filters.
+Implement `PanelPage` and `Dashboard` on the [dashboard](../../widgets/dashboards.md) type. The dashboard places widgets and supplies their filters.
 
 | Filament 6                                                      | Halogen for Rust                                                                                             |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

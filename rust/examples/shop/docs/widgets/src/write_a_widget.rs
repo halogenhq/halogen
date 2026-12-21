@@ -1,4 +1,4 @@
-//! The samples of docs/rust/widgets/write-a-widget.md.
+//! The samples of docs/widgets/write-a-widget.md.
 
 pub mod compute_scoped_content {
     //#region widgets/write-a-widget/2
