@@ -114,7 +114,10 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 		people = append(people, form.Option(user.AuthIdentifier(), actor.Name))
 	}
 	slices.SortFunc(people, func(a, b form.SelectOption) int { return strings.Compare(a.Value, b.Value) })
-	for _, event := range activityEvents {
+	for _, written := range writeEvents {
+		kinds = append(kinds, form.Option(written.event, tr("event."+written.event)))
+	}
+	for _, event := range securityEvents {
 		kinds = append(kinds, form.Option(event, tr("event."+event)))
 	}
 	ran := func(actions map[string]string) {

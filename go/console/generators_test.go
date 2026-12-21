@@ -266,6 +266,7 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 	assertHolds(t, migration("saved_views"), `table.String("user_id").Constrained().CascadeOnDelete()`)
 	assertHolds(t, migration("activity_log"), `table.String("user_id").Nullable().Constrained().NullOnDelete()`)
 	assertHolds(t, migration("activity_log"), `table.JSON("origin").Nullable()`)
+	assertHolds(t, migration("activity_log"), `table.ULID("restored_from").Nullable()`)
 	assertHolds(t, migration("halogen_discussion_messages"), `Name("halogen_discussion_messages_context_index")`)
 	assertHolds(t, migration("halogen_collaboration_drafts"), `db.Exec(ctx, "ALTER TABLE halogen_collaboration_drafts MODIFY state longblob NOT NULL")`)
 	assertHolds(t, migration("imported_rows"), `table.Primary("import_id", "line")`)

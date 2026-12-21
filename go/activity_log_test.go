@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
 )
 
 // A log that keeps its entries elsewhere than in a table, oldest first.
@@ -67,6 +68,12 @@ func (m *memoryLog) List(_ context.Context, query halogen.ActivityQuery) ([]halo
 	})
 
 	return entries[:min(query.Limit, len(entries))], nil
+}
+
+func (m *memoryLog) Find(_ context.Context, panel string, ids []string) ([]halogen.StoredActivity[staffer], error) {
+	return m.newest(func(entry halogen.StoredActivity[staffer]) bool {
+		return entry.Panel == panel && slices.Contains(ids, entry.ID)
+	}), nil
 }
 
 func (m *memoryLog) Actors(context.Context, string) ([]staffer, error) {
@@ -412,5 +419,15 @@ func TestAnActionsOwnChangesFollowItsFormsInTheLogUnderTheirLabels(t *testing.T)
 	}
 	if key.Label != "Licence key" || key.Masked == nil || !*key.Masked || string(key.Old) != "null" || string(key.New) != "null" {
 		t.Errorf("the timeline shows the licence key's change as %+v", key)
+	}
+}
+
+func TestARestorableResourceKeepsItsActivityLog(t *testing.T) {
+	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
+		Resources(panels.NewResource[post]().Policy(open[post]()).Restorable().WithoutActivityLog().
+			Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title)) }).
+			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })))
+	if !strings.Contains(message, "posts resource: its Restorable puts back values that the activity log kept, which its WithoutActivityLog leaves out: remove one of them") {
+		t.Errorf("the boot fails with %s", message)
 	}
 }

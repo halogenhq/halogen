@@ -120,6 +120,7 @@ type resource struct {
 
 	trash               trash
 	withoutActivityLog  bool
+	restorable          bool
 	discussions         bool
 	search              globalSearch
 	labels              Labels
@@ -1190,6 +1191,7 @@ func (r *resource) bootProblems() []error {
 	problems = append(problems, r.bootEntries(probe, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
 	problems = append(problems, r.bootExposures(probe)...)
+	problems = append(problems, r.activityProblems()...)
 	if r.isStored() {
 		problems = append(problems, r.bootStore(table)...)
 	}
