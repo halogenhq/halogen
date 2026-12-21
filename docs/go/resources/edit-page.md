@@ -32,7 +32,7 @@ The resource's function takes precedence. If a record page is unavailable to the
 
 ::include[../../../go/examples/shop/docs/resources/edit-page/admin/products.go#resources/edit-page/3]{meta='title="admin/products.go"'}
 
-The function receives the request's context and the saved record. Return `nil` to send no confirmation, or an error to fail the request once the record is saved. Without the function, the toast names the model, as **Product saved**, with the record's title as its body and a **View** link when the user may view the record. Toasts that hooks send with `Notification.Send` still appear, and the [notification reference](../notifications/reference.md) lists the builder's options. `halogen.NewNotificationAction` adds a link, and the resource's `ViewURL` gives a record's View page.
+The function receives the request's context and the saved record. Return `nil` to send no confirmation, or an error to fail the request once the record is saved. Without the function, the toast names the model, as **Product saved**, with the record's title as its body and a **View** link when the user may view the record. Toasts that hooks send with `Notification.Send` still appear, and the [notification reference](../../panels/notifications.md#options) lists the builder's options. `halogen.NewNotificationAction` adds a link, and the resource's `ViewURL` gives a record's View page.
 
 ## Constrain the form [#narrow-a-short-form]
 

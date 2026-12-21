@@ -91,7 +91,7 @@ This customer field accepts comma and space alongside `Enter`. With `SplitKey::T
 
 ## Look
 
-These options change how the chips look and leave the stored tags alone. The text around a tag takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+These options change how the chips look and leave the stored tags alone. The text around a tag takes words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Text before a tag [#tag_prefix]
 

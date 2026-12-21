@@ -47,7 +47,7 @@ filament: Radio
 
 ## Options and values
 
-A radio's options come from `Options` and `EnumOptions`, which each add to the list, or from `Boolean` alone. An option's label is what the user reads, words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Its value is the text that the column decodes. The server refuses a value outside the options.
+A radio's options come from `Options` and `EnumOptions`, which each add to the list, or from `Boolean` alone. An option's label is what the user reads, words or a [catalog's label](../../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Its value is the text that the column decodes. The server refuses a value outside the options.
 
 A radio that names no source of options has no value that a save could choose, so the boot stops. An `EnumOptions` call with no values boots, and a save then chooses no value.
 
@@ -83,7 +83,7 @@ Two options with one value stop the boot, as `the shipping_method field has two 
 
 ### Default [#default]
 
-`Default` chooses an option on the create page, and a create that leaves the field out writes it. The edit page shows the stored choice. The [usage](#usage) sample starts at `models.ShippingMethodStandard`. A value that isn't of the column's type stops the boot.
+`Default` chooses an option on the create page, and a create that leaves the field out writes it. The edit page shows the stored choice. The [usage](#usage) sample starts at `models.ShippingMethodStandard`. A value that isn't of the column's type stops the boot, and so does one that the radio doesn't offer or that it disables.
 
 [`Radio.Default` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Radio.Default)
 
@@ -93,7 +93,7 @@ Two options with one value stop the boot, as `the shipping_method field has two 
 
 ::include[../../../go/examples/shop/docs/forms/radio/admin/orders.go#forms/radio/6]{meta='title="admin/orders.go"'}
 
-The callback's `V` must be a type that the column takes, or the boot stops. A field takes a `Default` or a `DefaultFunc`, not both.
+The callback's `V` must be a type that the column takes, or the boot stops. A create checks the value that it returns against the options. A field takes a `Default` or a `DefaultFunc`, not both.
 
 [`Radio.DefaultFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Radio.DefaultFunc)
 

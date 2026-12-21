@@ -72,7 +72,7 @@ See [Field basics](field-basics.md) and the [date comparison rules](validation-r
 
 ## Labels
 
-The range has a shared label. Its two inputs take their names from their columns unless `start_label` and `end_label` name them. Each label and the supporting text take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+The range has a shared label. Its two inputs take their names from their columns unless `start_label` and `end_label` name them. Each label and the supporting text take words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Field label [#label]
 

@@ -1,0 +1,52 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A choice that nobody made isn't saved on a column that needs one. An editor's save of a post whose visibility, a radio of three options over a column that isn't nullable, is a text of spaces, an empty text or null fails on it and writes nothing, while one that leaves the visibility out saves the post and keeps it.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "json": { "title": "TypeScript 6 in practice", "visibility": "   ", "version": 0 }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "visibility": "$any" } } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "json": { "title": "TypeScript 6 in practice", "visibility": "", "version": 0 }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "visibility": "$any" } } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "json": { "title": "TypeScript 6 in practice", "visibility": null, "version": 0 }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "visibility": "$any" } } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6 in practice", "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "id": 5, "visibility": "public", "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

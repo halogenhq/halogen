@@ -41,14 +41,14 @@ A resource schema carries `v: 1`, and any renderer draws it, whichever language 
 - [@halogenhq/react](javascript-react.md)
 - [CSS hooks](css-hooks.md)
 - [Design tokens and styling primitives](design-tokens.md)
-- [Keyboard shortcuts](keyboard-shortcuts.md)
+- [Keyboard shortcuts](../panels/command-palette.md#keyboard-shortcuts)
 - [Accessibility behavior and responsibilities](accessibility.md)
 
 ## Frontend guides
 
 - [Draw custom fields, columns, entries and hook content](custom-components.md)
 - [Build a custom element](custom-elements.md)
-- [Draw a custom page](custom-pages.md)
+- [Draw a custom page](../panels/pages.md#draw-a-custom-page)
 - [Build and style a theme](themes.md)
 - [Implement a renderer](write-a-renderer.md)
 - [Test frontend contracts and accessibility](frontend-conformance.md)

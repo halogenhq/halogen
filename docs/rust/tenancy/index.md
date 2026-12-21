@@ -7,7 +7,7 @@ related:
   - tenancy/domains
   - tenancy/billing
   - testing/tenancy
-  - panels/multiple-panels
+  - panels
 prerequisites:
   - panels
   - concepts/authorization
@@ -44,7 +44,7 @@ Use a resource's `scoped_query` or filter direct queries by the typed tenant key
 
 ## Reference
 
-- [Panel configuration](../panels/configuration.md#tenants)
+- [Panel configuration](../../panels/configuration.md#tenants)
 - [Tenant API](https://docs.rs/halogen/latest/halogen/trait.Tenant.html)
 
 Read [policies and record scopes](../concepts/authorization.md) before adding ownership. Test isolation with two stores and direct requests, including writes and relationship options.
@@ -52,6 +52,6 @@ Read [policies and record scopes](../concepts/authorization.md) before adding ow
 
 ## See also
 
-- How-to: [Run several panels](../panels/multiple-panels.md)
+- How-to: [Run several panels](../../panels/index.md#multiple-panels)
 - Explanation: [Security boundaries](../concepts/security.md)
 - Testing: [Test tenant isolation](../testing/tenancy.md)

@@ -162,6 +162,31 @@ describe('a live field', () => {
         expect(store.current.patches.room?.options).toEqual([{ value: 'loft', label: 'Loft' }]);
     });
 
+    it("replaces a standard's codes with the options of the hook, and with none", async () => {
+        const country = {
+            component: 'Select',
+            name: 'country',
+            label: 'Country',
+            required: false,
+            optionsSource: { kind: 'country', codes: ['VN', 'SG'] },
+        } as Component;
+        renderForm([...components(), country]);
+        const names = async () => {
+            const select = await screen.findByRole('combobox', { name: 'Country' });
+            fireEvent.keyDown(select, { key: 'ArrowDown' });
+            await screen.findByRole('listbox');
+            const shown = screen.queryAllByRole('option').map((option) => option.textContent);
+            fireEvent.keyDown(select, { key: 'Escape' });
+            return shown;
+        };
+        fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Toong' } });
+        await answer(pending[0], { fields: { country: { options: [{ value: 'VN', label: 'Vietnam' }] } } });
+        expect(await names()).toEqual(['Vietnam']);
+        fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Dreamplex' } });
+        await answer(pending[1], { fields: { country: { options: [] } } });
+        expect(await names()).toEqual([]);
+    });
+
     it('drops an answer that a later change overtook', async () => {
         const store = renderForm();
         fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Toong' } });

@@ -223,7 +223,7 @@ impl<M, V> DateTimePicker<M, V> {
             !self.spec.without_timezone,
             "the `{name}` picker shows a date or a wall time, which no time zone shifts, so it takes no `timezone`"
         );
-        if let Err(error) = TimeZone::get(zone) {
+        if let Err(error) = i18n::time_zone(zone) {
             panic!("`{zone}` isn't a time zone: {error}");
         }
         if self.spec.zone.picker.set(zone.to_owned()).is_err() {
@@ -513,7 +513,7 @@ impl BoundZone {
     fn shown(&self) -> TimeZone {
         self.picker
             .get()
-            .and_then(|zone| TimeZone::get(zone).ok())
+            .and_then(|zone| i18n::time_zone(zone).ok())
             .unwrap_or_else(i18n::timezone)
     }
 }

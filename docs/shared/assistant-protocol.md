@@ -6,7 +6,7 @@ related:
   - shared/routes
   - integrations/mcp-server
   - shared/pages
-  - shared/keyboard-shortcuts
+  - panels/command-palette
 ---
 
 The panel's [assistant](../integrations/assistant.md) talks to the browser over a few JSON routes and one stream: the [AI SDK's UI message stream](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol), version 1, as server-sent events. A renderer, or an interface of your own, draws a conversation from these alone. `contract/v1/assistant.schema.json` defines every body and chunk, and `@halogenhq/core` reads them.

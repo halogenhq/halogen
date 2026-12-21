@@ -510,6 +510,23 @@ const (
 	DateFormatSince DateFormat = "since"
 )
 
+// CodeKind is the standard that a code comes from. The renderer writes the code's name in the
+// viewer's language.
+type CodeKind string
+
+// The values of CodeKind.
+const (
+	// A name of the IANA time zone database, such as `Asia/Ho_Chi_Minh`, shown with its offset from
+	// UTC.
+	CodeKindTimeZone CodeKind = "timeZone"
+	// A two-letter country code of ISO 3166-1, such as `VN`.
+	CodeKindCountry CodeKind = "country"
+	// A three-letter currency code of ISO 4217, such as `VND`.
+	CodeKindCurrency CodeKind = "currency"
+	// A BCP 47 language tag, such as `vi` or `pt-BR`.
+	CodeKindLanguage CodeKind = "language"
+)
+
 // DateStyle is how long a date or a time is written in the viewer's locale, as the `dateStyle` and
 // `timeStyle` of the browser's `Intl.DateTimeFormat` write it.
 type DateStyle string

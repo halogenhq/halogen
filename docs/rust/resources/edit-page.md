@@ -32,7 +32,7 @@ Use `saved_notification(product: &Product) -> Option<Notification>` to tell edit
 
 ::include[../../../rust/examples/shop/docs/resources/src/edit_page.rs#resources/edit-page/3]{meta='title="src/admin/resources/products.rs"'}
 
-This synchronous hook replaces **Saved.** Return `None` to suppress the confirmation. Other [notifications](../notifications/reference.md) sent by hooks still appear.
+This synchronous hook replaces **Saved.** Return `None` to suppress the confirmation. Other [notifications](../../panels/notifications.md#options) sent by hooks still appear.
 
 ## Constrain the form [#narrow-a-short-form]
 

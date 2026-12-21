@@ -37,7 +37,7 @@ A theme's rules come after the renderer's, so at equal specificity they win. Set
 
 ## Colors
 
-These are the default theme's values. A panel that [sets its brand colors](../rust/panels/colors.md) derives the matching tokens from them. `--border` is a decorative hairline, and `--input` is the stronger boundary of a control.
+These are the default theme's values. A panel that [sets its brand colors](../panels/branding.md#colors) derives the matching tokens from them. `--border` is a decorative hairline, and `--input` is the stronger boundary of a control.
 
 | Token | Light | Dark |
 |---|---|---|

@@ -382,6 +382,9 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	if err != nil {
 		problems = append(problems, err)
 	}
+	if !loads {
+		problems = append(problems, defaultProblem(column.Column, resolved.base.Default, values))
+	}
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}

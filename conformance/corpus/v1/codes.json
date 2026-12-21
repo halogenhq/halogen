@@ -1,0 +1,300 @@
+{
+    "description": "The codes of a standard: the selects that offer them, and the columns and the entries that show their names.",
+    "cases": [
+        {
+            "name": "selects of a country, a time zone, a currency and several languages, with one country first",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "name": "category",
+                        "label": "Country",
+                        "required": false,
+                        "optionsSource": {
+                            "kind": "country",
+                            "codes": [
+                                "SG",
+                                "TH",
+                                "VN"
+                            ],
+                            "preferred": [
+                                "VN"
+                            ]
+                        },
+                        "nullable": true
+                    },
+                    {
+                        "component": "Select",
+                        "name": "slug",
+                        "label": "Time zone",
+                        "required": false,
+                        "optionsSource": {
+                            "kind": "timeZone",
+                            "codes": [
+                                "Asia/Ho_Chi_Minh",
+                                "UTC"
+                            ]
+                        }
+                    },
+                    {
+                        "component": "Select",
+                        "name": "status",
+                        "label": "Currency",
+                        "required": false,
+                        "optionsSource": {
+                            "kind": "currency",
+                            "codes": [
+                                "VND",
+                                "USD"
+                            ]
+                        }
+                    },
+                    {
+                        "component": "Select",
+                        "name": "tags",
+                        "label": "Languages",
+                        "required": false,
+                        "optionsSource": {
+                            "kind": "language",
+                            "codes": [
+                                "en",
+                                "vi"
+                            ]
+                        },
+                        "multiple": true,
+                        "default": []
+                    }
+                ]
+            },
+            "record": {
+                "category": null,
+                "slug": "Asia/Ho_Chi_Minh",
+                "status": "VND",
+                "tags": [
+                    "vi"
+                ]
+            },
+            "click": {
+                "role": "combobox",
+                "name": "Country"
+            },
+            "expect": [
+                {
+                    "role": "option",
+                    "name": "Vietnam"
+                },
+                {
+                    "role": "option",
+                    "name": "Singapore"
+                },
+                {
+                    "text": "Asia/Ho Chi Minh (GMT+7)"
+                },
+                {
+                    "text": "Vietnamese Dong (VND)"
+                },
+                {
+                    "text": "Vietnamese"
+                }
+            ]
+        },
+        {
+            "name": "columns that show a code's name, or a value that is no code as it is",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "category",
+                            "label": "Country",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "nameOf": "country",
+                            "card": "meta"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "slug",
+                            "label": "Time zone",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "nameOf": "timeZone",
+                            "card": "meta"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Currency",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "nameOf": "currency"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "tags",
+                            "label": "Languages",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "nameOf": "language"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Saigon",
+                    "category": "VN",
+                    "slug": "Asia/Ho_Chi_Minh",
+                    "status": "VND",
+                    "tags": [
+                        "vi",
+                        "en"
+                    ]
+                },
+                {
+                    "id": 2,
+                    "title": "Singapore",
+                    "category": "Singapore",
+                    "slug": "UTC",
+                    "status": "",
+                    "tags": []
+                }
+            ],
+            "expect": [
+                {
+                    "role": "cell",
+                    "name": "Vietnam"
+                },
+                {
+                    "role": "cell",
+                    "name": "Asia/Ho Chi Minh (GMT+7)"
+                },
+                {
+                    "role": "cell",
+                    "name": "Vietnamese Dong (VND)"
+                },
+                {
+                    "text": "Vietnamese"
+                },
+                {
+                    "text": "English"
+                },
+                {
+                    "text": "Singapore"
+                }
+            ]
+        },
+        {
+            "name": "entries that show a code's name",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "name": "keywords",
+                        "label": "Country",
+                        "nameOf": "country"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "slug",
+                        "label": "Time zone",
+                        "nameOf": "timeZone"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "status",
+                        "label": "Currency",
+                        "nameOf": "currency"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "tags",
+                        "label": "Languages",
+                        "nameOf": "language"
+                    }
+                ]
+            },
+            "record": {
+                "slug": "Asia/Ho_Chi_Minh",
+                "status": "VND",
+                "tags": [
+                    "vi",
+                    "en"
+                ],
+                "keywords": "VN"
+            },
+            "expect": [
+                {
+                    "text": "Vietnam"
+                },
+                {
+                    "text": "Asia/Ho Chi Minh (GMT+7)"
+                },
+                {
+                    "text": "Vietnamese Dong (VND)"
+                },
+                {
+                    "text": "Vietnamese"
+                },
+                {
+                    "text": "English"
+                }
+            ]
+        }
+    ]
+}

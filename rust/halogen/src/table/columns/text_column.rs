@@ -6,21 +6,19 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::Value;
 
-use laravel::time::tz::TimeZone;
-
 use super::{CellStates, Loader, related_loader};
 use crate::action::ActionName;
 use crate::form::fields::rich_editor::sanitize_html;
 use crate::form::{self, List, RelatedValue};
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{self, CatalogLabels, Label};
 use crate::model_column::{
-    DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
-    TimeOfDay,
+    DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable,
+    StandardCode, Text, TimeOfDay,
 };
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
-    self, Alignment, CellState, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, TextSize, ValueColor,
-    ValueLabel,
+    self, Alignment, CellState, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, TextSize,
+    ValueColor, ValueLabel,
 };
 use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, TableColumn, column};
 
@@ -619,6 +617,47 @@ impl<M, V, S> TextColumn<M, V, S> {
         self
     }
 
+    /// Shows the name of a time zone of the IANA database with its offset from UTC, as in "Asia/Ho Chi
+    /// Minh (GMT+7)" for `Asia/Ho_Chi_Minh`. A value that the browser knows no name of shows as it
+    /// is, as with each of the three below.
+    pub fn time_zone_name(self) -> Self
+    where
+        V: StandardCode,
+    {
+        self.name_of(CodeKind::TimeZone)
+    }
+
+    /// Shows the name of an ISO 3166-1 country code in the viewer's language, as in "Vietnam" for
+    /// `VN`.
+    pub fn country_name(self) -> Self
+    where
+        V: StandardCode,
+    {
+        self.name_of(CodeKind::Country)
+    }
+
+    /// Shows the name of an ISO 4217 currency code in the viewer's language, as in "Vietnamese Dong
+    /// (VND)" for `VND`.
+    pub fn currency_name(self) -> Self
+    where
+        V: StandardCode,
+    {
+        self.name_of(CodeKind::Currency)
+    }
+
+    /// Shows the name of a BCP 47 language tag in the viewer's language, as in "Vietnamese" for `vi`.
+    pub fn language_name(self) -> Self
+    where
+        V: StandardCode,
+    {
+        self.name_of(CodeKind::Language)
+    }
+
+    fn name_of(mut self, kind: CodeKind) -> Self {
+        self.spec.builtin.name_of = Some(kind);
+        self
+    }
+
     /// Shows the date without the time, as in "Mar 4, 2026", in the viewer's locale and time zone.
     pub fn date(self) -> Self
     where
@@ -1001,7 +1040,7 @@ impl<M, V, S> TextColumn<M, V, S> {
             "the `{}` column holds a date or a wall time, which no time zone shifts, so it takes no `timezone`",
             self.spec.column.name(),
         );
-        if let Err(error) = TimeZone::get(zone) {
+        if let Err(error) = i18n::time_zone(zone) {
             panic!("`{zone}` isn't a time zone: {error}");
         }
         self.spec.builtin.timezone = Some(zone.to_owned());

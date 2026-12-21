@@ -50,14 +50,14 @@ Each command runs as `laravel <command>`, and [Console commands](commands.md) li
 | `make:filament-theme` | `make:halogen-theme`, the application's own theme; with `--module`, a theme module that any panel layers with `ThemePreset` |
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` |
 | A plugin's skeleton | `make:halogen-plugin`, with `--module` |
-| An icon set's package | `make:halogen-icon-set`, the repository of an [icon set](../panels/icons.md#publish-a-set) module |
+| An icon set's package | `make:halogen-icon-set`, the repository of an [icon set](../../panels/branding.md#icon-sets) module |
 | Publishing stubs | `halogen:stubs` |
 | `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | None: the renderer's assets are embedded in your binary. Build your own themes and asset modules before deployment, and upgrade the panel and its renderer, packages of one module, with `go get halogenhq.dev/halogen/console`. |
 | `filament:check-translations` | The boot check: a catalog of `i18n.NewCatalog` needs every key in each panel locale. `Translations` refuses a key that Halogen has no message for, and keeps the English message of a key that it leaves out. |
 
 ## Panels
 
-A panel is a value that its builder configures, and [Panels](../panels/index.md) covers each option.
+A panel is a value that its builder configures, and [Panels](../../panels/index.md) covers each option.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -96,7 +96,7 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 | `->renderHook(PanelsRenderHook::SIDEBAR_NAV_END, ..)` | `.RenderHooks(panels.NewRenderHook(schema.RenderHookSidebarNavEnd, "Component"))` |
 | `FilamentAsset::register([Js::make(..)])` | `.AssetModules(halogen.NewAssetModule(halogen.RendererID("react"), "/build/halogen-extensions/extensions.js"))` |
 | `FilamentIcon::register([..])` | `.Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasTablesSearchField: schema.IconTextSearch})` |
-| A Blade Icons set, with a service provider that registers an icon for every alias | An [icon set](../panels/icons.md#icon-sets) module, `.IconSet(phosphoricons.New())`, whose drawings travel with the responses, under the panel's own `Icons` |
+| A Blade Icons set, with a service provider that registers an icon for every alias | An [icon set](../../panels/branding.md#icon-sets) module, `.IconSet(phosphoricons.New())`, whose drawings travel with the responses, under the panel's own `Icons` |
 | `->multiFactorAuthentication([..])` | `.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().App(..).Email(..).Passkeys(..))` |
 | A `MultiFactorAuthenticationProvider` with `getManagementSchemaComponents()` | `.Provider(..)` with an `accounts.MultiFactorAuthenticationProvider[models.User]`, whose `Actions` adds the user menu actions that set it up and turn it off |
 | `->broadcasting()` | `.Broadcasting()` |
@@ -305,7 +305,7 @@ These Filament capabilities have no matching Halogen declaration. Choose an appl
 
 | Filament 6 | In Halogen |
 |---|---|
-| Livewire components and Blade views in the panel | None. The panel is an Inertia app: write a [custom page](../pages/custom-pages.md) or a [custom component](../extending/custom-components.md) for your renderer, or a custom element. |
+| Livewire components and Blade views in the panel | None. The panel is an Inertia app: write a [custom page](../../panels/pages.md#custom-pages) or a [custom component](../extending/custom-components.md) for your renderer, or a custom element. |
 | `visibleJs()`, `hiddenJs()` and other JavaScript strings | None. Visibility rules are typed expressions that the browser interprets and the server checks again, and nothing runs `eval`. |
 | Strict authorization mode | None: every resource is strict. A policy without a function that the resource needs fails the boot. |
 | `make:filament-livewire-form`, `-table`, `-schema`, standalone forms and tables outside a panel | None. Forms and tables live in resources, pages and widgets. |
@@ -329,12 +329,12 @@ These capabilities rest on Halogen's contract, its boot checks or its SPA bounda
 | [Stale-save protection](../resources/stale-saves.md) | A save of a record changed since it opened shows a merge instead of overwriting |
 | [Smoke tests](../testing/smoke-tests.md) and schema snapshots | `halogentest.AssertResourceSmoke` walks a resource through every page and write as allowed and denied users |
 | The [tenant isolation kit](../testing/tenancy.md) | `halogentest.AssertTenantIsolation` checks that no request reaches another tenant's records |
-| [Saved views](../tables/saved-views.md), the [activity log](../resources/activity-log.md), [discussions](../realtime/discussions.md), [collaborative rich text](../realtime/collaborative-editing.md) | Built in, each over a store that `halogen:install` writes |
+| [Saved views](../tables/saved-views.md), the [activity log](../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions), [collaborative rich text](../../panels/collaboration.md#collaborative-editing) | Built in, each over a store that `halogen:install` writes |
 | The [MCP server](../../integrations/mcp-server.md) and the [HTTP API](../../integrations/http-api.md) | The same resources, under the same policies, for AI clients, scripts and other services |
 
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- How-to: [Organize the navigation](../panels/navigation.md)
+- How-to: [Organize the navigation](../../panels/navigation.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - Reference: [Testing helpers and assertions](../testing/reference.md)

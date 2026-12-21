@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 
 use super::field_rules::UUID;
 use super::*;
-use crate::form::{Checkbox, DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle, field};
+use crate::form::{Checkbox, DateTimePicker, Form, Operation, Radio, Select, TextInput, Textarea, Toggle, field};
 use crate::i18n::TestCatalog;
 use crate::model_column::ModelColumn;
 use crate::model_column::fixtures::Post;
@@ -134,6 +134,43 @@ fn a_create_validates_every_shown_field_with_labels() {
 fn an_edit_skips_what_it_does_not_require_and_nullable_fields_take_null() {
     assert!(errors(&form(), Operation::Edit, json!({ "title": "Hello", "body": null })).is_empty());
     assert_eq!(errors(&form(), Operation::Edit, json!({ "title": "" }))[0].0, "title");
+}
+
+#[test]
+fn a_choice_takes_no_blank_text_and_an_empty_one_chooses_nothing() {
+    let choices: [Form<Post>; 3] = [
+        Form::new().components((Select::new(Post::BODY).options([("a", "A")]),)),
+        Form::new().components((Radio::new(Post::BODY).options([("a", "A")]),)),
+        Form::new().components((Select::language(Post::BODY),)),
+    ];
+    for form in &choices {
+        assert_eq!(
+            errors(form, Operation::Edit, json!({ "body": "  " })),
+            [("body".to_owned(), vec!["The selected body is invalid.".to_owned()])]
+        );
+        assert_eq!(
+            validated(form, Operation::Edit, json!({ "body": "" })),
+            Ok(json!({ "body": null }))
+        );
+    }
+
+    let named = Form::<Post>::new().components((Select::new(Post::BODY).options([("", "None"), ("a", "A")]),));
+    assert_eq!(
+        validated(&named, Operation::Edit, json!({ "body": "" })),
+        Ok(json!({ "body": "" }))
+    );
+    let required = Form::<Post>::new().components((Select::new(Post::BODY).options([("a", "A")]).required(),));
+    assert_eq!(
+        errors(&required, Operation::Edit, json!({ "body": "  " })),
+        [("body".to_owned(), vec!["The body field is required.".to_owned()])]
+    );
+    // The write then refuses the `null`, which the column doesn't hold.
+    let title = Form::<Post>::new().components((Select::new(Post::TITLE).options([("a", "A")]),));
+    assert_eq!(errors(&title, Operation::Edit, json!({ "title": "  " })).len(), 1);
+    assert_eq!(
+        validated(&title, Operation::Edit, json!({ "title": "" })),
+        Ok(json!({ "title": null }))
+    );
 }
 
 #[test]

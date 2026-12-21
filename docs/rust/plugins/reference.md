@@ -58,7 +58,7 @@ Pass the application's choices on to what the plugin registers. `page_with` and 
 
 ### The plugin's place in the panel [#placement]
 
-[`halogen::Placement`](https://docs.rs/halogen/latest/halogen/struct.Placement.html) holds where the application files the plugin's resources and pages: in one of its [clusters](../panels/clusters.md) with `cluster::<C>()`, or under a sidebar group with `navigation_group(label)`. Keep one in the plugin's value, start it at the plugin's own group, and let the plugin's `cluster` and `navigation_group` setters pass the application's choice to it.
+[`halogen::Placement`](https://docs.rs/halogen/latest/halogen/struct.Placement.html) holds where the application files the plugin's resources and pages: in one of its [clusters](../../panels/navigation.md#clusters) with `cluster::<C>()`, or under a sidebar group with `navigation_group(label)`. Keep one in the plugin's value, start it at the plugin's own group, and let the plugin's `cluster` and `navigation_group` setters pass the application's choice to it.
 
 In `register`, a resource declared with `configuration = Placement`, over a model or a record store, takes it through `configured_resource(R::with_configuration(placement.clone()))`. A page takes it through `page_with::<P>(|page| page.placement(&placement))`, and a custom page through `custom_page_with` in the same way.
 
@@ -71,7 +71,7 @@ A plugin knows neither the application's models nor its configuration. In a hand
 | Call | Gives |
 |---|---|
 | `halogen::plugin::<P>().await?` | The `Arc<P>` that the panel of the request, or of the request that dispatched the job, lists. Elsewhere, the value of the first panel that booted with the plugin |
-| `halogen::user_name(&user).await?` | The name that the panel's user menu shows: what [`user_name_with`](../panels/configuration.md#navigation-and-appearance) gives, or else the user's `name` attribute, their login or their key |
+| `halogen::user_name(&user).await?` | The name that the panel's user menu shows: what [`user_name_with`](../../panels/configuration.md#navigation-and-appearance) gives, or else the user's `name` attribute, their login or their key |
 | `halogen::i18n::locale()` | The request's locale, such as `vi`, in which the plugin's own values show, such as a tag's name. `en` outside a request |
 | `halogen::tenancy::id()` | The request's tenant whatever its model, as `Publication:3`, the model's name and the key. `None` outside a tenant |
 | `halogen::tenancy::key::<T>()` | The tenant's key, for a plugin that knows the tenant model `T`. An error outside a tenant |
@@ -199,7 +199,7 @@ If your plugin needs one, name it in the README with what it gives up. The appli
 
 ## Labels and translations
 
-A plugin labels what it adds with a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) of its own, an enum that derives `halogen::Catalog` with each locale's messages, and registers it in `register` with `panel.catalog::<C>()`. `Label::count` and `Label::with` word a counted message, or one with values, in the locale of each request that shows it. An element's words go in its props as `Label`s, as [Give the elements words in each locale](build.md#give-the-elements-words-in-each-locale) shows.
+A plugin labels what it adds with a [catalog](../../panels/languages.md#label-your-own-fields-from-a-catalog) of its own, an enum that derives `halogen::Catalog` with each locale's messages, and registers it in `register` with `panel.catalog::<C>()`. `Label::count` and `Label::with` word a counted message, or one with values, in the locale of each request that shows it. An element's words go in its props as `Label`s, as [Give the elements words in each locale](build.md#give-the-elements-words-in-each-locale) shows.
 
 A plugin can't know the locales of the panels that install it, so the catalog that its `register` adds needs `en` alone. In a locale of the panel that the catalog lacks, and for a key that a locale leaves out, its words read in `en`. List the plugin's locales in its README. The boot refuses a plugin's catalog that lacks `en` or one of its keys there, and a message whose key the catalog doesn't declare:
 
@@ -210,7 +210,7 @@ the panel at `/admin` can't boot:
 
 Export the catalog's enum. The application gives the catalog a locale that it lacks, or rewords some of its messages, with the panel's `catalog_translations::<C>(locale, json)`, as Laravel keeps a package's in `lang/vendor/<package>/<locale>.json`. Those messages come before the catalog's own, in that panel's requests and the jobs that those queue.
 
-A catalog that the application registers itself needs every locale of the panel, a plugin's catalog too when the host's builder adds it. [Register every used catalog](../panels/languages.md#register-every-used-catalog) lists those checks, and how to translate a plugin's catalog.
+A catalog that the application registers itself needs every locale of the panel, a plugin's catalog too when the host's builder adds it. [Register every used catalog](../../panels/languages.md#register-every-used-catalog) lists those checks, and how to translate a plugin's catalog.
 
 ## Fields over the plugin's own rows [#related-values]
 

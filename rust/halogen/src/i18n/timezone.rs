@@ -1,4 +1,6 @@
-use laravel::time::tz::TimeZone;
+use std::sync::LazyLock;
+
+use laravel::time::tz::{TimeZone, TimeZoneDatabase};
 
 // Hidden, as the locale is, and the jobs that the request dispatches inherit it.
 const TIMEZONE: &str = "halogen.timezone";
@@ -16,7 +18,15 @@ pub(crate) const UTC: &str = "UTC";
 /// let day = meetup.starts_at.to_zoned_datetime(halogen::i18n::timezone()).date();
 /// ```
 pub fn timezone() -> TimeZone {
-    TimeZone::get(&timezone_name()).unwrap_or(TimeZone::UTC)
+    time_zone(&timezone_name()).unwrap_or(TimeZone::UTC)
+}
+
+/// The time zone of the IANA database named `name`. Debian leaves the former names, such as `Asia/Saigon`, out of its
+/// `tzdata`, so the database in the application's binary answers for what the server's lacks.
+pub(crate) fn time_zone(name: &str) -> Result<TimeZone, laravel::time::Error> {
+    static BUNDLED: LazyLock<TimeZoneDatabase> = LazyLock::new(TimeZoneDatabase::bundled);
+
+    TimeZone::get(name).or_else(|error| BUNDLED.get(name).map_err(|_| error))
 }
 
 pub(crate) fn timezone_name() -> String {
@@ -28,7 +38,7 @@ pub(crate) fn set_timezone(zone: &str) {
 }
 
 pub(crate) fn zone_problem(zone: &str) -> Option<String> {
-    TimeZone::get(zone)
+    time_zone(zone)
         .err()
         .map(|error| format!("`{zone}` isn't a time zone of the IANA database, such as `Asia/Ho_Chi_Minh`: {error}"))
 }

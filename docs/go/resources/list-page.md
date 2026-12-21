@@ -69,7 +69,7 @@ Use `Panel.ResourcesFunc` to add **Flag for an admin** and a toggleable **Change
 
 ::include[../../../go/examples/shop/docs/resources/list-page/panel/panel.go#resources/list-page/6]{meta='title="admin/panel.go"'}
 
-`FlagForAdmin` implements `action.PanelRecord`, whose `Handle` receives the resource's slug and the record's route key rather than a typed record. `Ability(schema.RecordAbilityView)` shows it to everyone who may view the record. It sends each admin a [database notification](../notifications/database.md).
+`FlagForAdmin` implements `action.PanelRecord`, whose `Handle` receives the resource's slug and the record's route key rather than a typed record. `Ability(schema.RecordAbilityView)` shows it to everyone who may view the record. It sends each admin a [database notification](../../panels/notifications.md#database).
 
 The column's function receives the slug, the route keys of the current page and the user, `nil` for a guest, and returns the values by key. It counts the [activity log's](activity-log.md) entries, which key each record by its ID. That comparison works directly for customers, whose route key is their ID. For orders and products, translate numbers or slugs to IDs before counting and return the counts under the original route keys.
 

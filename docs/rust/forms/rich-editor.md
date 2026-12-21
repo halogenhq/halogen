@@ -258,7 +258,7 @@ The browser's half is a list of TipTap extensions. Register their lazy loader un
 
 ## Writing together
 
-[Collaborative editing](../realtime/collaborative-editing.md) shares a draft for one record and field. The team still saves the resource to publish the content, with the usual version check.
+[Collaborative editing](../../panels/collaboration.md#collaborative-editing) shares a draft for one record and field. The team still saves the resource to publish the content, with the usual version check.
 
 ### Shared editing [#collaborative]
 

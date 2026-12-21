@@ -3,7 +3,7 @@ title: Route registration and typed URLs
 description: Register panels and construct URLs under their panel, tenant, cluster and parent-record context.
 type: reference
 related:
-  - panels/middleware
+  - panels
   - resources/linking
   - shared/routes
 prerequisites:
@@ -48,7 +48,7 @@ Every page of the panel runs these layers, outermost first:
 | The request's context | Apply `Panel::locale` or `locale_with` and the time zone, record a login that a remember cookie brought back, and choose the light, dark or system appearance. |
 | `HandleInertiaRequests` | Supply the shared props, the asset version and `noindex, nofollow`. |
 | The page's response | Share the navigation, show the maintenance page for a held request, and check the CSRF token, whose failure a visit shows as a toast. |
-| `Panel::middleware` | Run your [panel middleware](../panels/middleware.md). |
+| `Panel::middleware` | Run your [panel middleware](../../panels/index.md#middleware). |
 
 A protected route then lets the user in, through the panel's access check, and runs `Panel::auth_middleware`. The account's checks follow in one order: a verified email address, the second factor's challenge, the second factor that the panel requires, and a recent password confirmation for a page or an action that asks for one. A tenant's routes add the tenant's checks.
 

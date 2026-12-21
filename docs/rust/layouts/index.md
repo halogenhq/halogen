@@ -33,7 +33,7 @@ Use the same model-bound fields inside a layout that you would place directly in
 
 Column counts and spans respond to the containing form or card, including one inside a modal. They don't infer their space from the window. `ContainerSize` and `Responsive` give explicit thresholds; numeric column counts fit columns using the standard size steps.
 
-The surrounding panel's content limit can reduce the width available to every layout. Set that limit in [panel layout](../panels/layout.md), then arrange the content within it.
+The surrounding panel's content limit can reduce the width available to every layout. Set that limit in [panel layout](../../panels/branding.md#layout), then arrange the content within it.
 
 ## Why it works this way
 

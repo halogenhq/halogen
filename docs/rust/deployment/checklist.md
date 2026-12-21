@@ -75,7 +75,7 @@ After migrating, run `./halogen-shop halogen:doctor --strict` with the release's
 |---|---|
 | Content sources | Allow required origins with `content_security_policy`. Boot validates sources. Inspect browser violations on the deployed pages. |
 | Reports | Test [CSP](csp.md) changes in report-only mode, verify delivery to your reporting endpoint and enable enforcement. |
-| Realtime | Verify [Reverb](realtime.md) from a browser and confirm that a broadcast worker delivers an update. |
+| Realtime | Verify [Reverb](../../panels/realtime.md#production) from a browser and confirm that a broadcast worker delivers an update. |
 | Server rendering | For `ssr`, set `INERTIA_SSR=true`, run `halogen:ssr` per release and restart the [Node process](server-rendering.md) on a private port. The doctor detects stale files. |
 
 ## The release

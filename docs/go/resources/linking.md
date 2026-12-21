@@ -4,8 +4,8 @@ description: Build resource URLs across panels, open action modals, and prefill 
 type: how-to
 related:
   - resources/labels-and-urls
-  - notifications/reference
-  - panels/multiple-panels
+  - panels/notifications
+  - panels
   - resources/record-pages
 prerequisites:
   - resources
@@ -62,6 +62,6 @@ Test the links in the intended panel and tenant, including a simple resource's m
 
 ## See also
 
-- Reference: [Notification options](../notifications/reference.md)
+- Reference: [Notification options](../../panels/notifications.md#options)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

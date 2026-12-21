@@ -1,0 +1,162 @@
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use icu_locale_core::LanguageIdentifier;
+use serde::Deserialize;
+
+use crate::i18n;
+use crate::schema::{CodeKind, OptionsSource};
+
+static LISTS: LazyLock<Lists> = LazyLock::new(|| {
+    let mut lists: Lists =
+        serde_json::from_str(include_str!("../resources/codes.json")).expect("the codes are lists of text");
+    // The databases of time zones may be older than the list.
+    for zones in [&mut lists.time_zones, &mut lists.time_zone_links] {
+        zones.retain(|zone| i18n::time_zone(zone).is_ok());
+    }
+    lists
+});
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Lists {
+    countries: Vec<String>,
+    currencies: Vec<String>,
+    languages: Vec<String>,
+    // Those of three letters, the last two of each under its first, with a space between two languages.
+    longer_languages: HashMap<String, String>,
+    time_zones: Vec<String>,
+    time_zone_links: Vec<String>,
+}
+
+impl Lists {
+    fn has_language(&self, code: &str) -> bool {
+        let is_longer = || {
+            let (first, others) = code.split_at(1);
+            let known = self.longer_languages.get(first);
+            known.is_some_and(|known| known.split(' ').any(|known| known == others))
+        };
+        self.languages.iter().any(|known| known == code) || is_longer()
+    }
+}
+
+/// The codes of a standard that a select offers: all of them, or those that the host names.
+#[derive(Debug, Clone)]
+pub(crate) struct CodeOptions {
+    kind: CodeKind,
+    only: Option<Vec<String>>,
+    preferred: Vec<String>,
+}
+
+impl CodeOptions {
+    pub(crate) fn new(kind: CodeKind) -> Self {
+        Self {
+            kind,
+            only: None,
+            preferred: Vec::new(),
+        }
+    }
+
+    pub(crate) fn set_only(&mut self, codes: Vec<String>) {
+        self.only = Some(codes);
+    }
+
+    pub(crate) fn set_preferred(&mut self, codes: Vec<String>) {
+        self.preferred = codes;
+    }
+
+    /// The codes that the host narrows the options to.
+    pub(crate) fn only(&self) -> Option<&[String]> {
+        self.only.as_deref()
+    }
+
+    pub(crate) fn offered(&self) -> &[String] {
+        self.only.as_deref().unwrap_or_else(|| match self.kind {
+            CodeKind::TimeZone => &LISTS.time_zones,
+            CodeKind::Country => &LISTS.countries,
+            CodeKind::Currency => &LISTS.currencies,
+            CodeKind::Language => &LISTS.languages,
+        })
+    }
+
+    /// Whether a write may choose `code`: one that the select offers, or the former name of a time zone, which a
+    /// browser may still report as its own.
+    pub(crate) fn accepts(&self, code: &str) -> bool {
+        self.offered().iter().any(|offered| offered == code) || self.only.is_none() && self.is_link(code)
+    }
+
+    fn is_link(&self, code: &str) -> bool {
+        self.kind == CodeKind::TimeZone && LISTS.time_zone_links.iter().any(|link| link == code)
+    }
+
+    /// The first code that `only` names and the standard doesn't have.
+    pub(crate) fn unknown(&self) -> Option<&String> {
+        let standard = Self::new(self.kind);
+        self.only.iter().flatten().find(|code| match self.kind {
+            CodeKind::Language => !is_language(code),
+            _ => !standard.accepts(code),
+        })
+    }
+
+    /// The first code that `only` or `preferred` names twice, with the setter's name.
+    pub(crate) fn repeated(&self) -> Option<(&'static str, &String)> {
+        let lists = [
+            ("only", self.only().unwrap_or_default()),
+            ("preferred", &self.preferred),
+        ];
+        lists.into_iter().find_map(|(setter, codes)| {
+            let mut named = codes.iter().enumerate();
+            let (_, code) = named.find(|(index, code)| codes[..*index].contains(code))?;
+            Some((setter, code))
+        })
+    }
+
+    pub(crate) fn preferred(&self) -> &[String] {
+        &self.preferred
+    }
+
+    pub(crate) fn standard(&self) -> &'static str {
+        match self.kind {
+            CodeKind::TimeZone => "a time zone of the IANA database",
+            CodeKind::Country => "an ISO 3166-1 country code",
+            CodeKind::Currency => "an ISO 4217 currency code",
+            CodeKind::Language => "a BCP 47 language tag",
+        }
+    }
+
+    /// What the value is, for a program that fills in the field.
+    pub(crate) fn description(&self) -> &'static str {
+        match self.kind {
+            CodeKind::TimeZone => "A time zone of the IANA database, such as Asia/Ho_Chi_Minh.",
+            CodeKind::Country => "An ISO 3166-1 country code, such as VN.",
+            CodeKind::Currency => "An ISO 4217 currency code, such as VND.",
+            CodeKind::Language => "A BCP 47 language tag, such as vi.",
+        }
+    }
+
+    pub(crate) fn to_schema(&self) -> OptionsSource {
+        OptionsSource {
+            kind: self.kind,
+            codes: self.offered().to_vec(),
+            preferred: self.preferred.clone(),
+        }
+    }
+}
+
+// A tag in the case that BCP 47 writes it in, of a language that the IANA registry holds.
+fn is_language(code: &str) -> bool {
+    LanguageIdentifier::try_from_str(code)
+        .is_ok_and(|tag| tag.to_string() == code && LISTS.has_language(tag.language.as_str()))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_codes_are_the_shared_ones() {
+        assert_eq!(
+            include_str!("../resources/codes.json"),
+            include_str!("../../../conformance/vectors/codes.json"),
+            "copy conformance/vectors/codes.json to rust/halogen/resources/codes.json"
+        );
+    }
+}

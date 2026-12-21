@@ -6,7 +6,7 @@ related:
   - getting-started/installation
   - getting-started/compatibility
   - reference/databases
-  - notifications/database
+  - panels/notifications
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -29,7 +29,7 @@ The package paths below are relative to `halogenhq.dev/halogen`.
 | Contract checks | Import `halogentest` in your tests. Its page readers validate the props, flash and errors they read against the embedded contract. |
 | Test fakes | `halogentest.NewFakeIdentityProvider` signs the assertions of [an identity provider that grants access](../../integrations/oauth.md#enterprise), and `halogentest.NewFakeAuthenticator` answers [passkey ceremonies](../testing/accounts.md#answer-the-challenge). |
 
-Imports and queued exports, including workbooks, need [database notifications](../notifications/database.md). Give the notification store to `Panel.DatabaseNotifications`. Run a worker for an asynchronous queue.
+Imports and queued exports, including workbooks, need [database notifications](../../panels/notifications.md#database). Give the notification store to `Panel.DatabaseNotifications`. Run a worker for an asynchronous queue.
 
 ## Fewer dependencies
 

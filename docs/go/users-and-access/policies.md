@@ -120,5 +120,5 @@ In a panel with `GuestAccess()`, supply `GuestViewAny` and `GuestView` for publi
 
 - How-to: [Authorize a resource](../resources/authorization.md)
 - How-to: [Decide who may use a panel](panel-access.md)
-- How-to: [Customize the user menu](../panels/user-menu.md)
+- How-to: [Customize the user menu](../../panels/navigation.md#user-menu)
 - Testing: [Test authorization](../testing/authorization.md)

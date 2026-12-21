@@ -1,15 +1,15 @@
 import { errorId, type FieldProps, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
+import { codeName, codeOptions } from '@halogenhq/core/codes';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { SelectClear } from '@ui-sdk/react/select';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import {
     Affixes,
     Chips,
     ClearButton,
     isLocked,
-    labelOf,
     listData,
     Options,
     Reorder,
@@ -23,7 +23,7 @@ import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { getJson } from '@/lib/http';
-import { useTranslator } from '@/lib/i18n';
+import { useLanguage, useTranslator } from '@/lib/i18n';
 
 // `optionsUrl` is the URL of the form's owner, such as a resource or an action, under which a relationship or dependent
 // select loads its options. `optionLabel` names the records that the value starts with, which the edit page preloads.
@@ -41,7 +41,7 @@ type Props = FieldProps<Select> & {
     recordKey?: string;
 };
 
-// `label` is empty for options without a heading.
+// `label` is empty for options without a heading, which a line sets apart from a group before them.
 export type Group = { label: string; items: SelectOption[] };
 
 // The field's own, or else the catalog's.
@@ -61,6 +61,10 @@ export type Choice = {
     options: SelectOption[];
     // When some options have a heading.
     groups: Group[] | null;
+    // Whose values are codes, such as a country's, which a search finds too.
+    codes: boolean;
+    // A chosen value's, which may be one that the options leave out.
+    label: (key: string) => string;
     // They show but can't be chosen.
     disabledOptions: string[];
     // What a multiple select holds at most.
@@ -87,6 +91,7 @@ export function SelectField(props: Props) {
     const { component, value, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue, parentLabel } =
         props;
     const { name, required, placeholder, searchable, multiple, relationship, optionsFrom, boolean } = component;
+    const { optionsSource } = component;
     // A relationship select's records, and a search-results select's options, come from the server as the user types.
     const remote = !!relationship || !!component.searchResults;
     const field = encodeURIComponent(props.path ?? name);
@@ -99,17 +104,20 @@ export function SelectField(props: Props) {
     // A search for the options of other fields' values has nothing to find while one of them has none.
     const searchesNothing = remote && !!optionsFrom && parents === null;
     const t = useTranslator();
+    const language = useLanguage();
+    const codes = useMemo(() => optionsSource && codeOptions(optionsSource, language), [optionsSource, language]);
     const ungrouped: SelectOption[] = boolean
         ? [
               { value: 'true', label: t('values.true') },
               { value: 'false', label: t('values.false') },
           ]
-        : (dependent?.options ?? component.options ?? []);
-    const optionGroups = component.optionGroups ?? [];
+        : (dependent?.options ?? codes?.preferred ?? component.options ?? []);
+    const optionGroups = codes ? [{ label: '', options: codes.others }] : (component.optionGroups ?? []);
+    const options = [...ungrouped, ...optionGroups.flatMap((group) => group.options)];
     const choice: Choice = {
         name,
         id,
-        options: [...ungrouped, ...optionGroups.flatMap((group) => group.options)],
+        options,
         groups:
             optionGroups.length === 0
                 ? null
@@ -117,6 +125,14 @@ export function SelectField(props: Props) {
                       ...(ungrouped.length > 0 ? [{ label: '', items: ungrouped }] : []),
                       ...optionGroups.map((group) => ({ label: group.label, items: group.options })),
                   ],
+        codes: !!codes,
+        label: (key) => {
+            const option = options.find((option) => option.value === key);
+            return (
+                option?.label ??
+                (optionsSource ? codeName(optionsSource.kind, key, language, optionsSource.codes) : key)
+            );
+        },
         disabledOptions: component.disabledOptions ?? [],
         maxItems: component.maxItems ?? null,
         required,
@@ -308,6 +324,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             virtualFocus
             name={choice.name}
             items={listData(choice, isDisabled)}
+            itemToLabel={choice.label}
             // A nullable column with no value reads as a dash, unless the field has a placeholder of its own.
             placeholder={choice.placeholder ?? (choice.clearable ? '—' : undefined)}
             required={choice.required}
@@ -318,7 +335,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
         >
             <div className="relative">
                 <Trigger choice={choice}>
-                    <SelectValue className={clears && value !== null ? 'pe-8' : undefined} />
+                    <ChosenValue choice={choice} className={clears && value !== null ? 'pe-8' : undefined} />
                 </Trigger>
                 {clears && <SelectClear render={<ClearButton />} />}
             </div>
@@ -327,6 +344,11 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             </SelectContent>
         </SelectRoot>
     );
+}
+
+// The server that renders the page may name a code otherwise than the browser.
+function ChosenValue({ choice, className }: { choice: Choice; className?: string }) {
+    return <SelectValue className={className} suppressHydrationWarning={choice.codes} />;
 }
 
 function PlainMultiple({ choice, value, onChange }: ListProps) {
@@ -341,6 +363,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
             virtualFocus
             name={choice.name}
             items={listData(choice, isDisabled)}
+            itemToLabel={choice.label}
             placeholder={choice.placeholder}
             required={choice.required}
             disabled={choice.disabled}
@@ -349,7 +372,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
             onValueChange={onChange}
         >
             <Trigger choice={choice}>
-                <SelectValue />
+                <ChosenValue choice={choice} />
             </Trigger>
             <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
                 <SelectOptions choice={choice} isDisabled={isDisabled} />
@@ -365,7 +388,7 @@ function SearchableSingle({ choice, value, onChange }: SingleProps) {
         <Combobox
             announcement={announcement}
             items={listData(choice, isDisabled)}
-            itemToLabel={(key) => labelOf(choice.options, key)}
+            itemToLabel={choice.label}
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
@@ -382,7 +405,6 @@ function SearchableSingle({ choice, value, onChange }: SingleProps) {
 function SearchableMultiple({ choice, value, onChange }: ListProps) {
     const anchor = useComboboxAnchor();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
-    const label = (key: string) => labelOf(choice.options, key);
     const announcement = useListAnnouncement();
 
     return (
@@ -390,7 +412,7 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
             multiple
             announcement={announcement}
             items={listData(choice, isDisabled)}
-            itemToLabel={label}
+            itemToLabel={choice.label}
             maxSelected={choice.maxItems ?? undefined}
             name={choice.name}
             required={choice.required}
@@ -399,7 +421,7 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
             value={value}
             onValueChange={onChange}
         >
-            <Chips choice={choice} anchor={anchor} label={label} placeholder={choice.placeholder} />
+            <Chips choice={choice} anchor={anchor} label={choice.label} placeholder={choice.placeholder} />
             <Options choice={choice} options={choice.options} isDisabled={isDisabled} anchor={anchor} />
         </Combobox>
     );

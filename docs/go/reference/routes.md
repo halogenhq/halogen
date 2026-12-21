@@ -3,7 +3,7 @@ title: Route registration and typed URLs
 description: Register panels and construct URLs under their panel, tenant, cluster and parent-record context.
 type: reference
 related:
-  - panels/middleware
+  - panels
   - resources/linking
   - shared/routes
 prerequisites:
@@ -93,6 +93,6 @@ Each page family namespaces its own query state, including widget and table stat
 
 ## See also
 
-- How-to: [Add panel middleware](../panels/middleware.md)
+- How-to: [Add panel middleware](../../panels/index.md#middleware)
 - Testing: [Test resource pages and writes](../testing/resources.md)
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
