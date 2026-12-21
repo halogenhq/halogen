@@ -4,7 +4,7 @@ description: Look up HTTP routes, token scopes, list queries, version checks, ac
 type: reference
 related:
   - integrations/http-api
-  - shared/query
+  - shared/records
   - integrations/access
   - testing/http-api
   - shared/ai-tools
@@ -84,7 +84,7 @@ A scope such as `read:orders` covers one resource. `POST /actions/{action}` requ
 | `read`           | A tab or lens name, such as `processing`                                                             |
 | `summaries`      | `true` or `1` to request column summaries                                                            |
 
-A script starts without the browser's default tab, group or filters. A lens supplies its own columns, filters, sorts and groups. See [Query strings](query.md) for bracket syntax and limits.
+A script starts without the browser's default tab, group or filters. A lens supplies its own columns, filters, sorts and groups. See [Query strings](records.md#query) for bracket syntax and limits.
 
 An unavailable filter, sort, group, tab or lens returns `422`. So does a search on a list with no search. Each error names the parameter in `detail`, for example ``"`filter[status]`: `status` isn't a filter of these records."``. It omits `pointer` because the parameter belongs to the URL.
 
@@ -274,7 +274,7 @@ A `422` for invalid body fields lists the first message per field in `errors`. E
 | `428`  | Missing version precondition                                                                                             |
 | `429`  | Rate limit exceeded                                                                                                      |
 
-Browser pages report validation failures as [Inertia errors](flash-and-errors.md#validation-errors).
+Browser pages report validation failures as [Inertia errors](routes.md#validation-errors).
 
 ## Limits
 

@@ -5,7 +5,6 @@ type: how-to
 related:
   - shared/themes
   - shared/design-tokens
-  - shared/css-hooks
   - panels/branding
   - extending/custom-components
 prerequisites:
@@ -48,7 +47,7 @@ The panel refuses to start with a theme that it can't draw. Each problem names t
 | Contract | The theme targets the version of the [theme contract](../../shared/themes.md#the-theme-contract) that this Halogen draws. |
 | ID | A plain name such as `soft-theme`, outside `halogen` and `halogen-`, that no other theme or asset module of the panel uses. |
 | Files | `theme.css` is there, with every file it loads. Relative paths stay inside the theme, and a path into the application's public directory is refused. |
-| Origins | The panel's [Content Security Policy](../../shared/security-policy.md) allows each external or `data:` URL. Embed the file, or allow its origin with `content_security_policy`. |
+| Origins | The panel's [Content Security Policy](../deployment/csp.md#allow-the-sources-your-content-needs) allows each external or `data:` URL. Embed the file, or allow its origin with `content_security_policy`. |
 
 A theme for another version of the contract stops the boot with the fix:
 
@@ -146,7 +145,7 @@ Set the corners on `:root`, the dark focus ring on `.dark`, and the compact row 
 }
 ```
 
-Put a font or an image in `ui/src/` beside the stylesheet and load it by a relative path, such as `url(fonts/soft-sans.woff2)`. Target a part of the panel by its [CSS hook](../../shared/css-hooks.md), never by the renderer's elements, classes or `data-slot` values.
+Put a font or an image in `ui/src/` beside the stylesheet and load it by a relative path, such as `url(fonts/soft-sans.woff2)`. Target a part of the panel by its [CSS hook](../../shared/design-tokens.md#css-hooks), never by the renderer's elements, classes or `data-slot` values.
 
 Copy the files into the crate after each change, and commit both. CI fails when they differ.
 
@@ -208,4 +207,4 @@ A move to the next version of the theme contract is a breaking release of the th
 - How-to: [Build and style a theme](../../shared/themes.md)
 - Reference: [Asset modules](asset-modules.md)
 - How-to: [Integrate custom fields](custom-components.md)
-- Testing: [Frontend conformance](../../shared/frontend-conformance.md)
+- Testing: [Frontend conformance](../../shared/write-a-renderer.md#frontend-conformance)

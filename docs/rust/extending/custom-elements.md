@@ -69,7 +69,7 @@ The panel uses `halogen_react::React` to render pages. Its `/halogen/elements.js
 
 Match `StockStepper` in the manifest and the browser registration. The registration maps that name to a lowercase HTML tag with a hyphen. The [element contract](../../shared/element-contract.md) specifies properties, events, focus and disabled state.
 
-Serve plain JavaScript under `public`. For TypeScript or bundled dependencies, deploy all emitted files. Keep core and registry imports external as described in the [asset module contract](../../shared/asset-module-contract.md).
+Serve plain JavaScript under `public`. For TypeScript or bundled dependencies, deploy all emitted files. Keep core and registry imports external as described in the [asset module contract](../../shared/element-contract.md#asset-module-contract).
 
 ## Share an element beyond a field
 
@@ -81,7 +81,7 @@ To distribute the element in a [plugin](../plugins/build.md), embed its module, 
 
 ## Test the integration
 
-Check props against the schema and boot the panel to verify registration. Run [frontend conformance](../../shared/frontend-conformance.md) to check the properties and events in the browser.
+Check props against the schema and boot the panel to verify registration. Run [frontend conformance](../../shared/write-a-renderer.md#frontend-conformance) to check the properties and events in the browser.
 
 ## See also
 

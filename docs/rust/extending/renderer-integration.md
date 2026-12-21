@@ -64,13 +64,13 @@ Halogen caches each renderer's manifest. In debug mode it reads the manifest aga
 
 Give the manifest an entry for each of `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core`. `SHARED_MODULES` adds the renderer's own two, `svelte` and `@inertiajs/svelte`.
 
-An application's extensions keep those imports external, and the import map points them at the same files, so every component shares one runtime, one registry and one TipTap core. The [asset module contract](../../shared/asset-module-contract.md) has the details.
+An application's extensions keep those imports external, and the import map points them at the same files, so every component shares one runtime, one registry and one TipTap core. The [asset module contract](../../shared/element-contract.md#asset-module-contract) has the details.
 
 ## Supply generator templates [#stubs]
 
 `TEMPLATES` holds six source templates, named `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. Generated component files take the suffix of `EXTENSION`.
 
-Write the templates against the frontend package's public imports and build options, and keep them in that package, where its tests fill and compile them. The crate carries a copy in its `stubs/` directory, which `include_str!` reads, and a test that compares the copy with the source, as `halogen-react` does with `packages/react/stubs`. The `extensions.vite.config` template builds an application's asset module into a directory of its own with the Vite manifest beside it, which the [asset module contract](../../shared/asset-module-contract.md#vite-builds) describes. An application can [override any of them](generators.md).
+Write the templates against the frontend package's public imports and build options, and keep them in that package, where its tests fill and compile them. The crate carries a copy in its `stubs/` directory, which `include_str!` reads, and a test that compares the copy with the source, as `halogen-react` does with `packages/react/stubs`. The `extensions.vite.config` template builds an application's asset module into a directory of its own with the Vite manifest beside it, which the [asset module contract](../../shared/element-contract.md#vite-builds) describes. An application can [override any of them](generators.md).
 
 ## Register the renderer on a panel
 
@@ -95,5 +95,5 @@ The Rust test reads the package and nothing else. In the frontend's CI, run `@ha
 
 - Reference: [Asset modules](asset-modules.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
-- Testing: [Frontend conformance](../../shared/frontend-conformance.md)
+- Testing: [Frontend conformance](../../shared/write-a-renderer.md#frontend-conformance)
 - Testing: [Test server extensions](../testing/extensions.md)

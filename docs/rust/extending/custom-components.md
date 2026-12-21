@@ -98,7 +98,7 @@ List each component that your entry registers, on every panel that uses it. This
 
 The list matches each `COMPONENT` constant. The boot check verifies the renderer and the names, and a browser test checks that each loader resolves.
 
-Run `npm run build:halogen` and deploy the entry with every chunk that it emits. Keep the [import map's dependencies](../../shared/asset-module-contract.md) external.
+Run `npm run build:halogen` and deploy the entry with every chunk that it emits. Keep the [import map's dependencies](../../shared/element-contract.md#asset-module-contract) external.
 
 ## Add a column
 
@@ -244,7 +244,7 @@ ProductResource's store writes the record alone, not the related value of its `r
 
 ## Check props and registration
 
-`assert_custom_props(&panel, "StockStepper", schema)` checks the props that each field, column or entry of the panel gives the component against its schema, and `assert_panel_boots` boots the panel to check the module's lists. [Test server extensions](../testing/extensions.md) covers both checks, and [Frontend conformance](../../shared/frontend-conformance.md) checks the control, the filter and the layout in the browser.
+`assert_custom_props(&panel, "StockStepper", schema)` checks the props that each field, column or entry of the panel gives the component against its schema, and `assert_panel_boots` boots the panel to check the module's lists. [Test server extensions](../testing/extensions.md) covers both checks, and [Frontend conformance](../../shared/write-a-renderer.md#frontend-conformance) checks the control, the filter and the layout in the browser.
 
 ## See also
 

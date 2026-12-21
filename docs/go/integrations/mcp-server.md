@@ -62,7 +62,7 @@ A delete, an action marked `Destructive` and one that [requires confirmation](..
 
 The client then repeats the call within five minutes, with the encrypted state and the user's answer. The server checks the panel, the tenant, the user, the credential, the tool and the arguments again. One acceptance covers one run, and declining or cancelling changes nothing.
 
-A client that supports URL elicitation alone gets a [link](../../shared/query.md#links-to-actions) to the page of the panel that shows the action, and its user confirms there. A link holds up to 100 records. The call answers `confirmation_unavailable` in three cases:
+A client that supports URL elicitation alone gets a [link](../../shared/records.md#links-to-actions) to the page of the panel that shows the action, and its user confirms there. A link holds up to 100 records. The call answers `confirmation_unavailable` in three cases:
 
 - The client supports neither form nor URL elicitation.
 - The client speaks a protocol before MCP 2026-07-28, which can't ask.

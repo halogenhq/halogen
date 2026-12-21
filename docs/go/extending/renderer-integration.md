@@ -66,13 +66,13 @@ The panel reads the manifest once, when it starts, from the embedded files, so a
 
 The bundle contains an entry for each of `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core`, at the paths that the documentation of `RendererBundle.SharedModules` gives, and for each of the renderer's own shared modules. Every shared file is an entry of the Vite manifest too. An application's asset modules import those specifiers as externals, so they share the renderer's runtime.
 
-The shared [asset-module contract](../../shared/asset-module-contract.md) defines how modules load and register. Never bundle a second registry into an application's extensions.
+The shared [asset-module contract](../../shared/element-contract.md#asset-module-contract) defines how modules load and register. Never bundle a second registry into an application's extensions.
 
 ## Supply generator templates [#stubs]
 
 Provide `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css` in `Stubs`. Their names don't depend on the frontend's file extension, which `Extension` gives the generated components.
 
-The templates target the renderer's public package entries and build options. Keep them in the frontend package, where its tests fill and compile them, and embed a copy in the Go package with a test that compares the copy with the source, as `halogenhq.dev/halogen/react` does with `packages/react/stubs`. The `extensions.vite.config` template builds an application's asset module into a directory of its own with the Vite manifest beside it, which the [asset module contract](../../shared/asset-module-contract.md#vite-builds) describes. [Customize the generators](generators.md) explains an application's overrides.
+The templates target the renderer's public package entries and build options. Keep them in the frontend package, where its tests fill and compile them, and embed a copy in the Go package with a test that compares the copy with the source, as `halogenhq.dev/halogen/react` does with `packages/react/stubs`. The `extensions.vite.config` template builds an application's asset module into a directory of its own with the Vite manifest beside it, which the [asset module contract](../../shared/element-contract.md#vite-builds) describes. [Customize the generators](generators.md) explains an application's overrides.
 
 ## Register the renderer on a panel
 
@@ -92,11 +92,11 @@ the renderer svelte doesn't conform:
 - its manifest has no entry src/pages/Auth/RequestPasswordReset.svelte, of the page Halogen/Auth/RequestPasswordReset
 ```
 
-The server's check renders no page. The browser half passes `@halogenhq/conformance`, which npm publishes with `@halogenhq/core` at the same version: its frozen corpus of every schema version the renderer reads, its custom-element cases and its CSS hooks, as [frontend conformance](../../shared/frontend-conformance.md) describes. Run it in the renderer's CI at the version of the Halogen release the module requires.
+The server's check renders no page. The browser half passes `@halogenhq/conformance`, which npm publishes with `@halogenhq/core` at the same version: its frozen corpus of every schema version the renderer reads, its custom-element cases and its CSS hooks, as [frontend conformance](../../shared/write-a-renderer.md#frontend-conformance) describes. Run it in the renderer's CI at the version of the Halogen release the module requires.
 
 ## See also
 
 - Reference: [Asset modules](asset-modules.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
-- Testing: [Frontend conformance](../../shared/frontend-conformance.md)
+- Testing: [Frontend conformance](../../shared/write-a-renderer.md#frontend-conformance)
 - Testing: [Test server extensions and stores](../testing/extensions.md)

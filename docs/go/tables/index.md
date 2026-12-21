@@ -77,5 +77,5 @@ Halogen takes Filament's names for columns and filters. The panel checks at boot
 
 - Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - How-to: [Customize the List page](../resources/list-page.md)
-- Reference: [Query strings and saved-view state](../../shared/query.md)
+- Reference: [Query strings and saved-view state](../../shared/records.md#query)
 - Testing: [Test tables](../testing/tables.md)

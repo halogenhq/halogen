@@ -6,7 +6,7 @@ related:
   - resources/global-search
   - panels/navigation
   - actions/placing-actions
-  - shared/accessibility
+  - shared/renderer-contract
 filament: Global search
 api:
   rust: halogen::Panel

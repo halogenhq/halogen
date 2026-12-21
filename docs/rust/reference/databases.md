@@ -112,7 +112,7 @@ To run Shop's and The Forge's tests on another engine, build them with its featu
 
 ## See also
 
-- How-to: [Develop and check a contribution](contributing.md)
+- How-to: [Develop and check a contribution](../../shared/contributing.md#develop)
 - How-to: [Search a table](../tables/search.md)
-- Reference: [Query strings and saved-view state](../../shared/query.md)
+- Reference: [Query strings and saved-view state](../../shared/records.md#query)
 - Explanation: [Where a panel spends its time](../concepts/performance.md)

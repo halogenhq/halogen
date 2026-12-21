@@ -4,7 +4,7 @@ description: Choose a Halogen revision, update the Go module and application ass
 type: how-to
 related:
   - getting-started/compatibility
-  - shared/changelog
+  - shared/support-policy
   - testing
   - deployment/files
 prerequisites:
@@ -15,7 +15,7 @@ Halogen 0.5.0 is the first tagged Go release. If you're adding the panel to an a
 
 ## Pick the guides you need
 
-Run `go list -m halogenhq.dev/halogen go.laravel.com`. A Halogen pseudo-version ends with the commit identifier. Compare that revision with the [changelog](../../shared/changelog.md). The 0.3 and 0.4 labels below refer to source revisions before the first module tag.
+Run `go list -m halogenhq.dev/halogen go.laravel.com`. A Halogen pseudo-version ends with the commit identifier. Compare that revision with the [changelog](../../shared/support-policy.md#changelog). The 0.3 and 0.4 labels below refer to source revisions before the first module tag.
 
 | Starting point | Guides in order |
 |---|---|

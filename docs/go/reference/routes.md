@@ -85,7 +85,7 @@ Throttle behavior belongs to the endpoint contract. Configure trusted proxies so
 
 ## A list's query string
 
-The list's query string encodes search, sort and filters. Query names use snake_case; record attributes retain database column names. See the [shared query reference](../../shared/query.md) for encoding, clearing filters and saved state.
+The list's query string encodes search, sort and filters. Query names use snake_case; record attributes retain database column names. See the [shared query reference](../../shared/records.md#query) for encoding, clearing filters and saved state.
 
 ## Other query strings
 

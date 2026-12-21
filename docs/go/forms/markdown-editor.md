@@ -158,5 +158,5 @@ Submit an accepted value and a rejected value, then read the record again to che
 - How-to: [Validate input](validation.md)
 - Reference: [Field basics](field-basics.md)
 - Explanation: [Form values and their lifecycle](form-state.md)
-- Reference: [Uploads](../../shared/uploads.md)
+- Reference: [Uploads](../../shared/routes.md#uploads)
 - Testing: [Test forms](../testing/forms.md)

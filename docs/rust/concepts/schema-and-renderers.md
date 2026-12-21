@@ -19,7 +19,7 @@ This `form` function takes a `Form<Product>` and returns it with two required fi
 
 `TextInput` binds the SKU to `Product::sku`. Its length limit appears as `maxLength` in the schema. `Select::relationship` binds the stored key to `Product::category_id` and displays `Category::name`. The user searches by name and submits a key.
 
-The schema uses camel case for options. Record attributes keep their column spelling, so `category_id` retains its underscore. The server resolves translated labels in the request's locale. An icon travels as its name and its [drawing](../../shared/icons.md#drawings), so the browser needs no request to show it.
+The schema uses camel case for options. Record attributes keep their column spelling, so `category_id` retains its underscore. The server resolves translated labels in the request's locale. An icon travels as its name and its [drawing](../../shared/catalog.md#drawings), so the browser needs no request to show it.
 
 A policy, closure or hook runs on the server. The browser can receive the result, such as a default value or permission to edit. An expression passed to `visible_when` travels as data. The browser can evaluate it as the user types and the server can evaluate it again on submission.
 
@@ -29,7 +29,7 @@ The [JSON contract](../../shared/schema.md) lives in `contract/v1`. Its files de
 
 The schema carries `v: 1` independently of a crate's release number. An addition within a version must leave existing payloads valid. An incompatible change requires another schema version. The panel checks the renderer's declared version at boot and rejects a mismatch.
 
-The frozen examples in `conformance/corpus` serve both ends of a request. Builder tests check that each backend produces the expected description. [Renderer tests](../../shared/frontend-conformance.md) draw those same descriptions. Separate cases exercise absent, null and populated values.
+The frozen examples in `conformance/corpus` serve both ends of a request. Builder tests check that each backend produces the expected description. [Renderer tests](../../shared/write-a-renderer.md#frontend-conformance) draw those same descriptions. Separate cases exercise absent, null and populated values.
 
 ## Schema and request values
 

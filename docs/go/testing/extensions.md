@@ -87,7 +87,7 @@ For a theme, [`halogentest.AssertThemeConforms(t, theme, renderer)`](../extendin
 
 For an [icon set](../../panels/branding.md#icon-sets), [`halogentest.AssertIconSetConforms(t, set)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertIconSetConforms) checks the rules that the panel's `Register` checks: an ID in kebab case, each name under it, each drawing of SVG's basic shapes with their geometry and paint attributes, and a drawing for each custom icon that the set gives an alias. It also asks for a custom icon of the set's own for every `IconAlias`, which a published set gives, and names each alias that keeps the renderer's icon.
 
-Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
+Use [frontend conformance tests](../../shared/write-a-renderer.md#frontend-conformance) for rendering, custom elements and accessibility.
 
 ## See also
 

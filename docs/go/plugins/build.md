@@ -204,7 +204,7 @@ Both Shops answer [`related-value.json`](https://github.com/halogenhq/halogen/bl
 
 A plugin that targets React builds its [components](../../shared/custom-components.md) with Vite's library mode into the embedded `dist` directory. Without `--element`, the generator writes an empty module for the panel's renderer, and with `--module` the Vite configuration that builds it.
 
-Import the renderer's public primitives. Keep core, its registry, Inertia and the renderer's runtime external, under the specifiers that the [asset module contract](../../shared/asset-module-contract.md) lists, and bundle no runtime of the plugin's own.
+Import the renderer's public primitives. Keep core, its registry, Inertia and the renderer's runtime external, under the specifiers that the [asset module contract](../../shared/element-contract.md#asset-module-contract) lists, and bundle no runtime of the plugin's own.
 
 Each module declares its target and its schema version. A module for one renderer names it by ID, as `halogen.RendererID("react")`, so the plugin imports no renderer's package and only its tests do. A plugin carries a module for each renderer that it supports, and custom elements for the rest. A panel loads the plugin's modules for its renderer, and the custom elements only when the plugin has none for it.
 

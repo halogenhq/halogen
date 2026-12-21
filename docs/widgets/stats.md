@@ -622,11 +622,11 @@ A target's bar is drawn in the stat's :rust[[`color`](#colors).]:go[[`Color`](#c
 ::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/15]{meta='title="admin/widgets/stats.go"'}
 
 :::rust
-`tab` selects a tab, `filter` takes a typed column and its value, and `filter_named` names any other filter, as [Query strings](../shared/query.md#query-grammar) lists them. `url` gives the absolute URL of the list, and fails when no panel of the resource's users is registered.
+`tab` selects a tab, `filter` takes a typed column and its value, and `filter_named` names any other filter, as [Query strings](../shared/records.md#query-grammar) lists them. `url` gives the absolute URL of the list, and fails when no panel of the resource's users is registered.
 :::
 
 :::go
-`Tab` selects a tab, `Filter` takes a column and its value, and `FilterNamed` names any other filter, as [Query strings](../shared/query.md#query-grammar) lists them. A filter's value is a text, a list of texts, or a `schema.FilterValue` for a filter of several fields. `URL(ctx)` gives the list's URL in the panel and tenant of the request, and fails outside a request of the panel:
+`Tab` selects a tab, `Filter` takes a column and its value, and `FilterNamed` names any other filter, as [Query strings](../shared/records.md#query-grammar) lists them. A filter's value is a text, a list of texts, or a `schema.FilterValue` for a filter of several fields. `URL(ctx)` gives the list's URL in the panel and tenant of the request, and fails outside a request of the panel:
 
 ```text
 halogen: a URL of the panel is in the panel of the request it serves, and the context carries none

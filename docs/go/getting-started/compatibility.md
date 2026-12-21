@@ -66,7 +66,7 @@ Panel features require no build tags. Go links the packages the application uses
 
 ## Product and schema versions [#the-schema]
 
-The crates, npm packages and Go module share a product version starting with 0.5.0. The `go/` directory gives the module its tag prefix. `go/v0.5.0` and `v0.5.0` name the same commit. The renderer and panel always come from one module version. See the [changelog](../../shared/changelog.md) for each release.
+The crates, npm packages and Go module share a product version starting with 0.5.0. The `go/` directory gives the module its tag prefix. `go/v0.5.0` and `v0.5.0` name the same commit. The renderer and panel always come from one module version. See the [changelog](../../shared/support-policy.md#changelog) for each release.
 
 Rust and Go emit `v: 1` for the same declarations. The renderer and plugins must declare the matching schema version or the panel refuses to boot. The [support policy](../../shared/support-policy.md#what-plugins-and-themes-rely-on) explains plugin compatibility. The [schema reference](../../shared/schema.md#versioning) covers payload changes and how a renderer reads the preceding schema version.
 

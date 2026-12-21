@@ -83,5 +83,5 @@ Visit the list with the filters' values in its query string, a relationship's fi
 
 - Reference: [TernaryFilter](ternary-filter.md)
 - Reference: [QueryFilter](query-filter.md)
-- Reference: [Query strings and saved-view state](../../shared/query.md)
+- Reference: [Query strings and saved-view state](../../shared/records.md#query)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)

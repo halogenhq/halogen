@@ -239,7 +239,7 @@ The range is one component in the form's [grid](../layouts/compose.md), and its 
 
 ### Visible while an expression holds [#visible_when]
 
-`VisibleWhen` evaluates the [expression](../../shared/expressions.md) over live values and shows the range only while it holds. The server evaluates it again before it accepts the input.
+`VisibleWhen` evaluates the [expression](../../shared/schema.md#expressions) over live values and shows the range only while it holds. The server evaluates it again before it accepts the input.
 
 ::include[../../../go/examples/shop/docs/forms/date-range-picker/admin/fields.go#forms/date-range-picker/12]{meta='title="admin/products.go"'}
 

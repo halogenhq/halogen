@@ -4,14 +4,12 @@ description: Restyle a panel on any renderer with design tokens and CSS hooks, a
 type: how-to
 related:
   - shared/design-tokens
-  - shared/css-hooks
   - shared/support-policy
-  - shared/accessibility
 prerequisites:
   - shared/renderer-contract
 ---
 
-A theme changes how a panel looks without changing what it does. It sets [design tokens](design-tokens.md), such as the corner radius and the primary color, and adds rules on the [CSS hooks](css-hooks.md) that every renderer puts on the panel's parts.
+A theme changes how a panel looks without changing what it does. It sets [design tokens](design-tokens.md), such as the corner radius and the primary color, and adds rules on the [CSS hooks](design-tokens.md#css-hooks) that every renderer puts on the panel's parts.
 
 Halogen has two kinds of theme. Choose by who needs the look and whether your application builds CSS.
 
@@ -40,7 +38,7 @@ The contract's layout options are tokens too. A preset sets the sidebar's width 
 
 ### The contract's version
 
-The contract has a version, an integer apart from Halogen's release. Version 2 is the one that Halogen draws. It differs from version 1 in its [chart labels' hook](css-hooks.md#widgets-and-notifications), whose labels a chart draws on a canvas in their element's color, font and visibility. A preset declares the version it targets, and the panel refuses to start with a preset for another version. The message names the theme, both versions and the fix:
+The contract has a version, an integer apart from Halogen's release. Version 2 is the one that Halogen draws. It differs from version 1 in its [chart labels' hook](design-tokens.md#widgets-and-notifications), whose labels a chart draws on a canvas in their element's color, font and visibility. A preset declares the version it targets, and the panel refuses to start with a preset for another version. The message names the theme, both versions and the fix:
 
 ```text
 targets version 3 of the theme contract, but this Halogen draws version 2: update Halogen to a release that draws version 3, or take the theme's release for version 2
@@ -107,7 +105,7 @@ Put a font or an image beside the stylesheet and load it by a relative path. The
 }
 ```
 
-Ship only fonts whose licence allows redistribution. A file on another origin needs that origin in the panel's [Content Security Policy](security-policy.md).
+Ship only fonts whose licence allows redistribution. A file on another origin needs that origin in the panel's [Content Security Policy](../rust/deployment/csp.md#allow-the-sources-your-content-needs).
 
 ### Keep literal colors in tokens
 
@@ -170,7 +168,7 @@ The Tailwind CLI leaves the relative URLs of an imported stylesheet as they are.
 
 ### Style your own components
 
-Give your components the utilities that read the tokens, such as `bg-card`, `text-muted-foreground`, `p-section` and `h-control`. They then follow the appearance, the brand colors and the nearest density. The renderer's [exported primitives and patterns](javascript-react.md#patterns) use them already.
+Give your components the utilities that read the tokens, such as `bg-card`, `text-muted-foreground`, `p-section` and `h-control`. They then follow the appearance, the brand colors and the nearest density. The renderer's [exported primitives and patterns](javascript-core.md#patterns) use them already.
 
 ## Check the result
 
@@ -186,6 +184,6 @@ Text needs a contrast of 4.5:1 on its surface. Boundaries, focus rings and chart
 ## See also
 
 - Reference: [Design tokens](design-tokens.md)
-- Reference: [CSS hooks](css-hooks.md)
+- Reference: [CSS hooks](design-tokens.md#css-hooks)
 - Reference: [What plugins and themes rely on](support-policy.md#what-plugins-and-themes-rely-on)
-- Testing: [Frontend conformance](frontend-conformance.md)
+- Testing: [Frontend conformance](write-a-renderer.md#frontend-conformance)

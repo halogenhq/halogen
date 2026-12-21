@@ -180,7 +180,7 @@ laravel make:halogen-plugin MaintenanceBanner --crate
 The generator writes `packages/halogen-maintenance-banner/`. It prints the install, build and registration commands for you to apply.
 
 1. In `ui/src/maintenance-banner.ts`, register components with `registerHalogenComponent` from `@halogenhq/core/registry`. List the same names in the Rust asset module's `components`.
-2. In `ui/`, run the printed `npm install --save-dev` command for the renderer and build dependencies, then `npm run build`. The generated `vite.config.ts` uses library mode and keeps the [panel's imports](../../shared/asset-module-contract.md) external.
+2. In `ui/`, run the printed `npm install --save-dev` command for the renderer and build dependencies, then `npm run build`. The generated `vite.config.ts` uses library mode and keeps the [panel's imports](../../shared/element-contract.md#asset-module-contract) external.
 3. Check `rust/dist/` for `maintenance-banner.js`, `manifest.json` and any imported chunks. The build copies them from `ui/dist/`. Rebuild before compiling the crate after each UI change. Cargo embeds the directory with `laravel::embed!("dist")`.
 4. From the application root, run `cargo add --path packages/halogen-maintenance-banner/rust`. Add `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()` to the panel in `src/admin/mod.rs`.
 5. Keep the generated `Plugin::providers` method. It adds `MaintenanceBannerServiceProvider`, which discovers the crate's config section. The panel brings that provider into the application once. Registering it again in the host would duplicate the setup.

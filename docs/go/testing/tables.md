@@ -89,4 +89,4 @@ Repeat the search as a user with narrower access. `AssertGlobalSearchResultMissi
 - Testing: [Test authorization](authorization.md)
 - Testing: [Smoke-test every resource](smoke-tests.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Reference: [Query strings and saved-view state](../../shared/query.md)
+- Reference: [Query strings and saved-view state](../../shared/records.md#query)

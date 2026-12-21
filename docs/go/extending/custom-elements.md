@@ -67,7 +67,7 @@ An element's module targets `halogen.CustomElements{}` rather than a renderer:
 
 The listed name matches the constructor's component and the module's registration. The registration maps the name to the element's tag, lowercase with a hyphen, `app-stock-stepper` as the generator writes it. Shared's [element contract](../../shared/element-contract.md) gives each kind's properties, its events, its focus and its disabled state.
 
-Serve an element of plain JavaScript from `public` with no bundler. Build one written in TypeScript or with dependencies, and deploy every file the build emits with its entry. Keep core's and the registry's imports external, as the [asset module contract](../../shared/asset-module-contract.md) says.
+Serve an element of plain JavaScript from `public` with no bundler. Build one written in TypeScript or with dependencies, and deploy every file the build emits with its entry. Keep core's and the registry's imports external, as the [asset module contract](../../shared/element-contract.md#asset-module-contract) says.
 
 ## Share an element beyond a field
 
@@ -79,7 +79,7 @@ A [plugin](../plugins/build.md) ships the declarations and their elements togeth
 
 ## Test the integration
 
-Check the Go props against their schema with `halogentest.AssertCustomProps`, and boot the configured panel with `halogentest.AssertPanelBoots`. The browser's [frontend conformance](../../shared/frontend-conformance.md) checks the properties and events that the renderer relies on for each kind, which a server's boot doesn't reach.
+Check the Go props against their schema with `halogentest.AssertCustomProps`, and boot the configured panel with `halogentest.AssertPanelBoots`. The browser's [frontend conformance](../../shared/write-a-renderer.md#frontend-conformance) checks the properties and events that the renderer relies on for each kind, which a server's boot doesn't reach.
 
 ## See also
 

@@ -3,7 +3,7 @@ title: "Render hook places"
 description: All render-hook wire places, component props, resource and page scopes, computed props per page and guest visibility.
 type: reference
 related:
-  - shared/asset-module-contract
+  - shared/element-contract
   - shared/pages
   - shared/custom-components
 ---
@@ -125,4 +125,4 @@ Fixed content in the document's places and the guest forms' places renders for g
 
 - How-to: [Build custom components](custom-components.md)
 - Reference: [Core JavaScript exports](javascript-core.md)
-- Testing: [Frontend conformance](frontend-conformance.md)
+- Testing: [Frontend conformance](write-a-renderer.md#frontend-conformance)

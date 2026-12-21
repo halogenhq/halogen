@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-An `AssetModule` loads a browser entry on the panel and lists the components it registers, which the boot check compares with what the panel renders. A plugin's module that lists them loads with the pages that show them. The [asset module contract](../../shared/asset-module-contract.md) describes how the browser runs the entry and resolves each loader.
+An `AssetModule` loads a browser entry on the panel and lists the components it registers, which the boot check compares with what the panel renders. A plugin's module that lists them loads with the pages that show them. The [asset module contract](../../shared/element-contract.md#asset-module-contract) describes how the browser runs the entry and resolves each loader.
 
 ## Constructors and options
 
@@ -170,7 +170,7 @@ The build empties `public/build/halogen-extensions/`, a directory of its own, an
 
 ## Testing
 
-Boot your panel to check targets, manifests, Vite manifests, chunks and local files. Run `assert_plugin_conforms::<User, R>(plugin)` for each renderer a plugin supports. Check props against their JSON Schema and run the loaders with [frontend conformance](../../shared/frontend-conformance.md).
+Boot your panel to check targets, manifests, Vite manifests, chunks and local files. Run `assert_plugin_conforms::<User, R>(plugin)` for each renderer a plugin supports. Check props against their JSON Schema and run the loaders with [frontend conformance](../../shared/write-a-renderer.md#frontend-conformance).
 
 ## See also
 

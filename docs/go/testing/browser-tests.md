@@ -5,8 +5,8 @@ type: how-to
 related:
   - testing/index
   - testing/forms
-  - shared/frontend-conformance
-  - shared/accessibility
+  - shared/write-a-renderer
+  - shared/renderer-contract
 prerequisites:
   - testing
 ---
@@ -41,7 +41,7 @@ The [shipping test](https://github.com/halogenhq/halogen/blob/main/go/examples/s
 
 Wait for the row to leave **Pending**, then open **Shipped** with the same number in the search. Checking the status in that row distinguishes a successful shipment from a row that vanished after a reload.
 
-Prefer role, accessible name, label and visible text in locators. Reserve `data-halogen` selectors for tests of the [public hooks](../../shared/css-hooks.md). The second test runs [axe](https://playwright.dev/docs/accessibility-testing) after the table appears. Check tab order, visible focus and keyboard operation separately.
+Prefer role, accessible name, label and visible text in locators. Reserve `data-halogen` selectors for tests of the [public hooks](../../shared/design-tokens.md#css-hooks). The second test runs [axe](https://playwright.dev/docs/accessibility-testing) after the table appears. Check tab order, visible focus and keyboard operation separately.
 
 ## Compare screenshots
 
@@ -55,4 +55,4 @@ The configuration keeps a trace on failure. Open the trace with the `npx playwri
 
 - [Explanation of the request lifecycle](../concepts/request-lifecycle.md)
 - [Testing guide for form submissions](forms.md)
-- [Reference for accessibility](../../shared/accessibility.md)
+- [Reference for accessibility](../../shared/renderer-contract.md#accessibility)

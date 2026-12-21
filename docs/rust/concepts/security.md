@@ -82,7 +82,7 @@ Disable debug output in production. Keep `APP_KEY` stable across servers and dep
 
 Rust checks that the required policy methods exist. Boot checks resource registrations and storage settings. Only a request can tell whether the user still belongs to North or may delete this order. Like [Filament 6](https://github.com/filamentphp/filament/blob/6.x/packages/panels/src/Resources/Resource/Concerns/HasAuthorization.php), Halogen delegates business rules to your policies. Test both the permitted operation and the denial, then check what changed in storage.
 
-Use the [private reporting channel](../../shared/security-policy.md) for security reports.
+Use the [private reporting channel](../../shared/support-policy.md#security-policy) for security reports.
 
 ## See also
 

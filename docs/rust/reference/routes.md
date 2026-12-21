@@ -86,7 +86,7 @@ Check the [endpoint limits](../../shared/routes.md) of the route you call. Confi
 
 ## A list's query string
 
-Build searches, sorts and filters with the [typed table helpers](../testing/tables.md). Query names are snake case, and attributes keep their database names. The [query reference](../../shared/query.md) covers nested filters, cleared state and saved views.
+Build searches, sorts and filters with the [typed table helpers](../testing/tables.md). Query names are snake case, and attributes keep their database names. The [query reference](../../shared/records.md#query) covers nested filters, cleared state and saved views.
 
 ## Other query strings
 

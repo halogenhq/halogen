@@ -98,5 +98,5 @@ For the price form, send `?filter[price][min]=` or `?filter[price][max]=` and ch
 - How-to: [Lay out filters](filter-layout.md)
 - Reference: [Filter basics](filter-basics.md)
 - Reference: [TernaryFilter](ternary-filter.md)
-- Reference: [Query strings and saved-view state](../../shared/query.md)
+- Reference: [Query strings and saved-view state](../../shared/records.md#query)
 - Testing: [Test tables](../testing/tables.md)

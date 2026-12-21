@@ -202,7 +202,7 @@ Edit frontend sources in `ui/`. Run `npm run build` and commit both the sources 
 
 With `--element`, write [the custom element](../../shared/custom-elements.md) in plain JavaScript, which needs no bundler, and register `MaintenanceBannerNotice`. Keep `maintenance-banner.js`, the files it imports and `maintenance-banner.css` in `ui/src/`, which the build copies as they are. Every renderer loads that module.
 
-For a renderer's components, the generator writes `ui/vite.config.ts` from the renderer's `extensions.vite.config` template and prints the packages to install. `npm run build` bundles `ui/src/maintenance-banner.ts` into `ui/dist/` and copies every emitted chunk. Keep the [import map's dependencies](../../shared/asset-module-contract.md) external. `npm run watch -- --outDir ../rust/dist` bundles into the crate on each change.
+For a renderer's components, the generator writes `ui/vite.config.ts` from the renderer's `extensions.vite.config` template and prints the packages to install. `npm run build` bundles `ui/src/maintenance-banner.ts` into `ui/dist/` and copies every emitted chunk. Keep the [import map's dependencies](../../shared/element-contract.md#asset-module-contract) external. `npm run watch -- --outDir ../rust/dist` bundles into the crate on each change.
 
 The generated module names its renderer by ID, as `RendererId("react")`, and the renderer's crate is a development dependency of the tests alone. An application on another renderer installs the plugin without compiling that crate. Ship custom elements beside the renderer's module, and [that application's panel](../extending/asset-modules.md#targets) loads them instead.
 
@@ -301,7 +301,7 @@ Test a configured message too, since the default section leaves the banner's mod
 
 A plugin that asks nothing of its users beyond `PanelUser` tests with `FixtureUser`. A plugin with a user trait declares a user type under `tests/` that implements `Authenticatable` and the trait, with the abilities that each test needs: an editor who may and a reader who may not, whose denials are tests too.
 
-`npm test` in `ui/` runs `tests/elements.test.ts`, whose `runPluginElements` from `@halogenhq/conformance/plugin` checks the elements against the [element contract](../../shared/frontend-conformance.md).
+`npm test` in `ui/` runs `tests/elements.test.ts`, whose `runPluginElements` from `@halogenhq/conformance/plugin` checks the elements against the [element contract](../../shared/write-a-renderer.md#frontend-conformance).
 
 ## Check each change in CI
 

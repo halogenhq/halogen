@@ -4,8 +4,8 @@ description: Draw typed application fields, columns, entries, filters, layouts, 
 type: how-to
 related:
   - shared/javascript-core
-  - shared/asset-module-contract
-  - shared/accessibility
+  - shared/element-contract
+  - shared/renderer-contract
 prerequisites:
   - shared/schema
 ---
@@ -178,11 +178,11 @@ Deploy the entry, its chunks, its stylesheets and the manifest beside them toget
 
 For a field, check its label, typing, clearing, blur, the disabled state and a server's validation error, that focus and the caret survive updates, and the field in a narrow modal as well as on a full page. For a column or an entry, check a `null` value beside a full record. For a filter, check the value that a list's URL gives it, its label, and that **Reset** clears it. For a layout, check each slot, and the layout hidden on a page.
 
-A module that fails to load, a name that no module registers and a chunk that fails to load each show a notice of their own in the component's place. The [asset module contract's failures](asset-module-contract.md#failure-behavior) list them.
+A module that fails to load, a name that no module registers and a chunk that fails to load each show a notice of their own in the component's place. The [asset module contract's failures](element-contract.md#failure-behavior) list them.
 
 ## See also
 
 - Reference: [Component props](javascript-core.md#contract-and-component-types)
-- Reference: [React primitives](javascript-react.md)
-- Reference: [Asset module contract](asset-module-contract.md)
-- Testing: [Frontend conformance](frontend-conformance.md)
+- Reference: [React primitives](javascript-core.md#react)
+- Reference: [Asset module contract](element-contract.md#asset-module-contract)
+- Testing: [Frontend conformance](write-a-renderer.md#frontend-conformance)

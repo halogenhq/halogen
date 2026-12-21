@@ -4,8 +4,7 @@ description: Implement renderer-independent application content with properties,
 type: how-to
 related:
   - shared/element-contract
-  - shared/asset-module-contract
-  - shared/frontend-conformance
+  - shared/write-a-renderer
 prerequisites:
   - shared/schema
 ---
@@ -215,11 +214,11 @@ Style the light DOM with the panel's tokens and the utilities that your theme co
 
 Test assignment before connection, updates after it, removal and connection again. For a field, test its label, its changes, its blur, the keyboard and its disabled state. For a filter, test its label and the value that the list's URL gives it, and for a layout, each child in its slot.
 
-A renderer passes `runElements`, and a plugin checks its own elements with `runPluginElements`, as [Test frontend contracts and accessibility](frontend-conformance.md) shows. Those suites check the contract. Your own tests cover the element's markup and behaviour.
+A renderer passes `runElements`, and a plugin checks its own elements with `runPluginElements`, as [Test frontend contracts and accessibility](write-a-renderer.md#frontend-conformance) shows. Those suites check the contract. Your own tests cover the element's markup and behaviour.
 
 ## See also
 
 - Reference: [Custom element properties, events and lifecycle](element-contract.md)
 - How-to: [Draw custom fields, columns, entries and hook content](custom-components.md)
 - How-to: [Build and style a theme](themes.md)
-- Testing: [Test frontend contracts and accessibility](frontend-conformance.md)
+- Testing: [Test frontend contracts and accessibility](write-a-renderer.md#frontend-conformance)
