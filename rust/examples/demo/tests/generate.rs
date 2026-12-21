@@ -83,7 +83,7 @@ async fn generate_reads_the_tables_and_fills_the_list_and_json_columns_in(app: A
         .await
         .assert_successful()
         .assert_error_output_contains(
-            "No form field for `location`: Halogen can't edit its type yet, so add one by hand if you need it",
+            "No form field for `location`: the generator writes no field for its type, so add one by hand if you need it",
         );
     let venues = unwrapped("src/admin/resources/venues.rs");
     for line in [

@@ -63,6 +63,15 @@ func (k writeKind) isFormless() bool {
 	return k == writeImport || k == writeReplica
 }
 
+// traced is the action that the write's spans name, where a page's names action.
+func (k writeKind) traced(action string) string {
+	if k == writeImport {
+		return "import"
+	}
+
+	return action
+}
+
 // sentWrite returns the write that the request of a page's form sends.
 func sentWrite(r *web.Request, kind writeKind) (write, error) {
 	values, err := validate.Values(r)

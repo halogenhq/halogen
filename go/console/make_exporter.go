@@ -38,11 +38,11 @@ func (*makeExporterCommand) Arguments() []laravel.Argument {
 }
 
 // Flags declares --dir, the panel's package directory, --xlsx and
-// --generate.
+// --generate, -G for short.
 func (m *makeExporterCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
 	flags.BoolVar(&m.workbook, "xlsx", false, "Write an Excel workbook, which the queue writes, beside the CSV file")
-	flags.BoolVar(&m.generate, "generate", false, "Export each of the model's own columns beside the table's")
+	generateFlag(flags, &m.generate, "Export each of the model's own columns beside the table's")
 }
 
 // Run writes the export.

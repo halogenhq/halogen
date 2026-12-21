@@ -35,8 +35,12 @@ func Customers() *Resource[models.Customer] {
 				form.NewTextInput(&p.Email).Email().MaxLength(255).Required().Unique(),
 				form.NewTextInput(&p.Phone).MaxLength(32),
 				form.NewTextInput(&p.Country).MaxLength(100).Required(),
+				form.NewTextInput(&p.Region).MaxLength(100),
 				form.NewDatePicker(&p.Birthday),
+				form.NewCheckboxList(&p.Newsletters).EnumOptions(models.NewsletterNewArrivals, models.NewsletterOffers, models.NewsletterBackInStock),
 				form.NewTextInput(&p.Discount),
+				form.NewTagsInput(&p.Tags),
+				form.NewCheckboxList(&p.ContactChannels).EnumOptions(models.ContactChannelEmail, models.ContactChannelSMS, models.ContactChannelPhone),
 			)
 		}).
 		Table(func(p *models.Customer) *table.Table {
@@ -46,11 +50,13 @@ func Customers() *Resource[models.Customer] {
 				table.NewTextColumn(&p.Email).Searchable().Sortable(),
 				table.NewTextColumn(&p.Phone).Searchable().Sortable(),
 				table.NewTextColumn(&p.Country).Searchable().Sortable(),
+				table.NewTextColumn(&p.Region).Searchable().Sortable(),
 				table.NewTextColumn(&p.CreatedAt).DateTime().Sortable().ToggleableHiddenByDefault(),
 				table.NewTextColumn(&p.UpdatedAt).DateTime().Sortable().ToggleableHiddenByDefault(),
 				table.NewTextColumn(&p.DeletedAt).DateTime().Sortable().ToggleableHiddenByDefault(),
 				table.NewTextColumn(&p.Birthday).Date().Sortable(),
-				table.NewTextColumn(&p.Discount).Sortable(),
+				table.NewTextColumn(&p.Discount).Numeric(0).Sortable(),
+				table.NewTextColumn(&p.Tags).Badge(),
 			)
 		}).
 		RelationManagers(CustomerOrders())

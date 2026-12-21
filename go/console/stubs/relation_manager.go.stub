@@ -16,15 +16,16 @@ func {{.Function}}() *halogen.RelationManager[models.{{.Owner}}, models.{{.Relat
 	return panels.NewRelationManager(func(o *models.{{.Owner}}) *[]models.{{.Related}} { return &o.{{.Relation}} }).{{if .Title}}
 		RecordTitleAttribute(func(r *models.{{.Related}}) *string { return &r.{{.Title}} }).{{end}}
 		Form(func(r *models.{{.Related}}) *form.Form {
-			return form.New({{if .Title}}
-				form.NewTextInput(&r.{{.Title}}).Required().MaxLength(255),{{end}}
+			return form.New({{range .Fields}}
+				{{.}},{{end}}
 			)
 		}).
 		Table(func(r *models.{{.Related}}) *table.Table {
-			return table.New({{if .Title}}
-				table.NewTextColumn(&r.{{.Title}}).Sortable().Searchable(),{{else}}
-				table.NewTextColumn(&r.ID).Label("ID").Sortable(),{{end}}
-			)
+			return table.New({{range .Columns}}
+				{{.}},{{end}}
+			){{if .Filters}}.Filters({{range .Filters}}
+				{{.}},{{end}}
+			){{end}}
 		}).{{if .Many}}{{if .Title}}
 		HeaderActions(action.NewCreateAction(), action.NewAttachAction()).{{end}}
 		RecordActions(action.NewEditAction(), action.NewDetachAction()).

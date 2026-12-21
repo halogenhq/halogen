@@ -341,7 +341,9 @@ func (s *recordStore) createRecord(ctx context.Context, r *resource, w write) (_
 			return nil, err
 		}
 	}
-	record, err := s.create(ctx, data, values)
+	writing, span := newTrace(r, w.kind.traced("store")).span(ctx, "write")
+	record, err := s.create(writing, data, values)
+	span.End()
 	if err != nil {
 		return nil, err
 	}
@@ -418,7 +420,9 @@ func (s *recordStore) updateRecord(ctx context.Context, r *resource, stored any,
 		return err
 	}
 	before := r.model.Copy(stored)
-	saved, stale, err := s.update(ctx, key, version, data, values)
+	writing, span := newTrace(r, w.kind.traced("update")).span(ctx, "write")
+	saved, stale, err := s.update(writing, key, version, data, values)
+	span.End()
 	if err != nil {
 		return err
 	}

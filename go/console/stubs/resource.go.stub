@@ -38,7 +38,9 @@ func {{.Function}}() *Resource[models.{{.Model}}] {
 		Table(func(p *models.{{.Model}}) *table.Table {
 			return table.New({{range .Columns}}
 				{{.}},{{end}}
-			)
+			){{if .Filters}}.Filters({{range .Filters}}
+				{{.}},{{end}}
+			){{end}}
 		}){{if .Managers}}.
 		RelationManagers({{range $i, $m := .Managers}}{{if $i}}, {{end}}{{$m}}{{end}}){{end}}
 }
