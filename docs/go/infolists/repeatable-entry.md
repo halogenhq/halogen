@@ -23,7 +23,7 @@ The customer's infolist shows the customer's name over their orders. Inside `ent
 
 Each order is a row of a table, under four headings in the order of the four entries. **Total** takes an end-aligned column 8rem wide. A customer without orders shows **No orders yet**.
 
-**Binds to:** a has-many or belongs-to-many relationship's field, `*[]R`, or a JSON list column, `*db.JSON[[]T]`. For a list that users edit, use a [repeater](../forms/repeater.md).
+**Binds to:** a has-many or belongs-to-many relationship's field, `*[]R`, or a JSON list column, `*db.JSON[[]T]`. For a list that users edit, use a [repeater](../../forms/repeater.md).
 
 **Checked at boot:** that the entry is in the resource's `Infolist`, that it has a `Schema`, and that the `Schema` function takes the relationship's records or the column's items. Each problem fails the boot with the text that `laravel.New` returns.
 

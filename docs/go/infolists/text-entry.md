@@ -255,7 +255,7 @@ Use `DateTime()` when the exact time of the shipment matters. A placeholder cove
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/18]{meta='title="admin/orders.go"'}
 
-On a string field that holds a time of day, `Time()` shows that time. An order's `DeliverAfter` holds `HH:MM:SS`, as a [TimePicker](../forms/time-picker.md) writes it, and `HH:MM` reads too. A time of day has no date and no time zone, so every viewer reads the time that the field holds, in their own locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `Time()`, the entry shows the stored `18:30:00`.
+On a string field that holds a time of day, `Time()` shows that time. An order's `DeliverAfter` holds `HH:MM:SS`, as a [TimePicker](../../forms/date-time-picker.md#time-picker) writes it, and `HH:MM` reads too. A time of day has no date and no time zone, so every viewer reads the time that the field holds, in their own locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `Time()`, the entry shows the stored `18:30:00`.
 
 The boot checks the field's type, not the text in it, so a value that isn't a time, such as `soon`, shows as it's stored. `Date()`, `DateTime()`, `Since()`, `DateStyle` and the tooltips refuse a string.
 
@@ -365,7 +365,7 @@ Pass `Money` an ISO 4217 code, in either case. Anything other than three ASCII l
 
 ## Names of codes [#country_name]
 
-Over a column that holds the codes of a standard, these formatters show each code's name in the viewer's language. The codes are those that a [select of codes](../forms/select.md#codes-of-a-standard) writes, and a value that the browser has no name for shows as it is. They need text or a list of it, and any other type stops the boot.
+Over a column that holds the codes of a standard, these formatters show each code's name in the viewer's language. The codes are those that a [select of codes](../../forms/select.md#codes-of-a-standard) writes, and a value that the browser has no name for shows as it is. They need text or a list of it, and any other type stops the boot.
 
 | Method | Reads | Shows in English |
 |---|---|---|
@@ -442,7 +442,7 @@ The server sanitizes rich text before it sends the entry's state. The rich edito
 
 ### Attachments disk [#file_attachments_disk]
 
-A [RichEditor](../forms/rich-editor.md) stores the path of an attached image in the `data-id` of its `<img>`. Set `FileAttachmentsDisk` beside `HTML()` to the disk that the editor uses, and the entry puts each path's URL in the image's `src`. An image without a `data-id` keeps its `src`.
+A [RichEditor](../../forms/rich-editor.md) stores the path of an attached image in the `data-id` of its `<img>`. Set `FileAttachmentsDisk` beside `HTML()` to the disk that the editor uses, and the entry puts each path's URL in the image's `src`. An image without a `data-id` keeps its `src`.
 
 The `public` disk gives public URLs, and any other disk signed URLs that last 30 minutes. Use it on content that a rich editor saved, whose save keeps only the paths of the images that the record holds.
 

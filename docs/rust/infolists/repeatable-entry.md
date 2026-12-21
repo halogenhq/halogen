@@ -23,7 +23,7 @@ The customer resource's `infolist` shows the customer's name over their orders. 
 
 Each order is a row of a table, under four headings in the order of the four entries. **Total** takes an end-aligned column 8rem wide. A customer without orders shows **No orders yet**.
 
-**Binds to:** a relation to many records, or a `Json<Vec<T>>` column or an `Option` of one. For a list that users edit, use a [repeater](../forms/repeater.md).
+**Binds to:** a relation to many records, or a `Json<Vec<T>>` column or an `Option` of one. For a list that users edit, use a [repeater](../../forms/repeater.md).
 
 **Compiles only on:** a relation or a column of the parent model, with child components of the related model or of the item type. A JSON column's items derive `Serialize` and `Deserialize`.
 

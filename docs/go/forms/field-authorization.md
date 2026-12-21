@@ -6,14 +6,13 @@ related:
   - concepts/authorization
   - forms/field-basics
   - forms/expressions
-  - forms/hidden
   - testing/authorization
 prerequisites:
-  - forms/form-state
+  - forms
 filament: Field visibility and authorization
 ---
 
-Give staff read access to an order's status while you keep changes by hand for admins. Choose a [policy ability](../concepts/authorization.md) by whether a denied user may see the value. Use [expressions](expressions.md) for conditions that follow other inputs.
+Give staff read access to an order's status while you keep changes by hand for admins. Choose a [policy ability](../concepts/authorization.md) by whether a denied user may see the value. Use [expressions](../../forms/expressions.md) for conditions that follow other inputs.
 
 ## Let only some users change a field
 
@@ -45,7 +44,7 @@ A grid, group, fieldset, fused group, flex layout, tab or wizard step takes the 
 
 ::include[../../../go/examples/shop/docs/forms/field-authorization/admin/orders.go#forms/field-authorization/4]{meta='title="admin/orders.go"'}
 
-The assignment shows no input. A submitted timestamp can't replace it, and Edit keeps it. A [Hidden](hidden.md) field without that function takes its value from the browser.
+The assignment shows no input. A submitted timestamp can't replace it, and Edit keeps it. A [Hidden](../../forms/field-basics.md#hidden) field without that function takes its value from the browser.
 
 ## Lock a form
 
@@ -61,7 +60,7 @@ Field access applies on the server, to the fields inside list items too. A live 
 
 ## See also
 
-- Reference: [Field basics](field-basics.md)
-- Reference: [Validation rules](validation-rules.md)
-- Explanation: [Form values and their lifecycle](form-state.md)
+- Reference: [Field basics](../../forms/field-basics.md)
+- Reference: [Validation rules](../../forms/validation.md#validation-rules)
+- Explanation: [Form values and their lifecycle](../../forms/index.md#form-state)
 - Testing: [Test authorization](../testing/authorization.md)

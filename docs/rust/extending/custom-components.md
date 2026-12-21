@@ -82,7 +82,7 @@ Import `StockStepper` and `StockStepperProps` from `crate::admin::components`, a
 
 The control sends its changes through `onChange`, and the resource authorizes and saves the stock with the other fields. Input that doesn't decode as an `i32` fails validation with “The stock field is invalid.”
 
-`live_on_blur` sends the value when focus leaves the stepper. `live`, `live_debounced` and `after_state_updated` are among the other [field options](../forms/field-basics.md).
+`live_on_blur` sends the value when focus leaves the stepper. `live`, `live_debounced` and `after_state_updated` are among the other [field options](../../forms/field-basics.md).
 
 An `i32` stepper binds to an `i32` column, or to an `Option<i32>` one, which allows an empty value. This `Form<Product>` tries to bind the stepper to the SKU.
 
@@ -163,7 +163,7 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `SEARCHES` | `bool`, `false` by default | Whether the field offers options that `search` and `labels` answer. |
 | `search` | `async fn(&self, &str, &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the `(key, label)` pairs whose labels match the typed text, a page at a time. |
 | `labels` | `async fn(&self, &[String], &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the labels of the keys that the form holds outside the page that it searched. |
-| `OPTIONS` | `bool`, `false` by default | Whether the value gives the options of a [`CheckboxList::related`](../forms/checkbox-list.md#checkboxlistrelated) for each record and request, which `options` answers. |
+| `OPTIONS` | `bool`, `false` by default | Whether the value gives the options of a [`CheckboxList::related`](../../forms/checkbox-list.md#store-related-values) for each record and request, which `options` answers. |
 | `options` | `async fn(&self, Option<&M>, &Offer<'_>) -> laravel::Result<RelatedOptions>` | Returns the options for the record that the page shows, `None` on create, to the user and in the locale of the `Offer`: without a heading or under one, each disabled or not. |
 | `replicate` | `async fn(&self, &M, &M, &Save<'_>) -> laravel::Result<()>` | Gives the copy that a `ReplicateAction` made the source's value, in the copy's save, unless the action's `excluded_attributes` names the field. The copy goes without it by default. |
 | `IMPORTS` | `bool`, `false` by default | Whether an import's column may write the value, which `import` reads. |
@@ -180,7 +180,7 @@ The edit page's version covers the value, so that a save from a page that anothe
 | Constructor | Takes | Gives |
 |---|---|---|
 | `CustomField::related` | The field's name, the component's props and the related value | A field of the component that loads, checks and saves through the value. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
-| `CheckboxList::related` | The field's name and a related value whose `OPTIONS` is `true` | A [checkbox list](../forms/checkbox-list.md#checkboxlistrelated) of the options that `options` gives for each record and user, which loads, checks and saves through the value. `RelatedValue::Value` is a list, such as `Vec<String>`. |
+| `CheckboxList::related` | The field's name and a related value whose `OPTIONS` is `true` | A [checkbox list](../../forms/checkbox-list.md#store-related-values) of the options that `options` gives for each record and user, which loads, checks and saves through the value. `RelatedValue::Value` is a list, such as `Vec<String>`. |
 | `TextColumn::related` | The column's name and the related value | A [lazy](../tables/relationship-columns.md#lazy) column that fills a page's cells with one `load` |
 | `CustomColumn::related` | The column's name, the component's props and the related value | A lazy column of the component, as a media collection's thumbnails, that fills a page's cells with one `load`. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
 | `TextEntry::related::<R>` | The form field's name | An entry of the value that the View page loads through the field, for a user who sees the field |

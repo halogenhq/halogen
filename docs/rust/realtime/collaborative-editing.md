@@ -68,7 +68,7 @@ Without broadcasting and a Reverb connection, the field is an ordinary rich edit
 
 ## See also
 
-- Reference: [Rich editor](../forms/rich-editor.md)
+- Reference: [Rich editor](../../forms/rich-editor.md)
 - How-to: [Handle concurrent edits](../resources/stale-saves.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test events and notifications](../testing/events-and-notifications.md)

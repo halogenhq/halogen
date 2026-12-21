@@ -6,7 +6,7 @@ related:
   - tables
   - tables/filter-basics
   - tables/layout
-  - layouts/grid-and-flex
+  - forms/layout
 prerequisites:
   - tables
 filament: FiltersLayout

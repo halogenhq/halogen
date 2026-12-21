@@ -64,7 +64,7 @@ A manager over a resource that doesn't nest under the owner's stops the boot, an
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its relation manager over the order-items resource lists records that don't nest under it: nest that resource with ParentResource(orders, ..)
 ```
 
-When the order's edit form writes the lines already, as a [has-many repeater](../forms/repeater.md) does, show the manager on the View page alone with `HiddenOn(schema.OperationEdit)`.
+When the order's edit form writes the lines already, as a [has-many repeater](../../forms/repeater.md) does, show the manager on the View page alone with `HiddenOn(schema.OperationEdit)`.
 
 ## Retain parent context in other operations
 

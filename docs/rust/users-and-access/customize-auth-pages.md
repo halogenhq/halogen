@@ -4,8 +4,7 @@ description: Lay out the login and password reset fields, ask for more input and
 type: how-to
 related:
   - users-and-access/login
-  - layouts/compose
-  - layouts/content
+  - forms/layout
   - concepts/security
   - testing/accounts
 prerequisites:
@@ -25,7 +24,7 @@ Declare `mod login` in `src/admin/mod.rs`, and give the page to the panel with `
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/customize_auth_pages.rs#users-and-access/customize-auth-pages/2]{meta='title="src/admin/mod.rs"'}
 
-The form has one column and takes any [layout component](../layouts/compose.md). Credentials, panel access and the limits on failed logins stay the panel's.
+The form has one column and takes any [layout component](../../forms/layout.md#compose). Credentials, panel access and the limits on failed logins stay the panel's.
 
 ## Arrange the supplied fields
 
@@ -70,6 +69,6 @@ After `auth.login(&user)`, the handler calls `halogen::auth::record_login(&sessi
 ## See also
 
 - **Explanation** [Users and access](index.md)
-- **Reference** [Content components](../layouts/content.md)
+- **Reference** [Content components](../../forms/layout.md#content)
 - **How-to** [Let users reset a password](password-reset.md)
 - **Testing** [Test account flows](../testing/accounts.md)

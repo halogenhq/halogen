@@ -5,7 +5,7 @@ type: how-to
 related:
   - panels/navigation
   - panels/branding
-  - layouts/grid-and-flex
+  - forms/layout
   - tables/large-tables
 prerequisites:
   - panels
@@ -37,7 +37,7 @@ Set `max_content_width = Width::Full` on `OrderResource` to lift the cap on its 
 
 ::include[../../../rust/examples/shop/docs/panels/src/layout.rs#panels/layout/2]{meta='title="src/admin/resources/orders.rs"'}
 
-Schema pages and record pages take the same argument of `#[halogen::page]`, and a custom page sets `CustomPage::MAX_CONTENT_WIDTH`. A card inside the page can still limit the width that its content sees at a [grid breakpoint](../layouts/grid-and-flex.md#container-sizes).
+Schema pages and record pages take the same argument of `#[halogen::page]`, and a custom page sets `CustomPage::MAX_CONTENT_WIDTH`. A card inside the page can still limit the width that its content sees at a [grid breakpoint](../../forms/layout.md#container-sizes).
 
 ## Set how the sidebar collapses
 
@@ -81,6 +81,6 @@ A visit to another URL focuses the heading and announces the page's title. A rel
 ## See also
 
 - How-to: [Keep large tables fast](../tables/large-tables.md)
-- How-to: [Compose sections, columns and tabs](../layouts/compose.md)
+- How-to: [Compose sections, columns and tabs](../../forms/layout.md#compose)
 - Reference: [Panel configuration](configuration.md)
 - Testing: [Test in a browser](../testing/browser-tests.md)

@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Slider"
-// (docs/go/forms/slider.md) that a panel's package holds.
+// (docs/forms/slider.md) that a panel's package holds.
 package admin
 
 //#region forms/slider/1

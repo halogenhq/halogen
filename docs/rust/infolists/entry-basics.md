@@ -6,7 +6,7 @@ related:
   - infolists
   - infolists/text-entry
   - resources/view-page
-  - layouts/section-and-fieldset
+  - forms/sections
   - testing/resources
 prerequisites:
   - infolists
@@ -229,7 +229,7 @@ the `slug` entry's suffix action `preview` has no URL: give it one with `url_wit
 
 ## Layouts
 
-Arrange entries with [Section, Fieldset and Group](../layouts/section-and-fieldset.md), Grid, Flex or Tabs. A layout can set access for all the values it contains.
+Arrange entries with [Section, Fieldset and Group](../../forms/sections.md#section-and-fieldset), Grid, Flex or Tabs. A layout can set access for all the values it contains.
 
 ### Outer grid [#infolistcolumns]
 

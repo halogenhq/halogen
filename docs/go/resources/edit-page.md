@@ -4,7 +4,7 @@ description: Choose save destinations and confirmations, arrange the edit form, 
 type: how-to
 related:
   - resources/create-page
-  - layouts/compose
+  - forms/layout
   - resources/stale-saves
   - testing/resources
 prerequisites:
@@ -12,7 +12,7 @@ prerequisites:
 filament: CreateRecord, EditRecord
 ---
 
-After **Save changes**, you can keep the editor on the record or send them to another page. You can also lock the [form](../forms/index.md) when an order reaches its final state. The server checks the lock during [the write](../concepts/writes.md), and [How a panel handles a request](../concepts/request-lifecycle.md#writes-and-partial-visits) lists the checks that every save repeats.
+After **Save changes**, you can keep the editor on the record or send them to another page. You can also lock the [form](../../forms/index.md) when an order reaches its final state. The server checks the lock during [the write](../concepts/writes.md), and [How a panel handles a request](../concepts/request-lifecycle.md#writes-and-partial-visits) lists the checks that every save repeats.
 
 ## Choose save destinations
 
@@ -76,7 +76,7 @@ Reload after a lock refusal to read the reason. If you see a merge dialog, anoth
 
 ## See also
 
-- How-to: [Keep drafts and autosave](../forms/drafts-and-autosave.md)
-- Reference: [Grid, Flex and container sizes](../layouts/grid-and-flex.md)
+- How-to: [Keep drafts and autosave](../../forms/drafts-and-autosave.md)
+- Reference: [Grid, Flex and container sizes](../../forms/layout.md#grid-and-flex)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

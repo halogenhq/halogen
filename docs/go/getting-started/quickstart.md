@@ -61,7 +61,7 @@ The generator reads the model and its table and writes `admin/products.go`, with
 
 ::include[../../../go/examples/shop/docs/getting-started/quickstart/admin/products.go#getting-started/quickstart/6]{meta='title="admin/products.go"'}
 
-Open **Products**. The list displays names, USD prices and stock. The name column is searchable and the headings offer sorting. [`TextInput`](../forms/text-input.md) supplies the numeric constraint and the prefix; the text columns' `Money` and `Numeric` format the values. `NavigationIcon` puts a package icon beside **Products** in the sidebar, and `RecordTitleAttribute` names each product by its name in page titles and toasts.
+Open **Products**. The list displays names, USD prices and stock. The name column is searchable and the headings offer sorting. [`TextInput`](../../forms/text-input.md) supplies the numeric constraint and the prefix; the text columns' `Money` and `Numeric` format the values. `NavigationIcon` puts a package icon beside **Products** in the sidebar, and `RecordTitleAttribute` names each product by its name in page titles and toasts.
 
 The panel's `Register` checks the declaration when the server restarts. A policy that leaves out `ViewAny`, `Create`, `Update` or `Delete` stops the application, and so does a form whose create could leave out a column that the model requires, such as the SKU.
 
@@ -96,4 +96,4 @@ A missing snapshot is written for review and fails its assertion. Read it before
 
 ## Next
 
-[Validate input](../forms/validation.md)
+[Validate input](../../forms/validation.md)

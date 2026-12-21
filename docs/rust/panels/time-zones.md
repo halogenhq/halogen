@@ -41,7 +41,7 @@ For the list, `placed()` returns a `TextColumn` over the same timestamp. Call `d
 
 ::include[../../../rust/examples/shop/docs/panels/src/time_zones.rs#panels/time-zones/4]{meta='title="src/admin/resources/orders.rs"'}
 
-The zone changes how users read the instant. It leaves the stored instant intact. [Date-only and time-only fields](../forms/date-time-picker.md) keep their own types.
+The zone changes how users read the instant. It leaves the stored instant intact. [Date-only and time-only fields](../../forms/date-time-picker.md) keep their own types.
 
 ## Read the zone in application code
 
@@ -71,6 +71,6 @@ Keep the amount numeric. Let the formatter place the currency and separators. A 
 
 ## See also
 
-- **Reference** [Date and time fields](../forms/date-time-picker.md)
+- **Reference** [Date and time fields](../../forms/date-time-picker.md)
 - **How-to** [Filter dates](../tables/date-filter.md)
 - **Testing** [Test tables](../testing/tables.md)

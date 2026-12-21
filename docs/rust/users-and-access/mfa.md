@@ -5,7 +5,7 @@ type: how-to
 related:
   - users-and-access/profile
   - users-and-access/password-confirmation
-  - forms/one-time-code-input
+  - forms/text-input
   - testing/accounts
   - reference/optional-features
 prerequisites:
@@ -130,7 +130,7 @@ Keep what `prepare` saves under the `user`, `panel` and `session` of its `Challe
 
 The profile and the set-up page show the provider's label and whether it's on. To let users change that, `actions` adds [actions of the user menu's kind](../panels/user-menu.md#add-links-and-actions) to `ProviderActions`, in the order that they show. Each runs for the signed-in user on no record, and requires a recent confirmation with no setter of yours.
 
-Let `authorize` allow the set-up while the factor is off, and its removal while it's on. A set-up modal can take the code with a [`OneTimeCodeInput`](../forms/one-time-code-input.md), and its `handle` verifies the code before it saves the factor, or returns a field error.
+Let `authorize` allow the set-up while the factor is off, and its removal while it's on. A set-up modal can take the code with a [`OneTimeCodeInput`](../../forms/text-input.md#one-time-code-input), and its `handle` verifies the code before it saves the factor, or returns a field error.
 
 Each action posts to `{panel}/multi-factor-authentication/{provider}/actions/{action}`. An unknown provider or action answers `404`, a refusal `403`, a missing confirmation `423` and invalid input `422`. After a success, the page shows the toast and the factor's new state. An action that takes a built-in action's name, or whose modal can't submit, fails the boot.
 

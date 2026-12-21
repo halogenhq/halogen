@@ -69,7 +69,7 @@ Those are record attributes illustrating the allowed value forms. A single-file 
 
 The declared field supplies file types, size limits, file-count limits, transformations and storage options. The server enforces the field's rules and upload authorization; browser restrictions are feedback. The throttle and the target's authorization refuse a request before its body is read, and the request's size limit as it arrives. The quota and the field's rules refuse it once the file has arrived. A successful upload doesn't imply that the later record write passes authorization or validation.
 
-A file that breaks the field's rules is a `422` with its messages under `errors.file`. Show the first one in the upload control, which core's `uploadError` returns. Handle `403` and throttling without discarding unrelated form values. See [File uploads](../rust/forms/file-upload.md) for declarations and storage choices.
+A file that breaks the field's rules is a `422` with its messages under `errors.file`. Show the first one in the upload control, which core's `uploadError` returns. Handle `403` and throttling without discarding unrelated form values. See [File uploads](../forms/file-upload.md) for declarations and storage choices.
 
 ## Existing files
 

@@ -23,7 +23,7 @@ Visit the create page as an admin. Shop's product form has the SKU and category 
 
 The field assertions take a column of the resource's model, a key of its extra input, or a `FieldPath`, so a column of another model doesn't compile. A field in a repeater's items is `FieldPath::item(Customer::addresses, Address::city)`, and one in a builder's blocks `FieldPath::block(Category::page, PageBlock::banner, BannerBlock::image)`. A field of a layout over a related record is `FieldPath::related(Order::customer, Customer::email)`, and a `belongs_to_many` select `FieldPath::relationship(Product::tags)`. A plugin's field over a related value is `FieldPath::related_value("reorder_below")`, by the name that `CustomField::related` gives it.
 
-For [validation](../forms/validation.md) without a save, send the write as a `precognitive()` request. Check the answer with `assert_successful_precognition` or `assert_precognition_invalid([Product::sku])`.
+For [validation](../../forms/validation.md) without a save, send the write as a `precognitive()` request. Check the answer with `assert_successful_precognition` or `assert_precognition_invalid([Product::sku])`.
 
 ## Check hidden, disabled and read-only fields
 
@@ -56,7 +56,7 @@ The value is Mai's ID as text, and the label her name. The related resource's sc
 
 Add `record` to the query string for the edit page's context, and `parent` or repeated `parent[]` for dependent options. `values[]` resolves the labels of chosen records, and `page` asks for the next page, which `assert_option_page()` reads with its totals. A table's relationship filter loads its options from `filter_options::<R>(name)`, by the filter's declared name, and a select column's cell from `column_options::<R, _>(column)`. A select of an action's modal loads them from `action_options::<R, A>(key, field)`, `resource_action_options`, `bulk_action_options` or `page_action_options`, by a key of the action's input, under the access that the run needs. A hidden field, or one that the user may not change, answers `403`, and a field without options `404`.
 
-A select with [`table_select`](../forms/relationship-select.md#table_select) answers its table to `select_table::<R>(field)`, which `search`, `filter` and `sort` narrow as a list's. `assert_select_table()` reads the page's records and the option of each.
+A select with [`table_select`](../../forms/relationship-select.md#manage-records-in-a-modal) answers its table to `select_table::<R>(field)`, which `search`, `filter` and `sort` narrow as a list's. `assert_select_table()` reads the page's records and the option of each.
 
 ## Create and edit the related record in place
 

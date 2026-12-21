@@ -84,7 +84,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ### Write behaviour
 
-`database_transactions` overrides the panel's choice of whether writes run in a transaction, and a check that has to be atomic runs in one either way. `autosave` takes a length of time, such as `Duration::from_secs(5)`, after which the edit page [saves its form](../forms/drafts-and-autosave.md) on its own. `input` names a typed value that the create and save hooks take beside the form's data, from the form's [extra inputs](../forms/extra-inputs.md). On a resource without pages, it is the whole of what a write takes, which validates itself and fills the record. [`soft_deletes`](soft-deletes.md) names a nullable timestamp column, and needs the policy's abilities to restore and to delete for good.
+`database_transactions` overrides the panel's choice of whether writes run in a transaction, and a check that has to be atomic runs in one either way. `autosave` takes a length of time, such as `Duration::from_secs(5)`, after which the edit page [saves its form](../../forms/drafts-and-autosave.md) on its own. `input` names a typed value that the create and save hooks take beside the form's data, from the form's [extra inputs](../../forms/field-basics.md#extra-inputs). On a resource without pages, it is the whole of what a write takes, which validates itself and fills the record. [`soft_deletes`](soft-deletes.md) names a nullable timestamp column, and needs the policy's abilities to restore and to delete for good.
 
 ### Data exposure
 

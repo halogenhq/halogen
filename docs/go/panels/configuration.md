@@ -51,7 +51,7 @@ Choose one owner for the panel root: a home dashboard conflicts with a home URL.
 | `DatabaseTransactions` | Off | [Transactions for writes](../concepts/writes.md): each create, save and delete with its hooks and write events |
 | `ResourceCreatePageRedirect`, `ResourceEditPageRedirect` | `halogen.RedirectPageEdit` for both | Destinations after creation and editing |
 | `UnsavedChangesAlerts` | Off | Warn before leaving a changed form |
-| `FormDefaults` | `halogen.NewFormDefaults()` | [Field defaults](../forms/field-basics.md) |
+| `FormDefaults` | `halogen.NewFormDefaults()` | [Field defaults](../../forms/field-basics.md) |
 | `WithoutHistoryEncryption` | History encrypted | Allow plain browser history |
 | `ContentSecurityPolicy` | The panel's own sources | [Sources to allow](../deployment/csp.md) in a directive, beside the calls before |
 | `ContentSecurityPolicyReportTo`, `ContentSecurityPolicyReportToPanel` | No reports | [Where browsers report violations](../deployment/csp.md#collect-violation-reports) |
@@ -152,8 +152,8 @@ Each feature checks what it needs of the user type at boot, such as `auth.MustVe
 | `Translations` | English and Vietnamese interface messages | Override messages or add a language |
 | `Catalog` | No application catalogs | Application labels, checked at boot |
 | `CatalogTranslations` | The catalog's own messages | A catalog's messages in another locale, such as a [plugin's](languages.md#register-every-used-catalog) |
-| `ContentLocale` | None | A [content locale](../forms/translatable-fields.md#name-the-panels-content-locales) of translatable fields, with its label |
-| `TranslationDriver` | None | The [driver](../forms/translatable-fields.md#write-a-driver) that reads and writes translatable values |
+| `ContentLocale` | None | A [content locale](../../forms/translatable-fields.md#name-the-panels-content-locales) of translatable fields, with its label |
+| `TranslationDriver` | None | The [driver](../../forms/translatable-fields.md#write-a-driver) that reads and writes translatable values |
 | `Timezone` | UTC | [IANA zone](time-zones.md) |
 | `TimezoneFunc` | Fixed zone | The user's preference |
 | `FormattingLocale` | Request language | Number and date conventions |

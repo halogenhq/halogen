@@ -40,7 +40,7 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 
 | Module                                                  | What to import                                                                                |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [`form`](../forms/index.md)                             | Fields, layouts, expressions, rules, `FormData` and [`Secret`](../forms/text-input.md#secret) |
+| [`form`](../../forms/index.md)                             | Fields, layouts, expressions, rules, `FormData` and [`Secret`](../../forms/text-input.md#secret) |
 | [`table`](../tables/index.md)                           | Columns, filters, tabs, groups, sorts and `TableSource`                                       |
 | [`entries`](../infolists/index.md)                      | An infolist and its read-only entries                                                         |
 | [`action`](../actions/index.md)                         | Built-in actions, action traits, `ActionGroup` and `ActionResult`                             |
@@ -67,7 +67,7 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 | [`broadcast`](../realtime/index.md)                                      | Channels and events for live updates                                                                       |
 | [`collaboration`](../realtime/collaborative-editing.md)                  | Collaborative documents and drafts                                                                         |
 | [`discussions`](../realtime/discussions.md)                              | Threads on pages and records                                                                               |
-| [`rich_content`](../forms/rich-editor.md)                                | Rendering, custom blocks, mentions and merge tags                                                          |
+| [`rich_content`](../../forms/rich-editor.md)                                | Rendering, custom blocks, mentions and merge tags                                                          |
 | [`api`](../integrations/http-api.md)                                     | HTTP server settings and resource exposure                                                                 |
 | [`ai`](../integrations/resource-access.md)                               | AI access, [MCP tools](../integrations/mcp-server.md), [credentials and grants](../integrations/access.md) |
 | [`assistant`](../integrations/assistant.md)                              | Assistant settings and [providers](../integrations/providers.md)                                           |

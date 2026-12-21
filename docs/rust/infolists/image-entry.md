@@ -23,7 +23,7 @@ Build an `Infolist<Product>` that reads `Product::images` from the public disk. 
 
 **Binds to:** `String`, `Json<Vec<String>>` and their optional forms. Each string holds a direct URL or a storage path.
 
-**Compiles only on:** a `FilePath` value with the entry in the `Described` state. Choose `alt` or `decorative` to reach that state. Use [FileUpload](../forms/file-upload.md) for images on an editable form.
+**Compiles only on:** a `FilePath` value with the entry in the `Described` state. Choose `alt` or `decorative` to reach that state. Use [FileUpload](../../forms/file-upload.md) for images on an editable form.
 
 <details>
 <summary>Why a disk alone doesn't describe the image</summary>

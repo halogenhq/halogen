@@ -10,7 +10,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-//#region forms/builder/2
+//#region forms/repeater/builder-2
 
 // BannerBlock is a wide picture with a heading, which opens a category's
 // page.
@@ -49,7 +49,7 @@ const (
 	PageBlockProduct = "product"
 )
 
-//#endregion forms/builder/2
+//#endregion forms/repeater/builder-2
 
 // Category is a shelf of the catalog, under another one or at its top.
 type Category struct {

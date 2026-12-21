@@ -4,7 +4,7 @@ description: Edit one value per row with a list of choices, labelled constants o
 type: reference
 related:
   - tables/editable-cells
-  - forms/tree-selects
+  - forms/relationship-select
   - tables/text-column
   - testing/forms
 prerequisites:
@@ -80,7 +80,7 @@ A relationship's choices come from a query, so a relationship with fixed choices
 the category_id column chooses related records: remove Options, EnumOptions and DisabledOptionsFunc
 ```
 
-Narrow the related records that a write may choose with the form field's [query](../forms/relationship-select.md#query_with).
+Narrow the related records that a write may choose with the form field's [query](../../forms/relationship-select.md#limit-the-choices).
 
 ## Related records [#selectcolumnrelationship]
 
@@ -92,7 +92,7 @@ One query reads the titles of every category key on the page, and the closed sel
 
 The open select asks `GET /admin/products/columns/category_id/options`. It loads 50 categories at a time within the related resource's scope, ordered by title, then by key, and fetches the next page as the user reaches the end. The request answers `403` unless the user may `ViewAny` both resources and edit the column.
 
-The edit form's field of the same column checks the chosen record, as an edit does. Bind it to the same field and related model, with [`Select.Relationship`](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.Relationship) or a [tree select](../forms/tree-selects.md). A mismatch fails the boot with the error under [Usage](#usage).
+The edit form's field of the same column checks the chosen record, as an edit does. Bind it to the same field and related model, with [`Select.Relationship`](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.Relationship) or a [tree select](../../forms/relationship-select.md#tree-selects). A mismatch fails the boot with the error under [Usage](#usage).
 
 ## Choosing
 
@@ -144,6 +144,6 @@ Check a denied write and a stale one too. For a relationship, check the chosen r
 
 - How-to: [Edit records in the table](editable-cells.md)
 - How-to: [Lay out a table on every screen](layout.md)
-- How-to: [Select parents and related records from a tree](../forms/tree-selects.md)
+- How-to: [Select parents and related records from a tree](../../forms/relationship-select.md#tree-selects)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test forms](../testing/forms.md)

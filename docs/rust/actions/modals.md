@@ -4,7 +4,7 @@ description: Collect and validate typed action input, fill it from a record, and
 type: how-to
 related:
   - actions/confirmation
-  - forms/extra-inputs
+  - forms/field-basics
   - forms/validation
   - actions/reference
 prerequisites:
@@ -25,9 +25,9 @@ Give `RestockInput` an `i32` quantity and derive `Input`, `Serialize` and `Deser
 
 ## Choose fields the modal supports [#know-what-a-modals-fields-can-do]
 
-You can use layouts, [expressions](../forms/expressions.md), [live hooks](../forms/live-fields.md) and every kind of select. Precognition checks the named fields without running the handler. Valid input returns `204`. These requests have their own throttle and skip password confirmation and the action counter.
+You can use layouts, [expressions](../../forms/expressions.md), [live hooks](../../forms/expressions.md#live-fields) and every kind of select. Precognition checks the named fields without running the handler. Valid input returns `204`. These requests have their own throttle and skip password confirmation and the action counter.
 
-A [dependent](../forms/dependent-options.md), searched or relationship select asks the action itself for its options, so the modal of any action can hold one, on a page or in the user menu too. Only a user who may run the action gets them. The run refuses a value that the select doesn't offer. A bulk action's select loads before any record is checked, so it needs `view_any` alone.
+A [dependent](../../forms/expressions.md#dependent-options), searched or relationship select asks the action itself for its options, so the modal of any action can hold one, on a page or in the user menu too. Only a user who may run the action gets them. The run refuses a value that the select doesn't offer. A bulk action's select loads before any record is checked, so it needs `view_any` alone.
 
 An input struct has no table for database uniqueness rules. Form actions need the unsaved resource form, so they can't run inside the modal. A select in it searches its options alone: the boot refuses `create_option_form`, `edit_option_form` and `table_select`, which a resource's form can have. Bulk and user menu actions can't upload files.
 
@@ -59,7 +59,7 @@ The searchable select opens with the current customer. The handler saves the val
 
 ## Choose a related record
 
-The preceding `Select::relationship` offers the customers that their own resource lets the user list, within its query scope. The panel needs that resource, and the order form plays no part. To offer fewer customers in this modal, narrow the query with [`query_with`](../forms/relationship-select.md#query_with).
+The preceding `Select::relationship` offers the customers that their own resource lets the user list, within its query scope. The panel needs that resource, and the order form plays no part. To offer fewer customers in this modal, narrow the query with [`query_with`](../../forms/relationship-select.md#limit-the-choices).
 
 For a fixed choice, the following version of `ChangeCustomer` uses `Select::new` with three explicit IDs and a fixed heading.
 

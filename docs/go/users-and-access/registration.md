@@ -73,5 +73,5 @@ Check the errors of an empty submission, a second sign-up with the same address 
 
 - Explanation: [Users and access](index.md)
 - How-to: [Require verified email addresses](email-verification.md)
-- How-to: [Validate input](../forms/validation.md)
+- How-to: [Validate input](../../forms/validation.md)
 - Testing: [Test account flows](../testing/accounts.md)

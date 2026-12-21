@@ -65,7 +65,7 @@ Halogen derives the name `mark-as-shipped` from `MarkAsShipped`. Give the defini
 
 ## See also
 
-- How-to: [Run actions from forms](../forms/form-actions.md)
+- How-to: [Run actions from forms](../../forms/field-basics.md#form-actions)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Reference: [Notification options](../notifications/reference.md)
 - Testing: [Test actions](../testing/actions.md)

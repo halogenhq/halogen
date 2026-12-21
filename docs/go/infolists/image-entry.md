@@ -23,7 +23,7 @@ Build an `*entries.Infolist` that reads a product's `Images` from the public dis
 
 **Binds to:** a `string` field, or a `*string` for a nullable column, which holds one image's URL or path, and a list field such as a `db.JSON[[]string]` or a pointer to one, which holds several.
 
-**Checked at boot:** that the entry describes its images with `Alt` or marks them `Decorative`, that it sits in the resource's infolist, the width of a stack's ring, and that `CheckFileExistence` has a disk to read. Use [FileUpload](../forms/file-upload.md) for images on an editable form.
+**Checked at boot:** that the entry describes its images with `Alt` or marks them `Decorative`, that it sits in the resource's infolist, the width of a stack's ring, and that `CheckFileExistence` has a disk to read. Use [FileUpload](../../forms/file-upload.md) for images on an editable form.
 
 <details>
 <summary>An <code>ImageEntry</code> without <code>Alt</code> or <code>Decorative</code></summary>

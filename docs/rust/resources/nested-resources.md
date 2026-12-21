@@ -56,7 +56,7 @@ The manager is named for the nested resource's slug in snake case, here `order_i
 
 The nested resource must name `OrderResource` as its `parent`, or `resource::<OrderItemResource>()` doesn't compile. The panel's one resource of the items must be that nested resource, or the boot check names the manager and the resource it found instead.
 
-When the order's edit form writes the lines already, as a [has-many repeater](../forms/repeater.md) does, show the manager on the View page alone with `resource_with::<OrderItemResource>(|items| items.hidden_on(Operation::Edit))`.
+When the order's edit form writes the lines already, as a [has-many repeater](../../forms/repeater.md) does, show the manager on the View page alone with `resource_with::<OrderItemResource>(|items| items.hidden_on(Operation::Edit))`.
 
 ## Retain parent context in other operations
 

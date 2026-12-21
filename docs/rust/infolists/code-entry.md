@@ -4,7 +4,7 @@ description: Display text or JSON in a read-only code block with optional highli
 type: reference
 related:
   - infolists/entry-basics
-  - forms/code-editor
+  - forms/rich-editor
   - infolists/key-value-entry
   - testing/resources
 prerequisites:

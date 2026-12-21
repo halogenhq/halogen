@@ -5,7 +5,7 @@ type: how-to
 related:
   - users-and-access/profile
   - users-and-access/password-confirmation
-  - forms/one-time-code-input
+  - forms/text-input
   - testing/accounts
   - reference/optional-features
 prerequisites:
@@ -135,7 +135,7 @@ Keep what `Prepare` saves under the `User`, `Panel` and `Session` of its `accoun
 
 The profile and the set-up page show the provider's label and whether it's on. To let users change that, implement `accounts.MultiFactorAuthenticationProviderActions`. Its `Actions` returns [actions of the user menu's kind](../panels/user-menu.md#add-links-and-actions), in the order that they show. Each requires a recent confirmation, with no setter of yours.
 
-Let `Authorize` allow the set-up while the factor is off, and its removal while it's on. A set-up modal can take the code with a [`OneTimeCodeInput`](../forms/one-time-code-input.md), and its `Handle` verifies the code before it saves the factor.
+Let `Authorize` allow the set-up while the factor is off, and its removal while it's on. A set-up modal can take the code with a [`OneTimeCodeInput`](../../forms/text-input.md#one-time-code-input), and its `Handle` verifies the code before it saves the factor.
 
 Each action posts to `{panel}/multi-factor-authentication/{provider}/actions/{action}`. An unknown provider or action answers `404`, a refusal `403`, a missing confirmation `423` and invalid input `422`. Two actions of one name fail the boot.
 

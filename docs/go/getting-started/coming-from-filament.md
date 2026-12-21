@@ -42,7 +42,7 @@ A fixed value goes directly to the setter, as in `MaxLength(32)`. A flag takes n
 | Ability | `VisibleFor(policies.ViewProductCost)` | The server checks the user's access |
 | Container size | `VisibleFrom(schema.ContainerSizeMD)` | A table column has enough room |
 
-The operations, the container sizes and the other values that the wire carries are constants of package `schema`. Callbacks name the point in the operation when they run. A field's `AfterStateUpdated` responds to a change in form state. A resource's `BeforeSave` runs during the save. [Form expressions](../forms/expressions.md) cover conditions you can evaluate without a server callback.
+The operations, the container sizes and the other values that the wire carries are constants of package `schema`. Callbacks name the point in the operation when they run. A field's `AfterStateUpdated` responds to a change in form state. A resource's `BeforeSave` runs during the save. [Form expressions](../../forms/expressions.md) cover conditions you can evaluate without a server callback.
 
 ## Policies and scopes
 

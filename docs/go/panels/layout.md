@@ -5,7 +5,7 @@ type: how-to
 related:
   - panels/navigation
   - panels/branding
-  - layouts/grid-and-flex
+  - forms/layout
   - tables/large-tables
 prerequisites:
   - panels
@@ -37,7 +37,7 @@ Call `MaxContentWidth(schema.WidthFull)` on the orders resource to lift the cap 
 
 ::include[../../../go/examples/shop/docs/panels/layout/admin/orders.go#panels/layout/2]{meta='title="admin/orders.go"'}
 
-Schema pages, record pages and custom pages take the same setter. A card inside the page can still limit the width that its content sees at a [grid breakpoint](../layouts/grid-and-flex.md#container-sizes).
+Schema pages, record pages and custom pages take the same setter. A card inside the page can still limit the width that its content sees at a [grid breakpoint](../../forms/layout.md#container-sizes).
 
 ## Set how the sidebar collapses
 
@@ -81,6 +81,6 @@ A visit to another URL focuses the heading and announces the page's title. A rel
 ## See also
 
 - How-to: [Keep large tables fast](../tables/large-tables.md)
-- How-to: [Compose sections, columns and tabs](../layouts/compose.md)
+- How-to: [Compose sections, columns and tabs](../../forms/layout.md#compose)
 - Reference: [Panel configuration](configuration.md)
 - Testing: [Test in a browser](../testing/browser-tests.md)

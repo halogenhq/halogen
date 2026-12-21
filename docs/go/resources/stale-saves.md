@@ -59,6 +59,6 @@ The second request carries the conflict's data after the first changes storage. 
 
 ## See also
 
-- How-to: [Keep drafts and autosave](../forms/drafts-and-autosave.md)
+- How-to: [Keep drafts and autosave](../../forms/drafts-and-autosave.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

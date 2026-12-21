@@ -6,7 +6,7 @@ related:
   - infolists/entry-basics
   - infolists/text-entry
   - resources/view-page
-  - layouts/section-and-fieldset
+  - forms/sections
   - testing/resources
 prerequisites:
   - resources
@@ -68,5 +68,5 @@ Halogen uses Filament's entry names and ties each builder to a Rust value type. 
 ## See also
 
 - Explanation: [What the compiler and the boot check catch](../concepts/type-safety.md)
-- Reference: [Section, Fieldset and Group](../layouts/section-and-fieldset.md)
+- Reference: [Section, Fieldset and Group](../../forms/sections.md#section-and-fieldset)
 - Testing: [Test resource pages and writes](../testing/resources.md)

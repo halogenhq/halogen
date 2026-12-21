@@ -5,7 +5,7 @@ type: reference
 related:
   - infolists
   - resources/view-page
-  - layouts/compose
+  - forms/layout
   - testing/resources
 prerequisites:
   - infolists
@@ -243,7 +243,7 @@ the slug entry's suffix action: the preview action has no URL: set it with URLFu
 
 ## Layouts
 
-Arrange entries with the [layouts](../layouts/compose.md) of package `form`: a section, a fieldset, a group, a grid, a flex row or [tabs](../layouts/tabs.md). A layout can set access for every value it holds.
+Arrange entries with the [layouts](../../forms/layout.md#compose) of package `form`: a section, a fieldset, a group, a grid, a flex row or [tabs](../../forms/sections.md#tabs). A layout can set access for every value it holds.
 
 ### Outer grid [#infolistcolumns]
 

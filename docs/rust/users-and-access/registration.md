@@ -71,5 +71,5 @@ The assertion requires a matching user with no verification timestamp. Also test
 
 - **Explanation** [Users and access](index.md)
 - **How-to** [Require verified addresses](email-verification.md)
-- **How-to** [Validate input](../forms/validation.md#keep-a-value-unique)
+- **How-to** [Validate input](../../forms/validation.md#keep-a-value-unique)
 - **Testing** [Test account flows](../testing/accounts.md)

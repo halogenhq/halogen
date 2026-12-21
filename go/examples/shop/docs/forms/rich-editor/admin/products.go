@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "RichEditor"
-// (docs/go/forms/rich-editor.md) that a panel's package holds.
+// (docs/forms/rich-editor.md) that a panel's package holds.
 package admin
 
 //#region forms/rich-editor/1

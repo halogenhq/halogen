@@ -72,7 +72,7 @@ Table metadata supplies three details.
 
 An `Option` takes the row of its type. An enum derives `HasOptions` to word its options, and one without it reads as the names of its variants. A list of an enum needs the derive.
 
-For `Customer::addresses`, write a [repeater](../forms/repeater.md) with the fields of `Address`. The command also leaves out an `Option<bool>`, a JSON shape that the table lacks, a token such as `remember_token`, and a field that the model keeps out of JSON with `#[serde(skip)]`. Choose a field that edits the stored value.
+For `Customer::addresses`, write a [repeater](../../forms/repeater.md) with the fields of `Address`. The command also leaves out an `Option<bool>`, a JSON shape that the table lacks, a token such as `remember_token`, and a field that the model keeps out of JSON with `#[serde(skip)]`. Choose a field that edits the stored value.
 
 ## Register and open the resource
 
@@ -153,7 +153,7 @@ Check `DATABASE_URL` and run the migrations, then generate again with `--force` 
 No form field for `stock_levels`: the generator writes no field for its type, so add one by hand if you need it.
 ```
 
-Add a field that accepts the column's type. For Shop's stock levels, use a [slider](../forms/slider.md) with two thumbs.
+Add a field that accepts the column's type. For Shop's stock levels, use a [slider](../../forms/slider.md) with two thumbs.
 
 ## See also
 

@@ -12,7 +12,7 @@ prerequisites:
 filament: CreateRecord
 ---
 
-After a customer save, send the user back to the list or let them enter another customer. Start with a [registered resource](create-a-resource.md) and its [form](../forms/index.md).
+After a customer save, send the user back to the list or let them enter another customer. Start with a [registered resource](create-a-resource.md) and its [form](../../forms/index.md).
 
 ## Choose the destination
 

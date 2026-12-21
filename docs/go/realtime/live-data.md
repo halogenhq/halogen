@@ -85,7 +85,7 @@ The badges of a cluster's sub-navigation reload the same way: on the pages of a 
 
 ## Keep open records current
 
-An edit form follows its record's channel whatever the list's settings. Fields the user left alone take the saved values, fields the user edited keep their input, and a field that both changed waits for the user's review. The resource's version check still refuses a save over a newer record, as [Keep drafts and autosave](../forms/drafts-and-autosave.md#handle-a-conflict) describes. A deletion shows the form that the record is gone rather than reloading it.
+An edit form follows its record's channel whatever the list's settings. Fields the user left alone take the saved values, fields the user edited keep their input, and a field that both changed waits for the user's review. The resource's version check still refuses a save over a newer record, as [Keep drafts and autosave](../../forms/drafts-and-autosave.md#handle-a-conflict) describes. A deletion shows the form that the record is gone rather than reloading it.
 
 ## See also
 

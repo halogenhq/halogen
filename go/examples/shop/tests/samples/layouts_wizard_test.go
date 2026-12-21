@@ -9,7 +9,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	wizard "shop/docs/layouts/wizard/admin"
+	wizard "shop/docs/forms/sections/wizard/admin"
 	"shop/policies"
 )
 

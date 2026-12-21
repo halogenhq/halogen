@@ -37,7 +37,7 @@ Validation leaves the input in place and marks the fields that need attention. O
 
 A save in an [ended session](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) writes nothing and leaves the form as it is. The toast's **Log in** opens the login in another tab, and the form saves once the user is logged in there.
 
-JSON and Precognition requests retain the framework's `403` response and `X-CSRF-Error: token-mismatch` header. For recovery after a network interruption, configure [drafts and autosave](../forms/drafts-and-autosave.md).
+JSON and Precognition requests retain the framework's `403` response and `X-CSRF-Error: token-mismatch` header. For recovery after a network interruption, configure [drafts and autosave](../../forms/drafts-and-autosave.md).
 
 ## Customize failed visits
 

@@ -4,7 +4,7 @@ description: Display text or JSON in a read-only code block with optional highli
 type: reference
 related:
   - infolists/entry-basics
-  - forms/code-editor
+  - forms/rich-editor
   - infolists/key-value-entry
   - testing/resources
 prerequisites:
@@ -61,5 +61,5 @@ Shop's products load their structured data with the **Search engines** section, 
 
 - How-to: [Add a View page](../resources/view-page.md)
 - Reference: [Entry basics](entry-basics.md)
-- Reference: [CodeEditor](../forms/code-editor.md)
+- Reference: [CodeEditor](../../forms/rich-editor.md#code-editor)
 - Testing: [Test resource pages and writes](../testing/resources.md)

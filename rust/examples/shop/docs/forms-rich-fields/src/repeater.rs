@@ -1,4 +1,6 @@
-//! The samples of docs/rust/forms/repeater.md.
+//! The samples of docs/forms/repeater.md.
+
+pub mod builder;
 
 pub mod usage {
     //#region forms/repeater/1

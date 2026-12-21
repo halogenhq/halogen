@@ -72,7 +72,7 @@ The function takes a `*web.Request` and a user, or `nil` for a guest. Return a t
 
 Read the active language with `i18n.Locale(ctx)`. Jobs inherit it from the request. Without a locale the result is `en`. Use `PreferredLocaleFunc` for a [notification sent outside the recipient's request](../notifications/database.md#send-a-notification-to-a-user).
 
-[Number and date formatting](time-zones.md#write-numbers-in-the-readers-locale) follows the request language unless you override it. A [translatable field](../forms/translatable-fields.md#name-the-panels-content-locales) has its own content locales. For example, `ContentLocale("vi", "Tiếng Việt")` lets an editor write Vietnamese in an English panel.
+[Number and date formatting](time-zones.md#write-numbers-in-the-readers-locale) follows the request language unless you override it. A [translatable field](../../forms/translatable-fields.md#name-the-panels-content-locales) has its own content locales. For example, `ContentLocale("vi", "Tiếng Việt")` lets an editor write Vietnamese in an English panel.
 
 ## Offer a choice of languages
 

@@ -62,6 +62,6 @@ Read [Policies and record scopes](../concepts/authorization.md) before defining 
 
 ## See also
 
-- How-to: [Run actions from forms](../forms/form-actions.md)
+- How-to: [Run actions from forms](../../forms/field-basics.md#form-actions)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Reference: [Notification options](../notifications/reference.md)

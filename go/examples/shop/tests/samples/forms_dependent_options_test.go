@@ -14,7 +14,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	dependent "shop/docs/forms/dependent-options/admin"
+	dependent "shop/docs/forms/expressions/dependent-options/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

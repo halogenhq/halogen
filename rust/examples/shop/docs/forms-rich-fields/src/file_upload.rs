@@ -1,4 +1,4 @@
-//! The samples of docs/rust/forms/file-upload.md.
+//! The samples of docs/forms/file-upload.md.
 
 pub mod usage {
     //#region forms/file-upload/1

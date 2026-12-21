@@ -82,5 +82,5 @@ Code that no request of the panel runs, such as a console command or a scheduled
 
 - Explanation: [Tenant boundaries](index.md)
 - How-to: [Scope resource queries](../resources/scoping.md)
-- How-to: [Validate input](../forms/validation.md)
+- How-to: [Validate input](../../forms/validation.md)
 - Testing: [Test tenant isolation](../testing/tenancy.md)

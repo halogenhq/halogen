@@ -4,7 +4,7 @@ description: Display text by key, a JSON map or a list of pairs in its order, as
 type: reference
 related:
   - infolists/entry-basics
-  - forms/key-value
+  - forms/tags-input
   - infolists/code-entry
   - testing/resources
 prerequisites:
@@ -22,7 +22,7 @@ Show a product's specifications under a heading that names what the keys hold:
 
 `Resource.Infolist` takes the function, as [Add a View page](../resources/view-page.md) shows.
 
-**Binds to:** a `db.JSON[map[string]string]` field or a `db.JSON[[][2]string]` field, and a pointer to either for a nullable column. A map's rows follow the order of its keys, and a list's rows the order of its pairs, as a [KeyValue](../forms/key-value.md#pairs-in-order) field over the column keeps them. A text field holds no pairs.
+**Binds to:** a `db.JSON[map[string]string]` field or a `db.JSON[[][2]string]` field, and a pointer to either for a nullable column. A map's rows follow the order of its keys, and a list's rows the order of its pairs, as a [KeyValue](../../forms/tags-input.md#pairs-in-order) field over the column keeps them. A text field holds no pairs.
 
 **Checked at boot:** the field's type.
 
@@ -76,5 +76,5 @@ Compare the map with `AssertInfolistEntryState`, which reads the stored pairs be
 
 - How-to: [Add a View page](../resources/view-page.md)
 - Reference: [Entry basics](entry-basics.md)
-- Reference: [KeyValue](../forms/key-value.md)
+- Reference: [KeyValue](../../forms/tags-input.md#key-value)
 - Testing: [Test resource pages and writes](../testing/resources.md)

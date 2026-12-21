@@ -15,7 +15,7 @@ When a panel behaves differently on two machines, start with [configuration and 
 
 ## Reference boundaries
 
-The [package map](server-api.md) identifies the Go type behind a declaration. For a method's effect, open its component page, such as [TextInput](../forms/text-input.md). For the signature your application builds against, run `go doc halogenhq.dev/halogen/form.TextInput` in its module or consult the [package documentation](https://pkg.go.dev/halogenhq.dev/halogen).
+The [package map](server-api.md) identifies the Go type behind a declaration. For a method's effect, open its component page, such as [TextInput](../../forms/text-input.md). For the signature your application builds against, run `go doc halogenhq.dev/halogen/form.TextInput` in its module or consult the [package documentation](https://pkg.go.dev/halogenhq.dev/halogen).
 
 Follow a value across the network in the [schema](../../shared/schema.md), [page props](../../shared/pages.md) and [list query](../../shared/query.md) references.
 

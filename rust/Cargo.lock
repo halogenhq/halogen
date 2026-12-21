@@ -2487,7 +2487,6 @@ dependencies = [
  "halogen-shop",
  "laravel-rust",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -2495,7 +2494,6 @@ name = "halogen-shop-docs-forms-fields"
 version = "0.5.0-dev.0"
 dependencies = [
  "halogen",
- "halogen-react",
  "halogen-shop",
  "laravel-rust",
  "serde",

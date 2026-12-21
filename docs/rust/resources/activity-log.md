@@ -40,7 +40,7 @@ Halogen records the panel's own work as it dispatches its [write events](../refe
 
 - A create and a delete each write an entry. An update writes one only when its data changes.
 - A [restore](#restore-an-earlier-value) writes an update's entry under the event `values_restored`, which reads **Restored earlier values** and names the entry that it restored from.
-- [Files of a deleted record](../forms/file-upload.md#without_deleting_files_with_record) that their disk kept write an entry that names them, **Files weren't deleted**, once the delete commits.
+- [Files of a deleted record](../../forms/file-upload.md#keep-or-remove-stored-files) that their disk kept write an entry that names them, **Files weren't deleted**, once the delete commits.
 - The run of an action on a record has the action's name as its event. A bulk run writes one entry per record, and the entries share a batch.
 - A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's slug and without a record.
 - A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update. Its entry holds the form's columns and the page's own fields that changed. A save that changes nothing writes none.
@@ -88,7 +88,7 @@ The log stores what each changed field held, so a secret in a plain text field i
 | To keep out | Do |
 |---|---|
 | The value of a model's column | Give it a type that Halogen redacts: `PasswordHash` or `Encrypted`. A column that the model doesn't serialize is redacted too. |
-| The value of a schema page's or a record page's field | Bind it to a [`Secret`](../forms/text-input.md#secret) member, or make it a `password()` input. A repeater with one in its items is redacted whole. |
+| The value of a schema page's or a record page's field | Bind it to a [`Secret`](../../forms/text-input.md#secret) member, or make it a `password()` input. A repeater with one in its items is redacted whole. |
 | A value that an action reports | Call `secret()` on its `ActionChange`. |
 | Everything about a resource or a schema page | Add `without_activity_log` to its declaration. |
 

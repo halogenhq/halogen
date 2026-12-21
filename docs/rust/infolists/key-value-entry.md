@@ -4,7 +4,7 @@ description: Display text by key, a JSON map or a list of pairs in its order, as
 type: reference
 related:
   - infolists/entry-basics
-  - forms/key-value
+  - forms/tags-input
   - infolists/code-entry
   - testing/resources
 prerequisites:
@@ -20,7 +20,7 @@ In `Infolist<Product>`, bind the entry to `Product::specifications`. Give the fi
 
 ::include[../../../rust/examples/shop/docs/infolists/src/key_value_entry.rs#infolists/key-value-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s specifications as a table of keys and values for its weight, battery and Bluetooth version."'}
 
-**Binds to:** `Json<BTreeMap<String, String>>`, `Json<Vec<(String, String)>>`, or the `Option` of either. A map's rows follow the order of its keys, and a list's rows the order of its pairs, as a [KeyValue](../forms/key-value.md#pairs-in-order) field over the column keeps them.
+**Binds to:** `Json<BTreeMap<String, String>>`, `Json<Vec<(String, String)>>`, or the `Option` of either. A map's rows follow the order of its keys, and a list's rows the order of its pairs, as a [KeyValue](../../forms/tags-input.md#pairs-in-order) field over the column keeps them.
 
 **Compiles only on:** columns whose values implement `TextMap`. A product description holds optional text, so it can't supply the rows.
 

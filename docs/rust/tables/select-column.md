@@ -97,7 +97,7 @@ Calling `disabled_options_with` on a relationship select panics at boot.
 the `category_id` select column chooses related records, so it can't disable some
 ```
 
-To restrict which related records a write can choose, set [`query_with`](../forms/relationship-select.md#query_with) on the form's relationship select.
+To restrict which related records a write can choose, set [`query_with`](../../forms/relationship-select.md#limit-the-choices) on the form's relationship select.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.disabled_options_with)
 
@@ -115,7 +115,7 @@ Opening the select sends `GET {panel}/{resource}/columns/{column}/options`. The 
 
 The user needs `view_any` on both resources. A denied check, a read-only table or a locked form field returns `403`. If the user's table omits the column, the endpoint returns `404`.
 
-Bind the Edit field to the same foreign key and related model. Both [`Select::relationship`](../forms/relationship-select.md) and [`Select::tree`](../forms/tree-selects.md#pick-a-related-record-from-a-tree) let the form check the chosen record. Shop uses the tree for product categories. A field with fixed choices fails the boot check.
+Bind the Edit field to the same foreign key and related model. Both [`Select::relationship`](../../forms/relationship-select.md) and [`Select::tree`](../../forms/relationship-select.md#tree-selects) let the form check the chosen record. Shop uses the tree for product categories. A field with fixed choices fails the boot check.
 
 ```text
 ProductResource's SelectColumn `category_id` chooses a related record, so the form's field of its name must be a `Select::relationship` over the same column
@@ -189,6 +189,6 @@ Test a denied write and a stale version too. For related records, call `column_o
 
 - How-to: [Edit records in the table](editable-cells.md)
 - How-to: [Lay out a table on every screen](layout.md)
-- Reference: [Relationship selects](../forms/relationship-select.md)
+- Reference: [Relationship selects](../../forms/relationship-select.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test tables](../testing/tables.md)

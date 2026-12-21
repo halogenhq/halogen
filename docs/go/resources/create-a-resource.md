@@ -74,7 +74,7 @@ Table metadata supplies three details.
 
 A pointer field takes its base type's row unless it has one of its own. A foreign key whose related model has neither a `name` nor a `title` gets a text input and a sortable column. An enum is a string type of the `models` package with exported constants, such as `type Newsletter string`. Its `Label` method words the options, and an enum without one reads as the names of its constants.
 
-For `Customer.Addresses`, write a [repeater](../forms/repeater.md) with the fields of `Address`. The command also leaves out a `password` column, whose field would store what the user types rather than its hash, and a field that the model keeps out of JSON with `json:"-"`, since the panel's values travel as JSON. For another JSON shape, choose a field that edits the stored value.
+For `Customer.Addresses`, write a [repeater](../../forms/repeater.md) with the fields of `Address`. The command also leaves out a `password` column, whose field would store what the user types rather than its hash, and a field that the model keeps out of JSON with `json:"-"`, since the panel's values travel as JSON. For another JSON shape, choose a field that edits the stored value.
 
 ## Register and open the resource
 
@@ -157,7 +157,7 @@ Check `DATABASE_URL` and run the migrations, then generate again. On SQLite, add
 The stock_levels column of Product is left out: the generator writes no field for JSON of the type [2]int, so add one by hand.
 ```
 
-Add a field that accepts the column's type. For Shop's stock levels, use a [slider](../forms/slider.md) with two thumbs.
+Add a field that accepts the column's type. For Shop's stock levels, use a [slider](../../forms/slider.md) with two thumbs.
 
 ## See also
 

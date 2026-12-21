@@ -40,7 +40,7 @@ halogen: the admin panel's products resource's description editor is collaborati
 
 ## Make a field collaborative
 
-`Collaborative` on the product's [rich editor](../forms/rich-editor.md) shares its description. **Archived** in the status buttons disables the full-width editor, and the table searches by the product's name.
+`Collaborative` on the product's [rich editor](../../forms/rich-editor.md) shares its description. **Archived** in the status buttons disables the full-width editor, and the table searches by the product's name.
 
 ::include[../../../go/examples/shop/docs/realtime/collaborative-editing/admin/products.go#realtime/collaborative-editing/3]{meta='title="admin/products.go"'}
 
@@ -78,7 +78,7 @@ The resource's check for [concurrent saves](../resources/stale-saves.md) still p
 
 ## See also
 
-- Reference: [Rich editor](../forms/rich-editor.md)
+- Reference: [Rich editor](../../forms/rich-editor.md)
 - How-to: [Handle concurrent edits](../resources/stale-saves.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)

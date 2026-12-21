@@ -4,7 +4,7 @@ description: Build settings pages and reports from typed form input, a store, re
 type: how-to
 related:
   - pages/custom-pages
-  - layouts/compose
+  - forms/layout
   - widgets/table-widgets
   - actions/placing-actions
   - testing/pages-and-widgets
@@ -13,7 +13,7 @@ prerequisites:
 filament: Custom pages with a schema
 ---
 
-A schema page is a [panel](../panels/index.md) screen built from the same fields, entries and layouts as a resource's [form](../forms/index.md), over data that isn't a resource's record. Shop's staff read the store's settings on one, and only admins save them. Another shows a report of products from their resource.
+A schema page is a [panel](../panels/index.md) screen built from the same fields, entries and layouts as a resource's [form](../../forms/index.md), over data that isn't a resource's record. Shop's staff read the store's settings on one, and only admins save them. Another shows a report of products from their resource.
 
 ## Write a settings page
 
@@ -63,7 +63,7 @@ The page reads the version before `mount`, so a save between the two is a confli
 
 The form sends the version under the name `version`. The boot refuses a page with a `version` whose form has a field of that name, and the attribute refuses a `version` without a `submit`.
 
-With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, and `without_activity_log` on the declaration leaves the page out. A field over a [`Secret`](../forms/text-input.md#secret), or a `password` input, [never leaves its value](../resources/activity-log.md#keep-a-secret-out) in the log.
+With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, and `without_activity_log` on the declaration leaves the page out. A field over a [`Secret`](../../forms/text-input.md#secret), or a `password` input, [never leaves its value](../resources/activity-log.md#keep-a-secret-out) in the log.
 
 ## Read and save through a store
 
@@ -79,7 +79,7 @@ These settings also hold the payment gateway's key, in a nullable `text` column 
 
 The store's `mount` and `version` run where the page's hooks of those names would. `save` runs after validation, as `submit` does, and the page shows **Saved.** once it returns. A store whose `version` keeps its default, `None`, takes every save. One that returns a version gets the [merge of two saves](#keep-two-admins-from-overwriting-each-other).
 
-The page's data holds the key as a [`Secret`](../forms/text-input.md#secret). `mount` wraps the decrypted key in one, and `save` hands the text that `expose` returns to the model, whose `Encrypted` column encrypts it. The page never sends the key to the browser, a blank input keeps the key that `mount` gave, and the activity log stores `[redacted]` for it.
+The page's data holds the key as a [`Secret`](../../forms/text-input.md#secret). `mount` wraps the decrypted key in one, and `save` hands the text that `expose` returns to the model, whose `Encrypted` column encrypts it. The page never sends the key to the browser, a blank input keeps the key that `mount` gave, and the activity log stores `[redacted]` for it.
 
 A page over a store takes those three hooks from the store alone, and a record page saves its record through its resource. The compiler refuses a `mount`, `version` or `submit` beside `store`, and `store` on a record page:
 
@@ -94,13 +94,13 @@ a record page saves its record through its resource, so it takes no `store`
 
 ::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/2]{meta='title="src/admin/pages/receive_stock.rs"'}
 
-The [category select](../forms/relationship-select.md) gets its choices from `GET /admin/receive-stock/fields/category_id/options`. A search sends `?search=`, and [dependent options](../forms/dependent-options.md) send their parents' values in `?parent=`. The categories' resource asks `view_any`, and bounds both the choices and the submitted keys to its scope.
+The [category select](../../forms/relationship-select.md) gets its choices from `GET /admin/receive-stock/fields/category_id/options`. A search sends `?search=`, and [dependent options](../../forms/expressions.md#dependent-options) send their parents' values in `?parent=`. The categories' resource asks `view_any`, and bounds both the choices and the submitted keys to its scope.
 
 The options endpoint checks the page's access and its submit's. A hidden or locked field is a `403`, and an unknown field a `404`.
 
-`Arrival` has no table of its own, so `unique_in(Product::sku)` names the column that the rule checks, on the products' connection. A resource that tenants own limits the check to the tenant, and [`unique_in_where`](../forms/validation-rules.md#database-checks) narrows it further.
+`Arrival` has no table of its own, so `unique_in(Product::sku)` names the column that the rule checks, on the products' connection. A resource that tenants own limits the check to the tenant, and [`unique_in_where`](../../forms/validation.md#database-checks) narrows it further.
 
-A [file field](../forms/file-upload.md) sends the page's slug as `page` to `POST /admin/uploads`, under the same abilities. The token belongs to the page and the field. A submit that succeeds keeps the file, and one that fails discards it.
+A [file field](../../forms/file-upload.md) sends the page's slug as `page` to `POST /admin/uploads`, under the same abilities. The token belongs to the page and the field. A submit that succeeds keeps the file, and one that fails discards it.
 
 The boot check names the field that can't serve its rule or its picker:
 
@@ -165,5 +165,5 @@ laravel make:halogen-page Settings --form
 - Explanation: [Page kinds](index.md)
 - How-to: [Add pages under a record](../resources/record-pages.md)
 - How-to: [Place actions on pages](../actions/placing-actions.md)
-- Reference: [Validation rules](../forms/validation-rules.md)
+- Reference: [Validation rules](../../forms/validation.md#validation-rules)
 - Testing: [Test pages and widgets](../testing/pages-and-widgets.md)

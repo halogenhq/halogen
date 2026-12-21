@@ -98,9 +98,9 @@ The server refuses every request of an ended session, and what the user typed st
 | A save, an action, the validation of a field | Goes to the login page | Stays with what the user typed, under the same toast |
 | A page, a search or a filter that the user picks | Goes to the login page | Goes to the login page |
 
-The login leads back to the page. **Log in** on the toast opens it in another tab, and once the user is logged in there, the form saves. They choose its files again, since an upload belongs to [the session that sent it](../forms/file-upload.md).
+The login leads back to the page. **Log in** on the toast opens it in another tab, and once the user is logged in there, the form saves. They choose its files again, since an upload belongs to [the session that sent it](../../forms/file-upload.md).
 
-[Autosave](../forms/drafts-and-autosave.md#autosave-the-edit-page) extends the session while someone types on the edit page. A user who logged in with **Remember me** is logged in again and goes on.
+[Autosave](../../forms/drafts-and-autosave.md#autosave-the-edit-page) extends the session while someone types on the edit page. A user who logged in with **Remember me** is logged in again and goes on.
 
 ## Hold the panels in maintenance
 

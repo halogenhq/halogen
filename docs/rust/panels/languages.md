@@ -72,7 +72,7 @@ The closure takes a `&Request` and an optional user. Return `Some(tag)` to selec
 
 Read the active language with `halogen::i18n::locale()`. Jobs inherit it from the request. Without a locale the result is `en`. Use `Panel::preferred_locale_with` for a [notification sent outside the recipient's request](../notifications/database.md#send-a-notification-to-a-user).
 
-[Number and date formatting](time-zones.md#write-numbers-in-the-readers-locale) follows the request language unless you override it. A [translatable field](../forms/translatable-fields.md#name-the-panels-content-locales) has its own content locales. For example, `content_locale("vi", "Tiếng Việt")` lets an editor write Vietnamese in an English panel.
+[Number and date formatting](time-zones.md#write-numbers-in-the-readers-locale) follows the request language unless you override it. A [translatable field](../../forms/translatable-fields.md#name-the-panels-content-locales) has its own content locales. For example, `content_locale("vi", "Tiếng Việt")` lets an editor write Vietnamese in an English panel.
 
 ## Offer a choice of languages
 

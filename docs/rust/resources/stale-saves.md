@@ -57,6 +57,6 @@ The test checks `conflict.theirs.notes` after the redirect. It also reloads the 
 
 ## See also
 
-- How-to: [Keep drafts and autosave](../forms/drafts-and-autosave.md)
+- How-to: [Keep drafts and autosave](../../forms/drafts-and-autosave.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

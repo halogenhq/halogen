@@ -44,7 +44,7 @@ The sub-navigation leaves out the items that the user is denied. A direct visit 
 | `authorize_submit(user, record)` | `async`, the save's `Access`, the resource's `update` by default |
 | `heading(user, record, data)` | The heading, the title by default |
 
-Without `submit`, the page shows its form read-only and its save route answers `404`. A save that `authorize_submit` denies leaves the form read-only under the denial's reason. A save carries the record's version for [conflict resolution](stale-saves.md), and the record's row stays locked from the check to the write. [Live validation](../forms/validation.md#validate-a-field-as-the-user-leaves-it) sends a Precognition request that writes nothing.
+Without `submit`, the page shows its form read-only and its save route answers `404`. A save that `authorize_submit` denies leaves the form read-only under the denial's reason. A save carries the record's version for [conflict resolution](stale-saves.md), and the record's row stays locked from the check to the write. [Live validation](../../forms/validation.md#validate-a-field-as-the-user-leaves-it) sends a Precognition request that writes nothing.
 
 The page's arguments are `policy`, which decides who opens it, the resource's `view` by default, and `slug`, `title`, `navigation_label`, `navigation_icon` and `max_content_width`. The title defaults to the type's name without `Page`, `Shelf` for `ShelfPage` below, and the slug to its kebab case, `shelf`. The resource owns the page's registration and its navigation, so a record page takes none of the sidebar's arguments. It has no table, widgets, header actions, subheading or badge, which `RecordPage` has no hook for. Its form sends no state, so the boot check refuses its `after_state_updated`, a step's `after_validation` and a server form action, as [the resource boot errors](../reference/boot-resources.md#a-record-pages-form-that-sends-no-state) show.
 
@@ -70,11 +70,11 @@ For a second task on a product, register `ShelfPage` with `page::<ShelfPage>()`.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/2]{meta='title="src/admin/pages/shelf.rs"'}
 
-The [relationship select](../forms/relationship-select.md) asks `GET /admin/products/{product}/shelf/fields/category_id/options`. A search sends `?search=` and [dependent options](../forms/dependent-options.md) send `?parent=`. The categories' resource gives the scope and checks `view_any`, and the user picks an offered category or keeps the current one.
+The [relationship select](../../forms/relationship-select.md) asks `GET /admin/products/{product}/shelf/fields/category_id/options`. A search sends `?search=` and [dependent options](../../forms/expressions.md#dependent-options) send `?parent=`. The categories' resource gives the scope and checks `view_any`, and the user picks an offered category or keeps the current one.
 
-The options route checks the page's `policy` and its `authorize_submit`, so a user whom `authorize_submit` denies gets a `403`. A hidden or locked field is a `403` too, and an unknown field a `404`. The SKU's [`unique_in(Product::sku)`](../forms/validation-rules.md#database-checks) names the products' column, ignores this product and keeps to the tenant's products.
+The options route checks the page's `policy` and its `authorize_submit`, so a user whom `authorize_submit` denies gets a `403`. A hidden or locked field is a `403` too, and an unknown field a `404`. The SKU's [`unique_in(Product::sku)`](../../forms/validation.md#database-checks) names the products' column, ignores this product and keeps to the tenant's products.
 
-The [upload](../forms/file-upload.md) goes to `POST /admin/uploads` with the page's path, such as `products/aria-headphones/shelf`, in `page`. The upload's token belongs to that page and field, under the same checks. A save that succeeds keeps the file in `manuals` on the public disk, and one that fails discards it.
+The [upload](../../forms/file-upload.md) goes to `POST /admin/uploads` with the page's path, such as `products/aria-headphones/shelf`, in `page`. The upload's token belongs to that page and field, under the same checks. A save that succeeds keeps the file in `manuals` on the public disk, and one that fails discards it.
 
 The boot check names the fields that a page can't serve:
 
@@ -117,5 +117,5 @@ Test a record out of scope apart from one in scope whose page policy denies the 
 - How-to: [Link to pages and actions](linking.md)
 - How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
 - How-to: [Keep an activity log](activity-log.md)
-- Reference: [Validation rules](../forms/validation-rules.md)
+- Reference: [Validation rules](../../forms/validation.md#validation-rules)
 - Testing: [Test resource pages and writes](../testing/resources.md)

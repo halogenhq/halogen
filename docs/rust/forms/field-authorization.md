@@ -6,10 +6,9 @@ related:
   - concepts/authorization
   - forms/field-basics
   - forms/expressions
-  - forms/hidden
   - testing/authorization
 prerequisites:
-  - forms/form-state
+  - forms
 filament: Field visibility and authorization
 ---
 
@@ -47,7 +46,7 @@ You can also restrict a grid, group, fieldset, fused group, flex layout, tab or 
 
 ::include[../../../rust/examples/shop/docs/forms/src/field_authorization.rs#forms/field-authorization/4]{meta='title="src/admin/resources/orders.rs"'}
 
-The assignment exposes no input. A submitted timestamp can't replace it, and Edit preserves it. A different user type causes a server error on Create. Use a separate read-only field outside Create to display the time. An ordinary [hidden input](hidden.md) carries client data.
+The assignment exposes no input. A submitted timestamp can't replace it, and Edit preserves it. A different user type causes a server error on Create. Use a separate read-only field outside Create to display the time. An ordinary [hidden input](../../forms/field-basics.md#hidden) carries client data.
 
 ## Lock a form
 
@@ -61,13 +60,13 @@ The hook can run asynchronously and inspect the user. Delete and record actions 
 
 ## What the server enforces
 
-Use an ability to keep data out of page props. [Expressions](expressions.md) react to values the browser already holds. `dehydrated_when_hidden` can retain an expression-hidden value, but can't override a denial, operation restriction or disabled or read-only field.
+Use an ability to keep data out of page props. [Expressions](../../forms/expressions.md) react to values the browser already holds. `dehydrated_when_hidden` can retain an expression-hidden value, but can't override a denial, operation restriction or disabled or read-only field.
 
 The same checks apply to list items. Live hooks read visible state and can change only editable fields. Server form actions require the page's save authorization.
 
 ## See also
 
-- Reference: [Field basics](field-basics.md)
-- Reference: [Validation rules](validation-rules.md)
-- Explanation: [Form values and their lifecycle](form-state.md)
+- Reference: [Field basics](../../forms/field-basics.md)
+- Reference: [Validation rules](../../forms/validation.md#validation-rules)
+- Explanation: [Form values and their lifecycle](../../forms/index.md#form-state)
 - Testing: [Test forms](../testing/forms.md)

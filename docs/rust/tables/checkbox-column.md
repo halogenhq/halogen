@@ -5,7 +5,7 @@ type: reference
 related:
   - tables/editable-cells
   - tables/toggle-column
-  - forms/checkbox
+  - forms/toggle
   - testing/tables
 prerequisites:
   - tables

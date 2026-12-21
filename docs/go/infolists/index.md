@@ -6,7 +6,7 @@ related:
   - infolists/entry-basics
   - infolists/text-entry
   - resources/view-page
-  - layouts/section-and-fieldset
+  - forms/sections
   - testing/resources
 prerequisites:
   - resources
@@ -72,5 +72,5 @@ Halogen uses Filament's entry names and holds each option to the type of the fie
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Reference: [Grid, Flex and container sizes](../layouts/grid-and-flex.md)
+- Reference: [Grid, Flex and container sizes](../../forms/layout.md#grid-and-flex)
 - Testing: [Test resource pages and writes](../testing/resources.md)

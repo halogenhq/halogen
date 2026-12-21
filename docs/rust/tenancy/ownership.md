@@ -62,7 +62,7 @@ Creation attaches the selected store. A [`create_record`](../resources/replacing
 
 ## Keep values unique within a tenant
 
-On directly owned coupons, `unique()` checks the current store. Two stores can each use `WELCOME10`. A second copy in either store fails validation. Match the database constraint to that scope. For global uniqueness, supply an explicit [`Rule::unique`](../forms/validation.md).
+On directly owned coupons, `unique()` checks the current store. Two stores can each use `WELCOME10`. A second copy in either store fails validation. Match the database constraint to that scope. For global uniqueness, supply an explicit [`Rule::unique`](../../forms/validation.md).
 
 A parent-owned table lacks a direct tenant key. Automatic `unique()` fails boot with the field and parent relation. Use an explicit rule that covers the intended records or choose direct ownership.
 

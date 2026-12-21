@@ -4,8 +4,7 @@ description: Lay out the login and password reset fields, ask for more input and
 type: how-to
 related:
   - users-and-access/login
-  - layouts/compose
-  - layouts/content
+  - forms/layout
   - concepts/security
   - testing/accounts
 prerequisites:
@@ -17,7 +16,7 @@ A page of your own can show a notice, group the fields or ask one more question,
 
 ## Lay out the login form
 
-`accounts.NewLogin[D]()` starts a login page, where `D` is the struct of the fields that you add, `struct{}` with none. `Form` takes a function that receives a pointer to your data and the panel's own fields, and returns the whole form. Here a [`Callout`](../layouts/content.md#callout) stands above them:
+`accounts.NewLogin[D]()` starts a login page, where `D` is the struct of the fields that you add, `struct{}` with none. `Form` takes a function that receives a pointer to your data and the panel's own fields, and returns the whole form. Here a [`Callout`](../../forms/layout.md#content) stands above them:
 
 ::include[../../../go/examples/shop/docs/users-and-access/customize-auth-pages/notice/login.go#users-and-access/customize-auth-pages/1]{meta='title="admin/login.go"'}
 
@@ -25,7 +24,7 @@ Give the page to the panel with `Login`:
 
 ::include[../../../go/examples/shop/docs/users-and-access/customize-auth-pages/notice/panel.go#users-and-access/customize-auth-pages/2]{meta='title="admin/panel.go"'}
 
-The form has one column unless `Columns` sets more, and takes any [layout component](../layouts/compose.md). Credentials, panel access, the limits on failed logins and the timebox stay the panel's.
+The form has one column unless `Columns` sets more, and takes any [layout component](../../forms/layout.md#compose). Credentials, panel access, the limits on failed logins and the timebox stay the panel's.
 
 ## Arrange the supplied fields
 
@@ -78,6 +77,6 @@ After `auth.Login`, the handler calls `accounts.RecordLogin(r, user)`. The panel
 ## See also
 
 - Explanation: [Users and access](index.md)
-- Reference: [Content components](../layouts/content.md)
+- Reference: [Content components](../../forms/layout.md#content)
 - How-to: [Let users reset a password](password-reset.md)
 - Testing: [Test account flows](../testing/accounts.md)
