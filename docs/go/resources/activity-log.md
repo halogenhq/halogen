@@ -1,6 +1,6 @@
 ---
 title: Keep an activity log
-description: Record a panel's writes, action runs and security events, then show the changes each reader may see on record timelines and a filterable Activity page.
+description: Record a panel's writes, action runs and security events, show each reader the changes they may see, and restore earlier values.
 type: how-to
 related:
   - concepts/writes
@@ -27,9 +27,9 @@ It writes the store in `admin/activity_log.go` and the migration of its `activit
 
 Add the `{Name, Run}` line that the command prints to `All` in `database/migrations/migrations.go`, then run `laravel migrate`.
 
-Each entry has a ULID, its time, its panel's path and its event. It may carry the actor's key, a resource's slug or a page's path, a record's key, a bulk run's batch and a tenant's key. Keys are text whatever the model's key type. The migration indexes the timelines, the actors and the batches. Deleting a user sets its entries' `user_id` to null. `origin` stays null for the panel's own pages, and `changes` holds a list of `halogen.FieldChange` values, whose `Label` is set on what an action reported beyond the form's fields.
+Each entry has a ULID, its time, its panel's path and its event. It may carry the actor's key, a resource's slug or a page's path, a record's key, a bulk run's batch, a tenant's key and, for a [restore](#restore-an-earlier-value), the ULID of the entry that it restored in `restored_from`. Keys are text whatever the model's key type. The migration indexes the timelines, the actors and the batches. Deleting a user sets its entries' `user_id` to null. `origin` stays null for the panel's own pages, and `changes` holds a list of `halogen.FieldChange` values, whose `Label` is set on what an action reported beyond the form's fields.
 
-The store writes and reads the entries, and the panel narrows what each reader sees. A log that you keep elsewhere, such as in a search engine, implements `halogen.ActivityLogStore[models.User]`.
+The store writes and reads the entries, and the panel narrows what each reader sees. A log that you keep elsewhere, such as in a search engine, implements `halogen.ActivityLogStore[models.User]`. Its `Find` returns a panel's entries by their IDs, in any order, and leaves out an ID that names none. The timeline calls it once per page for the entries that its restores came from.
 
 ## Register storage and access
 
@@ -54,6 +54,7 @@ Halogen records the panel's own work as it dispatches its [write events](../refe
 - The run of an action on a record has the action's name as its event. A bulk run writes one entry per record, and the entries share a batch.
 - A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's path and without a record.
 - A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update. Its entry holds the form's columns and the page's own fields that changed. A save that changes nothing writes none.
+- A [restore](#restore-an-earlier-value) is its record's update too, and its entry's event is `values_restored`, **Restored earlier values**.
 
 The changes cover the form's fields, and a [secret](#keep-a-secret-out) is stored as `[redacted]`. An action's run adds [what the action reports](#record-an-actions-own-changes) that it changed beyond them.
 
@@ -118,6 +119,43 @@ The record's [pages](record-pages.md) narrow each read too, on the timeline and 
 - A field that only a record page has shows only to a reader who may view the record and open that page on it, as its `VisibleFor` decides.
 - A deleted record's entries show none of its pages' own fields.
 
+## Restore an earlier value
+
+Call `Restorable` on a resource to let a reader put back what an entry of a record's timeline changed. This variant of the orders versions each order by its save counter and restores from its timeline.
+
+::include[../../../go/examples/shop/docs/resources/activity-log/restorable/orders.go#resources/activity-log/restorable]{meta='title="admin/orders.go"'}
+
+**Restore** shows on the entry of an update, of an earlier restore, or of an action's run on the order, to a reader who may read the timeline and update the order. It opens a preview of each field's current value beside the earlier one. On an entry with more than one change to restore, each of those changes has a button of its own. The restore writes the earlier values through the order's form, at the version that the preview read. A field that the entry didn't change keeps its value, so a later edit of the notes stays when the number goes back.
+
+A restore is the order's update. The form's rules check the values, the save hooks run and `RecordUpdated` fires. Its entry's event is `values_restored`, and `RestoredFrom` holds the ULID of the entry that it restored. The timeline shows that entry's time under it, after **From the change of**.
+
+A change that a restore can't write back offers no button, and a request for it answers `422` under the field's name, with the field's label in place of `:label`:
+
+| The change | The message |
+|---|---|
+| A [secret](#keep-a-secret-out), whose values the log stored as `[redacted]` | `:label is secret, so the log kept no value of it.` |
+| A `FileUpload`'s files | `:label holds files, which a restore doesn't put back.` |
+| Records that the field links or writes: a belongs-to-many select's links, a repeater's related rows, a layout's record or a plugin's value | `:label links other records, which a restore doesn't put back.` |
+| A field that the reader may not change on the order as it stands, through `EditableFor`, a `Disabled` rule or a field they don't see | `You may not change :label.` |
+| A field that the entry didn't change, or an entry with no earlier values, such as a create's | `This entry kept no earlier value of :label.` |
+
+A translatable field's change is one per content locale, as `summary.vi`. A restore writes the locales that it names, and the others keep their values.
+
+Both requests go to the entry's `restoreUrl`, `/admin/orders/{record}/activity/{entry}/restore`, named `halogen.admin.orders.activity.restore.show` and `halogen.admin.orders.activity.restore.store`:
+
+- `GET` answers the preview as JSON, `{"changes": [...], "version": 4}`, with every change that the reader may restore, or the one that `?field=notes` names. It writes nothing, and answers `422` on `fields` when the entry has nothing to restore.
+- `POST` takes `{"fields": ["notes"], "version": 4}` and redirects back with a toast. An empty `fields` answers `422` on `fields`.
+
+A save of the order since the preview makes the restore write nothing, and a danger toast says that someone changed the order. A restore of values that the order holds already writes nothing either, and its toast says so.
+
+The reader's access decides the answer in this order: `404` for an order that their scope doesn't reach, `403` without timeline access or without `Update`, then `404` for an entry that isn't the order's.
+
+A store resource has no `Restorable`. On a resource whose log is off, it fails the boot:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its Restorable puts back values that the activity log kept, which its WithoutActivityLog leaves out: remove one of them
+```
+
 ## Expose the Activity page
 
 The page answers at `/admin/activity`. Its ability guards the route, which answers `403` to anyone else. Each entry then shows to the readers that its place allows.
@@ -174,7 +212,7 @@ Entries stay until the retention expires them. A span that isn't positive fails 
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel: ActivityLogRetention needs ActivityLog and a positive duration
 ```
 
-The panel [schedules its pruning](../deployment/workers.md#schedule-halogenprune) every hour, with no code of yours, so run `laravel schedule:work` or the scheduler's cron entry. `laravel halogen:prune` runs a pass at once. It deletes the stale files first and the expired entries last. A part of the prune that fails is reported with its panel, the rest still runs, and the command exits with a failure.
+The panel [schedules its pruning](../deployment/workers.md#schedule-halogenprune) every hour, with no code of yours, so run `laravel schedule:work` or the scheduler's cron entry. `laravel halogen:prune` runs a pass at once. It deletes the stale files first and the expired entries last. A part of the prune that fails is reported with its panel, the rest still runs, and the command exits with a failure. A restore whose source entry expired keeps its own entry, without **From the change of**.
 
 Turn the log on in the test's panel. The test submits a shipping country as staff and finds the entry by the order's key. It starts from an order in another country, with the rest of the form as its Edit page sends it.
 
@@ -186,5 +224,5 @@ Turn the log on in the test's panel. The test submits a shipping country as staf
 
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
 - Reference: [Server events](../reference/events.md)
-- How-to: [Organize the navigation](../panels/navigation.md)
+- How-to: [Handle concurrent edits](stale-saves.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
