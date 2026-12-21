@@ -74,16 +74,15 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 
 | Number | How it is read | What it does |
 |---|---|---|
-| Rounds until the content shows, until it takes input, and in all | `trace.ts` holds every request through the DevTools protocol's `Fetch` domain, and lets go at once all that the page has made | Fails over its budget |
-| Requests, kB | Resource Timing's `transferSize`, which is 0 for a file from the cache | Fails over its budget |
+| Rounds until the content shows, until it takes input, and in all | `trace.ts` holds every request through the DevTools protocol's `Fetch` domain, and lets go at once all that the page has made | Reports, and fails when a page that the server renders doesn't paint its content with the document |
+| Requests, kB | Resource Timing's `transferSize`, which is 0 for a file from the cache | Reports |
 | First paint, content shown, usable, last response, long tasks, layout shift | Paint Timing, Resource Timing, Long Tasks and Layout Instability, on a processor slowed four times | Reports |
 | A letter, a row, a badge response | Event Timing to the next paint, and the protocol's `TaskDuration` for the main thread | Reports |
 
-- **The budgets** are in `trace-budgets.ts`, by page and load. A page that the server renders has one, for the rounds until its content shows, and reports the rest. Work that lowers a count lowers its budget in the same change. Milliseconds have none, since they follow the machine.
+- **No budgets.** The counts and the milliseconds are a report; only server rendering's promise, content that paints with the document, fails the run.
 - **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<backend>.json`, which CI uploads as `trace-rust` and `trace-go`. Compare two commits by their runs with the `e2e` label.
 - **The cache.** Playwright turns the browser's cache off for a context with a route, as the `tiles` fixture adds. The trace takes Playwright's own `test`, and so holds that a repeat load fetches none of the bundle.
 - **React's commits** aren't here, since `<Profiler>` is off in the production build that the panel ships. `data-table-renders.test.tsx`, `form-renders.test.tsx` and `app-layout-renders.test.tsx` in `packages/react/src` name what each change renders.
-- **The JavaScript of each page** has its budget in `packages/react/.size-limit.js` (`halogen-frontend`).
 
 ## Screenshots
 
