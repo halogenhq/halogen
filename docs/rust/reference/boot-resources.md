@@ -265,7 +265,7 @@ SettingsPage's widget `shop-overview` is placed on a resource's page with `on`, 
 its widget `shop-overview` is placed on a resource's page with `on`, but the home dashboard shows each of the panel's widgets: drop the `on`
 ```
 
-`on` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../../resources/widgets.md#select-resource-page-kinds) shows. Remove it from the widgets of a dashboard, a schema page and the panel.
+`on` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../../widgets/dashboards.md#resource-widgets) shows. Remove it from the widgets of a dashboard, a schema page and the panel.
 
 ### A dashboard's widgets and the panel's
 
@@ -498,5 +498,5 @@ The panel binds a nested resource's parent from a resource of its own, so a nest
 - Reference: [Diagnose a failed boot](boot-errors.md)
 - How-to: [Add pages under a record](../../resources/record-pages.md)
 - How-to: [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership)
-- How-to: [Add widgets to resource pages](../../resources/widgets.md#register-a-list-summary)
+- How-to: [Add widgets to resource pages](../../widgets/dashboards.md#resource-widgets)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

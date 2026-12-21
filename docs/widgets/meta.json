@@ -1,13 +1,11 @@
 {
-  "title": "Dashboards and widgets",
+  "title": "Widgets",
   "pages": [
     "index",
     "---Guides---",
     "dashboards",
-    "write-a-widget",
     "---Reference---",
     "stats",
-    "charts",
-    "table-widgets"
+    "charts"
   ]
 }

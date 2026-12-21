@@ -1,5 +1,5 @@
 // Package widgets holds the reports' filters and the widgets that read them,
-// of the page "Build a dashboard" (docs/widgets/dashboards.md).
+// of the page "Dashboards" (docs/widgets/dashboards.md).
 package widgets
 
 //#region widgets/dashboards/4

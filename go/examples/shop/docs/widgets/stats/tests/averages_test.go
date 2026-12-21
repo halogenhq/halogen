@@ -1,3 +1,4 @@
+// Package tests checks the examples in docs/widgets/stats.md.
 package tests
 
 import (

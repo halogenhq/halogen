@@ -98,7 +98,7 @@ When a filtered count still holds the page back, call `LazyLoaded` on the table.
 
 The first response draws the header, the widgets, the tabs, the filters and the table's frame. Placeholder rows announce **Loading customers…**. One Inertia partial reload brings `records`, `can` and `query`, with the rows' URLs, actions and versions, the groups, the page's summaries and the filter indicators. The tabs' counts and the summaries of every match load in requests of their own.
 
-Later searches, sorts and pages reload the rows as usual. Guest lists can load their records after the page too. A table widget loads its rows with its own data either way. An `Eager` [widget](../../widgets/write-a-widget.md) holds its page back until its queries finish, so keep that option for figures that stay cheap as the table grows.
+Later searches, sorts and pages reload the rows as usual. Guest lists can load their records after the page too. A table widget loads its rows with its own data either way. An `Eager` [widget](../../widgets/index.md#write-a-widget) holds its page back until its queries finish, so keep that option for figures that stay cheap as the table grows.
 
 Infinite scrolling appends each page's records to those above, so the boot refuses it beside `LazyLoaded`:
 

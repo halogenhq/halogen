@@ -1,4 +1,4 @@
-//#region widgets/write-a-widget/5
+//#region widgets/index/write-a-widget-5
 use laravel::auth::policy;
 
 use crate::models::User;
@@ -12,4 +12,4 @@ impl ReportPolicy {
         user.is_admin()
     }
 }
-//#endregion widgets/write-a-widget/5
+//#endregion widgets/index/write-a-widget-5

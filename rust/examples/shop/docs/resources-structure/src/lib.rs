@@ -11,4 +11,3 @@ pub mod labels_and_urls;
 pub mod pages;
 pub mod record_pages;
 pub mod relation_managers;
-pub mod widgets;

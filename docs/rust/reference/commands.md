@@ -172,7 +172,7 @@ laravel make:halogen-cluster Catalog
 
 ## Widget generation [#makehalogen-widget]
 
-`make:halogen-widget` writes a [widget](../../widgets/write-a-widget.md) in `src/admin/widgets/` and places it on the dashboard. The widget's name comes from its type.
+`make:halogen-widget` writes a [widget](../../widgets/index.md#write-a-widget) in `src/admin/widgets/` and places it on the dashboard. The widget's name comes from its type.
 
 ```shell
 laravel make:halogen-widget RecentOrders --table --resource OrderResource

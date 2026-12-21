@@ -1,84 +1,141 @@
 ---
 title: Dashboards and widgets
-description: Combine independently loaded summaries, charts and resource tables on dashboards and record pages.
+description: Choose a widget, scope its query to the viewer and decide when to load and refresh its data.
 type: explanation
 related:
-  - widgets/write-a-widget
+  - widgets/dashboards
   - widgets/stats
   - widgets/charts
+  - panels/realtime
   - testing/pages-and-widgets
-prerequisites:
-  - users-and-access/authorization
-filament: Dashboard
+filament: Widget
 api:
-  rust: halogen::Dashboard
-  go: halogenhq.dev/halogen.Dashboard
+  rust: halogen::widgets::Widget
+  go: halogenhq.dev/halogen/widgets.Widget
 ---
 
-Use a dashboard to put the figures people check together on one page. Shop's home dashboard starts with revenue, orders, customers and average order value. Below those cards, the team can compare weekly revenue and see how many orders are at each stage.
-
-Choose a stats overview for a number people need at a glance. Choose a chart for a trend or a breakdown. If the next step is to open or act on individual records, use a table.
-
-```text
-Shop dashboard
-┌──────────────────────────────────────────┐
-│ Revenue · Orders · Customers · Average    │
-├────────────────────┬─────────────────────┤
-│ Revenue per week   │ Orders by status    │
-└────────────────────┴─────────────────────┘
-```
-
-## Page and content
-
-:::rust
-`ShopDashboard` implements `PanelPage` for the user type and path. Its `Dashboard` implementation registers the widgets in reading order. The overview loads with the page. Each chart uses its default loading behavior.
-:::
-
-:::go
-`ShopDashboard` names its slug and its filters type, and lists its widgets in reading order. The overview loads with the page, with `Eager`. Each chart uses its default loading behavior.
-:::
+Shop puts [stats](stats.md) at the top of its dashboard so the team can check revenue before the [charts](charts.md) load.
 
 ::include[../../rust/examples/shop/src/admin/dashboard.rs#widgets/index/2]{meta='title="src/admin/dashboard.rs"'}
 
 ::include[../../go/examples/shop/admin/dashboard.go#widgets/index/2]{meta='title="admin/dashboard.go"'}
 
-:rust[Register `dashboard::<ShopDashboard>()` on the panel.]:go[List it with the panel's `Dashboards(ShopDashboard())`.] The empty slug gives it the panel's home URL. Give additional dashboards distinct slugs and choose who can open each one.
+Use a [table widget](dashboards.md#table-widgets) when the next step is to act on a record. A packing queue can show the oldest orders first and let staff mark each one as shipped.
+
+## How widgets share a page
+
+As in Filament, the [dashboard](dashboards.md) arranges widgets and supplies shared filters. Each widget owns its query. Halogen loads its data as a separate Inertia prop so a slow query needn't delay the page. If the query fails, the user can retry that widget alone.
+
+Stats and tables load after the page arrives. Charts wait until they scroll into view. Load a widget eagerly when the page needs its figures immediately and the query can finish quickly.
+
+## Write a widget
+
+Generate a starting point for the shipping queue.
+
+```sh
+laravel make:halogen-widget OrdersToShip --model Order
+```
+
+Choose one kind. `--stats` is the default. With `--model`, it counts records and `--chart` plots daily counts.
 
 :::rust
-The same widget can appear on a schema page or beside records on List, Edit and View. Use the page context when its figures should reflect a specific record or list filter.
+For a table, use `--table --resource OrderResource` without `--model` or `--path`. Use `--path src/models/order.rs` with `--model` if the module tree doesn't lead to the model. The generator exports the widget and adds it to the installed dashboard unless you pass `--without-dashboard`. Use `--force` to replace an existing file.
+
+Derive `Widget` for the name and implement `content` for the data. Rust checks the user and filter types against the page.
 :::
 
 :::go
-The same widget can appear on a [schema page](../panels/pages.md#schema-pages) or beside records on List, Edit and View, through the `HeaderWidgets` and `FooterWidgets` of the page or the resource. Use the page context when its figures should reflect a specific record or list filter.
+For a table, use `--table --model Order`. Set the panel package directory with `--dir admin`. The generator writes `admin/widgets/orders_to_ship.go` and prints the registration to add.
+
+Implement `Content` for the page's user and filter types. The panel checks them at boot. A widget with `struct{}` filters can also appear on a filtered dashboard.
 :::
 
-## Why it works this way
+Count pending and processing orders separately so each figure can link to its own tab.
+
+::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-2]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/index/widgets/orders_to_ship.go#widgets/index/write-a-widget-2]{meta='title="admin/widgets/orders_to_ship.go"'}
+
+Apply :rust[`context.scope`]:go[`c.Scope`] to each query that needs the resource's [user and tenant restrictions](../users-and-access/authorization.md#scoping). An aggregate alone applies none. A model without a registered resource keeps its original query.
+
+### Set the heading and name
+
+Read the viewer with :rust[`context.user()`]:go[`c.User()`]. Replace :rust[the fixed `HEADING` with `heading`]:go[the `Heading` method] to greet them by name. The heading runs with the page, so keep queries in :rust[`content`]:go[`Content`]. Add a line beneath it with :rust[`DESCRIPTION`]:go[`Description`].
+
+::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-3]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/index/heading/orders_to_ship.go#widgets/index/write-a-widget-3]{meta='title="admin/widgets/orders_to_ship.go"'}
+
+The widget's name identifies its prop and URL state. `OrdersToShip` becomes `orders-to-ship`. Give each widget a unique name on the page. To keep links working through a type rename, set the name explicitly with :rust[`#[widget(name = "orders-to-ship")]`]:go[`Name`]. Use lowercase words and digits separated by single hyphens.
+
+::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-4]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/index/named/shipping_queue.go#widgets/index/write-a-widget-4]{meta='title="admin/widgets/shipping_queue.go"'}
+
+### Choose who sees each figure
+
+Shop's order counts can stay visible to staff while revenue stays private. Apply the same ability to the overview and the revenue chart.
+
+::include[../../rust/examples/shop/src/policies/report.rs#widgets/index/write-a-widget-5]{meta='title="src/policies/report.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/index/policies/reports.go#widgets/index/write-a-widget-5]{meta='title="policies/reports.go"'}
+
+::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-6]{meta='title="src/admin/dashboard.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/index/dashboard/dashboard.go#widgets/index/write-a-widget-6]{meta='title="admin/dashboard.go"'}
+
+## Place and load a widget
+
+Use :rust[`Filters = ()`]:go[`struct{}` filters] for resource widgets.
 
 :::rust
-As in Filament, a dashboard arranges separate widgets. Each widget owns its query and content. The dashboard supplies shared filters and layout. Rust checks that the dashboard and widgets agree on user and filter types.
+In the dashboard's `widgets` method, use `add` for the defaults or `add_with` to configure a placement.
 :::
 
 :::go
-As in Filament, a dashboard arranges separate widgets. Each widget owns its query and content, and the dashboard supplies shared filters and layout. A widget is a type whose `Content` method names its user and filters types. The boot refuses a widget whose user or filters don't match its page's, with a problem in the error that `laravel.New` returns.
+Configure each placement with `widgets.New` and pass it to the dashboard's `Widgets`.
 :::
 
-Most widgets fetch their data separately. Charts wait until visible. Use :rust[eager loading]:go[`Eager`] when a figure belongs in the initial response. If a content request fails, the user can retry that widget.
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Access | `visible_for` | `VisibleFor` | Checks the ability before sending the widget or its data, including on reloads. |
+| Initial response | `eager` | `Eager` | Makes the page wait for this widget. |
+| Polling | `poll` | `Poll` | Sets the refresh interval. |
+| Live updates | `live` | `Live` | Reloads on a model's resource broadcasts. |
+| Cache | `cache` | `Cache` | Sets the fresh duration and total lifetime. |
+| Width | `column_span`, `column_span_full` | `ColumnSpan`, `ResponsiveColumnSpan`, `ColumnSpanFull` | Spans a fixed or responsive number of columns or the whole row. |
+| Minimum width | `visible_from` | `VisibleFrom` | Hides the widget in narrower containers. Data can still load. |
+| Loading height | `placeholder_height` | `PlaceholderHeight` | Reserves space in pixels. |
+| Resource pages | `on` | `On` | Limits placement to selected [resource pages](dashboards.md#resource-widgets). |
 
-Apply [authorization](../users-and-access/authorization.md#policies-and-scopes) before computing private figures. :rust[Scope aggregate queries with `context.scope`.]:go[Scope aggregate queries with the widget context's `Scope`.] A visibility ability controls what the server sends. A container width controls what the page displays.
+### Refresh a queue or cache a report
 
-## Guides
+Polling and caching take :rust[`std::time::Duration` or spans such as `10.minutes()` with `laravel::time::ToSpan` in scope]:go[`time.Duration` values].
 
-- [Build a dashboard](dashboards.md) for a home page, a reports page or a shared filter form.
-- [Write a widget](write-a-widget.md) to compute values, check access and control refreshes.
+With [broadcasting](../panels/realtime.md#live-data), a live subscription replaces polling and requires :rust[`view_any`]:go[`ViewAny`]. Tables follow their own resource automatically. Keep a one-minute polling fallback for the queue.
 
-## Reference
+::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-7]{meta='title="src/admin/dashboard.rs"'}
 
-- [Stats widgets](stats.md) display comparisons and sparklines beside values.
-- [Chart widgets](charts.md) plot datasets, time intervals and related groups.
-- [Table widgets](table-widgets.md) bring resource rows and actions into the dashboard.
+::include[../../go/examples/shop/docs/widgets/index/loading/dashboard.go#widgets/index/write-a-widget-7]{meta='title="admin/dashboard.go"'}
 
-## See also
+For weekly revenue, serve cached figures for ten minutes. For the rest of the hour, serve them while refreshing in the background. The cache key includes the panel, viewer, tenant, locale, filters, record or list context and widget URL state.
 
-- How-to: [Add widgets to resource pages](../resources/widgets.md#register-a-list-summary)
-- How-to: [Build a page from fields, tables and widgets](../panels/pages.md#schema-pages)
-- Testing: [Test pages, dashboards and widgets](../rust/testing/pages-and-widgets.md)
+::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-8]{meta='title="src/admin/dashboard.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/index/loading/dashboard.go#widgets/index/write-a-widget-8]{meta='title="admin/dashboard.go"'}
+
+### Reuse a widget on another page
+
+On resource pages, :rust[`context.page()`]:go[`c.Page()`] identifies List, Edit or View.
+
+:::rust
+Use `context.is_panel::<P>()` when the same widget serves several panels.
+:::
+
+Place the order status chart above the orders list. A [schema page](../panels/pages.md#schema-pages) can also host widgets.
+
+::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-9]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/index/resource/orders.go#widgets/index/write-a-widget-9]{meta='title="admin/orders.go"'}
+
+For a custom display, :rust[implement `CustomWidget` on serializable content and set `COMPONENT`.]:go[return `widgets.NewCustom` with a value whose `Component` method names the component.] [Register the component](../rust/extending/custom-components.md) in your asset module. It receives the content as `data`.
