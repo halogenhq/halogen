@@ -1,6 +1,7 @@
 package comments
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -79,4 +80,8 @@ func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
 	if *rows[30].CommentsExists || *rows[30].CommentsCount != 0 || rows[30].CommentsAvgID != nil {
 		t.Fatalf("an empty thread's aggregates: %+v", page.Prop[any]("records.data.30"))
 	}
+	admin.Get("/audit/forge/threads/1/edit?list=sort%3D-comments_count").AssertOK().ReloadOnly("recordNavigation").
+		AssertProp("recordNavigation.previous", strconv.FormatInt(rows[28].ID, 10)).
+		AssertProp("recordNavigation.next", strconv.FormatInt(rows[30].ID, 10)).
+		AssertProp("recordNavigation.position", 30)
 }

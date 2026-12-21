@@ -26,14 +26,19 @@ func reloadKey(r *web.Request, list *bind.Table) string {
 	return values[len(values)-1]
 }
 
-// A table with translatable columns shows them in the page's content locale.
 func listQuery(r *web.Request, list *bind.Table) schema.TableQuery {
-	query := bind.ParseQuery(r.URL.RawQuery, list)
+	query := queryOf(r, r.URL.RawQuery, list)
 	if reloadKey(r, list) != "" {
 		query.Cursor = nil
 	}
+	return query
+}
+
+// A table with translatable columns shows them in the page's content locale.
+func queryOf(ctx context.Context, queryString string, list *bind.Table) schema.TableQuery {
+	query := bind.ParseQuery(queryString, list)
 	if len(list.Translatable) > 0 {
-		query.Locale = bind.ShownContentLocale(r)
+		query.Locale = bind.ShownContentLocale(ctx)
 	}
 	return query
 }

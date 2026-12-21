@@ -20,7 +20,7 @@ async function filePending(page: Page, name: string) {
     await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
     await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 }
 
 test('a moderator approves the selected comments, then undoes it from the toast', async ({ page, run }) => {

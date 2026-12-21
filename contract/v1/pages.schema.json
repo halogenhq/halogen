@@ -2764,6 +2764,17 @@
                             "$ref": "./records.schema.json#/$defs/ResourceRecord",
                             "description": "The record, without the fields that the user may not see."
                         },
+                        "recordNavigation": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/RecordNavigation"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The record's neighbours in the list that the page's `list` query holds, which the page asks for\nafter it shows. `null` for a list that the user can't open. A page without a `list` query has none, as\nhas a resource `withoutRecordNavigation`."
+                        },
                         "relationManagerBadges": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/NavigationBadge"
@@ -3292,6 +3303,17 @@
                         "record": {
                             "$ref": "./records.schema.json#/$defs/ResourceRecord",
                             "description": "The record, with the states of the entries that the page shows outside lazy sections."
+                        },
+                        "recordNavigation": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/RecordNavigation"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The record's neighbours in the list that the page's `list` query holds, which the page asks for\nafter it shows. `null` for a list that the user can't open. A page without a `list` query has none, as\nhas a resource `withoutRecordNavigation`."
                         },
                         "relationManagerBadges": {
                             "additionalProperties": {

@@ -240,6 +240,7 @@ type pageSettings struct {
 	recordHeading            func(ctx context.Context, operation schema.Operation, record any) (schema.PageHeading, error)
 	maxContentWidth          schema.Width
 	withoutStickyFormActions bool
+	withoutRecordNavigation  bool
 	autosave                 *time.Duration
 	createRedirect           func(record any) RedirectPage
 	editRedirect             func(record any) RedirectPage
@@ -715,6 +716,15 @@ func (r *Resource[M, U]) WithoutStickyFormActions() *Resource[M, U] {
 	return r
 }
 
+// WithoutRecordNavigation leaves Previous and Next out of the View and edit
+// pages, which otherwise lead through the records of the list that the user
+// came from, in its search, filters, tab and sort.
+func (r *Resource[M, U]) WithoutRecordNavigation() *Resource[M, U] {
+	r.engine.pages.withoutRecordNavigation = true
+
+	return r
+}
+
 // Autosave saves the edit page's form on its own once the user stops
 // changing it for delay, as in Autosave(5 * time.Second), under the policy,
 // the rules, the hooks and the version check of a save by hand, with no
@@ -1172,6 +1182,9 @@ func (r *resource) bootProblems() []error {
 	}
 	if !r.pages.withoutStickyFormActions {
 		r.resolved.declared.FormActionsAreSticky = new(true)
+	}
+	if !r.hasRecordNavigation() {
+		r.resolved.declared.WithoutRecordNavigation = new(true)
 	}
 	if r.pages.autosave != nil {
 		if *r.pages.autosave < 0 {

@@ -257,3 +257,14 @@ function isDocumentLoad() {
     firstList = false;
     return loaded;
 }
+
+// The list's query as the pages of its records carry it, empty for the list as it opens by itself, or none for a
+// resource whose records lead to no other. It names no page, since the records go on past the one that the list shows.
+export function carriedList(resource: Resource, query: TableQuery): string | undefined {
+    if (resource.withoutRecordNavigation) return undefined;
+    const { table, lens } = resource;
+    const changes = { page: undefined, per_page: undefined, lens };
+    const params = listParams(table, query, shownTab(table, query), query.filters, changes);
+    const [url] = mergeDataIntoQueryString('get', '/', params as RequestPayload);
+    return url.slice('/?'.length);
+}

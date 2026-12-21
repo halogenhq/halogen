@@ -22,10 +22,10 @@ use crate::support::{forge, names, pending_comment, staff};
 
 /// The SQL of the queries from now on, in lowercase, with its identifiers unquoted, so that one
 /// check fits every engine.
-struct Log(Arc<Mutex<Vec<String>>>);
+pub(crate) struct Log(Arc<Mutex<Vec<String>>>);
 
 impl Log {
-    fn start() -> Self {
+    pub(crate) fn start() -> Self {
         let log = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&log);
         laravel::db::listen(move |query| {
@@ -36,7 +36,7 @@ impl Log {
     }
 
     /// The queries since the last call.
-    fn take(&self) -> Vec<String> {
+    pub(crate) fn take(&self) -> Vec<String> {
         std::mem::take(&mut *self.0.lock().unwrap())
     }
 

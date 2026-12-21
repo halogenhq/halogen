@@ -48,7 +48,7 @@ test("a comment's Markdown body", async ({ page, run }) => {
 
     await page.getByRole('tab', { name: 'Write' }).click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
     await expect(body, 'the Markdown saves as written').toHaveValue(
         'Thanks for **this**\n> Nice<img src="data:," onerror="window.pwned=1">',
     );

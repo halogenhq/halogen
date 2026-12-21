@@ -16,6 +16,11 @@ use crate::schema::{ContentLocale, FormLocales, RECORD_LOCALES};
 const CONTENT_LOCALES: &str = "halogen.content_locales";
 const SHOWN_LOCALE: &str = "halogen.content_locale";
 
+tokio::task_local! {
+    // The content locale of a list that the request reads beside its own page, in place of the page's.
+    static LIST_LOCALE: String;
+}
+
 // The request's own, since a driver isn't data that a job could carry.
 type RequestDriver = Arc<OnceLock<Arc<dyn TranslationDriver>>>;
 
@@ -118,14 +123,30 @@ pub(crate) async fn share(
         .collect();
     let codes: Vec<&str> = available.iter().map(|locale| locale.code.as_str()).collect();
     let active = active(&codes, &i18n::locale()).to_owned();
-    let shown = asked
-        .and_then(|asked| codes.iter().find(|code| code.eq_ignore_ascii_case(asked)))
-        .map_or_else(|| active.clone(), |code| (*code).to_owned());
+    let shown = shown_among(&codes, asked, &active);
     laravel::context::add_hidden(CONTENT_LOCALES, FormLocales { available, active });
     laravel::context::add_hidden(SHOWN_LOCALE, shown);
     if let (Some(driver), Some(shared)) = (driver, request_driver().await) {
         let _ = shared.set(Arc::clone(driver));
     }
+}
+
+// The locale that a query string asks for with `asked`, when the panel lists it, else the one that a form shows first.
+fn shown_among(codes: &[&str], asked: Option<&str>, active: &str) -> String {
+    asked
+        .and_then(|asked| codes.iter().find(|code| code.eq_ignore_ascii_case(asked)))
+        .map_or(active, |code| code)
+        .to_owned()
+}
+
+/// Runs `work`, which reads the list whose query string is `query`, in the content locale that the list shows.
+pub(crate) async fn in_locale_of<F: Future>(query: &str, work: F) -> F::Output {
+    let Some(locales) = current() else {
+        return work.await;
+    };
+    let codes: Vec<&str> = locales.available.iter().map(|locale| locale.code.as_str()).collect();
+    let shown = shown_among(&codes, asked_locale(query).as_deref(), &locales.active);
+    LIST_LOCALE.scope(shown, work).await
 }
 
 /// The `?locale=` of a request's query string.
@@ -141,6 +162,9 @@ pub(crate) fn current() -> Option<FormLocales> {
 
 /// The content locale that the request's tables and infolists show.
 pub(crate) fn shown() -> Option<String> {
+    if let Ok(locale) = LIST_LOCALE.try_with(Clone::clone) {
+        return Some(locale);
+    }
     Context::current().and_then(|_| laravel::context::get_hidden(SHOWN_LOCALE))
 }
 
