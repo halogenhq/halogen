@@ -1,6 +1,6 @@
 ---
 title: Stats widgets
-description: Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons, targets, sparklines and links to the measured records.
+description: Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons over a range the user picks, targets, sparklines and links.
 type: reference
 related:
   - widgets/write-a-widget
@@ -11,7 +11,7 @@ prerequisites:
 filament: StatsOverviewWidget
 ---
 
-`widgets.StatsOverview` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, target, description and sparkline.
+`widgets.StatsOverview` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, range picker, target, description and sparkline.
 
 ## Usage
 
@@ -21,7 +21,7 @@ This `ShopOverview` widget shows two stats over the orders that aren't cancelled
 
 A widget is a type, usually an empty struct, whose `Content` method builds its content for the request, as [Write a widget](write-a-widget.md) describes. Its name on the page is the type's name in kebab case, `shop-overview`.
 
-A computed stat reads in one shape. `widgets.NewStatAggregate` takes the query, `Label` and `ComparePrevious` shape the stat, and the aggregate ends the chain: `Count`, `Sum`, `Avg`, `Min` or `Max`. It takes the request's context, runs its queries and returns a `*widgets.Stat`, whose setters format it, color it and link it.
+A computed stat reads in one shape. `widgets.NewStatAggregate` takes the query, `Label`, `ComparePrevious` and `Ranges` shape the stat, and the aggregate ends the chain: `Count`, `Sum`, `Avg`, `Min` or `Max`. It takes the request's context, runs its queries and returns a `*widgets.Stat`, whose setters format it, color it and link it.
 
 The browser writes a number, a moment, a size and a length of time in the reader's locale, and a moment in their time zone. A text shows as it is, and a missing value shows a dash.
 
@@ -53,6 +53,7 @@ string does not satisfy "halogenhq.dev/halogen/widgets".Summable (string missing
 | [Record scope](#record-scope) | `widgets.NewStatAggregate`, `Context.Scope` | `*model.Builder[M]` | Chooses the records, those that the user may list. |
 | [Labels](#labels) | `Label` | Words or an `i18n.Label` | Replaces the aggregate's label. |
 | [Period comparisons](#period-comparisons) | `ComparePrevious` | `func(m *M) *T`, a number of days | Compares two adjacent periods. |
+| [Ranges](#ranges) | `Ranges` | The widget's `*widgets.Context`, `...schema.StatRange` | Lets the user pick the period that the stat compares. |
 | [Money](#money) | `Money` | An ISO 4217 code | Writes the value as an amount. |
 | [Locale](#locale) | `Locale` | A BCP 47 tag | Writes the number in another locale. |
 | [Targets](#targets) | `Target` | A number, or the text of an exact one | Fills a bar toward a goal or a limit. |
@@ -170,6 +171,44 @@ the New customers stat: a stat compares the last -30 days with the days before t
 ```
 
 [Comparison API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#StatAggregate.ComparePrevious).
+
+### Ranges
+
+`Ranges` puts a picker beside a compared stat's label, from which the user picks the period that the stat covers. It takes the widget's `*widgets.Context` and the ranges in the picker's order, each a `schema.StatRange`.
+
+| Range | Covers | The picker shows |
+|---|---|---|
+| `schema.StatRangeDays(7)` | The last 7 days | **Last 7 days** |
+| `schema.StatRangeMonthToDate` | The month so far, from midnight UTC on its first day | **Month to date** |
+| `schema.StatRangeYearToDate` | The year so far, from midnight UTC on January 1 | **Year to date** |
+
+Each range ends at the current moment. This stat counts the customers of the last 7, 30 or 90 days, the month so far or the year so far.
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/ranges]{meta='title="admin/widgets/stats.go"'}
+
+The stat covers the days of `ComparePrevious` until the user picks another range, so those days are one of the ranges. The comparison follows the pick. A range of days compares with as many days before it. The month so far compares with the same stretch of the month before, and the card reads "+12% vs the same period last month". On March 31 that stretch ends on February's last day, and the year so far on February 29 compares with the year before up to February 28.
+
+Picking a range reloads the widget alone, once the panel's writes have finished. The pick travels under the widget's name, as `shop-overview[range]=mtd`, so a reload keeps it, and a widget that caches its content keeps an entry for each range. The stats of one overview that offer ranges share the pick. A missing value, or one that a stat doesn't offer, reads as the stat's default. A stat with a [link](#links) stays a link around its picker.
+
+The terminal call returns an error for a range that isn't one, such as `schema.StatRangeDays(0)`:
+
+```text
+the New customers stat: "0d" isn't a range: give Ranges schema.StatRangeDays of one day or more, schema.StatRangeMonthToDate or schema.StatRangeYearToDate
+```
+
+It returns another for ranges without `ComparePrevious`:
+
+```text
+the New customers stat offers ranges of the date that ComparePrevious names: give it one
+```
+
+And another when the ranges leave out the days of `ComparePrevious`, here 14:
+
+```text
+the New customers stat covers 14d until the user picks a range, which isn't one of its Ranges: add it to them
+```
+
+[Ranges API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#StatAggregate.Ranges).
 
 ### Money
 

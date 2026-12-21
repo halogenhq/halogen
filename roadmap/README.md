@@ -251,7 +251,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | in progress |
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | done |
 | [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts | M3, M6 | R2; P48 (T35.6) | done |
-| [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | in progress |
+| [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | done |
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | done |
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | in progress |
 | [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | in progress |
