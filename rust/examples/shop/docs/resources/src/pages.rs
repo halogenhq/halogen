@@ -849,3 +849,28 @@ pub mod read_without_leaving_list {
     }
     //#endregion resources/pages/view-page-5
 }
+
+pub mod customers_without_neighbours {
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Customer, CustomerPolicy};
+
+    //#region resources/pages/view-page-without-record-navigation
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        without_record_navigation,
+        record_title_attribute = Customer::name
+    )]
+    //#endregion resources/pages/view-page-without-record-navigation
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components((TextInput::new(Customer::name).required().max_length(255),))
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((TextColumn::new(Customer::name).searchable(),))
+        }
+    }
+}

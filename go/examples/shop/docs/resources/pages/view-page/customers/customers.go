@@ -1,5 +1,5 @@
-// Package admin holds the customers resource of the page "Add a View page"
-// (docs/go/resources/view-page.md), whose pages lead to no other customer.
+// Package admin holds the customers resource of the page "Resource pages"
+// (docs/resources/pages.md) with record navigation disabled.
 package admin
 
 import (
@@ -12,7 +12,7 @@ import (
 
 // Customers opens a customer for the call that the user is on.
 func Customers() *Resource[models.Customer] {
-	//#region resources/view-page/without-record-navigation
+	//#region resources/pages/view-page-without-record-navigation
 	return panels.NewResource[models.Customer]().
 		Policy(Policy[models.Customer]{
 			ViewAny: policies.ViewAnyCustomers,
@@ -22,7 +22,7 @@ func Customers() *Resource[models.Customer] {
 		}).
 		WithoutRecordNavigation().
 		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
-		//#endregion resources/view-page/without-record-navigation
+		//#endregion resources/pages/view-page-without-record-navigation
 		Form(func(c *models.Customer) *form.Form {
 			return form.New(form.NewTextInput(&c.Name).Required().MaxLength(255))
 		}).
