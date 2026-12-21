@@ -138,7 +138,7 @@ A share above 100 colors the bar of a value that far above its maximum.
 
 ### Placeholder
 
-`placeholder` fills the cell of a record without a value, such as a product whose cost nobody has entered. It takes words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Without one, the cell shows a muted dash, which assistive technology reads as **Empty**.
+`placeholder` fills the cell of a record without a value, such as a product whose cost nobody has entered. It takes words or a [catalog's key](../../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Without one, the cell shows a muted dash, which assistive technology reads as **Empty**.
 
 [`placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ProgressColumn.html#method.placeholder)
 

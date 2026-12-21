@@ -5,7 +5,7 @@ type: reference
 related:
   - tables/filter-basics
   - tables/query-builder
-  - panels/time-zones
+  - panels/languages
   - testing/tables
 prerequisites:
   - tables

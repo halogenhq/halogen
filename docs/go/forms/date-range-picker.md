@@ -67,7 +67,7 @@ string does not satisfy form.Moment (string missing in time.Time | go.laravel.co
 
 ## Labels
 
-The range has one label, and its two inputs take their names from their columns unless `StartLabel` and `EndLabel` name them. Each label and the supporting text take words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
+The range has one label, and its two inputs take their names from their columns unless `StartLabel` and `EndLabel` name them. Each label and the supporting text take words or a [catalog's label](../../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
 
 ### Field label [#label]
 
@@ -262,5 +262,5 @@ Submit a rejected value, then read the record again to check what was saved. An 
 - How-to: [Validate input](validation.md)
 - Reference: [Field basics](field-basics.md)
 - Explanation: [Form values and their lifecycle](form-state.md)
-- How-to: [Configure time zones and formatting](../panels/time-zones.md)
+- How-to: [Configure time zones and formatting](../../panels/languages.md#time-zones)
 - Testing: [Test forms](../testing/forms.md)

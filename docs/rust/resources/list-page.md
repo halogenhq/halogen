@@ -65,7 +65,7 @@ Use `Panel::resources_with` to add **Flag for an admin** and a toggleable **Chan
 
 ::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/6]{meta='title="src/admin/mod.rs"'}
 
-The row action uses View access. Its handler receives the slug and route key through the resource identity and key arguments. It sends each admin a [database notification](../notifications/database.md).
+The row action uses View access. Its handler receives the slug and route key through the resource identity and key arguments. It sends each admin a [database notification](../../panels/notifications.md#database).
 
 The column callback receives the slug, the current page's route keys and an optional user. It looks up [activity entries](activity-log.md) by primary key. This comparison works directly for customers, whose route key is their ID. For orders and products, translate numbers or slugs to IDs before counting and return the counts under the original route keys.
 

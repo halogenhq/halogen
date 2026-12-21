@@ -12,7 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"shop/database/factories"
-	usermenu "shop/docs/panels/user-menu/admin"
+	usermenu "shop/docs/panels/navigation/user-menu/admin"
 	"shop/models"
 	"shop/tests"
 )

@@ -78,7 +78,7 @@ A depth outside 1 to 5 panics as the panel boots with `a query builder nests fro
 
 ## Constraint types [#constraints-1]
 
-Each constraint takes a column or a relation and offers the operators that suit its type. Each takes `label`, words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale, and without it, the editor names the constraint after its column or relation in sentence case.
+Each constraint takes a column or a relation and offers the operators that suit its type. Each takes `label`, words or a [catalog's key](../../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale, and without it, the editor names the constraint after its column or relation in sentence case.
 
 | Constraint | Takes | Operators, as the URL names them |
 |---|---|---|

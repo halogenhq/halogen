@@ -53,7 +53,7 @@ Read [Policies and record scopes](../concepts/authorization.md) before defining 
 - [Let users undo](undo.md)
 - [Link out with an action](url-actions.md)
 - [Limit how often an action runs](rate-limits.md)
-- [Bind keys to actions](key-bindings.md)
+- [Bind keys to actions](../../panels/command-palette.md#key-bindings)
 
 ## Reference
 
@@ -64,4 +64,4 @@ Read [Policies and record scopes](../concepts/authorization.md) before defining 
 
 - How-to: [Run actions from forms](../forms/form-actions.md)
 - Explanation: [The life of a write](../concepts/writes.md)
-- Reference: [Notification options](../notifications/reference.md)
+- Reference: [Notification options](../../panels/notifications.md#options)

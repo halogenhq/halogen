@@ -6,7 +6,7 @@ related:
   - extending/custom-components
   - plugins/build
   - concepts/schema-and-renderers
-  - pages/custom-pages
+  - panels/pages
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -54,7 +54,7 @@ Read [Declarations, the schema and the renderer](../concepts/schema-and-renderer
 
 ## See also
 
-- How-to: [Integrate a custom page](../pages/custom-pages.md)
+- How-to: [Integrate a custom page](../../panels/pages.md#custom-pages)
 - How-to: [Build a plugin](../plugins/build.md)
 - How-to: [Build a resource over other data](../resources/record-stores.md)
 - Testing: [Test server extensions](../testing/extensions.md)

@@ -77,7 +77,7 @@ These options change how the switch looks and leave the stored value alone.
 
 ### Active icon [#on_icon]
 
-`OnIcon` draws the icon in the switch's thumb while the switch is on. It takes one of the [built-in icons](../panels/icons.md#built-in-names), such as `schema.IconStar`, or a custom one.
+`OnIcon` draws the icon in the switch's thumb while the switch is on. It takes one of the [built-in icons](../../panels/branding.md#icons), such as `schema.IconStar`, or a custom one.
 
 [`Toggle.OnIcon` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Toggle.OnIcon)
 

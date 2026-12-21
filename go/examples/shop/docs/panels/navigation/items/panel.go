@@ -1,5 +1,5 @@
-// Package admin holds the panel with links of its own of the page "Organize
-// the navigation" (docs/go/panels/navigation.md).
+// Package admin holds the panel with links of its own for
+// docs/panels/navigation.md.
 package admin
 
 //#region panels/navigation/2

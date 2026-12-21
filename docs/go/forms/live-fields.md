@@ -46,7 +46,7 @@ Inside a [repeater](repeater.md) or a [builder](builder.md), the hook works on t
 
 ## Use live fields in pages, relation managers and modals
 
-A [schema page](../pages/schema-pages.md) with a `SubmitFunc` runs its hooks over its input type. A [relation manager's](../resources/relation-managers.md) form works on the related model, so an items manager can call `fillUnitPrice` from its own form.
+A [schema page](../../panels/pages.md#schema-pages) with a `SubmitFunc` runs its hooks over its input type. A [relation manager's](../resources/relation-managers.md) form works on the related model, so an items manager can call `fillUnitPrice` from its own form.
 
 An [action](../actions/index.md)'s modal runs its hooks over the action's input. `ShipWithCarrier` asks for a carrier and a tracking number in `ShipInput`, and choosing UPS sets the number to `1Z` for the user to complete.
 

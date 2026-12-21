@@ -1,6 +1,6 @@
 package admin
 
-//#region pages/schema-pages/1
+//#region panels/pages/1
 import (
 	"context"
 
@@ -70,4 +70,4 @@ func SettingsPage() *halogen.Page[StoreSettings, models.User] {
 		})
 }
 
-//#endregion pages/schema-pages/1
+//#endregion panels/pages/1

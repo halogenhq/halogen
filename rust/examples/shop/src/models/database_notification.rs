@@ -1,4 +1,4 @@
-//#region notifications/database/2
+//#region panels/notifications/database-2
 use halogen::schema::Notification;
 use laravel::db::Json;
 use laravel::model::model;
@@ -16,4 +16,4 @@ pub struct DatabaseNotification {
     pub read_at: Option<Timestamp>,
     pub created_at: Timestamp,
 }
-//#endregion notifications/database/2
+//#endregion panels/notifications/database-2
