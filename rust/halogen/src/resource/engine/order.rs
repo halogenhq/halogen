@@ -218,10 +218,7 @@ impl<'m> Sort<'m> {
         for level in &mut reversed.levels {
             level.direction = opposite(level.direction);
             if let Some(ordering) = &mut level.ordering {
-                ordering.nulls = match ordering.nulls {
-                    Nulls::First => Nulls::Last,
-                    Nulls::Last => Nulls::First,
-                };
+                ordering.nulls = opposite_nulls(ordering.nulls);
             }
         }
         reversed
@@ -231,13 +228,48 @@ impl<'m> Sort<'m> {
     pub(crate) fn apply(&self, mut query: ModelQuery) -> laravel::Result<ModelQuery> {
         for level in &self.levels {
             query = match &level.by {
-                By::Column => self.by_column(query, level),
+                By::Column => self
+                    .column_term(level)
+                    .order(self.driver, self.joined(query, &level.name)),
                 By::Query(callback) => callback.apply(query, level.direction)?,
                 By::Relevance(relevance) => ranked(self.model, query, relevance, level.direction),
-                By::Labels(values) => self.by_labels(query, level, values),
+                By::Labels(values) => self
+                    .label_terms(level, values)
+                    .fold(query, |query, term| term.order(self.driver, query)),
             };
         }
         Ok(query)
+    }
+
+    // The order as the terms that tell which of two records comes first, or `None` for one that only sorts records: a
+    // named sort's closure and a search's relevance.
+    pub(super) fn terms(&self) -> Option<Vec<Term>> {
+        let mut terms = Vec::new();
+        for (index, level) in self.levels.iter().enumerate() {
+            // As the group's column, which the default sort orders by again.
+            let is_repeated = self.levels[..index]
+                .iter()
+                .any(|before| matches!(before.by, By::Column) && before.name == level.name);
+            match &level.by {
+                By::Column if is_repeated => {}
+                By::Column => terms.push(self.column_term(level)),
+                By::Labels(values) => terms.extend(self.label_terms(level, values)),
+                By::Query(_) | By::Relevance(_) => return None,
+            }
+        }
+        Some(terms)
+    }
+
+    // `query` with the tables that `terms` read.
+    pub(super) fn with_joins(&self, query: ModelQuery) -> ModelQuery {
+        self.levels
+            .iter()
+            .filter(|level| matches!(level.by, By::Column))
+            .fold(query, |query, level| self.joined(query, &level.name))
+    }
+
+    pub(super) fn driver(&self) -> Driver {
+        self.driver
     }
 
     // The keys of `query`'s records in this order, which is by columns alone, with what a cursor reads of each row: the
@@ -258,30 +290,31 @@ impl<'m> Sort<'m> {
         })
     }
 
-    fn by_column(&self, query: ModelQuery, level: &Level) -> ModelQuery {
-        let target = self.target(&level.name, level.ordering);
-        let nulls = level
-            .ordering
-            .filter(|_| self.model.is_nullable(&level.name) || self.translation(&level.name).is_some())
-            .and_then(|ordering| nulls_key(ordering.driver, level.direction, ordering.nulls));
-        let query = self.joined(query, &level.name);
-        let query = match nulls {
-            Some(first) => query.order_by(db::expr(target.clone().is_null()).order(first)),
-            None => query,
-        };
-        query.order_by(target.order(level.direction))
+    fn column_term(&self, level: &Level) -> Term {
+        let nulls = level.ordering.map(|ordering| ordering.nulls);
+        Term {
+            target: self.target(&level.name, level.ordering),
+            direction: level.direction,
+            nulls: nulls.unwrap_or_else(|| engine_nulls(self.driver, level.direction)),
+            is_nullable: self.model.is_nullable(&level.name)
+                || self.translation(&level.name).is_some()
+                || self.model.is_undeclared_optional_key(&level.name),
+        }
     }
 
     // The records of the first label first, each label's a run of its own.
-    fn by_labels(&self, query: ModelQuery, level: &Level, values: &[Value]) -> ModelQuery {
+    fn label_terms<'s>(&'s self, level: &'s Level, values: &'s [Value]) -> impl Iterator<Item = Term> + 's {
         let values: Box<dyn Iterator<Item = &Value>> = match level.direction {
             Direction::Asc => Box::new(values.iter()),
             Direction::Desc => Box::new(values.iter().rev()),
         };
         values
             .filter_map(|value| self.model.literal(&level.name, value.clone()))
-            .fold(query, |query, value| {
-                query.order_by(db::expr(self.target(&level.name, None).eq(value)).order(Direction::Desc))
+            .map(|value| Term {
+                target: db::expr(self.target(&level.name, None).eq(value)),
+                direction: Direction::Desc,
+                nulls: engine_nulls(self.driver, Direction::Desc),
+                is_nullable: self.model.is_nullable(&level.name),
             })
     }
 
@@ -341,6 +374,35 @@ impl<'m> Sort<'m> {
     }
 }
 
+// One of the values that a record is ordered by, in turn.
+#[derive(Clone)]
+pub(super) struct Term {
+    pub(super) target: Expr,
+    pub(super) direction: Direction,
+    pub(super) nulls: Nulls,
+    // Whether the target can be NULL.
+    pub(super) is_nullable: bool,
+}
+
+impl Term {
+    // The term of the order the other way round.
+    pub(super) fn reversed(self) -> Self {
+        Self {
+            direction: opposite(self.direction),
+            nulls: opposite_nulls(self.nulls),
+            ..self
+        }
+    }
+
+    pub(super) fn order(self, driver: Driver, query: ModelQuery) -> ModelQuery {
+        let query = match nulls_key(driver, self.direction, self.nulls).filter(|_| self.is_nullable) {
+            Some(first) => query.order_by(db::expr(self.target.clone().is_null()).order(first)),
+            None => query,
+        };
+        query.order_by(self.target.order(self.direction))
+    }
+}
+
 const RELATED_KEY: &str = "halogen_related_key";
 
 // The name that `Sort::cursor_keys` selects each key under.
@@ -363,15 +425,31 @@ fn opposite(direction: Direction) -> Direction {
     }
 }
 
+fn opposite_nulls(nulls: Nulls) -> Nulls {
+    match nulls {
+        Nulls::First => Nulls::Last,
+        Nulls::Last => Nulls::First,
+    }
+}
+
 // The direction of an order by whether a column is NULL, before the column's own in `direction`, that puts its NULLs
 // where `nulls` says. `None` where `driver` puts them there itself, as its indexes hold them: Postgres puts them last
 // going up and first going down, and the other engines the other way round. The query builder names no place of its own
 // for them (U22).
 pub(crate) fn nulls_key(driver: Driver, direction: Direction, nulls: Nulls) -> Option<Direction> {
-    let puts_first = (direction == Direction::Desc) == (driver == Driver::Postgres);
     match nulls {
-        Nulls::First => (!puts_first).then_some(Direction::Desc),
-        Nulls::Last => puts_first.then_some(Direction::Asc),
+        _ if nulls == engine_nulls(driver, direction) => None,
+        Nulls::First => Some(Direction::Desc),
+        Nulls::Last => Some(Direction::Asc),
+    }
+}
+
+// Where `driver` puts the NULLs of a column in `direction` on its own.
+fn engine_nulls(driver: Driver, direction: Direction) -> Nulls {
+    if (direction == Direction::Desc) == (driver == Driver::Postgres) {
+        Nulls::First
+    } else {
+        Nulls::Last
     }
 }
 

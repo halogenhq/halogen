@@ -1,4 +1,11 @@
-import type { Component, InertiaPage, Operation, PageComponent, Widget } from '@halogenhq/core';
+import {
+    listOf,
+    type Component,
+    type InertiaPage,
+    type Operation,
+    type PageComponent,
+    type Widget,
+} from '@halogenhq/core';
 import { chunks as controls, preload } from '@/components/form/form-chunks';
 import { isHalogenPage } from '@/lib/pages';
 
@@ -25,6 +32,8 @@ export const chunks = {
     recordModal: () => import('@/components/relation-managers/relation-manager-form'),
     // A record's discussion, which only a page that has one starts as it loads.
     discussionButton: () => import('@/components/discussions/discussion-button'),
+    // The links to a record's neighbours, on a page that a list led to.
+    recordNeighbours: () => import('@/components/record-neighbours'),
     // The content locales' switcher, of a form, a list or an infolist that names them.
     localeSwitcher: () => import('@/components/form/locale-switcher'),
 };
@@ -32,7 +41,7 @@ export const chunks = {
 type Props<Name extends PageComponent> = Extract<InertiaPage, { component: Name }>['props'];
 type Drawn = { components: Component[] };
 
-const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
+const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => void } = {
     'Halogen/Auth/Login': ({ form }) => startForm(form),
     'Halogen/Auth/Register': ({ form }) => startForm(form),
     'Halogen/Auth/RequestPasswordReset': ({ form }) => startForm(form),
@@ -74,25 +83,22 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
         if (types.has('table')) void chunks.screenTable();
     },
     'Halogen/Resources/Create': ({ resource }) => startForm(resource?.form),
-    'Halogen/Resources/Edit': ({ resource, relationManagers, headerWidgets, footerWidgets, discussion }) => {
-        startWidgets([...headerWidgets, ...footerWidgets]);
-        if (discussion) void chunks.discussionButton();
-        startForm(resource?.form, 'edit');
-        if (relationManagers.length > 0) startRelationManagers();
+    'Halogen/Resources/Edit': (props, url) => {
+        startRecordPage(props, url);
+        startForm(props.resource?.form, 'edit');
     },
-    'Halogen/Resources/View': ({ resource, relationManagers, headerWidgets, footerWidgets, aiAccess, discussion }) => {
-        startWidgets([...headerWidgets, ...footerWidgets]);
-        if (discussion) void chunks.discussionButton();
-        startForm(resource?.infolist ?? resource?.form, 'view');
-        if (relationManagers.length > 0) startRelationManagers();
-        if (aiAccess) void controls.AiAccess();
+    'Halogen/Resources/View': (props, url) => {
+        startRecordPage(props, url);
+        startForm(props.resource?.infolist ?? props.resource?.form, 'view');
+        if (props.aiAccess) void controls.AiAccess();
     },
 };
 
 // Starts the code of the controls, the charts and the tables that the page's props name, as the page's own code starts
 // rather than once React draws each of them. Nothing waits for it: each part shows its placeholder until it has loaded.
-export function startChunks({ component, props }: { component: string; props: object }) {
-    if (isHalogenPage(component)) (starts[component] as ((props: object) => void) | undefined)?.(props);
+export function startChunks({ component, url, props }: { component: string; url: string; props: object }) {
+    if (isHalogenPage(component))
+        (starts[component] as ((props: object, url: string) => void) | undefined)?.(props, url);
 }
 
 // A simple resource's form over its list.
@@ -101,7 +107,20 @@ export function startRecordModal(form: Drawn | undefined, operation: Operation) 
     startForm(form, operation);
 }
 
-function startRelationManagers() {
+function startRecordPage(
+    {
+        resource,
+        relationManagers,
+        headerWidgets,
+        footerWidgets,
+        discussion,
+    }: Props<'Halogen/Resources/Edit'> | Props<'Halogen/Resources/View'>,
+    url: string,
+) {
+    startWidgets([...headerWidgets, ...footerWidgets]);
+    if (discussion) void chunks.discussionButton();
+    if (listOf(url) !== undefined && !resource?.withoutRecordNavigation) void chunks.recordNeighbours();
+    if (relationManagers.length === 0) return;
     void chunks.relationManagers();
     void chunks.relationManager();
 }

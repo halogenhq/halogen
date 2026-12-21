@@ -14,7 +14,7 @@ test('a post saves on its own, and on mod+S, from a bar that stays in view', asy
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(`Autosave ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = page.url();
 
     const save = page.getByRole('button', { name: 'Save changes', exact: true });

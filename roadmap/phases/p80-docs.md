@@ -32,12 +32,13 @@
 | T80.6 | **Upgrade guides.** 0-5 and 0-4 in D89's form, both languages in one page. Older guides stay in their versioned docs and `CHANGELOG.md`.                                                                                                                                                                                                                                                                                                                                                     | `docs/upgrade`                                                                                                                                      | todo   |
 | T80.7 | **Links outside the docs.** Code, the doctor's output and the boot errors with their tests, the READMEs, the skills, plugin READMEs and the plugins' `built-in.toml`, and the site's blog and data all point at each page's home.                                                                                                                                                        | the links found by the audit                                                                                                 | todo   |
 | T80.8 | **0.x.** The finished tree is ported to `release/0.5`, and the site reads `0.x` from that branch.                                                                                                                                                                                                                                                                                                                                                                                            | `release/0.5`, `halogenhq/website`                                                                                                                  | todo   |
+| T80.9 | **The docs' own rules.** Once the last section moves, `writing-halogen-docs` and the docs rows of `AGENTS.md` are rewritten whole for the one tree, with no text about `docs/rust` and `docs/go`. They keep the page format, the budgets, the page templates and the rule that every pass writes a page from a blank file. A renamed scene takes every file that names its path with it, such as the renderer's preview tests.
 
 **Order.**
 
 1. T80.0 and T80.1 run first, side by side.
 2. T80.2 to T80.5 follow, at most three lanes at a time, each lane rewriting its sections in Rust and Go together.
-3. T80.6 and T80.7 come after the sections.
+3. T80.6, T80.7 and T80.9 come after the sections.
 4. T80.8 comes last.
 
 **Later.** Two things are left for later:
