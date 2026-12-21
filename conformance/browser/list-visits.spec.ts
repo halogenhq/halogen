@@ -79,7 +79,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await toast(page, 'Post created').waitFor();
     // A create lands on the new post's edit page.
-    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
 
     await sidebarLink(page, 'Dashboard').click();
     await page.waitForURL('/admin/forge');

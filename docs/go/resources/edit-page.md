@@ -26,6 +26,8 @@ To apply a choice across resources, set both redirects on the panel. This one se
 
 The resource's function takes precedence. If a record page is unavailable to the user, Halogen tries Edit, then View, then the list. A section's save stays on the edit page.
 
+An editor who came from a list moves on with **Next record** in the header or `J`, which [follows the list](view-page.md#move-through-the-list) in its order. A save that stays on the record stays in the list too.
+
 ## Word the save confirmation
 
 `SavedNotificationFunc` tells editors when a change is visible in the store. Its **Product saved** toast carries the name of every product and a longer message for an active one.

@@ -68,6 +68,22 @@ type RecordGroup struct {
 	Title *string `json:"title"`
 }
 
+// RecordNavigation is the neighbours of a record page's record in the list that the page's `list` query
+// holds: the nearest before and after it in the list's order whose same page the user may open, and its
+// place among the records that the list matches.
+type RecordNavigation struct {
+	// Next is the route key of the record after it, or none for the last.
+	Next *string `json:"next"`
+	// Position is the record's place in the list, from 1, or none for a record that the list doesn't
+	// match and one past the records that the backend counts.
+	Position *int64 `json:"position"`
+	// Previous is the route key of the record before it, or none for the first.
+	Previous *string `json:"previous"`
+	// Total is how many records the list matches, or none for more than the backend counts: the table's
+	// count limit, and 10,000 at most.
+	Total *int64 `json:"total"`
+}
+
 // RecordURLs is the URLs that a table's `record_url` gives its rows, by route key: nil, which the
 // wire sends as null, for a row that isn't a link. A row the table gives no URL links to its
 // record's page.

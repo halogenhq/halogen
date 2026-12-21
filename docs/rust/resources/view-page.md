@@ -1,6 +1,6 @@
 ---
 title: Add a View page
-description: Display a record with an infolist or read-only form, separate view authorization, header actions and related records.
+description: Display a record with an infolist or read-only form, a view policy, header actions, related records and the way to the next record.
 type: how-to
 related:
   - infolists
@@ -51,6 +51,25 @@ A category list groups **View**, **Edit** and **Delete** in the row's menu, with
 ::include[../../../rust/examples/shop/docs/resources/src/view_page.rs#resources/view-page/5]{meta='title="src/admin/resources/categories.rs"'}
 
 The modal asks the same policy and shows the category's name read-only, or the resource's infolist when it has one.
+
+## Move through the list
+
+A user who opens a record from a list goes on to the next one from its page. **Previous record** and **Next record** stand beside the header's actions on the View and [Edit](edit-page.md) pages, with the record's place, such as **2 of 40**, and `K` and `J` press them. Support staff open the first order of the **Pending** tab and work to the end of it without going back.
+
+The pages follow the list as it was: its tab, search, filters, sort and group, or its [lens](lenses.md). The record's URL carries them in `list`, so a reload, the history and a shared link keep the same order, and a save stays in the list. A page that was opened from elsewhere, such as from global search or a notification, shows neither button.
+
+- The list's own query finds the neighbours, for the user who looks: the [scope](scoping.md), the tenant and `view_any` apply as they do on the list. A shared link shows its reader their own records alone.
+- The policy answers for each neighbour. The View page skips a record whose `view` refuses the user, and the edit page one whose `update` does, and either stops after 100 refusals in a row.
+- A record that leaves the list, as an approved order leaves **Pending**, keeps its neighbours and loses its place.
+- The place and the total stop at the table's `count_limit`, and at 10,000 without one. Past it, the page shows the place alone, then neither.
+
+The page reads its neighbours after it shows, with queries that read a few rows along the sort. An index on the sorted column keeps them short on a large table. A sort by a closure of its own, `Sort::named`, and a search by relevance have no such order, and lead through the first 1,000 records.
+
+Turn it off where the next record means nothing to the reader. Staff open a customer for the call they are on, so this resource does:
+
+::include[../../../rust/examples/shop/docs/resources/src/view_page.rs#resources/view-page/without-record-navigation]{meta='title="src/admin/resources/customers.rs"'}
+
+A [record store](record-stores.md) lists its records itself, so its pages have no neighbours.
 
 ## Add related information
 

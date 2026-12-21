@@ -6,6 +6,7 @@ import { PanelLink } from '@/components/panel-link';
 import { NavBadge } from '@/components/shell/nav-main';
 import { RenderHook } from '@/components/render-hook';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useKeptList } from '@/hooks/use-kept-list';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useSelectedTabInView } from '@/hooks/use-selected-tab-in-view';
 import { watchScrollEdges } from '@/hooks/use-table-scrolling';
@@ -25,6 +26,7 @@ export function SubNavigation({ items, children }: Props) {
     const t = useTranslator();
     const position: SubNavigationPosition = usePanel().subNavigationPosition ?? 'start';
     const badges = usePage().props.subNavigationBadges as Record<string, NavigationBadge> | undefined;
+    const keptList = useKeptList();
     const narrow = useIsBelow('lg');
     const edges = useRef<HTMLDivElement>(null);
     const [row, setRow] = useState<HTMLDivElement | null>(null);
@@ -65,7 +67,7 @@ export function SubNavigation({ items, children }: Props) {
                                         key={item.url}
                                         value={item.url}
                                         aria-current={item.isActive ? 'page' : undefined}
-                                        render={<PanelLink href={item.url} />}
+                                        render={<PanelLink href={keptList(item.url)} />}
                                         className="flex-none group-data-vertical/tabs:min-h-nav-item"
                                     >
                                         {item.icon && <Icon name={item.icon} aria-hidden="true" />}

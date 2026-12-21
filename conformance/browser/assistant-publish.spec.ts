@@ -26,7 +26,7 @@ test('an editor publishes the ready posts through one card, once he approves', a
 
     // A published post's timeline tells the publish as Minh's, under the name that The Forge gives its staff, through the
     // assistant.
-    await page.goto(first!.replace(/\/edit$/, ''));
+    await page.goto(first!.split('?')[0].replace(/\/edit$/, ''));
     await page.getByRole('heading', { name: vi['activity.heading'], exact: true }).scrollIntoViewIfNeeded();
     const actor = fill(vi['activity.via_assistant'], { name: `Minh Nguyen (${recordWords('vi')['staff.roles.editor']})` });
     await expect(page.getByText(actor).first()).toBeVisible();

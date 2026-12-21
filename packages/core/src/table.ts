@@ -1,5 +1,5 @@
 export { savedViewsUrl, viewUrl, viewQuery, activeView, viewGroups, opensDefaultView } from './saved-views';
-export { type ListSession, type ListSessionOptions, createListSession, shownTab } from './list-session';
+export { type ListSession, type ListSessionOptions, createListSession, shownTab, carriedList } from './list-session';
 export { type RowTarget, rowTarget } from './record';
 export { isEditableColumn, isCustomColumn } from './table-columns';
 export { type GroupedRows, groupRows, joinGroups, groupId, groupTitle } from './table-group';

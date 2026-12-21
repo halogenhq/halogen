@@ -20,7 +20,7 @@ test("the editor-in-chief finds the activity log unchecked in the viewers' role"
     await page.waitForURL('/admin/forge/roles');
 
     await page.getByRole('link', { name: 'viewer', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/roles\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/roles\/\d+\/edit(\?|$)/);
     await expect(page.getByText('What the policies may allow, not what they will', { exact: true })).toBeVisible();
     const forge = page.getByRole('group', { name: 'The Forge', exact: true });
     await expect(forge.getByRole('checkbox', { name: 'View activity', exact: true })).not.toBeChecked();

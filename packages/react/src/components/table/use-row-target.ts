@@ -19,6 +19,8 @@ type Options = {
     can: RecordAbilities;
     recordUrls: RecordUrls;
     recordActions: RecordActionStates;
+    // The list's query, which the links to its records carry.
+    list?: string;
     bulkActions: BulkActionNames;
     base: string;
     panelPath: string;
@@ -37,6 +39,7 @@ export function useRowTarget({
     can,
     recordUrls,
     recordActions,
+    list,
     bulkActions,
     base,
     panelPath,
@@ -48,7 +51,7 @@ export function useRowTarget({
         const key = (record: ResourceRecord) => recordKey(resource, record);
         const allows = (record: ResourceRecord, ability: RecordAbility) => can[key(record)]?.includes(ability) ?? false;
         const target = (record: ResourceRecord) =>
-            rowTarget({ resource, record, base, panelPath, recordUrls, can, editInModal, embedded });
+            rowTarget({ resource, record, base, panelPath, recordUrls, can, list, editInModal, embedded });
         // A record can be selected when it allows one of the table's bulk actions, or any record of a selectable table
         // whose page offers an action that reads the selection.
         const readers = actionsOf(resource.table.recordActions).filter((action) => action.selectedRecordsField);
@@ -75,6 +78,7 @@ export function useRowTarget({
         can,
         recordUrls,
         recordActions,
+        list,
         bulkActions,
         base,
         panelPath,

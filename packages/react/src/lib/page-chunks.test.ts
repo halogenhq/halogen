@@ -23,9 +23,9 @@ const field = (component: string, extra: object = {}) => ({ component, name: com
 const form = (...components: Component[]) => ({ components });
 const frame = { headerWidgets: [], footerWidgets: [] };
 
-function start(component: string, props: object) {
+function start(component: string, props: object, url = '/admin') {
     started.length = 0;
-    startChunks({ component, props });
+    startChunks({ component, url, props });
     return [...started].sort();
 }
 
@@ -76,6 +76,17 @@ describe("a page's chunks", () => {
         const props = { ...frame, resource, relationManagers: [{ name: 'posts' }] };
         expect(start('Halogen/Resources/Edit', props)).toEqual(['Select', 'relationManager', 'relationManagers']);
         expect(start('Halogen/Resources/Edit', { ...props, relationManagers: [] })).toEqual(['Select']);
+    });
+
+    it("start with a record's neighbours on a page that a list led to", () => {
+        const props = { ...frame, resource: { form: form() }, relationManagers: [] };
+        for (const page of ['Edit', 'View']) {
+            const component = `Halogen/Resources/${page}`;
+            expect(start(component, props, '/admin/comments/7?list=')).toEqual(['recordNeighbours']);
+            expect(start(component, props, '/admin/comments/7')).toEqual([]);
+            const without = { ...props, resource: { form: form(), withoutRecordNavigation: true } };
+            expect(start(component, without, '/admin/comments/7?list=')).toEqual([]);
+        }
     });
 
     it("start with a simple list's modal, once its URL opens it", () => {

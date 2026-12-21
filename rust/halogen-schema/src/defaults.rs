@@ -396,6 +396,7 @@ fn checked() -> Vec<Checked> {
         props::RecordGroup,
         props::RecordKeyedProps,
         props::RecordModal,
+        props::RecordNavigation,
         props::RecordUrls,
         props::RecordVersions,
         props::RecordView,

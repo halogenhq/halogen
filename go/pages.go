@@ -620,8 +620,9 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	navigation := pg.recordNavigationProp(r, record, pg.authorizeViewPage)
 	if pg.panel.accounts.IsGuestRead(r) {
-		return pg.panel.accounts.GuestView(r, record, attributes, pg.viewEntries, pg.guestForm)
+		return pg.panel.accounts.GuestView(r, record, attributes, navigation, pg.viewEntries, pg.guestForm)
 	}
 	tabs, keyed, managerBadges, err := pg.managerProps(r, record, recordView)
 	if err != nil {
@@ -642,6 +643,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 		EntryURLs:                map[string]string{},
 		HeaderWidgets:            headerWidgets,
 		FooterWidgets:            footerWidgets,
+		RecordNavigation:         navigation,
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 		RelationManagerBadges:    managerBadges,
@@ -731,10 +733,13 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 	})
 	headerActions := sync.OnceValues(func() ([]schema.ActionItem, error) { return actionSchema(r, pg.placed(placeEditHeader)) })
 	page := pages.ResourcesEdit{
-		Record:                   pages.Value(attributes),
-		EntryURLs:                entryURLs,
-		HeaderWidgets:            headerWidgets,
-		FooterWidgets:            footerWidgets,
+		Record:        pages.Value(attributes),
+		EntryURLs:     entryURLs,
+		HeaderWidgets: headerWidgets,
+		FooterWidgets: footerWidgets,
+		RecordNavigation: pg.recordNavigationProp(r, record, func(r *web.Request, record any) error {
+			return pg.authorize(r, schema.RecordAbilityUpdate, record)
+		}),
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 		RelationManagerBadges:    managerBadges,
@@ -1090,7 +1095,15 @@ func (pg *resourcePages) savedRedirect(r *web.Request, record any, created, sect
 		return web.Fail(err)
 	}
 
-	return pg.redirect(r, verb, key)
+	location, err := pageURL(r, pg.resource, verb, key)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if query := r.URL.Query(); !created && query.Has(listParameter) {
+		location += "?" + url.Values{listParameter: {query.Get(listParameter)}}.Encode()
+	}
+
+	return web.Redirect(location)
 }
 
 func (pg *resourcePages) redirect(r *web.Request, verb, key string) *web.Response {

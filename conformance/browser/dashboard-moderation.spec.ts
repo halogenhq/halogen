@@ -21,7 +21,7 @@ async function filePending(page: Page, name: string) {
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await page.getByRole("option", { name: "Pending", exact: true }).click();
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+  await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 }
 
 /**
