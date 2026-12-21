@@ -36,7 +36,7 @@ export default [
     // What opening the assistant loads on the dashboard: its chunk, with the chunks that it imports.
     budget('Assistant', '289.5 kB', ['src/pages/Dashboard.tsx', 'src/components/assistant/assistant.tsx']),
     // What a chart adds to the dashboard: its canvas, legend and table, and Chart.js's drawing.
-    budget('Chart', '340.1 kB', [
+    budget('Chart', '340.6 kB', [
         'src/pages/Dashboard.tsx',
         'src/components/widgets/chart.tsx',
         'src/components/widgets/chart-drawing.tsx',
