@@ -27,7 +27,7 @@ async function filePending(page: Page, name: string) {
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Pending', exact: true }).click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 }
 
 test('the palette offers the pages a moderator may list, and the records opened until a logout', async ({
@@ -68,7 +68,7 @@ test('the palette offers the pages a moderator may list, and the records opened 
     await palette(page)
         .getByRole('option', { name: new RegExp(`^${title}`) })
         .click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 
     await page.getByRole('button', { name: 'Linh Tran' }).click();
     await page.getByRole('menuitem', { name: 'Log out' }).click();

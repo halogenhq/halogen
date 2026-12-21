@@ -38,7 +38,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Access](#policy-and-user) | `Policy`, the user type of `halogen.For[U]` | Policy required |
 | [Names](#names) | `Slug`, `ModelLabel`, `PluralModelLabel`, `NavigationLabel` | Derived from the model or row |
 | [Navigation](#navigation) | `NavigationIcon`, `NavigationActiveIcon`, `NavigationGroup`, `NavigationParentItem`, `NavigationSort`, `WithoutNavigation`, `Placement` | Shown, in registration order |
-| [Pages](#page-shape) | `Simple`, `MaxContentWidth`, `WithoutStickyFormActions`, `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Full pages, the panel's width, sticky actions |
+| [Pages](#page-shape) | `Simple`, `MaxContentWidth`, `WithoutStickyFormActions`, `WithoutRecordNavigation`, `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Full pages, the panel's width, sticky actions, previous and next records |
 | [Identity](#record-identity) | `RecordTitleAttribute`, `RecordTitleFunc`, `Version`, `WithoutVersionCheck` | Route key, and `updated_at` or a hash |
 | [Registrations](#registrations) | `Clone` | One registration |
 | [Writes](#write-behaviour) | `WithoutDatabaseTransactions`, `Autosave`, `FormWithExtra`, `SoftDeletes` | The panel's transactions, no autosave, no extra input, no trash |
@@ -70,7 +70,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Page shape
 
-[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that sets neither `Form` nor `Table` has no pages at all: `Representation` builds what its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
+[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. `WithoutRecordNavigation` leaves out the [previous and next records](view-page.md#move-through-the-list) of the list that a record's page was opened from. A resource that sets neither `Form` nor `Table` has no pages at all: `Representation` builds what its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
 
 ### Record identity
 

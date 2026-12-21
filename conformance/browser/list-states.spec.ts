@@ -41,7 +41,7 @@ async function fileSpam(page: Page, name: string) {
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Spam', exact: true }).click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 }
 
 test("the comments queue's tabs, remembered query and filter", async ({ page, run }) => {
@@ -67,7 +67,7 @@ test("the comments queue's tabs, remembered query and filter", async ({ page, ru
     const before = await authors(page);
     await rows(page).first().getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menuitem', { name: 'Edit' }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
     await page.getByRole('button', { name: 'Save changes' }).click();
     await toast(page, 'Comment saved').waitFor();
     await sidebarLink(page, 'Comments').click();

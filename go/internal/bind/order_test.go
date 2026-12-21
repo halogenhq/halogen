@@ -104,18 +104,18 @@ func TestASortPutsTheMissingValuesWhereItAsksOnEachEngine(t *testing.T) {
 		descending, nullsFirst bool
 		want                   []orderTerm
 	}{
-		{db.Postgres, true, false, []orderTerm{{sql: name, descending: true, nulls: "nulls last"}}},
-		{db.Postgres, false, false, []orderTerm{{sql: name}}},
-		{db.Postgres, false, true, []orderTerm{{sql: name, nulls: "nulls first"}}},
-		{db.Postgres, true, true, []orderTerm{{sql: name, descending: true}}},
-		{db.SQLite, true, false, []orderTerm{{sql: name, descending: true}}},
-		{db.SQLite, false, false, []orderTerm{{sql: name, nulls: "nulls last"}}},
-		{db.SQLite, false, true, []orderTerm{{sql: name}}},
-		{db.SQLite, true, true, []orderTerm{{sql: name, descending: true, nulls: "nulls first"}}},
-		{db.MySQL, true, false, []orderTerm{{sql: quoted, descending: true}}},
-		{db.MySQL, false, false, []orderTerm{{sql: quoted + " is null"}, {sql: quoted}}},
-		{db.MariaDB, false, true, []orderTerm{{sql: quoted}}},
-		{db.MariaDB, true, true, []orderTerm{{sql: quoted + " is null", descending: true}, {sql: quoted, descending: true}}},
+		{db.Postgres, true, false, []orderTerm{{sql: name, nullable: true, descending: true, nulls: "nulls last"}}},
+		{db.Postgres, false, false, []orderTerm{{sql: name, nullable: true}}},
+		{db.Postgres, false, true, []orderTerm{{sql: name, nullable: true, nulls: "nulls first"}}},
+		{db.Postgres, true, true, []orderTerm{{sql: name, nullable: true, descending: true}}},
+		{db.SQLite, true, false, []orderTerm{{sql: name, nullable: true, descending: true}}},
+		{db.SQLite, false, false, []orderTerm{{sql: name, nullable: true, nulls: "nulls last"}}},
+		{db.SQLite, false, true, []orderTerm{{sql: name, nullable: true}}},
+		{db.SQLite, true, true, []orderTerm{{sql: name, nullable: true, descending: true, nulls: "nulls first"}}},
+		{db.MySQL, true, false, []orderTerm{{sql: quoted, nullable: true, descending: true}}},
+		{db.MySQL, false, false, []orderTerm{{sql: quoted + " is null"}, {sql: quoted, nullable: true}}},
+		{db.MariaDB, false, true, []orderTerm{{sql: quoted, nullable: true}}},
+		{db.MariaDB, true, true, []orderTerm{{sql: quoted + " is null", descending: true}, {sql: quoted, nullable: true, descending: true}}},
 	} {
 		got := columnTerms(c.dialect, "posts.sent_at", ordering{nullable: true, nullsFirst: c.nullsFirst}, c.descending)
 		if !reflect.DeepEqual(got, c.want) {

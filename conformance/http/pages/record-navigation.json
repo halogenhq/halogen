@@ -1,0 +1,414 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator works the comments of a tab with Previous and Next, which follow the tab, the sort and the group of the list that the page's link carries, and stay where the record was once it leaves the tab or a neighbour is deleted. A save keeps the list. Another title's comments, an author's colleagues' posts and the pages that the policy refuses never show.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/120/edit",
+                "query": {
+                    "list": "tab=spam"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/120/edit",
+                "query": {
+                    "list": "tab=spam"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": {
+                        "previous": "150",
+                        "next": "90",
+                        "position": 2,
+                        "total": 10
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/150/edit",
+                "query": {
+                    "list": "tab=spam"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": {
+                        "previous": null,
+                        "next": "120",
+                        "position": 1,
+                        "total": 10
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/15/edit",
+                "query": {
+                    "list": "tab=spam"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": {
+                        "previous": "45",
+                        "next": null,
+                        "position": 10,
+                        "total": 10
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/15/edit",
+                "query": {
+                    "list": "tab=spam&group=&sort=created_at"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": {
+                        "previous": null,
+                        "next": "45",
+                        "position": 1,
+                        "total": 10
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/1/edit",
+                "query": {
+                    "list": "tab=pending"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": {
+                        "previous": "31",
+                        "next": null,
+                        "position": 40,
+                        "total": 40
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/comments/1",
+                "query": {
+                    "list": "tab=pending"
+                },
+                "inertia": true,
+                "from": "/admin/forge/comments/1/edit?list=tab%3Dpending",
+                "json": {
+                    "post_id": 1,
+                    "author_name": "Thu Ha Nguyen",
+                    "author_email": "thuha.nguyen@example.net",
+                    "body": "Great write-up. We hit the same issue last month and ended up with almost the same fix.",
+                    "status": "approved",
+                    "ip_address": "203.0.113.1"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/comments/1/edit?list=tab%3Dpending"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/1/edit",
+                "query": {
+                    "list": "tab=pending"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": {
+                        "previous": "31",
+                        "next": null,
+                        "position": null,
+                        "total": 39
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/comments/90/actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/comments?tab=spam",
+                "json": {}
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/comments?tab=spam"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/120/edit",
+                "query": {
+                    "list": "tab=spam"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": {
+                        "previous": "150",
+                        "next": "60",
+                        "position": 2,
+                        "total": 9
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/120/edit",
+                "query": {
+                    "list": "tab=spam&filter[trashed]=1"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": {
+                        "previous": "150",
+                        "next": "90",
+                        "position": 2,
+                        "total": 10
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/1/edit",
+                "query": {
+                    "list": "lens=no-such-lens"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": null,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/120/edit",
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1/edit",
+                "query": {
+                    "list": ""
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                },
+                "persona": "author"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": {
+                        "previous": "9",
+                        "next": null,
+                        "position": 15,
+                        "total": 15
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/edit",
+                "query": {
+                    "list": "sort=name"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                },
+                "persona": "editor"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "recordNavigation": {
+                        "previous": "7",
+                        "next": null,
+                        "position": 7,
+                        "total": 7
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2",
+                "query": {
+                    "list": "sort=name"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/View",
+                    "only": [
+                        "recordNavigation"
+                    ]
+                },
+                "persona": "editor"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "recordNavigation": {
+                        "previous": "1",
+                        "next": null,
+                        "position": 7,
+                        "total": 7
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

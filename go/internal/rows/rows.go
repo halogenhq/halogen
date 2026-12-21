@@ -60,8 +60,11 @@ type Rows interface {
 	OrWhereRaw(sql string, args ...any) Rows
 	WhereFullText(text db.FullText) Rows
 	WhereExists(sub *db.Query) Rows
+	// WhereSub compares the one value that sub reads with value.
+	WhereSub(sub *db.Query, operator string, value any) Rows
 	WhereRelation(relation, column, operator string, value any) Rows
 	Has(relation string) Rows
+	HasCount(relation, operator string, count int) Rows
 	DoesntHave(relation string) Rows
 	WhereGroup(group func(q Rows) Rows) Rows
 	OrWhereGroup(group func(q Rows) Rows) Rows
@@ -74,7 +77,7 @@ type Rows interface {
 	WithAvg(relation, column string) Rows
 
 	OrderByDirection(column string, direction db.Direction) Rows
-	OrderByRaw(sql string) Rows
+	OrderByRaw(sql string, args ...any) Rows
 	OrderBySub(sub *db.Query) Rows
 	OrderBySubDesc(sub *db.Query) Rows
 	OrderByCount(relation string) Rows
@@ -181,12 +184,20 @@ func (q of[M]) WhereExists(sub *db.Query) Rows {
 	return Of(q.query.WhereExists(sub))
 }
 
+func (q of[M]) WhereSub(sub *db.Query, operator string, value any) Rows {
+	return Of(q.query.WhereSub(sub, operator, value))
+}
+
 func (q of[M]) WhereRelation(relation, column, operator string, value any) Rows {
 	return Of(q.query.WhereRelation(relation, column, operator, value))
 }
 
 func (q of[M]) Has(relation string) Rows {
 	return Of(q.query.Has(relation))
+}
+
+func (q of[M]) HasCount(relation, operator string, count int) Rows {
+	return Of(q.query.HasCount(relation, operator, count))
 }
 
 func (q of[M]) DoesntHave(relation string) Rows {
@@ -229,8 +240,8 @@ func (q of[M]) OrderByDirection(column string, direction db.Direction) Rows {
 	return Of(q.query.OrderByDirection(column, direction))
 }
 
-func (q of[M]) OrderByRaw(sql string) Rows {
-	return Of(q.query.OrderByRaw(sql))
+func (q of[M]) OrderByRaw(sql string, args ...any) Rows {
+	return Of(q.query.OrderByRaw(sql, args...))
 }
 
 func (q of[M]) OrderBySub(sub *db.Query) Rows {
