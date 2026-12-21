@@ -18,5 +18,6 @@ pub struct ActivityEntry {
     pub tenant: Option<String>,
     pub origin: Option<Json<Origin>>,
     pub changes: Json<Vec<FieldChange>>,
+    pub restored_from: Option<String>,
     pub created_at: Timestamp,
 }

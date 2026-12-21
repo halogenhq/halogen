@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"time"
@@ -32,6 +33,9 @@ type ActivityLogStore[U auth.Authenticatable] interface {
 	// List returns up to query.Limit of the entries that query keeps, newest
 	// first.
 	List(ctx context.Context, query ActivityQuery) ([]StoredActivity[U], error)
+	// Find returns the entries of the panel at panel whose IDs ids hold, in
+	// any order, and leaves out an ID that names none.
+	Find(ctx context.Context, panel string, ids []string) ([]StoredActivity[U], error)
 	// Actors returns the users who have an entry in the log of the panel at
 	// panel, whom the Activity page filters by.
 	Actors(ctx context.Context, panel string) ([]U, error)
@@ -70,6 +74,9 @@ type Activity struct {
 	// Changes are the fields that the write changed, as its event carries
 	// them.
 	Changes []FieldChange
+	// RestoredFrom is the ID of the entry whose earlier values a
+	// values_restored entry put back, or "".
+	RestoredFrom string
 }
 
 // StoredActivity is an entry as the store reads it.
@@ -133,6 +140,7 @@ type activities interface {
 
 	timeline(ctx context.Context, record ActivityRecord, page pagination.Page) (*pagination.CursorPaginator[storedActivity], error)
 	list(ctx context.Context, query ActivityQuery) ([]storedActivity, error)
+	find(ctx context.Context, panel string, ids []string) ([]storedActivity, error)
 	actors(ctx context.Context, panel string) ([]auth.Authenticatable, error)
 }
 
@@ -157,15 +165,23 @@ func (a activitiesOf[U]) timeline(ctx context.Context, record ActivityRecord, pa
 
 func (a activitiesOf[U]) list(ctx context.Context, query ActivityQuery) ([]storedActivity, error) {
 	entries, err := a.List(ctx, query)
-	if err != nil {
-		return nil, err
-	}
+
+	return heldActivities(entries), err
+}
+
+func (a activitiesOf[U]) find(ctx context.Context, panel string, ids []string) ([]storedActivity, error) {
+	entries, err := a.Find(ctx, panel, ids)
+
+	return heldActivities(entries), err
+}
+
+func heldActivities[U any](entries []StoredActivity[U]) []storedActivity {
 	held := make([]storedActivity, len(entries))
 	for i, entry := range entries {
 		held[i] = heldActivity(entry)
 	}
 
-	return held, nil
+	return held
 }
 
 func (a activitiesOf[U]) actors(ctx context.Context, panel string) ([]auth.Authenticatable, error) {
@@ -218,6 +234,14 @@ func (p *Panel[U]) ActivityLogRetention(age time.Duration) *Panel[U] {
 // WithoutActivityLog leaves this resource out of the log and hides its timelines.
 func (r *Resource[M, U]) WithoutActivityLog() *Resource[M, U] {
 	r.engine.withoutActivityLog = true
+	return r
+}
+
+// Restorable lets a reader of a record's timeline who may update the record
+// put back the earlier values of an entry's changes, through the record's
+// form and its version.
+func (r *Resource[M, U]) Restorable() *Resource[M, U] {
+	r.engine.restorable = true
 	return r
 }
 
@@ -283,7 +307,7 @@ func (pg *resourcePages) viewWithActivity(r *web.Request, record any, page pages
 		return web.Fail(err)
 	}
 	page.HasActivity = new(true)
-	page.Activity = pg.panel.activityTimeline(r, res, fmt.Sprint(key), record)
+	page.Activity = pg.activityTimeline(r, fmt.Sprint(key), record)
 	if log.page != nil {
 		can, err := log.page.Allows(r)
 		if err != nil {
@@ -301,6 +325,14 @@ func (pg *resourcePages) viewWithActivity(r *web.Request, record any, page pages
 }
 
 func (r *resource) hasActivityLog() bool { return !r.withoutActivityLog }
+
+func (r *resource) activityProblems() []error {
+	if r.restorable && r.withoutActivityLog {
+		return []error{errors.New("its Restorable puts back values that the activity log kept, which its WithoutActivityLog leaves out: remove one of them")}
+	}
+
+	return nil
+}
 
 func (r *resource) authorizeActivity(ctx context.Context, record any) error {
 	if r.policy.viewActivity == nil {

@@ -20,13 +20,14 @@ use crate::custom::CustomPage;
 use crate::dashboard::Dashboard;
 use crate::http::handlers::modal_forms::transfer_options::{self, Exports, Imports};
 use crate::http::handlers::{
-    access_tokens, action_runs, activity, ai_clients, app_authentication, assets, auth, authorization_server,
-    bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
-    email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
-    imports, locales, manifest, modal_forms, multi_factor_challenge, multi_factor_provider_actions,
-    multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, page_action_runs, pages, password_confirmations,
-    passwords, protected_resource, recovery_codes, relation_managers, relation_pages, reorderings,
-    resource_action_runs, resources, saved_views, select_tables, tenant_menu_actions, undo, uploads, user_menu_actions,
+    access_tokens, action_runs, activity, activity_restores, ai_clients, app_authentication, assets, auth,
+    authorization_server, bulk_action_runs, column_updates, dashboard, database_notifications, discussions,
+    email_authentication, email_authentication_codes, exports, field_options, filter_options, form_action_runs,
+    form_states, global_search, imports, locales, manifest, modal_forms, multi_factor_challenge,
+    multi_factor_provider_actions, multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, page_action_runs,
+    pages, password_confirmations, passwords, protected_resource, recovery_codes, relation_managers, relation_pages,
+    reorderings, resource_action_runs, resources, saved_views, select_tables, tenant_menu_actions, undo, uploads,
+    user_menu_actions,
 };
 use crate::http::middleware::{
     AccountGates, AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, HandleInertiaRequests, IdentifyTenant,
@@ -78,7 +79,7 @@ pub(crate) const PANEL_SEGMENTS: [&str; 26] = [
 ];
 
 // No page of a record may take one of them.
-pub(crate) const RECORD_SEGMENTS: [&str; 11] = [
+pub(crate) const RECORD_SEGMENTS: [&str; 12] = [
     "edit",
     "action-modal",
     "expansion",
@@ -90,6 +91,7 @@ pub(crate) const RECORD_SEGMENTS: [&str; 11] = [
     "discussion",
     "access-tokens",
     "ai-clients",
+    "activity",
 ];
 
 // Whether no page of a record, nested resource or lens may take `segment`: one of the record's own routes, `create`,
@@ -112,6 +114,7 @@ pub(crate) const TENANT_ROOT_SEGMENTS: [&str; 6] = [
 
 // The routes of the features that the panel's builder turns on, which it keeps until the panel routes,
 // and the pages that a module outside `http` links to.
+pub(crate) use crate::http::handlers::account_deletions::routes as account_deletion;
 pub(crate) use crate::http::handlers::activity::index as activity_page;
 pub(crate) use crate::http::handlers::auth::routes as login;
 pub(crate) use crate::http::handlers::email_changes::{
@@ -120,6 +123,8 @@ pub(crate) use crate::http::handlers::email_changes::{
 pub(crate) use crate::http::handlers::impersonations::{
     link as impersonation_link, start_routes as impersonation_start, stop_routes as impersonation_stop,
 };
+#[cfg(feature = "passkeys")]
+pub(crate) use crate::http::handlers::passkey_logins::routes as passkey_login;
 pub(crate) use crate::http::handlers::password_resets::routes as password_reset;
 pub(crate) use crate::http::handlers::registrations::routes as registration;
 pub(crate) use crate::http::handlers::social_logins::routes as social_login;
@@ -218,6 +223,21 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
     }
 }
 
+// A password manager asks for it without the user's cookies, at the root of the panel's host.
+#[cfg(feature = "passkeys")]
+pub(crate) fn passkey_endpoints<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
+    use crate::http::handlers::passkey_logins::{ENDPOINTS_PATH, endpoints};
+    let endpoints = |route: &mut Router| {
+        route
+            .get(ENDPOINTS_PATH, endpoints::<U, I>)
+            .middleware(Throttle::per_minute(60).bucket("halogen.passkey-endpoints"));
+    };
+    match &panel.domain {
+        Some(domain) => route.domain(domain).group(endpoints),
+        None => endpoints(route),
+    }
+}
+
 // The panel lets the user, or a guest, in, then its `auth_middleware` and `gates` run. Without `auth_middleware`
 // between them, the gates let the user in themselves, which saves a middleware's stack.
 fn admitted<U: PanelUser, I: PanelId>(
@@ -290,6 +310,13 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         panel.auth.impersonation,
     );
     let social_login = panel.auth.social_login.as_ref().map(|social| social.routes);
+    let passkey_login = panel.auth.passkey_login;
+    let account_deletion = panel
+        .auth
+        .account_deletion
+        .as_ref()
+        .zip(panel.auth.profile)
+        .map(|(deletion, profile)| (deletion.routes, profile.page));
     let slugs = panel.auth.slugs.clone();
     let has_database_notifications = panel.notifications.database.is_some();
     let has_servers = panel.ai.mcp.is_some() || panel.ai.api.is_some();
@@ -446,7 +473,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                     }
                 });
                 route.middleware(guest).group(|route| {
-                    for routes in [login, password_reset, registration].into_iter().flatten() {
+                    for routes in [login, passkey_login, password_reset, registration]
+                        .into_iter()
+                        .flatten()
+                    {
                         routes(route, &slugs);
                     }
                     if let Some(routes) = social_login {
@@ -549,6 +579,11 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                             .as_ref()
                             .and_then(|subscription| subscription.page(&**page));
                         guarded(route, gate, |route| page.routes(route));
+                        if let Some((routes, profile)) = account_deletion
+                            && profile == page.page_type()
+                        {
+                            routes(route, &format!("/{}", page.slug()));
+                        }
                     }
                     let resources = |route: &mut Router| {
                         let gate = subscription.as_ref().map(Subscription::resources);
@@ -1078,6 +1113,10 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         .patch("/{resource}/{key}", resources::update::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     route.patch("/{resource}/{key}/columns/{column}", column_updates::update::<U, I>);
+    route.post(
+        "/{resource}/{key}/activity/{entry}/restore",
+        activity_restores::store::<U, I>,
+    );
     route
         .post("/{resource}/{key}/actions/{action}", action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
@@ -1230,6 +1269,10 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         route.get(
             "/{resource}/{key}/relations/{relation}/fields/{field}/table",
             select_tables::relation_managers::show::<U, I>,
+        );
+        route.get(
+            "/{resource}/{key}/activity/{entry}/restore",
+            activity_restores::show::<U, I>,
         );
         route.get("/{resource}/{key}/discussion", discussions::index::<U, I>);
         route.post("/{resource}/{key}/discussion", discussions::store::<U, I>);

@@ -354,6 +354,15 @@ pub(crate) fn expand_passkeys(input: DeriveInput) -> syn::Result<TokenStream> {
                 }
             }
 
+            fn find_for_passkey_login(
+                id: ::std::string::String,
+            ) -> impl ::core::future::Future<Output = ::laravel::Result<::core::option::Option<Self>>> + ::core::marker::Send {
+                async move {
+                    let holds = ::halogen::macro_support::holds_passkey::<Self>(&id)?;
+                    Self::query().filter(holds).first().await
+                }
+            }
+
             #find
         }
     })

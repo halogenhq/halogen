@@ -41,6 +41,7 @@ pub async fn reindex(post_id: i64) -> laravel::Result<()> {
         batch: None,
         tenant: Some(halogen::tenancy::key::<Publication>()?.to_string()),
         changes: Vec::new(),
+        restored_from: None,
     })
     .await
 }

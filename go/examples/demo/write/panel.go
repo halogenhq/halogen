@@ -70,8 +70,10 @@ func Panel() *halogen.Panel[models.User] {
 		Registration(accounts.NewRegistration(signUpForm, registerContributor)).
 		EmailVerification().
 		// A writer keeps their byline and their AI access on their portal
-		// profile.
+		// profile, where a freelance writer deletes their account.
 		Profile(ProfilePage()).
+		AccountDeletionFor(policies.DeleteOwnPortalAccount).
+		OnAccountDeletion(func(ctx context.Context, user *models.User) error { return user.HandOverPosts(ctx) }).
 		Tenant[models.Publication]().
 		// The portal has no dashboard: a writer comes to write.
 		HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) { return drafts.IndexURL(ctx) }).

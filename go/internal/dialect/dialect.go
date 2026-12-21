@@ -5,6 +5,7 @@
 package dialect
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -133,6 +134,23 @@ func JSONText(d db.Dialect, column, locale string) string {
 	}
 
 	return "json_extract(" + quoted + `, '$."` + locale + `"')`
+}
+
+// ArrayHolds returns a condition, with its one argument, that column, a JSON
+// array of objects, holds one whose member is value: containment on
+// PostgreSQL, MySQL and MariaDB, and json_each on SQLite, whose json_extract
+// reads each item. member is a fixed name of letters.
+func ArrayHolds(d db.Dialect, column, member, value string) (string, any) {
+	quoted := d.Quote(column)
+	contained, _ := json.Marshal([]map[string]string{{member: value}})
+	switch d {
+	case db.Postgres:
+		return "(" + quoted + ")::jsonb @> ?::jsonb", string(contained)
+	case db.MySQL, db.MariaDB:
+		return "json_contains(" + quoted + ", ?)", string(contained)
+	}
+
+	return "exists (select 1 from json_each(" + quoted + ") where json_extract(json_each.value, '$." + member + "') = ?)", value
 }
 
 // CollateJSONText returns sql, the text of a JSON column's member that

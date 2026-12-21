@@ -153,6 +153,46 @@ func TestAPagesSourceTableSumsUpTheRowsThatItsSourceReturns(t *testing.T) {
 	paged.AssertProp("table.summaries.page.code.count", 2).AssertProp("table.summaries.all", nil)
 }
 
+type delivery struct {
+	Code    string   `json:"code"`
+	Photo   string   `json:"photo"`
+	Receipt string   `json:"receipt"`
+	Damages []string `json:"damages"`
+}
+
+type deliveries struct{}
+
+func (deliveries) Capabilities() halogen.SourceCapabilities {
+	return halogen.SourceCapabilities{Sortable: []string{"code"}}
+}
+
+func (deliveries) Records(context.Context, halogen.SourceQuery, *staffer) (halogen.SourcePage[delivery], error) {
+	return halogen.SourcePage[delivery]{Rows: []delivery{{Code: "A", Photo: "doors/a.png", Receipt: "receipts/a.png", Damages: []string{"damages/a.png"}}}}, nil
+}
+
+func TestASourcesTableGivesAPublicImagesURLAndNothingOfAPrivateOne(t *testing.T) {
+	source := halogen.NewSourceTable(deliveries{}, func(d *delivery) *string { return &d.Code }, func(d *delivery) *table.Table {
+		return table.New(
+			table.NewTextColumn(&d.Code),
+			table.NewImageColumn(&d.Photo).Alt("Photo").Disk("public"),
+			table.NewImageColumn(&d.Receipt).Alt("Receipt").Disk("local"),
+			table.NewImageColumn(&d.Damages).Alt("Damages").Disk("local"),
+		)
+	})
+	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	panel := halogen.NewPanel("admin", access).Renderer(halogentest.NewFixtureRenderer()).Pages(halogen.NewPage[struct{}]("Deliveries", access).Table(source))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.FakeDisk("public", "local"))
+	page := client.ActingAs(&staffer{ID: 7}).Get("/admin/deliveries").AssertOK()
+	row := page.Prop[map[string]any]("table.records.data.0")
+	photo, _ := row["photo"].(string)
+	if !strings.HasSuffix(photo, "/doors/a.png") || row["receipt"] != nil || row["damages"] != nil {
+		t.Errorf("the row is %v", row)
+	}
+	if strings.Contains(page.Body, "receipts/a.png") || strings.Contains(page.Body, "damages/a.png") {
+		t.Error("the page holds the path of a private image")
+	}
+}
+
 func TestASourceWithoutATotalHasNoNextPageAfterItsLastRow(t *testing.T) {
 	c := &carrier{capabilities: halogen.SourceCapabilities{Sortable: []string{"code"}}}
 	source := halogen.NewSourceTable(c, parcelKey, func(p *parcel) *table.Table {

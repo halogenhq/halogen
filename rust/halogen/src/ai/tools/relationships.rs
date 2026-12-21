@@ -201,7 +201,11 @@ async fn unlink<U: PanelUser>(
     let actions = manager.actions();
     let user = toolbox.user;
     let outcome = if in_toolbar {
-        gathered(actions.run_bulk_action(user, action, keys, BTreeMap::new(), RunInput::default())).await?
+        // The related records' titles are their own resource's, which may keep them from a program.
+        let run = actions.run_bulk_action(user, action, keys, BTreeMap::new(), RunInput::default());
+        let mut outcome = gathered(run).await?;
+        outcome.without_titles();
+        outcome
     } else {
         let related = toolbox.panel.related_resources(manager);
         let run = async {

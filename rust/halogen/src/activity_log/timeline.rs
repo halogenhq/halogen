@@ -10,7 +10,8 @@ use serde_json::{Map, Value};
 
 use super::PAGE_SAVED;
 use super::page::ActivityUrl;
-use super::store::{ActivityRecord, StoredActivity};
+use super::restore::{self, Restorer};
+use super::store::{ActivityRecord, StoredActivity, UserActivity};
 use crate::action::form_action::FormActionEntry;
 use crate::events::{FieldChange, MASKED, Origin};
 use crate::form::{FieldAccess, FormSpec, translatable};
@@ -18,15 +19,16 @@ use crate::http::middleware::panel_user;
 use crate::i18n::{self, ACTIVITY_EVENT};
 use crate::page::SubPage;
 use crate::panel::AnyPanel;
-use crate::resource::ErasedRecord;
 use crate::resource::unseen::Unseen;
+use crate::resource::{ErasedRecord, bound_slug, key_segment};
 use crate::resource::{PageReader, Seen};
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 use crate::{PanelUser, Resource};
 
-pub(crate) const WRITES: [(&str, ActivityKind, &str); 5] = [
+pub(crate) const WRITES: [(&str, ActivityKind, &str); 6] = [
     ("created", ActivityKind::Created, "activity.event.created"),
     ("updated", ActivityKind::Updated, "activity.event.updated"),
+    (restore::EVENT, ActivityKind::Updated, "activity.event.values_restored"),
     ("deleted", ActivityKind::Deleted, "activity.event.deleted"),
     (
         "files_not_deleted",
@@ -36,10 +38,11 @@ pub(crate) const WRITES: [(&str, ActivityKind, &str); 5] = [
     (PAGE_SAVED, ActivityKind::Updated, "activity.event.page_saved"),
 ];
 
-pub(crate) const SECURITY: [(&str, &str); 9] = [
+pub(crate) const SECURITY: [(&str, &str); 10] = [
     ("logged_in", "activity.event.logged_in"),
     ("logged_out", "activity.event.logged_out"),
     ("password_reset", "activity.event.password_reset"),
+    ("account_deleted", "activity.event.account_deleted"),
     ("authorization_denied", "activity.event.authorization_denied"),
     ("export_downloaded", "activity.event.export_downloaded"),
     ("import_started", "activity.event.import_started"),
@@ -48,8 +51,9 @@ pub(crate) const SECURITY: [(&str, &str); 9] = [
     ("import_cancelled", "activity.event.import_cancelled"),
 ];
 
-const DETAILS: [(&str, &str); 7] = [
+const DETAILS: [(&str, &str); 8] = [
     ("ip", "activity.detail.ip"),
+    ("account", "activity.detail.account"),
     ("method", "activity.detail.method"),
     ("path", "activity.detail.path"),
     ("file", "activity.detail.file"),
@@ -80,11 +84,13 @@ pub(crate) async fn record_props<U: PanelUser>(
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     owner: &Seen<PageReader>,
+    route_key: &str,
     props: Props,
 ) -> laravel::Result<Props> {
     let (Some(log), Some(timeline)) = (panel.features.activity_log.as_ref(), resource.activity_log()) else {
         return Ok(props);
     };
+    let restorable = timeline.is_restorable();
     let owner = owner.read();
     let subject = timeline.activity_subject(user, owner.record());
     let Some(key) = owner.reading(Some(user), subject).await? else {
@@ -103,11 +109,17 @@ pub(crate) async fn record_props<U: PanelUser>(
         }
         _ => None,
     };
-    let (panel, user, resource, store) = (
+    let base = panel.url(&format!(
+        "/{}/{}/activity",
+        bound_slug(resource.identity().slug()),
+        key_segment(route_key)
+    ));
+    let (panel, user, resource, store, route_key) = (
         Arc::clone(panel),
         user.clone(),
         Arc::clone(resource),
         Arc::clone(&log.store),
+        route_key.to_owned(),
     );
     let activity = inertia::scroll_with(async move || {
         let record = ActivityRecord {
@@ -117,11 +129,23 @@ pub(crate) async fn record_props<U: PanelUser>(
         };
         let page = store.timeline(record, PER_PAGE, CURSOR).await?;
         let narrowing = Narrowing::of(&panel, &*resource, &user).await?;
-        let data = page
-            .entries
-            .into_iter()
-            .map(|stored| entry(&panel, stored, Some(&narrowing), &opened, None))
-            .collect::<laravel::Result<_>>()?;
+        let restorer = if restorable {
+            restorer(&*resource, &user, &route_key).await?
+        } else {
+            None
+        };
+        let sources = restored_from(&*store, &panel.path, &page.entries).await?;
+        let mut data = Vec::new();
+        for stored in page.entries {
+            let (id, changes) = (stored.id.clone(), stored.changes.clone());
+            let source = stored.restored_from.as_ref().and_then(|id| sources.get(id)).cloned();
+            let mut entry = entry(&panel, stored, Some(&narrowing), &opened, None)?;
+            entry.restored_from = source;
+            if let Some(restorer) = &restorer {
+                restorer.mark(&mut entry, &changes, || format!("{base}/{id}/restore"));
+            }
+            data.push(entry);
+        }
         Ok::<_, laravel::Error>(TimelinePage {
             data,
             scroll: page.scroll,
@@ -133,6 +157,39 @@ pub(crate) async fn record_props<U: PanelUser>(
         Some(url) => props.with("activityUrl", url),
         None => props,
     })
+}
+
+// What the viewer may restore of the record, when its policy lets them update it.
+async fn restorer<U: PanelUser>(resource: &dyn Resource<U>, user: &U, key: &str) -> laravel::Result<Option<Restorer>> {
+    match resource.reads().edit_record(user, key).await {
+        Ok(record) => Ok(Some(Restorer::of(resource, &record))),
+        Err(error) if error.status().is_client_error() => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+// The entries that the restores of `entries` restored from, by ID, while the log keeps them.
+async fn restored_from<U>(
+    store: &dyn UserActivity<U>,
+    panel: &str,
+    entries: &[StoredActivity<U>],
+) -> laravel::Result<BTreeMap<String, schema::ActivityRestoredFrom>> {
+    let ids: Vec<String> = entries.iter().filter_map(|entry| entry.restored_from.clone()).collect();
+    if ids.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    Ok(store
+        .find(panel, &ids)
+        .await?
+        .into_iter()
+        .map(|source| {
+            let from = schema::ActivityRestoredFrom {
+                id: source.id.clone(),
+                created_at: source.created_at,
+            };
+            (source.id, from)
+        })
+        .collect())
 }
 
 pub(crate) struct Narrowing {
@@ -310,6 +367,7 @@ impl Narrowing {
                 new: value(&change.new, &locale.code),
                 masked: false,
                 component: Some(component.clone()),
+                restorable: false,
             })
             .filter(|change| change.old != change.new)
             .collect()
@@ -337,6 +395,7 @@ impl Narrowing {
                 new: value(&new, &field.name),
                 masked: false,
                 component: Some(field.component.clone()),
+                restorable: false,
             })
             .filter(|change| change.old != change.new)
             .collect()
@@ -366,6 +425,7 @@ impl Narrowing {
             new: value(&change.new),
             masked,
             component: (!masked).then(|| shown.component.clone()),
+            restorable: false,
         })
     }
 }
@@ -392,6 +452,7 @@ fn reported(changes: &[FieldChange]) -> impl Iterator<Item = schema::ActivityCha
             new: value(&change.new),
             masked,
             component: None,
+            restorable: false,
         })
     })
 }
@@ -505,6 +566,8 @@ pub(crate) fn entry<U: PanelUser>(
         batch_size: stored.batch_size.filter(|_| kind == ActivityKind::BulkAction),
         changes,
         created_at: stored.created_at,
+        restore_url: None,
+        restored_from: None,
     })
 }
 
@@ -549,6 +612,7 @@ fn details<U: PanelUser>(panel: &AnyPanel<U>, changes: &[FieldChange]) -> Vec<sc
             new: change.new.clone(),
             masked: false,
             component: None,
+            restorable: false,
         })
         .collect()
 }

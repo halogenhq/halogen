@@ -27,6 +27,7 @@ pub(crate) struct Args {
     pub version: Option<Path>,
     pub without_version_check: bool,
     pub without_activity_log: bool,
+    pub restorable: bool,
     pub discussions: bool,
     pub max_content_width: Option<Expr>,
     pub without_sticky_form_actions: bool,
@@ -91,6 +92,7 @@ struct ResourceArgs {
     without_projection: Flag,
     without_version_check: Flag,
     without_activity_log: Flag,
+    restorable: Flag,
     without_sticky_form_actions: Flag,
     without_record_navigation: Flag,
     discussions: Flag,
@@ -130,6 +132,7 @@ impl Args {
             without_projection,
             without_version_check,
             without_activity_log,
+            restorable,
             without_sticky_form_actions,
             without_record_navigation,
             discussions,
@@ -147,6 +150,13 @@ impl Args {
             return Err(syn::Error::new_spanned(
                 version,
                 "`version` names the column that versions the records, which `without_version_check` doesn't check: \
+                 remove one of them",
+            ));
+        }
+        if restorable.is_present() && without_activity_log.is_present() {
+            return Err(syn::Error::new(
+                restorable.span(),
+                "`restorable` puts back values that the activity log kept, which `without_activity_log` leaves out: \
                  remove one of them",
             ));
         }
@@ -253,6 +263,7 @@ impl Args {
             version,
             without_version_check: without_version_check.is_present(),
             without_activity_log: without_activity_log.is_present(),
+            restorable: restorable.is_present(),
             discussions: discussions.is_present(),
             max_content_width: expr(max_content_width),
             without_sticky_form_actions: without_sticky_form_actions.is_present(),
@@ -612,6 +623,22 @@ mod tests {
         assert_eq!(error, "Duplicate field `slug`");
         let error = refused(quote!(model = Post, policy = PostPolicy, without_projection = true));
         assert!(error.starts_with("Unexpected type"), "{error}");
+    }
+
+    #[test]
+    fn a_restorable_resource_keeps_its_activity_log() {
+        assert!(
+            parse(quote!(model = Post, policy = PostPolicy, restorable))
+                .unwrap()
+                .restorable
+        );
+        let error = refused(quote!(
+            model = Post,
+            policy = PostPolicy,
+            restorable,
+            without_activity_log
+        ));
+        assert!(error.contains("`without_activity_log` leaves out"), "{error}");
     }
 
     #[test]

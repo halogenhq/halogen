@@ -1,6 +1,6 @@
 ---
 title: "Configure multi-factor authentication"
-description: Ask for an authenticator code, an emailed code, a passkey or a factor of your own after the password, and require one of selected users.
+description: Ask for an authenticator code, an emailed code, a passkey or your own factor after the password, require one, or sign in with a passkey.
 type: how-to
 related:
   - users-and-access/profile
@@ -85,9 +85,28 @@ Turning emailed codes on takes one, which shows that the address works. **Send a
 
 The `passkeys` feature, on by default, lets a user add passkeys on their profile, name each one and remove it. A passkey is a key on the user's device, which they unlock with their fingerprint, their face or the device's PIN.
 
-A passkey belongs to the host of `APP_URL`, which the panel takes as the relying party, and works at that origin alone, over HTTPS or on `localhost`. A change of domain leaves every passkey behind.
+A passkey belongs to the host of `APP_URL`, which the panel takes as the relying party, and works at that origin alone, over HTTPS or on `localhost`. A change of domain leaves every passkey behind. The profile asks the device to keep the passkey with its account, so that the login page can offer it. A security key without room for one refuses to add it.
 
 Each ceremony belongs to the browser that started it, lasts five minutes and takes one answer. The panel refuses an answer from a passkey that the user doesn't have.
+
+### Sign in with a passkey
+
+`Panel::passkey_login` lets a passkey sign its user in from the login page, with no password and no second step. The passkey proves both the device and the fingerprint, face or PIN that unlocked it, which is what the second factor asks for:
+
+::include[../../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/passkey-login]{meta='title="src/admin/mod.rs"'}
+
+The login page shows **Sign in with a passkey**, and the browser offers the device's passkeys for the panel in the login field's autofill. Both ask the device to verify the user. The login's [timebox](login.md#make-every-attempt-take-as-long) and the network's [limit of failed logins](login.md#limit-failed-logins) apply, and a refusal reads **This passkey couldn't sign you in. Try again.** A success dispatches `LoggedIn` and returns the user to the page they asked for.
+
+The derive of `HasPasskeys` finds the user by the passkey's credential ID, through a JSON query over the `passkeys` column of `users`, and the panel checks the handle that the device keeps for them. The panel's access rule decides whether the user may enter, as it does after a password.
+
+`/.well-known/passkey-endpoints` sends a password manager's user to the profile to add and manage passkeys. In a panel with tenants it names the panel's home, which leads the user to their tenant. A host has one such address, which the first of its panels with a passkey login answers.
+
+A panel without passkeys, or with `without_login()`, fails the boot:
+
+```text
+it has a passkey login but no passkeys, which users add on their profile: add `MultiFactorAuthentication::new().passkeys(PasskeyAuthentication::new())`
+it has a passkey login and no login page, where its button shows: drop `without_login()`
+```
 
 ## Add a provider of your own
 

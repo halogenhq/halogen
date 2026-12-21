@@ -114,7 +114,7 @@ impl Seen<PageReader> {
         } = record;
         let form = match locked_form {
             Some((form, access)) => Some((PageForm::OfRecord(form), Arc::new(access))),
-            None => access.map(|access| (PageForm::Seen(FieldAccess::clone(&access)), access)),
+            None => access.map(|access| (PageForm::Seen(Box::new(FieldAccess::clone(&access))), access)),
         };
         if let (None, Some((_, access)), Value::Object(values)) = (&infolist, &form, &mut record) {
             access.unseen().leave_out_of(values);
@@ -151,6 +151,11 @@ impl Seen<PageReader> {
     /// The form of the page's schema, which a guest's page with an infolist has none of.
     pub(crate) fn form(&self) -> Option<&PageForm> {
         self.parts.form.as_ref().map(|(form, _)| form)
+    }
+
+    /// What the user may do with the fields of the page's form, when it shows one.
+    pub(crate) fn access(&self) -> Option<&FieldAccess> {
+        self.parts.form.as_ref().map(|(_, access)| &**access)
     }
 
     /// The record's own form, which it locks or whose related records a policy withholds.

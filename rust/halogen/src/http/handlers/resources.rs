@@ -666,7 +666,7 @@ async fn create_page<U: PanelUser>(
     let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
     let access = resource.schema().create_form_access(&user, fill).await?;
     let schema_prop = if partial::takes(request, PageComponent::ResourcesCreate, "resource") {
-        let form = PageForm::Seen(access.clone());
+        let form = PageForm::Seen(Box::new(access.clone()));
         schema_prop(
             &resource,
             member_answer(panel, &user, &*resource, Some(form), None).await?,
@@ -918,7 +918,7 @@ async fn schema_form<U: PanelUser>(
         (Some(form), _) => Ok(Some(form.clone())),
         (None, Some(user)) => {
             let access = resource.schema().form_access(user).await?;
-            Ok(Some(PageForm::Seen(FieldAccess::clone(&access))))
+            Ok(Some(PageForm::Seen(Box::new(FieldAccess::clone(&access)))))
         }
         (None, None) => Ok(None),
     }
@@ -1052,7 +1052,7 @@ async fn record_page<U: PanelUser>(
         _ => inertia::Prop::value(record),
     };
     if operation == Operation::View {
-        props = boxed(|| crate::activity_log::timeline::record_props(panel, user, resource, &seen, props)).await?;
+        props = boxed(|| crate::activity_log::timeline::record_props(panel, user, resource, &seen, key, props)).await?;
         props = crate::ai::account::record_props(panel, user, resource, &seen, key, props);
     }
     props = boxed(|| crate::discussions::context::record_props(panel, user, &**resource, &seen, props)).await?;
@@ -1176,7 +1176,7 @@ pub(super) async fn list_answer<U: PanelUser>(
     resource: &dyn Resource<U>,
 ) -> laravel::Result<PageAnswer> {
     let access = resource.schema().form_access(user).await?;
-    let form = PageForm::Seen(FieldAccess::clone(&access));
+    let form = PageForm::Seen(Box::new(FieldAccess::clone(&access)));
     member_answer(panel, user, resource, Some(form), None).await
 }
 

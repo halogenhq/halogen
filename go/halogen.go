@@ -13,6 +13,5 @@
 // panel resolves it to its column when it registers. The package's example
 // shows a panel with one resource.
 //
-// The module is untagged until Halogen 0.5.0, when go/v0.5.0 tags it. Start
-// with https://halogenhq.dev/go/docs/main/getting-started/installation.
+// Start with https://halogenhq.dev/go/docs/0.x/getting-started/installation.
 package halogen

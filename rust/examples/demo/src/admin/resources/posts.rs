@@ -106,7 +106,8 @@ impl ResourceConfiguration for Shelf {
 /// writer co-edit a post, so each save counts in `lock_version`, and talk it over in its review thread,
 /// where a mention notifies only those who may read the post. Its list is the widest, so its pages
 /// take the window's whole width. A post's edit page saves on its own five seconds after the writer
-/// stops typing, so that a long piece is never lost to a closed tab.
+/// stops typing, so that a long piece is never lost to a closed tab, and an editor restores a headline
+/// and a teaser from the post's timeline after a bad edit.
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
@@ -116,6 +117,7 @@ impl ResourceConfiguration for Shelf {
     tenant = Publication,
     tenant_ownership_relationship = Post::publication_id,
     discussions,
+    restorable,
     version = Post::lock_version,
     navigation_icon = Icon::Newspaper,
     navigation_group = Desk::Newsroom,

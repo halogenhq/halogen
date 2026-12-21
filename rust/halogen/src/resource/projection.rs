@@ -1,16 +1,33 @@
+use laravel::crypt::Encrypter;
 use serde_json::{Map, Value};
 
-use crate::hash::content_hash;
+use crate::hash::keyed_hash;
 use crate::schema;
 
 /// The version token of a record (D24), which its edit and View pages receive as `version` and a
 /// save sends back: the value of its version column or of its `updated_at`, when the model has one
-/// and it holds a value, or else a hash of `projected`, the record as the edit page receives it.
+/// and it holds a value, or else a hash of `projected`, the record as the edit page receives it, under
+/// the application's key.
 ///
 /// The hash changes only when a column of the form's fields does, so a save can't tell that another
 /// save changed a column the form doesn't show.
-pub(crate) fn version_token(column: Option<Value>, projected: &Value) -> Value {
-    column.unwrap_or_else(|| Value::String(content_hash(projected.to_string())))
+pub(crate) fn version_token(column: Option<Value>, projected: &Value) -> laravel::Result<Value> {
+    match column {
+        Some(version) => Ok(version),
+        None => {
+            let encrypter = Encrypter::from_config(&laravel::config().app)?;
+            Ok(Value::String(keyed_hash(&encrypter, projected.to_string())))
+        }
+    }
+}
+
+// The names in `shown` that hold another value than in `stored`.
+pub(crate) fn changed_values(shown: &Map<String, Value>, stored: &Value) -> Vec<String> {
+    shown
+        .iter()
+        .filter(|(name, value)| stored.get(name.as_str()).is_some_and(|stored| stored != *value))
+        .map(|(name, _)| name.clone())
+        .collect()
 }
 
 /// The attributes that the list page receives of each record: its route key, its title, and the
@@ -83,7 +100,11 @@ pub(crate) fn field_name(props: &Map<String, Value>) -> Option<&str> {
 
 // A repeater's children fill its items rather than the record.
 fn form_attributes(component: &str, props: &Map<String, Value>, names: &mut Vec<String>) {
-    let is_entry = component == "TextEntry";
+    // Whatever the host calls its own component, which says whether it is an entry.
+    let is_entry = match props.get("custom") {
+        Some(custom) => custom == "entry",
+        None => component.ends_with("Entry"),
+    };
     let is_password = component == "TextInput" && props.get("type") == Some(&"password".into());
     if let Some(name) = field_name(props) {
         if !is_entry && !is_password {
@@ -112,8 +133,19 @@ fn unique(names: impl Iterator<Item = String>) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// An entry of the host's, whose name doesn't say that it is one.
+    struct Rating;
+
+    impl crate::custom::CustomEntry for Rating {
+        const COMPONENT: &'static str = "Rating";
+
+        type Props = ();
+        type Value = i32;
+    }
+
     fn post_schema(record_title_attribute: Option<&str>) -> schema::Resource {
-        use crate::entries::TextEntry;
+        use crate::custom::CustomEntry;
+        use crate::entries::{CodeEntry, TextEntry};
         use crate::form::{Form, Grid, TextInput, Textarea};
         use crate::model_column::fixtures::Post;
         use crate::table::{Table, TextColumn};
@@ -122,6 +154,8 @@ mod tests {
             TextInput::new(Post::TITLE),
             Grid::new().schema((Textarea::new(Post::BODY), TextEntry::new(Post::CREATED_AT))),
             TextEntry::computed("notice", |_| "Shown as it is."),
+            CodeEntry::new(Post::SECRET),
+            Rating::new(Post::VIEWS, ()),
         ));
         let table = Table::<Post>::new().columns((
             TextColumn::new(Post::TITLE).description(Post::BODY),
@@ -178,21 +212,12 @@ mod tests {
     }
 
     #[test]
-    fn a_record_without_a_version_column_is_versioned_by_the_hash_of_its_projection() {
+    fn a_version_columns_value_is_the_records_version() -> laravel::Result<()> {
         use serde_json::json;
         let record = json!({ "id": 1, "title": "Hello", "body": null });
-        let version = version_token(None, &record);
-        assert_eq!(
-            version, "6401beeb5f6f50e6",
-            "the same on every build, since an edit page sends it back after a deploy"
-        );
-        assert_ne!(
-            version_token(None, &json!({ "id": 1, "title": "Hi", "body": null })),
-            version
-        );
-
         let updated_at = json!("2026-12-02T10:00:00Z");
-        assert_eq!(version_token(Some(updated_at.clone()), &record), updated_at);
-        assert_eq!(version_token(Some(json!(4)), &record), json!(4));
+        assert_eq!(version_token(Some(updated_at.clone()), &record)?, updated_at);
+        assert_eq!(version_token(Some(json!(4)), &record)?, json!(4));
+        Ok(())
     }
 }

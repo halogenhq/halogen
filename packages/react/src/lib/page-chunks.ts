@@ -24,6 +24,8 @@ export const chunks = {
     headerActions: () => import('@/components/actions/page-header-actions'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication'),
+    // The profile's section that deletes the account, with its confirmation.
+    accountDeletion: () => import('@/components/account-deletion'),
     // A record page's managers, whose tabs import the form's group, which an Edit or View page without one leaves out.
     relationManagers: () => import('@/components/relation-managers/relation-managers'),
     relationManager: () => import('@/components/relation-managers/relation-manager-table'),
@@ -60,11 +62,13 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => v
         footerWidgets,
         discussion,
         multiFactorAuthentication,
+        accountDeletion,
     }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
         if (page.headerActions?.length || discussion) void chunks.headerActions();
         if (discussion) void chunks.discussionButton();
         if (multiFactorAuthentication) void chunks.multiFactorAuthentication();
+        if (accountDeletion) void chunks.accountDeletion();
         startForm(page.form, !page.submit ? 'view' : record ? 'edit' : 'create');
         if (table) void chunks.tableWidget();
     },

@@ -8,6 +8,7 @@ pub(crate) mod boot;
 pub(crate) mod children;
 pub(crate) mod columns;
 pub(crate) mod conditions;
+mod cursor;
 pub(crate) mod deletes;
 pub(crate) mod export;
 pub(crate) mod facts;
@@ -119,6 +120,10 @@ pub trait ResourceEngine: Send + Sync {
 
     /// Why the resource's `form_locked` locks the form of `record` for the viewer, if it does.
     fn form_locked<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<String>>;
+
+    /// Changes `values`, the form's values of `record`, as the resource's `mutate_before_fill` does
+    /// before the viewer sees them.
+    fn fill_form<'a>(&'a self, record: &'a ErasedRecord<'a>, values: &'a mut Map<String, Value>) -> BoxFuture<'a, ()>;
 
     /// The rules of a save of `record`, or of a create: the resource's `rules` for the viewer, with
     /// an `exists` rule for the key of each relationship.

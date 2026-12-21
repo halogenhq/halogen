@@ -57,7 +57,7 @@ struct StoreResourceArgs {
     labels: Labels<Navigation<()>>,
 }
 
-const MODEL_ARGUMENTS: [(&str, &str); 13] = [
+const MODEL_ARGUMENTS: [(&str, &str); 14] = [
     ("version", "a model's version column"),
     ("input", "a model's write hooks"),
     ("representation", "a model's records"),
@@ -67,6 +67,7 @@ const MODEL_ARGUMENTS: [(&str, &str); 13] = [
     ("database_transactions", "a model's database transaction"),
     ("without_projection", "a model's serialized record"),
     ("discussions", "a model's records"),
+    ("restorable", "a model's writes"),
     ("globally_searchable_attributes", "a model's query"),
     ("global_search_results_limit", "a model's query"),
     ("global_search_sort", "a model's query"),

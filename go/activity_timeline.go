@@ -27,7 +27,33 @@ const pageSaved = "page_saved"
 // The event of a deleted record's files that their disk keeps.
 const filesNotDeleted = "files_not_deleted"
 
-var activityEvents = []string{"created", "updated", "deleted", filesNotDeleted, pageSaved, "logged_in", "logged_out", "password_reset", "authorization_denied", "export_downloaded", "import_started", "import_finished", "import_failed", "import_cancelled"}
+// The event of a restore of an entry's earlier values.
+const valuesRestored = "values_restored"
+
+// A write's event, with the kind that its entry reads as.
+type loggedWrite struct {
+	event string
+	kind  schema.ActivityKind
+}
+
+var writeEvents = []loggedWrite{
+	{"created", schema.ActivityKindCreated}, {"updated", schema.ActivityKindUpdated}, {valuesRestored, schema.ActivityKindUpdated},
+	{"deleted", schema.ActivityKindDeleted}, {filesNotDeleted, schema.ActivityKindDeleted}, {pageSaved, schema.ActivityKindUpdated},
+}
+
+var securityEvents = []string{
+	"logged_in", "logged_out", "password_reset", "account_deleted", "authorization_denied", "export_downloaded", "import_started", "import_finished",
+	"import_failed", "import_cancelled",
+}
+
+func writeKindOf(event string) (schema.ActivityKind, bool) {
+	at := slices.IndexFunc(writeEvents, func(w loggedWrite) bool { return w.event == event })
+	if at < 0 {
+		return "", false
+	}
+
+	return writeEvents[at].kind, true
+}
 
 type timelinePage struct {
 	schema.ActivityPage
@@ -37,7 +63,8 @@ type timelinePage struct {
 func (t timelinePage) ScrollMetadata() pagination.ScrollMetadata { return t.scroll }
 
 // The twenty most recent entries load once the View page asks for them, with a cursor of their own.
-func (p *panel) activityTimeline(r *web.Request, res *resource, key string, record any) *inertia.Prop {
+func (pg *resourcePages) activityTimeline(r *web.Request, key string, record any) *inertia.Prop {
+	p, res := pg.panel, pg.resource
 	subject := ActivityRecord{Panel: p.path, Resource: names.RegisteredSlug(res.Labels().Slug), Key: key}
 	page := r.PageNamed("activity", 20)
 
@@ -54,11 +81,27 @@ func (p *panel) activityTimeline(r *web.Request, res *resource, key string, reco
 		if err != nil {
 			return nil, err
 		}
+		offer, restoreURL, err := pg.timelineRestores(r, record)
+		if err != nil {
+			return nil, err
+		}
+		sources, err := p.restoredSources(ctx, entries.Items())
+		if err != nil {
+			return nil, err
+		}
 		shown := timelinePage{scroll: entries.ScrollMetadata()}
 		for _, stored := range entries.Items() {
 			entry, err := p.activityEntry(ctx, stored, projection, opens)
 			if err != nil {
 				return nil, err
+			}
+			if offer != nil {
+				if err := offer.mark(&entry, stored, restoreURL); err != nil {
+					return nil, err
+				}
+			}
+			if source, ok := sources[stored.RestoredFrom]; ok {
+				entry.RestoredFrom = &source
 			}
 			shown.Data = append(shown.Data, entry)
 		}
@@ -442,20 +485,15 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 		}
 		e.Actor = &actor
 	}
-	isSecurity := stored.RecordKey == "" && slices.Contains(activityEvents[5:], stored.Event)
+	isSecurity := stored.RecordKey == "" && slices.Contains(securityEvents, stored.Event)
 	if pr != nil && !isSecurity {
 		e.ResourceLabel = &pr.label
 		e.Changes = pr.changes(stored.Changes, opens)
 	}
+	kind, isWrite := writeKindOf(stored.Event)
 	switch {
-	case slices.Contains(activityEvents[:3], stored.Event):
-		e.Kind = schema.ActivityKind(stored.Event)
-		e.Label = p.trans(ctx, messages.ActivityEvent+stored.Event, nil)
-	case stored.Event == filesNotDeleted:
-		e.Kind = schema.ActivityKindDeleted
-		e.Label = p.trans(ctx, messages.ActivityEvent+stored.Event, nil)
-	case stored.Event == pageSaved:
-		e.Kind = schema.ActivityKindUpdated
+	case isWrite:
+		e.Kind = kind
 		e.Label = p.trans(ctx, messages.ActivityEvent+stored.Event, nil)
 	case isSecurity:
 		e.Kind = schema.ActivityKindSecurity

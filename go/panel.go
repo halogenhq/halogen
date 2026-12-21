@@ -98,6 +98,7 @@ type panel struct {
 	savedViews            SavedViewStore
 	pages                 []*schemaPage
 	profile               *schemaPage
+	accountDeletion       *accountDeletion
 	mfa                   *accounts.MultiFactorAuthentication
 	factors               *accountflows.MultiFactor
 	factorActions         map[string][]*bind.Action
@@ -327,6 +328,7 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if err := registry.For(app).Add(p, p.serving.domain, p.path); err != nil {
 		return err
 	}
+	p.claimPasskeyEndpoints(app)
 	if err := p.registerIconSets(); err != nil {
 		return err
 	}

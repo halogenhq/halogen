@@ -2,24 +2,35 @@ import {
     type ActivityChange,
     type ActivityEntry,
     type ActivityPage,
+    type ActivityRestorePreview,
+    errorMessage,
     type FieldComponent,
     isPresented,
     type PanelUser,
     initials,
+    previewRestore,
+    restorableFields,
 } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
-import { ArrowRightIcon } from 'lucide-react';
+import { ArrowRightIcon, RotateCcwIcon } from 'lucide-react';
+import { useState } from 'react';
 import { FieldValue } from '@/components/entries/field-value';
+import { controlSurface } from '@/components/fields/control-state';
 import { Section } from '@/components/patterns/section';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+import { toast } from '@/lib/toast';
 import { useIsWriting } from '@/lib/writes';
+
+const RestoreDialog = lazyExport(() => import('@/components/activity/restore-dialog'), 'RestoreDialog');
 
 // In characters. A longer value shows behind a toggle.
 const LONG_TEXT = 120;
@@ -74,31 +85,86 @@ function Timeline() {
 
 function ActivityItem({ entry }: { entry: ActivityEntry }) {
     const t = useTranslator();
+    const locale = useFormattingLocale();
+    const timeZone = useTimeZone();
     const date = formatDate(entry.createdAt, {
         format: 'since',
-        locale: useFormattingLocale(),
-        timeZone: useTimeZone(),
+        locale,
+        timeZone,
     });
+    const source =
+        entry.restoredFrom &&
+        formatDate(entry.restoredFrom.createdAt, {
+            format: 'since',
+            locale,
+            timeZone,
+        });
+    const restorable = restorableFields(entry);
+    const [preview, setPreview] = useState<ActivityRestorePreview | null>(null);
+    const [previewing, setPreviewing] = useState(false);
+    // A field that holds its earlier value already stays out of the preview; with none left, a toast says so.
+    const restore = async (fields: string[]) => {
+        setPreviewing(true);
+        try {
+            const answer = await previewRestore(entry, fields);
+            if (answer.changes.length > 0) setPreview(answer);
+            else void toast({ status: 'info', title: t('activity.restore.nothing') });
+        } catch (failure) {
+            void toast({
+                status: 'danger',
+                title: errorMessage(failure) ?? t('activity.restore.none'),
+            });
+        } finally {
+            setPreviewing(false);
+        }
+    };
     return (
         <li className="flex gap-3 border-b py-3 last:border-b-0">
             <ActorAvatar actor={entry.actor} />
             <div className="min-w-0 flex-1">
-                <p className="text-sm">
-                    <span className="font-medium">{actorName(entry, t)}</span>{' '}
-                    <span className="text-muted-foreground">{activityLabel(entry, t)}</span>
-                </p>
-                {date && (
-                    <time
-                        suppressHydrationWarning
-                        dateTime={date.machine}
-                        title={date.full}
-                        className="block text-xs text-muted-foreground"
-                    >
-                        {date.text}
-                    </time>
-                )}
-                <ActivityChanges changes={entry.changes} className="mt-2" />
+                <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                        <p className="text-sm">
+                            <span className="font-medium">{actorName(entry, t)}</span>{' '}
+                            <span className="text-muted-foreground">{activityLabel(entry, t)}</span>
+                        </p>
+                        {date && (
+                            <time
+                                suppressHydrationWarning
+                                dateTime={date.machine}
+                                title={date.full}
+                                className="block text-xs text-muted-foreground"
+                            >
+                                {date.text}
+                            </time>
+                        )}
+                        {source && (
+                            <p suppressHydrationWarning title={source.full} className="text-xs text-muted-foreground">
+                                {t('activity.restored_from', { time: source.text })}
+                            </p>
+                        )}
+                    </div>
+                    {restorable.length > 0 && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className={cn('h-control-sm', controlSurface)}
+                            disabled={previewing}
+                            onClick={() => void restore(restorable)}
+                        >
+                            <RotateCcwIcon aria-hidden="true" data-icon="inline-start" />
+                            {t('activity.restore.label')}
+                        </Button>
+                    )}
+                </div>
+                <ActivityChanges
+                    changes={entry.changes}
+                    className="mt-2"
+                    // The entry's button restores its one change.
+                    onRestore={restorable.length > 1 && !previewing ? (field) => void restore([field]) : undefined}
+                />
             </div>
+            {preview && <RestoreDialog entry={entry} preview={preview} onClose={() => setPreview(null)} />}
         </li>
     );
 }
@@ -133,14 +199,39 @@ function ActorAvatar({ actor }: { actor?: PanelUser | null }) {
 }
 
 // Each value is formatted as the record's View page formats the field. One that the model keeps secret reads "changed".
-export function ActivityChanges({ changes, className }: { changes: ActivityChange[]; className?: string }) {
+export function ActivityChanges({
+    changes,
+    className,
+    onRestore,
+}: {
+    changes: ActivityChange[];
+    className?: string;
+    // Restores one change, which the timeline offers on each that the viewer may restore.
+    onRestore?: (field: string) => void;
+}) {
     const t = useTranslator();
     if (changes.length === 0) return null;
     return (
         <dl className={cn('grid gap-2 text-sm', className)}>
             {changes.map((change) => (
-                <div key={change.field} className="min-w-0">
-                    <dt className="text-xs font-medium text-muted-foreground">{change.label}</dt>
+                // The gap keeps a value clear of the restore button above it, as WCAG 2.5.8 asks of a small target.
+                <div key={change.field} className={cn('min-w-0', onRestore && 'grid gap-1')}>
+                    <dt className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                        {change.label}
+                        {onRestore && change.restorable && (
+                            <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={t('activity.restore.field', {
+                                    label: change.label,
+                                })}
+                                title={t('activity.restore.field', { label: change.label })}
+                                onClick={() => onRestore(change.field)}
+                            >
+                                <RotateCcwIcon aria-hidden="true" />
+                            </Button>
+                        )}
+                    </dt>
                     <dd className="min-w-0">
                         {change.masked ? (
                             <span className="text-muted-foreground italic">{t('activity.changed')}</span>
@@ -185,21 +276,23 @@ function isLong(change: ActivityChange): boolean {
 }
 
 function Value({ change, value, old = false }: { change: ActivityChange; value: unknown; old?: boolean }) {
-    const t = useTranslator();
-    const field = change.component as FieldComponent | undefined;
-    const shown =
-        value === null || value === undefined || value === '' ? (
-            <span className="text-muted-foreground italic">{t('activity.empty_value')}</span>
-        ) : field && isPresented(field) ? (
-            <FieldValue component={{ ...field, hiddenLabel: true }} value={value} />
-        ) : (
-            <span className="wrap-anywhere">{typeof value === 'string' ? value : JSON.stringify(value)}</span>
-        );
+    const shown = <ChangeValue change={change} value={value} />;
     return old ? (
         <del className="min-w-0 text-muted-foreground decoration-muted-foreground/60">{shown}</del>
     ) : (
         <ins className="min-w-0 no-underline">{shown}</ins>
     );
+}
+
+// A value of a change, as the record's View page formats its field.
+export function ChangeValue({ change, value }: { change: ActivityChange; value: unknown }) {
+    const t = useTranslator();
+    const field = change.component as FieldComponent | undefined;
+    if (value === null || value === undefined || value === '') {
+        return <span className="text-muted-foreground italic">{t('activity.empty_value')}</span>;
+    }
+    if (field && isPresented(field)) return <FieldValue component={{ ...field, hiddenLabel: true }} value={value} />;
+    return <span className="wrap-anywhere">{typeof value === 'string' ? value : JSON.stringify(value)}</span>;
 }
 
 function Loading() {

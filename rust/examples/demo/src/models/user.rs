@@ -1,6 +1,6 @@
 use halogen::HasTenants;
 use halogen::auth::{
-    AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
+    AppAuthentication, HasAccountDeletion, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
     HasEmailChangeVerification, HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
 };
 use halogen::i18n::Catalog;
@@ -219,6 +219,40 @@ impl HasImpersonation for User {
 
     async fn find_for_impersonation(id: i64) -> laravel::Result<Option<Self>> {
         User::find(id).await
+    }
+}
+
+/// A freelance writer who deletes their account hands their posts, drafts and published alike, to an editor of the title
+/// each was written for, or to the first admin where the title has no editor, so that nothing the magazine commissioned
+/// goes with them.
+impl HasAccountDeletion for User {
+    async fn delete_account(self) -> laravel::Result<()> {
+        let mut publications = self.posts().pluck(Post::publication_id).await?;
+        publications.sort_unstable();
+        publications.dedup();
+        for publication in publications {
+            let editor = User::query()
+                .filter(User::role.eq(Role::Editor))
+                .has_where(User::publications, Publication::id.eq(publication))
+                .order_by(User::id.asc())
+                .first()
+                .await?;
+            let heir = match editor {
+                Some(editor) => editor,
+                None => User::query()
+                    .filter(User::role.eq(Role::Admin))
+                    .order_by(User::id.asc())
+                    .first()
+                    .await?
+                    .ok_or_else(|| laravel::Error::msg("the magazine has no admin to hand the posts to"))?,
+            };
+            self.posts()
+                .filter(Post::publication_id.eq(publication))
+                .update()
+                .user_id(heir.id)
+                .await?;
+        }
+        self.delete().await
     }
 }
 

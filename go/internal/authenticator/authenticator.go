@@ -32,6 +32,9 @@ type Authenticator struct {
 	// IsUserVerified is whether the user verified themselves, as with a
 	// fingerprint.
 	IsUserVerified bool
+	// UserHandle is the handle of the user that Create made the passkey
+	// for, which Get returns, as a passkey that signs its user in does.
+	UserHandle []byte
 
 	key *ecdsa.PrivateKey
 }
@@ -53,10 +56,23 @@ func New(id []byte, appURL string) (*Authenticator, error) {
 
 // Create returns the JSON of the credential that
 // navigator.credentials.create returns for options, with WebAuthn's none
-// attestation.
+// attestation, and keeps the user's handle.
 func (a *Authenticator) Create(options jsontext.Value) (string, error) {
 	client, err := a.clientData("webauthn.create", options)
 	if err != nil {
+		return "", err
+	}
+	var asked struct {
+		PublicKey struct {
+			User struct {
+				ID string `json:"id"`
+			} `json:"user"`
+		} `json:"publicKey"`
+	}
+	if err := json.Unmarshal(options, &asked); err != nil {
+		return "", err
+	}
+	if a.UserHandle, err = base64.RawURLEncoding.DecodeString(asked.PublicKey.User.ID); err != nil {
 		return "", err
 	}
 	// An uncompressed point: a 4, then x and y.
@@ -97,9 +113,12 @@ func (a *Authenticator) Get(options jsontext.Value, counter uint32) (string, err
 		return "", err
 	}
 
-	return a.credential(map[string]string{
-		"authenticatorData": encoded(data), "clientDataJSON": encoded(client), "signature": encoded(signature),
-	})
+	response := map[string]string{"authenticatorData": encoded(data), "clientDataJSON": encoded(client), "signature": encoded(signature)}
+	if a.UserHandle != nil {
+		response["userHandle"] = encoded(a.UserHandle)
+	}
+
+	return a.credential(response)
 }
 
 func (a *Authenticator) credential(response map[string]string) (string, error) {

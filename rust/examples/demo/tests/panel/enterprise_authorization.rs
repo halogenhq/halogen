@@ -180,6 +180,34 @@ async fn a_subject_that_matches_no_verified_user_is_refused_and_never_created(
     Ok(())
 }
 
+/// Without an identity provider, the token endpoint reads no client's metadata document for a request
+/// that anyone may send.
+#[laravel::test]
+async fn a_token_endpoint_without_an_identity_provider_reads_no_client_s_document(
+    app: Application,
+) -> laravel::Result<()> {
+    let http = client::fake()
+        .with(
+            CLAUDE,
+            json!({
+                "client_id": CLAUDE,
+                "client_name": "Claude",
+                "redirect_uris": ["https://claude.ai/api/mcp/auth_callback"],
+                "token_endpoint_auth_method": "none",
+            }),
+        )
+        .prevent_stray_requests();
+
+    app.post("/admin/oauth/token")
+        .form(json!({ "grant_type": JWT_BEARER, "client_id": CLAUDE, "assertion": "a.a.a" }))
+        .await
+        .assert_status(401)
+        .assert_json_path("error", "invalid_client");
+    http.assert_sent_count(0);
+    assert!(<OauthClient as OauthStore<User>>::client(CLAUDE).await?.is_none());
+    Ok(())
+}
+
 #[laravel::test(app = with_identity_provider)]
 async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revokes_it(
     app: Application,

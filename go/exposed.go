@@ -96,8 +96,9 @@ func (e exposed) shaped(record schema.ResourceRecord) schema.ResourceRecord {
 // uncomputed is values, what the View page shows of record, as a program kept from some fields reads it. A function or
 // a hook of the host's may read one of them, which Halogen can't see, so each value is the record's own, as its edit
 // page starts with it before any hook, or what an entry shows of the record's relationships. The record's own value may
-// be more than the page shows, so it leaves out what the page doesn't: a column that a computed entry of its name may
-// mask, a name that another part of the panel hides and what a VisibleFunc refuses, in a list's items too.
+// be more than the page shows, so it leaves out what the page doesn't: a column that a computed entry of its name or
+// MutateBeforeFill may mask, a name that another part of the panel hides and what a VisibleFunc refuses, in a list's
+// items too.
 func (e exposed) uncomputed(ctx context.Context, record any, values schema.ResourceRecord) (schema.ResourceRecord, error) {
 	if e.exposure().KeptOut == nil {
 		return values, nil
@@ -122,8 +123,11 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 	// What an entry shows of a relationship is the page's own value.
 	drawn := func(entry bind.Entry) bool { return len(entry.Relations) > 0 || entry.Aggregate != nil }
 	kept := schema.ResourceRecord{}
-	for name := range values {
+	for name, shown := range values {
 		if value, ok := own[name]; ok {
+			if e.resource.resolved.entries.infolist == nil && e.resource.lifecycle.mutateBeforeFill != nil && !bytes.Equal(value, shown) {
+				continue
+			}
 			kept[name] = value
 		} else if value, ok := whole[name]; ok {
 			kept[name] = value

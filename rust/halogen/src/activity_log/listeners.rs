@@ -10,11 +10,11 @@ use laravel::event::Event;
 use serde_json::{Value, json};
 
 use super::store::{NewActivity, UserActivity, key_text};
-use super::{BATCH, PAGE_SAVED};
+use super::{BATCH, PAGE_SAVED, restore};
 use crate::events::{
-    ActionChange, ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, FilesNotDeleted,
-    ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved, PanelActionRan,
-    PasswordReset, RecordCreated, RecordDeleted, RecordUpdated, ResourceActionRan,
+    AccountDeleted, ActionChange, ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange,
+    FilesNotDeleted, ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved,
+    PanelActionRan, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated, ResourceActionRan,
 };
 use crate::panel::AnyPanel;
 
@@ -49,7 +49,7 @@ pub(crate) fn listen<U: 'static>(
     let events = app.events();
 
     macro_rules! writes {
-        ($($event:ty => |$e:ident| $name:expr, $batch:expr, $changes:expr;)*) => {
+        ($($event:ty => |$e:ident| $name:expr, $batch:expr, $changes:expr, $restored_from:expr;)*) => {
             $({
                 let log = Arc::clone(&log);
                 events.listen_at_dispatch(move |$e: Event<$event>| {
@@ -58,16 +58,21 @@ pub(crate) fn listen<U: 'static>(
                         if !log.records(&$e.panel, Some(&$e.resource)) {
                             return Ok(());
                         }
+                        let restored_from: Option<String> = $restored_from;
                         let activity = NewActivity {
                             user: $e.actor.clone(),
                             origin: $e.origin.clone(),
                             panel: $e.panel.clone(),
                             resource: Some($e.resource.clone()),
                             record_key: Some(key_text(&$e.key)),
-                            event: $name,
+                            event: match restored_from {
+                                Some(_) => restore::EVENT.to_owned(),
+                                None => $name,
+                            },
                             batch: $batch,
                             tenant: crate::tenancy::current_key(),
                             changes: $changes,
+                            restored_from,
                         };
                         log.store.record(activity).await
                     }
@@ -76,12 +81,13 @@ pub(crate) fn listen<U: 'static>(
         };
     }
     writes! {
-        RecordCreated => |event| "created".to_owned(), None, event.changes.clone();
-        RecordUpdated => |event| "updated".to_owned(), None, event.changes.clone();
-        RecordDeleted => |event| "deleted".to_owned(), None, event.changes.clone();
-        FilesNotDeleted => |event| "files_not_deleted".to_owned(), None, event.changes.clone();
-        ActionRan => |event| event.action.clone(), None, ran(&event.changes, &event.action_changes);
-        BulkActionRan => |event| event.action.clone(), batch(), ran(&event.changes, &event.action_changes);
+        RecordCreated => |event| "created".to_owned(), None, event.changes.clone(), None;
+        RecordUpdated => |event| "updated".to_owned(), None, event.changes.clone(),
+            restore::restoring(&event.resource, &event.key);
+        RecordDeleted => |event| "deleted".to_owned(), None, event.changes.clone(), None;
+        FilesNotDeleted => |event| "files_not_deleted".to_owned(), None, event.changes.clone(), None;
+        ActionRan => |event| event.action.clone(), None, ran(&event.changes, &event.action_changes), None;
+        BulkActionRan => |event| event.action.clone(), batch(), ran(&event.changes, &event.action_changes), None;
     }
 
     macro_rules! recordless {
@@ -105,6 +111,7 @@ pub(crate) fn listen<U: 'static>(
                             batch: None,
                             tenant: crate::tenancy::current_key(),
                             changes: $changes,
+                            restored_from: None,
                         };
                         log.store.record(activity).await
                     }
@@ -140,6 +147,7 @@ pub(crate) fn listen<U: 'static>(
                             batch: None,
                             tenant: crate::tenancy::current_key(),
                             changes: vec![$($detail),*],
+                            restored_from: None,
                         };
                         log.store.record(activity).await
                     }
@@ -160,6 +168,32 @@ pub(crate) fn listen<U: 'static>(
         ImportEnded => |event| ended(event.end), Some(event.resource.clone()), Origin::current(),
             [detail("written", json!(event.written)), detail("refused", json!(event.refused))];
     }
+
+    // In the deletion's transaction, while the user's row is still there for the entry's key to point to.
+    events.listen_at_dispatch(move |event: Event<AccountDeleted>| {
+        let log = Arc::clone(&log);
+        async move {
+            if !log.records(&event.panel, None) {
+                return Ok(());
+            }
+            let activity = NewActivity {
+                user: event.actor.clone(),
+                origin: Origin::Panel,
+                panel: event.panel.clone(),
+                resource: None,
+                record_key: None,
+                event: "account_deleted".to_owned(),
+                batch: None,
+                tenant: crate::tenancy::current_key(),
+                changes: vec![
+                    detail("account", json!(key_text(&event.actor))),
+                    detail("ip", json!(event.ip)),
+                ],
+                restored_from: None,
+            };
+            log.store.record(activity).await
+        }
+    });
 }
 
 fn ended(end: ImportEnd) -> &'static str {

@@ -1,6 +1,8 @@
 pub(crate) mod access_tokens;
+pub(crate) mod account_deletions;
 pub(crate) mod action_runs;
 pub(crate) mod activity;
+pub(crate) mod activity_restores;
 pub(crate) mod ai_clients;
 pub(crate) mod app_authentication;
 pub(crate) mod assets;
@@ -34,6 +36,8 @@ pub(crate) mod oauth_consents;
 pub(crate) mod oauth_tokens;
 pub(crate) mod page_action_runs;
 pub(crate) mod pages;
+#[cfg(feature = "passkeys")]
+pub(crate) mod passkey_logins;
 #[cfg(feature = "passkeys")]
 pub(crate) mod passkeys;
 pub(crate) mod password_confirmations;

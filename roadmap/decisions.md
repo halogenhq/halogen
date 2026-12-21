@@ -967,6 +967,55 @@ Amends:
 - **D73:** no baselines and no `update snapshots` label; the bench and the web's links report.
 - **P36 T36.12:** accessibility per renderer, with no baselines.
 
+### D89: One source for each docs page, rendered in each language, and a third of the words
+
+On 2026-12-21 the maintainer asked to "simplify full docs": restructure them, rewrite them shorter, and ship both to `0.x` and `main`. The style and the level of detail are what serve Halogen best, on evidence. The evidence is two reports in `roadmap/research/`: `docs-2026-12-21-external.md` measures Filament, Laravel, Laravel Rust, Inertia, shadcn, TanStack, Refine, React-Admin, Svelte and Tokio, and `docs-2026-12-21-audit.md` measures Halogen's 627 pages.
+
+- **One source, two renderings.** Each page is written once, with language blocks where Rust and Go differ, and the site renders it whole at `/rust/docs/<version>/...` and `/go/docs/<version>/...`. A reader sees only their language, with D63's URLs, headings and switcher. A procedure that differs end to end, such as an installation, a test setup, a deployment or a package's integration, keeps a whole block per language. Pages that name no language stay in the shared area.
+- **Thirteen sections, about 130 pages.** Get started, Panels, Resources, Forms, Tables, Infolists, Actions, Widgets, Users and access, AI and APIs, Extend, Test and deploy, and Reference. A family of small components shares a page. Each component keeps its own heading, which search scores. Pages for renderer and protocol authors move to an area of their own outside the user sidebar.
+- **A budget of prose words** per page type, samples aside:
+  - a feature or reference page: at most 500 at the median and 1,200 at most;
+  - a how-to: 800;
+  - an explanation: 1,200;
+  - a tutorial chapter: 1,500;
+  - an upgrade guide: 2,000.
+
+  The docs aim at about 220,000 prose words, from 675,000.
+
+- **One feature-page template.** It has these parts, in this order:
+  - one sentence;
+  - the smallest Shop sample with its preview;
+  - the options table, which is the only list of options;
+  - a section named for a task in words, only where a row isn't enough.
+
+  A setter's grammar variants share one row, and one page explains the grammar. The common field and column options live once, on their basics pages. Testing goes to the Test and deploy section. A page's related pages come from its front matter.
+
+- **Each kind of detail has one home.** Security reasoning goes on one page, with a warning only where an option can expose or lose data. Wire detail goes on the shared contract pages. Rationale goes on one explanation page per section. Edge cases go in collapsed blocks. Benchmarks go to the bench report.
+- **Signatures stay in docs.rs and pkg.go.dev.** The hand-written API listings go: the testing reference, the server API and the plugin reference. The docs keep only what an API page can't show: what an option does in the panel, which combinations compile, the Filament name and a live preview.
+- **One upgrade guide per minor, for both languages.** Each opens with an impact index and an estimated time. Renames that the compiler or the boot reports go in one Before and After table. Prose is only for silent changes, each with its impact and what to search for. The sidebar keeps the current minor and the one before it.
+- **Moved pages redirect.** The site's `_redirects` gets one exact 301 line for each moved slug, per version and for its Markdown copy. Links in code, READMEs, plugins and the site point at the page's home. The changelog keeps its history, and the redirects carry its links.
+- **0.x and main both.** The docs are written on `main` and ported to `release/0.5`. The site reads `0.x` from the release branch rather than its tag, so readers get the docs before 0.5.1.
+
+Why:
+
+- **The words are copies, not long pages.** Halogen's field pages are already shorter than Filament's: Select is 2,834 words against 6,466. Several other things inflate the total:
+  - 47% to 60% of each Rust page's prose repeats in its Go page, about 135,000 to 190,000 words.
+  - 79% of the 878 per-option sections restate a row of their table.
+  - The same subject is spread over several pages: performance over 3, authorization over 5, testing 3 times over.
+- **Inertia serves the same languages from one page.** Inertia 3 documents Laravel Rust, Go and PHP in 53 pages with 388 code groups. Laravel PHP is next (P78), and two copies would become three.
+- **D63's reasons for two editions have lapsed.** Go has every page but two old upgrade guides, so a Go block would never be a placeholder. And a page rendered per language still reads whole, which was D63's main point.
+- **Peers keep their totals small.** Filament documents one language in 217,000 prose words. Laravel Rust uses 166,000, in 69 pages. Laravel uses 106 pages and Inertia 53.
+
+Rejected:
+
+- **A tab per sample on one rendered page,** D63's rejected form. A reader would see both languages at once, and procedures would mix.
+- **Keeping two sources and shortening each.** It halves no work, and the copies keep drifting. Merging pages into 335 files would still leave 414,000 words.
+- **Filament's layout,** with a heading, sample and screenshot per setter. That is what makes its pages 6,000 to 10,000 words.
+
+Amends:
+
+- **D63:** the source is one tree, rendered as two languages. The URLs, the neutral headings, the shared area, the page types, the language switch and `llms.txt` per language stay.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc

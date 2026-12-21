@@ -501,6 +501,7 @@ mod tests {
             batch_size: None,
             tenant: tenant.map(str::to_owned),
             changes: Vec::new(),
+            restored_from: None,
             created_at: "2026-12-09T09:00:00Z".into(),
         }
     }

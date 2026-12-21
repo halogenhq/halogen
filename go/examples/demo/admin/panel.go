@@ -230,6 +230,9 @@ func Panel() *halogen.Panel[models.User] {
 		Dashboards(dashboards(comments, meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
+		// The profile's section says why staff don't delete their own
+		// accounts.
+		AccountDeletionFor(policies.DeleteOwnAccount).
 		CustomPages(Calendar(posts, meetups)).
 		// The asset module that the Rust Forge's Vite config builds from
 		// resources/js/halogen, and the theme that Tailwind compiles from its
@@ -268,11 +271,13 @@ func Panel() *halogen.Panel[models.User] {
 		)
 
 	// The visitors of a public deployment share its account, where one
-	// visitor's second factor would lock the others out.
+	// visitor's second factor would lock the others out. A passkey also signs
+	// its staff member in without a password.
 	if _, _, shared := models.SharedAccount(); !shared {
 		panel.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).Passkeys(accounts.NewPasskeyAuthentication()).
-			RequiredFor(policies.RequiresMultiFactorAuthentication))
+			RequiredFor(policies.RequiresMultiFactorAuthentication)).
+			PasskeyLogin()
 	}
 
 	return panel

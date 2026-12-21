@@ -89,8 +89,8 @@ Link the first mention of a concept or an API by its name. What a link looks lik
 | Shared to a language's page | The Rust path, such as `../rust/extending/custom-components.md`, which the site turns into the reader's language |
 | A page to a repository file | `https://github.com/halogenhq/halogen/blob/main/<file>#<anchor>` |
 | A page to an API item or the framework | docs.rs, pkg.go.dev, or `https://laravel.com/<language>/docs/0.x/<page>` |
-| The repository's, crates' and npm packages' READMEs, `SECURITY.md`, `CHANGELOG.md` | The site's URL, since GitHub, crates.io and npm show a page's directives raw and break its relative links. Use `https://halogenhq.dev/rust/docs/0.x/<section>/<page>` and `https://halogenhq.dev/docs/0.x/shared/<page>` for the latest release. |
-| Any of those to a Go page, and `.github/CONTRIBUTING.md` | The site's URL at `main`, while the Go module is untagged and since contributors work on that branch |
+| The repository's, crates', Go module's and npm packages' READMEs, `SECURITY.md`, `CHANGELOG.md` | The site's URL, since GitHub, crates.io, pkg.go.dev and npm show a page's directives raw and break its relative links. Use `https://halogenhq.dev/<language>/docs/0.x/<section>/<page>` and `https://halogenhq.dev/docs/0.x/shared/<page>` for the latest release. |
+| `.github/CONTRIBUTING.md` | The site's URL at `main`, since contributors work on that branch |
 | The demo's and Shop's READMEs | A relative path to the page's file, as in the coverage map's rows |
 
 Verify each destination and its fragment. A comparison links Filament 6.

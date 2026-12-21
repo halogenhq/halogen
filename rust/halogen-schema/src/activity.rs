@@ -68,6 +68,10 @@ pub struct ActivityChange {
     pub masked: bool,
     /// The form's field, which formats both values as the record's View page would.
     pub component: Option<Component>,
+    /// Whether Restore puts the field's old value back for the viewer: the resource is `restorable`, the viewer
+    /// may write the field, and the log kept its old value, which it keeps of no secret, relationship or file.
+    #[serde(default, skip_serializing_if = "crate::components::is_false")]
+    pub restorable: bool,
 }
 
 /// An entry of the activity log, as a viewer sees it.
@@ -79,8 +83,8 @@ pub struct ActivityEntry {
     pub id: String,
     /// What the entry records.
     pub kind: ActivityKind,
-    /// The event: `created`, `updated` or `deleted`, an action's wire name, `page_saved`, or a security
-    /// event's, such as `logged_in`.
+    /// The event: `created`, `updated` or `deleted`, `values_restored` for a restore, an action's wire name,
+    /// `page_saved`, or a security event's, such as `logged_in`.
     pub event: String,
     /// What happened, in the panel's words: "Created", or an action's label.
     pub label: String,
@@ -106,6 +110,47 @@ pub struct ActivityEntry {
     pub changes: Vec<ActivityChange>,
     /// When it happened, in RFC 3339.
     pub created_at: String,
+    /// Where Restore previews the entry's restorable changes, `GET` with `field` for one of them, and puts their
+    /// old values back, `POST` with an [`ActivityRestoreWrite`]: present when the viewer may restore one of them.
+    pub restore_url: Option<String>,
+    /// The entry whose old values this one put back, while the log keeps it.
+    pub restored_from: Option<ActivityRestoredFrom>,
+}
+
+/// The entry whose old values a restore put back.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActivityRestoredFrom {
+    /// The entry's ID, a ULID.
+    pub id: String,
+    /// When it happened, in RFC 3339.
+    pub created_at: String,
+}
+
+/// What Restore would write on the record as it stands, which `GET {restoreUrl}` answers as a write's preview
+/// tells it: each field whose value it changes, with its value now as `old` and the value it puts back as `new`,
+/// and the record's version, which the restore sends back.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActivityRestorePreview {
+    /// The fields that the restore changes, in the form's order: none when the record holds their old values
+    /// already.
+    pub changes: Vec<ActivityChange>,
+    /// The record's version as the preview read it: none for a resource that checks no versions.
+    pub version: Option<Value>,
+}
+
+/// The JSON body of a restore, `POST {restoreUrl}`: the fields whose old values it puts back, and the version
+/// that its preview read.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActivityRestoreWrite {
+    /// The fields, as the entry's changes name them, such as `title` or a locale's `summary.vi`.
+    pub fields: Vec<String>,
+    /// The version that the preview gave, which a save since refuses.
+    pub version: Option<Value>,
 }
 
 /// A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart
@@ -195,5 +240,31 @@ mod tests {
             assistant["origin"],
             json!({ "kind": "assistant", "conversation": "01K7XRWX0E4CMFRGZ8F5T0XFJN" })
         );
+    }
+
+    #[test]
+    fn a_restore_names_the_entry_it_restored_from_and_its_restorable_changes() {
+        let entry = round_trip(ActivityEntry {
+            event: "values_restored".into(),
+            restore_url: Some("/admin/posts/5/activity/01K7XRWX0E4CMFRGZ8F5T0XFJP/restore".into()),
+            restored_from: Some(ActivityRestoredFrom {
+                id: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into(),
+                created_at: "2026-12-08T10:00:00Z".into(),
+            }),
+            changes: vec![ActivityChange {
+                field: "title".into(),
+                restorable: true,
+                ..ActivityChange::default()
+            }],
+            ..ActivityEntry::default()
+        });
+        assert_eq!(entry["restoredFrom"]["createdAt"], "2026-12-08T10:00:00Z");
+        assert_eq!(
+            entry["restoreUrl"],
+            "/admin/posts/5/activity/01K7XRWX0E4CMFRGZ8F5T0XFJP/restore"
+        );
+        assert_eq!(entry["changes"][0]["restorable"], true);
+        let preview = round_trip(ActivityRestorePreview::default());
+        assert_eq!(preview, json!({ "changes": [] }));
     }
 }

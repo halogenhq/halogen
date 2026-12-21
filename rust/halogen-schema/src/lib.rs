@@ -63,7 +63,10 @@ mod upload;
 mod width;
 
 pub use action::*;
-pub use activity::{ActivityChange, ActivityEntry, ActivityKind, ActivityOrigin, ActivityOriginKind, ActivityPage};
+pub use activity::{
+    ActivityChange, ActivityEntry, ActivityKind, ActivityOrigin, ActivityOriginKind, ActivityPage,
+    ActivityRestorePreview, ActivityRestoreWrite, ActivityRestoredFrom,
+};
 pub use ai::{AiScope, ConsentResource, ConsentScope, OauthAuthorizeProps, OauthClientInfo, OauthServer};
 pub use api::{AcceptedRun, ActionRunResult, PanelActionResult, RecordPage, RunState, RunStatus};
 pub use assistant::*;

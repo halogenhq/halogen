@@ -52,8 +52,10 @@ pub fn panel() -> Panel<User, Write> {
         .without_login()
         .registration::<SignUpPage>()
         .email_verification()
-        // A writer keeps their byline and their AI access on their portal profile.
+        // A writer keeps their byline and their AI access on their portal profile, where a freelance writer deletes
+        // their account.
         .profile::<PortalProfilePage>()
+        .account_deletion_for(ability!(PortalPolicy::delete_own_account))
         .tenant::<Publication>()
         // The portal has no dashboard: a writer comes to write.
         .home_url_with(|_| DraftResource::url_in::<Write>(ResourcePage::Index))

@@ -2,16 +2,19 @@ package halogen
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
-	"hash/fnv"
 	"maps"
 	"net/http"
 	"reflect"
 	"slices"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -542,17 +545,39 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 	if !r.hasPages() {
 		return r.checkInput(ctx, record, w)
 	}
+	form, err := r.validationForm(ctx, operation, record, w)
+	if err != nil {
+		return written{}, err
+	}
+	checked, err := validate.Check(r.withUnique(r.withHeldItems(ctx, record), record), form)
+	if err != nil {
+		return written{}, err
+	}
+	if err := r.checkRelated(ctx, record, form, checked, w.session, w.check); err != nil {
+		return written{}, err
+	}
+	if w.check != nil {
+		return written{}, stepValidation(ctx, r.resolved.inputs, r.resolved.stepHooks, operation, *w.check, checked.Sent)
+	}
+	if err := checkCurrentPasswords(ctx, form.Fields(checked.Validated), w.values); err != nil {
+		return written{}, err
+	}
+	return r.take(form, checked)
+}
+
+// validationForm returns the form that checks w on operation, over record on an edit.
+func (r *resource) validationForm(ctx context.Context, operation schema.Operation, record any, w write) (validate.Form, error) {
 	var stored schema.ResourceRecord
 	if record != nil {
 		var err error
 		if stored, err = wire.Record(record); err != nil {
-			return written{}, err
+			return validate.Form{}, err
 		}
 	}
 	isPart := operation == schema.OperationEdit && w.kind.isPart()
 	values, err := fillTranslations(r.resolved.inputs, w.values, stored)
 	if err != nil {
-		return written{}, err
+		return validate.Form{}, err
 	}
 	form := validate.Form{
 		Inputs:    w.inputs(r.resolved.inputs),
@@ -586,20 +611,24 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 		}
 		return access, nil
 	}
-	checked, err := validate.Check(r.withUnique(r.withHeldItems(ctx, record), record), form)
+
+	return form, nil
+}
+
+// writableNow returns the columns of record's edit form that a save by the user on ctx would write, as the record
+// stands: neither its form's lock, a field's ability, the record's disabled state nor an expression over its values
+// keeps them out.
+func (r *resource) writableNow(ctx context.Context, record any) (map[string]bool, error) {
+	reason, err := r.formLockReason(ctx, record)
+	if err != nil || reason != "" {
+		return nil, err
+	}
+	form, err := r.validationForm(ctx, schema.OperationEdit, record, write{kind: writeForm})
 	if err != nil {
-		return written{}, err
+		return nil, err
 	}
-	if err := r.checkRelated(ctx, record, form, checked, w.session, w.check); err != nil {
-		return written{}, err
-	}
-	if w.check != nil {
-		return written{}, stepValidation(ctx, r.resolved.inputs, r.resolved.stepHooks, operation, *w.check, checked.Sent)
-	}
-	if err := checkCurrentPasswords(ctx, form.Fields(checked.Validated), w.values); err != nil {
-		return written{}, err
-	}
-	return r.take(form, checked)
+
+	return validate.Writable(ctx, form)
 }
 
 // The rules that a field has over the record beside its own.
@@ -1031,7 +1060,7 @@ func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVe
 		return schema.RecordVersion{}, err
 	}
 
-	return hashVersion([]any{version, attributes})
+	return hashVersion(ctx, []any{version, attributes})
 }
 
 // A cell of the list and an undo carry the record's own version, since they write no value that the page's version
@@ -1074,19 +1103,26 @@ func (r *resource) recordVersion(ctx context.Context, record any) (schema.Record
 		return schema.RecordVersion{}, err
 	}
 
-	return hashVersion(attributes)
+	return hashVersion(ctx, attributes)
 }
 
-func hashVersion(of any) (schema.RecordVersion, error) {
+// A client that could compute the hash would check its guesses at a value that it doesn't see, so the application's key
+// keys it: the oldest of its keys, so that a form which was open as they rotated still saves.
+func hashVersion(ctx context.Context, of any) (schema.RecordVersion, error) {
 	// A raw value, such as a join row's, holds its members in the order its map gave them.
 	encoded, err := json.Marshal(of, json.Deterministic(true), jsontext.ReorderRawObjects(true))
 	if err != nil {
 		return schema.RecordVersion{}, err
 	}
-	hash := fnv.New64a()
+	encrypter, err := crypt.From(ctx)
+	if err != nil {
+		return schema.RecordVersion{}, err
+	}
+	keys := encrypter.Keys()
+	hash := hmac.New(sha256.New, keys[len(keys)-1])
 	hash.Write(encoded)
 
-	return schema.StringVersion(fmt.Sprintf("%016x", hash.Sum64())), nil
+	return schema.StringVersion(hex.EncodeToString(hash.Sum(nil)[:8])), nil
 }
 
 func setField(field reflect.Value, value any) error {

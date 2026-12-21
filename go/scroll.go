@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/inertia"
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
@@ -62,8 +63,60 @@ func (r *resource) cursorPage(req *web.Request, listing bind.Listing, page pagin
 		}
 		return pagination.NewCursor(items, page, pagination.Cursor{}, pagination.Cursor{}), nil
 	}
-	page.Cursor, _ = pagination.ParseCursor(optional.Value(query.Cursor))
-	return listing.CursorPage(req, page)
+	requested, cursor := r.openCursor(req, optional.Value(query.Cursor))
+	page.Cursor = cursor
+	found, err := listing.CursorPage(req, page)
+	if err != nil {
+		return nil, err
+	}
+	previous, err := r.sealCursor(req, found.PreviousCursor())
+	if err != nil {
+		return nil, err
+	}
+	next, err := r.sealCursor(req, found.NextCursor())
+	if err != nil {
+		return nil, err
+	}
+	page.Cursor = requested
+
+	return pagination.NewCursor(found.Items(), page, previous, next), nil
+}
+
+// A pageCursor is a list's cursor as it travels: sealed, for the list that gave it. The framework's own tells the values
+// that its record's order compares, which a list may mask or never show, and reads the records around any others that a
+// request writes in one.
+type pageCursor struct {
+	Panel    string
+	Resource string
+	Cursor   string
+}
+
+const sealedCursor = "sealed"
+
+func (r *resource) sealCursor(ctx context.Context, cursor pagination.Cursor) (pagination.Cursor, error) {
+	if cursor.IsZero() {
+		return cursor, nil
+	}
+	sealed, err := crypt.Encrypt(ctx, pageCursor{Panel: panelOf(ctx), Resource: r.labels.Slug, Cursor: cursor.String()})
+	if err != nil {
+		return pagination.Cursor{}, err
+	}
+
+	return pagination.Cursor{Values: map[string]any{sealedCursor: sealed}}, nil
+}
+
+// openCursor returns the cursor that text seals, with the one that it holds. Text that isn't a cursor of this list
+// reads as its first page.
+func (r *resource) openCursor(ctx context.Context, text string) (requested, opened pagination.Cursor) {
+	requested, _ = pagination.ParseCursor(text)
+	sealed, _ := requested.Values[sealedCursor].(string)
+	held, err := crypt.Decrypt[pageCursor](ctx, sealed)
+	if err != nil || held.Panel != panelOf(ctx) || held.Resource != r.labels.Slug {
+		return pagination.Cursor{}, pagination.Cursor{}
+	}
+	opened, _ = pagination.ParseCursor(held.Cursor)
+
+	return requested, opened
 }
 
 type scrollPage struct {

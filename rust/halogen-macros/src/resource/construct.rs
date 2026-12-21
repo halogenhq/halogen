@@ -335,6 +335,7 @@ pub(super) fn facts(parts: &FactParts) -> TokenStream {
     let has_global_search = args.global_search.is_some();
     let has_activity_log = is_resource && !args.without_activity_log;
     let has_discussions = is_resource && args.discussions;
+    let is_restorable = is_resource && args.restorable;
     quote! {
         ::halogen::macro_support::ResourceFacts {
             title_attribute: #title_column,
@@ -367,6 +368,7 @@ pub(super) fn facts(parts: &FactParts) -> TokenStream {
             has_global_search: #has_global_search,
             has_activity_log: #has_activity_log,
             has_discussions: #has_discussions,
+            is_restorable: #is_restorable,
             has_development: #is_resource,
             decode: fill_value,
             record_pages: #record_pages,

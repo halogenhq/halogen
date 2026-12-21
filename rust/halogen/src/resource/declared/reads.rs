@@ -13,7 +13,7 @@ use crate::resource::engine::options::{can_choose, record_options, record_option
 use crate::resource::engine::record_navigation::record_navigation;
 use crate::resource::{
     BoxFuture, ErasedRecord, IndexRecords, Narrowing, PageReader, RecordAbility, RecordOptions, ResourceSchema as _,
-    Seen, TableQuery, ViewedRecords,
+    Seen, TableQuery, ViewedRecords, changed_values,
 };
 use crate::schema::props::{ColumnSummaries, RecordNavigation};
 use crate::schema::{self, Operation};
@@ -179,6 +179,20 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
             return Box::pin(async { Ok(None) });
         }
         Box::pin(async move { self.edit_form().page_version(record).await })
+    }
+
+    fn changed_by_fill<'a>(
+        &'a self,
+        record: &'a ErasedRecord<'a>,
+        shown: &'a Map<String, Value>,
+    ) -> BoxFuture<'a, Vec<String>> {
+        Box::pin(async move {
+            let edit = self.edit_form();
+            if !edit.writes.has_fill {
+                return Ok(Vec::new());
+            }
+            Ok(changed_values(shown, &edit.page_record(record).await?))
+        })
     }
 
     fn record_attributes(&self, record: &ErasedRecord<'_>, names: &[&str]) -> laravel::Result<Map<String, Value>> {

@@ -118,6 +118,7 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
         }
         fields.push(field_description);
     }
+    let reached = run_action::reached(toolbox, resource).await?;
     let mut tools = Vec::new();
     for tool in Tool::ALL {
         if tool == Tool::SearchRecords && resource.global_search().is_none() {
@@ -125,10 +126,7 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
         }
         let reaches = match tool.operation() {
             Some(operation) => toolbox.can(resource, operation).await?.is_allowed(),
-            None => {
-                !run_action::reached(toolbox, resource).await?.is_empty()
-                    || !super::relationships::reached(toolbox, resource).await?.is_empty()
-            }
+            None => !reached.is_empty() || !super::relationships::reached(toolbox, resource).await?.is_empty(),
         };
         if reaches {
             tools.push(tool.name());
@@ -157,8 +155,7 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
     } else {
         Value::Null
     };
-    let actions: Vec<Value> = schema
-        .actions
+    let actions: Vec<Value> = reached
         .iter()
         .map(|action| {
             let tool = exposure
@@ -200,13 +197,16 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
             }));
         }
     }
+    let title_attribute = declared
+        .record_title_attribute
+        .filter(|attribute| !exposure.excluded_fields().contains(&attribute.as_str()));
     Ok(json!({
         "resource": resource.identity().slug(),
         "label": resource.navigation().navigation_label(),
         "recordLabel": resource.identity().model_label(),
         "description": exposure.description(),
         "key": declared.record_route_key_name,
-        "titleAttribute": declared.record_title_attribute,
+        "titleAttribute": title_attribute,
         "parent": parent,
         "fields": fields,
         "reads": reads,

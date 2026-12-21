@@ -100,6 +100,18 @@ func TestAPanelWithoutLoginSendsGuestsToTheApplicationsLogin(t *testing.T) {
 // the users requires it.
 func (user) FindForSocialLogin(context.Context, *social.Profile) (*user, error) { return nil, nil }
 
+func TestAPasskeyLoginNeedsPasskeysAndALoginPage(t *testing.T) {
+	message := boot(t, halogen.NewPanel("write", everyone).WithoutLogin().PasskeyLogin())
+	for _, want := range []string{
+		"halogen: the write panel has a passkey login and no login page, where its button shows: drop WithoutLogin",
+		"halogen: the write panel has a passkey login but no passkeys, which users add on their profile",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
 func TestAPanelWithoutLoginRefusesALoginPageOrASocialLogin(t *testing.T) {
 	message := boot(t, halogen.NewPanel("write", everyone).WithoutLogin().
 		Login(accounts.NewLogin[struct{}]()).

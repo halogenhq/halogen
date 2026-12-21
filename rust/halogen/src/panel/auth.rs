@@ -10,17 +10,18 @@ use laravel::time::ZonedDateTimeArithmetic;
 
 use super::{AnyPanel, LOGIN_PAGE, Panel};
 use crate::PanelUser;
+use crate::auth::account_deletion::AccountDeletion;
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::{Provider, SocialLogin};
 use crate::auth::{
-    AuthRoutes, AuthSlugs, HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login,
+    AuthRoutes, AuthSlugs, HasAccountDeletion, HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login,
     MultiFactorAuthentication, MultiFactorAuthenticationProvider, PanelLogin, PanelRequestPasswordReset,
     PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, timebox,
 };
 use crate::http::routes::{self, Verification};
 use crate::panel_id::{Admin, PanelId};
-use crate::resource::Resource;
+use crate::resource::{BoxAbility, Resource};
 use crate::schema::Icon;
 
 const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
@@ -31,7 +32,9 @@ pub(crate) struct Auth<U> {
     pub(crate) registration: Option<AuthRoutes>,
     pub(crate) email_change: Option<EmailChangeRoutes>,
     pub(crate) social_login: Option<SocialLogin>,
+    pub(crate) passkey_login: Option<AuthRoutes>,
     pub(crate) impersonation: Option<ImpersonationRoutes>,
+    pub(crate) account_deletion: Option<AccountDeletion<U>>,
     pub(crate) guest_access: bool,
     pub(crate) password_confirmation_timeout: i64,
     pub(crate) timebox: Duration,
@@ -59,7 +62,9 @@ impl<U: PanelUser> Default for Auth<U> {
             registration: None,
             email_change: None,
             social_login: None,
+            passkey_login: None,
             impersonation: None,
+            account_deletion: None,
             guest_access: false,
             password_confirmation_timeout: confirmation::DEFAULT_TIMEOUT_SECONDS,
             timebox: timebox::DEFAULT_BUDGET,
@@ -82,7 +87,9 @@ impl<U> Clone for Auth<U> {
             registration: self.registration,
             email_change: self.email_change,
             social_login: self.social_login.clone(),
+            passkey_login: self.passkey_login,
             impersonation: self.impersonation,
+            account_deletion: self.account_deletion.clone(),
             guest_access: self.guest_access,
             password_confirmation_timeout: self.password_confirmation_timeout,
             timebox: self.timebox,
@@ -257,6 +264,30 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
+    /// Offers **Sign in with a passkey** on the login page, and the browser's passkey autofill in its
+    /// login field: a passkey that the user added on their profile signs them in without a password,
+    /// past the second factor, since it proves possession of the device and its biometric or PIN.
+    ///
+    /// `{panel}/{login}/passkey` answers the WebAuthn request options to a `GET`, 60 a minute per
+    /// network, and signs the user in from the assertion that a `POST` sends, under the login's
+    /// [`timebox`](Self::timebox) and its [`login_rate_limit`](Self::login_rate_limit), as
+    /// `HasPasskeys::find_for_passkey_login` finds them and the panel's access rule lets them in.
+    /// `/.well-known/passkey-endpoints` points password managers at the profile, where users add
+    /// and remove passkeys.
+    ///
+    /// The panel fails to boot without its login page, and without
+    /// [`MultiFactorAuthentication::passkeys`].
+    #[cfg(feature = "passkeys")]
+    pub fn passkey_login(mut self) -> Self
+    where
+        U: crate::auth::HasPasskeys,
+    {
+        self.checks.sets("passkey_login");
+        self.auth.passkey_login = Some(routes::passkey_login::<U, I>);
+        self.bind("its passkey login");
+        self
+    }
+
     /// Lets the users whom [`HasImpersonation::can_impersonate`] allows act as others through
     /// [`ImpersonateAction`](crate::action::ImpersonateAction), on a resource of the panel's users:
     /// the session keeps the impersonator's key, every page shows a banner with "Stop impersonating",
@@ -272,6 +303,48 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             link: routes::impersonation_link::<U, I>,
         });
         self.bind("its impersonation");
+        self
+    }
+
+    /// Lets every user delete their own account from the [`profile`](Self::profile), whose section
+    /// asks them to confirm it's them, as [`password_confirmation`](Self::password_confirmation) does,
+    /// before it deletes anything. [`account_deletion_for`](Self::account_deletion_for) lets a policy
+    /// decide who may.
+    pub fn account_deletion(self) -> Self
+    where
+        U: HasAccountDeletion,
+    {
+        self.deletes_accounts(None)
+    }
+
+    /// Lets the users whom `ability` allows delete their own account from the
+    /// [`profile`](Self::profile), such as `ability!(AdminPolicy::delete_own_account)`: the section
+    /// shows a denial's reason in place of its button, and a `DELETE` that it refuses answers `403`
+    /// with that reason. A user who acts as another may not.
+    ///
+    /// The section's `DELETE {profile}` asks for a recent confirmation, then, in one database
+    /// transaction, dispatches [`AccountDeleted`](crate::events::AccountDeleted) and runs
+    /// [`HasAccountDeletion::delete_account`]. It then logs the user out, which ends the session, and
+    /// leads to the login page. The user's other sessions and remember cookies find no user from then
+    /// on. The panel fails to boot without a profile.
+    pub fn account_deletion_for<F, M>(self, ability: F) -> Self
+    where
+        U: HasAccountDeletion,
+        F: crate::IntoAbility<U, (), M>,
+        M: 'static,
+    {
+        self.deletes_accounts(Some(BoxAbility::new(ability)))
+    }
+
+    fn deletes_accounts(mut self, ability: Option<BoxAbility<U>>) -> Self
+    where
+        U: HasAccountDeletion,
+    {
+        self.checks.sets("account_deletion");
+        self.auth.account_deletion = Some(AccountDeletion {
+            ability,
+            routes: routes::account_deletion::<U, I>,
+        });
         self
     }
 
@@ -461,6 +534,16 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         problems
             .push("it has a social login and no login page, where its buttons show: drop `without_login()`".to_owned());
     }
+    if panel.auth.passkey_login.is_some() {
+        problems.extend(passkey_login_problems(panel));
+    }
+    if panel.auth.account_deletion.is_some() && panel.auth.profile.is_none() {
+        problems.push(
+            "it has account deletion but no profile, where its section shows: add one with \
+             `.profile::<EditProfile>()`"
+                .to_owned(),
+        );
+    }
     for resource in &panel.resources {
         if panel.auth.impersonation.is_none() && impersonates(&**resource) {
             problems.push(format!(
@@ -493,6 +576,31 @@ fn multi_factor_authentication_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Ve
         problems.push(
             "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
              `.profile::<EditProfile>()`"
+                .to_owned(),
+        );
+    }
+    problems
+}
+
+fn passkey_login_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut problems = Vec::new();
+    if panel.auth.login.is_none() {
+        problems.push(
+            "it has a passkey login and no login page, where its button shows: drop `without_login()`".to_owned(),
+        );
+    }
+    #[cfg(feature = "passkeys")]
+    let has_passkeys = panel
+        .auth
+        .multi_factor_authentication
+        .as_ref()
+        .is_some_and(|mfa| mfa.passkeys.is_some());
+    #[cfg(not(feature = "passkeys"))]
+    let has_passkeys = false;
+    if !has_passkeys {
+        problems.push(
+            "it has a passkey login but no passkeys, which users add on their profile: add \
+             `MultiFactorAuthentication::new().passkeys(PasskeyAuthentication::new())`"
                 .to_owned(),
         );
     }

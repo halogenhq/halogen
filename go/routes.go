@@ -31,6 +31,7 @@ func (p *panel) routes(route *routing.Router) {
 			Limits(web.Limits{Body: 64 << 10})
 	}
 	p.readinessRoute(route)
+	p.passkeyEndpointsRoute(route)
 	p.aiRoutes(route)
 	p.apiRoutes(route)
 	// The messages are the same for everyone, so the route has no session
@@ -64,6 +65,7 @@ func (p *panel) routes(route *routing.Router) {
 			if !p.account.withoutLogin {
 				route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
 				route.Post("/"+p.loginSlug(), p.login)
+				p.passkeyLoginRoutes(route)
 			}
 			p.passwordResetRoutes(route)
 		})
@@ -208,6 +210,10 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	blocks.Where("preview", routing.In("preview")).
 		Post("/{fields}/{field}/{blocks}/{block}/{preview}", handle((*resourcePages).storedBlockPreview)).Name("fields.blocks.stored-preview")
 	part.Get("/fields/{field}/mentions", handle((*resourcePages).editorMentions)).Name("fields.mentions")
+	if p.activity.log != nil && pages.resource.restorable && pages.resource.hasActivityLog() {
+		part.Get("/{record}/activity/{entry}/restore", handle((*resourcePages).previewRestore)).Name("activity.restore.show")
+		route.Post("/{record}/activity/{entry}/restore", handle((*resourcePages).restoreValues)).Name("activity.restore.store")
+	}
 	route.Get("/{record}/edit", handle((*resourcePages).edit)).Name("edit")
 	live.Patch("/{record}", handle((*resourcePages).update)).Name("update")
 	live.Post("/{record}/actions/{action}", handle((*resourcePages).action)).Name("actions")
