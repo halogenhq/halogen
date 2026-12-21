@@ -282,6 +282,7 @@ func (a AdjustedTable) Table(table schema.Table) (schema.Table, error) {
 	table.Filters = slices.Clone(table.Filters)
 	table.Tabs = slices.Clone(table.Tabs)
 	table.Groups = slices.Clone(table.Groups)
+	table.ColumnGroups = slices.Clone(table.ColumnGroups)
 	table.FiltersFormSchema = slices.Clone(table.FiltersFormSchema)
 	for _, part := range a {
 		switch part.Part {
