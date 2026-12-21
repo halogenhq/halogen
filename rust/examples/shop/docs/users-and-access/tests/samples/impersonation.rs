@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/users-and-access/impersonation.md.
+//! The test samples of docs/users-and-access/impersonation.md.
 
 mod test_restoration_denied_targets {
     //#region users-and-access/impersonation/4

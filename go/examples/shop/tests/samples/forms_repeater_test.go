@@ -12,7 +12,7 @@ import (
 	shop "shop/admin"
 	"shop/database/factories"
 	repeater "shop/docs/forms/repeater/admin"
-	scoping "shop/docs/resources/scoping/admin"
+	scoping "shop/docs/users-and-access/authorization/scoping/admin"
 	"shop/models"
 	"shop/policies"
 )

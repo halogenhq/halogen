@@ -25,7 +25,7 @@ The generated `OauthClient` keeps the client's ID, its name, its optional links,
 
 The derive implements `halogen::store::OauthStore` and `halogen::store::EnterpriseIdentityStore` over `OauthClient` and the models of `crate::models` named `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity`. `#[oauth(..)]` names other models with `consents`, `codes`, `tokens` and `identities`, and the panel's user with `user` when it isn't `crate::models::User`. A consent's row keeps its server's URL in `resource`.
 
-The store keeps the SHA-256 hashes of the codes and of the tokens' secrets, never the secrets, and rotates a refresh token in one transaction. It finds an [identity provider](enterprise.md)'s user by a verified email address, so the user model implements `laravel::auth::MustVerifyEmail`, as [email verification](../users-and-access/email-verification.md) describes, or the derive doesn't compile.
+The store keeps the SHA-256 hashes of the codes and of the tokens' secrets, never the secrets, and rotates a refresh token in one transaction. It finds an [identity provider](enterprise.md)'s user by a verified email address, so the user model implements `laravel::auth::MustVerifyEmail`, as [email verification](../../users-and-access/registration.md#email-verification) describes, or the derive doesn't compile.
 
 A panel with neither an MCP server nor an HTTP API has nothing for the tokens to reach, and fails its boot check:
 

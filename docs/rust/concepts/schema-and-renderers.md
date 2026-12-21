@@ -5,7 +5,7 @@ type: explanation
 related:
   - shared/schema
   - extending/renderer-integration
-  - concepts/authorization
+  - users-and-access/authorization
   - getting-started/compatibility
 ---
 
@@ -43,7 +43,7 @@ A user can open two products with identical controls and different values. The p
 | Shared props | Panel shell, user, navigation and the URL of the locale's messages |
 | Flash | Toasts or conflict details from the preceding operation |
 
-By default Halogen projects the attributes the page needs. A column's presence on the model alone doesn't expose it. [Field authorization](../forms/field-authorization.md) can narrow the projection further. If you disable projection, review everything the model serializes.
+By default Halogen projects the attributes the page needs. A column's presence on the model alone doesn't expose it. [Field authorization](../../users-and-access/authorization.md#field-authorization) can narrow the projection further. If you disable projection, review everything the model serializes.
 
 On a partial reload, leaving a prop out can preserve its earlier value. Sending `null` can clear it. For props that allow both, Rust uses `Option<Option<T>>` with double-option deserialization. The outer option records presence and the inner one represents the nullable value.
 
@@ -70,6 +70,6 @@ This separation also lets a server test inspect exactly which fields reached the
 ## See also
 
 - **How-to** [Build an asset module](../extending/asset-modules.md)
-- **How-to** [Control field access](../forms/field-authorization.md)
+- **How-to** [Control field access](../../users-and-access/authorization.md#field-authorization)
 - **Reference** [The schema](../../shared/schema.md)
 - **Testing** [Compare role snapshots](../testing/authorization.md#keep-each-roles-view-in-a-snapshot)

@@ -89,7 +89,7 @@ Two fields that aren't pointers always require a record. When both are pointers,
 
 ### Who sees and changes it [#access]
 
-`VisibleFor` leaves the relationship and its record out of the page for a user whom the ability denies, and the server neither validates nor writes it. `EditableFor` shows it read-only to that user. [Control who sees and changes a field](field-authorization.md) covers both.
+`VisibleFor` leaves the relationship and its record out of the page for a user whom the ability denies, and the server neither validates nor writes it. `EditableFor` shows it read-only to that user. [Control who sees and changes a field](../../users-and-access/authorization.md#field-authorization) covers both.
 
 [`MorphToSelect.VisibleFor` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelect.VisibleFor)
 
@@ -197,5 +197,5 @@ In a list's items, request the options of the item field's path, `/admin/carouse
 - Reference: [Relationship selects](relationship-select.md)
 - Reference: [Repeater](repeater.md)
 - How-to: [Make options follow other fields](dependent-options.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test forms](../testing/forms.md)

@@ -9,11 +9,11 @@ related:
   - testing/actions
 prerequisites:
   - actions
-  - concepts/authorization
+  - users-and-access/authorization
 filament: Action
 ---
 
-Put **Cancel order** on open orders. Ask the user to confirm, check the [order policy](../concepts/authorization.md) and show the order number after the write. Start with a registered `OrderResource`.
+Put **Cancel order** on open orders. Ask the user to confirm, check the [order policy](../../users-and-access/authorization.md#policies-and-scopes) and show the order number after the write. Start with a registered `OrderResource`.
 
 ## Generate the action
 

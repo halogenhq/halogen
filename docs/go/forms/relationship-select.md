@@ -233,5 +233,5 @@ This [test](../testing/forms.md) serves Shop's panel with a product form that cr
 
 - Reference: [Select](select.md)
 - How-to: [Validate input](validation.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test forms](../testing/forms.md)

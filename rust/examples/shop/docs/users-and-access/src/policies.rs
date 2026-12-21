@@ -1,4 +1,4 @@
-//! The samples of docs/rust/users-and-access/policies.md.
+//! The samples of docs/users-and-access/policies.md.
 
 pub mod policy_signatures {
     //#region users-and-access/policies/1
@@ -30,12 +30,20 @@ pub mod policy_signatures {
             }
         }
 
-        pub fn ship(_user: &User, order: &Order) -> Access {
+        pub fn share_views(user: &User) -> bool {
+            user.is_admin()
+        }
+
+        pub fn discuss(_user: &User, order: &Order) -> Access {
             if order.status.is_open() {
                 Access::allow()
             } else {
-                Access::deny("Only a pending or processing order ships.")
+                Access::deny("This order's discussion is closed.")
             }
+        }
+
+        pub fn moderate_discussion(user: &User, _order: &Order) -> bool {
+            user.is_admin()
         }
     }
     //#endregion users-and-access/policies/1

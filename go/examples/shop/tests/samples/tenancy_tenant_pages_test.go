@@ -11,8 +11,8 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
-	"shop/docs/tenancy/tenant-pages/admin"
-	menu "shop/docs/tenancy/tenant-pages/menu"
+	"shop/docs/users-and-access/tenant-pages/admin"
+	menu "shop/docs/users-and-access/tenant-pages/menu"
 	"shop/models"
 	"shop/tests"
 )

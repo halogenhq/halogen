@@ -1,4 +1,4 @@
-//#region tenancy/tenant-pages/3
+//#region users-and-access/tenant-pages/3
 use halogen::form::{Form, TextInput};
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
@@ -50,4 +50,4 @@ impl halogen::Page for RegisterStorePage {
         Ok(ActionResult::none().redirect(halogen::tenancy::url(&store)?))
     }
 }
-//#endregion tenancy/tenant-pages/3
+//#endregion users-and-access/tenant-pages/3

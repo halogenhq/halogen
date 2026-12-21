@@ -150,7 +150,7 @@ Under tenants, a record that exists shows wherever its scope and policy allow. E
 
 A [record store](record-stores.md#declare-capabilities)'s `find` answers alike for a deleted record and for one outside the reader's reach. The log asks the store's `exists` about such a record. A store that doesn't declare `Exists` keeps its entries hidden, since the record may be another user's.
 
-What someone changed on their [profile](../users-and-access/profile.md) shows to them alone. The other readers see that the profile was saved.
+What someone changed on their [profile](../../users-and-access/profile.md) shows to them alone. The other readers see that the profile was saved.
 
 An action's entry reads with the action's label, or with its name in words when the panel has no action of that name.
 

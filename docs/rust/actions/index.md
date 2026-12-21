@@ -8,7 +8,7 @@ related:
   - actions/built-in-actions
   - actions/reference
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 filament: Action
 ---
 
@@ -38,7 +38,7 @@ Return `ActionResult` to report success, navigation, a file or partial work. Use
 
 Filament's named actions describe the same application tasks. Halogen registers Rust types so the compiler checks the resource and input of each caller. A renamed action exposes Rust callers at compilation; an explicit ID preserves its public URL.
 
-Read [Policies and record scopes](../concepts/authorization.md) before defining access rules.
+Read [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes) before defining access rules.
 
 ## Guides
 
