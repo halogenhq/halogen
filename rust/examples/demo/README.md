@@ -169,7 +169,7 @@ The suite seeds once and signs each persona in once. Scenarios create the record
 
 Server rendering uses the next port, `INERTIA_SSR` and the Node process prepared by `halogen:ssr` on port 13714. Run one suite at a time. `BASE_URL` skips that setup. Docker runs WebKit in Playwright's Linux image on the base port plus 1,000.
 
-`npm run trace` runs `trace.spec.ts` on its own seed without Docker. It measures the dashboard, Posts and a post form in the browser and with server rendering. See `test-results/trace-rust.json` or `trace-go.json` and the limits in `trace-budgets.ts`.
+`npm run trace` runs `trace.spec.ts` on its own seed without Docker. It measures the dashboard, Posts and a post form in the browser and with server rendering. See `test-results/trace-rust.json` or `trace-go.json`.
 
 The `e2e` label runs scenarios and the trace on a pull request. The nightly run includes WebKit.
 
