@@ -106,7 +106,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 - **Pushes to `main`** run every job, one run at a time. Never cancel a run on `main`. Let it finish so its result tells us whether `main` is sound. The most recent push runs next.
 - **The `e2e` label** adds the browser suite and a trace against both Forges on PostgreSQL.
 - **The full round** runs `ci.yml` and `full.yml` on the same commit each night on `main` and on pushes to release branches. Trigger it by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other database engines, each framework's latest patch, the browser suite with WebKit, a first install on each language's skeleton, a generated plugin, checks of the crates on their oldest toolchain and as packages, and a report of the links on the web.
-- **Weekly**, `laravel.yml` tests both implementations on the frameworks' `0.x` branches. A failure signals work for the next minor's port and never blocks a release. `bench.yml` compares each Forge's benchmark with its last passing report.
+- **Weekly**, `laravel.yml` tests both implementations on the frameworks' `0.x` branches. A failure signals work for the next minor's port and never blocks a release. `bench.yml` reports each Forge's benchmark beside its previous report, and fails only when a request fails.
 - **Daily**, `deploy.yml` deploys The Forge.
 
 ## Rules

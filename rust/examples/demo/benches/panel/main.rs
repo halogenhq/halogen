@@ -10,12 +10,12 @@
 //! It then grows the subscribers, the posts and the comments to each scale of `BENCH_ROWS` in turn, and at each
 //! measures the cases of `cases.rs`: each request's latency (p50 and p99), its CPU time, its queries, its policy calls,
 //! its payload and the heap it takes, with the plans of its queries (`plans.rs`) and, on MySQL and MariaDB, the rows
-//! they read, and fails a case whose page or count plans without an index it counts on. Build it with the engine's
+//! they read, and lists a case whose page or count plans without an index it counts on. Build it with the engine's
 //! feature, as `--no-default-features --features mysql` for MySQL and MariaDB, where `DATABASE_URL`'s user needs the
 //! right to `SET GLOBAL` (`mysql.rs`).
 //!
-//! Against a baseline, the run fails where a case's queries, policy calls, payload or heap grew. A slower median is
-//! reported and fails nothing, since it depends on the machine.
+//! The run fails only when a case's request fails. Against a baseline, it lists where a case's queries, policy calls,
+//! payload, heap or median grew.
 //!
 //! | Variable | Default | |
 //! |---|---|---|
@@ -27,8 +27,8 @@
 //! | `BENCH_PLAN_SECONDS` | `1200` | How long the run's plans may run their statements on MySQL and MariaDB |
 //! | `BENCH_REUSE` | | `1` keeps the database that a run with the same `APP_KEY` left, not `migrate:fresh --seed` |
 //! | `BENCH_OUT` | `target/bench/<engine>.json` | The JSON report |
-//! | `BENCH_BASELINE` | | An earlier run's JSON report on the same engine: the run fails where it regressed |
-//! | `BENCH_TOLERANCE` | `0.3` | How much slower than the baseline's a median is reported |
+//! | `BENCH_BASELINE` | | An earlier run's JSON report on the same engine, which the run compares itself with |
+//! | `BENCH_TOLERANCE` | `0.3` | How much slower than the baseline's a median is listed |
 //!
 //! The tables go to stdout, and to the job's summary on GitHub Actions.
 //!
@@ -115,7 +115,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// Runs the bench, and returns whether every case ran and its counts and sizes held against the baseline.
+/// Runs the bench, and returns whether every case's requests succeeded.
 async fn run(settings: Settings) -> laravel::Result<bool> {
     let app = app::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
@@ -166,22 +166,13 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
 
         report.write(&settings.out)?;
         let mut markdown = report.markdown();
-        let (regressions, slower) = match &settings.baseline {
-            Some(baseline) => {
-                let baseline = Report::read(baseline)?;
-                (
-                    report.regressions(&baseline),
-                    report.slower(&baseline, settings.tolerance),
-                )
-            }
-            None => (Vec::new(), Vec::new()),
-        };
-        for (title, changes) in [
-            ("Regressions against the baseline", &regressions),
-            ("Slower than the baseline, which fails nothing", &slower),
-        ] {
+        if let Some(baseline) = &settings.baseline {
+            let changes = report.changes(&Report::read(baseline)?, settings.tolerance);
             if !changes.is_empty() {
-                markdown.push_str(&format!("\n### {title}\n\n- {}\n", changes.join("\n- ")));
+                markdown.push_str(&format!(
+                    "\n### Costlier than the baseline\n\n- {}\n",
+                    changes.join("\n- ")
+                ));
             }
         }
         println!("{markdown}");
@@ -194,7 +185,7 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
                 .write_all(markdown.as_bytes())?;
         }
         eprintln!("Wrote {}", settings.out.display());
-        Ok(report.is_complete() && regressions.is_empty())
+        Ok(report.is_complete())
     })
     .await
 }

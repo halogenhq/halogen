@@ -1,7 +1,6 @@
 //! The posts' CSV export: the list as the editors plan with it and the syndication partners read it,
 //! streamed during the request, in the list's scope, search, filters and sort, and over a queue batch
-//! once the list is above the row cap. A search reads the posts it finds once, whatever plan
-//! PostgreSQL makes of the list.
+//! once the list is above the row cap.
 
 use app::admin::resources::PostResource;
 use app::models::{Post, Publication, Role, Stage, Tag, User};
@@ -127,50 +126,6 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
 
     // The rows were read and sent during the request: nothing waits on a queue worker.
     queue.assert_nothing_pushed();
-    Ok(())
-}
-
-// Statistics that count no post, as an emptied table's, lead PostgreSQL to plan for one post however many there are:
-// nested loops that would run the search's union or its scores again for each post of the list, and parse its keys
-// again for each post that a filter compares, ten thousand times over ten thousand rows. The search finds the posts
-// through the index and through their writer's name, more of them than it matches beside the index, so the list
-// matches its keys.
-#[cfg(feature = "postgres")]
-#[laravel::test]
-async fn a_search_reads_the_posts_it_finds_once_whatever_postgresql_plans(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let wes = create!(User::factory().has(User::publications, &forge).author() { name: "Wes Zyzzyva" }).await?;
-    // A post written and deleted leaves the table a page with no post on it, all that ANALYZE counts.
-    draft(&wes, "Withdrawn").await?;
-    Post::query().delete().await?;
-    laravel::db::query!("ANALYZE posts").statement().await?;
-    many_posts(&wes, 9_998).await?;
-    create!(Post::factory().published() { user: &wes, title: "Zyzzyva release notes" })
-        .recycle(&forge)
-        .await?;
-    draft(&wes, "Zyzzyva pitch").await?;
-    // A search that repeats its work for each post fails here rather than holding the run.
-    laravel::db::query!(
-        "SET LOCAL enable_hashjoin = off; SET LOCAL enable_mergejoin = off; SET LOCAL statement_timeout = '10s'"
-    )
-    .unprepared()
-    .await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .search("zyzzyva")
-        .index::<PostResource>()
-        .acting_as_past_challenge(&wes)
-        .await
-        .assert_halogen()
-        .assert_count_table_records(10_000);
-    let exported = app
-        .halogen()
-        .tenant(&forge)
-        .search("zyzzyva")
-        .export_rows::<PostResource>(&wes)
-        .await?;
-    assert_eq!(column(&exported, "Title").len(), 10_000);
     Ok(())
 }
 

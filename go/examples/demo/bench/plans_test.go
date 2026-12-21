@@ -183,7 +183,7 @@ func sqlitePlan(ctx context.Context, conn *db.DB, sql string) ([]string, error) 
 	return lines, rows.Err()
 }
 
-// checkPlans returns why the plan of the case name reads more than its
+// checkPlans returns how the plan of the case name reads more than its
 // indexes let it, or "" when it doesn't, as Rust's bench checks the same plans:
 // on SQLite, a search of the posts finds them through their full-text table,
 // and its page never reads every post.
