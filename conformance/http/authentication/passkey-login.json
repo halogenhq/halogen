@@ -1,0 +1,99 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A writer who added a passkey on their profile signs in with it from the login page, past the second factor that the passkey proves: the login page offers it, its ceremony asks the device to verify them and to find the passkey itself, and no cache keeps the options. An assertion that doesn't answer the ceremony is refused on the credential and ends the ceremony, and the password managers learn that passkeys are added and managed from the panel.",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "persona": "author", "json": { "password": "password" } },
+            "response": { "status": 302, "redirect": "/admin" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/multi-factor-authentication/passkeys/create",
+                "persona": "author",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "publicKey": {
+                        "authenticatorSelection": { "residentKey": "required", "requireResidentKey": true, "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/passkeys",
+                "persona": "author",
+                "from": "/admin/forge/profile",
+                "json": { "name": "Work laptop" },
+                "passkey": "create"
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/profile" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "props": { "passkeyLoginUrl": "http://localhost/admin/login/passkey", "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/login/passkey", "headers": { "Accept": "application/json" } },
+            "response": {
+                "status": 200,
+                "headers": { "Cache-Control": "no-store" },
+                "json": {
+                    "publicKey": { "challenge": "$any", "userVerification": "required", "$etc": true },
+                    "mediation": "conditional"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login/passkey",
+                "inertia": true,
+                "from": "/admin/login",
+                "json": { "credential": "{}", "remember": false }
+            },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/login", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "errors": { "credential": "This passkey couldn't sign you in. Try again." },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/login/passkey", "headers": { "Accept": "application/json" } },
+            "response": { "status": 200, "json": { "publicKey": { "challenge": "$any", "$etc": true }, "mediation": "conditional" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login/passkey",
+                "inertia": true,
+                "from": "/admin/login",
+                "json": { "remember": false },
+                "passkey": "get"
+            },
+            "response": { "status": 302, "redirect": "/admin" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": { "status": 200, "component": "Halogen/Dashboard", "props": { "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/.well-known/passkey-endpoints" },
+            "response": { "status": 200, "json": { "enroll": "http://localhost/admin", "manage": "http://localhost/admin" } }
+        }
+    ]
+}

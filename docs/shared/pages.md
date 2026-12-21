@@ -101,6 +101,7 @@ Each table lists a component's own props from `pages.schema.json`. A nullable pr
 | Prop | Presence | Meaning |
 |---|---|---|
 | `form` | Required | The login form: the panel's login page's, its login, password and "Remember me" unless the page sets others. |
+| `passkeyLoginUrl` | Optional, nullable | Where a passkey signs the user in, when the panel offers it. A `GET` answers the WebAuthn request options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as `credential` with `remember`. |
 | `registrationUrl` | Optional, nullable | The sign-up page, when the panel has a registration. |
 | `requestPasswordResetUrl` | Optional, nullable | The page that asks for a link to reset a forgotten password, when the panel has one. |
 | `socialProviders` | Optional | The buttons of the providers that the social login offers and the application configured, in order. |

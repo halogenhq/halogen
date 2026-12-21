@@ -19,7 +19,7 @@ A panel has a login page from the start, which takes staff back to the page they
 
 The page is at `/admin/login` in a panel named `admin`. A guest who opens any other page of the panel lands there, and returns to the page they wanted once they log in. A user who is already logged in goes from the login page to the panel's home.
 
-The form asks for the login, the password and **Remember me**. The login is the user's `email`, as in Shop, unless the panel's `LoginField` names another column. The inputs carry the `username` and `current-password` autocomplete tokens for password managers. An unknown account, a wrong password and a user whom the panel's access rule refuses all read **These credentials do not match our records.** With a [second factor](mfa.md) set up, the right credentials lead to its challenge.
+The form asks for the login, the password and **Remember me**. The login is the user's `email`, as in Shop, unless the panel's `LoginField` names another column. The inputs carry the `username` and `current-password` autocomplete tokens for password managers. An unknown account, a wrong password and a user whom the panel's access rule refuses all read **These credentials do not match our records.** With a [second factor](mfa.md) set up, the right credentials lead to its challenge. With a [passkey login](mfa.md#sign-in-with-a-passkey), the page also offers **Sign in with a passkey**, and the login field offers the device's passkeys as the browser autofills it.
 
 The form works before the panel's JavaScript has loaded, and without it. The root view writes it into the page's HTML with its CSRF token, and the browser submits it as a plain form post. A success redirects to the intended page. A failure returns with its error and the login that was typed, never the password. When the script starts, it takes over the form with what the user has typed and the field they are in.
 
@@ -33,13 +33,13 @@ Five failures a minute are allowed from one network, an IPv4 address or an IPv6 
 
 ::include[../../../go/examples/shop/docs/users-and-access/login/limit/panel.go#users-and-access/login/1]{meta='title="admin/panel.go"'}
 
-A second limit allows five failures a minute for one login from one network, and can't be changed. It reads `Ana@example.com`, `ana@example.com` and `ána@example.com` as one login, since a database may match them to one account. A refusal by a [check of your own](customize-auth-pages.md#check-the-request-before-credentials) counts as a failure too. A success clears the second limit and leaves the first as it is.
+A second limit allows five failures a minute for one login from one network, and can't be changed. It reads `Ana@example.com`, `ana@example.com` and `ána@example.com` as one login, since a database may match them to one account. A refusal by a [check of your own](customize-auth-pages.md#check-the-request-before-credentials) counts as a failure too, and a refused passkey counts against the first limit alone, since it names no login. A success clears the second limit and leaves the first as it is.
 
 Past either limit, the panel refuses the attempt before it reads the password, dispatches `Lockout`, and shows the wait under the login field without emptying the form. `r.IP()` has to be the client's address for this to work. Behind a load balancer, [trust it as a proxy](https://laravel.com/go/docs/0.x/middleware#trusting-proxies), or every visitor shares one limit.
 
 ## Make every attempt take as long
 
-An unknown login can be refused before any password is hashed, so the time of an answer could tell an attacker which accounts exist. The panel therefore holds each login attempt, and each request for a [reset link](password-reset.md), until its timebox has passed since the request began. A success waits as a failure does. The timebox is 500 milliseconds unless `Timebox` sets it:
+An unknown login can be refused before any password is hashed, so the time of an answer could tell an attacker which accounts exist. The panel therefore holds each login attempt, each passkey sign-in and each request for a [reset link](password-reset.md), until its timebox has passed since the request began. A success waits as a failure does. The timebox is 500 milliseconds unless `Timebox` sets it:
 
 ::include[../../../go/examples/shop/docs/users-and-access/login/timebox/panel.go#users-and-access/login/2]{meta='title="admin/panel.go"'}
 

@@ -105,6 +105,34 @@ pub(crate) fn translation_matches(
     text.matches(connection, term, folded, SearchMode::Contains)
 }
 
+/// The condition that `M`'s JSON column `passkeys` holds the passkey whose credential ID is `id`, in
+/// unpadded base64url, as `#[derive(HasPasskeys)]` finds a passkey's user: the containment of
+/// PostgreSQL and MySQL, and on SQLite, whose `json_contains` checks no object, each passkey's ID.
+///
+/// # Errors
+///
+/// Fails when `M`'s connection isn't configured.
+#[cfg(feature = "passkeys")]
+pub fn holds_passkey<M: Model>(id: &str) -> laravel::Result<Condition> {
+    let connection = connection::<M>()?;
+    let column = format!("{}.passkeys", M::META.table);
+    Ok(match connection.driver() {
+        Driver::Sqlite => {
+            let column = quote_column(Driver::Sqlite, &column);
+            let id = connection.escape(id)?;
+            raw!(AssertSqlSafe(format!(
+                "exists (select 1 from json_each({column}) where json_extract(\"json_each\".\"value\", \
+                 '$.credential.cred.cred_id') = {})",
+                id.as_str()
+            )))
+            .into()
+        }
+        Driver::Postgres | Driver::MySql | Driver::MariaDb => {
+            col(column).json_contains(serde_json::json!([{ "credential": { "cred": { "cred_id": id } } }]))
+        }
+    })
+}
+
 // The condition that the JSON column `column` holds no text under `locale`: no such key, `null`, or blank text.
 pub(crate) fn untranslated(driver: Driver, column: &str, locale: &str) -> Condition {
     let text = json_text(driver, column, locale);

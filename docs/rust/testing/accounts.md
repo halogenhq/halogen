@@ -30,14 +30,15 @@ To test the challenge itself, post the login, then the answer to `/admin/multi-f
 - Answer with one `recovery_code` twice at once. One of the requests passes.
 - For a passkey, add one with a `FakeAuthenticator`, open the challenge at `?provider=passkey` and sign its `passkeyOptions` prop. The fake needs the `testing` and `passkeys` features.
 
-`FakeAuthenticator::new()` is a device with one passkey, and `with_id(id)` another device's. The device answers in two steps:
+`FakeAuthenticator::new()` is a device with one passkey, and `with_id(id)` another device's. It adds the passkey, then answers with it:
 
 | Step | Request | What the device does |
 |---|---|---|
 | Add the passkey, with the [password confirmed](#confirm-the-password) | Post `name` and `credential` to `/admin/multi-factor-authentication/passkeys` | `create(&options)` signs the options of `GET /admin/multi-factor-authentication/passkeys/create` |
 | Answer the challenge | Post `provider`, which is `passkey`, and `code` | `get(&options, counter)` signs the prop, with a `counter` that grows at each use |
+| Sign in from the login page, with a [passkey login](../users-and-access/mfa.md#sign-in-with-a-passkey) | Post `credential` and `remember` to `/admin/login/passkey` with the cookies of the options' response | `get(&options, counter)` signs the options of `GET /admin/login/passkey` |
 
-It signs for the origin of `APP_URL`, as the panel asks. The browser's own prompt needs a [browser test](browser-tests.md).
+It signs for the origin of `APP_URL`, as the panel asks, and keeps the user's handle with the passkey, as a device does. The browser's own prompt and its autofill need a [browser test](browser-tests.md).
 
 The sixth answer in a minute gets a `429`. In a panel with tenants the challenge keeps its path outside the tenant, and a right answer leads to the user's default tenant.
 

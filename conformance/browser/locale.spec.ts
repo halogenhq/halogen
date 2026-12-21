@@ -26,7 +26,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await page.getByText('Đăng nhập vào tài khoản của bạn').waitFor();
     await page.getByLabel('Địa chỉ email').fill('editor@example.com');
     await page.getByLabel('Mật khẩu', { exact: true }).fill('password');
-    await page.getByRole('button', { name: 'Đăng nhập' }).click();
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
     await page.waitForURL(CHALLENGE);
     await enterRecoveryCode(page, 'editor', 'vi');
     await page.waitForURL('/admin/forge');
@@ -61,7 +61,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await admin.goto('/admin/login');
     await admin.getByLabel('Địa chỉ email').fill('test@example.com');
     await admin.getByLabel('Mật khẩu', { exact: true }).fill('password');
-    await admin.getByRole('button', { name: 'Đăng nhập' }).click();
+    await admin.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
     await admin.waitForURL(CHALLENGE);
     await enterRecoveryCode(admin, 'admin', 'vi');
     await admin.getByRole('heading', { name: 'Dashboard' }).waitFor();

@@ -1,6 +1,19 @@
-import { frameDraft, loginLabel, translator, type SharedProps, type AuthLoginProps } from '@halogenhq/core';
+import {
+    frameDraft,
+    loginLabel,
+    requestJson,
+    translator,
+    type AuthLoginProps,
+    type FormStore,
+    type SharedProps,
+} from '@halogenhq/core';
+import {
+    getPasskey,
+    isConditionalMediationAvailable,
+    isPasskeySupported,
+} from '@halogenhq/core/multi-factor-authentication';
 import { Link, router, usePage } from '@inertiajs/react';
-import { useEffectEvent, useLayoutEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { Icon } from '@/components/icon';
@@ -8,11 +21,12 @@ import { RenderHook } from '@/components/render-hook';
 import { AUTH_LINK, AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
-import { FieldGroup, FieldSeparator } from '@/components/ui/field';
+import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import type { PageLayout } from '@/types';
 
 type Props = AuthLoginProps;
@@ -22,10 +36,30 @@ const FRAME = 'form[data-halogen-login]';
 
 // This form takes the plain form's place, with what the user typed there and the focus of the field they were in. A
 // button of the panel's social login is a plain link, since the redirect leaves the application.
-export default function Login({ form, url, requestPasswordResetUrl, registrationUrl, socialProviders = [] }: Props) {
+export default function Login({
+    form,
+    url,
+    requestPasswordResetUrl,
+    registrationUrl,
+    passkeyLoginUrl,
+    socialProviders = [],
+}: Props) {
     const t = useTranslator();
     const { panel } = usePage().props;
-    const store = useFormStore({ components: form.components, operation: 'create' });
+    const passkeys = !!passkeyLoginUrl && isPasskeySupported();
+    // The login field's autofill offers the user's passkeys too.
+    const components = useMemo(
+        () =>
+            passkeys
+                ? form.components.map((component) =>
+                      component.component === 'TextInput' && 'name' in component && component.name === panel.loginField
+                          ? { ...component, autocomplete: 'username webauthn' }
+                          : component,
+                  )
+                : form.components,
+        [passkeys, form.components, panel.loginField],
+    );
+    const store = useFormStore({ components, operation: 'create' });
     const processing = useFormSelector(store, (form) => form.processing);
     const [frame, setFrame] = useState<{ focused?: string }>();
 
@@ -45,7 +79,7 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
     useLayoutEffect(() => takeFrame(), []);
 
     return (
-        <>
+        <div className="flex flex-col gap-5">
             <RenderHook hook="loginFormBefore" />
             <form
                 noValidate
@@ -64,9 +98,10 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
                     )}
                 </FieldGroup>
             </form>
-            {socialProviders.length > 0 && (
+            {(passkeys || socialProviders.length > 0) && (
                 <div className="flex flex-col gap-2">
                     <FieldSeparator>{t('auth.login.or')}</FieldSeparator>
+                    {passkeys && passkeyLoginUrl && <PasskeyLogin url={passkeyLoginUrl} store={store} />}
                     {socialProviders.map((provider) => (
                         <Button
                             key={provider.name}
@@ -89,6 +124,74 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
                 </p>
             )}
             <RenderHook hook="loginFormAfter" />
+        </div>
+    );
+}
+
+type Options = { publicKey: PublicKeyCredentialRequestOptionsJSON };
+
+// Each sign-in is a ceremony of its own, whose options the server answers once. The login field's autofill waits for
+// a passkey from the page's start, and a click on the button stops it for a ceremony of the button's own; a failed or
+// cancelled one starts the autofill's again.
+function PasskeyLogin({ url, store }: { url: string; store: FormStore }) {
+    const t = useTranslator();
+    const [pending, setPending] = useState(false);
+    const [error, setError] = useState<string>();
+    const [round, setRound] = useState(0);
+    const waiting = useRef<AbortController>(null);
+
+    const ceremony = async (signal: AbortSignal, mediation?: CredentialMediationRequirement) => {
+        // Core's request rather than the panel's JSON helper, whose chunk the login page loads none of.
+        const options = await requestJson<Options>({ method: 'get', url, signal }).catch(() => null);
+        return options && getPasskey(options, { mediation, signal });
+    };
+    const submit = (credential: string) => {
+        setPending(true);
+        router.post(
+            url,
+            { credential, remember: store.getSnapshot().values.remember === true },
+            {
+                preserveState: true,
+                onSuccess: () => router.flushAll(),
+                onError: (errors) => {
+                    setError(errors.credential);
+                    setRound((round) => round + 1);
+                },
+                onFinish: () => setPending(false),
+            },
+        );
+    };
+
+    const autofill = useEffectEvent(async (signal: AbortSignal) => {
+        if (!(await isConditionalMediationAvailable())) return;
+        const credential = await ceremony(signal, 'conditional');
+        if (credential && !signal.aborted) submit(credential);
+    });
+    useEffect(() => {
+        const controller = new AbortController();
+        waiting.current = controller;
+        void autofill(controller.signal);
+        return () => controller.abort();
+    }, [round]);
+
+    const confirm = async () => {
+        waiting.current?.abort();
+        const controller = new AbortController();
+        waiting.current = controller;
+        setPending(true);
+        const credential = await ceremony(controller.signal);
+        if (credential) return submit(credential);
+        setPending(false);
+        void toast({ status: 'danger', title: t('auth.multi_factor.passkey.failed') });
+        setRound((round) => round + 1);
+    };
+
+    return (
+        <>
+            <SubmitButton variant="outline" pending={pending} className="w-full" onClick={() => void confirm()}>
+                {t('auth.login.passkey.action')}
+            </SubmitButton>
+            <FieldError>{error}</FieldError>
         </>
     );
 }

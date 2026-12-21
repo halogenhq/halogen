@@ -99,17 +99,20 @@ pub fn panel() -> Panel<User> {
         .tenant_registration::<RegisterPublicationPage>()
         .tenant_profile::<EditPublicationProfilePage>();
     // Staff log in with a second factor that they set up on their profile: their authenticator app, with
-    // recovery codes for a lost phone, a code by email, or a passkey. Admins and editors must have one. A public
-    // deployment's visitors share its accounts, where one visitor's second factor would lock the others out.
+    // recovery codes for a lost phone, a code by email, or a passkey, which also signs them in without a password.
+    // Admins and editors must have one. A public deployment's visitors share its accounts, where one visitor's second
+    // factor would lock the others out.
     let panel = match auth::shared_account() {
         Some(_) => panel,
-        None => panel.multi_factor_authentication(
-            MultiFactorAuthentication::new()
-                .app(AppAuthentication::new().recoverable())
-                .email(EmailAuthentication::new())
-                .passkeys(PasskeyAuthentication::new())
-                .required_for(AdminPolicy::requires_multi_factor_authentication),
-        ),
+        None => panel
+            .multi_factor_authentication(
+                MultiFactorAuthentication::new()
+                    .app(AppAuthentication::new().recoverable())
+                    .email(EmailAuthentication::new())
+                    .passkeys(PasskeyAuthentication::new())
+                    .required_for(AdminPolicy::requires_multi_factor_authentication),
+            )
+            .passkey_login(),
     };
     // The visitors of a public deployment start its data over themselves.
     let panel = match ResetDemo::command() {

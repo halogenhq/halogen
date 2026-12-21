@@ -3,19 +3,23 @@
 
 use std::marker::PhantomData;
 
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::auth::Authenticatable;
 use laravel::cache;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use webauthn_rs::prelude::{
-    PasskeyAuthentication as AuthenticationState, PasskeyRegistration as RegistrationState, PublicKeyCredential,
-    RegisterPublicKeyCredential, Url, Uuid, Webauthn, WebauthnBuilder,
+    DiscoverableAuthentication as LoginState, PasskeyAuthentication as AuthenticationState,
+    PasskeyRegistration as RegistrationState, PublicKeyCredential, RegisterPublicKeyCredential, Url, Uuid, Webauthn,
+    WebauthnBuilder,
 };
 
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
+use crate::hash::sha256_hex;
 use crate::resource::BoxFuture;
 
 // WebAuthn's recommended timeout.
@@ -72,6 +76,10 @@ pub trait HasPasskeys: Authenticatable + Sized {
     /// The user with the ID `id`, read again from the database.
     fn find_for_multi_factor_authentication(id: Self::Id)
     -> impl Future<Output = laravel::Result<Option<Self>>> + Send;
+
+    /// The user who holds the passkey whose credential ID is `id`, in WebAuthn's unpadded base64url,
+    /// which a passkey sign-in finds its user by.
+    fn find_for_passkey_login(id: String) -> impl Future<Output = laravel::Result<Option<Self>>> + Send;
 }
 
 /// A panel's passkey authentication: the user answers the challenge with one of their passkeys.
@@ -105,7 +113,7 @@ impl<U: HasPasskeys> PasskeyAuthentication<U> {
     /// Fails when the application's URL has no host, or the ceremony's state can't be cached.
     pub async fn start_registration(&self, challenge: Challenge<'_, U>) -> laravel::Result<Value> {
         let user = challenge.user;
-        let handle = Uuid::new_v5(&USER_HANDLES, serde_json::to_string(&user.auth_id())?.as_bytes());
+        let handle = user_handle(user)?;
         let existing = user
             .passkeys()
             .iter()
@@ -116,7 +124,13 @@ impl<U: HasPasskeys> PasskeyAuthentication<U> {
             .start_passkey_registration(handle, name, name, Some(existing))
             .map_err(|error| laravel::Error::msg(error.to_string()))?;
         put_state(challenge, "registration", &state).await?;
-        Ok(serde_json::to_value(options)?)
+        let mut options = serde_json::to_value(options)?;
+        // The authenticator keeps the passkey, so that it signs its user in from the login page, as a passkey does.
+        if let Some(Value::Object(selection)) = options.pointer_mut("/publicKey/authenticatorSelection") {
+            selection.insert("residentKey".into(), json!("required"));
+            selection.insert("requireResidentKey".into(), json!(true));
+        }
+        Ok(options)
     }
 
     /// Finishes registering the passkey whose credential the browser returned as `credential`, its
@@ -232,6 +246,74 @@ impl<U: HasPasskeys> PasskeyAuthentication<U> {
     }
 }
 
+impl<U: HasPasskeys> PasskeyAuthentication<U> {
+    /// Starts a passkey sign-in on the login page of the panel at `panel`, in the session `session`:
+    /// the options that the browser passes to `navigator.credentials.get`, which offer any passkey
+    /// that the user keeps for the application and ask their device to verify them.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the application's URL has no host, or the ceremony's state can't be cached.
+    pub async fn start_login(&self, panel: &str, session: &str) -> laravel::Result<Value> {
+        let (options, state) = relying_party()?
+            .start_discoverable_authentication()
+            .map_err(|error| laravel::Error::msg(error.to_string()))?;
+        cache::put(&login_key(panel, session), &state, CEREMONY_MINUTES.minutes()).await?;
+        Ok(serde_json::to_value(options)?)
+    }
+
+    /// Finishes the session's passkey sign-in with `assertion`, the JSON of the browser's credential:
+    /// the user whose passkey answered, with its counter and last use saved. `None` when the ceremony
+    /// expired or ran in another session, the assertion doesn't verify, or no user holds the passkey.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the cache or the user's row can't be read or written.
+    pub async fn finish_login(&self, panel: &str, session: &str, assertion: &str) -> laravel::Result<Option<U>> {
+        let Some(state) = take::<LoginState>(&login_key(panel, session)).await? else {
+            return Ok(None);
+        };
+        let Ok(assertion) = serde_json::from_str::<PublicKeyCredential>(assertion) else {
+            return Ok(None);
+        };
+        let party = relying_party()?;
+        let Ok((handle, id)) = party.identify_discoverable_authentication(&assertion) else {
+            return Ok(None);
+        };
+        let Some(user) = U::find_for_passkey_login(URL_SAFE_NO_PAD.encode(id)).await? else {
+            return Ok(None);
+        };
+        // The handle that the authenticator keeps names the user it made the passkey for.
+        if user_handle(&user)? != handle {
+            return Ok(None);
+        }
+        let Some(passkey) = user
+            .passkeys()
+            .iter()
+            .find(|passkey| passkey.credential.cred_id().as_slice() == id)
+        else {
+            return Ok(None);
+        };
+        let Ok(result) = party.finish_discoverable_authentication_v2(&assertion, state, &passkey.credential) else {
+            return Ok(None);
+        };
+        let used = user
+            .change_passkeys(move |passkeys| {
+                let Some(passkey) = passkeys
+                    .iter_mut()
+                    .find(|passkey| passkey.credential.cred_id() == result.cred_id())
+                else {
+                    return false;
+                };
+                passkey.credential.update_credential(&result);
+                passkey.last_used_at = Some(laravel::now().timestamp());
+                true
+            })
+            .await?;
+        Ok(used.then_some(user))
+    }
+}
+
 impl<U: HasPasskeys> MultiFactorAuthenticationProvider<U> for PasskeyAuthentication<U> {
     fn id(&self) -> &'static str {
         "passkey"
@@ -280,6 +362,25 @@ fn relying_party() -> laravel::Result<Webauthn> {
         .map_err(|error| laravel::Error::msg(error.to_string()))
 }
 
+// The same for each of the user's passkeys, since an authenticator keeps one passkey for each handle.
+fn user_handle<U: Authenticatable>(user: &U) -> laravel::Result<Uuid> {
+    Ok(Uuid::new_v5(
+        &USER_HANDLES,
+        serde_json::to_string(&user.auth_id())?.as_bytes(),
+    ))
+}
+
+// A hash, so that the cache never holds the session's ID.
+fn login_key(panel: &str, session: &str) -> String {
+    format!("halogen.passkey.login:{}", sha256_hex(format!("{panel}\0{session}")))
+}
+
+// Takes the state, so that a ceremony finishes once.
+async fn take<T: DeserializeOwned>(key: &str) -> laravel::Result<Option<T>> {
+    let state = cache::get::<T>(key).await?;
+    Ok(if cache::forget(key).await? { state } else { None })
+}
+
 async fn put_state<U: Authenticatable>(
     challenge: Challenge<'_, U>,
     ceremony: &str,
@@ -289,12 +390,9 @@ async fn put_state<U: Authenticatable>(
     cache::put(&key, state, CEREMONY_MINUTES.minutes()).await
 }
 
-// Takes the state, so that a ceremony finishes once.
 async fn take_state<T: DeserializeOwned, U: Authenticatable>(
     challenge: Challenge<'_, U>,
     ceremony: &str,
 ) -> laravel::Result<Option<T>> {
-    let key = challenge.cache_key(&format!("passkey.{ceremony}"))?;
-    let state = cache::get::<T>(&key).await?;
-    Ok(if cache::forget(&key).await? { state } else { None })
+    take(&challenge.cache_key(&format!("passkey.{ceremony}"))?).await
 }

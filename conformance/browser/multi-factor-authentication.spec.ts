@@ -1,8 +1,9 @@
 // The staff's second factor: a new editor, whom the panel requires one of, sets up their authenticator app before
 // anything else, from its QR code or its setup key, and keeps the recovery codes that it shows once. Their next login
 // asks for a code, and the one after takes a recovery code instead. The admin adds a passkey on their profile, with
-// the browser's virtual authenticator, logs in with it, and removes it, and confirms it's them before each change. axe
-// finds no violation on the set-up, challenge and confirm pages.
+// the browser's virtual authenticator, answers the login's second step with it, then signs in with it from the login
+// field's autofill alone, and removes it, and confirms it's them before each change. axe finds no violation on the
+// set-up, challenge and confirm pages.
 // The verification link comes from the emails that the `log` mailer writes to SERVER_LOG, as in auth-pages.spec.ts.
 // It adds a staff member whose email is unique to the run.
 import { readFileSync } from 'node:fs';
@@ -154,15 +155,17 @@ test('the admin adds a passkey on their profile, logs in with it, and removes it
     // The laptop's fingerprint reader, as the browser's virtual authenticator.
     const devtools = await page.context().newCDPSession(page);
     await devtools.send('WebAuthn.enable');
-    await devtools.send('WebAuthn.addVirtualAuthenticator', {
-        options: {
-            protocol: 'ctap2',
-            transport: 'internal',
-            hasResidentKey: true,
-            hasUserVerification: true,
-            isUserVerified: true,
-        },
-    });
+    const reader = () =>
+        devtools.send('WebAuthn.addVirtualAuthenticator', {
+            options: {
+                protocol: 'ctap2',
+                transport: 'internal',
+                hasResidentKey: true,
+                hasUserVerification: true,
+                isUserVerified: true,
+            },
+        });
+    let { authenticatorId } = await reader();
 
     await page.goto('/admin/forge/profile');
     const section = page.getByRole('group', { name: 'Multi-factor authentication' });
@@ -175,15 +178,26 @@ test('the admin adds a passkey on their profile, logs in with it, and removes it
     await expect(toast(page, 'Passkey added.')).toBeVisible();
     await expect(section.getByText('Newsroom laptop')).toBeVisible();
 
+    // The virtual reader answers the login field's autofill as the page opens, without the pick that a person makes, so
+    // the laptop is away while she logs in with her password, and comes back with the passkey that it keeps.
+    const { credentials } = await devtools.send('WebAuthn.getCredentials', { authenticatorId });
+    await devtools.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
+
     // The next login asks for the app's code first, and the passkey answers instead.
     await logOut(page, 'Linh Tran');
     await submitLogin(page, 'test@example.com', 'password');
     await page.waitForURL(CHALLENGE);
+    ({ authenticatorId } = await reader());
+    await devtools.send('WebAuthn.addCredential', { authenticatorId, credential: credentials[0] });
     await page
         .getByRole('navigation', { name: 'Other ways to confirm' })
         .getByRole('link', { name: 'Passkey' })
         .click();
     await page.getByRole('button', { name: 'Use passkey' }).click();
+    await page.waitForURL('/admin/forge');
+
+    // The login field's autofill signs her in with the passkey alone, with neither her password nor a second step.
+    await logOut(page, 'Linh Tran');
     await page.waitForURL('/admin/forge');
 
     // The seed's admin keeps only their app, as every other scenario expects.

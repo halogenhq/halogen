@@ -375,6 +375,8 @@ impl HttpCase {
         let mut last = LastPage::default();
         let mut renderer: Option<String> = None;
         let mut captured = BTreeMap::new();
+        let mut device = Device::default();
+        let mut answered: Option<Value> = None;
         for (index, step) in self.case.steps.iter().enumerate() {
             let at = format!("the case {}, step {}", self.name, index + 1);
             let persona = step.request.persona.as_deref().or(self.case.persona.as_deref());
@@ -383,7 +385,13 @@ impl HttpCase {
                 .request
                 .path(renderer.as_deref(), &captured)
                 .map_err(|problem| format!("{at} {problem}"))?;
-            let mut request = step.request.build(app, path, before, &last, &captured, &at);
+            let credential = device
+                .answer(step.request.passkey, answered.as_ref())
+                .map_err(|problem| format!("{at} {problem}"))?;
+            let mut request = step
+                .request
+                .build(app, path, before, &last, &captured, credential)
+                .map_err(|problem| format!("{at} {problem}"))?;
             if let Some(persona) = persona {
                 let login = login.ok_or_else(|| {
                     format!("{at} acts as {persona}: name the users that personas stand for with `acting_as_first`")
@@ -404,6 +412,7 @@ impl HttpCase {
             }
             last = page.unwrap_or(last);
             renderer = renderer_of(&response.text()).map(str::to_owned).or(renderer);
+            answered = serde_json::from_str(&response.text()).ok();
             before.push(response);
         }
         Ok(())
@@ -461,6 +470,52 @@ struct Request {
     partial: Option<Partial>,
     #[serde(default)]
     follow_redirects: bool,
+    passkey: Option<Ceremony>,
+}
+
+// The ceremony that the case's authenticator answers, with the options of the step before, into the body's
+// `credential`.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Ceremony {
+    Create,
+    Get,
+}
+
+// The case's one passkey, which the authenticator makes and then signs with, its counter growing with each use.
+#[derive(Default)]
+struct Device {
+    #[cfg(all(any(test, feature = "testing"), feature = "passkeys"))]
+    authenticator: super::FakeAuthenticator,
+    #[cfg(all(any(test, feature = "testing"), feature = "passkeys"))]
+    counter: u32,
+}
+
+impl Device {
+    #[cfg(all(any(test, feature = "testing"), feature = "passkeys"))]
+    fn answer(&mut self, ceremony: Option<Ceremony>, options: Option<&Value>) -> Result<Option<String>, String> {
+        let Some(ceremony) = ceremony else {
+            return Ok(None);
+        };
+        let options = options.ok_or("answers a passkey's ceremony after a step that answered no JSON")?;
+        Ok(Some(match ceremony {
+            Ceremony::Create => self.authenticator.create(options),
+            Ceremony::Get => {
+                self.counter += 1;
+                self.authenticator.get(options, self.counter)
+            }
+        }))
+    }
+
+    #[cfg(not(all(any(test, feature = "testing"), feature = "passkeys")))]
+    fn answer(&mut self, ceremony: Option<Ceremony>, _: Option<&Value>) -> Result<Option<String>, String> {
+        match ceremony {
+            Some(_) => {
+                Err("answers a passkey's ceremony, which needs halogen's `testing` and `passkeys` features".into())
+            }
+            None => Ok(None),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -509,8 +564,8 @@ impl Request {
         previous: &[TestResponse],
         last: &LastPage,
         captured: &BTreeMap<String, Value>,
-        at: &str,
-    ) -> TestRequest {
+        credential: Option<String>,
+    ) -> Result<TestRequest, String> {
         if !self.query.is_empty() {
             let mut query = form_urlencoded::Serializer::new(String::new());
             for (key, value) in &self.query {
@@ -527,7 +582,7 @@ impl Request {
             "PUT" => app.put(&path),
             "PATCH" => app.patch(&path),
             "DELETE" => app.delete(&path),
-            method => panic!("{at} sends {method}, which the runner doesn't"),
+            method => return Err(format!("sends {method}, which the runner doesn't")),
         };
         for response in previous {
             request = request.with_cookies_from(response);
@@ -539,7 +594,11 @@ impl Request {
             request = request.with_ip(ip);
         }
         if let Some(json) = &self.json {
-            request = request.json(filled_in(json, captured));
+            let mut json = filled_in(json, captured);
+            if let (Some(credential), Value::Object(fields)) = (credential, &mut json) {
+                fields.insert("credential".to_owned(), credential.into());
+            }
+            request = request.json(json);
         }
         if let Some(form) = &self.form {
             let fields: Vec<(&str, String)> = form
@@ -558,10 +617,12 @@ impl Request {
             let attachment = match (file.width, file.height, &file.content) {
                 (Some(width), Some(height), None) => Attachment::fake_image(file.name.clone(), width, height),
                 (None, None, Some(content)) => Attachment::from_data(content.clone().into_bytes(), file.name.clone()),
-                _ => panic!(
-                    "{at} uploads {}, which is an image's width and height or a text's content",
-                    file.name
-                ),
+                _ => {
+                    return Err(format!(
+                        "uploads {}, which is an image's width and height or a text's content",
+                        file.name
+                    ));
+                }
             };
             request = request.attach(field, attachment);
         }
@@ -573,7 +634,7 @@ impl Request {
             // The client sends its version with every request, and a redirect it follows is a visit.
             let version = self.version.as_deref().or(last.version.as_deref());
             if version.is_none() && (self.method == "GET" || self.follow_redirects) {
-                panic!("{at} is an Inertia visit before any page: start the case with a full visit");
+                return Err("is an Inertia visit before any page: start the case with a full visit".into());
             }
             if let Some(version) = version {
                 request = request.header("x-inertia-version", version);
@@ -597,7 +658,7 @@ impl Request {
         if self.follow_redirects {
             request = request.follow_redirects();
         }
-        request
+        Ok(request)
     }
 }
 
