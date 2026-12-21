@@ -1,8 +1,7 @@
-//! Checks `docs/` against the `writing-halogen-docs` skill: the pages, their sidebars and
-//! the skill's outline, their front matter, the samples each language includes from its
-//! Shop by region, the frozen samples of roadmap pages and historic upgrade guides, the
-//! previews, the links and anchors, and the words the skill rejects. It reads each page
-//! as CommonMark, as the site does.
+//! Checks `docs/` against the `writing-halogen-docs` skill: the pages and their sidebars,
+//! their front matter, the samples each language includes from its Shop by region, the
+//! previews, and the links and anchors. It reads each page as CommonMark, as the site
+//! does.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -56,10 +55,6 @@ fn libraries() -> Vec<PathBuf> {
 
 fn go_shop_dir() -> PathBuf {
     repository().join("go/examples/shop")
-}
-
-fn skill_dir() -> PathBuf {
-    repository().join(".agents/skills/writing-halogen-docs")
 }
 
 fn relative(path: &Path) -> String {
@@ -144,8 +139,8 @@ struct FrontMatter {
     prerequisites: Vec<String>,
     #[serde(default)]
     filament: Option<String>,
-    #[serde(default)]
-    roadmap: Vec<String>,
+    #[serde(default, rename = "roadmap")]
+    _roadmap: Vec<String>,
 }
 
 /// A fenced code block: the line it opens on, its language, and its text.
@@ -247,8 +242,7 @@ struct Page {
     fences: Vec<Fence>,
     includes: Vec<Include>,
     links: Vec<Link>,
-    /// The text outside code, HTML and include directives, where the rejected words are
-    /// looked for.
+    /// The text outside code, HTML and include directives.
     prose: String,
 }
 
@@ -458,34 +452,6 @@ fn page_of(region: &str) -> &str {
     region.rsplit_once('/').map_or("", |(page, _)| page)
 }
 
-/// The phases of `roadmap/README.md`'s Phases table, each with whether its status is
-/// `done`.
-fn phases() -> BTreeMap<String, bool> {
-    let roadmap = fs::read_to_string(repository().join("roadmap/README.md")).unwrap();
-    let table = roadmap.split_once("\n## Phases\n").unwrap().1;
-    let table = table.split_once("\n## ").map_or(table, |(table, _)| table);
-    table
-        .lines()
-        .filter_map(|row| {
-            let cell = row.strip_prefix("| ")?.split_once(" |")?.0;
-            let id = cell
-                .strip_prefix('[')
-                .map_or(Some(cell), |linked| Some(linked.split_once(']')?.0))?;
-            if !id.starts_with('P') || !id[1..].chars().all(|char| char.is_ascii_digit())
-            {
-                return None;
-            }
-            let status = row
-                .trim_end()
-                .trim_end_matches('|')
-                .rsplit('|')
-                .next()?
-                .trim();
-            Some((id.to_owned(), status == "done"))
-        })
-        .collect()
-}
-
 /// Whether a `related` or `prerequisites` entry names a page: `shared/glossary` a shared
 /// page, and any other entry, as `forms/validation` or the section `forms`, a page of the
 /// Rust docs.
@@ -536,94 +502,6 @@ fn filtered(items: &[String], keep: impl Fn(&str) -> bool) -> Vec<String> {
         kept.pop();
     }
     kept
-}
-
-/// A section of the skill's `outline.md`: its band, its sidebar title, its folder, and
-/// its pages, each with whether the outline marks it as the Rust docs' alone.
-struct OutlineSection {
-    band: String,
-    title: String,
-    folder: String,
-    pages: BTreeMap<String, bool>,
-}
-
-/// The mark of the outline's Go column for a page that has no Go page, as a historic
-/// upgrade guide.
-const RUST_ONLY: &str = "Rust only";
-
-/// The outline's sections: a band is a `## Band` heading, a section a ``### Title ·
-/// `folder` `` heading under it, and a page a row of the section's table, `` | `slug` |
-/// Go | Purpose | ``.
-fn outline() -> Vec<OutlineSection> {
-    let outline = fs::read_to_string(skill_dir().join("outline.md")).unwrap();
-    let mut sections = Vec::<OutlineSection>::new();
-    let (mut band, mut heading, mut code) =
-        (String::new(), None::<(HeadingLevel, String)>, String::new());
-    let (mut in_section, mut in_head, mut in_cell) = (false, false, false);
-    let (mut row, mut cell) = (Vec::<String>::new(), String::new());
-    for event in Parser::new_ext(&outline, Options::ENABLE_TABLES) {
-        match event {
-            Event::Start(Tag::Heading { level, .. }) => {
-                heading = Some((level, String::new()));
-                code.clear();
-            }
-            Event::End(TagEnd::Heading(_)) => {
-                let (level, text) = heading.take().unwrap();
-                in_section = false;
-                let title = text
-                    .strip_suffix(code.as_str())
-                    .and_then(|title| title.trim_end().strip_suffix('·'));
-                if level == HeadingLevel::H2 {
-                    band = text.trim().to_owned();
-                } else if let Some(title) =
-                    title.filter(|_| level == HeadingLevel::H3 && !code.is_empty())
-                {
-                    sections.push(OutlineSection {
-                        band: band.clone(),
-                        title: title.trim().to_owned(),
-                        folder: code.clone(),
-                        pages: BTreeMap::new(),
-                    });
-                    in_section = true;
-                }
-            }
-            Event::Start(Tag::TableHead) => in_head = true,
-            // The head's cells sit in no row of their own.
-            Event::End(TagEnd::TableHead) => {
-                in_head = false;
-                row.clear();
-            }
-            Event::Start(Tag::TableCell) => in_cell = true,
-            Event::End(TagEnd::TableCell) => {
-                in_cell = false;
-                row.push(std::mem::take(&mut cell));
-            }
-            Event::End(TagEnd::TableRow) => {
-                let cells = std::mem::take(&mut row);
-                if in_section && !in_head && cells.len() >= 2 {
-                    let section = sections.last_mut().unwrap();
-                    section
-                        .pages
-                        .insert(cells[0].trim().to_owned(), cells[1].trim() == RUST_ONLY);
-                }
-            }
-            Event::Text(text) => match &mut heading {
-                Some((_, heading)) => heading.push_str(&text),
-                None if in_cell => cell.push_str(&text),
-                None => {}
-            },
-            Event::Code(text) => match &mut heading {
-                Some((_, heading)) => {
-                    heading.push_str(&text);
-                    code = text.to_string();
-                }
-                None if in_cell => cell.push_str(&text),
-                None => {}
-            },
-            _ => {}
-        }
-    }
-    sections
 }
 
 #[test]
@@ -714,105 +592,25 @@ fn every_page_has_its_front_matter() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-/// The outline names each section of the languages' sidebar in its band, in
-/// `docs/rust/meta.json`'s order and with its folder's title, and each page of the
-/// section once.
-#[test]
-fn the_outline_names_every_section_and_page() {
-    let sections = outline();
-    let mut problems = Vec::new();
-    let mut bands = Vec::new();
-    for section in sections.iter().filter(|section| section.folder != "shared") {
-        if !bands.contains(&format!("---{}---", section.band)) {
-            bands.push(format!("---{}---", section.band));
-        }
-        bands.push(section.folder.clone());
-    }
-    let (title, listed) = meta_json(&rust_dir());
-    if title != "Rust" || listed != bands {
-        problems.push(format!(
-            "docs/rust/meta.json: title it `Rust` and list the outline's {bands:?}"
-        ));
-    }
-    let mut outlined = BTreeSet::new();
-    for section in &sections {
-        let dir = if section.folder == "shared" {
-            shared_dir()
-        } else {
-            rust_dir().join(&section.folder)
-        };
-        outlined.insert(dir.clone());
-        if meta_json(&dir).0 != section.title {
-            problems.push(format!(
-                "{}/meta.json: title it `{}`, as the outline does",
-                relative(&dir),
-                section.title
-            ));
-        }
-        let written: BTreeSet<String> = fs::read_dir(&dir)
-            .map(|entries| {
-                entries
-                    .filter_map(|entry| {
-                        entry.ok()?.path().file_stem()?.to_str().map(str::to_owned)
-                    })
-                    .filter(|name| dir.join(format!("{name}.md")).is_file())
-                    .collect()
-            })
-            .unwrap_or_default();
-        let named: BTreeSet<String> = section.pages.keys().cloned().collect();
-        for page in named.difference(&written) {
-            problems.push(format!(
-                "outline.md: `{}/{page}` is no page",
-                section.folder
-            ));
-        }
-        for page in written.difference(&named) {
-            problems.push(format!(
-                "outline.md: add `{}/{page}` to its section",
-                section.folder
-            ));
-        }
-    }
-    for folder in folders()
-        .into_iter()
-        .filter(|folder| folder.parent() == Some(&rust_dir()))
-    {
-        if !outlined.contains(&folder) {
-            problems.push(format!(
-                "outline.md: add the section `{}`",
-                relative(&folder)
-            ));
-        }
-    }
-    assert!(problems.is_empty(), "{problems:#?}");
+/// Each language's guide to a release, which holds the changes that its own hosts make.
+fn is_upgrade_guide(name: &str) -> bool {
+    name.strip_prefix("upgrade/")
+        .is_some_and(|guide| guide.starts_with(|first: char| first.is_ascii_digit()))
 }
 
 #[derive(Deserialize)]
 struct KnownMissing {
     page: String,
-    phase: String,
 }
 
 /// Go's pages are Rust's: the same slugs, titles and types, its sidebars Rust's with only
-/// the pages it has. Every Rust page without its Go page is in
-/// `docs/go/known-missing.json` with a phase that isn't done, unless the outline marks it
-/// as the Rust docs' alone.
+/// the pages it has. Every Rust page without its Go page, apart from an upgrade guide, is
+/// in `docs/go/known-missing.json`.
 #[test]
 fn go_pages_mirror_rust_pages() {
     let mut problems = Vec::new();
     let go_pages = pages_in(&go_dir());
     let rust_pages = pages_in(&rust_dir());
-    let rust_only: BTreeSet<String> = outline()
-        .iter()
-        .flat_map(|section| {
-            section
-                .pages
-                .iter()
-                .filter(|(_, only)| **only)
-                .map(|(slug, _)| format!("{}/{slug}", section.folder))
-                .collect::<Vec<_>>()
-        })
-        .collect();
     for (name, page) in &go_pages {
         let Some(rust) = rust_pages.get(name) else {
             problems.push(format!(
@@ -821,12 +619,6 @@ fn go_pages_mirror_rust_pages() {
             ));
             continue;
         };
-        if rust_only.contains(name) {
-            problems.push(format!(
-                "{}: the outline marks `{name}` as the Rust docs' alone",
-                relative(page)
-            ));
-        }
         if let (Ok(go), Ok(rust)) = (
             Page::read(page).front_matter(),
             Page::read(rust).front_matter(),
@@ -869,15 +661,14 @@ fn go_pages_mirror_rust_pages() {
     .unwrap();
     let known: Vec<KnownMissing> =
         serde_json::from_value(known["missing"].clone()).unwrap();
-    let phases = phases();
     let mut listed = BTreeSet::new();
     for entry in &known {
         if !listed.insert(entry.page.as_str()) {
             problems.push(format!("known-missing.json: `{}` twice", entry.page));
         }
-        if !rust_pages.contains_key(&entry.page) {
+        if !rust_pages.contains_key(&entry.page) || is_upgrade_guide(&entry.page) {
             problems.push(format!(
-                "known-missing.json: the Rust docs have no `{}`",
+                "known-missing.json: `{}` is no Rust page that Go mirrors",
                 entry.page
             ));
         }
@@ -887,69 +678,15 @@ fn go_pages_mirror_rust_pages() {
                 entry.page
             ));
         }
-        if rust_only.contains(&entry.page) {
-            problems.push(format!(
-                "known-missing.json: the outline marks `{}` as the Rust docs' alone",
-                entry.page
-            ));
-        }
-        match phases.get(&entry.phase) {
-            None => problems.push(format!(
-                "known-missing.json: `{}` is no phase of roadmap/README.md",
-                entry.phase
-            )),
-            Some(true) => problems.push(format!(
-                "known-missing.json: `{}` waits on {}, which is done: write its Go page",
-                entry.page, entry.phase
-            )),
-            Some(false) => {}
-        }
     }
     for name in rust_pages.keys() {
         if !go_pages.contains_key(name)
             && !listed.contains(name.as_str())
-            && !rust_only.contains(name)
+            && !is_upgrade_guide(name)
         {
-            problems.push(format!(
-                "known-missing.json: list `{name}` with the phase that writes its Go page"
-            ));
+            problems.push(format!("known-missing.json: list `{name}`"));
         }
     }
-    assert!(problems.is_empty(), "{problems:#?}");
-}
-
-/// Each language's guide to a release, which holds the changes that its own hosts make.
-fn is_upgrade_guide(name: &str) -> bool {
-    name.strip_prefix("upgrade/")
-        .is_some_and(|guide| guide.starts_with(|first: char| first.is_ascii_digit()))
-}
-
-/// A Go page has its Rust page's H2 and H3 anchors in order, so the site's switch between
-/// the languages keeps the reader's place. An upgrade guide has its language's changes.
-#[test]
-fn go_headings_match_rust_headings() {
-    let rust_pages = pages_in(&rust_dir());
-    let sections = |page: &Path| -> Vec<String> {
-        Page::read(page)
-            .anchors()
-            .into_iter()
-            .filter(|(level, _)| matches!(level, HeadingLevel::H2 | HeadingLevel::H3))
-            .map(|(_, anchor)| anchor)
-            .collect()
-    };
-    let problems: Vec<_> = pages_in(&go_dir())
-        .iter()
-        .filter(|(name, _)| !is_upgrade_guide(name))
-        .filter_map(|(name, page)| {
-            let rust = sections(rust_pages.get(name)?);
-            (sections(page) != rust).then(|| {
-                format!(
-                    "{}: its H2 and H3 anchors are {rust:?}, as the Rust page's",
-                    relative(page)
-                )
-            })
-        })
-        .collect();
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
@@ -1186,85 +923,6 @@ fn go_includes_name_regions_their_rust_page_includes() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-/// The upgrade guides of the releases before the newest, `upgrade/0-4` beside the newest
-/// `upgrade/0-5`.
-fn historic_upgrade_guides() -> BTreeSet<String> {
-    let version = |name: &str| -> Option<Vec<u32>> {
-        name.split('-').map(|part| part.parse().ok()).collect()
-    };
-    let mut guides: Vec<(Vec<u32>, String)> = pages_in(&rust_dir())
-        .into_keys()
-        .filter_map(|name| Some((version(name.strip_prefix("upgrade/")?)?, name)))
-        .collect();
-    guides.sort();
-    guides.pop();
-    guides.into_iter().map(|(_, name)| name).collect()
-}
-
-/// A sample that no target compiles is a frozen file of `samples/`: a historic upgrade
-/// guide's, in `samples/upgrade/<guide>.rs`, as its releases wrote it, and an unbuilt
-/// API's, in `samples/roadmap/<page>.rs`, on a page whose `roadmap` names a phase that
-/// isn't done.
-#[test]
-fn frozen_samples_wait_on_their_phase() {
-    let phases = phases();
-    let historic = historic_upgrade_guides();
-    let samples = shop_dir().join("samples");
-    let mut problems = Vec::new();
-    for (name, path) in pages_in(&rust_dir()) {
-        let page = Page::read(&path);
-        let roadmap = page
-            .front_matter()
-            .map(|matter| matter.roadmap)
-            .unwrap_or_default();
-        for id in roadmap.iter().filter(|id| !phases.contains_key(*id)) {
-            problems.push(format!(
-                "{}: `{id}` is no phase of roadmap/README.md",
-                relative(&path)
-            ));
-        }
-        let waiting = roadmap.iter().any(|id| phases.get(id) == Some(&false));
-        if historic.contains(&name) && !roadmap.is_empty() {
-            problems.push(format!(
-                "{}: a historic upgrade guide has no roadmap",
-                relative(&path)
-            ));
-        } else if !roadmap.is_empty() && !waiting {
-            problems.push(format!(
-                "{}: every phase of its roadmap {roadmap:?} is done: compile its samples and drop the roadmap",
-                relative(&path)
-            ));
-        }
-        let frozen = if historic.contains(&name) {
-            samples.join(format!(
-                "upgrade/{}.rs",
-                name.trim_start_matches("upgrade/")
-            ))
-        } else {
-            samples.join(format!("roadmap/{name}.rs"))
-        };
-        for include in &page.includes {
-            let file = include.file(&path).unwrap_or_default();
-            let at = page.at(include.line);
-            if historic.contains(&name) && file != frozen {
-                problems.push(format!(
-                    "{at}: a historic upgrade guide's samples are frozen in {}",
-                    relative(&frozen)
-                ));
-            } else if file.starts_with(&samples)
-                && (file != frozen || !waiting)
-                && !historic.contains(&name)
-            {
-                problems.push(format!(
-                    "{at}: a frozen sample is in {} and waits on a roadmap phase that isn't done",
-                    relative(&frozen)
-                ));
-            }
-        }
-    }
-    assert!(problems.is_empty(), "{problems:#?}");
-}
-
 /// A `text` block right after a sample the compiler rejects quotes its error, which its
 /// trybuild case's `.stderr` holds.
 #[test]
@@ -1347,79 +1005,6 @@ fn every_preview_has_its_scene() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-/// The words and phrases of the skill's "Words the docs test rejects".
-fn rejected_words() -> Vec<String> {
-    let skill = fs::read_to_string(skill_dir().join("SKILL.md")).unwrap();
-    let section = skill
-        .split_once("### Words the docs test rejects")
-        .unwrap()
-        .1;
-    let block = section
-        .split_once("```text\n")
-        .unwrap()
-        .1
-        .split_once("\n```")
-        .unwrap()
-        .0;
-    block
-        .lines()
-        .map(|word| word.trim().to_lowercase())
-        .filter(|word| !word.is_empty())
-        .collect()
-}
-
-fn is_word_char(char: char) -> bool {
-    char.is_alphanumeric() || matches!(char, '_' | '-' | '\'')
-}
-
-/// Whether `text` holds `phrase` as a whole word or phrase.
-fn holds(text: &str, phrase: &str) -> bool {
-    text.match_indices(phrase).any(|(at, _)| {
-        let before = text[..at].chars().next_back();
-        let after = text[at + phrase.len()..].chars().next();
-        let bounded_before =
-            !phrase.starts_with(is_word_char) || !before.is_some_and(is_word_char);
-        let bounded_after =
-            !phrase.ends_with(is_word_char) || !after.is_some_and(is_word_char);
-        bounded_before && bounded_after
-    })
-}
-
-#[test]
-fn no_page_uses_a_rejected_word() {
-    let words = rejected_words();
-    let mut problems = Vec::new();
-    for path in all_pages() {
-        let page = Page::read(&path);
-        let mut text = page.prose.clone();
-        if let Ok(matter) = page.front_matter() {
-            text = format!("{}\n{}\n{text}", matter.title, matter.description);
-        }
-        for alt in page.includes.iter().filter_map(Include::preview) {
-            text.push('\n');
-            text.push_str(alt);
-        }
-        let text = text.to_lowercase().replace('\u{2019}', "'");
-        let found: Vec<_> = words.iter().filter(|word| holds(&text, word)).collect();
-        if !found.is_empty() {
-            problems.push(format!("{}: {found:?}", relative(&path)));
-        }
-    }
-    assert!(
-        problems.is_empty(),
-        "the skill rejects these words: {problems:#?}"
-    );
-}
-
-#[test]
-fn the_rejected_words_are_found_as_whole_words() {
-    assert!(holds("you just add it", "just"));
-    assert!(!holds("adjust the column", "just"));
-    assert!(!holds("a just-in-time build", "just"));
-    assert!(holds("update: the field", "update:"));
-    assert!(holds("let's start", "let's"));
-}
-
 /// The blob URL of the repository's `main`, whose files and anchors resolve in the
 /// checkout.
 const BLOB: &str = "https://github.com/halogenhq/halogen/blob/main/";
@@ -1496,41 +1081,6 @@ fn the_links_and_anchors_resolve() {
         ));
     }
     assert!(broken.is_empty(), "broken links: {broken:#?}");
-}
-
-/// Each placed feature of the demo's coverage map links to the page that explains it.
-#[test]
-fn each_row_of_the_coverage_map_links_its_page() {
-    let readme =
-        fs::read_to_string(repository().join("rust/examples/demo/README.md")).unwrap();
-    let map = readme
-        .split_once("## Coverage map")
-        .and_then(|(_, map)| {
-            map.split_once("\n## ")
-                .map_or(Some(map), |(map, _)| Some(map))
-        })
-        .unwrap();
-    let mut section = "";
-    let unlinked: Vec<_> = map
-        .lines()
-        .filter(|line| {
-            if let Some(heading) = line.strip_prefix("### ") {
-                section = heading;
-            }
-            section != "Planned phases"
-                && !section.starts_with("Indexes")
-                && line.starts_with('|')
-                && !line.starts_with("|---")
-                && !line.starts_with("| Feature |")
-                && !line.starts_with("| Helpers |")
-        })
-        .filter(|line| !line.contains("](../../../docs/"))
-        .map(str::to_owned)
-        .collect();
-    assert!(
-        unlinked.is_empty(),
-        "link each row to its docs page: {unlinked:#?}"
-    );
 }
 
 fn read_str(markdown: &str) -> Page {

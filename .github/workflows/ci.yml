@@ -43,8 +43,8 @@ jobs:
       gomod: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.gomod == 'true' }}
       docs: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.docs == 'true' }}
     steps:
-      # The frontend's checks read the whole tree (the neutrality gate, Knip, the docs' and skills' words), and the
-      # copies feed every backend's tests, so every change but the roadmap's and CI's own runs them.
+      # The copies carry the docs and feed every backend's tests, so every change but the roadmap's and CI's own runs the
+      # frontend's checks.
       - id: frontend
         if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3

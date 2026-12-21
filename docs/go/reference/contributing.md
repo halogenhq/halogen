@@ -73,7 +73,7 @@ A local `go.work` that uses the module and an app is fine, as long as it stays u
 
 ## Run the frontend checks
 
-Install the pinned Node toolchain from the root lock file, and build before the static checks that read the bundle. The checks cover neutrality, unused code, generated component props, formatting, catalogs and selector rules, and Vitest runs core's logic and the renderer's conformance.
+Install the pinned Node toolchain from the root lock file, and build before the static checks that read the bundle. The checks cover neutrality, unused code, generated component props, formatting and catalogs, and Vitest runs core's logic and the renderer's conformance.
 
 ```shell
 npm ci
