@@ -944,7 +944,7 @@ Removed:
 - **Screenshots:** `visual.spec.ts`, its 158 baselines and `visual.css`, WebKit's shots on a pull request, `snapshots.yml`, `update-snapshots.yml` and the `update snapshots` label.
 - **Target sizes in the browser suite:** the 44 px checks on a coarse pointer and the walk that measured every control. axe's WCAG 2.2 AA run, with its `target-size` rule, stays, and so does the tooltip's 24 px test, whose hit area axe can't measure.
 - **Exact widths:** the post form's 320 px aside, the posts list's 240 px column and its 896 px filters modal. The tests keep what they show of the layout.
-- **The export's statement timeout** test.
+- **The export's statement timeout** test, in both languages.
 - **The docs test's style checks:** the rejected words, which stay in `writing-halogen-docs` as guidance, the headings' order across languages, the phase on each known-missing entry, the outline, the coverage map's rows and the frozen samples' phases. Page parity, `meta.json`, front matter, includes and links stay.
 - **The neutrality check's word search.** Its `npm ls` half, which proves that core and the conformance package depend on no UI framework, stays, and D57's boundary of names stays a rule for authors.
 - **Lints on style:** `react/jsx-no-literals`, the token patterns of `better-tailwindcss/no-restricted-classes` and `playwright/no-raw-locators`. `i18next/no-literal-string` and the `data-selected:` pattern, which finds a selector that never matches, stay.
@@ -958,7 +958,7 @@ Reports:
 Loosened:
 - **Query counts** hold that a page's queries don't grow with its rows, as Filament's `RecordTest` does, in place of an exact list or number. The policy's calls once per record stay exact.
 
-Why: each of these failed runs on changes that broke nothing a user sees: a baseline a pixel off, a word, a heading's order, a registry's new release, a site down for a night, a query added on purpose. The projects that Halogen measures itself against gate none of them.
+Why: these gates can fail on a change that breaks nothing a user sees, such as a word, a heading's order, a registry's new release or a query added on purpose. The full round of `release/0.5` was red on two of them alone: WebKit's screenshots, and links to halogenhq.dev pages that deploy after the release. An audit of the comparable projects found none of these gates in them.
 
 Amends:
 - **D45:** the layout walk and axe verify the design system, with no screenshots and no target checks, and `components/ui/**` stays as shadcn writes it with no check against its registry.
