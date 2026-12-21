@@ -1,6 +1,6 @@
 ---
 name: writing-halogen-docs
-description: Write and review whole Halogen pages in docs/rust, docs/go and docs/shared. Use for navigation, front matter, matching headings across languages, Shop sample regions, live previews and their frozen scenes, compiler diagnostics, upgrade guides and the checks that keep the pages, the outline and both Shops in sync.
+description: Write and review whole Halogen pages in docs/rust, docs/go and docs/shared. Use for navigation, front matter, matching headings across languages, Shop sample regions, live previews and their frozen scenes, compiler diagnostics, upgrade guides and the checks that keep the pages and both Shops in sync.
 ---
 
 # Write Halogen documentation
@@ -36,7 +36,7 @@ D60 puts AI access and OAuth (P54), the MCP server (P55), the assistant (P56) an
 
 Every folder has a `meta.json` with a `title` and `pages`. `pages` lists each page slug and child folder once, with `index` for the landing page and separators such as `---Guides---` for groups. It holds no extension, path, link, extract or rest item. The Rust root sets the bands and the order of the sections, and each section's file the order and groups of its pages. Shared has its own list and shows in both sidebars.
 
-[outline.md](outline.md) holds the same structure, and the docs test reads it:
+[outline.md](outline.md) holds the same structure:
 
 - `## <Band>`, as the Rust root's separators name it.
 - `` ### <Title> · `<folder>` `` with the folder's exact title, then a paragraph on its scope.
@@ -69,7 +69,7 @@ filament: TextInput
 | `related` | Three to five pages, the most useful first |
 | `prerequisites` | The explanations that the page needs, rarely more than two |
 | `filament` | The Filament 6 equivalent, where one exists |
-| `roadmap` | The phases that the page waits for, as `[P59]`, at least one of them unfinished in the Phases table of `roadmap/README.md` |
+| `roadmap` | The phases that the page waits for, as `[P59]` |
 
 The test refuses any other key. Paths in `related` and `prerequisites` leave out `.md` and resolve against the Rust pages' complete list, even on a Go page: `forms/validation`, `forms` for a section's index, `shared/glossary` for Shared.
 
@@ -91,7 +91,7 @@ Link the first mention of a concept or an API by its name. What a link looks lik
 | A page to an API item or the framework | docs.rs, pkg.go.dev, or `https://laravel.com/<language>/docs/0.x/<page>` |
 | The repository's, crates' and npm packages' READMEs, `SECURITY.md`, `CHANGELOG.md` | The site's URL, since GitHub, crates.io and npm show a page's directives raw and break its relative links. Use `https://halogenhq.dev/rust/docs/0.x/<section>/<page>` and `https://halogenhq.dev/docs/0.x/shared/<page>` for the latest release. |
 | Any of those to a Go page, and `.github/CONTRIBUTING.md` | The site's URL at `main`, while the Go module is untagged and since contributors work on that branch |
-| The demo's and Shop's READMEs | A relative path to the page's file, as the coverage map's rows must |
+| The demo's and Shop's READMEs | A relative path to the page's file, as in the coverage map's rows |
 
 Verify each destination and its fragment. A comparison links Filament 6.
 
@@ -166,7 +166,7 @@ Shop and its docs crates format at 90 columns (`rustfmt.toml`). Look at the mark
 
 The site labels such a sample “Doesn't compile”. The compiler's error follows it right away in a `text` block, whose lines that begin with `error` the docs test looks up in the case's `.stderr`. `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` writes the expected diagnostics, on the toolchain that `rust/rust-toolchain.toml` pins and with the committed lock file. Check that the diff shows the intended failure, then run it again without the override.
 
-Upgrade guides are ordered by minor version, newest first after the index. The newest one is checked against the code, and the docs test holds every older one to a single frozen file. A release with a Go migration has a Go guide too, as 0.5 does, under the Rust guide's title and type. Its headings and its regions' names are its own, since the docs test compares neither with Rust's. The older guides are Rust only.
+Upgrade guides are ordered by minor version, newest first after the index. The newest one is checked against the code, and every older one keeps its samples in a single frozen file. A release with a Go migration has a Go guide too, as 0.5 does, under the Rust guide's title and type. Its headings and its regions' names are its own. The older guides are Rust only.
 
 | Guide | Code before | Code after |
 |---|---|---|
@@ -232,7 +232,7 @@ Judge the look yourself, in both themes, at the widths the site draws its poster
 
 A Go page starts from its Rust page's slug, title, type and ordered H2 and H3 anchors, and has its own description, prose, tables and samples. The outline's `†` marks a procedure that differs, where the page follows Laravel Go's own steps for installation, package registration, testing or deployment. Where Go checks a declaration at boot, quote the error that `laravel.New` returns, with the problems that the panel's `Register` joins.
 
-A page waits until every one of its sections holds in Go, setters, Shop's models and `halogentest` helpers included. Each page not yet written has one entry in `docs/go/known-missing.json`, with its `page`, an unfinished `phase` and, when it waits on something that Go lacks, a `reason` that names it and its task. Publishing the page removes the entry. A `Rust only` page has neither. Go's sidebar is Rust's order and groups with only the written pages, its root titled `Go`.
+A page waits until every one of its sections holds in Go, setters, Shop's models and `halogentest` helpers included. Each page not yet written has one entry in `docs/go/known-missing.json`: its `page`, the `phase` that writes it and, when it waits on something that Go lacks, a `reason` that names it and its task. Publishing the page removes the entry. An upgrade guide has none, since each language writes its own. Go's sidebar is Rust's order and groups with only the written pages, its root titled `Go`.
 
 Paths here start at `go/examples/shop/`.
 
@@ -317,9 +317,9 @@ Samples use typed columns, action types and explicit callback arguments. Rust pr
 
 Cut judgements of effort, sales claims, throat-clearing and repeated summaries, and replace praise with a result at a stated size. Give commands directly. Leave out release narration, rhetorical questions, stock comparisons, em dashes, jokes and exclamation marks. Link text describes its destination. State the limits, and where Filament leads.
 
-### Words the docs test rejects
+### Words to leave out
 
-Keep this heading and the block under it, one entry per line, since `docs_pages.rs` reads them. It looks for whole words and phrases in prose, titles, descriptions and alt text, ignores case and treats curly and straight apostrophes alike. Code, HTML, link targets and the other front matter are outside the check.
+Leave these out of prose, titles, descriptions and alt text, as whole words and phrases in any case. Code and link targets may hold them.
 
 ```text
 simply
@@ -394,14 +394,13 @@ Sentences average fewer than 20 words, paragraphs hold at most five sentences an
 
 `cargo test -p halogen-shop --test docs_pages`, in `rust/`, reads the pages as CommonMark, without a database:
 
-- **Navigation.** Each folder lists its pages and subfolders. The outline matches Rust's bands, sections, titles and pages, and Shared's.
+- **Navigation.** Each folder lists its pages and subfolders.
 - **Front matter.** Each page has a body, a title and a description, only the keys above, and related pages and prerequisites that exist.
-- **Languages.** Go has Rust's titles, types, filtered sidebars and, outside the upgrade guides, ordered H2 and H3 anchors. The missing list and the `Rust only` marks account for every gap.
+- **Languages.** Go has Rust's titles, types and filtered sidebars. The missing list accounts for every Rust page without its Go page, apart from the upgrade guides.
 - **Samples.** No page has a `rust` or `go` fence, and Shared has no include. A Rust include names a region under its page's ID in a file of Shop, its page includes every Rust region, and a region in a library holds no test. Every Go region has an ID that a Rust page or a Go upgrade guide includes.
-- **Frozen and rejected samples.** A frozen sample sits in its page's file and waits for a phase that isn't done, or belongs to a historic upgrade guide, which includes nothing else. A rejected case has its `.stderr`, and a quoted error is in it.
+- **Rejected samples.** A rejected case has its `.stderr`, and a quoted error is in it.
 - **Previews.** Each has alt text, a library sample on a page of a previewed section and a scene file.
-- **Words.** No page of any set uses a rejected one.
-- **Links.** Relative links, Markdown anchors and `blob/main` links resolve in the docs and in the READMEs of the repository, `rust/halogen`, `rust/halogen-react`, the Rust Forge and both Shops, and a crate's relative links stay inside the crate. Each placed row of The Forge's coverage map links its page.
+- **Links.** Relative links, Markdown anchors and `blob/main` links resolve in the docs and in the READMEs of the repository, `rust/halogen`, `rust/halogen-react`, the Rust Forge and both Shops, and a crate's relative links stay inside the crate.
 
 Then check the samples that you changed. [Verification](shop.md#verification) lists Shop's own checks.
 
@@ -413,7 +412,7 @@ Then check the samples that you changed. [Verification](shop.md#verification) li
 | `cargo test -p halogen-shop --doc` | The fences of the repository's and the `halogen` crate's READMEs |
 | `go vet ./...` and `go test ./...` in `go/examples/shop/` | Go's samples, with their scenes |
 
-CI's `docs` job runs `docs_pages`, and lychee with `lychee.toml` over the docs, the READMEs, the changelog and the community files, offline, with this repository's GitHub URLs mapped to the checkout. A pull request runs it when it changes one of those or either Shop. A change to `outline.md` or this skill alone doesn't start it, so run the test yourself. `full.yml` checks the web's links nightly. Anchors are the docs test's, since lychee can't read the site's `[#id]` syntax. The Rust job builds the docs crates one at a time, the previews last.
+CI's `docs` job runs `docs_pages`, and lychee with `lychee.toml` over the docs, the READMEs, the changelog and the community files, offline, with this repository's GitHub URLs mapped to the checkout. A pull request runs it when it changes one of those or either Shop. `full.yml` checks the web's links nightly and reports them in the job's summary, without failing. Anchors are the docs test's, since lychee can't read the site's `[#id]` syntax. The Rust job builds the docs crates one at a time, the previews last.
 
 ## Site and agent contract
 

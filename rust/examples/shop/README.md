@@ -102,7 +102,7 @@ Set `DATABASE_URL` to a PostgreSQL database of your own. `refresh_database` give
 | `docs` | The test samples of `tests/docs` |
 | `docs_previews` | The preview scenes: it rewrites a stale or obsolete scene and fails, as the schema corpus does, and fails when the scenes and the previewed regions differ |
 | `compile_fail` | The rejected samples, with trybuild, whose errors come from the toolchain that `rust/rust-toolchain.toml` pins; `TRYBUILD=overwrite` blesses them |
-| `docs_pages` | The pages of `docs/` against the `writing-halogen-docs` skill: navigation, front matter, the outline, Go's pages and headings against Rust's, every include and region, the frozen samples, the quoted errors, the previews, links and anchors and the rejected words |
+| `docs_pages` | The pages of `docs/` against the `writing-halogen-docs` skill: navigation, front matter, Go's pages against Rust's, every include and region, the quoted errors, the previews, links and anchors |
 | doctests | The repository's README and the `halogen` crate's README |
 
 The framework's feature tests belong to The Forge. Go Shop runs the smoke cases of its resources through `halogentest` on SQLite and PostgreSQL, and `go vet` and `go test` check the Go pages' samples.
