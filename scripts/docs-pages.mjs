@@ -1,8 +1,7 @@
-// The docs' pages in each language. A page of the one tree, `docs/<section>/<page>.md`, is written once and rendered
-// for each language: a block `:::rust` and a span `:rust[…]` show in Rust alone, an include shows in its file's
-// language, and `<page>.<language>.md` is one language's whole page. Until every section has moved, `docs/<language>`
-// holds the sections that haven't, and its `meta.json` keeps the order of both trees' sections. `writing-halogen-docs`
-// describes the format; `docs.mjs`, `docs-pages.test.mjs` and halogenhq.dev read the pages through this module.
+// The docs' pages in each language. A page, `docs/<section>/<page>.md`, is written once and rendered for each language:
+// a block `:::rust` and a span `:rust[…]` show in Rust alone, an include shows in its file's language, and
+// `<page>.<language>.md` is one language's whole page. `docs/shared` names no language. `writing-halogen-docs` describes
+// the format; `docs.mjs`, `docs-pages.test.mjs` and halogenhq.dev read the pages through this module.
 import { readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 
@@ -12,17 +11,14 @@ import remarkDirective from 'remark-directive';
 export const repository = join(import.meta.dirname, '..');
 export const docs = join(repository, 'docs');
 
-// The languages, by the name of their blocks, variants and old tree, with the files that their samples are and the
-// Shop that holds those.
+// The languages, by the name of their blocks and variants, with the files that their samples are and the Shop that
+// holds those.
 export const languages = [
     { slug: 'rust', extensions: ['.rs'], shop: 'rust/examples/shop' },
     { slug: 'go', extensions: ['.go'], shop: 'go/examples/shop' },
 ];
 
 const slugs = languages.map(({ slug }) => slug);
-
-// The folders of `docs/` that aren't sections of the one tree.
-export const oldTrees = [...slugs, 'shared'];
 
 const parser = remark().use(remarkDirective);
 
@@ -65,7 +61,7 @@ export function walk(node, visit, parent) {
 const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
 const PREVIEW = /(?:^|\s)(preview="[^"]*")/;
 
-// `markdown`, the page of the one tree at `file`, as `language` reads it: its blocks and spans without their markers and
+// `markdown`, the page at `file`, as `language` reads it: its blocks and spans without their markers and
 // no other language's, its includes of this language's files and of files that every language shows, and its links to
 // another language's page turned to this language's. Another language's include of a region that has a preview gives
 // this language's include of that region the same preview.
@@ -162,18 +158,15 @@ function removeSpan(markdown, node) {
     return { start: start.offset, end: end.offset, text: '' };
 }
 
-// A link from the page at `file` to another language's page, `docs/<language>/…` or `<page>.<language>.md`, as the
-// link to the same page in `language`.
+// A link from the page at `file` to another language's page, `<page>.<language>.md`, as the link to the same page in
+// `language`.
 function localize(url, file, language) {
     if (!file || /^([a-z]+:|#|\/)/i.test(url)) return url;
     const [path, hash] = url.split(/(?=#)/);
     const target = resolve(dirname(file), path);
-    if (!target.startsWith(`${docs}${sep}`)) return url;
-    const [area, ...rest] = relative(docs, target).split(sep);
-    let localized = slugs.includes(area) ? join(docs, language, ...rest) : target;
-    const variant = /\.([a-z]+)\.md$/.exec(basename(localized));
-    if (variant && slugs.includes(variant[1])) localized = localized.replace(/\.[a-z]+\.md$/, `.${language}.md`);
-    if (localized === target) return url;
+    const variant = /\.([a-z]+)\.md$/.exec(basename(target));
+    if (!target.startsWith(`${docs}${sep}`) || !slugs.includes(variant?.[1]) || variant[1] === language) return url;
+    const localized = target.replace(/\.[a-z]+\.md$/, `.${language}.md`);
     return `${relative(dirname(file), localized).split(sep).join('/')}${hash ?? ''}`;
 }
 
@@ -245,27 +238,14 @@ function isFile(path) {
 // A page, as `widgets/stats`, `widgets/index`, `widgets` for its index or `shared/glossary`: the file that `language`
 // reads it from, or undefined when the language has no such page.
 export function source(page, language) {
-    const [area] = page.split('/');
-    const candidates =
-        area === 'shared'
-            ? [`${page}.md`, `${page}/index.md`]
-            : [
-                  `${language}/${page}.md`,
-                  `${language}/${page}/index.md`,
-                  `${page}.${language}.md`,
-                  `${page}.md`,
-                  `${page}/index.${language}.md`,
-                  `${page}/index.md`,
-              ];
-    return oldTrees.includes(area) && area !== 'shared'
-        ? undefined
-        : candidates.map((file) => join(docs, file)).find(isFile);
+    return [`${page}.${language}.md`, `${page}.md`, `${page}/index.${language}.md`, `${page}/index.md`]
+        .map((file) => join(docs, file))
+        .find(isFile);
 }
 
-// Whether `file` is a page of the one tree, which each language renders.
-export function isOneTree(file) {
-    if (!file.startsWith(`${docs}/`)) return false;
-    return !oldTrees.includes(file.slice(docs.length + 1).split('/')[0]);
+// Whether `file` is a page of `docs/<section>`, which each language renders, rather than a shared one.
+export function isRendered(file) {
+    return file.startsWith(`${docs}/`) && !file.startsWith(`${docs}/shared/`);
 }
 
 export function isSeparator(item) {
@@ -276,19 +256,13 @@ export function meta(dir) {
     return JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8'));
 }
 
-// The folder whose `meta.json` gives the sidebar's folder at `path`, as `widgets`, or `` for the root, in `language`.
-function folder(path, language) {
-    const dirs = language === 'shared' ? [join(docs, path)] : [join(docs, language, path), join(docs, path)];
-    return dirs.find((dir) => isFile(join(dir, 'meta.json')));
-}
-
 // Each page that `language` has, `{ page, file }`, in the order of its sidebar. `shared` lists the shared pages.
 export function pages(language) {
     const listed = [];
     const list = (path) => {
-        for (const item of meta(folder(path, language)).pages.filter((item) => !isSeparator(item))) {
+        for (const item of meta(join(docs, path)).pages.filter((item) => !isSeparator(item))) {
             const page = path ? `${path}/${item}` : item;
-            if (folder(page, language)) {
+            if (isFile(join(docs, page, 'meta.json'))) {
                 list(page);
             } else {
                 const file = source(page, language);
@@ -300,8 +274,8 @@ export function pages(language) {
     return listed;
 }
 
-// What `language` reads of the page at `file`: a page of the one tree rendered for it, any other as written.
+// What `language` reads of the page at `file`: a shared page as written, any other rendered for it.
 export function read(file, language) {
     const markdown = readFileSync(file, 'utf8');
-    return isOneTree(file) ? render(markdown, language, file) : markdown;
+    return isRendered(file) ? render(markdown, language, file) : markdown;
 }
