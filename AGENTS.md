@@ -25,7 +25,7 @@ One root per toolchain, beside the neutral files that they all read where they l
 | `conformance/dev-mcp` | The development server's tools with what each takes and answers (`server.json`), the calls that both Forges answer the same (`cases.json`) and the docs search's rule with its cases (`search.json`) |
 | `conformance/previews` | The scenes of the docs' live previews, frozen. Both Shops build each and compare; nothing writes them |
 | `conformance/assistant` | The assistant's neutral data: `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; and `script.json`, The Forge's scripted provider, which `script.schema.json` describes |
-| `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshots, against the Forge that `HALOGEN_BACKEND` names |
+| `conformance/browser` | The browser suite: Playwright scenarios and accessibility, against the Forge that `HALOGEN_BACKEND` names |
 | `rust` | The Cargo workspace |
 | `rust/halogen` | Panel, resources, builders, HTTP layer, console commands, the assistant and its screens (`assistant`, `screens`), the development server (`dev_mcp`, behind the `dev-mcp` feature) and the test kit (`halogen::testing`) |
 | `rust/halogen-schema` | The wire's serde types |
@@ -104,7 +104,7 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
 
 - **A pull request** runs the jobs of the areas that it changes: the frontend, which builds the copies that every backend job uses; Rust's lints and tests, with The Forge on PostgreSQL; Go's lints and tests, with The Forge on SQLite and PostgreSQL; the docs' links and pages.
 - **A push to `main`** runs every job, one run at a time: the one in progress goes to its end, and the newest push runs next. Never cancel a run on `main`, since only a finished one tells whether `main` is sound.
-- **The `e2e` label** adds the browser suite, WebKit's screenshots and the trace, against both Forges on PostgreSQL. The `update snapshots` label retakes the screenshots and commits them, and the run on that commit compares them.
+- **The `e2e` label** adds the browser suite and the trace, against both Forges on PostgreSQL.
 - **The full round** is `ci.yml` with `full.yml`, on one commit: each night on `main`, on a release branch, and by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other engines, each framework's latest patch, the browser suite with WebKit, a first install on each language's skeleton, a generated plugin, the crates on their oldest toolchain and as packages, and the web's links.
 - **Each week**, `laravel.yml` runs both implementations on the frameworks' `0.x` branches, where red means that the next minor's port can start and holds no release, and `bench.yml` compares each implementation's benchmark with its last passing report.
 - **Each day**, `deploy.yml` deploys The Forge.
