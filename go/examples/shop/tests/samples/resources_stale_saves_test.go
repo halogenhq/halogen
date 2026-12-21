@@ -7,7 +7,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
-	stalesaves "shop/docs/resources/stale-saves/admin"
+	stalesaves "shop/docs/resources/lifecycle-hooks/stale-saves/admin"
 	"shop/policies"
 )
 

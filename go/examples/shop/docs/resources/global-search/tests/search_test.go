@@ -1,5 +1,5 @@
-// Package tests holds the test of the page "Make records findable from global
-// search" (docs/go/resources/global-search.md).
+// Package tests holds the test of the page "Global search"
+// (docs/resources/global-search.md).
 package tests
 
 import (

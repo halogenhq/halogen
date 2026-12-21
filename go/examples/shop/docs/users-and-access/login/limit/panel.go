@@ -1,5 +1,4 @@
-// Package admin holds the panel with its own limit on failed logins, of the
-// page "Configure login" (docs/go/users-and-access/login.md).
+// Package admin holds the samples for docs/users-and-access/login.md.
 package admin
 
 //#region users-and-access/login/1
@@ -12,7 +11,7 @@ import (
 	"shop/policies"
 )
 
-// Panel allows ten failed logins per minute across all accounts on one network.
+// Panel allows ten failed logins a minute from one network.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).LoginRateLimit(rate.PerMinute(10))
 }

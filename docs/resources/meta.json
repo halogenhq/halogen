@@ -1,0 +1,20 @@
+{
+  "title": "Resources",
+  "pages": [
+    "index",
+    "---Guides---",
+    "pages",
+    "labels-and-urls",
+    "relation-managers",
+    "record-pages",
+    "global-search",
+    "lifecycle-hooks",
+    "soft-deletes",
+    "exports",
+    "lenses",
+    "record-stores",
+    "activity-log",
+    "---Reference---",
+    "definition"
+  ]
+}

@@ -1,5 +1,6 @@
 package admin
 
+//#region integrations/http-api/feed
 import "go.laravel.com/numeric"
 
 // ProductFeedItem is what the marketplace feed reads of a product.
@@ -14,3 +15,5 @@ type ProductFeedItem struct {
 type PriceUpdate struct {
 	Price numeric.Decimal `json:"price"`
 }
+
+//#endregion integrations/http-api/feed

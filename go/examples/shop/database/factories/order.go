@@ -1,6 +1,6 @@
 package factories
 
-//#region tutorial/orders/3
+//#region getting-started/tutorial-orders/3
 import (
 	"strconv"
 	"time"
@@ -22,4 +22,4 @@ var Order = factory.New(func(fake *factory.Faker) models.Order {
 	}
 }).For(Customer)
 
-//#endregion tutorial/orders/3
+//#endregion getting-started/tutorial-orders/3

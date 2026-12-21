@@ -1,0 +1,10 @@
+error[E0407]: method `before_safe` is not a member of trait `halogen::ResourceHooks`
+  --> tests/compile_fail/getting_started/how_it_works/compiler_catches_2.rs:22:5
+   |
+22 |       async fn before_safe(_order: &Order, _input: &(), _user: &User) -> laravel::Result<()> {
+   |       ^        ----------- help: there is an associated function with a similar name: `before_save`
+   |  _____|
+   | |
+23 | |         Ok(())
+24 | |     }
+   | |_____^ not a member of trait `halogen::ResourceHooks`

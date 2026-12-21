@@ -1,6 +1,6 @@
 package admin
 
-//#region tables/query-builder/1
+//#region tables/filters/query-builder-1
 import (
 	"halogenhq.dev/halogen/table"
 
@@ -18,4 +18,4 @@ func orderSegment(o *models.Order) *table.QueryBuilder {
 	)
 }
 
-//#endregion tables/query-builder/1
+//#endregion tables/filters/query-builder-1

@@ -1,6 +1,6 @@
 package admin
 
-//#region tutorial/view-page/4
+//#region getting-started/tutorial-orders/view-page-4
 import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
@@ -47,4 +47,4 @@ func OrderItems() *Resource[models.OrderItem] {
 		})
 }
 
-//#endregion tutorial/view-page/4
+//#endregion getting-started/tutorial-orders/view-page-4

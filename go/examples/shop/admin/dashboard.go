@@ -2,7 +2,7 @@ package admin
 
 //#region widgets/index/2
 //#region widgets/dashboards/1
-//#region tutorial/dashboard/6
+//#region getting-started/tutorial-actions/dashboard-6
 import (
 	"halogenhq.dev/halogen"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
@@ -22,7 +22,7 @@ func ShopDashboard() *halogen.Dashboard[models.User, struct{}] {
 		)
 }
 
-//#endregion tutorial/dashboard/6
+//#endregion getting-started/tutorial-actions/dashboard-6
 
 //#endregion widgets/dashboards/1
 //#endregion widgets/index/2

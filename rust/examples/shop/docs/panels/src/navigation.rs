@@ -1,4 +1,4 @@
-//! The samples of docs/rust/panels/navigation.md.
+//! The samples of docs/panels/navigation.md.
 
 pub mod declare_navigation_groups {
     //#region panels/navigation/1
@@ -212,4 +212,293 @@ pub mod build_navigation_each_user {
             })
     }
     //#endregion panels/navigation/6
+}
+
+pub mod assign_members {
+    //#region panels/navigation/clusters-2
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+    use halogen::{Icon, Panel};
+    use halogen_react::React;
+
+    use crate::admin::clusters::CatalogCluster;
+    use crate::models::{Category, CategoryPolicy, Product, ProductPolicy, User};
+    use crate::policies::AdminPolicy;
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        cluster = CatalogCluster,
+        navigation_icon = Icon::Package,
+        navigation_sort = 1,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((TextInput::new(Product::name).required(),))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((TextColumn::new(Product::name),))
+        }
+        // …
+    }
+
+    #[halogen::resource(
+        model = Category,
+        policy = CategoryPolicy,
+        simple,
+        cluster = CatalogCluster,
+        navigation_icon = Icon::FolderTree,
+        navigation_sort = 2,
+        record_title_attribute = Category::name
+    )]
+    impl halogen::ResourceHooks for CategoryResource {
+        fn form(form: Form<Category>) -> Form<Category> {
+            form.components((TextInput::new(Category::name).required(),))
+        }
+
+        fn table(table: Table<Category>) -> Table<Category> {
+            table.columns((TextColumn::new(Category::name),))
+        }
+    }
+
+    fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .resource::<ProductResource>()
+            .resource::<CategoryResource>()
+    }
+    //#endregion panels/navigation/clusters-2
+}
+
+pub mod add_custom_page_dashboard {
+    //#region panels/navigation/clusters-3
+    use std::future::Future;
+
+    use halogen::PanelPage;
+    use halogen::cluster::ClusterInfo;
+    use halogen::custom::CustomPage;
+    use halogen::i18n::Label;
+    use laravel::auth::{Ability, Access};
+
+    use crate::admin::clusters::CatalogCluster;
+    use crate::models::{ProductPolicy, User};
+
+    /// The count that the team walks the shelves with.
+    pub struct StockCountPage;
+
+    impl PanelPage for StockCountPage {
+        type User = User;
+        const SLUG: &'static str = "stock-count";
+        const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<CatalogCluster>());
+
+        fn title() -> Label {
+            "Stock count".into()
+        }
+    }
+
+    impl CustomPage for StockCountPage {
+        type Props = ();
+        type Query = ();
+
+        const COMPONENT: &'static str = "StockCount";
+
+        fn authorize(
+            user: &User,
+        ) -> impl Future<Output = laravel::Result<Access>> + Send {
+            Ability::check(ProductPolicy::view_any, Some(user), ())
+        }
+
+        async fn props(_user: &User, _query: ()) -> laravel::Result<()> {
+            Ok(())
+        }
+    }
+    //#endregion panels/navigation/clusters-3
+}
+
+pub mod file_registration_cluster {
+    //#region panels/navigation/clusters-4
+    use halogen::ResourceConfiguration;
+    use halogen::cluster::ClusterInfo;
+
+    /// Where the application files the plugin's resource: the cluster that it gives the
+    /// plugin.
+    #[derive(Default)]
+    pub struct Placement {
+        cluster: Option<ClusterInfo>,
+    }
+
+    impl ResourceConfiguration for Placement {
+        fn cluster(&self) -> Option<ClusterInfo> {
+            self.cluster
+        }
+    }
+    //#endregion panels/navigation/clusters-4
+}
+
+pub mod order_sub_navigation {
+    //#region panels/navigation/clusters-5
+    use halogen::{Panel, SubNavigationPosition};
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .sub_navigation_position(SubNavigationPosition::Top)
+    }
+    //#endregion panels/navigation/clusters-5
+}
+
+pub mod show_counts_cluster {
+    //#region panels/navigation/clusters-6
+    use halogen::{Badge, Color, NavigationItem, Panel};
+    use halogen_react::React;
+
+    use crate::admin::clusters::CatalogCluster;
+    use crate::admin::resources::ProductResource;
+    use crate::models::{Product, User};
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .resource::<ProductResource>()
+            .navigation_item(NavigationItem::cluster::<CatalogCluster>().badge_with(
+                |user: User| async move {
+                    let low = ProductResource::scoped_query(&user)?
+                        .filter(Product::stock.le(5))
+                        .count()
+                        .await?;
+                    Ok((low > 0).then(|| {
+                        Badge::new(low)
+                            .color(Color::Danger)
+                            .tooltip("Products low on stock")
+                    }))
+                },
+            ))
+    }
+    //#endregion panels/navigation/clusters-6
+}
+
+pub mod remove_trails_panel {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/navigation/breadcrumbs-1
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .without_breadcrumbs()
+        //#endregion panels/navigation/breadcrumbs-1
+    }
+}
+
+pub mod add_links_actions {
+    //#region panels/navigation/user-menu-1
+    use halogen::action::PanelAction;
+    use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, MenuItem, Panel};
+    use halogen_react::React;
+    use laravel::auth::Access;
+    use laravel::time::ToSpan;
+
+    use crate::models::{Order, OrderStatus, User};
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .user_menu_items([
+                MenuItem::new("Storefront")
+                    .url("https://shop.example.com")
+                    .open_url_in_new_tab()
+                    .icon(Icon::Store),
+                MenuItem::new("Help center")
+                    .url("https://help.shop.example.com")
+                    .open_url_in_new_tab()
+                    .icon(Icon::LifeBuoy),
+            ])
+            .user_menu_items([MenuItem::action::<CancelUnpaidOrders>()])
+    }
+
+    /// Cancels the orders still waiting for their payment a week after they were placed.
+    #[derive(Action)]
+    pub struct CancelUnpaidOrders;
+
+    impl PanelAction<User> for CancelUnpaidOrders {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+            definition
+                .label("Cancel unpaid orders")
+                .icon(Icon::CircleX)
+                .color(Color::Danger)
+                .requires_confirmation()
+                .modal_description("Orders pending for more than 7 days are cancelled.")
+        }
+
+        async fn authorize(user: &User) -> laravel::Result<Access> {
+            Ok(if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin cancels orders.")
+            })
+        }
+
+        async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+            let unpaid = Order::query()
+                .filter(Order::status.eq(OrderStatus::Pending))
+                .filter(Order::placed_at.lt(laravel::now() - 7.days()))
+                .get()
+                .await?;
+            let count = unpaid.len();
+            for mut order in unpaid {
+                order.update().status(OrderStatus::Cancelled).await?;
+            }
+            Ok(ActionResult::success(format!(
+                "Cancelled {count} unpaid orders."
+            )))
+        }
+    }
+    //#endregion panels/navigation/user-menu-1
+}
+
+pub mod offer_panels_languages {
+    //#region panels/navigation/user-menu-2
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .translations("es", r#"{ "resources.created": "Creado." }"#)
+            .locales(["en", "es"])
+    }
+    //#endregion panels/navigation/user-menu-2
+}
+
+pub mod choose_displayed_identity {
+    //#region panels/navigation/user-menu-3
+    use halogen::{HasLabel, Panel};
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .user_name_with(|user: &User| {
+                format!("{} ({})", user.name, user.role.label())
+            })
+            .user_avatar_with(|user: &User| Some(format!("/avatars/{}.png", user.id)))
+    }
+    //#endregion panels/navigation/user-menu-3
 }

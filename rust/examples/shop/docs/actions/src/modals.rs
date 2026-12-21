@@ -1,4 +1,4 @@
-//! The samples of docs/rust/actions/modals.md.
+//! The samples of docs/actions/modals.md.
 
 pub mod give_action_input {
     //#region actions/modals/1
@@ -421,4 +421,233 @@ pub mod offer_another_action_footer {
         }
     }
     //#endregion actions/modals/6
+}
+
+pub mod ask_user_confirm {
+    //#region actions/modals/confirmation-1
+    use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    #[derive(Action)]
+    pub struct CancelOrder;
+    impl Action<OrderResource> for CancelOrder {
+        type Input = ();
+        fn definition(
+            definition: ActionDefinition<Order, ()>,
+        ) -> ActionDefinition<Order, ()> {
+            definition
+                .icon(Icon::CircleX)
+                .color(Color::Danger)
+                .visible_with(|order: &Order| order.status.is_open())
+                .requires_confirmation()
+                .modal_description(
+                    "The customer gets no parcel, and the order leaves the open tabs.",
+                )
+                .modal_submit_action_label("Cancel the order")
+        }
+        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+            Ok(OrderPolicy::update(user, order).into())
+        }
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            order.update().status(OrderStatus::Cancelled).await?;
+            Ok(ActionResult::success(format!(
+                "Order #{} cancelled.",
+                order.number
+            )))
+        }
+    }
+    //#endregion actions/modals/confirmation-1
+}
+
+pub mod show_record_user_confirms {
+    //#region actions/modals/confirmation-2
+    use halogen::entries::{Infolist, TextEntry};
+    use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    #[derive(Action)]
+    pub struct CancelOrder;
+    impl Action<OrderResource> for CancelOrder {
+        type Input = ();
+        fn definition(
+            definition: ActionDefinition<Order, ()>,
+        ) -> ActionDefinition<Order, ()> {
+            definition
+                .icon(Icon::CircleX)
+                .color(Color::Danger)
+                .visible_with(|order: &Order| order.status.is_open())
+                .modal_heading("Cancel this order?")
+                .content(Infolist::new().components((
+                    TextEntry::new(Order::total).money("USD"),
+                    TextEntry::new(Order::shipping_country),
+                    TextEntry::new(Order::notes),
+                )))
+                .modal_submit_action_label("Cancel the order")
+        }
+        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+            Ok(OrderPolicy::update(user, order).into())
+        }
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            order.update().status(OrderStatus::Cancelled).await?;
+            Ok(ActionResult::success(format!(
+                "Order #{} cancelled.",
+                order.number
+            )))
+        }
+    }
+    //#endregion actions/modals/confirmation-2
+}
+
+pub mod show_record_user_confirms_2 {
+    //#region actions/modals/confirmation-3
+    use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    #[derive(Action)]
+    pub struct CancelOrder;
+    impl Action<OrderResource> for CancelOrder {
+        type Input = ();
+        fn definition(
+            definition: ActionDefinition<Order, ()>,
+        ) -> ActionDefinition<Order, ()> {
+            definition
+                .icon(Icon::CircleX)
+                .color(Color::Danger)
+                .visible_with(|order: &Order| order.status.is_open())
+                .modal_heading("Cancel this order?")
+                .requires_confirmation()
+                .modal_description(
+                    "The customer gets no parcel; the order leaves the open tabs.",
+                )
+                .modal_submit_action_label("Cancel the order")
+        }
+        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+            Ok(OrderPolicy::update(user, order).into())
+        }
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            order.update().status(OrderStatus::Cancelled).await?;
+            Ok(ActionResult::success(format!(
+                "Order #{} cancelled.",
+                order.number
+            )))
+        }
+    }
+    //#endregion actions/modals/confirmation-3
+}
+
+pub mod ask_password_first {
+    //#region actions/modals/confirmation-4
+    use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, OrderStatus, User};
+
+    /// Records a refund of what the customer paid, and closes the order.
+    #[derive(Action)]
+    pub struct RefundOrder;
+
+    impl Action<OrderResource> for RefundOrder {
+        type Input = ();
+
+        fn definition(
+            definition: ActionDefinition<Order, ()>,
+        ) -> ActionDefinition<Order, ()> {
+            definition
+                .label("Refund")
+                .icon(Icon::Undo2)
+                .color(Color::Danger)
+                .requires_confirmation()
+                .modal_description("The customer gets back what they paid.")
+                .requires_password_confirmation()
+                .visible_with(|order: &Order| order.status != OrderStatus::Cancelled)
+        }
+
+        async fn authorize(user: &User, _order: &Order) -> laravel::Result<Access> {
+            Ok(if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin refunds an order.")
+            })
+        }
+
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            let note = format!("Refunded ${}.", order.total);
+            order
+                .update()
+                .status(OrderStatus::Cancelled)
+                .notes(Some(note))
+                .await?;
+            Ok(ActionResult::success(format!(
+                "Order #{} refunded.",
+                order.number
+            )))
+        }
+    }
+    //#endregion actions/modals/confirmation-4
+}
+
+pub mod show_denied_user_may {
+    //#region actions/modals/confirmation-5
+    use halogen::{Action, ActionDefinition, ActionResult, Icon};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::ProductResource;
+    use crate::models::{Product, ProductPolicy, ProductStatus, User};
+
+    #[derive(Action)]
+    pub struct Restock;
+    impl Action<ProductResource> for Restock {
+        type Input = ();
+        fn definition(
+            definition: ActionDefinition<Product, ()>,
+        ) -> ActionDefinition<Product, ()> {
+            definition
+                .label("Receive ten units")
+                .icon(Icon::PackagePlus)
+                .authorization_tooltip()
+                .disabled_with(|product: &Product| {
+                    product.status == ProductStatus::Archived
+                })
+                .tooltip("An archived product takes no stock.")
+        }
+        async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
+            Ok(ProductPolicy::update(user, product))
+        }
+        async fn handle(
+            product: &mut Product,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            let stock = product.stock + 10;
+            product.update().stock(stock).await?;
+            Ok(ActionResult::success("Stock received."))
+        }
+    }
+    //#endregion actions/modals/confirmation-5
 }

@@ -1,4 +1,4 @@
-//! The samples of docs/rust/infolists/text-entry.md.
+//! The samples of docs/infolists/text-entry.md.
 
 pub mod usage {
     use halogen::entries::{Infolist, TextEntry};
@@ -323,6 +323,16 @@ pub mod locale {
     //#endregion infolists/text-entry/26
 }
 
+pub mod country_name {
+    use crate::models::*;
+    use halogen::entries::*;
+    //#region infolists/text-entry/country-name
+    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((TextEntry::new(Customer::country).country_name(),))
+    }
+    //#endregion infolists/text-entry/country-name
+}
+
 pub mod list {
     use crate::models::*;
     use halogen::entries::*;
@@ -486,7 +496,7 @@ pub mod loaded {
     }
     //#endregion infolists/text-entry/delivery
 
-    // The loaded column's function on docs/rust/tables/relationship-columns.md, which the
+    // The loaded column's function on docs/tables/relationship-columns.md, which the
     // entry shares.
     async fn deliveries(
         numbers: Vec<String>,

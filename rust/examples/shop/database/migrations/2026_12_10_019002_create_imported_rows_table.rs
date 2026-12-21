@@ -1,4 +1,4 @@
-//#region deployment/workers/4
+//#region test-and-deploy/workers/4
 use laravel::db::Transaction;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
@@ -10,4 +10,4 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await
 }
-//#endregion deployment/workers/4
+//#endregion test-and-deploy/workers/4

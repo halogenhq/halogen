@@ -15,7 +15,7 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
-	urlactions "shop/docs/actions/url-actions/admin"
+	urlactions "shop/docs/actions/placing-actions/urlactions"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

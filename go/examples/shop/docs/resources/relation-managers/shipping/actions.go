@@ -1,5 +1,5 @@
 // Package admin holds the customers' orders manager of the page "Relation
-// managers" (docs/go/resources/relation-managers.md) that ships an order from
+// managers" (docs/resources/relation-managers.md) that ships an order from
 // its row.
 package admin
 

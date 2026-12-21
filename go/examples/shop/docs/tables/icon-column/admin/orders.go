@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "IconColumn"
-// (docs/go/tables/icon-column.md) that a panel's package holds.
+// (docs/tables/icon-column.md) that a panel's package holds.
 package admin
 
 //#region tables/icon-column/1

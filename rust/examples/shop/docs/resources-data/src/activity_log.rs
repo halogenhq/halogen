@@ -1,4 +1,4 @@
-//! The samples of docs/rust/resources/activity-log.md.
+//! The samples of docs/resources/activity-log.md.
 
 pub mod define_log_storage {
     //#region resources/activity-log/1
@@ -23,6 +23,7 @@ pub mod define_log_storage {
         pub tenant: Option<String>,
         pub origin: Option<Json<Origin>>,
         pub changes: Json<Vec<FieldChange>>,
+        pub restored_from: Option<String>,
         pub created_at: Timestamp,
     }
     //#endregion resources/activity-log/1
@@ -73,6 +74,35 @@ pub mod authorize_record_history {
         }
     }
     //#endregion resources/activity-log/3
+}
+
+pub mod restore_earlier_values {
+    //#region resources/activity-log/restorable
+    use halogen::form::{Form, TextInput, Textarea};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number,
+        version = Order::lock_version,
+        restorable
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((
+                TextInput::new(Order::number).required().max_length(20),
+                Textarea::new(Order::notes).rows(3),
+            ))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number).searchable(),))
+        }
+    }
+    //#endregion resources/activity-log/restorable
 }
 
 pub mod expose_activity_page {

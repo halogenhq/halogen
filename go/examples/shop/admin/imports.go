@@ -1,6 +1,6 @@
 package admin
 
-//#region resources/imports/1
+//#region resources/exports/imports-1
 import (
 	"halogenhq.dev/halogen/imports"
 
@@ -17,4 +17,4 @@ func customersImport(c *models.Customer) *imports.Importer {
 	).ResolveRecord(&c.Email)
 }
 
-//#endregion resources/imports/1
+//#endregion resources/exports/imports-1

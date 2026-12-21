@@ -1,5 +1,5 @@
 // Package admin holds the reports dashboard's header action, of the page
-// "Build a dashboard" (docs/go/widgets/dashboards.md).
+// "Dashboards" (docs/widgets/dashboards.md).
 package admin
 
 //#region widgets/dashboards/7

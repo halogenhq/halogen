@@ -1,14 +1,14 @@
-//! The samples of docs/rust/widgets/charts.md.
+//! The samples of docs/widgets/charts.md.
 
 pub mod chart_kinds {
+    //#region widgets/charts/2
     use halogen::widgets::{ChartWidget, Dataset};
     pub fn chart() -> ChartWidget {
-        //#region widgets/charts/2
         ChartWidget::bar()
             .labels(["Mon", "Tue", "Wed"])
             .dataset(Dataset::new("Orders", [12.0, 9.0, 15.0]))
-        //#endregion widgets/charts/2
     }
+    //#endregion widgets/charts/2
 }
 
 pub mod chart_kinds_3 {

@@ -1,5 +1,5 @@
-// Package tests holds the store's test of the page "Build a resource over
-// other data" (docs/go/resources/record-stores.md).
+// Package tests holds the store's test of the page "Record stores"
+// (docs/resources/record-stores.md).
 package tests
 
 //#region resources/record-stores/4

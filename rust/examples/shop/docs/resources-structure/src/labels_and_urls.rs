@@ -1,4 +1,4 @@
-//! The samples of docs/rust/resources/labels-and-urls.md.
+//! The samples of docs/resources/labels-and-urls.md.
 
 pub mod set_record_labels {
     //#region resources/labels-and-urls/1
@@ -355,4 +355,100 @@ pub mod register_configured_resource_2 {
         OrderResource::configured_url(&OrderList::Packing, ResourcePage::Index)
     }
     //#endregion resources/labels-and-urls/8
+}
+
+pub mod link_record_pages {
+    //#region resources/labels-and-urls/linking-1
+    use halogen::{Icon, Notification, NotificationAction, ResourcePage, Status};
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::Order;
+
+    /// `notification` about `order`, with a link to the order.
+    pub fn about_order(
+        notification: Notification,
+        order: &Order,
+    ) -> laravel::Result<Notification> {
+        let url = OrderResource::url(ResourcePage::Edit(&order.number))?;
+        Ok(notification
+            .body(format!("Order #{}", order.number))
+            .status(Status::Info)
+            .icon(Icon::ShoppingCart)
+            .actions([NotificationAction::new("Open the order")
+                .url(url)
+                .mark_as_read()]))
+    }
+    //#endregion resources/labels-and-urls/linking-1
+}
+
+pub mod retain_panel_tenant_context {
+    //#region resources/labels-and-urls/linking-3
+    use halogen::ResourcePage;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::Order;
+
+    /// The order in the warehouse's panel, whose ID type is `Warehouse`.
+    pub fn in_the_warehouse(order: &Order) -> laravel::Result<String> {
+        OrderResource::url_in::<Warehouse>(ResourcePage::Edit(&order.number))
+    }
+    //#endregion resources/labels-and-urls/linking-3
+    #[derive(Debug, Default)]
+    pub struct Warehouse;
+    impl halogen::PanelId for Warehouse {
+        const ID: &'static str = "warehouse";
+    }
+}
+
+pub mod open_action_modal {
+    //#region resources/labels-and-urls/linking-4
+    use crate::admin::actions::MarkAsShipped;
+    use crate::admin::resources::OrderResource;
+    use crate::models::Order;
+
+    /// The link that ships `order` from its row of the orders list.
+    pub fn ship_link(order: &Order) -> laravel::Result<String> {
+        OrderResource::action_url::<MarkAsShipped>(&order.number)
+    }
+    //#endregion resources/labels-and-urls/linking-4
+}
+
+pub mod prefill_creation {
+    //#region resources/labels-and-urls/linking-5
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Customer, Order};
+
+    /// The order form, with `customer` chosen.
+    pub fn new_order_for(customer: &Customer) -> laravel::Result<String> {
+        OrderResource::create_url_with(|data| {
+            data.insert(Order::customer_id, customer.id)
+        })
+    }
+    //#endregion resources/labels-and-urls/linking-5
+}
+
+pub mod middleware_stack {
+    //#region resources/labels-and-urls/routes-1
+    use laravel::Application;
+    use laravel::foundation::ApplicationBuilder;
+
+    pub fn configure() -> ApplicationBuilder {
+        Application::configure().with_providers(|providers| {
+            providers.add(crate::admin::panel());
+        })
+    }
+    //#endregion resources/labels-and-urls/routes-1
+}
+
+pub mod resources_routes {
+    //#region resources/labels-and-urls/routes-2
+    use halogen::ResourcePage;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::Order;
+
+    pub fn edit_order(order: &Order) -> laravel::Result<String> {
+        OrderResource::url(ResourcePage::Edit(&order.number))
+    }
+    //#endregion resources/labels-and-urls/routes-2
 }

@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/resources/activity-log.md.
+//! The test samples of docs/resources/activity-log.md.
 
 mod record_background_work {
     //#region resources/activity-log/7
@@ -29,6 +29,7 @@ mod record_background_work {
                 batch: None,
                 tenant: None,
                 changes: Vec::new(),
+                restored_from: None,
             })
             .await
         }

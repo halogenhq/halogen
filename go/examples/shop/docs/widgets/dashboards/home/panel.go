@@ -1,5 +1,4 @@
-// Package admin holds the panel whose home is the orders list, of the page
-// "Build a dashboard" (docs/go/widgets/dashboards.md).
+// Package admin sets the home URL in docs/widgets/dashboards.md.
 package admin
 
 //#region widgets/dashboards/9
@@ -7,21 +6,15 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/react"
 
 	"shop/models"
-	"shop/policies"
 )
 
-// Panel returns the shop's panel, whose home is the orders list, with the
-// lines that each order holds.
-func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel).
-		Renderer(react.New()).
-		HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) {
-			return Orders().IndexURL(ctx)
-		}).
-		Resources(Orders(), OrderItems())
+// OrdersHome sends the panel's home visits to the orders list.
+func OrdersHome(panel *halogen.Panel[models.User]) *halogen.Panel[models.User] {
+	return panel.HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) {
+		return Orders().IndexURL(ctx)
+	})
 }
 
 //#endregion widgets/dashboards/9

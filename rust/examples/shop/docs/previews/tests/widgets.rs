@@ -1,4 +1,4 @@
-//! The preview scenes of docs/rust/widgets.
+//! The preview scenes of docs/widgets.
 
 mod common;
 
@@ -43,6 +43,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "widgets/stats/9",
             widget_scene(widgets::stats::money::stat()),
+        ),
+        (
+            "widgets/stats/target-colors",
+            widget_scene(widgets::stats::target_colors::stat()),
         ),
         (
             "widgets/stats/10",

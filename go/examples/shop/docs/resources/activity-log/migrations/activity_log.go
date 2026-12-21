@@ -1,6 +1,6 @@
 // Package migrations creates the activity log's table as halogen:install
-// --activity-log writes it, of the page "Keep an activity log"
-// (docs/go/resources/activity-log.md).
+// --activity-log writes it, of the page "Activity log"
+// (docs/resources/activity-log.md).
 package migrations
 
 import (
@@ -25,6 +25,7 @@ func createActivityLogTable(ctx context.Context) error {
 		table.String("tenant").Nullable()
 		table.JSON("origin").Nullable()
 		table.JSON("changes")
+		table.ULID("restored_from").Nullable()
 		table.Timestamp("created_at")
 
 		table.Index("panel", "resource", "record_key", "created_at")

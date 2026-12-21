@@ -1,4 +1,4 @@
-//! The samples of docs/rust/forms/drafts-and-autosave.md.
+//! The samples of docs/forms/drafts-and-autosave.md.
 
 pub mod save_anywhere_long_form {
     //#region forms/drafts-and-autosave/1

@@ -9,7 +9,7 @@ import (
 
 	"halogenhq.dev/halogen"
 
-	observability "shop/docs/deployment/observability/listeners"
+	observability "shop/docs/test-and-deploy/doctor/listeners"
 	"shop/tests"
 )
 

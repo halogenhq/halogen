@@ -1,4 +1,0 @@
-{
-  "description": "List each missing Go page by its Rust slug (page) and the phase that will supply it (phase). Use P70 for v1, including the access, OAuth, MCP, assistant, coding agent and HTTP API pages covered by D60. Use the owning phase for later work. An optional reason identifies a missing builder or Shop dependency. Omit Rust-only pages and remove each entry when its Go page lands.",
-  "missing": []
-}

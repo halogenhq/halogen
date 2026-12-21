@@ -25,7 +25,6 @@ serde.workspace = true
 [dev-dependencies]
 # The test samples validate every page, flash and JSON response against Halogen's contract.
 halogen = { path = "../../../../halogen", features = ["contract-checks"] }
-halogen-react = { path = "../../../../halogen-react" }
 # SQLite beside PostgreSQL, as Shop's own tests have it, for the engine that `DATABASE_URL`
 # names.
 laravel-rust = { workspace = true, features = ["database-sqlite"] }

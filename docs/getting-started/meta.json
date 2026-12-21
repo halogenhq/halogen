@@ -1,0 +1,15 @@
+{
+  "title": "Get started",
+  "pages": [
+    "index",
+    "installation",
+    "how-it-works",
+    "coming-from-filament",
+    "coding-agents",
+    "---Tutorial---",
+    "tutorial",
+    "tutorial-orders",
+    "tutorial-actions",
+    "tutorial-ship"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "title": "Docs",
+  "pages": [
+    "---Start---",
+    "getting-started",
+    "---Build---",
+    "panels",
+    "resources",
+    "forms",
+    "tables",
+    "infolists",
+    "actions",
+    "widgets",
+    "---Connect people and clients---",
+    "users-and-access",
+    "integrations",
+    "---Extend---",
+    "extending",
+    "---Verify and operate---",
+    "test-and-deploy",
+    "---Look up and maintain---",
+    "reference",
+    "upgrade"
+  ]
+}

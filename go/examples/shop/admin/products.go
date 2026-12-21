@@ -84,14 +84,14 @@ func Products() *Resource[models.Product] {
 							MinValue(0).
 							Default(0).
 							Suffix("units"),
-						//#region plugins/build/reorder-point-field
+						//#region extending/build-a-plugin/reorder-point-field
 						form.NewRelatedCustomField[models.Product](&p.ReorderBelow, "StockAlertsReorderPoint", plugins.ReorderPoints{}).
 							Label("Reorder below").
 							HelperText("Units. Empty for the shop's threshold.").
 							Rules(rule.Min(1)).
 							VisibleFor(policies.CreateProduct).
 							DisabledWhen(form.Field(&p.Status).Eq(models.ProductStatusArchived)),
-						//#endregion plugins/build/reorder-point-field
+						//#endregion extending/build-a-plugin/reorder-point-field
 					),
 					form.NewSection("Media").Schema(
 						form.NewFileUpload(&p.Images).
@@ -132,9 +132,9 @@ func Products() *Resource[models.Product] {
 							Default(models.ProductStatusDraft).
 							Grouped().
 							HiddenLabel(),
-						//#region reference/compile-errors/2
+						//#region reference/boot-errors/compile-errors-2
 						form.NewToggle(&p.Featured).HelperText("Shown on the store's home page."),
-						//#endregion reference/compile-errors/2
+						//#endregion reference/boot-errors/compile-errors-2
 					),
 					form.NewSection("Organization").Schema(
 						form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id").Label("Category").Required(),

@@ -69,16 +69,16 @@ var All = []db.Migration{
 	{Name: "2026_12_20_151000_add_support_hours_to_settings_table", Run: addSupportHoursToSettingsTable},
 }
 
-//#region deployment/workers/3
+//#region test-and-deploy/workers/3
 
 // The imports run in workflows.
 var workflowTables = db.Migration{Name: "2026_12_10_019001_create_workflow_tables", Run: workflow.CreateTables}
 
-//#endregion deployment/workers/3
+//#endregion test-and-deploy/workers/3
 
 //#region reference/databases/1
 
-//#region tutorial/products/4
+//#region getting-started/tutorial/products-4
 
 //#region tables/search/4
 
@@ -94,11 +94,11 @@ func createUnaccentExtension(ctx context.Context) error {
 
 //#endregion tables/search/4
 
-//#endregion tutorial/products/4
+//#endregion getting-started/tutorial/products-4
 
 //#endregion reference/databases/1
 
-//#region tutorial/set-up/5
+//#region getting-started/tutorial/set-up-5
 
 func createUsersTable(ctx context.Context) error {
 	return schema.Create(ctx, "users", func(table *schema.Blueprint) {
@@ -113,9 +113,9 @@ func createUsersTable(ctx context.Context) error {
 	})
 }
 
-//#endregion tutorial/set-up/5
+//#endregion getting-started/tutorial/set-up-5
 
-//#region tutorial/customers/1
+//#region getting-started/tutorial-orders/customers-1
 
 func createCustomersTable(ctx context.Context) error {
 	return schema.Create(ctx, "customers", func(table *schema.Blueprint) {
@@ -132,9 +132,9 @@ func createCustomersTable(ctx context.Context) error {
 	})
 }
 
-//#endregion tutorial/customers/1
+//#endregion getting-started/tutorial-orders/customers-1
 
-//#region tutorial/products/2
+//#region getting-started/tutorial/products-2
 
 func createCategoriesTable(ctx context.Context) error {
 	return schema.Create(ctx, "categories", func(table *schema.Blueprint) {
@@ -147,9 +147,9 @@ func createCategoriesTable(ctx context.Context) error {
 	})
 }
 
-//#endregion tutorial/products/2
+//#endregion getting-started/tutorial/products-2
 
-//#region tutorial/products/3
+//#region getting-started/tutorial/products-3
 
 func createProductsTable(ctx context.Context) error {
 	return schema.Create(ctx, "products", func(table *schema.Blueprint) {
@@ -169,11 +169,11 @@ func createProductsTable(ctx context.Context) error {
 	})
 }
 
-//#endregion tutorial/products/3
+//#endregion getting-started/tutorial/products-3
 
-//#region tutorial/orders/1
+//#region getting-started/tutorial-orders/1
 
-//#region tables/large-tables/1
+//#region test-and-deploy/performance/large-tables-1
 
 func createOrdersTable(ctx context.Context) error {
 	return schema.Create(ctx, "orders", func(table *schema.Blueprint) {
@@ -194,11 +194,11 @@ func createOrdersTable(ctx context.Context) error {
 	})
 }
 
-//#endregion tables/large-tables/1
+//#endregion test-and-deploy/performance/large-tables-1
 
-//#endregion tutorial/orders/1
+//#endregion getting-started/tutorial-orders/1
 
-//#region tutorial/orders/2
+//#region getting-started/tutorial-orders/2
 
 func createOrderItemsTable(ctx context.Context) error {
 	return schema.Create(ctx, "order_items", func(table *schema.Blueprint) {
@@ -211,9 +211,9 @@ func createOrderItemsTable(ctx context.Context) error {
 	})
 }
 
-//#endregion tutorial/orders/2
+//#endregion getting-started/tutorial-orders/2
 
-//#region tutorial/ship/3
+//#region getting-started/tutorial-ship/3
 
 // What halogen:doctor asks of the panel: the key of each relation, and each column that a list sorts by.
 func indexTheListsAndRelations(ctx context.Context) error {
@@ -240,7 +240,7 @@ func indexTheListsAndRelations(ctx context.Context) error {
 	return nil
 }
 
-//#endregion tutorial/ship/3
+//#endregion getting-started/tutorial-ship/3
 
 //#region resources/soft-deletes/1
 
@@ -254,7 +254,7 @@ func addDeletedAtToCustomersTable(ctx context.Context) error {
 
 //#endregion resources/soft-deletes/1
 
-//#region resources/stale-saves/1
+//#region resources/lifecycle-hooks/stale-saves-1
 
 func addLockVersionToOrdersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
@@ -264,7 +264,7 @@ func addLockVersionToOrdersTable(ctx context.Context) error {
 	})
 }
 
-//#endregion resources/stale-saves/1
+//#endregion resources/lifecycle-hooks/stale-saves-1
 
 func addRegionToCustomersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
@@ -404,7 +404,7 @@ func addCuratedToProductTagTable(ctx context.Context) error {
 	})
 }
 
-//#region notifications/database/2
+//#region panels/notifications/database-2
 
 func createNotificationsTable(ctx context.Context) error {
 	return schema.Create(ctx, "notifications", func(table *schema.Blueprint) {
@@ -420,7 +420,7 @@ func createNotificationsTable(ctx context.Context) error {
 	})
 }
 
-//#endregion notifications/database/2
+//#endregion panels/notifications/database-2
 
 func createSettingsTable(ctx context.Context) error {
 	return schema.Create(ctx, "settings", func(table *schema.Blueprint) {
@@ -459,7 +459,7 @@ func createSavedViewsTable(ctx context.Context) error {
 
 //#endregion tables/saved-views/2
 
-//#region deployment/workers/4
+//#region test-and-deploy/workers/4
 
 // Each write records its row in its own transaction, so a chunk of the import that runs again skips them.
 func createImportedRowsTable(ctx context.Context) error {
@@ -471,4 +471,4 @@ func createImportedRowsTable(ctx context.Context) error {
 	})
 }
 
-//#endregion deployment/workers/4
+//#endregion test-and-deploy/workers/4

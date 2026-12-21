@@ -1,4 +1,4 @@
-//#region tutorial/view-page/5
+//#region getting-started/tutorial-orders/view-page-5
 use halogen::Icon;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -34,4 +34,4 @@ impl halogen::RelationManagerHooks for ItemsRelationManager {
         ))
     }
 }
-//#endregion tutorial/view-page/5
+//#endregion getting-started/tutorial-orders/view-page-5

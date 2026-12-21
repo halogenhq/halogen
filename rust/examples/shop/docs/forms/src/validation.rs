@@ -1,4 +1,6 @@
-//! The samples of docs/rust/forms/validation.md.
+//! The samples of docs/forms/validation.md.
+
+pub mod validation_rules;
 
 pub mod add_rules_field {
     //#region forms/validation/1

@@ -1,4 +1,4 @@
-//! The samples of docs/rust/forms/file-upload.md.
+//! The samples of docs/forms/file-upload.md.
 
 pub mod usage {
     //#region forms/file-upload/1
@@ -126,6 +126,19 @@ pub mod file_name {
             FileUpload::new(Product::manual)
                 .file_name_with(|name: &str| name.to_lowercase().replace(' ', "-")),
             //#endregion forms/file-upload/6
+        ))
+    }
+}
+
+pub mod files_of_a_deleted_record {
+    use crate::models::Product;
+    use halogen::form::{FileUpload, Form};
+    fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/file-upload/8
+            // The confirmation emails of past orders link to the manual.
+            FileUpload::new(Product::manual).without_deleting_files_with_record(),
+            //#endregion forms/file-upload/8
         ))
     }
 }

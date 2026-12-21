@@ -1,4 +1,4 @@
-//! The preview scenes of docs/rust/infolists/text-entry.
+//! The preview scenes of docs/infolists/text-entry.
 
 mod common;
 mod preview;
@@ -101,6 +101,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "infolists/text-entry/25",
             preview!(infolist: Order, OrderPolicy, infolists::text_entry::money::infolist),
+        ),
+        (
+            "infolists/text-entry/country-name",
+            preview!(infolist: Customer, CustomerPolicy, infolists::text_entry::country_name::infolist),
         ),
         (
             "infolists/text-entry/27",

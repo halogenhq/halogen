@@ -1,5 +1,4 @@
-// Package tests holds the test of the page "Let users sign up"
-// (docs/go/users-and-access/registration.md).
+// Package tests holds the tests for docs/users-and-access/registration.md.
 package tests
 
 import (
@@ -12,8 +11,8 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
 
-	verification "shop/docs/users-and-access/email-verification/routes"
 	team "shop/docs/users-and-access/registration/admin"
+	verification "shop/docs/users-and-access/registration/email-verification/routes"
 	rules "shop/docs/users-and-access/registration/rules"
 	"shop/models"
 	"shop/policies"

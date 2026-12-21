@@ -1,0 +1,20 @@
+{
+  "title": "Tables",
+  "pages": [
+    "index",
+    "search",
+    "saved-views",
+    "grouping",
+    "layout",
+    "reordering",
+    "custom-data",
+    "---Columns---",
+    "column-basics",
+    "text-column",
+    "relationship-columns",
+    "icon-column",
+    "editable-cells",
+    "---Filters---",
+    "filters"
+  ]
+}

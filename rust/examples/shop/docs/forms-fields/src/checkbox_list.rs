@@ -1,4 +1,7 @@
-//! The samples of docs/rust/forms/checkbox-list.md.
+//! The samples of docs/forms/checkbox-list.md.
+
+pub mod radio;
+pub mod toggle_buttons;
 
 pub mod usage {
     //#region forms/checkbox-list/1

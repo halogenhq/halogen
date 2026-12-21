@@ -1,0 +1,30 @@
+error[E0277]: `halogen::entries::ImageEntry<app::models::Product, Option<laravel::db::json::Json<Vec<String>>>>` isn't a component of an `Infolist<app::models::Product>`
+ --> tests/compile_fail/infolists/icon_entry/image_entry_usage_2.rs:8:26
+  |
+8 |     infolist.components((ImageEntry::new(Product::images).disk("public"),))
+  |              ----------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an infolist holds entries and layouts of them, such as `TextEntry::new(Post::title)`
+  |              |
+  |              required by a bound introduced by this call
+  |
+  = note: an infolist shows the record and writes nothing, so it holds no fields
+help: the trait `InfolistComponent<app::models::Product>` is not implemented for `ImageEntry<Product, Option<Json<Vec<String>>>, Undescribed>`
+      but it is implemented for `ImageEntry<Product, Option<Json<Vec<String>>>, Described>`
+ --> $WORKSPACE/halogen/src/entries/mod.rs
+  |
+  |         impl<M: 'static, $($param: 'static),*> $crate::entries::InfolistComponent<M> for $ty {
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+ ::: $WORKSPACE/halogen/src/entries/image_entry.rs
+  |
+  | entry_component!([V] ImageEntry<M, V, Described>);
+  | ------------------------------------------------- in this macro invocation
+  = help: for that trait implementation, expected `Described`, found `Undescribed`
+  = note: required for `(halogen::entries::ImageEntry<app::models::Product, Option<laravel::db::json::Json<Vec<String>>>>,)` to implement `IntoComponents<(dyn InfolistComponent<app::models::Product> + 'static)>`
+note: required by a bound in `halogen::entries::Infolist::<M>::components`
+ --> $WORKSPACE/halogen/src/entries/infolist.rs
+  |
+  | impl<M: 'static> Infolist<M> {
+...
+  |     pub fn components(mut self, components: impl IntoComponents<dyn InfolistComponent<M>>) -> Self {
+  |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Infolist::<M>::components`
+  = note: this error originates in the macro `entry_component` (in Nightly builds, run with -Z macro-backtrace for more info)

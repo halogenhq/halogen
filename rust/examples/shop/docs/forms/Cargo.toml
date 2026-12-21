@@ -29,5 +29,3 @@ halogen = { path = "../../../../halogen", features = ["contract-checks"] }
 # SQLite beside PostgreSQL, as Shop's own tests have it, for the engine that `DATABASE_URL`
 # names.
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
-# A translatable column's map of locales in the test samples.
-serde_json.workspace = true

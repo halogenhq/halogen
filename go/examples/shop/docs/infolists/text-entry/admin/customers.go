@@ -6,6 +6,15 @@ import (
 	"shop/models"
 )
 
+//#region infolists/text-entry/country-name
+
+// CountryNameInfolist shows the name of the customer's country.
+func CountryNameInfolist(c *models.Customer) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&c.Country).CountryName())
+}
+
+//#endregion infolists/text-entry/country-name
+
 //#region infolists/text-entry/27
 
 // TagLinesInfolist puts each of the customer's tags on a line.

@@ -1,6 +1,5 @@
 // Package admin holds the panel whose item for the categories sets its own
-// parent, of the page "Organize the navigation"
-// (docs/go/panels/navigation.md).
+// parent for docs/panels/navigation.md.
 package admin
 
 //#region panels/navigation/5

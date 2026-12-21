@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "TagsInput"
-// (docs/go/forms/tags-input.md) that a panel's package holds.
+// (docs/forms/tags-input.md) that a panel's package holds.
 package admin
 
 //#region forms/tags-input/1

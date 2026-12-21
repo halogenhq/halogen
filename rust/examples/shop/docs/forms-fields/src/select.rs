@@ -1,4 +1,4 @@
-//! The samples of docs/rust/forms/select.md.
+//! The samples of docs/forms/select.md.
 
 pub mod usage {
     //#region forms/select/1
@@ -103,6 +103,54 @@ pub mod boolean {
             //#region forms/select/6
             Select::new(Product::featured).boolean(),
             //#endregion forms/select/6
+        ))
+    }
+}
+
+pub mod time_zone {
+    use crate::models::User;
+    use halogen::form::{Form, Select};
+    fn form(form: Form<User>) -> Form<User> {
+        form.components((
+            //#region forms/select/time-zone
+            Select::time_zone(User::timezone),
+            //#endregion forms/select/time-zone
+        ))
+    }
+}
+
+pub mod country {
+    use crate::models::Customer;
+    use halogen::form::{Form, Select};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/select/country
+            Select::country(Customer::country).required(),
+            //#endregion forms/select/country
+        ))
+    }
+}
+
+pub mod only {
+    use crate::models::User;
+    use halogen::form::{Form, Select};
+    pub fn form(form: Form<User>) -> Form<User> {
+        form.components((
+            //#region forms/select/only
+            Select::language(User::locale).only(["en", "es"]),
+            //#endregion forms/select/only
+        ))
+    }
+}
+
+pub mod preferred {
+    use crate::models::Customer;
+    use halogen::form::{Form, Select};
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/select/preferred
+            Select::country(Customer::country).preferred(["US", "GB"]),
+            //#endregion forms/select/preferred
         ))
     }
 }

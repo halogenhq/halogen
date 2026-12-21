@@ -1,4 +1,4 @@
-//#region tutorial/view-page/4
+//#region getting-started/tutorial-orders/view-page-4
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
@@ -41,4 +41,4 @@ impl halogen::ResourceHooks for OrderItemResource {
         ))
     }
 }
-//#endregion tutorial/view-page/4
+//#endregion getting-started/tutorial-orders/view-page-4

@@ -1,5 +1,5 @@
-// Package admin holds the JSON Lines format and the products that offer it of the page "Export records"
-// (docs/go/resources/exports.md).
+// Package admin holds the JSON Lines format and the products that offer it of
+// the page "Exports and imports" (docs/resources/exports.md).
 package admin
 
 //#region resources/exports/4

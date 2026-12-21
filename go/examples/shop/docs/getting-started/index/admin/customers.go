@@ -1,5 +1,5 @@
 // Package admin holds the customers resource of the page "Introduction"
-// (docs/go/getting-started/index.md).
+// (docs/getting-started/index.md).
 package admin
 
 //#region getting-started/index/1

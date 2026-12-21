@@ -1,5 +1,5 @@
-// Package widgets holds the samples of the page "Chart widgets"
-// (docs/go/widgets/charts.md) that a panel's widgets package holds.
+// Package widgets holds the samples of the page "Charts"
+// (docs/widgets/charts.md) that a panel's widgets package holds.
 package widgets
 
 import (

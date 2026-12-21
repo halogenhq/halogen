@@ -140,16 +140,18 @@ type Customer struct {
 	// their orders.
 	ContactChannels *db.JSON[[]ContactChannel] `json:"contact_channels"`
 
-	//#region tutorial/orders/4
+	//#region getting-started/tutorial-orders/4
 	Orders []Order `json:"orders,omitzero" model:"has_many"`
 	// OrdersCount is how many orders the customer has placed, which the list
 	// loads.
 	OrdersCount *int64 `json:"orders_count,omitzero" model:"count"`
-	//#endregion tutorial/orders/4
+	//#endregion getting-started/tutorial-orders/4
 	// OrdersSumTotal is what the customer has spent over every order, and
 	// OrdersAvgTotal what they spend on an order.
 	OrdersSumTotal *float64 `json:"orders_sum_total,omitzero" model:"sum=orders.total"`
 	OrdersAvgTotal *float64 `json:"orders_avg_total,omitzero" model:"avg=orders.total"`
 	// OrdersExists is whether the customer has placed an order at all.
 	OrdersExists *bool `json:"orders_exists,omitzero" model:"exists=orders"`
+	// Items are what the customer bought: the items of their orders.
+	Items []OrderItem `json:"items,omitzero" model:"has_many_through,through=orders.items"`
 }

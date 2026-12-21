@@ -1,4 +1,4 @@
-//! The samples of docs/rust/reference/databases.md.
+//! The samples of docs/reference/databases.md.
 
 pub mod postgresql {
     //#region reference/databases/1

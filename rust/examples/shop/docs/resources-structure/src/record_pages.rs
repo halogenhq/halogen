@@ -1,4 +1,4 @@
-//! The samples of docs/rust/resources/record-pages.md.
+//! The samples of docs/resources/record-pages.md.
 
 pub mod register_destinations {
     //#region resources/record-pages/1
