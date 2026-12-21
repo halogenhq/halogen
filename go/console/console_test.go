@@ -239,6 +239,13 @@ type Crew struct {
 	Size   *Size
 }
 
+type Entry struct {
+	ID           int64
+	Note         string
+	LoggableType string
+	LoggableID   int64
+}
+
 type Ship struct {
 	ID        string
 	PortID    int64
@@ -262,6 +269,9 @@ type Ship struct {
 	Port      *Port  ` + "`model:\"belongs_to\"`" + `
 	Crew      []Crew ` + "`model:\"has_many\"`" + `
 	Ports     []Port ` + "`model:\"belongs_to_many\"`" + `
+	Entries   []Entry ` + "`model:\"morph_many,name=loggable\"`" + `
+	Cargo     []Crew ` + "`model:\"has_many_through,through=crew.cargo\"`" + `
+	Pennants  []Port ` + "`model:\"morph_to_many,name=pennantable\"`" + `
 }
 `
 
@@ -390,9 +400,40 @@ func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
 	if source := assertRenders(t, crew, "RecordActions(action.NewEditAction(), action.NewDetachAction())"); strings.Contains(source, "NewAttachAction") {
 		t.Errorf("the manager attaches records that it can't show:\n%s", source)
 	}
-	if _, err := newRelationManager(t.Context(), read, "Ship", "Port", false); err == nil || !strings.Contains(err.Error(), "isn't a has_many or a belongs_to_many relation") {
+	if _, err := newRelationManager(t.Context(), read, "Ship", "Port", false); err == nil || !strings.Contains(err.Error(), "isn't a relation whose records a manager lists") {
 		t.Errorf("a belongs_to manager is %v", err)
 	}
+}
+
+func TestAManagerOfAMorphManyOrAThroughLeavesWhatItsRelationFillsToIt(t *testing.T) {
+	read := readShip(t)
+
+	entries, err := newRelationManager(t.Context(), read, "Ship", "Entries", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := read["Ship"].fields
+	filled := fields[slices.IndexFunc(fields, func(f modelField) bool { return f.name == "Entries" })].filled()
+	entries.body = generate(read, read["Entry"], tableOf(read["Entry"], nil), "r", filled...)
+	source := assertRenders(t, entries, "form.NewTextInput(&r.Note)", "RecordActions(action.NewEditAction(), action.NewDeleteAction())")
+	if strings.Contains(source, "Loggable") {
+		t.Errorf("the manager writes the morph that its relation fills in:\n%s", source)
+	}
+
+	// The cargo reached through the crew comes with no create of its own.
+	cargo, err := newRelationManager(t.Context(), read, "Ship", "Cargo", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source := assertRenders(t, cargo, "RecordActions(action.NewEditAction(), action.NewDeleteAction())"); strings.Contains(source, "HeaderActions") {
+		t.Errorf("a through manager creates:\n%s", source)
+	}
+
+	pennants, err := newRelationManager(t.Context(), read, "Ship", "Pennants", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertRenders(t, pennants, "HeaderActions(action.NewCreateAction(), action.NewAttachAction())", "RecordActions(action.NewEditAction(), action.NewDetachAction())")
 }
 
 func assertRenders(t *testing.T, manager *relationManagerStub, wants ...string) string {

@@ -50,6 +50,9 @@ pub(super) struct Relation {
     pub kind: String,
     pub related: Option<String>,
     pub foreign_key: Option<String>,
+    /// The related model's `#[morph_to]` relation that a `#[morph_many]` or `#[morph_one]` names, such
+    /// as `commentable` in `#[morph_many(Comment::commentable)]`.
+    pub morph_to: Option<String>,
 }
 
 /// What a column holds, as far as a generated field or column cares.
@@ -756,12 +759,15 @@ fn relation(attr: &Attribute, ty: &Type) -> Option<Relation> {
         return None;
     }
     let mut foreign_key = None;
+    let mut morph_to = None;
     if let syn::Meta::List(_) = &attr.meta {
         let _ = attr.parse_nested_meta(|meta| {
             if meta.path.is_ident("foreign_key") {
                 foreign_key = Some(meta.value()?.parse::<syn::LitStr>()?.value());
             } else if meta.input.peek(syn::Token![=]) {
                 meta.value()?.parse::<syn::Expr>()?;
+            } else if matches!(kind.as_str(), "morph_many" | "morph_one") && meta.path.segments.len() == 2 {
+                morph_to = meta.path.segments.last().map(|segment| segment.ident.to_string());
             }
             Ok(())
         });
@@ -781,6 +787,7 @@ fn relation(attr: &Attribute, ty: &Type) -> Option<Relation> {
         kind,
         related,
         foreign_key,
+        morph_to,
     })
 }
 
@@ -844,6 +851,7 @@ mod tests {
                 kind: "belongs_to".into(),
                 related: Some("Team".into()),
                 foreign_key: None,
+                morph_to: None,
             })
         );
         assert_eq!(
@@ -852,7 +860,40 @@ mod tests {
                 kind: "belongs_to".into(),
                 related: Some("User".into()),
                 foreign_key: Some("mentor_id".into()),
+                morph_to: None,
             })
+        );
+    }
+
+    #[test]
+    fn a_relation_keeps_its_kind_its_related_model_and_a_morph_manys_morph_to() {
+        let source = "struct Post { #[morph_many(Issue::lead)] issues: MorphMany<Issue>, \
+                      #[has_many_through(Post::threads, Thread::comments)] comments: HasManyThrough<Comment>, \
+                      #[morph_to_many(Tagging::taggable)] tags: MorphToMany<Tag, Tagging> }";
+        let post = Model::parse(source, "Post").unwrap();
+        let relation = |name| field(&post, name).relation.as_ref().unwrap();
+        assert_eq!(
+            relation("issues"),
+            &Relation {
+                kind: "morph_many".into(),
+                related: Some("Issue".into()),
+                foreign_key: None,
+                morph_to: Some("lead".into()),
+            }
+        );
+        let comments = relation("comments");
+        assert_eq!(
+            (
+                comments.kind.as_str(),
+                comments.related.as_deref(),
+                comments.morph_to.as_deref()
+            ),
+            ("has_many_through", Some("Comment"), None)
+        );
+        let tags = relation("tags");
+        assert_eq!(
+            (tags.kind.as_str(), tags.related.as_deref(), tags.morph_to.as_deref()),
+            ("morph_to_many", Some("Tag"), None)
         );
     }
 

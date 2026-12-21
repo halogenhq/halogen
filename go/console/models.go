@@ -29,6 +29,9 @@ type modelField struct {
 	goType     string
 	relation   string
 	foreignKey string
+	// The morph_to relation of the related model that a morph_many names, whose type and key columns
+	// it fills, such as commentable.
+	morph string
 	// The database fills the column when an insert leaves it out.
 	hasDefault bool
 	// The model keeps the field out of JSON, which the panel's values travel as.
@@ -46,7 +49,30 @@ type enum struct {
 
 // Whether a relation manager shows the field's records.
 func (f modelField) isManaged() bool {
-	return f.relation == "has_many" || f.relation == "belongs_to_many"
+	switch f.relation {
+	case "has_many", "has_many_through", "morph_many", "belongs_to_many", "morph_to_many", "morphed_by_many":
+		return true
+	}
+
+	return false
+}
+
+// Whether the field's records link to the model through a join table, which a manager attaches to and
+// detaches from.
+func (f modelField) isJoined() bool {
+	return f.relation == "belongs_to_many" || f.relation == "morph_to_many" || f.relation == "morphed_by_many"
+}
+
+// The related model's columns that the relation fills in: its foreign key, or its morph's type and key.
+func (f modelField) filled() []string {
+	if f.morph != "" {
+		return []string{f.morph + "_type", f.morph + "_id"}
+	}
+	if f.foreignKey != "" {
+		return []string{f.foreignKey}
+	}
+
+	return nil
 }
 
 // The element of a db.JSON column's value, and false for a column of another type.
@@ -177,8 +203,11 @@ func readFields(model string, fields *ast.StructType) []modelField {
 					read.foreignKey = db.ColumnName(model) + "_id"
 				}
 				for option := range strings.SplitSeq(options, ",") {
-					if key, value, _ := strings.Cut(option, "="); key == "foreign_key" {
+					switch key, value, _ := strings.Cut(option, "="); {
+					case key == "foreign_key":
 						read.foreignKey = value
+					case key == "name" && kind == "morph_many":
+						read.morph = value
 					}
 				}
 			}
