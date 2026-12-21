@@ -5,7 +5,7 @@ type: explanation
 related:
   - resources/create-a-resource
   - resources/definition
-  - resources/authorization
+  - users-and-access/authorization
   - testing/resources
 prerequisites:
   - concepts/schema-and-renderers
@@ -44,7 +44,7 @@ A scope limits which records a user can reach. The policy decides what they can 
 
 - [Generate and register a resource](create-a-resource.md).
 - Configure the [List](list-page.md), [Create](create-page.md), [Edit](edit-page.md) and [View](view-page.md) pages.
-- [Authorize operations](authorization.md) and [scope queries](scoping.md).
+- [Authorize operations](../../users-and-access/authorization.md) and [scope queries](../../users-and-access/authorization.md#scoping).
 - [Choose labels, paths and navigation](labels-and-urls.md).
 - [Edit in modals](simple-resources.md).
 - Show related records in [relation managers](relation-managers.md), [record pages](record-pages.md) or [nested resources](nested-resources.md).

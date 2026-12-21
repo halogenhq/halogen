@@ -1,4 +1,4 @@
-// Package admin declares the order discussion rules in Policy methods.
+// Package admin holds the samples for docs/users-and-access/policies.md.
 package admin
 
 //#region users-and-access/policies/1

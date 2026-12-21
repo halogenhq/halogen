@@ -111,6 +111,21 @@ afterEach(() => {
 
 const t = (key: keyof typeof translations) => translations[key];
 
+it("links each row and its Edit to the record's page with the list that the page shows", async () => {
+    const recordActions = { '1': { edit: { url: '/admin/posts/1/edit' } }, '2': { edit: { url: '/elsewhere' } } };
+    const shown = { recordActions, query: { ...query, search: 'rust' } };
+    const edits = () => screen.getAllByRole('link', { name: 'Edit' }).map((link) => link.getAttribute('href'));
+    const table = renderTable(undefined, { recordClick: 'select' }, shown);
+    expect(edits()).toEqual(['/admin/posts/1/edit?list=search%3Drust', '/elsewhere']);
+    expect(within(table).queryByRole('link', { name: 'Rust in production' })).toBeNull();
+
+    cleanup();
+    const opening = renderTable(undefined, {}, shown);
+    expect(within(opening).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
+        '/admin/posts/1/edit?list=search%3Drust',
+    );
+});
+
 describe('the table’s chrome', () => {
     it('tints a selected row and marks the header checkbox mixed while some rows are selected', () => {
         const table = renderTable();

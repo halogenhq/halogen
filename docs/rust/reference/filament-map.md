@@ -111,7 +111,7 @@ Return a `Panel<User>` from `admin::panel()` and register it with the applicatio
 
 ## Tenancy
 
-Choose the tenant model on the panel. Declare [ownership](../tenancy/ownership.md) separately on each model resource.
+Choose the tenant model on the panel. Declare [ownership](../../users-and-access/tenancy.md#ownership) separately on each model resource.
 
 | Filament 6                                                            | Halogen for Rust                                                                                            |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -342,7 +342,7 @@ These Filament features have no direct setting or generator in a Rust panel.
 | Catch an incompatible field or misspelled hook | Typed columns and trait methods give compiler errors at the declaration.                                                                                                                                            |
 | Check a deployment                             | The [boot check](boot-errors.md) reports configuration problems together. [`halogen:doctor`](commands.md#halogendoctor) inspects tables, columns and indexes.                                                       |
 | Choose how to draw a panel                     | `.renderer::<React>()` selects an embedded bundle. [Custom elements](../extending/custom-elements.md) work across renderers.                                                                                        |
-| Limit the data sent to a page                  | [Projection](../resources/authorization.md) restricts values to what the user may see.                                                                                                                              |
+| Limit the data sent to a page                  | [Projection](../../users-and-access/authorization.md) restricts values to what the user may see.                                                                                                                              |
 | Show a change while a request runs             | [Optimistic actions](../actions/optimistic.md) use `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` or `.optimistic_with(..)`. A refusal restores the row.                                   |
 | Recover from a write                           | Offer [undo](../actions/undo.md) in a toast or let the user merge a [stale save](../resources/stale-saves.md).                                                                                                      |
 | Check access as different users                | Use [`assert_resource_smoke`](../testing/smoke-tests.md) for pages and writes, `assert_schema_snapshot` for the visible schema and [`assert_tenant_isolation`](../testing/tenancy.md) for tenant boundaries.        |

@@ -268,6 +268,15 @@ pub struct ResourcesEditProps {
     /// The tabs of the record's relation managers, under the form.
     #[serde(default)]
     pub relation_managers: Vec<RelationManagerTab>,
+    /// The record's neighbours in the list that the page's `list` query holds, which the page asks for
+    /// after it shows. `null` for a list that the user can't open. A page without a `list` query has none, as
+    /// has a resource `without_record_navigation`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub record_navigation: Option<Option<RecordNavigation>>,
     /// The badges of the managers' tabs, by relation, which the page loads after it shows.
     #[serde(
         default,
@@ -381,6 +390,15 @@ pub struct ResourcesViewProps {
     /// The tabs of the record's relation managers, which only show the related records here.
     #[serde(default)]
     pub relation_managers: Vec<RelationManagerTab>,
+    /// The record's neighbours in the list that the page's `list` query holds, which the page asks for
+    /// after it shows. `null` for a list that the user can't open. A page without a `list` query has none, as
+    /// has a resource `without_record_navigation`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub record_navigation: Option<Option<RecordNavigation>>,
     /// The badges of the managers' tabs, by relation, which the page loads after it shows.
     #[serde(
         default,
@@ -734,6 +752,24 @@ pub struct RecordGroup {
     /// The group's summaries, by column name, which the columns' summarizers fill.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub summaries: BTreeMap<String, Value>,
+}
+
+/// The neighbours of a record page's record in the list that the page's `list` query holds: the nearest
+/// before and after it in the list's order whose same page the user may open, and its place among the
+/// records that the list matches.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RecordNavigation {
+    /// The route key of the record before it, or none for the first.
+    pub previous: Option<String>,
+    /// The route key of the record after it, or none for the last.
+    pub next: Option<String>,
+    /// The record's place in the list, from 1, or none for a record that the list doesn't match and one past
+    /// the records that the backend counts.
+    pub position: Option<u64>,
+    /// How many records the list matches, or none for more than the backend counts: the table's count
+    /// limit, and 10,000 at most.
+    pub total: Option<u64>,
 }
 
 /// The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an

@@ -217,14 +217,20 @@ func (r *resource) keyBindingProblems() []error {
 			problems = append(problems, fmt.Errorf("its toolbar's %s action has key bindings, which no shortcut runs: an action of the toolbar runs on the selected records, so remove them", action.Name))
 		}
 	}
+	onRecord := map[string]string{}
+	if r.hasRecordNavigation() {
+		onRecord = map[string]string{"j": "opens the next record", "k": "opens the previous record"}
+	}
+	onEdit := maps.Clone(onRecord)
+	maps.Copy(onEdit, formSave)
 	for _, page := range []struct {
 		name  string
 		place actionPlace
 		taken map[string]string
 	}{
 		{"create page", placeCreateHeader, formSave},
-		{"edit page", placeEditHeader, formSave},
-		{"View page", placeViewHeader, nil},
+		{"edit page", placeEditHeader, onEdit},
+		{"View page", placeViewHeader, onRecord},
 	} {
 		problems = append(problems, keyBindingClashes(page.name, schemas(page.place), page.taken)...)
 	}

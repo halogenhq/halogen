@@ -52,7 +52,7 @@ Import `std::time::Duration` and replace the product resource's header method to
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/widgets.rs#resources/widgets/3]{meta='title="src/admin/resources/products.rs"'}
 
-`visible_for` checks access before sending schema or data. Responsive hiding alone provides no [access check](../concepts/authorization.md).
+`visible_for` checks access before sending schema or data. Responsive hiding alone provides no [access check](../../users-and-access/authorization.md#policies-and-scopes).
 
 Boot rejects the same widget in both header and footer on overlapping pages. Use disjoint page sets to move it between placements. Dashboards reject `on`. Stores reject widget hooks. Nested resources retain the parent context.
 

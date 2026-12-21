@@ -3,7 +3,7 @@ title: How a panel handles a request
 description: Follow a visit through panel middleware, access checks, scoped record lookup and Inertia prop resolution.
 type: explanation
 related:
-  - concepts/authorization
+  - users-and-access/authorization
   - concepts/writes
   - concepts/schema-and-renderers
   - panels
@@ -60,6 +60,6 @@ Scoping before policy checks avoids revealing whether an unreachable key exists.
 ## See also
 
 - How-to: [Add panel middleware](../../panels/index.md#middleware)
-- Explanation: [Policies and record scopes](authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md)
 - Reference: [Routes and query strings](../reference/routes.md)
 - Testing: [Test resources](../testing/resources.md)

@@ -12,7 +12,6 @@ pub mod dependent_options;
 pub mod drafts_and_autosave;
 pub mod expressions;
 pub mod extra_inputs;
-pub mod field_authorization;
 pub mod field_basics;
 pub mod form_actions;
 pub mod form_state;

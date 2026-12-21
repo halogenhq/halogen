@@ -214,7 +214,7 @@ pub mod api_only {
 }
 
 pub mod coupons {
-    use tenancy::ownership::own_records_through_tenant::CouponPolicy;
+    use users_and_access::tenancy::own_records_through_tenant::CouponPolicy;
 
     //#region integrations/http-api/10
     use halogen::api::ApiAccess;

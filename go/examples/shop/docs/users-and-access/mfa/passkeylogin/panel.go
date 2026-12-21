@@ -1,6 +1,4 @@
-// Package passkeylogin holds the panel whose users sign in with a passkey, of
-// the page "Configure multi-factor authentication"
-// (docs/go/users-and-access/mfa.md).
+// Package passkeylogin holds the samples for docs/users-and-access/mfa.md.
 package passkeylogin
 
 //#region users-and-access/mfa/passkey-login

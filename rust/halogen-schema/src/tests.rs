@@ -131,6 +131,7 @@ pub(crate) fn resource() -> Resource {
         },
         max_content_width: Some(Width::Full),
         form_actions_are_sticky: true,
+        without_record_navigation: true,
         autosave: Some(3000),
         breadcrumbs: vec![Breadcrumb {
             title: "Teams".into(),
@@ -147,6 +148,7 @@ fn resource_round_trips_with_camel_case_keys() {
     assert_eq!(json["pluralModelLabel"], json!("users"));
     assert_eq!(json["recordTitleAttribute"], json!("name"));
     assert_eq!(json["formActionsAreSticky"], json!(true));
+    assert_eq!(json["withoutRecordNavigation"], json!(true));
     assert_eq!(json["autosave"], json!(3000));
     assert_eq!(
         json["breadcrumbs"],

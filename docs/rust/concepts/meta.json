@@ -5,7 +5,6 @@
     "request-lifecycle",
     "schema-and-renderers",
     "type-safety",
-    "authorization",
     "writes",
     "performance",
     "security"

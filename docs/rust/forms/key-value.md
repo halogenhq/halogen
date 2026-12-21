@@ -76,7 +76,7 @@ Column labels say what each half of a row holds. Placeholders give examples unti
 
 ## What the user may change
 
-These settings control editing in the browser. Use [field authorization](field-authorization.md) to keep a user from writing the field at all.
+These settings control editing in the browser. Use [field authorization](../../users-and-access/authorization.md#field-authorization) to keep a user from writing the field at all.
 
 ### Insertion controls [#without_adding]
 

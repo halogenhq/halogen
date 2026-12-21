@@ -7,7 +7,7 @@ related:
   - tables/tabs
   - tables/empty-state
   - resources/widgets
-  - resources/authorization
+  - users-and-access/authorization
 prerequisites:
   - resources
 filament: ListRecords
@@ -21,7 +21,7 @@ Pass `CancelUnpaidOrders` to `IndexHeaderActions`, wrapped in `action.NewResourc
 
 ::include[../../../go/examples/shop/docs/resources/list-page/actions/orders.go#resources/list-page/1]{meta='title="admin/orders.go"'}
 
-The action's name, `cancel-unpaid-orders`, comes from its type's name. The handler queries the whole store through `model.Query`. For orders restricted by user or tenant, start its query from the resource's [`ScopedQuery`](scoping.md#reuse-the-scope-in-your-own-code) instead.
+The action's name, `cancel-unpaid-orders`, comes from its type's name. The handler queries the whole store through `model.Query`. For orders restricted by user or tenant, start its query from the resource's [`ScopedQuery`](../../users-and-access/authorization.md#reuse-the-scope-in-your-own-code) instead.
 
 Only admins see **Cancel unpaid orders**. A direct request from staff answers `403` with the reason that `auth.Deny` gives. The action appears before the create button, whose visibility depends on the policy's `Create`. Actions that don't fit move into **More**.
 
@@ -104,7 +104,7 @@ An action added to one resource's own lists, rather than through `ResourcesFunc`
 
 The filter is a select. `SearchResultsFunc` finds the options as the user types, from the table's filter-options endpoint, and `OptionLabelsFunc` labels the chosen values for the chips above the list. A value that `OptionLabelsFunc` leaves out never reaches the query, and a filter that keeps no value leaves the list whole. For a short, fixed list, give `Options` instead, as `form.Option("2", "Gift idea")`. `Multiple`, `Placeholder` and `AlwaysVisible` work as on a table's own [select filter](../tables/select-filter.md#selectfilterquery).
 
-From there the filter works as one of the resource's own: in the filters form and its chips, in the URL, in [saved views](../tables/saved-views.md), in the `filter` of the [HTTP API](../../integrations/http-api.md#read-lists-and-records) and of the [MCP server](../../integrations/mcp-server.md), and in an export of the filtered list. A resource's [lenses](lenses.md) take it too, and a guest's list under [guest access](../users-and-access/guest-access.md) passes `nil` as the user. It runs in the panel whose `ResourcesFunc` adds it, so a resource that two panels list has the filter in that panel alone. The resource's `ViewAny` still decides who reads the list.
+From there the filter works as one of the resource's own: in the filters form and its chips, in the URL, in [saved views](../tables/saved-views.md), in the `filter` of the [HTTP API](../../integrations/http-api.md#read-lists-and-records) and of the [MCP server](../../integrations/mcp-server.md), and in an export of the filtered list. A resource's [lenses](lenses.md) take it too, and a guest's list under [guest access](../../users-and-access/authorization.md#guest-access) passes `nil` as the user. It runs in the panel whose `ResourcesFunc` adds it, so a resource that two panels list has the filter in that panel alone. The resource's `ViewAny` still decides who reads the list.
 
 The panel refuses to boot a filter without a name or without options, one that sets both `Options` and `SearchResultsFunc`, and one whose `SearchResultsFunc` and `OptionLabelsFunc` don't come together. It also refuses a filter on a resource over a [record store](record-stores.md), since the store lists its records itself:
 
@@ -119,6 +119,6 @@ Check the tabs and both empty states as a user with list access. Test a denied v
 ## See also
 
 - How-to: [Save and share views](../tables/saved-views.md)
-- How-to: [Authorize a resource](authorization.md)
+- How-to: [Authorize a resource](../../users-and-access/authorization.md)
 - Reference: [Plugin registration and lifecycle](../plugins/reference.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

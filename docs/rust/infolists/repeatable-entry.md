@@ -6,7 +6,7 @@ related:
   - infolists/entry-basics
   - forms/repeater
   - resources/relation-managers
-  - resources/scoping
+  - users-and-access/authorization
   - testing/resources
 prerequisites:
   - infolists
@@ -49,7 +49,7 @@ Each order is a row of a table, under four headings in the order of the four ent
 an infolist can't name a repeatable entry: write its relation as a path, as in `RepeatableEntry::relationship(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`
 ```
 
-The View page loads the relation with the record, in one query. A registered resource of the related model applies its [scope](../resources/scoping.md) and its `view_any`. A user whom `view_any` denies gets no records, so the placeholder shows.
+The View page loads the relation with the record, in one query. A registered resource of the related model applies its [scope](../../users-and-access/authorization.md#scoping) and its `view_any`. A user whom `view_any` denies gets no records, so the placeholder shows.
 
 Each child entry reads the item's own columns, or computes from the item. An item loads no relation of its own, so a relationship entry among the children panics.
 

@@ -4,7 +4,7 @@ description: Understand the parts of a panel and the boundaries between declarat
 type: explanation
 related:
   - concepts/request-lifecycle
-  - concepts/authorization
+  - users-and-access/authorization
   - concepts/schema-and-renderers
 ---
 
@@ -31,7 +31,7 @@ A model owns stored data. A resource determines how the panel uses it. Registeri
 - [How a panel handles a request](request-lifecycle.md) follows a visit through middleware, scopes and policies.
 - [Declarations, the schema and the renderer](schema-and-renderers.md) explains the server and browser boundary.
 - [Types, boot checks and request checks](type-safety.md) locates each guarantee.
-- [Policies and record scopes](authorization.md) separates finding records from authorizing operations.
+- [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes) separates finding records from authorizing operations.
 - [The life of a write](writes.md) follows validation, persistence and events.
 - [One panel, three interfaces](../../integrations/index.md#three-doors) compares pages, MCP and the HTTP API.
 - [Where a panel spends its time](performance.md) explains database, transfer and browser costs.

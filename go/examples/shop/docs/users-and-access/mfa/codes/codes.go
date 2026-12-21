@@ -1,6 +1,4 @@
-// Package admin holds the settings of the authenticator app's codes, of the
-// page "Configure multi-factor authentication"
-// (docs/go/users-and-access/mfa.md).
+// Package admin holds the samples for docs/users-and-access/mfa.md.
 package admin
 
 //#region users-and-access/mfa/4

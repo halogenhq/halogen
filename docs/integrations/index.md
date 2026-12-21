@@ -8,7 +8,7 @@ related:
   - integrations/http-api
   - integrations/assistant
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 ---
 
 Shop's staff can ship an open order from its page. To let a warehouse script ship orders, expose the action through the [HTTP API](http-api.md). To let staff ask for the same change in words, offer the action to AI.
@@ -30,9 +30,9 @@ For example, expose the record action `MarkAsShipped` to AI and the bulk action 
 
 ## Who can ship an order
 
-Start with the [policy](../rust/concepts/authorization.md). Shop checks that the order is open when someone tries to ship it. Each interface runs the action as the user, with the same record scope and authorization. A request outside the user's record scope sees a missing order.
+Start with the [policy](../users-and-access/authorization.md). Shop checks that the order is open when someone tries to ship it. Each interface runs the action as the user, with the same record scope and authorization. A request outside the user's record scope sees a missing order.
 
-For a client, the resource must also expose the action and the credential must grant `actions` on `orders`. Issue a [personal access token](access.md) for a script or let a client ask its user for [OAuth consent](oauth.md). In a [panel with tenants](../rust/tenancy/index.md), use the tenant's URL and check membership as well as the grant.
+For a client, the resource must also expose the action and the credential must grant `actions` on `orders`. Issue a [personal access token](access.md) for a script or let a client ask its user for [OAuth consent](oauth.md). In a [panel with tenants](../users-and-access/tenancy.md), use the tenant's URL and check membership as well as the grant.
 
 The assistant needs no client token. It asks the user to approve every write. MCP requires confirmation for destructive operations. An HTTP request can commit a change directly, so put any review your script needs before the request.
 

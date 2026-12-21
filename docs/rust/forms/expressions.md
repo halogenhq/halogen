@@ -12,7 +12,7 @@ prerequisites:
 filament: Conditional fields
 ---
 
-Show a shipment date when an order ships and require it only at the shipping stage. Put the status and date in the same form. Use [field authorization](field-authorization.md) for decisions about who may see the data.
+Show a shipment date when an order ships and require it only at the shipping stage. Put the status and date in the same form. Use [field authorization](../../users-and-access/authorization.md#field-authorization) for decisions about who may see the data.
 
 ## Show a field while another holds a value
 
@@ -91,7 +91,7 @@ To list the permitted operations, repeat `visible_on`. The second form allows th
 
 ::include[../../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/9]{meta='title="src/admin/resources/products.rs"'}
 
-A locked form has no **Save** button, shortcut or autosave. Use [form_locked](field-authorization.md#lock-a-form) when the decision needs the user or a reason.
+A locked form has no **Save** button, shortcut or autosave. Use [form_locked](../../users-and-access/authorization.md#lock-a-form) when the decision needs the user or a reason.
 
 ## How expressions run
 

@@ -1,4 +1,4 @@
-//#region tenancy/billing/1
+//#region users-and-access/tenant-pages/billing-1
 use halogen::BillingProvider;
 use laravel::http::{Redirect, Request, Response};
 use laravel::prelude::IntoResponse;
@@ -27,4 +27,4 @@ impl BillingProvider<Store> for Subscriptions {
             .await
     }
 }
-//#endregion tenancy/billing/1
+//#endregion users-and-access/tenant-pages/billing-1

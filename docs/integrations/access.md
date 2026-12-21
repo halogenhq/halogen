@@ -76,7 +76,7 @@ Only the issuing panel accepts, lists and revokes a token, even when panels shar
 
 ## Let users create tokens
 
-Place the access controls on the [profile page](../rust/users-and-access/profile.md).
+Place the access controls on the [profile page](../users-and-access/profile.md).
 
 ::include[../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/4]{meta='title="src/admin/pages/profile.rs"'}
 

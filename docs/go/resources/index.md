@@ -4,7 +4,7 @@ description: Give a model a searchable list, forms and a read-only page, with a 
 type: explanation
 related:
   - resources/create-a-resource
-  - resources/authorization
+  - users-and-access/authorization
   - resources/view-page
   - testing/resources
 prerequisites:
@@ -36,7 +36,7 @@ The [renderer](../concepts/schema-and-renderers.md) draws each resource from the
 
 - [Generate and register a resource](create-a-resource.md), or [build the product resource](../getting-started/quickstart.md) step by step.
 - Configure the [List](list-page.md), [Create](create-page.md), [Edit](edit-page.md) and [View](view-page.md) pages.
-- [Authorize operations](authorization.md) and [scope queries](scoping.md) for each user.
+- [Authorize operations](../../users-and-access/authorization.md) and [scope queries](../../users-and-access/authorization.md#scoping) for each user.
 - [Choose labels, paths and navigation](labels-and-urls.md).
 - [Edit in list modals](simple-resources.md) when the form is short.
 - Show related records in [relation managers](relation-managers.md), [record pages](record-pages.md) or [nested resources](nested-resources.md).

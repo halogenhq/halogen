@@ -1,6 +1,6 @@
 ---
 title: "Query strings and saved-view state"
-description: Table query parameters, explicit clearing, nesting bounds and the query and layout saved by a view.
+description: Table query parameters, explicit clearing, nesting bounds, the list that a record page follows and the query and layout saved by a view.
 type: reference
 related:
   - shared/records
@@ -37,6 +37,25 @@ Sort reads at most five levels. Filters nest at most 16 levels and take at most 
 No filter parameter allows the table's default filters. `filter[]=` explicitly clears every filter. An empty group explicitly removes default grouping. Removing those clear markers can restore defaults on the next visit.
 
 Tables embedded in a page namespace their state. An items relation manager uses `items[search]` and `items[filter][status]`; a schema page's table uses `table[...]`.
+
+## Links to a list's records
+
+A link from a list to a record's Edit or View page carries the list's query, and the page's previous and next records follow it.
+
+| Parameter | Example | Meaning |
+|---|---|---|
+| `list` | `list=tab%3Dpending%26sort%3Dplaced_at` | The list's query string without its page, encoded as one value. It is empty for the list as it opens |
+| `lens`, inside `list` | `list=lens%3Dlate-orders` | The lens whose list it is |
+
+The server reads `list` as it reads the list's own URL, with the same limits and for the user of the request. It answers with the page's `recordNavigation`, which the page asks for after it shows:
+
+```json
+{ "previous": "10262", "next": "10264", "position": 2, "total": 40 }
+```
+
+`previous` and `next` are route keys, `null` at the list's ends. `position` is `null` for a record that the list doesn't match, and both counts are `null` past what the server counts. The prop itself is `null` for a list that the user can't open, and absent without `list`.
+
+A save sends `list` with its own URL, so that its redirect back to the record keeps it.
 
 ## Links to actions
 

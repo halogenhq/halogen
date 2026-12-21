@@ -33,7 +33,7 @@ A relationship filter loads its choices from `GET {dashboard}/fields/{field}/opt
 
 `AssertPageActionVisible(t, page, name)` and `AssertPageActionHidden` check the header of a dashboard, a schema page or a custom page. `AssertPageActionEnabled` and `AssertPageActionDisabled(t, page, name, tooltip)` check whether the user can run the action, and the reason they read when they can't.
 
-`halogentest.CallAction(browser, path, name, input)` runs the action, where `path` is the page's own, such as `/admin/reports`. The page's ability and the action's both apply. Expect `404` for an action that the page doesn't register, and `403` for one that is denied, hidden or disabled. An action that needs a recent [password confirmation](../users-and-access/password-confirmation.md) answers `423` until the client [confirms the password](accounts.md#confirm-the-password) with `halogentest.WithPasswordConfirmed`.
+`halogentest.CallAction(browser, path, name, input)` runs the action, where `path` is the page's own, such as `/admin/reports`. The page's ability and the action's both apply. Expect `404` for an action that the page doesn't register, and `403` for one that is denied, hidden or disabled. An action that needs a recent [password confirmation](../../users-and-access/profile.md#password-confirmation) answers `423` until the client [confirms the password](accounts.md#confirm-the-password) with `halogentest.WithPasswordConfirmed`.
 
 ## Open and save a schema page
 

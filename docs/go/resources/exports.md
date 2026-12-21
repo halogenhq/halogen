@@ -12,7 +12,7 @@ prerequisites:
 filament: Export action
 ---
 
-Download the products that match a [list](list-page.md), or let users pick rows first. An export keeps the list's order and its [access rules](../concepts/authorization.md), whether it writes CSV, a workbook or a format of your own.
+Download the products that match a [list](list-page.md), or let users pick rows first. An export keeps the list's order and its [access rules](../../users-and-access/authorization.md#policies-and-scopes), whether it writes CSV, a workbook or a format of your own.
 
 ## Offer an export
 

@@ -78,6 +78,7 @@ impl BootChecks {
             name,
             &schema.table,
             &resource.schema().page_headers(),
+            resource.navigation().has_record_navigation(),
         ));
         self.list(name, resource, &schema.table);
         for lens in resource.navigation().lenses() {

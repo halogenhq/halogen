@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ForceDeleteAction,
-    ForceDeleteBulkAction, ResourceUrlAction, RestoreAction, RestoreBulkAction,
+    ForceDeleteBulkAction, ResourceUrlAction, RestoreAction, RestoreBulkAction, ViewAction,
 };
 use halogen::ai::AiAccess;
 use halogen::api::ApiAccess;
@@ -216,6 +216,16 @@ impl halogen::ResourceHooks for CommentResource {
                     .add::<RestoreAction>()
                     .add::<ForceDeleteAction>(),
             )
+    }
+
+    /// A long comment is judged on its page, with its post and its sender in view, and the next one of the tab is a
+    /// key away.
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .add_with::<Approve>(|definition| definition.button())
+            .add_with::<MarkAsSpam>(|definition| definition.button())
+            .add::<ViewAction>()
+            .add::<DeleteAction>()
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
