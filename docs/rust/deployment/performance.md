@@ -79,7 +79,7 @@ Eligible HTML and Inertia responses use Brotli or gzip on each request. The comp
 
 For people who open the panel through links, [render the pages on the server](server-rendering.md), so that the first document holds the rows and the fields.
 
-The first page's code loads beside the bundle's script, and the browser [fetches the other pages' when it's idle](../panels/layout.md#understand-the-first-paint). Keep your own optional controls in dynamic imports, so that they load with the first page that has one. The renderer's [size budgets](../concepts/performance.md#browser-loading-and-budgets) cover what each page loads before it shows. Use browser requests to measure your own page.
+The first page's code loads beside the bundle's script, and the browser [fetches the other pages' when it's idle](../panels/layout.md#understand-the-first-paint). Keep your own optional controls in dynamic imports, so that they load with the first page that has one. [Browser loading](../concepts/performance.md#browser-loading) shows what each of the renderer's pages loads before it shows. Use browser requests to measure your own page.
 
 ## See also
 

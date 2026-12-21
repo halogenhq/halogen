@@ -14,11 +14,6 @@ const row = (cells: unknown[]) => `| ${cells.join(' | ')} |`;
 const table = (headers: string[], rows: unknown[][]) =>
     [row(headers), row(headers.map(() => '---')), ...rows.map(row)].join('\n');
 
-const within = (count: number, budget?: number) => {
-    if (budget === undefined) return count;
-    return count > budget ? `**${count} / ${budget}**` : `${count} / ${budget}`;
-};
-
 // Event Timing leaves out an event under 16 ms.
 const duration = (milliseconds = 0) => (milliseconds ? Math.round(milliseconds) : 'under 16');
 const sum = (numbers: number[]) => Math.round(numbers.reduce((sum, number) => sum + number, 0));
@@ -45,20 +40,17 @@ export default class TraceReport implements Reporter {
         );
         const summary = `## The Forge's trace (${backend.name})${commit ? ` at ${commit.slice(0, 9)}` : ''}
 
-Each count beside its budget, one over it in bold. The milliseconds have no budget, nor do most counts of a page that
-the server renders (\`INERTIA_SSR\`).
-
 ${table(
     ['Page', 'Load', 'Rendered by', 'Rounds until shown', 'Until usable', 'In all', 'Requests', 'kB'],
-    loads.map(({ page, load, renderedBy, counts, budget }) => [
+    loads.map(({ page, load, renderedBy, counts }) => [
         page,
         load,
         `the ${renderedBy}`,
-        within(counts.shown, budget.shown),
-        within(counts.usable, budget.usable),
-        within(counts.complete, budget.complete),
-        within(counts.requests, budget.requests),
-        within(counts.kB, budget.kB),
+        counts.shown,
+        counts.usable,
+        counts.complete,
+        counts.requests,
+        counts.kB,
     ]),
 )}
 

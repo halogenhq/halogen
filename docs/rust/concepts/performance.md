@@ -105,13 +105,11 @@ An [export](../resources/exports.md) streams up to `ExportAction::max_rows`, 50,
 
 A larger export, a format that can't stream, such as XLSX, and an action marked `queued` run as a queue batch. A planning job freezes the matching keys in ranges of 10,000. Each range's job writes its part a page at a time, and the batch's callback streams the parts into the file. A database notification links the user to it. At a million posts, the queued case ran 8,430 queries and peaked at 6,087 KiB of heap on PostgreSQL, running the plan, the 100 range jobs and the callback one after another, as one worker would. The benchmark fails the case above 16 MiB of heap.
 
-## Browser loading and budgets
+## Browser loading
 
-The renderer splits pages and optional controls into chunks that load with dynamic imports, so editors, charts and modals load when they're used. Every file's URL names its content, so the browser keeps unchanged files across visits and deploys.
+The renderer splits pages and optional controls into chunks that load with dynamic imports, so editors, charts and modals load when they're used. Every file's URL names its content, so the browser keeps unchanged files across visits and deploys. The [per-page figures](#initial-javascript-per-page) show what each page loads before it shows, in one build.
 
-The renderer's [size budget](https://github.com/halogenhq/halogen/blob/main/packages/react/.size-limit.js) bounds the entry, the login page, the dashboard, a list, the Create, Edit and View pages, the assistant, a chart and the server-rendering bundle. Each page's budget counts the entry's and the page's chunks with every chunk that they import statically, in Brotli. The [per-page figures](#initial-javascript-per-page) show one build.
-
-The Forge's [trace budgets](https://github.com/halogenhq/halogen/blob/main/conformance/browser/trace-budgets.ts) bound the round trips, requests and bytes that a browser needs to show and use its dashboard, posts list and post form, on a first visit and a repeat visit with a warm cache. The trace opens the same pages [rendered on the server](../deployment/server-rendering.md#decide-whether-you-need-it) too, whose content paints with the document. Measure your own components apart.
+The Forge's trace measures the round trips, requests and bytes that a browser needs to show and use its dashboard, posts list and post form, on a first visit and on a repeat visit with a warm cache. It opens the same pages [rendered on the server](../deployment/server-rendering.md#decide-whether-you-need-it) too, whose content paints with the document. Its report in one build:
 
 | Page | First visit | Repeat visit |
 |---|---|---|
@@ -119,7 +117,7 @@ The Forge's [trace budgets](https://github.com/halogenhq/halogen/blob/main/confo
 | Posts list | 3 round trips until usable, 67 requests, 845 kB | 1 round trip, 12 requests, 24 kB |
 | Post edit | 4 round trips until usable, 79 requests, 970 kB | 1 round trip, 12 requests, 45 kB |
 
-Each count is the most that the page may take, with the requests' headers in its bytes. A first visit also fetches the code of the pages that its navigation leads to, after its own.
+The bytes count the requests' headers. A first visit also fetches the code of the pages that its navigation leads to, after its own. Measure your own components apart.
 
 ## The benchmark
 

@@ -80,7 +80,7 @@
     },
     "overrides": [
         {
-            "files": ["src/test/**", "preview/**", ".size-limit.js"],
+            "files": ["src/test/**", "preview/**"],
             "rules": { "i18next/no-literal-string": "off", "react/jsx-no-literals": "off" }
         },
         {

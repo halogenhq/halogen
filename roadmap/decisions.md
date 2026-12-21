@@ -926,6 +926,16 @@ Amends:
 - **D73:** `build.yml` commits the copies nightly and by hand.
 - **D62:** the examples' shared half is at the top, beside the languages' folders.
 
+### D87: Sizes and load counts are measured, never gated
+
+On 2026-12-21 the maintainer dropped the size and load budgets from CI: "bỏ, cleanup mấy cái strict đó đi, ko ai làm vậy hết". A page's JavaScript and The Forge's trace stay as measurements: the performance pages' table and the trace's summary on a run with the `e2e` label. Only server rendering's promise, content that paints with the document, still fails the trace, since it is behaviour, not a number.
+
+Why: each limit sat a fraction of a kilobyte above the last measurement, so most merges of `main` pushed an open pull request over one and cost another CI round. Filament, Refine, React-Admin, shadcn/ui and Inertia gate no size in their CI.
+
+Amends:
+- **D74:** the trace and the bundle are measured, with no budget.
+- **P38 T38.4:** size-limit and its gate are gone.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
