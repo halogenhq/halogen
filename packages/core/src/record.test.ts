@@ -76,6 +76,17 @@ describe('rowTarget', () => {
         expect(target({ recordUrls: { '7': null }, can: { '7': ['update'] } })).toBeNull();
     });
 
+    it('carries the list to a page of the record', () => {
+        const can = { '7': ['view' as const, 'update' as const] };
+        expect(target({ can, list: 'tab=ready' })).toEqual({
+            url: '/admin/posts/7/edit?list=tab%3Dready',
+            cacheTags: ['halogen:posts', 'halogen:posts:7'],
+        });
+        expect(target({ can: { '7': ['view'] }, list: '' })?.url).toBe('/admin/posts/7?list=');
+        expect(target({ recordUrls: { '7': '/admin/posts/7' }, list: '' })?.url).toBe('/admin/posts/7?list=');
+        expect(target({ recordUrls: { '7': '/blog/hello' }, list: 'tab=ready' })?.url).toBe('/blog/hello');
+    });
+
     it("opens a simple resource's modal through a partial reload", () => {
         const editInModal = { url: () => '/admin/posts?edit=7', only: ['recordModal'] };
         expect(target({ can: { '7': ['update'] }, editInModal })).toEqual({

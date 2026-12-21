@@ -27,6 +27,8 @@ Prefix each name with `Halogen/`. The [page definitions](https://github.com/halo
 | `Resources/View`, `Resources/Related` | Display the record with its entries and managers, or the named `relation`. |
 | `Screens/Index`, `Screens/Show` | List `screens` or draw `view` with `saved` or `source`. |
 
+An Edit or View page opened from a list asks for `recordNavigation` after it shows: its neighbours and place in [that list](records.md#links-to-a-lists-records), or `null` for a list the user can't open.
+
 Resolve a host page by its registered name. Pass `props` to the content. The layout takes `title`, `maxContentWidth`, `breadcrumbs`, `headerActions`, `actionStates` and `actionBadges`.
 
 ### OAuth consent [#oauth-authorize]

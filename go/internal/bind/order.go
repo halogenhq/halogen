@@ -16,6 +16,7 @@ import (
 // value, the count of a relationship, a named sort, a column's values in an order of their own, or a column.
 type orderTerm struct {
 	sql    string
+	args   []any
 	sub    *db.Query
 	count  string
 	named  func(query rows.Rows, descending bool) rows.Rows
@@ -26,6 +27,8 @@ type orderTerm struct {
 	join *orderJoin
 
 	descending bool
+	// Whether a row may have no value of it.
+	nullable bool
 	// Where the rows without a value of sql go, when the engine would put them at the other end: nulls first or nulls
 	// last.
 	nulls string
@@ -68,7 +71,7 @@ func ordered(q rows.Rows, terms []orderTerm) rows.Rows {
 		}
 		switch {
 		case term.sql != "":
-			q = q.OrderByRaw(strings.TrimSpace(term.sql + " " + direction.String() + " " + term.nulls))
+			q = q.OrderByRaw(strings.TrimSpace(term.sql+" "+direction.String()+" "+term.nulls), term.args...)
 		case term.sub != nil && term.descending:
 			q = q.OrderBySubDesc(term.sub)
 		case term.sub != nil:
@@ -91,11 +94,18 @@ func ordered(q rows.Rows, terms []orderTerm) rows.Rows {
 
 // The terms from the other end, which only those by a column or an expression have, and not a search's ranks.
 func reversed(terms []orderTerm) ([]orderTerm, bool) {
+	if slices.ContainsFunc(terms, func(term orderTerm) bool {
+		return term.isRank() || term.sub != nil || term.count != "" || term.named != nil || term.values != nil
+	}) {
+		return nil, false
+	}
+
+	return fromEnd(terms), true
+}
+
+func fromEnd(terms []orderTerm) []orderTerm {
 	backward := slices.Clone(terms)
 	for i, term := range terms {
-		if term.join != nil && term.join.alias == rankedAlias || term.sub != nil || term.count != "" || term.named != nil || term.values != nil {
-			return nil, false
-		}
 		backward[i].descending = !term.descending
 		switch term.nulls {
 		case "nulls first":
@@ -105,7 +115,11 @@ func reversed(terms []orderTerm) ([]orderTerm, bool) {
 		}
 	}
 
-	return backward, true
+	return backward
+}
+
+func (t orderTerm) isRank() bool {
+	return t.join != nil && t.join.alias == rankedAlias
 }
 
 // OrderBy orders q's records by column, a column of text that may hold
@@ -149,7 +163,7 @@ func relatedTerms(d db.Dialect, column RelatedColumn, o ordering, descending boo
 // An engine reads its own order of the missing values from an index, so a term says where they go only when o asks for
 // the other end. MySQL and MariaDB can't say it, and order by whether a value is missing first.
 func sqlTerms(d db.Dialect, sql string, o ordering, descending bool) []orderTerm {
-	term := orderTerm{sql: sql, descending: descending}
+	term := orderTerm{sql: sql, descending: descending, nullable: o.nullable}
 	switch {
 	case !o.nullable || dialect.NullsFirst(d, descending) == o.nullsFirst:
 	case !dialect.PlacesNulls(d):
@@ -194,7 +208,7 @@ func (t *Table) groupTerms(d db.Dialect, group Group, descending bool) []orderTe
 	}
 	if group.Related != nil {
 		terms = append(terms, relatedTerms(d, *group.Related, t.relatedOrdering(group.Name, *group.Related), descending)...)
-		return append(terms, orderTerm{column: column, descending: descending})
+		return append(terms, orderTerm{column: column, descending: descending, nullable: slices.Contains(t.Nullable, group.Column)})
 	}
 
 	return append(terms, columnTerms(d, column, t.ordering(group.Column, group.Column), descending)...)

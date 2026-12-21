@@ -238,7 +238,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     await item.getByRole('button', { name: MARK_AS_UNREAD }).click();
     await expect(label, 'the notification is unread again').toHaveAttribute('aria-label', unread(1));
     await item.getByRole('link', { name: OPEN_THE_POST }).click();
-    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     await expect(label, 'the link to the post marks the notification as read as it opens').toHaveAttribute(
         'aria-label',
         unread(0),
