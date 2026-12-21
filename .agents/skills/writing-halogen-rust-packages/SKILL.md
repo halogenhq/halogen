@@ -1,5 +1,5 @@
 ---
-name: writing-laravel-rust-packages
+name: writing-halogen-rust-packages
 description: Use for Halogen's Rust packages and generated host code. Covers panel registration, plugins, model and store resources, related values, writes and actions, rendering, middleware, routes, jobs, Inertia, accounts, tokens, the API, MCP, assistant and saved screens. Includes references for tenants, billing, assets, commands and generators. Pair with halogen-components for builders or wire changes.
 ---
 

@@ -46,7 +46,7 @@ The layers are raised, sticky, shell, overlay and toast. What opens in the brows
 - **A plugin's stylesheet** imports `plugin.css`: Halogen's utilities and patterns in the `components` layer, with no reset and no token values. A host's theme wins over it.
 - **Fonts** are a stylesheet of their own.
 
-`writing-laravel-rust-packages` has the order in which a page links them.
+`writing-halogen-rust-packages` has the order in which a page links them.
 
 ## Public hooks
 
