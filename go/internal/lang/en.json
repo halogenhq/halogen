@@ -308,6 +308,8 @@
     "auth.login.sign_up": "Sign up",
     "auth.login.continue_with": "Continue with :provider",
     "auth.login.or": "Or",
+    "auth.login.passkey.action": "Sign in with a passkey",
+    "auth.login.passkey.failed": "This passkey couldn't sign you in. Try again.",
     "auth.registration.title": "Create an account",
     "auth.registration.description": "Enter your details below to create your account",
     "auth.registration.fields.name": "Name",
