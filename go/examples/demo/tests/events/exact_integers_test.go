@@ -115,3 +115,64 @@ func book(t *testing.T, client *laraveltest.Client, sheet string) {
 	halogentest.Import(tests.As(t, client, models.RoleAdmin).WithoutRedirects().From("/feed/bookings"), "/feed/bookings", "bookings.csv", []byte(sheet), nil).
 		AssertRedirect("/feed/bookings")
 }
+
+func TestANumberRuleComparesAnIntegerColumnExactly(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, renderer, halogen.NewPanel("feed", policies.ViewPanel).
+			Renderer(renderer).
+			Resources(hiding("bookings").
+				Table(func(m *models.Meetup) *table.Table {
+					return table.New(table.NewTextColumn(&m.Title)).Filters(table.NewQueryBuilder().Constraints(
+						table.NewNumberConstraint(&m.Price).Nullable(), table.NewNumberConstraint(&m.ReservedSeats)))
+				})))
+	}))
+	ctx := client.Context()
+	if _, err := model.Query[models.Meetup]().Update(ctx, map[string]any{"price": nil, "reserved_seats": 0}); err != nil {
+		t.Fatal(err)
+	}
+	for title, price := range map[string]*int64{"Free": new(int64(-2)), "Low": new(int64(1)), "Kept": new(int64(9007199254740992)), "Renamed": new(int64(9007199254740993)), "Unpriced": nil} {
+		if err := model.Create(ctx, &models.Meetup{Title: title, Price: price, ReservedSeats: 7, StartsAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	browser := tests.As(t, client, models.RoleAdmin)
+	every := browser.Get("/feed/bookings").AssertOK().Prop[int]("records.total")
+
+	for _, rule := range []struct {
+		column, operator, value string
+		total                   int
+	}{
+		{"price", "is_min", "1.5", 2},
+		{"price", "is_min.inverse", "1.5", 2},
+		{"price", "is_max", "1.5", 2},
+		{"price", "is_max.inverse", "1.5", 2},
+		{"price", "is_max", "-2.5", 0},
+		{"price", "is_min", "-2.5", 4},
+		{"price", "equals", "1.5", 0},
+		{"price", "equals.inverse", "1.5", 4},
+		{"price", "equals", "1e0", 1},
+		{"price", "equals", "9007199254740993", 1},
+		{"price", "is_min", "9007199254740993", 1},
+		{"price", "is_max", "9007199254740992.5", 3},
+		{"price", "is_min", "1e30", 0},
+		{"price", "is_min.inverse", "1e30", 4},
+		{"price", "is_max", "1e30", 4},
+		{"price", "is_max.inverse", "1e30", 0},
+		{"price", "is_max", "-9223372036854775809", 0},
+		{"price", "is_filled.inverse", "", every - 4},
+		{"reserved_seats", "is_min", "3000000000", 0},
+		{"reserved_seats", "is_max", "3000000000", every},
+		{"reserved_seats", "equals", "3000000000", 0},
+		{"reserved_seats", "equals.inverse", "3000000000", every},
+		{"reserved_seats", "equals", "7", 5},
+		{"price", "is_min", "many", every},
+	} {
+		query := url.Values{
+			"filter[builder][0][constraint]": {rule.column}, "filter[builder][0][operator]": {rule.operator}, "filter[builder][0][value]": {rule.value},
+		}
+		if total := browser.Get("/feed/bookings?" + query.Encode()).AssertOK().Prop[int]("records.total"); total != rule.total {
+			t.Errorf("%s %s %s keeps %d records, not %d", rule.column, rule.operator, rule.value, total, rule.total)
+		}
+	}
+}
