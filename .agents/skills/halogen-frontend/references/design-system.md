@@ -14,7 +14,7 @@ The design system is CSS in `packages/core/css/` (D45), which every renderer sha
 
 ## Tokens
 
-A size, a duration, a layer or a colour that a component needs is a token or a utility of the preset. An arbitrary value fails the lint. shadcn's names keep their meaning, so that the registry's primitives draw in Halogen's colours unedited.
+A size, a duration, a layer or a colour that a component needs is a token or a utility of the preset. shadcn's names keep their meaning, so that the registry's primitives draw in Halogen's colours unedited.
 
 `tokens.test.ts` checks the values in both themes and densities: 4.5:1 for text, 3:1 for a boundary, a ring and a chart's mark, a visible step between the dark surfaces, the targets and the page's padding. When it fails, change the token.
 

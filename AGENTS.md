@@ -124,7 +124,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
   - Moving to another Laravel minor starts a Halogen minor. Set its development version in the same commit (D81). Keep patches compatible. When Laravel adds a facility, remove Halogen's equivalent in the first minor that requires that Laravel release. Keep the user-facing parts Laravel lacks.
 - **Use the newest stable release of everything else (D76)** once it's a week old. Never fall back to an older release.
 - **Run the panel on Halogen's own middleware stack.** Use `routing().routes()` in Rust and `app.Bare` in Go. Never use the host's web group. Nested Inertia middlewares disagree on the asset version and return a 409 for every visit (LG1).
-- **Keep UI frameworks inside renderers (D57).** Never name one in code, comments, data or tests in the contract, conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` or `@halogenhq/conformance`. Run `npm run neutrality:check` to check these paths. It excludes renderer packages, examples, the browser suite, vendored skills, the READMEs of `halogen` and the Go module, and the docs served by `halogen:mcp` (`rust/halogen/resources/dev-mcp/docs.json` and `go/internal/devmcp/resources/docs.json`). Those docs include the Rust and Go pages, which name the React renderer. Move framework-independent code to core and leave no alias behind.
+- **Keep UI frameworks inside renderers (D57).** Never name one in code, comments, data or tests in the contract, conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` or `@halogenhq/conformance`. Oxlint's base config refuses a UI framework's import outside a renderer, and `npm run neutrality:check` checks that core and the conformance package depend on none. Move framework-independent code to core and leave no alias behind.
 - **Never name a database driver in Halogen.** The host supplies one through a feature (`database-postgres`, `database-mysql` or `database-sqlite`) or `laravel.Options.Drivers`. In Rust, have the macros generate database code in the host crate. In Go, branch on the connection's dialect.
 
 ## Conventions
@@ -170,7 +170,7 @@ Consult `.agents/skills/halogen-components/references/vocabulary.md` for Halogen
 
 - Use the contract's Inertia name for a page (`Halogen/Resources/Index`). Give pages and layouts PascalCase filenames (`pages/Resources/Index.tsx`) and default exports. Use kebab-case filenames and named exports everywhere else.
 - Generate wire types in core from the contract. Type a host component from the `<name>.schema.json` file the generators put beside it.
-- Give every string the renderer displays a key in core's `lang/en.json` (D17). Oxlint enforces `i18next/no-literal-string` in core and the renderer and `react/jsx-no-literals` in the renderer.
+- Give every string the renderer displays a key in core's `lang/en.json` (D17). Oxlint enforces `i18next/no-literal-string` in core and the renderer.
 - Send toasts together in the flash's `toasts` array.
 
 ### Docs and skills

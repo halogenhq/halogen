@@ -158,7 +158,7 @@ TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail
 lychee --config lychee.toml --offline 'docs/**/*.md' README.md
 ```
 
-- `docs_pages` checks pages, sidebars, the outline, front matter, both Shops' includes and regions, frozen samples, preview scenes, links, anchors and rejected words.
+- `docs_pages` checks pages, sidebars, front matter, both Shops' includes and regions, quoted errors, preview scenes, links and anchors.
 - Each docs crate, such as `halogen-shop-docs-forms`, compiles its group's variants and runs its test samples against seeded Shop.
 - `halogen-shop-docs-previews` compares each previewed sample with its frozen scene, one target per section, and each scene is a test of its own.
 - `compile_fail` runs the rejected programs and compares their diagnostics with the adjacent `.stderr` files. The override above rewrites those files, so review them and run the test again without it.
