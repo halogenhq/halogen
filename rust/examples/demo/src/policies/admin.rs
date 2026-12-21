@@ -62,4 +62,14 @@ impl AdminPolicy {
             Access::deny(Records::AdminsInvite.message())
         }
     }
+
+    /// Nobody deletes their own account in the newsroom: an admin closes a staff account from the Staff list, and a
+    /// freelance writer deletes theirs in the portal.
+    pub fn delete_own_account(user: &User) -> Access {
+        if user.role == Role::Contributor {
+            Access::deny(Records::DeleteAccountInPortal.message())
+        } else {
+            Access::deny(Records::AdminsCloseStaffAccounts.message())
+        }
+    }
 }

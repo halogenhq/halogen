@@ -530,6 +530,9 @@ func (pg *schemaPage) routes(p *panel, route *routing.Router) {
 	if pg.submit != nil {
 		precognitive(route).Patch(path, func(r *web.Request) *web.Response { return pg.update(p, r) }).Name(name + ".update")
 	}
+	if pg == p.profile && p.isDeletingAccounts() {
+		route.Delete(path, p.deleteAccount).Name(name + ".destroy")
+	}
 	pg.partRoutes(p, route)
 	p.pageDiscussionRoutes(route, pg)
 }
@@ -619,6 +622,9 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		IsProfile:    p.profile == pg,
 	}
 	if err := p.profileFactors(r, &props); err != nil {
+		return web.Fail(err)
+	}
+	if err := p.profileAccountDeletion(r, pg, &props); err != nil {
 		return web.Fail(err)
 	}
 	if props.AIAccess, err = p.pageAIAccess(r, page.Form); err != nil {

@@ -548,6 +548,9 @@ impl<U: PanelUser> AnyPanel<U> {
         if let Some(log) = &self.features.activity_log {
             list.ability(log.page.as_ref());
         }
+        if let Some(deletion) = &self.auth.account_deletion {
+            list.ability(deletion.ability.as_ref());
+        }
         if let Some(authentication) = &self.auth.multi_factor_authentication {
             for action in authentication.hosted.iter().flat_map(|hosted| hosted.actions.iter()) {
                 action.abilities(&mut list);
