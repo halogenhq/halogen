@@ -12,7 +12,7 @@ use halogen::i18n::Catalog;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, assert_plugin_conforms_in, plugin_app};
-use halogen::{HasTenants, Panel, PanelId, Tenant, ability, any_user};
+use halogen::{HasTenants, Panel, PanelId, PanelUser, Tenant, ability, any_user};
 use halogen_permissions::PermissionsText;
 use halogen_permissions::spatie_permission::{
     GrantModel, Identifier, PermissionRegistrar, Registrar, Role, RoleModel, Subject, TeamRole,
@@ -183,7 +183,7 @@ fn newsroom() -> Panel<Member> {
         .resource::<MemberResource>()
 }
 
-fn configure(panel: Panel<Member>) -> ApplicationBuilder {
+fn configure<U: PanelUser>(panel: Panel<U>) -> ApplicationBuilder {
     on_database(panel, "")
 }
 
@@ -196,7 +196,7 @@ fn configure_with_teams(panel: Panel<Member>) -> ApplicationBuilder {
 
 /// The application of `panel` on SQLite in memory, or on the database that `DATABASE_URL` names, with `suffix` after
 /// a server database's name.
-fn on_database(panel: Panel<Member>, suffix: &str) -> ApplicationBuilder {
+fn on_database<U: PanelUser>(panel: Panel<U>, suffix: &str) -> ApplicationBuilder {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(tables());
     match std::env::var("DATABASE_URL") {
         Ok(url) if url.starts_with("sqlite") => app.with_env("DATABASE_URL", url),
@@ -247,6 +247,15 @@ fn create_with_tenants() -> Application {
         .resource::<PostResource>()
         .resource::<MemberResource>();
     configure_with_teams(panel).create()
+}
+
+fn create_for_the_check() -> Application {
+    configure(
+        Panel::new(any_user::<CheckUser>)
+            .renderer::<React>()
+            .plugin::<Permissions>(),
+    )
+    .create()
 }
 
 fn create_with_wildcards() -> Application {
@@ -357,6 +366,13 @@ fn the_plugin_conforms() {
             .super_admin("Editor-in-chief")
             .navigation_group("Staff"),
     );
+}
+
+#[laravel::test(app = create_for_the_check)]
+async fn the_check_user_opens_the_panel_without_the_roles_page(app: Application) {
+    let user = CheckUser::default();
+    app.get("/admin").acting_as(&user).await.assert_ok();
+    app.get("/admin/roles").acting_as(&user).await.assert_forbidden();
 }
 
 #[test]
