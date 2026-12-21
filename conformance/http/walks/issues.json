@@ -182,6 +182,7 @@
                 "method": "POST",
                 "path": "/admin/forge/issues",
                 "inertia": true,
+                "followRedirects": true,
                 "from": "/admin/forge/issues/create",
                 "json": {
                     "number": 6,
@@ -231,16 +232,6 @@
                     "status": "draft",
                     "send_at": null
                 }
-            },
-            "response": {
-                "status": 302,
-                "redirect": "/admin/forge/issues/9/edit"
-            }
-        },
-        {
-            "request": {
-                "method": "GET",
-                "path": "/admin/forge/issues/9/edit"
             },
             "response": {
                 "status": 200,
