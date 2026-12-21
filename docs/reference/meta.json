@@ -1,0 +1,15 @@
+{
+  "title": "Reference",
+  "pages": [
+    "index",
+    "commands",
+    "configuration",
+    "databases",
+    "events",
+    "filament-map",
+    "---Diagnostics---",
+    "boot-errors",
+    "boot-resources",
+    "boot-forms"
+  ]
+}

@@ -182,4 +182,4 @@ For pages rendered on the server, turn on **Use Inertia SSR** in the App cluster
 - Reference: [Production checklist](checklist.md)
 - How-to: [Check a release with halogen:doctor](doctor.md)
 - How-to: [Run workers, scheduling and pruning](workers.md)
-- Reference: [Console commands](../reference/commands.md)
+- Reference: [Console commands](../../reference/commands.md)

@@ -247,7 +247,7 @@ The bundle of `ddfa805a6`. Each row counts the files that one page and its layou
 
 ### What the numbers show
 
-- **Partial reloads.** At a million posts, the bell's p99 stayed at 2 ms or under on every engine. The whole list's median was 28.1 ms on PostgreSQL and 183 ms on MariaDB, which scans the whole table for the count once its connection runs the count's prepared statement again ([MySQL and MariaDB](../reference/databases.md#mysql-and-mariadb)).
+- **Partial reloads.** At a million posts, the bell's p99 stayed at 2 ms or under on every engine. The whole list's median was 28.1 ms on PostgreSQL and 183 ms on MariaDB, which scans the whole table for the count once its connection runs the count's prepared statement again ([MySQL and MariaDB](../../reference/databases.md#mysql-and-mariadb)).
 - **Exact counts.** The count is most of that list. On PostgreSQL it took 23.2 ms in the request whose plans the report keeps, and the page's posts 1.7 ms. A count limit, or a pagination without a total, spares it.
 - **Deep offsets.** Page 10,000 of the subscribers took 254 ms on PostgreSQL and 2.10 s on MySQL, against 4.9 ms and 39.4 ms for the first page. The database reads and drops 499,950 rows before it. Cursor pagination starts where the last page ended.
 - **Sorts by another table.** No index holds an order by another table's column, so the sort by author sorts a million posts. It sorts their keys alone, which an index of the posts by publication, author and key covers, then reads the page's posts: 106 ms on PostgreSQL, 248 ms on MySQL, 1.66 s on MariaDB and 120 ms on SQLite. MariaDB read 3,000,010 rows for the keys, where MySQL read 2,000,010. SQLite sorted the titles in a temporary B-tree, at 327 ms.

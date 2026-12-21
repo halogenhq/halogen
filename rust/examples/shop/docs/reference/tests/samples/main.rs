@@ -1,4 +1,4 @@
-//! The samples of docs/rust/reference that run as tests or declare items that Laravel for
+//! The samples of docs/reference that run as tests or declare items that Laravel for
 //! Rust discovers, which the pages include by region.
 
 // The samples keep the reader's private items, which no test calls.

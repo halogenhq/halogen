@@ -21,7 +21,7 @@ The event fake records the events instead of running their listeners, the undo's
 
 ## Assert a security event
 
-`halogentest.AssertSecurityEvent(t, events, match)` checks the events of logins, accounts, denied access, imports and exports, such as `LoginFailed`, `AuthorizationDenied` and `ExportDownloaded`. The login answers at the panel's own path, outside any tenant. [Server events](../reference/events.md) lists each event's fields.
+`halogentest.AssertSecurityEvent(t, events, match)` checks the events of logins, accounts, denied access, imports and exports, such as `LoginFailed`, `AuthorizationDenied` and `ExportDownloaded`. The login answers at the panel's own path, outside any tenant. [Server events](../../reference/events.md) lists each event's fields.
 
 ::include[../../../go/examples/shop/docs/testing/events-and-notifications/tests/login_test.go#testing/events-and-notifications/2]{meta='title="tests/login_test.go"'}
 
@@ -54,5 +54,5 @@ The broadcast assertions take the record's primary key. `AssertDraftSynced` chec
 ## See also
 
 - Explanation: [The life of a write](../../getting-started/how-it-works.md#writes)
-- Reference: [Server events](../reference/events.md)
+- Reference: [Server events](../../reference/events.md)
 - Testing: [Smoke-test every resource](smoke-tests.md)

@@ -75,7 +75,7 @@ Create the user's membership before selecting `tenant(&store)`. Select another p
 
 ## Start from the generated tests
 
-The [generators](../reference/commands.md) write tests under `tests/`. Supply the model factories that resource and action tests call. Check the generator's warnings if a factory is missing.
+The [generators](../../reference/commands.md) write tests under `tests/`. Supply the model factories that resource and action tests call. Check the generator's warnings if a factory is missing.
 
 | Command | File | First check |
 |---|---|---|

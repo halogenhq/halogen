@@ -49,7 +49,7 @@ Call `assert_panel_boots` for each panel. Shop imports the framework prelude and
 
 ::include[../../../rust/examples/shop/tests/panel_boots.rs#testing/smoke-tests/3]{meta='title="tests/panel_boots.rs"'}
 
-The report groups declaration problems. Two resources using the same URL give this [boot error](../reference/boot-errors.md).
+The report groups declaration problems. Two resources using the same URL give this [boot error](../../reference/boot-errors.md).
 
 ```text
 the panel at `/admin` can't boot:

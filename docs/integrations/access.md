@@ -102,4 +102,4 @@ The member's View page offers revocation only. Run `laravel halogen:prune` to re
 
 ## Follow token and client events
 
-Listen for [security events](../rust/reference/events.md#security-events) to audit access. Personal tokens emit `AccessTokenCreated` and `AccessTokenRevoked`. OAuth emits :rust[`AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused`]:go[`ClientAuthorized`, `ClientRevoked`, `ScopeElevated` and `GrantRefused`]. The events omit secrets. To check who created a token, exercise the account page and [assert the event](../rust/testing/events-and-notifications.md#assert-a-security-event).
+Listen for [security events](../reference/events.md#security-events) to audit access. Personal tokens emit `AccessTokenCreated` and `AccessTokenRevoked`. OAuth emits :rust[`AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused`]:go[`ClientAuthorized`, `ClientRevoked`, `ScopeElevated` and `GrantRefused`]. The events omit secrets. To check who created a token, exercise the account page and [assert the event](../rust/testing/events-and-notifications.md#assert-a-security-event).

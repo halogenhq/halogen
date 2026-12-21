@@ -43,7 +43,7 @@ The sixth answer in a minute gets a `429`. In a panel with tenants the challenge
 
 ## Confirm the password
 
-An action that [asks for the password again](../../users-and-access/profile.md#password-confirmation), and every change of a second factor, redirects an Inertia visit to `/admin/confirm-password` and answers JSON with a `423`. Post the password there, or a factor's `provider` and `code`, or a `recovery_code`. Check for a `422` after a wrong answer, and for the return to the original page after a right one. The [security events](../reference/events.md) `PasswordConfirmed` and `PasswordConfirmationFailed` record each answer.
+An action that [asks for the password again](../../users-and-access/profile.md#password-confirmation), and every change of a second factor, redirects an Inertia visit to `/admin/confirm-password` and answers JSON with a `423`. Post the password there, or a factor's `provider` and `code`, or a `recovery_code`. Check for a `422` after a wrong answer, and for the return to the original page after a right one. The [security events](../../reference/events.md) `PasswordConfirmed` and `PasswordConfirmationFailed` record each answer.
 
 `with_password_confirmed(&user)` starts a session that confirmed at the test's time. Move the clock past the timeout and check that the panel asks again. A session confirmed as one user doesn't let another through.
 
