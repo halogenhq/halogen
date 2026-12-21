@@ -16,5 +16,5 @@ include = ["/src", "/dist", "/stubs", "/README.md", "/LICENSE.md"]
 workspace = true
 
 [dependencies]
-halogen = { path = "../halogen", version = "=0.5.0-dev.0", default-features = false }
+halogen = { path = "../halogen", version = "=0.5.0", default-features = false }
 laravel-rust.workspace = true
