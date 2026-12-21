@@ -24,14 +24,18 @@ export function RestoreDialog({ entry, preview, onClose }: Props) {
     const restore = (chosen: string[]) => {
         const body = restoreWrite(chosen, preview);
         if (!body) return onClose();
-        router.post(url, { ...body }, {
-            preserveScroll: true,
-            preserveState: true,
-            onStart: () => setProcessing(true),
-            onError: setErrors,
-            onSuccess: onClose,
-            onFinish: () => setProcessing(false),
-        });
+        router.post(
+            url,
+            { ...body },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => setProcessing(true),
+                onError: setErrors,
+                onSuccess: onClose,
+                onFinish: () => setProcessing(false),
+            },
+        );
     };
 
     return (
