@@ -1,4 +1,4 @@
-// Package widgets holds the samples of the page "Chart widgets"
+// Package widgets holds the samples of the page "Charts"
 // (docs/widgets/charts.md) that a panel's widgets package holds.
 package widgets
 

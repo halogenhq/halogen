@@ -1,8 +1,7 @@
 // Package admin holds the reports dashboard with its filters, of the page
-// "Build a dashboard" (docs/widgets/dashboards.md).
+// "Dashboards" (docs/widgets/dashboards.md).
 package admin
 
-//#region widgets/dashboards/5
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -11,6 +10,8 @@ import (
 	"shop/docs/widgets/dashboards/filters/widgets"
 	"shop/models"
 )
+
+//#region widgets/dashboards/5
 
 // ReportsDashboard is the shop's results over the days and the category
 // that its filters choose.

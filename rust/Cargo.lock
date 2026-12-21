@@ -2703,7 +2703,6 @@ name = "halogen-shop-docs-widgets"
 version = "0.5.0-dev.0"
 dependencies = [
  "halogen",
- "halogen-react",
  "halogen-shop",
  "laravel-rust",
  "serde",

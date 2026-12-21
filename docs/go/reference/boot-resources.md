@@ -316,7 +316,7 @@ halogen: the admin panel's dashboard at "": its widget shop-overview is placed o
 halogen: the settings page: its header widget shop-overview is placed on a resource's page with On, but a page shows each of its widgets: leave On to a resource's header and footer widgets
 ```
 
-`On` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../../resources/widgets.md#select-resource-page-kinds) shows. Remove it from the widgets of a dashboard and a schema page.
+`On` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../../widgets/dashboards.md#resource-widgets) shows. Remove it from the widgets of a dashboard and a schema page.
 
 ### A dashboard's widgets and the panel's
 
@@ -547,5 +547,5 @@ The panel binds a nested resource's parent from a resource with pages of its own
 - Reference: [Diagnose a failed boot](boot-errors.md)
 - How-to: [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership)
 - How-to: [Nest a resource under its parent](../../resources/relation-managers.md)
-- How-to: [Add widgets to resource pages](../../resources/widgets.md#register-a-list-summary)
+- How-to: [Add widgets to resource pages](../../widgets/dashboards.md#resource-widgets)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

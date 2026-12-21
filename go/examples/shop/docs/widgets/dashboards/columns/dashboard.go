@@ -1,5 +1,5 @@
 // Package admin holds the home dashboard of three columns on wide screens, of
-// the page "Build a dashboard" (docs/widgets/dashboards.md).
+// the page "Dashboards" (docs/widgets/dashboards.md).
 package admin
 
 //#region widgets/dashboards/2

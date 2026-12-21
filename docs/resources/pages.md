@@ -22,7 +22,7 @@ Manage records together on the list or individually on Create, Edit and View.
 | Option | Does |
 |---|---|
 | :rust[`index_header_actions`]:go[`IndexHeaderActions`] | Keep :rust[`add_import` and `add_export`]:go[`NewImportAction` and `NewExportAction`] for [file transfers](exports.md). |
-| :rust[`header_widgets`, `footer_widgets`]:go[`HeaderWidgets`, `FooterWidgets`] | Place [summaries](widgets.md#register-a-list-summary) around the table. |
+| :rust[`header_widgets`, `footer_widgets`]:go[`HeaderWidgets`, `FooterWidgets`] | Place [summaries](../widgets/dashboards.md#resource-widgets) around the table. |
 | :rust[`tabs`]:go[`Tabs`] | Filter by tab. |
 | :rust[`empty_state_heading`, `empty_state_description`, `empty_state_icon`, `empty_state_action`]:go[`EmptyStateHeading`, `EmptyStateDescription`, `EmptyStateIcon`, `EmptyStateAction`] | Explain an empty list and offer an action. |
 | :rust[`max_content_width`]:go[`MaxContentWidth`] | Override panel width. |

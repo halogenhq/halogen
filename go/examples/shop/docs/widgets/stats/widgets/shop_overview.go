@@ -1,4 +1,4 @@
-// Package widgets holds the samples of the page "Stats widgets"
+// Package widgets holds the samples of the page "Stats"
 // (docs/widgets/stats.md) that a panel's widgets package holds.
 package widgets
 
