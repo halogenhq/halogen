@@ -804,7 +804,7 @@ func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
 	var raw jsontext.Value
 	switch value := value.(type) {
 	case string:
-		raw = queryJSON(t, value)
+		raw = bind.TextJSON(t, value)
 	case []string:
 		list := t
 		for list.Kind() == reflect.Pointer {
@@ -815,7 +815,7 @@ func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
 		}
 		items := make([]jsontext.Value, len(value))
 		for i, item := range value {
-			items[i] = queryJSON(list.Elem(), item)
+			items[i] = bind.TextJSON(list.Elem(), item)
 		}
 		var err error
 		if raw, err = json.Marshal(items); err != nil {
@@ -829,15 +829,6 @@ func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
 	encoded, err := json.Marshal(decoded.Elem().Interface())
 
 	return encoded, err == nil
-}
-
-func queryJSON(t reflect.Type, text string) jsontext.Value {
-	if json.Unmarshal([]byte(text), reflect.New(t).Interface()) == nil {
-		return jsontext.Value(text)
-	}
-	quoted, _ := json.Marshal(text)
-
-	return quoted
 }
 
 // IndexURL returns the URL of the resource's list in the panel of the
