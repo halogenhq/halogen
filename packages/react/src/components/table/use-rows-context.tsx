@@ -58,6 +58,8 @@ type Options = {
     // The resource's address, which its records' are under, and the list's own.
     base: string;
     listBase: string;
+    // The list's query, which the links to its records carry.
+    carried: string | undefined;
     panelPath: string;
     embedded?: EmbeddedTable;
     runner: ActionRunner;
@@ -88,6 +90,7 @@ export function useRowsContext({
     recordVersions,
     base,
     listBase,
+    carried,
     panelPath,
     embedded,
     runner,
@@ -163,9 +166,19 @@ export function useRowsContext({
                 running,
                 modal: null,
             };
-            return { items: rowItems, states: actions, resource, record, recordUrl: url, runner, selected, tableProp };
+            return {
+                items: rowItems,
+                states: actions,
+                resource,
+                record,
+                recordUrl: url,
+                list: carried,
+                runner,
+                selected,
+                tableProp,
+            };
         },
-        [rowItems, resource, tableProp],
+        [rowItems, resource, carried, tableProp],
     );
     // Those that any row shows.
     const keyed = tableActions.filter(

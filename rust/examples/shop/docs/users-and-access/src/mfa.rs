@@ -1,4 +1,4 @@
-//! The samples of docs/rust/users-and-access/mfa.md.
+//! The samples of docs/users-and-access/mfa.md.
 
 pub mod configure_providers_required_enrollment {
     //#region users-and-access/mfa/1

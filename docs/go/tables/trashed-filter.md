@@ -4,7 +4,7 @@ description: Choose whether a list excludes deleted records, includes them along
 type: reference
 related:
   - tables/filter-basics
-  - concepts/authorization
+  - users-and-access/authorization
   - actions/results
   - testing/resources
 prerequisites:
@@ -48,7 +48,7 @@ The [filter](https://pkg.go.dev/halogenhq.dev/halogen/table#TrashedFilter) accep
 
 ## Restoring and deleting for good
 
-**Delete** sets the timestamp. On a deleted record, the menu drops **Delete** and offers the recovery actions that the [policy](../concepts/authorization.md) allows. **Restore** clears the timestamp. **Force delete** asks for confirmation and removes the record permanently. Foreign keys can still prevent removal of a product that an order references.
+**Delete** sets the timestamp. On a deleted record, the menu drops **Delete** and offers the recovery actions that the [policy](../../users-and-access/authorization.md#policies-and-scopes) allows. **Restore** clears the timestamp. **Force delete** asks for confirmation and removes the record permanently. Foreign keys can still prevent removal of a product that an order references.
 
 Both policy functions are required. Shop's `keepsCatalog` ability allows admins and denies staff.
 

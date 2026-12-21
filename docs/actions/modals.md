@@ -6,7 +6,7 @@ related:
   - actions
   - actions/placing-actions
   - forms/validation
-  - users-and-access/password-confirmation
+  - users-and-access/profile
   - testing/actions
 prerequisites:
   - actions
@@ -118,7 +118,7 @@ For the same question on every order, use a fixed heading. Register only one var
 
 ### Ask for the password first
 
-Require [password confirmation](../rust/users-and-access/password-confirmation.md) before recording a refund. Confirmation lasts three hours unless you change the panel's :rust[`password_confirmation`]:go[`PasswordConfirmation`]. When confirmation is due, a JSON request receives `423`. The user submits again after confirming. An MCP client receives `password_confirmation_required`.
+Require [password confirmation](../users-and-access/profile.md) before recording a refund. Confirmation lasts three hours unless you change the panel's :rust[`password_confirmation`]:go[`PasswordConfirmation`]. When confirmation is due, a JSON request receives `423`. The user submits again after confirming. An MCP client receives `password_confirmation_required`.
 
 This handler records the refund in the notes and cancels the order. It doesn't contact a payment provider.
 

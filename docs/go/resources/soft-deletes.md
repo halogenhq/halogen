@@ -8,11 +8,11 @@ related:
   - actions/results
   - users-and-access/policies
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 filament: Soft deletes
 ---
 
-Let admins recover deleted customers and decide separately who can remove a row for good. Start with the [customer policy](authorization.md) and a nullable deletion time.
+Let admins recover deleted customers and decide separately who can remove a row for good. Start with the [customer policy](../../users-and-access/authorization.md) and a nullable deletion time.
 
 ## Store the deletion time
 
@@ -20,7 +20,7 @@ Add a nullable `deleted_at` while altering the customers table, and register the
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#resources/soft-deletes/1]{meta='title="database/migrations/migrations.go"'}
 
-Declare `DeletedAt *time.Time` on `Customer`. Laravel Go's models have no trash of their own, so a model query of your application keeps the deleted records. Use the [resource's scoped query](scoping.md), `ScopedQuery`, where code must leave the trash out, or add the condition yourself.
+Declare `DeletedAt *time.Time` on `Customer`. Laravel Go's models have no trash of their own, so a model query of your application keeps the deleted records. Use the [resource's scoped query](../../users-and-access/authorization.md#scoping), `ScopedQuery`, where code must leave the trash out, or add the condition yourself.
 
 ## Authorize recovery and erasure
 
@@ -34,7 +34,7 @@ A resource with a trash needs both abilities, and one whose policy leaves either
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: SoftDeletes needs both Restore and ForceDelete on its policy
 ```
 
-Each ability answers as `Delete` does, with `auth.Deny` and the reason that the user reads, as [Policies and record scopes](../concepts/authorization.md) describes.
+Each ability answers as `Delete` does, with `auth.Deny` and the reason that the user reads, as [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes) describes.
 
 ## Configure the resource
 

@@ -294,6 +294,8 @@ impl<R: StoreResource> StoreParts<R> {
             title_attribute: declaration.record_title_attribute,
             max_content_width: declaration.max_content_width,
             form_actions_are_sticky: declaration.form_actions_are_sticky,
+            // A store gives its records by page, and finds no record's neighbours.
+            without_record_navigation: true,
             autosave: declaration.autosave,
             required: Vec::new(),
             relationships: declaration

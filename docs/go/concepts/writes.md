@@ -8,14 +8,14 @@ related:
   - resources/replacing-writes
   - reference/events
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 ---
 
 When a staff member saves an order, Halogen checks the submitted values against the order as it is stored, writes it and tells the rest of the application. Your [hooks](../resources/lifecycle-hooks.md) and listeners join that path at fixed stages. The stage that a step runs in decides what a failure undoes.
 
 ## From input to stored record
 
-A create asks the policy's `Create`. An update finds the record within the [resource's scope](authorization.md#reachable-records) and asks `Update`. The fields' access and expressions then decide which submitted values take part. A field that the user may not see or change writes nothing, and so does a field that an expression hides or disables.
+A create asks the policy's `Create`. An update finds the record within the [resource's scope](../../users-and-access/authorization.md#reachable-records) and asks `Update`. The fields' access and expressions then decide which submitted values take part. A field that the user may not see or change writes nothing, and so does a field that an expression hides or disables.
 
 The server reads each value as its column's Go type and validates it with the field's rules and the resource's `RulesFunc`. The rules check that a select's related record is one that the user could choose. Invalid input returns errors by field, and nothing is written.
 

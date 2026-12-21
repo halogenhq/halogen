@@ -1,6 +1,6 @@
 package models
 
-//#region tenancy/set-up/1
+//#region users-and-access/tenancy/set-up-1
 import (
 	"context"
 	"time"
@@ -48,4 +48,4 @@ func (u *User) CanAccessTenant(ctx context.Context, store *Store) (bool, error) 
 	return u.stores().WhereEq("id", store.ID).Exists(ctx)
 }
 
-//#endregion tenancy/set-up/1
+//#endregion users-and-access/tenancy/set-up-1

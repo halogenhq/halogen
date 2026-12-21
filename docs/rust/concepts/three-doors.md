@@ -9,7 +9,7 @@ related:
   - integrations/access
   - concepts/writes
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 ---
 
 A member of staff can ship an order from its page, ask the panel's assistant to ship it, have an AI client such as Claude ship it, or run a warehouse script that ships it. Each request reaches the same resource. When its policy allows shipping only while an order is open, every one of them meets that rule, because all of them run the resource's own handlers.
@@ -31,7 +31,7 @@ The assistant and an MCP client call the same [tools](../../shared/ai-tools.md),
 
 The MCP server runs on [rmcp](https://github.com/modelcontextprotocol/rust-sdk), the official Rust SDK. The [local MCP server for coding agents](../getting-started/coding-agents.md) is another server: it inspects the application over standard input and output, and has no record operations.
 
-A panel with `Panel::without_ui` serves the MCP server, the API or both, with no browser pages, login or assets. In a [panel with tenants](../tenancy/index.md), the tenant's segment selects the records, as in `/admin/north-shop/mcp` and `/admin/north-shop/api`, and each request checks that the user belongs to the tenant.
+A panel with `Panel::without_ui` serves the MCP server, the API or both, with no browser pages, login or assets. In a [panel with tenants](../../users-and-access/tenancy.md), the tenant's segment selects the records, as in `/admin/north-shop/mcp` and `/admin/north-shop/api`, and each request checks that the user belongs to the tenant.
 
 ## Independent access declarations
 
@@ -47,7 +47,7 @@ Every request runs as one user, and three checks decide what it does:
 
 1. The declaration for its interface opens the operation.
 2. A token's grant holds the scope of the operation on this resource: `read`, `write`, `delete` or `actions`. The assistant has no token: it holds every scope, and acts in the user's session.
-3. The user's [policies and record scopes](authorization.md) allow the request.
+3. The user's [policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes) allow the request.
 
 The user also passes the panel's own access check, as on a page. A grant that lacks the scope answers `403 insufficient_scope`, and a record outside the user's scope looks missing. A wider grant can't widen the user's policy, no model has an account of its own, and a [token limited to some tenants](../integrations/access.md#limit-a-token-to-some-tenants) finds the others missing.
 

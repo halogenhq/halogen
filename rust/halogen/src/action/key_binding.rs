@@ -15,6 +15,11 @@ const PANEL_KEY_BINDINGS: [(KeyBinding, &str); 4] = [
 
 const SAVE_KEY_BINDING: (KeyBinding, &str) = (KeyBinding::primary(Key::S), "saves the form");
 
+const RECORD_KEY_BINDINGS: [(KeyBinding, &str); 2] = [
+    (KeyBinding::new(Key::J), "opens the next record"),
+    (KeyBinding::new(Key::K), "opens the previous record"),
+];
+
 impl<M, I: 'static> ActionDefinition<M, I> {
     /// Runs the action when one of `bindings` is pressed on a page that shows it, as its trigger
     /// would: in a page's header, or on the table row that has the focus. The page's shortcut sheet,
@@ -36,7 +41,12 @@ impl<M, I: 'static> ActionDefinition<M, I> {
 }
 
 // No shortcut runs a bulk action, which needs a selection.
-pub(crate) fn resource_problems(name: &str, table: &schema::Table, headers: &PageHeaders) -> Vec<String> {
+pub(crate) fn resource_problems(
+    name: &str,
+    table: &schema::Table,
+    headers: &PageHeaders,
+    has_record_navigation: bool,
+) -> Vec<String> {
     let list = [&table.record_actions[..], &table.header_actions[..], &headers.index[..]];
     let mut problems = clashes(name, list, &[]);
     for action in actions(&table.toolbar_actions).filter(|action| !action.key_bindings.is_empty()) {
@@ -46,12 +56,17 @@ pub(crate) fn resource_problems(name: &str, table: &schema::Table, headers: &Pag
             action.name,
         ));
     }
+    let neighbours = if has_record_navigation {
+        &RECORD_KEY_BINDINGS[..]
+    } else {
+        &[]
+    };
     for (page, actions, taken) in [
-        ("create page", &headers.create, &[SAVE_KEY_BINDING][..]),
-        ("edit page", &headers.edit, &[SAVE_KEY_BINDING][..]),
-        ("View page", &headers.view, &[][..]),
+        ("create page", &headers.create, vec![SAVE_KEY_BINDING]),
+        ("edit page", &headers.edit, [&[SAVE_KEY_BINDING], neighbours].concat()),
+        ("View page", &headers.view, neighbours.to_vec()),
     ] {
-        problems.extend(clashes(&format!("{name}'s {page}"), [&actions[..]], taken));
+        problems.extend(clashes(&format!("{name}'s {page}"), [&actions[..]], &taken));
     }
     problems
 }
@@ -208,7 +223,7 @@ mod tests {
             ..schema::Table::default()
         };
         assert_eq!(
-            resource_problems("PostResource", &table, &PageHeaders::default()),
+            resource_problems("PostResource", &table, &PageHeaders::default(), true),
             [
                 "PostResource's bulk action `publish-selected` has key bindings, which no shortcut runs: a bulk action \
               runs on the selected records, so remove them"
@@ -228,6 +243,7 @@ mod tests {
             edit: vec![
                 action("preview", [KeyBinding::new(Key::V)]),
                 action("view", [KeyBinding::new(Key::V)]),
+                action("judge", [KeyBinding::new(Key::J)]),
             ],
             view: vec![
                 action("search", [KeyBinding::primary(Key::K)]),
@@ -235,14 +251,21 @@ mod tests {
             ],
         };
         assert_eq!(
-            resource_problems("PostResource", &table, &headers),
+            resource_problems("PostResource", &table, &headers, true),
             [
                 "PostResource's actions `publish` and `import` both bind `mod+shift+p` on one page: give each its own",
                 "PostResource's create page's action `draft` binds `mod+s`, which saves the form: give it another key",
                 "PostResource's edit page's actions `preview` and `view` both bind `v` on one page: give each its own",
+                "PostResource's edit page's action `judge` binds `j`, which opens the next record: give it another key",
                 "PostResource's View page's action `search` binds `mod+k`, which opens the command palette: give it \
                  another key",
             ]
+        );
+        assert!(
+            !resource_problems("PostResource", &table, &headers, false)
+                .iter()
+                .any(|problem| problem.contains("`judge`")),
+            "a resource without record navigation leaves its keys to the actions"
         );
     }
 }

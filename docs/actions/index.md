@@ -9,7 +9,7 @@ related:
   - concepts/writes
   - testing/actions
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 filament: Action
 api:
   rust: halogen::action::Action
@@ -54,7 +54,7 @@ Add `--input` for modal fields or `--bulk` for a selection. For a page header, r
 
 ::include[../../go/examples/shop/docs/actions/index/admin/cancel_order.go#actions/index/write-an-action-2]{meta='title="admin/cancel_order.go"'}
 
-:rust[`definition`]:go[`Definition`] limits **Cancel order** to open orders. The empty input type :rust[`()`]:go[`struct{}`] leaves the confirmation free of fields. :rust[`authorize`]:go[`Authorize`] checks the [order policy](../rust/concepts/authorization.md). :rust[`handle`]:go[`Handle`] saves the status and returns a toast with the order number.
+:rust[`definition`]:go[`Definition`] limits **Cancel order** to open orders. The empty input type :rust[`()`]:go[`struct{}`] leaves the confirmation free of fields. :rust[`authorize`]:go[`Authorize`] checks the [order policy](../users-and-access/authorization.md). :rust[`handle`]:go[`Handle`] saves the status and returns a toast with the order number.
 
 :::rust
 Export `CancelOrder` from `crate::admin::actions`. Put `record_actions` in the resource implementation, where you can use `Actions<Self>`.

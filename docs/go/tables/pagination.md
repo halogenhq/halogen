@@ -87,5 +87,5 @@ Selecting every match needs an exact total, which simple pages, cursor pages and
 - How-to: [Keep large tables fast](large-tables.md)
 - How-to: [Search a table](search.md)
 - How-to: [Group rows](grouping.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

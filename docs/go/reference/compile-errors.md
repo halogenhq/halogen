@@ -47,7 +47,7 @@ Go checks the type of each function you give `halogen.Policy[models.Product, mod
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its policy leaves out Delete: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in
 ```
 
-Set `Delete: policies.DeleteProduct` in Shop. Set all four required abilities, `ViewAny`, `Create`, `Update` and `Delete`. Set `View` when reading a record needs its own rule; without it, the resource asks `Update`. [Authorize a resource](../resources/authorization.md) lists where each ability is checked.
+Set `Delete: policies.DeleteProduct` in Shop. Set all four required abilities, `ViewAny`, `Create`, `Update` and `Delete`. Set `View` when reading a record needs its own rule; without it, the resource asks `Update`. [Authorize a resource](../../users-and-access/authorization.md) lists where each ability is checked.
 
 ### An action of another resource
 

@@ -71,7 +71,7 @@ test('the subcategory offers the children of the category', async ({ page, run }
     expect(body.category_id, 'the form submits the category').toBe(loads[2]);
     expect(typeof body.subcategory_id, 'and its subcategory').toBe('string');
     await toast(page, 'Post created').waitFor();
-    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
 
     await expect(subcategory(page), 'the edit page shows the subcategory by its label').toContainText('Industry');
     expect(loads, 'the edit page loads the options of its category at once').toEqual([...loads.slice(0, 3), loads[2]]);

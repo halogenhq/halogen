@@ -60,7 +60,7 @@ each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `asy
 
 </details>
 
-Check `ProductPolicy` for public `view_any`, `create`, `update` and `delete` methods. Use `&Product` for the record argument here. Add `view` for independent View access and both `restore` and `force_delete` for soft deletes. See [policy methods](../users-and-access/policies.md).
+Check `ProductPolicy` for public `view_any`, `create`, `update` and `delete` methods. Use `&Product` for the record argument here. Add `view` for independent View access and both `restore` and `force_delete` for soft deletes. See [policy methods](../../users-and-access/policies.md).
 
 ### An action of another resource
 

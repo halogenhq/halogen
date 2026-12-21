@@ -4,8 +4,7 @@ description: Look up the resource macro's arguments, the hooks of ResourceHooks,
 type: reference
 related:
   - resources/create-a-resource
-  - resources/authorization
-  - resources/scoping
+  - users-and-access/authorization
   - resources/labels-and-urls
   - testing/resources
 prerequisites:
@@ -40,7 +39,7 @@ error[E0407]: method `rule` is not a member of trait `halogen::ResourceHooks`
 | [Access](#policy-and-user) | `policy`, `user` | Policy required, user `crate::models::User` |
 | [Names](#names) | `slug`, `model_label`, `plural_model_label`, `navigation_label` | Derived from the model or row |
 | [Navigation](#navigation) | `navigation`, `navigation_icon`, `navigation_active_icon`, `navigation_group`, `navigation_parent_item`, `navigation_sort` | Shown, in registration order |
-| [Pages](#page-shape) | `simple`, `max_content_width`, `without_sticky_form_actions`, and for a store `without_create_page`, `without_edit_page`, `without_view_page` | Full pages, the panel's width, sticky actions |
+| [Pages](#page-shape) | `simple`, `max_content_width`, `without_sticky_form_actions`, `without_record_navigation`, and for a store `without_create_page`, `without_edit_page`, `without_view_page` | Full pages, the panel's width, sticky actions, previous and next records |
 | [Identity](#record-identity) | `record_title_attribute`, `version`, `without_version_check` | Route key, and `updated_at` or a hash |
 | [Registrations](#registrations) | `configuration` | One registration |
 | [Writes](#write-behaviour) | `database_transactions`, `autosave`, `input`, `soft_deletes` | The panel's transactions, no autosave, no extra input, no trash |
@@ -58,7 +57,7 @@ A store resource takes no argument that reads a model's table. The macro refuses
 
 ### Policy and user
 
-`policy` names the resource's [policy](authorization.md), and the operations that the resource offers decide which methods it implements. The View page asks its `view`, or `update` when the policy has none. `user` sets the panel's user type that the policy's methods and the hooks take.
+`policy` names the resource's [policy](../../users-and-access/authorization.md), and the operations that the resource offers decide which methods it implements. The View page asks its `view`, or `update` when the policy has none. `user` sets the panel's user type that the policy's methods and the hooks take.
 
 ### Names
 
@@ -72,7 +71,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ### Page shape
 
-[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. A model's resource always has a [View](view-page.md) page. A store resource leaves out a page with `without_create_page`, `without_edit_page` or `without_view_page`. `max_content_width` takes a `Width` for the pages, and `without_sticky_form_actions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that declares neither `form` nor `table` has no pages at all: `representation` names the type that its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
+[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. A model's resource always has a [View](view-page.md) page. A store resource leaves out a page with `without_create_page`, `without_edit_page` or `without_view_page`. `max_content_width` takes a `Width` for the pages, and `without_sticky_form_actions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. `without_record_navigation` leaves out the [previous and next records](view-page.md#move-through-the-list) of the list that a record's page was opened from. A resource that declares neither `form` nor `table` has no pages at all: `representation` names the type that its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
 
 ### Record identity
 
@@ -98,7 +97,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 `cluster` adds a [cluster's](../../panels/navigation.md#clusters) prefix and sub-navigation. A [nested resource](nested-resources.md) names its `parent` and its `parent_relationship`, the child's `#[belongs_to]` relation. It can't be simple, trash its records, join a cluster, take a configuration or declare lenses.
 
-`tenant` and `tenant_ownership_relationship` go together, and `without_tenant_scope` shares the records between every tenant: a resource in a [panel with tenants](../tenancy/index.md) takes one of the two. `requires_tenant_subscription` overrides the panel's [billing](../tenancy/billing.md) check.
+`tenant` and `tenant_ownership_relationship` go together, and `without_tenant_scope` shares the records between every tenant: a resource in a [panel with tenants](../../users-and-access/tenancy.md) takes one of the two. `requires_tenant_subscription` overrides the panel's [billing](../../users-and-access/tenant-pages.md#billing) check.
 
 ## Hooks
 
@@ -115,7 +114,7 @@ The attribute reads `form`, `table`, `configured_table`, `lenses`, `infolist`, `
 | `configured_table` | `Table<M>` and `&Self::Configuration` return a registration's list, `table`'s by default |
 | `infolist` | `Infolist<M> -> Infolist<M>` for View, which shows the form read-only without it |
 | `lenses` | `Vec<Lens<M>>`, the resource's [other lists](lenses.md) |
-| `query` | `Builder<M>`, `Option<&U>` and `&Self::Configuration` return the [scoped](scoping.md) builder |
+| `query` | `Builder<M>`, `Option<&U>` and `&Self::Configuration` return the [scoped](../../users-and-access/authorization.md#scoping) builder |
 | `rules` | `&U, Option<&M> -> Rules<M>` |
 | `form_locked` | `async`, `&M, &U -> Option<String>` with the refusal's reason |
 | `relation_managers` | Takes and returns `RelationManagers<Self>` |

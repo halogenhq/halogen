@@ -89,5 +89,5 @@ Check the relation. A related record's column sorts through a `#[belongs_to]` re
 - Reference: [Column basics](column-basics.md)
 - How-to: [Search a table](search.md)
 - How-to: [Paginate and count](pagination.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

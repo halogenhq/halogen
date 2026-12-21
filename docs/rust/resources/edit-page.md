@@ -26,6 +26,8 @@ To apply a choice across resources, set both redirects in your panel builder. Wi
 
 The resource's hook takes precedence. If a record page is unavailable, Halogen tries Edit, View and finally List. Section saves and autosaves keep the form open.
 
+An editor who came from a list moves on with **Next record** in the header or `J`, which [follows the list](view-page.md#move-through-the-list) in its order. A save that stays on the record stays in the list too.
+
 ## Word the save confirmation
 
 Use `saved_notification(product: &Product) -> Option<Notification>` to tell editors when a change is visible in the store. The **Product saved** toast includes the name for every product and a longer message for active products.

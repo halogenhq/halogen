@@ -1,4 +1,4 @@
-//#region tenancy/tenant-pages/5
+//#region users-and-access/tenant-pages/5
 use halogen::form::{Form, TextInput};
 use halogen::{ActionResult, Input};
 use serde::{Deserialize, Serialize};
@@ -38,4 +38,4 @@ impl halogen::Page for EditStoreProfilePage {
 async fn current() -> laravel::Result<Store> {
     Store::find_or_fail(halogen::tenancy::key::<Store>()?).await
 }
-//#endregion tenancy/tenant-pages/5
+//#endregion users-and-access/tenant-pages/5

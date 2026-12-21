@@ -30,7 +30,7 @@ Each path below is relative to the module. Application code imports these packag
 
 | Package | What to look up |
 |---|---|
-| `accounts` | [Account flows](../users-and-access/index.md): login, registration, password reset, email verification and change, impersonation, social login and second factors |
+| `accounts` | [Account flows](../../users-and-access/index.md): login, registration, password reset, email verification and change, impersonation, social login and second factors |
 | `action` | [Record, bulk, page and form actions](../../actions/index.md), definitions, built-ins, results, the resource abilities that a panel-wide action checks, and `Changed` with `NewChange`, which report what a run on one record changed beyond its form |
 | `activitylog` | `New`, which keeps the [activity log](../resources/activity-log.md) in a table: it writes the entries and reads them for the timelines and the Activity page |
 | `ai` | What each resource [opens to AI](../integrations/resource-access.md), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
@@ -51,7 +51,7 @@ Each path below is relative to the module. Application code imports these packag
 | `richcontent` | [Rich-text](../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
 | `savedviews` | `New`, which keeps the users' saved views of the lists in a table |
 | `table` | [Columns, filters and list controls](../tables/index.md) |
-| `tenancy` | [Store membership](../tenancy/set-up.md), `Key`, `URL` and `BillingProvider[T]` |
+| `tenancy` | [Store membership](../../users-and-access/tenancy.md#set-up), `Key`, `URL` and `BillingProvider[T]` |
 | `widgets` | [Stats and charts](../../widgets/index.md), the widget context and the resource pages a widget shows on |
 
 ## The root package [#the-crate-root]
@@ -89,7 +89,7 @@ A table source lists rows, and a [record store](../resources/record-stores.md) i
 
 `panels.Panel(ctx, "admin")` finds the panel for code outside its requests, such as a webhook's handler, a command or a job. Call `Panel.Records` with the acting user and a resource path relative to the panel. Use `"orders"` for the order resource. If you register items as a nested resource, include the parent key, as in `"orders/10263/items"`.
 
-The returned `UserRecords` applies the resource's [scope](../resources/scoping.md) and [policies](../resources/authorization.md). A tenant-owned resource has no records outside an active tenant, which `Panel.InTenant` enters.
+The returned `UserRecords` applies the resource's [scope](../../users-and-access/authorization.md#scoping) and [policies](../../users-and-access/authorization.md). A tenant-owned resource has no records outside an active tenant, which `Panel.InTenant` enters.
 
 Shop's courier webhook receives an order number. It runs the shipping action as the staff member who handed over the parcel, so the action checks that member's permission.
 

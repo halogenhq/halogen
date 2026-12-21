@@ -10,7 +10,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Prove that members reach their own store's records and can't read or change another store's. Use a panel with [tenants](../tenancy/index.md), set up as [the tenancy guide](../tenancy/set-up.md) shows, at `/shops/{tenant}`. Shop's running panel has no tenants.
+Prove that members reach their own store's records and can't read or change another store's. Use a panel with [tenants](../../users-and-access/tenancy.md), set up as [the tenancy guide](../../users-and-access/tenancy.md#set-up) shows, at `/shops/{tenant}`. Shop's running panel has no tenants.
 
 ## Send requests under a tenant
 
@@ -58,7 +58,7 @@ Test a subscribed store and an unsubscribed one against your billing provider. A
 
 ## See also
 
-- How-to: [Set up a tenant-aware panel](../tenancy/set-up.md)
+- How-to: [Set up a tenant-aware panel](../../users-and-access/tenancy.md#set-up)
 - Testing: [Test server extensions and stores](extensions.md)
 - Testing: [Smoke-test every resource](smoke-tests.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)

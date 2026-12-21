@@ -3,24 +3,24 @@ title: Security boundaries and responsibilities
 description: Follow a Shop order through panel access, tenant queries, bearer authentication and assistant approvals to see which checks your application supplies.
 type: explanation
 related:
-  - concepts/authorization
+  - users-and-access/authorization
   - integrations/access
   - integrations/assistant
   - deployment/csp
   - deployment/checklist
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 ---
 
 Shop lets staff read orders and ship them. Only an admin can delete one. Even a personal access token with permission to delete records can't let a staff member delete an order. To explain a refusal, start with the panel that received the request, then check the user, the record and the operation.
 
 ## Identity and operation boundaries
 
-The [panel access rule](../users-and-access/panel-access.md) decides who enters each panel, even when two panels share a login. The `AdminPolicy::view_panel` that `halogen:install` generates admits users only in local development and tests. If the model has `email_verified_at`, the generated rule also requires a verified address. Replace it with your team's rule before deployment.
+The [panel access rule](../../users-and-access/index.md#panel-access) decides who enters each panel, even when two panels share a login. The `AdminPolicy::view_panel` that `halogen:install` generates admits users only in local development and tests. If the model has `email_verified_at`, the generated rule also requires a verified address. Replace it with your team's rule before deployment.
 
 An unknown account, a wrong password and a refusal at panel entry give the same login failure. Halogen limits failed attempts by login and network. Configure trusted proxies so the panel can tell clients apart.
 
-For an owned resource, [tenant ownership](../tenancy/index.md) narrows the query before the resource's `query` hook runs. Halogen supplies the tenant key on create. A lookup outside the scope returns `404`. For a record in scope, the [policy](authorization.md) decides whether the user can perform the operation. An action checks access when it runs, including for each record in a bulk action.
+For an owned resource, [tenant ownership](../../users-and-access/tenancy.md) narrows the query before the resource's `query` hook runs. Halogen supplies the tenant key on create. A lookup outside the scope returns `404`. For a record in scope, the [policy](../../users-and-access/authorization.md#policies-and-scopes) decides whether the user can perform the operation. An action checks access when it runs, including for each record in a bulk action.
 
 Apply the same rules in your own routes and jobs. A direct model query has no panel to supply the current tenant or check a resource policy.
 
@@ -44,7 +44,7 @@ On a panel with tenants, use the MCP URL shown when the user creates the token. 
 
 ## Data leaving the server
 
-A page receives the record's identity and the values its projection selects. In Shop, `ProductPolicy::view_cost` limits the cost entry to admins. Use [field authorization](../forms/field-authorization.md) to withhold form values too. Check the response as a staff member, including custom page and component props that your code supplies.
+A page receives the record's identity and the values its projection selects. In Shop, `ProductPolicy::view_cost` limits the cost entry to admins. Use [field authorization](../../users-and-access/authorization.md#field-authorization) to withhold form values too. Check the response as a staff member, including custom page and component props that your code supplies.
 
 Review each use of `without_projection` on `#[halogen::resource]`. It sends the serialized record, which can include columns the page never displays. Keep passwords out of serialization. A password input starts blank.
 

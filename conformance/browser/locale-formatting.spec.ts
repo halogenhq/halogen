@@ -58,7 +58,7 @@ test("an admin reads and types the writers' fees in her language", async ({ page
         const paid = records(table).filter({ has: page.getByRole('cell', { name: '2.500.000 ₫', exact: true }) });
         await expect(paid.first(), "the posts' fee column writes the fee in Vietnamese").toBeVisible();
         await paid.first().getByRole('link').first().click();
-        await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
+        await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit\?list=/);
 
         const fee = page.getByRole('spinbutton', { name: newsroom('vi')['posts.fee'], exact: true });
         await expect(fee, 'the fee input groups the amount as Vietnamese does').toHaveValue('2.500.000');

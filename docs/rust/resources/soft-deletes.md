@@ -8,11 +8,11 @@ related:
   - actions/results
   - users-and-access/policies
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 filament: Soft deletes
 ---
 
-Let admins recover deleted customers and decide separately who can remove a row permanently. Start with the [customer policy](authorization.md) and a nullable deletion time.
+Let admins recover deleted customers and decide separately who can remove a row permanently. Start with the [customer policy](../../users-and-access/authorization.md) and a nullable deletion time.
 
 ## Store the deletion time
 
@@ -20,7 +20,7 @@ Call `soft_deletes()` while altering the customers table.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/1]{meta='title="database/migrations/2026_12_10_004000_add_deleted_at_to_customers_table.rs"'}
 
-Declare `deleted_at: Option<Timestamp>` on `Customer`. Use the [resource's scoped query](scoping.md) in application code that must exclude trash. A raw model query needs its own condition.
+Declare `deleted_at: Option<Timestamp>` on `Customer`. Use the [resource's scoped query](../../users-and-access/authorization.md#scoping) in application code that must exclude trash. A raw model query needs its own condition.
 
 ## Authorize recovery and erasure
 
@@ -28,7 +28,7 @@ Add `restore` and `force_delete` alongside `delete`. This policy lets staff work
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/2]{meta='title="src/models/customer.rs"'}
 
-Both extra methods are required at compile time. They accept the same [authorization results](../concepts/authorization.md) as `delete`.
+Both extra methods are required at compile time. They accept the same [authorization results](../../users-and-access/authorization.md#policies-and-scopes) as `delete`.
 
 ## Configure the resource
 

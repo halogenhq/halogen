@@ -59,7 +59,7 @@ For a model with `email_verified_at`, the generated `AdminPolicy::view_panel` ch
 
 ::include[../../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/4]{meta='title="src/policies/admin.rs"'}
 
-Without that column the generated rule checks the environment alone. Both variants deny entry in production. Define your [panel access rule](../users-and-access/panel-access.md) before deployment.
+Without that column the generated rule checks the environment alone. Both variants deny entry in production. Define your [panel access rule](../../users-and-access/index.md#panel-access) before deployment.
 
 For an admin-only panel with Shop's roles, replace the policy file with this version. It imports `Role` alongside `User` and checks the role in every environment.
 

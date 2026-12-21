@@ -114,6 +114,17 @@ Query keys are snake_case and nest in brackets. The table of a widget or of a re
 | `filter[]=` | Clear all filters. Omit the filter keys to use the defaults. |
 | `filter[builder][i][constraint]` | Set `constraint`, `operator` and `value` under rule `i`. Use `filter[builder][or][g][i]` for group `g`. A builder accepts up to 100 rules nested at most five levels deep. |
 
+## Carry a list to its records
+
+A link from a list to a record’s Edit or View page carries the list’s query under one key, and the page’s previous and next records follow that list.
+
+| Key | What it holds |
+|---|---|
+| `list` | The query string of the list’s table without its page, encoded as one value, as in `list=tab%3Dpending%26sort%3D-created_at`. It is empty for a list as it opens. |
+| `lens`, inside `list` | The lens whose list it is |
+
+The backend reads `list` as it reads the list’s own address, with the same limits and for the same user. Such a page has the optional prop `recordNavigation`, which a renderer asks for once the page shows. A renderer leaves the key out for a resource `withoutRecordNavigation`, keeps it on the links to the record’s other pages, and sends it with a save, whose redirect back to the record keeps it. An address with a query of its own, such as a signed one, stays as it is.
+
 ## Open an action from a link
 
 A page’s address opens the modal of an action that the page shows, as the link of a notification or of an AI client does. Its keys sit beside the table’s.

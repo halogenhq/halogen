@@ -90,4 +90,4 @@ This [form test](../testing/forms.md) submits the order's required fields and `g
 - [Field basics](field-basics.md) covers labels and helper text.
 - [Form values and their lifecycle](form-state.md) explains how defaults reach the form.
 - [Validate input](validation.md) covers server checks.
-- [Control field access](field-authorization.md) covers who can read and edit the value.
+- [Control field access](../../users-and-access/authorization.md#field-authorization) covers who can read and edit the value.

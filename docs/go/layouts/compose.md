@@ -79,7 +79,7 @@ Give each section a distinct heading. The links follow the visible sections and 
 
 ## Apply visibility to a group
 
-`HiddenOn` takes an operation, `VisibleWhen` and `HiddenWhen` an [expression](../forms/expressions.md) over the form's values, and [`VisibleFor`](../forms/field-authorization.md) a policy ability. The restriction reaches every child. A layout with no visible child disappears, and collapsing a section keeps its values.
+`HiddenOn` takes an operation, `VisibleWhen` and `HiddenWhen` an [expression](../forms/expressions.md) over the form's values, and [`VisibleFor`](../../users-and-access/authorization.md#field-authorization) a policy ability. The restriction reaches every child. A layout with no visible child disappears, and collapsing a section keeps its values.
 
 ## See also
 

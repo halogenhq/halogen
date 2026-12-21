@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/users-and-access/registration.md.
+//! The test samples of docs/users-and-access/registration.md.
 
 mod test_registration {
     //#region users-and-access/registration/5
@@ -39,4 +39,35 @@ mod test_registration {
         Ok(())
     }
     //#endregion users-and-access/registration/5
+}
+
+mod register_applications_verification_handler {
+    //#region users-and-access/registration/email-verification-3
+    use laravel::auth::EmailVerification;
+    use laravel::http::middleware::Throttle;
+    use laravel::prelude::*;
+
+    use crate::models::User;
+
+    pub fn routes(route: &mut Router) {
+        route.get("/", home);
+        route
+            .get("/verify-email/{id}/{hash}", verify)
+            .middleware(Throttle::per_minute(6));
+    }
+
+    /// The shop's address leads to the panel.
+    pub async fn home() -> Redirect {
+        Redirect::to("/admin")
+    }
+
+    #[laravel::auth::page(verify_email)]
+    pub async fn verify(
+        verification: EmailVerification<User>,
+    ) -> laravel::Result<Redirect> {
+        verification.verify().await?;
+
+        Ok(Redirect::intended(home, ()))
+    }
+    //#endregion users-and-access/registration/email-verification-3
 }

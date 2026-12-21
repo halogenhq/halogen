@@ -4,8 +4,7 @@ description: Look up a Go resource's setters, its hook functions, its URL helper
 type: reference
 related:
   - resources/create-a-resource
-  - resources/authorization
-  - resources/scoping
+  - users-and-access/authorization
   - resources/labels-and-urls
   - testing/resources
 prerequisites:
@@ -39,7 +38,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Access](#policy-and-user) | `Policy`, the user type of `halogen.For[U]` | Policy required |
 | [Names](#names) | `Slug`, `ModelLabel`, `PluralModelLabel`, `NavigationLabel` | Derived from the model or row |
 | [Navigation](#navigation) | `NavigationIcon`, `NavigationActiveIcon`, `NavigationGroup`, `NavigationParentItem`, `NavigationSort`, `WithoutNavigation`, `Placement` | Shown, in registration order |
-| [Pages](#page-shape) | `Simple`, `MaxContentWidth`, `WithoutStickyFormActions`, `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Full pages, the panel's width, sticky actions |
+| [Pages](#page-shape) | `Simple`, `MaxContentWidth`, `WithoutStickyFormActions`, `WithoutRecordNavigation`, `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Full pages, the panel's width, sticky actions, previous and next records |
 | [Identity](#record-identity) | `RecordTitleAttribute`, `RecordTitleFunc`, `Version`, `WithoutVersionCheck` | Route key, and `updated_at` or a hash |
 | [Registrations](#registrations) | `Clone` | One registration |
 | [Writes](#write-behaviour) | `WithoutDatabaseTransactions`, `Autosave`, `FormWithExtra`, `SoftDeletes` | The panel's transactions, no autosave, no extra input, no trash |
@@ -55,7 +54,7 @@ A setter that takes nothing, such as `Simple`, turns its feature on, and one who
 
 ### Policy and user
 
-`Policy` takes a `halogen.Policy[M, U]`, whose fields are the application's abilities. A model's resource needs `ViewAny`, `Create`, `Update` and `Delete`, and a store's `ViewAny` alone. `GuestViewAny` stands in for `ViewAny` on a panel with guests. `View` falls back to `Update`, and the others decide the features that read them, such as `Restore` and `ForceDelete` for the trash and `Reorder` for a reorderable table. [Authorize a resource](authorization.md) has the rest.
+`Policy` takes a `halogen.Policy[M, U]`, whose fields are the application's abilities. A model's resource needs `ViewAny`, `Create`, `Update` and `Delete`, and a store's `ViewAny` alone. `GuestViewAny` stands in for `ViewAny` on a panel with guests. `View` falls back to `Update`, and the others decide the features that read them, such as `Restore` and `ForceDelete` for the trash and `Reorder` for a reorderable table. [Authorize a resource](../../users-and-access/authorization.md) has the rest.
 
 `U` is the type that `halogen.For[U]()` names. Every function that a setter takes reads the same user, and a resource of another user type doesn't compile on the panel.
 
@@ -71,7 +70,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Page shape
 
-[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that sets neither `Form` nor `Table` has no pages at all: `Representation` builds what its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
+[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. `WithoutRecordNavigation` leaves out the [previous and next records](view-page.md#move-through-the-list) of the list that a record's page was opened from. A resource that sets neither `Form` nor `Table` has no pages at all: `Representation` builds what its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
 
 ### Record identity
 
@@ -97,7 +96,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 `Cluster` adds a [cluster's](../../panels/navigation.md#clusters) prefix and sub-navigation. [`ParentResource`](nested-resources.md) takes the parent resource and a function that returns the child's belongs-to field. A nested resource can't be simple, trash its records, join a cluster or take lenses.
 
-`TenantOwnershipRelationship` names what holds a record's tenant, and `WithoutTenantScope` shares the records between every tenant: a resource in a [panel with tenants](../tenancy/index.md) takes one of the two. `RequiresTenantSubscription` and `WithoutTenantSubscription` override the panel's [billing](../tenancy/billing.md) check.
+`TenantOwnershipRelationship` names what holds a record's tenant, and `WithoutTenantScope` shares the records between every tenant: a resource in a [panel with tenants](../../users-and-access/tenancy.md) takes one of the two. `RequiresTenantSubscription` and `WithoutTenantSubscription` override the panel's [billing](../../users-and-access/tenant-pages.md#billing) check.
 
 ## Hooks
 
@@ -114,7 +113,7 @@ A hook is a setter that takes a function, and an unset hook does nothing. `M` is
 | `Table` | `func(p *M) *table.Table`, for the list |
 | `Infolist` | `func(p *M) *entries.Infolist`, for View, which shows the form read-only without it |
 | `Lenses` | `*halogen.Lens[M, U]` values, the resource's [other lists](lenses.md) |
-| `QueryFunc` | `func(ctx, query *model.Builder[M], user *U) *model.Builder[M]`, the [scope](scoping.md) |
+| `QueryFunc` | `func(ctx, query *model.Builder[M], user *U) *model.Builder[M]`, the [scope](../../users-and-access/authorization.md#scoping) |
 | `RulesFunc` | A function that returns a field, and `func(ctx, record *M) ([]validation.Rule, error)` |
 | `FormLockedFunc` | `func(ctx, record *M) (string, error)`, with the refusal's reason |
 | `RelationManagers` | `halogen.RelationManagerItem` values, and `CombineRelationManagersWithFormTabs` puts the form first among their tabs |

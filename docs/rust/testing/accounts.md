@@ -36,7 +36,7 @@ To test the challenge itself, post the login, then the answer to `/admin/multi-f
 |---|---|---|
 | Add the passkey, with the [password confirmed](#confirm-the-password) | Post `name` and `credential` to `/admin/multi-factor-authentication/passkeys` | `create(&options)` signs the options of `GET /admin/multi-factor-authentication/passkeys/create` |
 | Answer the challenge | Post `provider`, which is `passkey`, and `code` | `get(&options, counter)` signs the prop, with a `counter` that grows at each use |
-| Sign in from the login page, with a [passkey login](../users-and-access/mfa.md#sign-in-with-a-passkey) | Post `credential` and `remember` to `/admin/login/passkey` with the cookies of the options' response | `get(&options, counter)` signs the options of `GET /admin/login/passkey` |
+| Sign in from the login page, with a [passkey login](../../users-and-access/mfa.md#sign-in-with-a-passkey) | Post `credential` and `remember` to `/admin/login/passkey` with the cookies of the options' response | `get(&options, counter)` signs the options of `GET /admin/login/passkey` |
 
 It signs for the origin of `APP_URL`, as the panel asks, and keeps the user's handle with the passkey, as a device does. The browser's own prompt and its autofill need a [browser test](browser-tests.md).
 
@@ -44,11 +44,11 @@ The sixth answer in a minute gets a `429`. In a panel with tenants the challenge
 
 ## Confirm the password
 
-An action that [asks for the password again](../users-and-access/password-confirmation.md), and every change of a second factor, redirects an Inertia visit to `/admin/confirm-password` and answers JSON with a `423`. Post the password there, or a factor's `provider` and `code`, or a `recovery_code`. Check for a `422` after a wrong answer, and for the return to the original page after a right one. The [security events](../reference/events.md) `PasswordConfirmed` and `PasswordConfirmationFailed` record each answer.
+An action that [asks for the password again](../../users-and-access/profile.md#password-confirmation), and every change of a second factor, redirects an Inertia visit to `/admin/confirm-password` and answers JSON with a `423`. Post the password there, or a factor's `provider` and `code`, or a `recovery_code`. Check for a `422` after a wrong answer, and for the return to the original page after a right one. The [security events](../reference/events.md) `PasswordConfirmed` and `PasswordConfirmationFailed` record each answer.
 
 `with_password_confirmed(&user)` starts a session that confirmed at the test's time. Move the clock past the timeout and check that the panel asks again. A session confirmed as one user doesn't let another through.
 
-`acting_as` starts a session without a login. To test what a [login stands for](../users-and-access/password-confirmation.md#what-counts-as-a-confirmation), such as the set-up that the panel requires, post the login form and carry its cookies.
+`acting_as` starts a session without a login. To test what a [login stands for](../../users-and-access/profile.md#what-counts-as-a-confirmation), such as the set-up that the panel requires, post the login form and carry its cookies.
 
 ## Impersonate a user
 
@@ -64,7 +64,7 @@ The stored address stays until the user who asked opens the first link. Another 
 
 ## Test the sign-up
 
-In a panel with [registration](../users-and-access/registration.md), open `/admin/register` and check the component `Halogen/Auth/Register`. Submit the form, then check the stored user, the `Registered` event, the login and the redirect to the panel or to the verification prompt.
+In a panel with [registration](../../users-and-access/registration.md), open `/admin/register` and check the component `Halogen/Auth/Register`. Submit the form, then check the stored user, the `Registered` event, the login and the redirect to the panel or to the verification prompt.
 
 An `InvalidInput` from your `register` is a `422` on its field. The third sign-up from one network in a minute is refused with the time to wait.
 
@@ -76,11 +76,11 @@ A request without `acting_as` is a guest's. Shop sends it from the orders to the
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/accounts.rs#testing/accounts/2]{meta='title="tests/guests.rs"'}
 
-In a panel with [guest access](../users-and-access/guest-access.md), open each public list and View page. Check that `auth.user` is null, that the navigation lists public pages alone, and that a guest can't create a record or run a table action. Read the props too, since a guest receives every value in them.
+In a panel with [guest access](../../users-and-access/authorization.md#guest-access), open each public list and View page. Check that `auth.user` is null, that the navigation lists public pages alone, and that a guest can't create a record or run a table action. Read the props too, since a guest receives every value in them.
 
 ## See also
 
-- **How-to** [Configure multi-factor authentication](../users-and-access/mfa.md)
+- **How-to** [Configure multi-factor authentication](../../users-and-access/mfa.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
 - **Testing** [Smoke-test every resource](smoke-tests.md)
 - **Reference** [Testing helpers and assertions](reference.md)

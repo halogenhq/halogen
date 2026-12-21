@@ -69,7 +69,7 @@ The generated `viewPanel` admits signed-in users only when `APP_ENV` is `local` 
 
 ::include[../../../go/examples/shop/docs/getting-started/installation/policies/admin.go#getting-started/installation/5]{meta='title="policies/admin.go"'}
 
-Pass the function itself as `halogen.NewPanel("admin", policies.ViewPanel)`. The panel calls it at login and on each page. Resource policies then control reads and changes. See [panel access](../users-and-access/panel-access.md).
+Pass the function itself as `halogen.NewPanel("admin", policies.ViewPanel)`. The panel calls it at login and on each page. Resource policies then control reads and changes. See [panel access](../../users-and-access/index.md#panel-access).
 
 ## Create a user and sign in
 
@@ -118,5 +118,5 @@ Export `Product` from the root `models` directory, following the skeleton. Run m
 
 - How-to: [Run and develop a panel](development.md)
 - Tutorial: [Build your first resource](quickstart.md)
-- How-to: [Decide who may use a panel](../users-and-access/panel-access.md)
+- How-to: [Decide who may use a panel](../../users-and-access/index.md#panel-access)
 - Reference: [Requirements and compatibility](compatibility.md)
