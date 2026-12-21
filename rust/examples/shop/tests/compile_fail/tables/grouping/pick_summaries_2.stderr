@@ -1,5 +1,5 @@
 error[E0277]: a stat or a trend can't add up a column of type `String`
- --> tests/compile_fail/tables/summaries/pick_summaries_2.rs:8:54
+ --> tests/compile_fail/tables/grouping/pick_summaries_2.rs:8:54
   |
 8 |     let _ = TextColumn::new(Order::number).summarize(Sum::new());
   |                                            --------- ^^^^^^^^^^ this column isn't a number
