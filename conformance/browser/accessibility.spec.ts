@@ -493,7 +493,7 @@ test("a value's tooltip is a 24 px target", async ({ page }) => {
     // A comment's card, whose lines sit close, and a post's View page.
     for (const path of ['/admin/forge/comments?tab=pending', '/admin/forge/posts/1']) {
         await page.goto(path);
-        const trigger = page.getByRole('main').getByRole('button', { name: /ago$/ }).first();
+        const trigger = page.getByRole('main').getByRole('button').filter({ has: page.getByRole('time') }).first();
         await expect(trigger).toBeVisible();
         // The probe steps a pixel from the middle, so a target can read a pixel short.
         const target = await pressable(trigger);
