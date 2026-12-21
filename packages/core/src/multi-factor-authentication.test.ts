@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPasskey, getPasskey, isPasskeySupported, qrCode } from './multi-factor-authentication';
+import {
+    createPasskey,
+    getPasskey,
+    isConditionalMediationAvailable,
+    isPasskeySupported,
+    qrCode,
+} from './multi-factor-authentication';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,6 +25,21 @@ describe('isPasskeySupported', () => {
     });
 });
 
+describe('isConditionalMediationAvailable', () => {
+    it("asks the browser whether a field's autofill offers passkeys", async () => {
+        expect(await isConditionalMediationAvailable()).toBe(false);
+        vi.stubGlobal('PublicKeyCredential', FakeCredential);
+        expect(await isConditionalMediationAvailable()).toBe(false);
+        vi.stubGlobal(
+            'PublicKeyCredential',
+            class extends FakeCredential {
+                static isConditionalMediationAvailable = () => Promise.resolve(true);
+            },
+        );
+        expect(await isConditionalMediationAvailable()).toBe(true);
+    });
+});
+
 describe('createPasskey and getPasskey', () => {
     it("hand the browser the server's options, and answer the credential's JSON", async () => {
         const credentials = {
@@ -31,6 +52,19 @@ describe('createPasskey and getPasskey', () => {
         expect(await getPasskey({ publicKey: { challenge: 'b' } })).toBe('{"id":"abc"}');
         expect(credentials.create).toHaveBeenCalledWith({ publicKey: { created: { challenge: 'a' } } });
         expect(credentials.get).toHaveBeenCalledWith({ publicKey: { requested: { challenge: 'b' } } });
+    });
+
+    it("pass the mediation and the signal of a field's autofill", async () => {
+        const get = vi.fn().mockResolvedValue(new FakeCredential());
+        vi.stubGlobal('PublicKeyCredential', FakeCredential);
+        vi.stubGlobal('navigator', { credentials: { get } });
+        const signal = new AbortController().signal;
+        await getPasskey({ publicKey: { challenge: 'c' } }, { mediation: 'conditional', signal });
+        expect(get).toHaveBeenCalledWith({
+            publicKey: { requested: { challenge: 'c' } },
+            mediation: 'conditional',
+            signal,
+        });
     });
 
     it('answer null when the user cancels', async () => {
