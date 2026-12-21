@@ -73,24 +73,48 @@ Scope height overrides to `@media (pointer: fine)`. Coarse pointers get 2.75rem 
 
 ## CSS hooks [#css-hooks]
 
-Prefix each [hook](https://github.com/halogenhq/halogen/blob/main/packages/core/src/css-hooks.ts) below with `data-halogen-`. Select by presence unless a value is listed. Match `data-halogen-state` on the same element. Leave internal classes and DOM nesting out of selectors.
+Every renderer sets the same [hooks](https://github.com/halogenhq/halogen/blob/main/packages/core/src/css-hooks.ts). Select an empty one by presence. Match its state, `data-halogen-state`, on the same element. Leave internal classes and DOM nesting out of selectors.
 
-| Part | Value or state |
-|---|---|
-| `shell`, `environment` | `app` or `auth`, `line` or `badge` respectively |
-| `layout`, `topbar`, `navigation`, `breadcrumbs`, `auth-card`, `page-header` | Presence |
-| `sidebar`, `navigation-group`, `section` | `expanded` or `collapsed` |
-| `navigation-item`, `tab` | `active` or `inactive`. A tab carries its name. |
-| `sub-navigation`, `user-menu` | Position `start`, `end` or `top`. Menu state `open` or `closed`. |
-| `card`, `tabs`, `modal`, `sheet`, `empty-state`, `badge` | Presence |
-| `button`, `color` | `solid`, `outline`, `link`, `icon` or `badge`. Color carries the schema color. |
-| `form`, `table`, `table-header` | Presence |
-| `field` | Component name with `valid` or `invalid` |
-| `table-row`, `table-cell` | Row state `selected` or `unselected`. A data cell carries its column name. Utility cells can carry an empty string. |
+| Attribute | Part | Value | States |
+|---|---|---|---|
+| `data-halogen-shell` | Placeholder the server sends before the renderer starts | `app` or `auth` | |
+| `data-halogen-layout` | Panel layout around the page | Empty | |
+| `data-halogen-density` | Density scope on a layout or table | `comfortable` or `compact` | |
+| `data-halogen-sidebar` | Sidebar docked beside the page or open over it | Empty | `expanded`, `collapsed` |
+| `data-halogen-topbar` | Bar above the page | Empty | |
+| `data-halogen-environment` | Mark of the application's environment: the line along the top of the window, or the badge that names it | `line` or `badge` | |
+| `data-halogen-navigation` | Navigation in the sidebar or topbar | Empty | |
+| `data-halogen-navigation-group` | Group of navigation items | Empty | `expanded`, `collapsed` in the sidebar |
+| `data-halogen-navigation-item` | Navigation item at any level | Empty | `active`, `inactive` |
+| `data-halogen-sub-navigation` | Sub-navigation for a record or cluster | `start`, `end` or `top` | |
+| `data-halogen-user-menu` | Trigger for the user menu | Empty | `open`, `closed` |
+| `data-halogen-breadcrumbs` | Breadcrumb trail | Empty | |
+| `data-halogen-auth-card` | Card on login and other guest pages | Empty | |
+| `data-halogen-page-header` | Page heading and actions | Empty | |
+| `data-halogen-section` | Section of a form, infolist, modal or the profile page | Empty | `expanded`, `collapsed` |
+| `data-halogen-card` | Card around fields, entries, a widget, a stat or guest page content | Empty | |
+| `data-halogen-tabs` | Tabs for a list or a record's relation managers | Empty | |
+| `data-halogen-tab` | Individual tab | Tab name | `active`, `inactive` |
+| `data-halogen-empty-state` | Empty state of a list or widget with no records | Empty | |
+| `data-halogen-modal` | Dialog, including an action modal or confirmation | Empty | |
+| `data-halogen-sheet` | Panel over the page, such as an action slide-over, notifications or filters on a phone | Empty | |
+| `data-halogen-button` | Action trigger or panel button | `solid`, `outline`, `link`, `icon` or `badge` | |
+| `data-halogen-badge` | Column or entry badge, status badge or tab count | Empty | |
+| `data-halogen-color` | Color on the same element as a button, badge, toast or environment line hook | `primary`, `gray`, `success`, `warning`, `danger`, `info` or `custom:<name>` | |
+| `data-halogen-form` | Form grid | Empty | |
+| `data-halogen-field` | Wrapper around a field's label, control, helper text and error | Component name, such as `TextInput` or a custom field's name | `valid`, `invalid` |
+| `data-halogen-table` | List region with its controls and pagination | Empty | |
+| `data-halogen-table-header` | Table head | Empty | |
+| `data-halogen-table-row` | Row for one record | Empty | `selected`, `unselected` |
+| `data-halogen-table-cell` | Cell in a record's row | Column name, or empty for selection and actions | |
+| `data-halogen-widget` | Widget including its heading | Widget name | |
+| `data-halogen-stat` | One stat in a stats overview | Empty | |
+| `data-halogen-chart-labels` | Each label on a chart's category axis, inside the chart's canvas | Empty | |
+| `data-halogen-toast` | Toast notification | `success`, `warning`, `danger` or `info`, according to its status | |
 
-### Widgets and notifications
+### Chart labels
 
-Select `widget` by name, `stat` and `chart-labels` by presence and `toast` by `success`, `warning`, `danger` or `info`. A chart reads the computed color, font and visibility of each category label when drawing the canvas.
+A chart reads the computed color, font and visibility of each category label when drawing the canvas.
 
 ```css
 [data-halogen-chart-labels] {
