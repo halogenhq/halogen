@@ -788,9 +788,6 @@ func retryURL(run followedRun, state runState) *string {
 
 // A panel with tenants cancels a run under a tenant, so a page outside them shows none.
 func (p *panel) shareQueuedRuns(props inertia.Props, user, base string) {
-	if base == "" {
-		return
-	}
 	runs := inertia.Lazy(func(ctx context.Context) ([]schema.QueuedRun, error) {
 		return p.queuedRuns(ctx, user, base)
 	})

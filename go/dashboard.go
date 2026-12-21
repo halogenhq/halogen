@@ -474,7 +474,7 @@ func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	declared.URL = panel.base(r) + d.path()
+	declared.URL = cmp.Or(panel.base(r)+d.path(), "/")
 	if declared.Title == "" {
 		declared.Title = panel.trans(r, "pages.dashboard.title", nil)
 	}
@@ -680,7 +680,7 @@ func (p *panel) dashboardProblems() []error {
 }
 
 func (p *panel) base(r *web.Request) string {
-	return p.path + p.tenantPath(r)
+	return p.basePath() + p.tenantPath(r)
 }
 
 func (d *dashboard) sidebarPlace() (name string, group i18n.Label) {

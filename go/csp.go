@@ -165,7 +165,7 @@ func (p *panel) sendContentSecurityPolicy(r *web.Request, next web.Next) *web.Re
 	res := next(r.WithContext(vite.WithCSPNonce(r.Context(), nonce)))
 	reportURL := p.served.reports
 	if reportURL == reportsPanel {
-		reportURL = urls.To(r, p.path+cspReportsPath)
+		reportURL = urls.To(r, p.basePath()+cspReportsPath)
 	}
 	name := "Content-Security-Policy"
 	if p.served.reportOnly {

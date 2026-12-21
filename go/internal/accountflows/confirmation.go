@@ -65,7 +65,7 @@ func (a *Accounts) Scope(r *web.Request, next web.Next) *web.Response {
 		return response
 	}
 
-	return web.Redirect(urls.To(r, a.services.Path+"/confirm-password")).WithStatus(http.StatusSeeOther)
+	return web.Redirect(urls.To(r, a.services.url("/confirm-password"))).WithStatus(http.StatusSeeOther)
 }
 
 // A script's request, which reads the refusal and visits the confirm page
@@ -175,7 +175,7 @@ func (a *Accounts) ConfirmBefore(r *web.Request, query string) error {
 
 func returnTo(panel, referer, run, action, record string) string {
 	page, err := url.Parse(referer)
-	if err != nil || (page.Path != panel && !strings.HasPrefix(page.Path, panel+"/")) || path.Clean(page.Path) != page.Path || strings.Contains(page.Path, "\\") {
+	if err != nil || (page.Path != panel && !strings.HasPrefix(page.Path, strings.TrimSuffix(panel, "/")+"/")) || path.Clean(page.Path) != page.Path || strings.Contains(page.Path, "\\") {
 		return panel
 	}
 	if record != "" && action != "" && run == page.Path+"/"+record+"/actions/"+action {
@@ -205,7 +205,7 @@ func (a *Accounts) showConfirmation(r *web.Request) *web.Response {
 	user := a.users.Current(r)
 	props := pages.AuthConfirmPassword{
 		HasPassword: user.AuthPassword() != "",
-		URL:         urls.To(r, a.services.Path+"/confirm-password"), CancelURL: cmp.Or(returns, urls.To(r, a.services.Path)),
+		URL:         urls.To(r, a.services.url("/confirm-password")), CancelURL: cmp.Or(returns, urls.To(r, a.services.Path)),
 		Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string](),
 	}
 	if a.services.Factors == nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/event"
@@ -28,7 +29,7 @@ func (a *Accounts) ImpersonationBanner(r *web.Request) *schema.Impersonation {
 		return nil
 	}
 
-	return &schema.Impersonation{StopURL: urls.To(r, state.Panel+"/impersonation")}
+	return &schema.Impersonation{StopURL: urls.To(r, strings.TrimSuffix(state.Panel, "/")+"/impersonation")}
 }
 
 // CheckImpersonation refuses an ImpersonateAction that owner offers in a

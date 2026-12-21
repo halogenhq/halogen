@@ -403,7 +403,7 @@ func (p *panel) defaultTenant(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if allowed {
-			return web.Redirect(p.ownURL(r, p.path+"/"+registration.path()))
+			return web.Redirect(p.ownURL(r, p.basePath()+"/"+registration.path()))
 		}
 	}
 

@@ -154,7 +154,7 @@ func (p *panel) redirectIntended(r *web.Request) *web.Response {
 }
 
 func (p *panel) emailVerificationURL(ctx context.Context) string {
-	return p.ownURL(ctx, p.path+"/verify-email")
+	return p.ownURL(ctx, p.basePath()+"/verify-email")
 }
 
 func (p *panel) mayUsePanel(user auth.Authenticatable) bool {

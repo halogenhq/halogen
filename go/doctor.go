@@ -51,7 +51,7 @@ func (p *panel) readinessRoute(route *routing.Router) {
 	if !p.readiness {
 		return
 	}
-	route.Get(p.path+"/ready", p.ready).Name("halogen." + p.id + ".ready").Middleware(readinessThrottle)
+	route.Get(p.basePath()+"/ready", p.ready).Name("halogen." + p.id + ".ready").Middleware(readinessThrottle)
 }
 
 func (p *panel) ready(r *web.Request) *web.Response {
