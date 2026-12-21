@@ -15,6 +15,7 @@ use halogen::form::{
 };
 use halogen::i18n::{Catalog, Label};
 use halogen::import::{ImportAction, ImportColumn};
+use halogen::relation_manager::RelationManagers;
 use halogen::rich_content::Mentions;
 use halogen::schema::PageHeading;
 use halogen::table::{
@@ -41,7 +42,7 @@ use crate::admin::blocks::MeetupCard;
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::pages::SeoPreviewPage;
-use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
+use crate::admin::relation_managers::{CommentsRelationManager, PostIssuesRelationManager, TagsRelationManager};
 use crate::admin::resources::TagResource;
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
@@ -980,6 +981,11 @@ impl halogen::ResourceHooks for PostResource {
             .relation::<CommentsRelationManager>()
             .relation::<TagsRelationManager>()
             .page::<SeoPreviewPage>()
+    }
+
+    /// The newsletter's issues that lead with the post, under its form and its article.
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<PostIssuesRelationManager>()
     }
 }
 

@@ -1,0 +1,60 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An issue created from a post's tab leads with the post: an editor drafts issue 7 on the Rust 1.92 post's tab, which then lists it. A sent issue keeps the lead it went out with, so linking issue 1 to the post is refused with the records' error.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/edit", "query": { "relation": "issues" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "relationManager:issues": { "records": { "data": [], "$etc": true }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/1/relations/issues",
+                "from": "/admin/forge/posts/1/edit?relation=issues",
+                "json": { "number": 7, "subject": "Rust 1.92, a month on" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/1/edit?relation=issues" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/edit", "query": { "relation": "issues" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:issues": {
+                        "records": { "data": [{ "number": 7, "subject": "Rust 1.92, a month on", "$etc": true }], "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/1/relations/issues/actions/associate",
+                "inertia": true,
+                "from": "/admin/forge/posts/1/edit?relation=issues",
+                "json": { "records": ["1"] }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/1/edit?relation=issues" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/edit", "query": { "relation": "issues" }, "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "errors": { "records": "$any" },
+                "props": {
+                    "relationManager:issues": { "records": { "data": [{ "number": 7, "$etc": true }], "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

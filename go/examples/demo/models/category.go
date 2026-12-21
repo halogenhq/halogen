@@ -28,6 +28,9 @@ type Category struct {
 	Parent      *Category    `json:"parent,omitzero" model:"belongs_to,foreign_key=parent_id"`
 	Posts       []Post       `json:"posts,omitzero" model:"has_many"`
 	PostsCount  *int64       `json:"posts_count,omitzero" model:"count"`
+	// Comments are the readers' comments on the section's posts, which its
+	// editors moderate.
+	Comments []Comment `json:"comments,omitzero" model:"has_many_through,through=posts.comments"`
 }
 
 // RouteKeyName names a section in its URLs by its slug.
