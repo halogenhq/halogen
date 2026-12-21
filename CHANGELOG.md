@@ -4,18 +4,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Progress bars
-
-A bar fills toward a maximum in a table's `ProgressColumn`, in a View page's or a form's `ProgressEntry` and on a stat with `target` (`table.NewProgressColumn`, `entries.NewProgressEntry` and `Target` in Go). Its value is a number column or the count or sum of related records, its maximum another column, a fixed number or a function of the record, and `thresholds` or `lower_is_better` color it by its share. A user from whom the panel keeps the maximum's column sees the value alone. [Progress column](https://halogenhq.dev/rust/docs/0.x/tables/progress-column).
-
-### Relation managers over every relation that lists records
-
-A relation manager works over a has-many-through, a morph-many, a morph-to-many or a morphed-by-many relation, in Rust and Go. A morph-many manager associates through its `morph_to`, a morph-to-many one attaches with its join row's form, and a has-many-through one lists, views and runs actions. `make:halogen-relation-manager` and `make:halogen-resource --generate` write them. [Relation managers](https://halogenhq.dev/rust/docs/0.x/resources/relation-managers).
-
-### Files leave with their record
-
-A delete for good deletes the record's uploaded files once it commits: those of its file fields, of their repeaters' and builders' items and of its rich text and Markdown attachments. A soft delete, its undo and a rolled back delete keep them, and so does a file that another row of the panel's resources holds. Set `without_deleting_files_with_record()` (`WithoutDeletingFilesWithRecord()`) on a field whose files something else uses, and take out an `after_delete` that deleted them. [Files of a deleted record](https://halogenhq.dev/rust/docs/0.x/forms/file-upload#without_deleting_files_with_record).
-
 ### Added
 
 - A user deletes their own account from the profile, in Rust and Go: `account_deletion()` and `account_deletion_for(ability)` (`AccountDeletion` and `AccountDeletionFor` in Go) ask for a recent confirmation, hand the user's records over in the deletion's transaction through `HasAccountDeletion` (`OnAccountDeletion` in Go), dispatch `AccountDeleted`, log the user out and lead to the login page. A policy's denial shows its reason in the section.
@@ -26,6 +14,7 @@ A delete for good deletes the record's uploaded files once it commits: those of 
 - The panel's translations word the events that the application writes in the activity log, under `activity.event.<event>`.
 - Go: `Panel.Records` opens a resource's reads, writes and actions to the application's own code and to plugins, and `panels.Panel(ctx, id)` finds a panel outside its requests.
 - Go: `make:halogen-resource --generate` writes the fields, columns and filters that Rust's writes, and `make:halogen-relation-manager` takes `--generate`, short `-G`.
+- Restore an earlier value from a record's timeline, in Rust and Go: `restorable` on `#[halogen::resource]` (`Restorable()` in Go) offers **Restore** on an entry that kept old values, for the whole change or one field. The preview reads the record as it stands in the stale save's merge dialog, and the restore runs through the resource's update, with its policy, field access, validation, hooks and version check. A secret, a file, a relationship, a value that the entry didn't keep and a field that the reader can't write are refused, each under its field. The restore's own entry, `values_restored`, names the entry it restored from. The contract's `ActivityEntry` takes `restoreUrl` and `restoredFrom`, `ActivityChange` takes `restorable`, and `ActivityRestorePreview` and `ActivityRestoreWrite` describe the restore's routes. The activity log's table takes a `restored_from` column and its store a `find` ([upgrade](https://halogenhq.dev/rust/docs/0.x/upgrade/0-5#restored-from)). The Forge's editors restore a post's headline and teaser, and its admins a colleague's details. [Restore an earlier value](https://halogenhq.dev/rust/docs/0.x/resources/activity-log#restore-an-earlier-value).
 - A select of time zones, countries, currencies or languages, in Rust and Go: `Select::time_zone(User::timezone)`, `country`, `currency` and `language` in Rust, and `form.NewTimeZoneSelect(&u.Timezone)`, `NewCountrySelect`, `NewCurrencySelect` and `NewLanguageSelect` in Go. Each writes the standard's code, checks it on the server and shows its name in the viewer's language, a time zone with its offset. `only` offers some codes and `preferred` puts some first. `country_name` (`CountryName` in Go) and its like show a code's name in a `TextColumn` or a `TextEntry`.
 
 ### Changed
@@ -45,6 +34,18 @@ A delete for good deletes the record's uploaded files once it commits: those of 
 - In Go, a `Select` on a list column chooses several with or without `Multiple`, as toggle buttons do and as in Rust. Without it, the select sent one value, which every save refused.
 - In Go, the JSON Schema of a list or a map in a column that isn't a pointer takes no `null`, in `describe-resources` and the API's document, as in Rust.
 - A select, a radio or toggle buttons save no blank text, in Rust and Go. A text of spaces, which Laravel's rules skip, is a `422`, and an empty text chooses nothing, which is `null`. In Go, such a field of a column that isn't a pointer refuses a save with nothing chosen, as Rust does, where it wrote the column's empty value: give "" an option of its own where the column takes it.
+
+### Progress bars
+
+A bar fills toward a maximum in a table's `ProgressColumn`, in a View page's or a form's `ProgressEntry` and on a stat with `target` (`table.NewProgressColumn`, `entries.NewProgressEntry` and `Target` in Go). Its value is a number column or the count or sum of related records, its maximum another column, a fixed number or a function of the record, and `thresholds` or `lower_is_better` color it by its share. A user from whom the panel keeps the maximum's column sees the value alone. [Progress column](https://halogenhq.dev/rust/docs/0.x/tables/progress-column).
+
+### Relation managers over every relation that lists records
+
+A relation manager works over a has-many-through, a morph-many, a morph-to-many or a morphed-by-many relation, in Rust and Go. A morph-many manager associates through its `morph_to`, a morph-to-many one attaches with its join row's form, and a has-many-through one lists, views and runs actions. `make:halogen-relation-manager` and `make:halogen-resource --generate` write them. [Relation managers](https://halogenhq.dev/rust/docs/0.x/resources/relation-managers).
+
+### Files leave with their record
+
+A delete for good deletes the record's uploaded files once it commits: those of its file fields, of their repeaters' and builders' items and of its rich text and Markdown attachments. A soft delete, its undo and a rolled back delete keep them, and so does a file that another row of the panel's resources holds. Set `without_deleting_files_with_record()` (`WithoutDeletingFilesWithRecord()`) on a field whose files something else uses, and take out an `after_delete` that deleted them. [Files of a deleted record](https://halogenhq.dev/rust/docs/0.x/forms/file-upload#without_deleting_files_with_record).
 
 ## [0.5.0] - 2026-12-21
 

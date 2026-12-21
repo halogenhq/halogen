@@ -199,9 +199,14 @@ impl ActivityLogStore<User> for Log {
                 batch_size: None,
                 tenant: entry.tenant.clone(),
                 changes: entry.changes.clone(),
+                restored_from: entry.restored_from.clone(),
                 created_at: "2026-12-17T09:00:00Z".to_owned(),
             })
             .collect())
+    }
+
+    async fn find(_panel: &str, _ids: &[String]) -> laravel::Result<Vec<StoredActivity<User>>> {
+        Ok(Vec::new())
     }
 
     async fn actors(_panel: &str) -> laravel::Result<Vec<User>> {

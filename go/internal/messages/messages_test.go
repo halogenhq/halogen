@@ -251,7 +251,7 @@ func TestTheCatalogHasEveryKeyThatHalogenLooksUp(t *testing.T) {
 		visit = func(node ast.Node) bool {
 			// A route's name, as oauth.token, reads like a key.
 			if call, ok := node.(*ast.CallExpr); ok {
-				if method, ok := call.Fun.(*ast.SelectorExpr); ok && method.Sel.Name == "Name" {
+				if method, ok := call.Fun.(*ast.SelectorExpr); ok && (method.Sel.Name == "Name" || method.Sel.Name == "routeName") {
 					ast.Inspect(method.X, visit)
 					return false
 				}

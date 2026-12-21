@@ -19,6 +19,7 @@
 //!     pub tenant: Option<String>,
 //!     pub origin: Option<Json<halogen::events::Origin>>,
 //!     pub changes: Json<Vec<halogen::events::FieldChange>>,
+//!     pub restored_from: Option<String>,
 //!     pub created_at: Timestamp,
 //! }
 //!
@@ -91,6 +92,7 @@
 
 pub(crate) mod listeners;
 pub(crate) mod page;
+pub(crate) mod restore;
 pub(crate) mod store;
 pub(crate) mod timeline;
 

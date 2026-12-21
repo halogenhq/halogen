@@ -58,6 +58,8 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		NavigationLabel(newsroom.Words.Label("staff.navigation")).
 		GloballySearchableAttributes(func(p *models.User) []any { return []any{&p.Name, &p.Email} }).
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
+		// An admin puts back a member's name or email that a mistaken edit changed.
+		Restorable().
 		QueryFunc(func(_ context.Context, query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
 			if user.Role.IsWriter() {
 				return query.Where("id", "=", user.ID)

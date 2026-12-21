@@ -121,12 +121,12 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
 // The header moves with the page as each of its cells, since WebKit stacks no table section of its own: there a header
 // that moved as one drew under the rows' pinned and positioned cells.
 test("a table's header stays above its rows, and its pinned cells above the cells beside them", async ({ page }) => {
-    // Low enough that the posts' page scrolls its header under the bar when other tests left short drafts at its top.
-    await page.setViewportSize({ width: 1100, height: 560 });
+    await page.setViewportSize({ width: 1100, height: 700 });
     await signIn(page, 'admin');
+    // 25 rows, so each list runs past the window however short the rows that other tests put at its top.
     for (const [path, name] of [
-        ['/admin/forge/comments?tab=approved', 'Comments'],
-        ['/admin/forge/posts', 'Posts'],
+        ['/admin/forge/comments?tab=approved&per_page=25', 'Comments'],
+        ['/admin/forge/posts?per_page=25', 'Posts'],
         ['/admin/forge', 'Pending comments'],
     ] as const) {
         await page.goto(path);

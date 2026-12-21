@@ -13,6 +13,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("tenant").nullable();
             table.json("origin").nullable();
             table.json("changes");
+            table.string("restored_from").nullable();
             table.timestamp("created_at");
 
             table.index(["panel", "resource", "record_key", "created_at"]);

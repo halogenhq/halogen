@@ -202,6 +202,36 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 	return checked, nil
 }
 
+// Writable returns the columns that a save of the form writes when it sends
+// them, over its stored values alone: those of the inputs that write on its
+// operation, which neither the user's access, the form's Access nor an
+// expression keeps out.
+func Writable(ctx context.Context, form Form) (map[string]bool, error) {
+	access, err := bind.ResolveAccess(ctx, form.Inputs)
+	if err != nil {
+		return nil, err
+	}
+	if form.Access != nil {
+		if access, err = form.Access(access, map[string]any{}); err != nil {
+			return nil, err
+		}
+	}
+	_, values, err := form.startValues(ctx, map[string]any{})
+	if err != nil {
+		return nil, err
+	}
+	states, unsettled, _ := bind.ResolveStates(form.Inputs, bind.InLocale(form.Inputs, values, bind.FirstContentLocale(ctx)), form.Operation, access)
+	writable := map[string]bool{}
+	for _, field := range form.Inputs {
+		column := field.Field.Column
+		if field.Writes(form.Operation) && !states.IsExcluded(column) && !slices.Contains(unsettled, column) {
+			writable[column] = true
+		}
+	}
+
+	return writable, nil
+}
+
 // Fields returns the form's inputs at the indexes of at.
 func (f Form) Fields(at []int) []bind.Input {
 	fields := make([]bind.Input, len(at))

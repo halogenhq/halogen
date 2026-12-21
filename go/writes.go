@@ -545,17 +545,39 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 	if !r.hasPages() {
 		return r.checkInput(ctx, record, w)
 	}
+	form, err := r.validationForm(ctx, operation, record, w)
+	if err != nil {
+		return written{}, err
+	}
+	checked, err := validate.Check(r.withUnique(r.withHeldItems(ctx, record), record), form)
+	if err != nil {
+		return written{}, err
+	}
+	if err := r.checkRelated(ctx, record, form, checked, w.session, w.check); err != nil {
+		return written{}, err
+	}
+	if w.check != nil {
+		return written{}, stepValidation(ctx, r.resolved.inputs, r.resolved.stepHooks, operation, *w.check, checked.Sent)
+	}
+	if err := checkCurrentPasswords(ctx, form.Fields(checked.Validated), w.values); err != nil {
+		return written{}, err
+	}
+	return r.take(form, checked)
+}
+
+// validationForm returns the form that checks w on operation, over record on an edit.
+func (r *resource) validationForm(ctx context.Context, operation schema.Operation, record any, w write) (validate.Form, error) {
 	var stored schema.ResourceRecord
 	if record != nil {
 		var err error
 		if stored, err = wire.Record(record); err != nil {
-			return written{}, err
+			return validate.Form{}, err
 		}
 	}
 	isPart := operation == schema.OperationEdit && w.kind.isPart()
 	values, err := fillTranslations(r.resolved.inputs, w.values, stored)
 	if err != nil {
-		return written{}, err
+		return validate.Form{}, err
 	}
 	form := validate.Form{
 		Inputs:    w.inputs(r.resolved.inputs),
@@ -589,20 +611,24 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 		}
 		return access, nil
 	}
-	checked, err := validate.Check(r.withUnique(r.withHeldItems(ctx, record), record), form)
+
+	return form, nil
+}
+
+// writableNow returns the columns of record's edit form that a save by the user on ctx would write, as the record
+// stands: neither its form's lock, a field's ability, the record's disabled state nor an expression over its values
+// keeps them out.
+func (r *resource) writableNow(ctx context.Context, record any) (map[string]bool, error) {
+	reason, err := r.formLockReason(ctx, record)
+	if err != nil || reason != "" {
+		return nil, err
+	}
+	form, err := r.validationForm(ctx, schema.OperationEdit, record, write{kind: writeForm})
 	if err != nil {
-		return written{}, err
+		return nil, err
 	}
-	if err := r.checkRelated(ctx, record, form, checked, w.session, w.check); err != nil {
-		return written{}, err
-	}
-	if w.check != nil {
-		return written{}, stepValidation(ctx, r.resolved.inputs, r.resolved.stepHooks, operation, *w.check, checked.Sent)
-	}
-	if err := checkCurrentPasswords(ctx, form.Fields(checked.Validated), w.values); err != nil {
-		return written{}, err
-	}
-	return r.take(form, checked)
+
+	return validate.Writable(ctx, form)
 }
 
 // The rules that a field has over the record beside its own.
