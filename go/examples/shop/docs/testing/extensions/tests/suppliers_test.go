@@ -9,7 +9,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
-	maintenancebanner "shop/docs/plugins/reference/banner"
+	maintenancebanner "shop/docs/extending/build-a-plugin/banner"
 	"shop/models"
 	"shop/policies"
 )

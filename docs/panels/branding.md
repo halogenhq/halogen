@@ -55,7 +55,7 @@ Hide the indicator locally and give the live store a danger badge.
 
 ## Colors
 
-Pass an opaque CSS color for each role you want to change. Halogen derives shades for both modes. Check contrast again if your [theme](../rust/extending/themes.md) changes the surfaces.
+Pass an opaque CSS color for each role you want to change. Halogen derives shades for both modes. Check contrast again if your [theme](../extending/themes.md) changes the surfaces.
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/colors-1]{meta='title="src/admin/mod.rs"'}
 

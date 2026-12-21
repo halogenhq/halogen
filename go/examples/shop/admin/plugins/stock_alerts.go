@@ -4,7 +4,7 @@
 // have a reorder point of its own, which the plugin keeps in its own table.
 package plugins
 
-//#region plugins/build/3
+//#region extending/build-a-plugin/3
 import (
 	"context"
 	"embed"
@@ -142,9 +142,9 @@ func lowStock(r *web.Request) *web.Response {
 	}).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
 
-//#endregion plugins/build/3
+//#endregion extending/build-a-plugin/3
 
-//#region plugins/build/reorder-low-on-stock
+//#region extending/build-a-plugin/reorder-low-on-stock
 
 // The active products with fewer units in stock than their reorder point, or
 // than threshold for those without one.
@@ -154,7 +154,7 @@ func lowOnStock(threshold int) *model.Builder[models.Product] {
 		WhereRaw("stock < coalesce((select reorder_below from stock_alert_reorder_points where product_id = products.id), ?)", threshold)
 }
 
-//#endregion plugins/build/reorder-low-on-stock
+//#endregion extending/build-a-plugin/reorder-low-on-stock
 
 // ReorderPointModule returns the plugin's module alone, which draws a
 // product's reorder point, for a panel of the docs' samples that lists Shop's

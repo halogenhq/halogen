@@ -40,7 +40,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Draw it with your own component
 
-For a setup guide, declare the props of a [render hook's component](../extending/render-hooks.md). `CatalogEmptyProps` encodes `GuideURL` as `guideUrl`, and props that don't encode as JSON fail the boot.
+For a setup guide, declare the props of a [render hook's component](../../extending/render-hooks.md). `CatalogEmptyProps` encodes `GuideURL` as `guideUrl`, and props that don't encode as JSON fail the boot.
 
 ::include[../../../go/examples/shop/docs/tables/empty-state/component/catalog_empty.go#tables/empty-state/3]{meta='title="admin/catalog_empty.go"'}
 
@@ -61,6 +61,6 @@ registerHalogenComponent('CatalogEmpty', () =>
 ## See also
 
 - How-to: [Customize the List page](../resources/list-page.md)
-- How-to: [Insert content with render hooks](../extending/render-hooks.md)
+- How-to: [Insert content with render hooks](../../extending/render-hooks.md)
 - Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

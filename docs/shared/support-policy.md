@@ -6,7 +6,7 @@ related:
   - shared/changelog
   - upgrade
   - shared/schema
-  - shared/themes
+  - extending/themes
   - shared/security-policy
 ---
 
@@ -55,7 +55,7 @@ Halogen's crates and npm packages require their Halogen dependencies at matching
 
 The module lives in `go/`, so the release workflow tags it as `go/vX.Y.Z` on the same commit as `vX.Y.Z`. Use `v0.5.0` in `go.mod` for `go/v0.5.0`. Earlier Go builds have only commit pseudo-versions and carry no API guarantee. From major version 2, include the major in the module path, as in `halogenhq.dev/halogen/v2`.
 
-Between releases, the crates and npm packages on `main` carry a development version such as `0.5.0-dev.0`. Registries don't publish it. A plugin targeting that build requires its development version and [pins the crates to a Git commit](../rust/plugins/publish.md#build-on-halogen-between-two-releases).
+Between releases, the crates and npm packages on `main` carry a development version such as `0.5.0-dev.0`. Registries don't publish it. A plugin targeting that build requires its development version and [pins the crates to a Git commit](../extending/publish-a-plugin.md#build-on-halogen-between-two-releases).
 
 ## Feature and fix policy
 
@@ -94,12 +94,12 @@ The following interfaces form the compatibility guarantee for plugins, themes an
 
 | Surface | What it holds |
 |---|---|
-| The backend's plugin API | The plugin's identity, schema version and configuration, what it installs in the application, its registration and boot lifecycle, the panel builders that it calls during registration, and asset modules with their manifests. The [plugin reference](../rust/plugins/reference.md) lists the API items. |
+| The backend's plugin API | The plugin's identity, schema version and configuration, what it installs in the application, its registration and boot lifecycle, the panel builders that it calls during registration, and asset modules with their manifests. The [plugin reference](../extending/build-a-plugin.md#registration) lists the API items. |
 | The registry | `@halogenhq/core/registry`: `registerHalogenComponent`, `registerHalogenPage`, `registerHalogenElement`, `registerHalogenIcon` and `registerHalogenEditorExtensions` |
 | The element contract | [What a custom element receives and sends](element-contract.md): props as properties, `controlId`, `pageTitle` and `describedBy`, the `halogen-change` and `halogen-layout` events, `focusout`, and the light DOM |
 | The import map's specifiers | Halogen's `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core`, and the React renderer's `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react` and `@halogenhq/react` |
 | `@halogenhq/react`'s exports | [Its entry](javascript-react.md) for components that render inside the panel, and `@halogenhq/react/app.css` |
-| Render hook names | [The places](render-hook-places.md) that a render hook names, such as `headEnd` and `loginFormBefore` |
+| Render hook names | [The places](../extending/render-hooks.md#places) that a render hook names, such as `headEnd` and `loginFormBefore` |
 | Write events | [Record creation, update and deletion, and record and bulk action events](../rust/concepts/writes.md#hooks-and-write-events), with their actor, origin, resource, key and changed fields |
 | The theme contract | [Its version](#the-theme-contracts-version), with the design tokens and the CSS hooks that the version freezes |
 | The tokens | [Design tokens](design-tokens.md): the CSS custom properties that a theme sets, with the sidebar's and the content's widths, the corner radius and the density among them |
@@ -124,7 +124,7 @@ A plugin calls the backend's builders, so it receives the version the backend wr
 
 ### The theme contract's version
 
-A packaged theme declares its [theme contract](themes.md#the-theme-contract) version independently of the product and schema. Halogen supports version 2. A panel rejects other versions at startup and identifies the package to upgrade.
+A packaged theme declares its [theme contract](../extending/themes.md#the-theme-contract) version independently of the product and schema. Halogen supports version 2. A panel rejects other versions at startup and identifies the package to upgrade.
 
 - **A version grows.** A minor release can add tokens, hooks, values and states to it. A theme written before the addition keeps working.
 - **A break starts the next version.** Renaming or removing a token or a hook, or changing what one means, gives the contract its next number. Before 1.0 a minor release can do that, and its upgrade guide maps each old name to its replacement. From 1.0 it waits for a major release.
@@ -142,6 +142,6 @@ Read `0.x` for the latest released crates, Go module and npm packages. Read `mai
 
 - How-to: [Upgrade an application](../rust/upgrade/index.md)
 - Reference: [Schema versioning](schema.md#versioning)
-- How-to: [Build and style a theme](themes.md)
+- How-to: [Build and style a theme](../extending/themes.md#style)
 - Reference: [Release history](changelog.md)
 - Reference: [Report a vulnerability](security-policy.md)

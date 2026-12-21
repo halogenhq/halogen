@@ -3,7 +3,7 @@ title: "CSS hooks"
 description: Select panel parts and their states with the data-halogen-* attributes that every renderer provides for themes, plugins and browser checks.
 type: reference
 related:
-  - shared/themes
+  - extending/themes
   - shared/design-tokens
   - shared/renderer-contract
   - shared/frontend-conformance
@@ -22,7 +22,7 @@ Use a CSS hook to style a specific part of the panel when a [design token](desig
 | A color the panel registers | `[data-halogen-color='custom:teal']` |
 | A part in a particular state | `[data-halogen-section][data-halogen-state='collapsed']` |
 
-Every renderer puts the same `data-halogen-*` hooks on these parts. Together with the design tokens they are the [theme contract](themes.md#the-theme-contract), so a packaged theme selects these attributes, the root and `.dark`, and nothing else.
+Every renderer puts the same `data-halogen-*` hooks on these parts. Together with the design tokens they are the [theme contract](../extending/themes.md#the-theme-contract), so a packaged theme selects these attributes, the root and `.dark`, and nothing else.
 
 Match the hook and its state on the same element. A space between the selectors would match a descendant with a state of its own.
 
@@ -142,7 +142,7 @@ The [support policy](support-policy.md#what-plugins-and-themes-rely-on) covers h
 
 **From 1.0**, renames and removals wait for a major release. A rename gives you one minor release of overlap, in which every renderer sets both names. For a removal, that minor names the replacement.
 
-The renderer controls element names and order, classes and `data-slot` values. Use [render hook places](render-hook-places.md) to insert markup you own. Use tokens for color, spacing, density and motion so nested scopes retain their settings.
+The renderer controls element names and order, classes and `data-slot` values. Use [render hook places](../extending/render-hooks.md#places) to insert markup you own. Use tokens for color, spacing, density and motion so nested scopes retain their settings.
 
 ## How the hooks are checked
 
@@ -152,7 +152,7 @@ The browser suite checks the shell's hooks and states on The Forge. Its selector
 
 ## See also
 
-- [Build a theme](themes.md) (how-to)
+- [Build a theme](../extending/themes.md#style) (how-to)
 - [Design tokens](design-tokens.md) (reference)
 - [Renderer contract](renderer-contract.md) (reference)
 - [Frontend conformance](frontend-conformance.md) (testing)

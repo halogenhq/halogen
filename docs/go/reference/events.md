@@ -132,4 +132,4 @@ Install `eventtest.New(client)` before sending the request, then use `halogentes
 - How-to: [Set up broadcasting](../../panels/realtime.md#set-up)
 - How-to: [Keep an activity log](../resources/activity-log.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
-- Reference: [Plugin registration and lifecycle](../plugins/reference.md#write-events)
+- Reference: [Plugin registration and lifecycle](../../extending/build-a-plugin.md#write-events)

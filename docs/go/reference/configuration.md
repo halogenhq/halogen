@@ -6,7 +6,7 @@ related:
   - deployment/checklist
   - integrations/providers
   - integrations/enterprise
-  - plugins/build
+  - extending/build-a-plugin
 prerequisites:
   - panels/configuration
 ---
@@ -73,7 +73,7 @@ Leave `HALOGEN_MCP_IDP_ISSUER` empty to disable [enterprise authorization](../in
 
 ## A plugin's config section
 
-Read deployment settings in [the plugin's installer](../plugins/build.md). Halogen calls `Install` once per application. Shop's Stock alerts plugin registers a `*Settings` service with a default threshold of ten units.
+Read deployment settings in [the plugin's installer](../../extending/build-a-plugin.md). Halogen calls `Install` once per application. Shop's Stock alerts plugin registers a `*Settings` service with a default threshold of ten units.
 
 ::include[../../../go/examples/shop/admin/plugins/stock_alerts.go#reference/configuration/1]{meta='title="admin/plugins/stock_alerts.go"'}
 
@@ -83,7 +83,7 @@ Handlers read `laravel.ServicesOf[*Settings](ctx).Threshold`. With `STOCK_ALERTS
 STOCK_ALERTS_THRESHOLD is 0, but a product runs low below a number of units, such as 10
 ```
 
-Set a positive threshold or remove the override. Choose where the notice appears [on each panel](../plugins/index.md#two-places-for-settings).
+Set a positive threshold or remove the override. Choose where the notice appears [on each panel](../../extending/plugins.md#two-places-for-settings).
 
 ## See also
 

@@ -1,6 +1,4 @@
-// Package admin holds the panel with the application's asset modules, of the
-// page "Register and serve asset modules"
-// (docs/go/extending/asset-modules.md).
+// Package admin contains the examples for docs/extending/asset-modules.md.
 package admin
 
 //#region extending/asset-modules/1

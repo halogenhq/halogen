@@ -121,7 +121,7 @@ Build the module or compile the theme before the application starts, and deploy 
 the asset module `/build/halogen-extensions/extensions.js` has a `manifest.json` beside it with no entry whose file is `extensions.js`: build it with the renderer's `extensions.vite.config`, which writes the module's own manifest beside it
 ```
 
-The `manifest.json` beside the module belongs to another build that shares its directory, such as the application's own. Build the module into a directory of its own with the renderer's template, as [asset modules](../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails the same way and says so.
+The `manifest.json` beside the module belongs to another build that shares its directory, such as the application's own. Build the module into a directory of its own with the renderer's template, as [asset modules](../../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails the same way and says so.
 
 ### A stylesheet on an origin the policy refuses
 
@@ -261,7 +261,7 @@ The parent shows in the cluster's sub-navigation rather than the sidebar, so the
 the resource `catalog/products` joins the cluster `CatalogCluster` and the navigation group `Sales`: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead
 ```
 
-A page or a dashboard reports the same, as ``the page `StockCountPage` joins the cluster `CatalogCluster` and the navigation group `Sales` in this panel``, whether it declares the group or its registration gives it one. Move the group to the cluster's `navigation_group`, or remove the member's. A page's registration drops a declared group with `without_navigation_group()`. A [`halogen::Placement`](../plugins/reference.md#placement) gives no group in a cluster, so a plugin that files its resources and pages with one never reports this.
+A page or a dashboard reports the same, as ``the page `StockCountPage` joins the cluster `CatalogCluster` and the navigation group `Sales` in this panel``, whether it declares the group or its registration gives it one. Move the group to the cluster's `navigation_group`, or remove the member's. A page's registration drops a declared group with `without_navigation_group()`. A [`halogen::Placement`](../../extending/build-a-plugin.md#placement) gives no group in a cluster, so a plugin that files its resources and pages with one never reports this.
 
 ### A cluster's member with an active icon
 
@@ -541,7 +541,7 @@ Register each plugin once, and give each plugin type its own `Plugin::ID`.
 the `reviews` plugin: it sets `guest_access`, which only the host may set, since it weakens the panel's security: drop it from the plugin, and let its docs ask the host to call `guest_access()` where the host wants it
 ```
 
-Remove the call from the plugin's `register`. The application makes it on its own panel if it wants the setting. [Settings that only the host sets](../plugins/reference.md#settings-that-only-the-host-sets) lists them.
+Remove the call from the plugin's `register`. The application makes it on its own panel if it wants the setting. [Settings that only the host sets](../../extending/build-a-plugin.md#settings-that-only-the-host-sets) lists them.
 
 ### A plugin module without a schema declaration
 

@@ -29,7 +29,7 @@ The server serves a renderer's bundle under `/vendor/halogen-{id}/`, so the buil
 
 The renderer adds an entry for each module of its framework's runtime, and a renderer that [renders on the server](#render-on-the-server) has `ssr.js` beside them. Chunks and fonts ship beside the fixed entries. A versioned URL is cached for good, and the main script, the main stylesheet and the fonts' stylesheet count in Inertia's asset version.
 
-Your language's [renderer guide](../rust/extending/renderer-integration.md) covers the server package, the embedded assets and the packaging checks, which compare the schema version, the required files, the manifest's entries, the pages' entries and the generator templates.
+Your language's [renderer guide](../extending/asset-modules.md#renderer-integration) covers the server package, the embedded assets and the packaging checks, which compare the schema version, the required files, the manifest's entries, the pages' entries and the generator templates.
 
 ### Compressed copies
 
@@ -99,7 +99,7 @@ The stylesheets' links come next, in this order, and the brand's variables after
 |---|---|
 | 1 | `fonts.css` |
 | 2 | The renderer's `app.css`, or the application's theme in its place |
-| 3 | The [theme presets](themes.md), in the order the panel adds them |
+| 3 | The [theme presets](../extending/themes.md#style), in the order the panel adds them |
 | 4 | The stylesheets of the asset modules that the page needs |
 | 5 | `<meta name="halogen-module-stylesheets" content="">`, when any module loads on demand |
 | 6 | The panel's own stylesheets |
@@ -237,6 +237,6 @@ The package suites check the frozen corpus and the custom-element fixtures. The 
 ## See also
 
 - **How-to** [Implement a renderer](write-a-renderer.md)
-- **How-to** [Build custom components](custom-components.md)
+- **How-to** [Build custom components](../extending/custom-components.md#draw)
 - **Reference** [Core JavaScript exports](javascript-core.md)
 - **Testing** [Frontend conformance](frontend-conformance.md)

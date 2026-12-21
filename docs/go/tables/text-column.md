@@ -21,7 +21,7 @@ The orders resource's `Table` takes `OrdersTable`, whose columns each take a poi
 
 ::include[../../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/1]{meta='title="admin/columns.go"'}
 
-**Binds to:** a field of the model, a nullable one included, one of the [relationship, aggregate, computed and loaded values](relationship-columns.md), or a plugin's [related value](../extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value) through `table.NewRelatedTextColumn`. [Formatting](text-formatting.md) follows the stored type: `Money("USD")` writes the amount in dollars, `DateTime()` the placement time and `SinceTooltip()` its age on hover.
+**Binds to:** a field of the model, a nullable one included, one of the [relationship, aggregate, computed and loaded values](relationship-columns.md), or a plugin's [related value](../../extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value) through `table.NewRelatedTextColumn`. [Formatting](text-formatting.md) follows the stored type: `Money("USD")` writes the amount in dollars, `DateTime()` the placement time and `SinceTooltip()` its age on hover.
 
 **Checked at boot:** the field pointers, the types that the date, number, text and translation setters need, and the model that each function reads. An order number is a string, even when every character is a digit.
 

@@ -280,13 +280,13 @@ A resource's `HeaderWidgets` and `FooterWidgets` place the same widget types.
 :::rust
 Without `on`, the widget appears on List, Edit and View. Overlapping header and footer registrations fail boot. See [resource context](../rust/resources/widgets.md) for record keys and list filters.
 
-For custom drawing, implement `CustomWidget` on serializable content. [Register its component](../rust/extending/custom-components.md) in your asset module. It receives the content as `data`.
+For custom drawing, implement `CustomWidget` on serializable content. [Register its component](../extending/custom-components.md) in your asset module. It receives the content as `data`.
 :::
 
 :::go
 Without `On`, a resource widget appears on List, Edit and View. Restrict it when its content needs a record's or a table's context. [Add widgets to resource pages](../rust/resources/widgets.md) covers record keys and list filters.
 
-For custom drawing, return `widgets.NewCustom(data)` and [register its component](../rust/extending/custom-components.md) in your asset module. The component receives the data as `data`, and `halogentest.CustomWidgetData` checks it against the component's schema.
+For custom drawing, return `widgets.NewCustom(data)` and [register its component](../extending/custom-components.md) in your asset module. The component receives the data as `data`, and `halogentest.CustomWidgetData` checks it against the component's schema.
 :::
 
 ## Troubleshooting

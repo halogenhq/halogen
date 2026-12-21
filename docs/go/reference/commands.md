@@ -204,7 +204,7 @@ laravel make:halogen-component StockGauge --column
 | `--entry` | An infolist entry |
 | `--element` | The component as a custom element, which imports no framework |
 | `--widget` | With `--element`, a widget's content |
-| `--hook` | With `--element`, a [render hook's](../extending/render-hooks.md) component |
+| `--hook` | With `--element`, a [render hook's](../../extending/render-hooks.md) component |
 
 ## Action generation [#makehalogen-action]
 
@@ -268,7 +268,7 @@ laravel make:halogen-plugin StockAlerts --element
 | `--repository <STRING>` | Required with `--module`: the repository's URL, whose `go/` directory the module path names |
 | `--migration` | With `--module`, a migration of the plugin's own table, which the plugin installs, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB |
 
-A tag `vX.Y.Z` of the plugin's repository releases the package of every language, the Go module by a tag `go/vX.Y.Z` of its own. [Build a plugin](../plugins/build.md) walks through the generated plugin, and [Package and publish a plugin](../plugins/publish.md) releases a module.
+A tag `vX.Y.Z` of the plugin's repository releases the package of every language, the Go module by a tag `go/vX.Y.Z` of its own. [Build a plugin](../../extending/build-a-plugin.md) walks through the generated plugin, and [Package and publish a plugin](../../extending/publish-a-plugin.md) releases a module.
 
 ## Generator templates [#halogenstubs]
 
@@ -347,7 +347,7 @@ Admit traffic at the load balancer once `halogen:doctor --strict` passes and the
 
 ## See also
 
-- **How-to** [Customize the generators](../extending/generators.md)
+- **How-to** [Customize the generators](../../extending/generators.md)
 - **How-to** [Deploy a panel](../deployment/deployment.md)
 - **How-to** [Check a release with halogen:doctor](../deployment/doctor.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)

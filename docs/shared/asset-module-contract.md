@@ -3,7 +3,7 @@ title: "Asset modules, manifests and loading"
 description: ES module registration, declared component manifests, shared imports, Vite builds, stylesheets, and which pages load each module at its content hash.
 type: reference
 related:
-  - shared/custom-components
+  - extending/custom-components
   - panels/pages
   - shared/renderer-contract
   - shared/element-contract
@@ -27,7 +27,7 @@ registerHalogenPage('StockReport',
     () => import('./halogen/pages/stock-report'));
 ```
 
-Register the entry with the panel as your language's [asset-module guide](../rust/extending/asset-modules.md) shows. That declaration supplies its target, component names, page names, stylesheets and optional schema version.
+Register the entry with the panel as your language's [asset-module guide](../extending/asset-modules.md) shows. That declaration supplies its target, component names, page names, stylesheets and optional schema version.
 
 ## Declared manifests
 
@@ -160,7 +160,7 @@ Failures are logged and don't block unrelated modules. `describeMissing` supplie
 
 ## See also
 
-- How-to: [Build custom components](custom-components.md)
+- How-to: [Build custom components](../extending/custom-components.md#draw)
 - Reference: [Renderer requirements](renderer-contract.md)
 - Reference: [Core JavaScript exports](javascript-core.md)
 - Testing: [Frontend conformance](frontend-conformance.md)

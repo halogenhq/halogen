@@ -1,5 +1,4 @@
-// Package admin holds the samples of the page "Integrate custom fields,
-// columns and entries" (docs/go/extending/custom-components.md).
+// Package admin contains the examples for docs/extending/custom-components.md.
 package admin
 
 //#region extending/custom-components/2

@@ -4,7 +4,7 @@ description: Check plugins in any panel, test a plugin module without an applica
 type: how-to
 related:
   - testing/index
-  - plugins/publish
+  - extending/publish-a-plugin
   - concepts/type-safety
   - concepts/writes
 prerequisites:
@@ -23,7 +23,7 @@ Import Shop's `plugins` package and its panel policy. Build a panel that lists t
 
 It also validates the props that the panel sets once with `Props` on the plugin's components. Each such component that the plugin's asset modules list needs a `<name>.schema.json` in the `fs.FS`, such as `stock-alerts-notice.schema.json` for `StockAlertsNotice`, and one without fails. A failure names the component, its owner, such as a render hook or a resource, the location in the props and the schema's rule.
 
-The check runs neither the plugin's `Install` nor its `Boot`, since `Panel.Check` stops before the panel installs anything. Start the application with `tests.New` to test the settings that they read from the environment and the errors that they return, as [Build a plugin](../plugins/build.md#test-the-plugin) does. Use [a panel boot test](smoke-tests.md#check-that-the-panel-boots) for the values that your panel configures. A hook's `PropsFunc` computes its props on each visit, so read them from a page with `halogentest.AssertRenderHookProps`.
+The check runs neither the plugin's `Install` nor its `Boot`, since `Panel.Check` stops before the panel installs anything. Start the application with `tests.New` to test the settings that they read from the environment and the errors that they return, as [Build a plugin](../../extending/build-a-plugin.md#test-the-plugin) does. Use [a panel boot test](smoke-tests.md#check-that-the-panel-boots) for the values that your panel configures. A hook's `PropsFunc` computes its props on each visit, so read them from a page with `halogentest.AssertRenderHookProps`.
 
 ## Check a plugin in a panel of its own ID and tenant
 
@@ -33,13 +33,13 @@ Build the panel yourself when the plugin needs a particular ID, resource or page
 
 The check adds nothing to the panel, so it also takes the one that your application builds, with the value that the application configures. A panel without the plugin fails, naming the plugins that it has.
 
-A panel's ID is a string, so a plugin serves a panel of any ID. Its type argument decides the users. `maintenancebanner.New[U]()` serves the panels of any user type, as [a plugin of any panel](../plugins/reference.md#a-plugin-of-any-panel) shows. Shop's Stock alerts takes a `*halogen.Panel[models.User]` and serves Shop's panels alone.
+A panel's ID is a string, so a plugin serves a panel of any ID. Its type argument decides the users. `maintenancebanner.New[U]()` serves the panels of any user type, as [a plugin of any panel](../../extending/build-a-plugin.md#public-routes) shows. Shop's Stock alerts takes a `*halogen.Panel[models.User]` and serves Shop's panels alone.
 
 To check tenant ownership too, add `Tenant[models.Store]()` to the panel and register the resources that the plugin expects. The boot refuses each resource that doesn't say which tenant owns its records, with `TenantOwnershipRelationship` or `WithoutTenantScope`.
 
 ## Test a plugin module [#test-a-plugin-crate]
 
-A plugin in a module of its own, as `make:halogen-plugin --module` writes it, is [generic over the application's user](../plugins/publish.md#make-it-generic-over-the-applications-user). Its tests declare a user type of their own in the test package, with the three methods of `auth.Authenticatable`, and build `laravel.Options` without an application.
+A plugin in a module of its own, as `make:halogen-plugin --module` writes it, is [generic over the application's user](../../extending/publish-a-plugin.md#make-it-generic-over-the-applications-user). Its tests declare a user type of their own in the test package, with the three methods of `auth.Authenticatable`, and build `laravel.Options` without an application.
 
 ::include[../../../go/examples/shop/docs/testing/extensions/module/maintenance_banner_test.go#testing/extensions/3]{meta='title="maintenance_banner_test.go"'}
 
@@ -49,13 +49,13 @@ A plugin module imports no database driver, so the options list the drivers that
 
 A panel with a queued action shows database notifications. Give the test's panel the test kit's own with `DatabaseNotifications(halogentest.FixtureNotifications())`, which keeps any user's by their key, and list `halogentest.FixtureMigrations` in `laravel.Options.Migrations`, which create their table. A queued run's job reads its user again by the user's `ID`, so a test of the run itself declares that field on its user type.
 
-Keep the module's tests on fixtures of their own, since the module imports no application. The CI that the generator writes runs `go test ./...` in the module's `go` directory on SQLite and PostgreSQL. With `--migration`, it runs them on MySQL and MariaDB too. To test the plugin inside an application, use that application's own `tests.New`. [Package and publish a plugin](../plugins/publish.md#test-the-crate) covers the module's layout and its CI.
+Keep the module's tests on fixtures of their own, since the module imports no application. The CI that the generator writes runs `go test ./...` in the module's `go` directory on SQLite and PostgreSQL. With `--migration`, it runs them on MySQL and MariaDB too. To test the plugin inside an application, use that application's own `tests.New`. [Package and publish a plugin](../../extending/publish-a-plugin.md#test-the-crate) covers the module's layout and its CI.
 
-The plugin directory's check signs in a user of the module's own, which the module exports: see [Check a plugin that needs the application's types](../plugins/publish.md#check-a-plugin-that-needs-the-applications-types).
+The plugin directory's check signs in a user of the module's own, which the module exports: see [Check a plugin that needs the application's types](../../extending/publish-a-plugin.md#check-a-plugin-that-needs-the-applications-types).
 
 ## Check a custom component's props
 
-Put the `StockStepper` of [custom elements](../extending/custom-elements.md) on a product form and keep its schema in `resources/js/halogen/stock-stepper.schema.json`. Read the file and pass `halogentest.AssertCustomProps` the component's name, the schema and the props of a page that shows the component.
+Put the `StockStepper` of [custom elements](../../extending/custom-elements.md) on a product form and keep its schema in `resources/js/halogen/stock-stepper.schema.json`. Read the file and pass `halogentest.AssertCustomProps` the component's name, the schema and the props of a page that shows the component.
 
 ::include[../../../go/examples/shop/docs/testing/extensions/tests/components_test.go#testing/extensions/4]{meta='title="tests/components_test.go"'}
 
@@ -83,7 +83,7 @@ Import the renderer's package and call the assertion in a plain test.
 
 The check covers the renderer's ID, its schema version, the bundle's files, the Vite manifest, the shared modules' entries, each page's entry, the generator stubs and the stylesheet's path in its npm package. It reads the bundle that the package embeds, never the npm package.
 
-For a theme, [`halogentest.AssertThemeConforms(t, theme, renderer)`](../extending/themes.md#check-the-theme) checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../shared/themes.md#the-contracts-version) that the theme targets. Contrast is checked in each mode and density, outside media queries.
+For a theme, [`halogentest.AssertThemeConforms(t, theme, renderer)`](../../extending/themes.md#check-the-theme) checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../extending/themes.md#the-theme-contract) that the theme targets. Contrast is checked in each mode and density, outside media queries.
 
 For an [icon set](../../panels/branding.md#icon-sets), [`halogentest.AssertIconSetConforms(t, set)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertIconSetConforms) checks the rules that the panel's `Register` checks: an ID in kebab case, each name under it, each drawing of SVG's basic shapes with their geometry and paint attributes, and a drawing for each custom icon that the set gives an alias. It also asks for a custom icon of the set's own for every `IconAlias`, which a published set gives, and names each alias that keeps the renderer's icon.
 
@@ -91,8 +91,8 @@ Use [frontend conformance tests](../../shared/frontend-conformance.md) for rende
 
 ## See also
 
-- **How-to** [Package and publish a plugin](../plugins/publish.md)
-- **How-to** [Build a plugin](../plugins/build.md)
+- **How-to** [Package and publish a plugin](../../extending/publish-a-plugin.md)
+- **How-to** [Build a plugin](../../extending/build-a-plugin.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
 - **Testing** [Smoke-test every resource](smoke-tests.md)
-- **Reference** [Plugin registration and lifecycle](../plugins/reference.md)
+- **Reference** [Plugin registration and lifecycle](../../extending/build-a-plugin.md#registration)

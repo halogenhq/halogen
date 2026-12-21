@@ -1,4 +1,4 @@
-//#region plugins/build/reorder-points-table
+//#region extending/build-a-plugin/reorder-points-table
 use laravel::db::Transaction;
 
 /// The Stock alerts plugin's own table: the reorder point of each product that has one.
@@ -12,4 +12,4 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await
 }
-//#endregion plugins/build/reorder-points-table
+//#endregion extending/build-a-plugin/reorder-points-table

@@ -244,7 +244,7 @@ Type `{{` or open the merge tags menu to insert a placeholder. A save keeps the 
 
 ::include[../../../go/examples/shop/docs/forms/rich-editor/admin/callouts.go#forms/rich-editor/14]{meta='title="admin/callouts.go"'}
 
-The browser's half is a list of TipTap extensions. Register their lazy loader under the same name with `registerHalogenEditorExtensions` in an [asset module](../extending/asset-modules.md). Import `@tiptap/core` there and leave it out of the module's build, since [every renderer shares its copy](../../shared/renderer-contract.md#the-import-map). Give the same extension to the renderer that shows the content. A URL attribute, such as `href`, keeps only the URLs that the editor's links take.
+The browser's half is a list of TipTap extensions. Register their lazy loader under the same name with `registerHalogenEditorExtensions` in an [asset module](../../extending/asset-modules.md). Import `@tiptap/core` there and leave it out of the module's build, since [every renderer shares its copy](../../shared/renderer-contract.md#the-import-map). Give the same extension to the renderer that shows the content. A URL attribute, such as `href`, keeps only the URLs that the editor's links take.
 
 [`richcontent.Extension` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/richcontent#Extension)
 

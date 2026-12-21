@@ -51,7 +51,7 @@ Only `ViewAction` takes `in_modal`. It can open a read-only sheet even when a Vi
 
 The copy starts as a draft. Passwords start blank and related repeater records stay with the original. A repeated suffix can still violate uniqueness. Invalid values return `422` without creating a product.
 
-A plugin's [related value](../plugins/reference.md#related-values) that copies itself, such as a media collection's files, goes to the copy. To keep it with the original, name its field in `excluded_attributes` beside the columns, as `Attribute::related_value("photos")` names a media field called `photos`. The boot refuses a name that no field of the form keeps a related value under.
+A plugin's [related value](../../extending/build-a-plugin.md#keep-a-products-reorder-point) that copies itself, such as a media collection's files, goes to the copy. To keep it with the original, name its field in `excluded_attributes` beside the columns, as `Attribute::related_value("photos")` names a media field called `photos`. The boot refuses a name that no field of the form keeps a related value under.
 
 Replication checks `create` and runs form validation and hooks in the creation workflow. The write has its own transaction. Success emits `RecordCreated` and opens the copy for editing. Registration rejects replication options on other actions. Record-store resources use their create page and don't support replication.
 

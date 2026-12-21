@@ -135,7 +135,7 @@ To let packers choose the reporting period, declare a query type. Clamp the rang
 
 ## Draw a custom page
 
-List `ScanToShip` in the [asset module](../rust/extending/asset-modules.md) manifest. Register that name once, outside the reserved `Halogen/` namespace.
+List `ScanToShip` in the [asset module](../extending/asset-modules.md) manifest. Register that name once, outside the reserved `Halogen/` namespace.
 
 ```ts
 import { registerHalogenPage } from '@halogenhq/core/registry';
@@ -162,4 +162,4 @@ export default ScanToShip;
 
 Build the module with `npm run build:halogen`.
 
-The shell uses the server's title and width by default. A `layout` callback can supply breadcrumbs, heading, description and actions. Authorized server actions follow those actions. A [custom element](../rust/extending/custom-elements.md) can send `halogen-layout` to update its trail.
+The shell uses the server's title and width by default. A `layout` callback can supply breadcrumbs, heading, description and actions. Authorized server actions follow those actions. A [custom element](../extending/custom-elements.md) can send `halogen-layout` to update its trail.

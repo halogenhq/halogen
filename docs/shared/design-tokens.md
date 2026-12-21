@@ -3,15 +3,15 @@ title: "Design tokens and styling primitives"
 description: Light and dark colors, color tones, spacing, layout, typography, density, motion and layering primitives used by every renderer.
 type: reference
 related:
-  - shared/themes
+  - extending/themes
   - shared/css-hooks
   - shared/support-policy
   - shared/accessibility
 ---
 
-The panel's design tokens are the CSS custom properties that hold its colors, type, spacing and control sizes. Every renderer reads them, so overriding one in a [theme](themes.md) changes each primitive and pattern that uses it.
+The panel's design tokens are the CSS custom properties that hold its colors, type, spacing and control sizes. Every renderer reads them, so overriding one in a [theme](../extending/themes.md#style) changes each primitive and pattern that uses it.
 
-The tokens on this page are version 2 of the [theme contract](themes.md#the-theme-contract), except where a section says otherwise. A theme preset sets these and no others.
+The tokens on this page are version 2 of the [theme contract](../extending/themes.md#the-theme-contract), except where a section says otherwise. A theme preset sets these and no others.
 
 ## Stylesheet entries
 
@@ -215,7 +215,7 @@ Build your React content from the exported [primitives and patterns](javascript-
 
 ## See also
 
-- How-to: [Build a theme](themes.md)
+- How-to: [Build a theme](../extending/themes.md#style)
 - Reference: [CSS hooks](css-hooks.md)
 - Reference: [What plugins and themes rely on](support-policy.md#what-plugins-and-themes-rely-on)
 - Explanation: [Accessibility responsibilities](accessibility.md)

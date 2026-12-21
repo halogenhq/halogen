@@ -74,5 +74,5 @@ Rust and Go emit `v: 1` for the same declarations. The renderer and plugins must
 - How-to: [Install Halogen](installation.md)
 - Reference: [Release and support policy](../../shared/support-policy.md)
 - Reference: [Databases](../reference/databases.md)
-- Reference: [Plugin registration and lifecycle](../plugins/reference.md)
+- Reference: [Plugin registration and lifecycle](../../extending/build-a-plugin.md#registration)
 - Reference: [Production checklist](../deployment/checklist.md)

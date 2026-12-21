@@ -250,7 +250,7 @@ Type `{{` or open the merge tags menu to insert a placeholder. The save preserve
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/14]{meta='title="src/admin/resources/products.rs"'}
 
-The browser's half is a list of TipTap extensions. Register their lazy loader under `NAME` with `registerHalogenEditorExtensions` in an [asset module](../extending/asset-modules.md). Import `@tiptap/core` there and leave it out of the module's build, since [every renderer shares its copy](../../shared/renderer-contract.md#the-import-map). Add the same extension when rendering. URL attributes still follow the link restrictions.
+The browser's half is a list of TipTap extensions. Register their lazy loader under `NAME` with `registerHalogenEditorExtensions` in an [asset module](../../extending/asset-modules.md). Import `@tiptap/core` there and leave it out of the module's build, since [every renderer shares its copy](../../shared/renderer-contract.md#the-import-map). Add the same extension when rendering. URL attributes still follow the link restrictions.
 
 [`RichEditorExtension` on docs.rs](https://docs.rs/halogen/latest/halogen/form/trait.RichEditorExtension.html)
 
