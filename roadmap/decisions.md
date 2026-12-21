@@ -967,11 +967,11 @@ Amends:
 - **D73:** no baselines and no `update snapshots` label; the bench and the web's links report.
 - **P36 T36.12:** accessibility per renderer, with no baselines.
 
-### D89: The docs restructured in each language's tree, at a third of the words
+### D89: One source for each docs page, rendered in each language, and a third of the words
 
-On 2026-12-21 the maintainer asked to "simplify full docs": restructure them, rewrite them shorter, and ship both to `0.x` and `main`. The style and the level of detail are what serve Halogen best, on evidence. The evidence is two reports in `roadmap/research/`: `docs-2026-12-21-external.md` measures Filament, Laravel, Laravel Rust, Inertia, shadcn, TanStack, Refine, React-Admin, Svelte and Tokio, and `docs-2026-12-21-audit.md` measures Halogen's 627 pages. The same day the maintainer chose to keep a page per language, so that each language's page can be shaped on its own.
+On 2026-12-21 the maintainer asked to "simplify full docs": restructure them, rewrite them shorter, and ship both to `0.x` and `main`. The style and the level of detail are what serve Halogen best, on evidence. The evidence is two reports in `roadmap/research/`: `docs-2026-12-21-external.md` measures Filament, Laravel, Laravel Rust, Inertia, shadcn, TanStack, Refine, React-Admin, Svelte and Tokio, and `docs-2026-12-21-audit.md` measures Halogen's 627 pages.
 
-- **Each language keeps its tree.** D63 stands: `docs/rust/<section>/<page>.md`, `docs/go/<section>/<page>.md` and `docs/shared/<page>.md`, with the same slugs, headings and sidebar order. Both trees take one new outline, `roadmap/phases/p80-outline.md`, and a lane rewrites a page in both languages in the same pull request.
+- **One source, two renderings.** Each page is written once, with language blocks where Rust and Go differ, and the site renders it whole at `/rust/docs/<version>/...` and `/go/docs/<version>/...`. A reader sees only their language, with D63's URLs, headings and switcher. A procedure that differs end to end, such as an installation, a test setup, a deployment or a package's integration, keeps a whole block per language. Pages that name no language stay in the shared area.
 - **Thirteen sections, about 130 pages.** Get started, Panels, Resources, Forms, Tables, Infolists, Actions, Widgets, Users and access, AI and APIs, Extend, Test and deploy, and Reference. A family of small components shares a page. Each component keeps its own heading, which search scores. Pages for renderer and protocol authors move to an area of their own outside the user sidebar.
 - **A budget of prose words** per page type, samples aside:
   - a feature or reference page: at most 500 at the median and 1,200 at most;
@@ -980,7 +980,7 @@ On 2026-12-21 the maintainer asked to "simplify full docs": restructure them, re
   - a tutorial chapter: 1,500;
   - an upgrade guide: 2,000.
 
-  The docs aim at about 220,000 prose words over both trees and the shared area, from 675,000.
+  The docs aim at about 220,000 prose words, from 675,000.
 
 - **One feature-page template.** It has these parts, in this order:
   - one sentence;
@@ -992,30 +992,29 @@ On 2026-12-21 the maintainer asked to "simplify full docs": restructure them, re
 
 - **Each kind of detail has one home.** Security reasoning goes on one page, with a warning only where an option can expose or lose data. Wire detail goes on the shared contract pages. Rationale goes on one explanation page per section. Edge cases go in collapsed blocks. Benchmarks go to the bench report.
 - **Signatures stay in docs.rs and pkg.go.dev.** The hand-written API listings go: the testing reference, the server API and the plugin reference. The docs keep only what an API page can't show: what an option does in the panel, which combinations compile, the Filament name and a live preview.
-- **One upgrade guide per minor in each language.** Each opens with an impact index and an estimated time. Renames that the compiler or the boot reports go in one Before and After table. Prose is only for silent changes, each with its impact and what to search for. The sidebar keeps the current minor and the one before it.
-- **Moved pages redirect.** `docs/redirects.json` lists each moved slug, and the site writes `_redirects` from it: one exact 301 line per language and version, and one for each Markdown copy. Links in code, READMEs, plugins and the site point at the page's home. The changelog keeps its history, and the redirects carry its links.
+- **One upgrade guide per minor, for both languages.** Each opens with an impact index and an estimated time. Renames that the compiler or the boot reports go in one Before and After table. Prose is only for silent changes, each with its impact and what to search for. The sidebar keeps the current minor and the one before it.
+- **Moved pages redirect.** The site's `_redirects` gets one exact 301 line for each moved slug, per version and for its Markdown copy. Links in code, READMEs, plugins and the site point at the page's home. The changelog keeps its history, and the redirects carry its links.
 - **0.x and main both.** The docs are written on `main` and ported to `release/0.5`. The site reads `0.x` from the release branch rather than its tag, so readers get the docs before 0.5.1.
 
 Why:
 
-- **The words are repetition, not long pages.** Halogen's field pages are already shorter than Filament's: Select is 2,834 words against 6,466. Inside each tree:
+- **The words are copies, not long pages.** Halogen's field pages are already shorter than Filament's: Select is 2,834 words against 6,466. Several other things inflate the total:
+  - 47% to 60% of each Rust page's prose repeats in its Go page, about 135,000 to 190,000 words.
   - 79% of the 878 per-option sections restate a row of their table.
   - The same subject is spread over several pages: performance over 3, authorization over 5, testing 3 times over.
-  - Rationale, testing and See also sections repeat on every page.
-
-  On the Select page, the template takes Rust from 2,933 prose words and 43 headings to 683 and 6, and Go from 3,022 to 700.
-- **A page per language can be shaped for its readers.** A Go page orders, explains and samples the way Go's readers expect, without blocks that each sentence has to fit both languages around.
+- **Inertia serves the same languages from one page.** Inertia 3 documents Laravel Rust, Go and PHP in 53 pages with 388 code groups. Laravel PHP is next (P78), and two copies would become three.
+- **D63's reasons for two editions have lapsed.** Go has every page but two old upgrade guides, so a Go block would never be a placeholder. And a page rendered per language still reads whole, which was D63's main point.
 - **Peers keep their totals small.** Filament documents one language in 217,000 prose words. Laravel Rust uses 166,000, in 69 pages. Laravel uses 106 pages and Inertia 53.
 
 Rejected:
 
-- **One source with language blocks, rendered per language.** It would halve the writing and stop the copies drifting, as Inertia's single tree does for three languages. The maintainer chose the freedom to shape each language's page, and the shared outline, headings and checks keep the trees in step.
 - **A tab per sample on one rendered page,** D63's rejected form. A reader would see both languages at once, and procedures would mix.
+- **Keeping two sources and shortening each.** It halves no work, and the copies keep drifting. Merging pages into 335 files would still leave 414,000 words.
 - **Filament's layout,** with a heading, sample and screenshot per setter. That is what makes its pages 6,000 to 10,000 words.
 
 Amends:
 
-- **D63:** the outline is P80's 13 sections and about 130 pages per language, in place of 23 sections and 286 pages.
+- **D63:** the source is one tree, rendered as two languages. The URLs, the neutral headings, the shared area, the page types, the language switch and `llms.txt` per language stay.
 
 ## Frontend and tooling
 
