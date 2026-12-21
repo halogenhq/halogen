@@ -4,8 +4,7 @@ description: Run semantic browser scenarios on an isolated database and a privat
 type: how-to
 related:
   - testing/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -147,6 +146,6 @@ Open the retained trace to inspect page state, requests and console output. Comp
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - Reference: [Testing helpers and assertions](../testing/reference.md)

@@ -64,7 +64,7 @@ The request checks access and input before dispatch. Each job reloads the user, 
 
 The worker checks each record against the scope and action policy. An order removed from scope while waiting stays untouched. A denial covering the whole job, such as lost tenant membership, stops it.
 
-Queued work dispatches the same [write events](../rust/concepts/writes.md#hooks-and-write-events) as a request. Listen for `ActionRan` on a record, `BulkActionRan` for each successful bulk write, and `ResourceActionRan` or `PageActionRan` for work without a record.
+Queued work dispatches the same [write events](../getting-started/how-it-works.md#hooks-and-write-events) as a request. Listen for `ActionRan` on a record, `BulkActionRan` for each successful bulk write, and `ResourceActionRan` or `PageActionRan` for work without a record.
 
 ## Follow and cancel a run
 

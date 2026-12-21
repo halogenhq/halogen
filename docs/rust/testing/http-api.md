@@ -6,7 +6,7 @@ related:
   - integrations/http-api
   - testing/actions
   - testing/mcp
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -90,4 +90,4 @@ Use the [API client](#call-the-http-api) for requests and [`AssertsApi`](#assert
 - [HTTP API requests and responses](../../integrations/http-api.md#requests-and-responses) lists response bodies and status codes.
 - [Test actions](actions.md) covers queue and batch assertions.
 - [The test kit reference](reference.md) lists panel requests and assertions.
-- [The life of a write](../concepts/writes.md) explains the checks behind a save.
+- [The life of a write](../../getting-started/how-it-works.md#writes) explains the checks behind a save.

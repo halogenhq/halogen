@@ -4,8 +4,7 @@ description: Check scoped reads, forged ownership, queued context and tenant sub
 type: how-to
 related:
   - testing/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -47,6 +46,6 @@ Exercise the billing provider with a subscribed store and one without a subscrip
 
 ## See also
 
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
 - **Reference** [Testing helpers and assertions](../testing/reference.md)

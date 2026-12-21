@@ -1,4 +1,4 @@
-//#region tutorial/dashboard/5
+//#region getting-started/tutorial-actions/dashboard-5
 //#region widgets/charts/3
 use halogen::widgets::{ChartWidget, Context, Partition, Widget};
 use laravel::time::ToSpan;
@@ -26,5 +26,5 @@ impl Widget for OrdersByStatus {
         Ok(ChartWidget::doughnut().partition("Orders", &statuses))
     }
 }
-//#endregion tutorial/dashboard/5
+//#endregion getting-started/tutorial-actions/dashboard-5
 //#endregion widgets/charts/3

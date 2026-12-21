@@ -4,8 +4,7 @@ description: Check list queries, totals, saved views, sources and global search.
 type: how-to
 related:
   - testing/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -82,6 +81,6 @@ Send `global_search` and inspect `assert_global_search` for resource groups, rou
 
 ## See also
 
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
 - **Reference** [Testing helpers and assertions](../testing/reference.md)

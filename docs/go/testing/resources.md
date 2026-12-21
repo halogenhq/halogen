@@ -5,8 +5,7 @@ type: how-to
 related:
   - testing/index
   - testing/forms
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -92,5 +91,5 @@ Open the order form with a customer chosen, through `fill[customer_id]` in Creat
 ## See also
 
 - **How-to** [Test forms](forms.md)
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
-- **Explanation** [The life of a write](../concepts/writes.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
+- **Explanation** [The life of a write](../../getting-started/how-it-works.md#writes)

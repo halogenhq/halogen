@@ -200,9 +200,9 @@ type Product struct {
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
 	Tags     []Tag     `json:"tags,omitzero" model:"belongs_to_many"`
-	//#region tutorial/orders/5
+	//#region getting-started/tutorial-orders/5
 	OrderItems []OrderItem `json:"order_items,omitzero" model:"has_many"`
-	//#endregion tutorial/orders/5
+	//#endregion getting-started/tutorial-orders/5
 	// OrderItemsExists is whether any order holds the product.
 	OrderItemsExists *bool `json:"order_items_exists,omitzero" model:"exists=order_items"`
 }

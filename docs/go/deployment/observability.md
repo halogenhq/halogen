@@ -4,11 +4,11 @@ description: Trace time spent in panel requests, find account events in the logs
 type: how-to
 related:
   - concepts/security
-  - concepts/request-lifecycle
+  - getting-started/how-it-works
   - users-and-access
   - testing/authorization
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Use a request trace to investigate a slow orders list. Use the panel's event log to follow a sign-in attempt or a refused write.

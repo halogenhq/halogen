@@ -5,8 +5,7 @@ type: how-to
 related:
   - testing/index
   - testing/forms
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -99,6 +98,6 @@ Select the panel before building each request. Test the policy, locale and regis
 ## See also
 
 - **How-to** [Write an action](../../actions/index.md#write-an-action)
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Testing** [Test forms](forms.md)
 - **Reference** [Testing helpers and assertions](reference.md)

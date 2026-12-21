@@ -1,4 +1,4 @@
-//#region tutorial/dashboard/3
+//#region getting-started/tutorial-actions/dashboard-3
 //#region widgets/charts/1
 use halogen::schema::NumberFormat;
 use halogen::widgets::{ChartWidget, Context, Curve, Interval, Trend, Widget};
@@ -37,5 +37,5 @@ impl Widget for RevenuePerWeek {
             }))
     }
 }
-//#endregion tutorial/dashboard/3
+//#endregion getting-started/tutorial-actions/dashboard-3
 //#endregion widgets/charts/1

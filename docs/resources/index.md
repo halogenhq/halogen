@@ -67,7 +67,7 @@ A field takes the model's typed column. The compiler checks whether the field ac
 Pass a pointer to a field of the model probe. The panel resolves the pointer to a column at boot.
 :::
 
-The server sends the [schema](../rust/concepts/schema-and-renderers.md) and the values each page needs. The same renderer draws every resource. The [scope](../users-and-access/authorization.md) limits which records a request can reach. The policy decides what the user can do with them.
+The server sends the [schema](../getting-started/how-it-works.md#schema-and-renderers) and the values each page needs. The same renderer draws every resource. The [scope](../users-and-access/authorization.md) limits which records a request can reach. The policy decides what the user can do with them.
 
 ## Guides
 

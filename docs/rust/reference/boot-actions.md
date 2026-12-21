@@ -4,13 +4,12 @@ description: Find exact diagnostics, their causes and configuration fixes for th
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Find the message reported by your declaration, then correct the named configuration. Examples use Shop names; your report substitutes application types, columns and paths. [Types and boot checks](../concepts/type-safety.md) explains when these checks run.
+Find the message reported by your declaration, then correct the named configuration. Examples use Shop names; your report substitutes application types, columns and paths. [Types and boot checks](../../getting-started/how-it-works.md#type-safety) explains when these checks run.
 
 ## Actions and key bindings
 

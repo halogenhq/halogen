@@ -4,13 +4,12 @@ description: Match a table, table source or import boot error to the column, fil
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Find the message that your panel's boot reports, then change the setting it names. The report starts with ``the panel at `/admin` can't boot:`` and gives each problem a line of its own, which names the resource or page that has it. The messages below use Shop's names, and your report gives your types, columns and paths. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run.
+Find the message that your panel's boot reports, then change the setting it names. The report starts with ``the panel at `/admin` can't boot:`` and gives each problem a line of its own, which names the resource or page that has it. The messages below use Shop's names, and your report gives your types, columns and paths. [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety) explains when these checks run.
 
 ## Tables
 

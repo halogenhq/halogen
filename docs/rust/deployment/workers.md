@@ -4,10 +4,9 @@ description: Operate queued panel work and maintain temporary files, receipts an
 type: how-to
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 A panel's queued work finishes on queue workers that run beside the [application server](deployment.md). Its scheduled tasks resume stalled imports and delete the working data that outlives them. Laravel Rust's [queue guide](https://laravel.com/rust/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/rust/docs/0.x/scheduling) cover the commands themselves.

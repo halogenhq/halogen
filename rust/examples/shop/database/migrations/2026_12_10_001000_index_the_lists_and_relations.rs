@@ -1,4 +1,4 @@
-//#region tutorial/ship/3
+//#region getting-started/tutorial-ship/3
 use laravel::db::Transaction;
 
 /// The indexes that `halogen:doctor` asks of the panel: the key of each relation, which
@@ -36,4 +36,4 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await
 }
-//#endregion tutorial/ship/3
+//#endregion getting-started/tutorial-ship/3

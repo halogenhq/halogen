@@ -4,13 +4,12 @@ description: Look up write, security, account and realtime event payloads.
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-`halogen::events` tells your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model dispatches Laravel Rust's model events instead. The events of tokens and AI clients are on [Give clients scoped access](../../integrations/access.md#follow-token-and-client-events).
+`halogen::events` tells your listeners about the work done through a panel: its [writes](../../getting-started/how-it-works.md#writes), its action runs and its access decisions. A write straight through the model dispatches Laravel Rust's model events instead. The events of tokens and AI clients are on [Give clients scoped access](../../integrations/access.md#follow-token-and-client-events).
 
 ## Write events
 
@@ -128,5 +127,5 @@ Install the event fake before the request, and match the payload with `assert_wr
 
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
 - How-to: [Keep an activity log](../../resources/activity-log.md)
-- Explanation: [The life of a write](../concepts/writes.md)
+- Explanation: [The life of a write](../../getting-started/how-it-works.md#writes)
 - Reference: [Plugin registration and lifecycle](../../extending/build-a-plugin.md#write-events)

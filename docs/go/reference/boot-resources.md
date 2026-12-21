@@ -4,14 +4,14 @@ description: Match a panel's boot error for a resource, page, relation, record p
 type: reference
 related:
   - reference/boot-errors
-  - concepts/type-safety
+  - getting-started/how-it-works
   - users-and-access/tenancy
   - resources/relation-managers
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Find the message that the panel's `Register` reported, then correct the declaration it names. The examples use Shop's names, and your report names your own panels, slugs and columns. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run, and [Diagnose a failed boot](boot-errors.md) shows the whole report.
+Find the message that the panel's `Register` reported, then correct the declaration it names. The examples use Shop's names, and your report names your own panels, slugs and columns. [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety) explains when these checks run, and [Diagnose a failed boot](boot-errors.md) shows the whole report.
 
 `laravel.New` puts `laravel: the package *halogen.Panel[shop/models.User]: ` before the report's first line, which the messages below leave out. A message names its declaration by its panel and its slug, as `the admin panel's products resource`, `the admin panel's stock-report page` or `the admin panel's dashboard at "/reports"`. A schema page's own checks name it by its slug alone, as `the settings page`. A field's message follows the path to the field through the form's layout, as `its form: the form's component 1: `.
 

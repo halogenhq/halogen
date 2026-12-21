@@ -5,11 +5,11 @@ type: reference
 related:
   - panels/configuration
   - resources/definition
-  - concepts/writes
+  - getting-started/how-it-works
   - reference/optional-features
   - testing/reference
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 roadmap: [P56]
 ---
 
@@ -245,6 +245,6 @@ cargo doc --open -p halogen
 ## See also
 
 - **Reference** [Panel configuration](../../panels/configuration.md)
-- **Explanation** [How writes work](../concepts/writes.md)
+- **Explanation** [How writes work](../../getting-started/how-it-works.md#writes)
 - **Reference** [Optional features](optional-features.md)
 - **Testing** [Exercise resource pages and writes](../testing/resources.md)

@@ -4,10 +4,9 @@ description: Find exact diagnostics, their causes and configuration fixes for th
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Match the first compiler message to the type, method or attribute it names. Your application supplies the model names and source paths. If compilation succeeds and startup fails, read the [boot report](boot-errors.md).

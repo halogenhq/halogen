@@ -1,5 +1,5 @@
 //#region tables/large-tables/1
-//#region tutorial/orders/1
+//#region getting-started/tutorial-orders/1
 use laravel::db::Transaction;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
@@ -23,4 +23,4 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .await
 }
 //#endregion tables/large-tables/1
-//#endregion tutorial/orders/1
+//#endregion getting-started/tutorial-orders/1

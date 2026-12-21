@@ -6,7 +6,7 @@ related:
   - actions/placing-actions
   - actions/modals
   - actions/reference
-  - concepts/writes
+  - getting-started/how-it-works
   - testing/actions
 prerequisites:
   - users-and-access/authorization

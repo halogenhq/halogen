@@ -5,7 +5,7 @@ import (
 
 	"halogenhq.dev/halogen/halogentest"
 
-	"shop/docs/getting-started/quickstart/admin"
+	"shop/docs/getting-started/tutorial/quickstart/admin"
 )
 
 func TestTheQuickstartsProductsBoot(t *testing.T) {

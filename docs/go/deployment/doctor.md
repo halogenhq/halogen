@@ -4,14 +4,13 @@ description: Inspect tables, indexes, storage, unsafe release settings and each 
 type: how-to
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
   - extending/plugins
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Run `halogen:doctor` after the migrations, to decide whether a release can take traffic. It reads each resource's table on the release's database, the panel's settings that are unsafe outside development, and the tables and the disk that the panel's features need, and it lists each panel's plugins, themes and icon sets. The application starts before it runs, so the [declaration checks](../concepts/type-safety.md) have passed by the time it reads anything.
+Run `halogen:doctor` after the migrations, to decide whether a release can take traffic. It reads each resource's table on the release's database, the panel's settings that are unsafe outside development, and the tables and the disk that the panel's features need, and it lists each panel's plugins, themes and icon sets. The application starts before it runs, so the [declaration checks](../../getting-started/how-it-works.md#type-safety) have passed by the time it reads anything.
 
 ## Run the doctor
 
@@ -272,7 +271,7 @@ The doctor doesn't compare column types, read full-text or trigram indexes, or i
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - How-to: [Run workers, scheduling and pruning](workers.md)
 - How-to: [Install and configure a plugin](../../extending/plugins.md#install)
 - Reference: [Production checklist](checklist.md)

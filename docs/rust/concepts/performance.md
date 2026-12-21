@@ -6,7 +6,7 @@ related:
   - tables/large-tables
   - tables/search
   - deployment/performance
-  - concepts/request-lifecycle
+  - getting-started/how-it-works
 ---
 
 Start with the visit that feels slow, and measure its queries, its response and the browser's work apart. In The Forge, at a million posts, the notification bell's reload runs four queries and the posts list runs 18. Three of the bell's open each of The Forge's requests: its title by the address, and the roles of the user, which the Permissions plugin reads once a request. The difference is the props that each visit asks the server for.
@@ -23,7 +23,7 @@ A [lazy list](../../tables/large-tables.md#show-the-list-before-its-records) dra
 
 The browser keeps the schema and the navigation across visits. The server still answers the navigation's checks on each visit, so that a role that changed shows at once, and sends the navigation again only when what it holds differs. The navigation lists the user's pinned [screens](../../integrations/screens.md) too, one query of their table. A relationship filter's options depend on the user, so they travel in a prop of their own beside them.
 
-A list loads whole models, since policies, hooks and computed columns take the record. What reaches the browser is a separate [projection](schema-and-renderers.md#schema-and-request-values) of the shown columns. A page of ten of The Forge's posts reads 11.2 kB of rows from PostgreSQL, of which the columns that the list shows hold 2.0 kB. Move a large document or a binary value that no list needs onto a related model.
+A list loads whole models, since policies, hooks and computed columns take the record. What reaches the browser is a separate [projection](../../getting-started/how-it-works.md#schema-and-request-values) of the shown columns. A page of ten of The Forge's posts reads 11.2 kB of rows from PostgreSQL, of which the columns that the list shows hold 2.0 kB. Move a large document or a binary value that no list needs onto a related model.
 
 A [relationship column](../../tables/relationship-columns.md) of a belongs-to relation, over a column whose type has an order, reads that column alone for the page's rows, in one query. Another relation, or another column type, loads the page's related records in one query. A count, a presence check, a sum or an average of a relation also takes one query for the page.
 

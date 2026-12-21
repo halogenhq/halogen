@@ -4,8 +4,7 @@ description: Check field states, live patches, relationship option forms and ses
 type: how-to
 related:
   - testing/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -74,7 +73,7 @@ A guest's upload answers `401`, a refused one `403`, and an unknown field or a r
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - Explanation: [Form values and their lifecycle](../../forms/index.md#form-state)
 - How-to: [Validate input](../../forms/validation.md)
 - Reference: [Testing helpers and assertions](reference.md)

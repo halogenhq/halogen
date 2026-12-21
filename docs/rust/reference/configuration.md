@@ -4,10 +4,9 @@ description: Look up deployment environment values, framework sections and plugi
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 You choose the panel's behavior in Rust, and the deployment supplies its settings through Laravel Rust's configuration sections and the environment.
@@ -87,4 +86,4 @@ A plugin in the application's crate has its section discovered with the applicat
 
 - How-to: [Deploy a panel](../deployment/deployment.md)
 - Testing: [Set up tests](../testing/set-up.md)
-- Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
+- Explanation: [Declarations, the schema and the renderer](../../getting-started/how-it-works.md#schema-and-renderers)

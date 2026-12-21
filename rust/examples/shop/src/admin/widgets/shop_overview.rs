@@ -1,4 +1,4 @@
-//#region tutorial/dashboard/1
+//#region getting-started/tutorial-actions/dashboard-1
 use halogen::widgets::{
     Context, Interval, Stat, StatsOverviewWidget, Trend, TrendValue, Widget,
 };
@@ -89,4 +89,4 @@ impl Widget for ShopOverview {
 fn daily(trend: &[TrendValue]) -> impl Iterator<Item = f64> {
     trend.iter().map(|day| day.aggregate)
 }
-//#endregion tutorial/dashboard/1
+//#endregion getting-started/tutorial-actions/dashboard-1

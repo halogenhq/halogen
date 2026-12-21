@@ -5,8 +5,7 @@ type: how-to
 related:
   - testing/index
   - testing/forms
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -94,4 +93,4 @@ Each panel serves a shared page under its own path, so request it once per panel
 - Testing: [Test account flows](accounts.md)
 - Testing: [Smoke-test every resource](smoke-tests.md)
 - How-to: [Build a dashboard](../../widgets/dashboards.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)

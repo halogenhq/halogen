@@ -4,13 +4,12 @@ description: Match a renderer, asset, navigation, feature, language, plugin or p
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Match the message in your boot report to the setting below. Substitute your panel, resource, path and type names for Shop's. [Types and boot checks](../concepts/type-safety.md) explains when each check runs.
+Match the message in your boot report to the setting below. Substitute your panel, resource, path and type names for Shop's. [Types and boot checks](../../getting-started/how-it-works.md#type-safety) explains when each check runs.
 
 The panel's provider fails the application's boot with every problem that its checks find, one per line under the panel's path, and `halogen::testing::assert_panel_boots` panics with the same report:
 

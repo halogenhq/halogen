@@ -4,14 +4,13 @@ description: Inspect tables, indexes, storage, unsafe release settings and each 
 type: how-to
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
   - extending/plugins
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Run `halogen:doctor` after the migrations to decide whether a release can take traffic. It reads each resource's table on the release's database, the panel settings that are unsafe outside development, and the tables and the disk that the panel's features need. It also lists each panel's plugins and themes. The application boots first, so the [boot checks](../concepts/type-safety.md) pass before the doctor reads anything.
+Run `halogen:doctor` after the migrations to decide whether a release can take traffic. It reads each resource's table on the release's database, the panel settings that are unsafe outside development, and the tables and the disk that the panel's features need. It also lists each panel's plugins and themes. The application boots first, so the [boot checks](../../getting-started/how-it-works.md#type-safety) pass before the doctor reads anything.
 
 ## Run the doctor
 
@@ -95,7 +94,7 @@ Index the columns that each `#[belongs_to]` relation and each foreign key are lo
 `orders.customer_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
 ```
 
-A `#[morph_to]` relation is looked up by its type and its key together, so its index starts with both, in either order, as the one that `table.morphs(..)` adds does. The [tutorial's migration](../tutorial/ship.md#the-lists-have-supporting-indexes) indexes `orders.customer_id`. Shop indexes another relation's key, `orders.user_id`, and the column that sorts the categories, `categories.position`, in a migration of their own:
+A `#[morph_to]` relation is looked up by its type and its key together, so its index starts with both, in either order, as the one that `table.morphs(..)` adds does. The [tutorial's migration](../../getting-started/tutorial-ship.md#deploy-the-shop) indexes `orders.customer_id`. Shop indexes another relation's key, `orders.user_id`, and the column that sorts the categories, `categories.position`, in a migration of their own:
 
 ::include[../../../rust/examples/shop/database/migrations/2026_12_10_019000_index_the_order_lookups.rs#deployment/doctor/4]{meta='title="database/migrations/2026_12_10_019000_index_the_order_lookups.rs"'}
 
@@ -250,7 +249,7 @@ The doctor doesn't compare column types, read full-text or trigram indexes, or i
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - How-to: [Run workers, scheduling and pruning](workers.md)
 - How-to: [Install and configure a plugin](../../extending/plugins.md#install)
 - Reference: [Production checklist](checklist.md)

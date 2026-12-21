@@ -3,13 +3,13 @@ title: Database compatibility and behavior
 description: Compare the supported database engines and versions, and how each one searches, sorts and handles competing saves.
 type: reference
 related:
-  - getting-started/compatibility
+  - getting-started/installation
   - tables/search
   - tables/search
   - resources/lifecycle-hooks
   - concepts/performance
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Shop runs the same orders resource on four database engines. Your application enables [Laravel Rust's driver feature](https://laravel.com/rust/docs/0.x/database#drivers), `DATABASE_URL` names the engine, and Halogen reads the connection's driver when it builds a query. Search, sorting and write locks differ between engines, as this page lists.

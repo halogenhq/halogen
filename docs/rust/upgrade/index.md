@@ -4,10 +4,9 @@ description: Upgrade matching packages, apply each minor release guide and verif
 type: how-to
 related:
   - testing/smoke-tests
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Upgrade one minor release at a time, so each compiler error and boot problem belongs to one guide. Before 1.0, a minor release may change public APIs. Back up the stored data and commit the lock files before you start.
@@ -37,7 +36,7 @@ Work in this order:
 
 1. Read the high impact changes, then the medium and the low ones against your code.
 2. Fix the compiler errors.
-3. Start the application. The panel names its [boot problems](../concepts/type-safety.md#what-the-boot-check-catches) and refuses to serve until you fix them.
+3. Start the application. The panel names its [boot problems](../../getting-started/how-it-works.md#what-the-boot-check-catches) and refuses to serve until you fix them.
 4. Check the changes that compile and behave differently. A guide names them near its start.
 5. Migrate storage when the guide says so.
 

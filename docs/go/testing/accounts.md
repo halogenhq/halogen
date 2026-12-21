@@ -5,8 +5,7 @@ type: how-to
 related:
   - testing/index
   - users-and-access/mfa
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -79,6 +78,6 @@ In a panel with [guest access](../../users-and-access/authorization.md#guest-acc
 ## See also
 
 - How-to: [Configure multi-factor authentication](../../users-and-access/mfa.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - Testing: [Smoke-test every resource](smoke-tests.md)
 - Testing: [Test authorization](authorization.md)

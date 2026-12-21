@@ -4,14 +4,13 @@ description: Choose the packages, registrations and database drivers that a Lara
 type: reference
 related:
   - getting-started/installation
-  - getting-started/compatibility
   - reference/databases
   - panels/notifications
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Look in [`bootstrap/app.go`](../getting-started/installation.md#add-the-dependencies-and-command-provider) first. The application lists its packages, commands and database drivers there. The panel and its resources decide which capabilities users can reach, and a package that the application doesn't import stays out of its binary. One capability waits for a build tag, the development server, which no deployed binary needs.
+Look in [`bootstrap/app.go`](../../getting-started/installation.md#add-the-dependencies-and-command-provider) first. The application lists its packages, commands and database drivers there. The panel and its resources decide which capabilities users can reach, and a package that the application doesn't import stays out of its binary. One capability waits for a build tag, the development server, which no deployed binary needs.
 
 ## Server capabilities
 
@@ -25,7 +24,7 @@ The package paths below are relative to `halogenhq.dev/halogen`.
 | Model search | Set `Table.SearchMode` to `schema.SearchModeEngine` and list the model in `laravel.Options.Searchable`, as [search-engine matching](../../tables/search.md#engine) shows. Follow the [framework's search guide](https://laravel.com/go/docs/0.x/search) for indexing. |
 | Second factors | Give the panel a profile and pass a configuration from `accounts.NewMultiFactorAuthentication` to `Panel.MultiFactorAuthentication`. The `accounts` package offers authenticator apps with recovery codes, email codes and passkeys, and takes [a provider of your own](../../users-and-access/mfa.md#add-a-provider-of-your-own). `Panel.PasskeyLogin` lets a passkey [sign its user in](../../users-and-access/mfa.md#sign-in-with-a-passkey). |
 | AI access | Give the panel `ai.NewAccessTokens` and `ai.NewOAuthServer` from `ai`, and its MCP server from `mcp`. `halogen:install --ai` writes the stores and their migrations. See [Give clients scoped access](../../integrations/access.md) and [Serve an MCP server](../../integrations/mcp-server.md). |
-| Coding agents | Run `go run -tags halogen_dev_mcp . halogen:mcp`. The tag compiles the [development server](../getting-started/coding-agents.md) into that build alone, with its MCP SDK and the documentation that it searches. |
+| Coding agents | Run `go run -tags halogen_dev_mcp . halogen:mcp`. The tag compiles the [development server](../../getting-started/coding-agents.md) into that build alone, with its MCP SDK and the documentation that it searches. |
 | Contract checks | Import `halogentest` in your tests. Its page readers validate the props, flash and errors they read against the embedded contract. |
 | Test fakes | `halogentest.NewFakeIdentityProvider` signs the assertions of [an identity provider that grants access](../../integrations/oauth.md), and `halogentest.NewFakeAuthenticator` answers [passkey ceremonies](../testing/accounts.md#answer-the-challenge). |
 
@@ -64,6 +63,6 @@ Run `go list -m halogenhq.dev/halogen` in your application to identify the selec
 
 ## See also
 
-- Reference: [Requirements and compatibility](../getting-started/compatibility.md)
-- How-to: [Run and develop a panel](../getting-started/development.md)
+- Reference: [Requirements and compatibility](../../getting-started/installation.md#requirements)
+- How-to: [Run and develop a panel](../../getting-started/installation.md#development)
 - Testing: [Test forms](../testing/forms.md)

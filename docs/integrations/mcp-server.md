@@ -33,7 +33,7 @@ The MCP server lets a remote AI client work with panel records as the user who c
 
 ## Enable the server
 
-Configure [personal tokens](access.md) or [OAuth](oauth.md) before registering the server. A panel without either fails the boot check. Review [resource access](resource-access.md) before issuing credentials. For help editing application code, use the separate [local MCP server](../rust/getting-started/coding-agents.md).
+Configure [personal tokens](access.md) or [OAuth](oauth.md) before registering the server. A panel without either fails the boot check. Review [resource access](resource-access.md) before issuing credentials. For help editing application code, use the separate [local MCP server](../getting-started/coding-agents.md).
 
 ## Connect a client [#connect-clients]
 

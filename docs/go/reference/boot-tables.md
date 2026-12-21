@@ -4,13 +4,12 @@ description: Match a table, source or import boot error to the column, filter, p
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Find the message that your panel's `Register` returns, then change the setting it names. `laravel.New` puts `laravel: the package *halogen.Panel[shop/models.User]: ` before the report. Each message below is its resource's only problem, after `halogen:`, the panel and the resource, and a table's after `its table:`. With several, the first carries those prefixes and the others follow on lines of their own. The messages below use Shop's names, and your report gives your types, columns and paths. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run.
+Find the message that your panel's `Register` returns, then change the setting it names. `laravel.New` puts `laravel: the package *halogen.Panel[shop/models.User]: ` before the report. Each message below is its resource's only problem, after `halogen:`, the panel and the resource, and a table's after `its table:`. With several, the first carries those prefixes and the others follow on lines of their own. The messages below use Shop's names, and your report gives your types, columns and paths. [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety) explains when these checks run.
 
 ## Tables
 

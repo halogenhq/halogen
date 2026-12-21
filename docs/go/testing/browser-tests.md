@@ -53,6 +53,6 @@ The configuration keeps a trace on failure. Open the trace with the `npx playwri
 
 ## See also
 
-- [Explanation of the request lifecycle](../concepts/request-lifecycle.md)
+- [Explanation of the request lifecycle](../../getting-started/how-it-works.md#request-lifecycle)
 - [Testing guide for form submissions](forms.md)
 - [Reference for accessibility](../../shared/renderer-contract.md#accessibility)

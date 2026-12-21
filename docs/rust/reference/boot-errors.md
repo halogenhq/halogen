@@ -4,10 +4,9 @@ description: Read the combined boot report and locate the diagnostic catalogue f
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Use the panel path and the owner named in the boot report to find the declaration that stopped startup.
@@ -51,6 +50,6 @@ Run [the doctor](../deployment/doctor.md) after migrations to check database tab
 
 ## See also
 
-- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Explanation** [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
 - **Reference** [Testing helpers and assertions](../testing/reference.md)

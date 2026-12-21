@@ -5,7 +5,7 @@ type: how-to
 related:
   - testing/index
   - integrations/mcp-server
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -66,4 +66,4 @@ After `run-action`, and its confirmation where the action asks for one, `AssertT
 - Reference: [AI tools, results and confirmation](../../integrations/mcp-server.md#ai-tools)
 - Testing: [Test authorization](authorization.md)
 - Reference: [Testing helpers and assertions](reference.md)
-- Explanation: [The life of a write](../concepts/writes.md)
+- Explanation: [The life of a write](../../getting-started/how-it-works.md#writes)

@@ -90,4 +90,4 @@ After migrating, run `./shop halogen:doctor --strict` with the release's [enviro
 - [Deploy a panel](deployment.md) gives the release commands.
 - [Run workers, scheduling and pruning](workers.md) covers process setup.
 - [Smoke-test every resource](../testing/smoke-tests.md) checks registered pages.
-- [Types, boot checks and request checks](../concepts/type-safety.md) explains when each check runs.
+- [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety) explains when each check runs.

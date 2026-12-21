@@ -4,13 +4,12 @@ description: Translate Filament 6 calls, classes and commands into Halogen's Go 
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Find a Filament 6 call in the left column and use the Go declaration beside it. For a whole workflow, read [how the two frameworks compare](../getting-started/coming-from-filament.md).
+Find a Filament 6 call in the left column and use the Go declaration beside it. For a whole workflow, read [how the two frameworks compare](../../getting-started/coming-from-filament.md).
 
 ## The rules of the translation
 
@@ -334,7 +333,7 @@ These capabilities rest on Halogen's contract, its boot checks or its SPA bounda
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - How-to: [Organize the navigation](../../panels/navigation.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - Reference: [Testing helpers and assertions](../testing/reference.md)

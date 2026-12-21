@@ -4,10 +4,9 @@ description: Read the combined boot report and locate the diagnostic catalogue f
 type: reference
 related:
   - reference/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 A failed boot reports every declaration problem it finds before the panel serves a request. Start with the declaration and the message on each line, then look up its area below.
@@ -46,6 +45,6 @@ Run [the doctor](../deployment/doctor.md) after migrations to check database tab
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [Types, boot checks and request checks](../../getting-started/how-it-works.md#type-safety)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)

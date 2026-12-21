@@ -4,13 +4,12 @@ description: Build the binary, configure production access, hold traffic at the 
 type: how-to
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
-Ship the panel inside your application's binary, with the runtime files beside it and the production services it uses. Laravel Go's [deployment guide](https://laravel.com/go/docs/0.x/deployment) covers hosting the server, and [the write lifecycle](../concepts/writes.md) covers the background work that a panel queues.
+Ship the panel inside your application's binary, with the runtime files beside it and the production services it uses. Laravel Go's [deployment guide](https://laravel.com/go/docs/0.x/deployment) covers hosting the server, and [the write lifecycle](../../getting-started/how-it-works.md#writes) covers the background work that a panel queues.
 
 ## Build one binary
 

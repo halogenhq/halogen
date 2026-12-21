@@ -396,7 +396,7 @@ The arguments are libtest's, so `cargo test --test conformance -- lists/` runs t
 
 ## The development server
 
-[`DevMcp`](https://docs.rs/halogen/latest/halogen/testing/struct.DevMcp.html) calls the tools of [`halogen:mcp`](../getting-started/coding-agents.md) without its transport. It needs the `dev-mcp` feature in the dev-dependencies.
+[`DevMcp`](https://docs.rs/halogen/latest/halogen/testing/struct.DevMcp.html) calls the tools of [`halogen:mcp`](../../getting-started/coding-agents.md) without its transport. It needs the `dev-mcp` feature in the dev-dependencies.
 
 | Method | Does |
 |---|---|

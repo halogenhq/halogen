@@ -6,7 +6,7 @@ related:
   - integrations/http-api
   - testing/actions
   - testing/mcp
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
   - testing/set-up
 ---
@@ -83,4 +83,4 @@ Check that `WithoutFields` leaves its field out even for an admin, and that a so
 - Reference: [HTTP API requests and responses](../../integrations/http-api.md#requests-and-responses)
 - Testing: [Test the MCP server](mcp.md)
 - Testing: [Test actions](actions.md)
-- Explanation: [The life of a write](../concepts/writes.md)
+- Explanation: [The life of a write](../../getting-started/how-it-works.md#writes)

@@ -7,7 +7,7 @@ related:
   - deployment/performance
   - panels/branding
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 A panel paints its shell first and draws the page once the renderer's bundle has loaded. With `Panel::ssr`, the first document holds the page itself, its rows, fields and figures. In exchange, each host runs a Node process. It's off by default, and a panel without it needs no Node.

@@ -4,10 +4,9 @@ description: Build the binary, configure production access, hold the panels in m
 type: how-to
 related:
   - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - getting-started/how-it-works
 prerequisites:
-  - concepts/schema-and-renderers
+  - getting-started/how-it-works
 ---
 
 Ship the panel inside your application's binary, with its runtime files beside it, and check the migrated database before you admit traffic. The [Laravel Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment) covers the server itself.
