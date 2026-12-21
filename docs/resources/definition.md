@@ -28,6 +28,7 @@ A resource binds one record source to a policy and declares how people and clien
 | [Access](../users-and-access/authorization.md) | `policy`, `user` | `Policy`, `For` | Use the panel's user type. |
 | [Scope](../users-and-access/authorization.md) | `query`, `scoped_query` | `QueryFunc`, `ScopedQuery` | Narrow reads and reuse the restriction in your own queries. |
 | [Pages](pages.md) | `table`, `form`, `infolist` | `Table`, `Form`, `Infolist` | List records, edit fields and choose what View shows. |
+| [Record navigation](pages.md#move-through-the-list) | `without_record_navigation` | `WithoutRecordNavigation` | Hide previous and next records on View and Edit. |
 | [Extra input](../rust/forms/extra-inputs.md) | `input` | `FormWithExtra` | Pass values outside the model to hooks. |
 | Validation | `rules` | `RulesFunc` | Add rules for the user or record. |
 | Row actions | `record_actions` | `RecordActions` | Replace the Edit and Delete menu. |

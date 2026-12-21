@@ -31,6 +31,7 @@ mod policy_calls;
 mod query_counts;
 mod read_only;
 mod realtime;
+mod record_navigation;
 mod records;
 mod redirects;
 mod relation_managers;

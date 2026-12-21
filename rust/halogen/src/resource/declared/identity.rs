@@ -140,6 +140,10 @@ impl<U: PanelUser> ResourceNavigation<U> for DeclaredResource<'_, U> {
         self.parts.facts.navigation.active_icon
     }
 
+    fn has_record_navigation(&self) -> bool {
+        self.related_resource().is_none() && self.parts.model.is_some() && !self.parts.facts.without_record_navigation
+    }
+
     fn lenses(&self) -> &[LensSpec] {
         &self.parts.lenses
     }

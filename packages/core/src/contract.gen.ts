@@ -4672,6 +4672,12 @@ export type ResourcesEditProps = SharedProps & {
      */
     record: ResourceRecord;
     /**
+     * The record's neighbours in the list that the page's `list` query holds, which the page asks for
+     * after it shows. `null` for a list that the user can't open. A page without a `list` query has none, as
+     * has a resource `withoutRecordNavigation`.
+     */
+    recordNavigation?: RecordNavigation | null;
+    /**
      * The badges of the managers' tabs, by relation, which the page loads after it shows.
      */
     relationManagerBadges?: {
@@ -4800,6 +4806,12 @@ export type ResourcesViewProps = SharedProps & {
      * The record, with the states of the entries that the page shows outside lazy sections.
      */
     record: ResourceRecord;
+    /**
+     * The record's neighbours in the list that the page's `list` query holds, which the page asks for
+     * after it shows. `null` for a list that the user can't open. A page without a `list` query has none, as
+     * has a resource `withoutRecordNavigation`.
+     */
+    recordNavigation?: RecordNavigation | null;
     /**
      * The badges of the managers' tabs, by relation, which the page loads after it shows.
      */
@@ -6842,6 +6854,34 @@ export interface RecordGroup {
      * or none for the records without a value.
      */
     title: string | null;
+}
+/**
+ * The neighbours of a record page's record in the list that the page's `list` query holds: the nearest
+ * before and after it in the list's order whose same page the user may open, and its place among the
+ * records that the list matches.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordNavigation".
+ */
+export interface RecordNavigation {
+    /**
+     * The route key of the record after it, or none for the last.
+     */
+    next: string | null;
+    /**
+     * The record's place in the list, from 1, or none for a record that the list doesn't match and one past
+     * the records that the backend counts.
+     */
+    position: number | null;
+    /**
+     * The route key of the record before it, or none for the first.
+     */
+    previous: string | null;
+    /**
+     * How many records the list matches, or none for more than the backend counts: the table's count
+     * limit, and 10,000 at most.
+     */
+    total: number | null;
 }
 /**
  * How a bulk action's run went on one selected record.
@@ -14025,6 +14065,11 @@ export interface Resource {
      * The schema version, always `VERSION`.
      */
     v: Version;
+    /**
+     * Whether a record's pages lead to no previous or next record, so that a link from the list to one
+     * leaves out the list's query.
+     */
+    withoutRecordNavigation?: boolean;
 }
 /**
  * The list page of a resource.

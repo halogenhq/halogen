@@ -60,7 +60,7 @@ async function pendingComment(page: Page, name: string) {
     await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
     await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
     await page.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 }
 
 const titlesOf = (table: Locator) => records(table).getByRole('cell').first().allInnerTexts();

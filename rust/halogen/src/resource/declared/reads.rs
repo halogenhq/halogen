@@ -10,11 +10,13 @@ use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
 use crate::resource::engine::finders::{find_key, record_links, related_options, tree_node, viewable_records};
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 use crate::resource::engine::options::{can_choose, record_options, record_options_for};
+use crate::resource::engine::record_navigation::record_navigation;
 use crate::resource::{
-    BoxFuture, ErasedRecord, IndexRecords, Narrowing, PageReader, RecordOptions, ResourceSchema as _, Seen, TableQuery,
-    ViewedRecords, changed_values,
+    BoxFuture, ErasedRecord, IndexRecords, Narrowing, PageReader, RecordAbility, RecordOptions, ResourceSchema as _,
+    Seen, TableQuery, ViewedRecords, changed_values,
 };
-use crate::schema::{self, props::ColumnSummaries};
+use crate::schema::props::{ColumnSummaries, RecordNavigation};
+use crate::schema::{self, Operation};
 use crate::{PanelUser, Resource};
 
 impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
@@ -69,6 +71,24 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>> {
         matching_keys(self.engine(Some(user)), query, except, limit)
+    }
+
+    fn record_navigation<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        key: Value,
+        query: TableQuery,
+        operation: Operation,
+    ) -> BoxFuture<'a, RecordNavigation> {
+        Box::pin(async move {
+            // A policy without `view` opens the View page to whom its `update` allows.
+            let ability = if operation == Operation::View && self.policy()?.declares_view {
+                RecordAbility::View
+            } else {
+                RecordAbility::Update
+            };
+            record_navigation(self.engine(user), key, query, ability).await
+        })
     }
 
     fn view_record<'a>(

@@ -76,7 +76,7 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await fillComment(page, `Second reader ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     // Create still lands on the new record.
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 
     await page.goto('/admin/forge/issues/create');
     await page.getByLabel('Number', { exact: true }).waitFor();

@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use super::record_navigation::{keeping_list, record_navigation_prop};
 use super::relation_managers::manager_props;
 use super::{form_action_runs, saved_views};
 use crate::cluster::{self, ClusterInfo, member_props};
@@ -27,7 +28,7 @@ use crate::render_hook::{self, HookPage};
 use crate::resource::pages::{applied, offer_related, saved_toast, saved_url, summarizes, table_schema};
 use crate::resource::{
     IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, PageReader, RecordLessPage, RecordOptions, SavedRecord,
-    Seen, TableQuery, Update, Write, WriteKind, lens_items,
+    Seen, TableQuery, Update, Write, WriteKind, key_segment, lens_items,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, IconNodes, Operation, PageComponent, Status};
@@ -828,6 +829,10 @@ async fn guest_record_page<U: PanelUser>(
         });
         props = props.with(prop, entries);
     }
+    if let Some(navigation) = record_navigation_prop(resource, None, seen.key(), request.uri().query(), Operation::View)
+    {
+        props = props.with("recordNavigation", navigation);
+    }
     let props = props
         .with("resource", schema_prop)
         .with("record", record)
@@ -1029,6 +1034,9 @@ async fn record_page<U: PanelUser>(
     };
     if resource.navigation().has_record_headings() {
         props = props.with("heading", heading(user, resource, &seen, page));
+    }
+    if let Some(navigation) = record_navigation_prop(resource, Some(user), seen.key(), request.uri().query(), page) {
+        props = props.with("recordNavigation", navigation);
     }
     // In a panel that broadcasts, the edit form follows the saves that other browsers make, and shows
     // who else has the record open.
@@ -1336,6 +1344,8 @@ pub(crate) struct UpdateQuery {
     #[serde(rename = "_autosave")]
     #[default]
     autosave: bool,
+    // The query of the list that the record was opened from, which its pages keep.
+    list: Option<String>,
 }
 
 // An autosave shows no toast, since the form's bar says it saved.
@@ -1400,11 +1410,13 @@ async fn update_record<U: PanelUser>(
         return respond_with(panel, saved, toast, |_| Redirect::back());
     }
     respond_with(panel, saved, toast, |saved| {
-        Redirect::to(match (query.section || query.autosave, saved.redirect.clone()) {
+        let url = match (query.section || query.autosave, saved.redirect.clone()) {
             (true, _) => saved_url(panel, slug, &saved, RedirectPage::Edit),
             (false, Some(redirect)) => redirect,
             (false, None) => saved_url(panel, slug, &saved, panel.writes.edit_page_redirect),
-        })
+        };
+        let record = panel.url(&format!("/{slug}/{}", key_segment(&saved.key)));
+        Redirect::to(keeping_list(url, &record, query.list.as_deref()))
     })
 }
 

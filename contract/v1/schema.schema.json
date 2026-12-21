@@ -7990,6 +7990,10 @@
                 "v": {
                     "$ref": "#/$defs/Version",
                     "description": "The schema version, always `VERSION`."
+                },
+                "withoutRecordNavigation": {
+                    "description": "Whether a record's pages lead to no previous or next record, so that a link from the list to one\nleaves out the list's query.",
+                    "type": "boolean"
                 }
             },
             "required": [
