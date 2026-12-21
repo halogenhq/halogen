@@ -93,7 +93,7 @@ test.describe('on a phone', () => {
             Math.max(...[...item.querySelectorAll('[data-column]')].map((part) => part.getBoundingClientRect().width)),
         );
         expect(widest, 'the lines below the actions take the card’s width').toBeGreaterThan(cardBox.width * 0.75);
-        const time = card.getByText(/ago$/).first();
+        const time = card.getByRole('time').first();
         const box = (await time.boundingBox())!;
         const hit = await page.evaluate(
             // Above the line, the trigger's hit area is still the value's, inside its definition rather than the card.

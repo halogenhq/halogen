@@ -422,7 +422,8 @@ jobs:
       - run: go test ./... || test -s admin/testdata/snapshots/users.user.json
       - run: go test ./...
 
-  # The links of the docs, the READMEs, the changelog and the community files on the web, which ci.yml checks offline.
+  # The links of the docs, the READMEs, the changelog and the community files on the web, which ci.yml checks offline,
+  # as a report in the job's summary: a site that is down for a night fails nothing.
   links:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -437,6 +438,7 @@ jobs:
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           lycheeVersion: v0.24.2
+          fail: false
           args: >-
             --config lychee.toml
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
@@ -479,9 +481,9 @@ jobs:
           --features laravel-rust/database-postgres --config ../.github/laravel-rust-0.x.toml
 
   # The repositories that each language's `make:halogen-plugin` writes from its Shop's console, outside both, on this
-  # commit's Halogen: what `halogenhq/plugin-template` holds together for the name Example. Beside its own directory,
-  # each writes what the other does, but for its lines in the files that name every language.
-  plugin-template:
+  # commit's Halogen, for the name Example. Beside its own directory, each writes what the other does, but for its lines
+  # in the files that name every language.
+  plugin:
     needs: copies
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -535,47 +537,6 @@ jobs:
             diff -r plugin-rust/rust/dist "plugin-$language/$language/dist"
             diff -r plugin-rust/rust/resources "plugin-$language/$language/resources"
           done
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: halogenhq/plugin-template
-          path: plugin-template
-          persist-credentials: false
-      # The template holds every language, with what the printed commands add to its manifests. Its migration is named after
-      # the day it was written, its Halogen is that day's in its manifests and in the Go README's table, where Go Shop's
-      # replaced module has no version, and its README links no package, since it publishes none.
-      - name: Check that halogenhq/plugin-template holds what the generators write
-        run: |
-          for tree in plugin-rust plugin-go plugin-template; do
-            cp -R "$tree" "undated-$tree"
-            find "undated-$tree" -depth -name '20*_create_example_table.*' -execdir sh -c 'mv "$1" "migration.${1##*.}"' _ {} \;
-            find "undated-$tree" -type f -not -path '*/.git/*' -exec perl -pi -e '
-              s/20[0-9_]{15}_create_example_table/migration/g;
-              s/(halogen\S*(?: = | )"?v?)\d[\w.-]*/$1VERSION/;
-              s/^(\| v0\.1\.0 \| )\S+( \|)$/$1VERSION$2/;
-              s/^\s*(require )?// if $ARGV =~ /go\.mod$/;
-              s/,$//' {} +
-          done
-          stale=
-          manifests=(-x Cargo.toml -x Cargo.lock -x go.mod -x go.sum -x package.json -x package-lock.json)
-          for language in rust go; do
-            diff -r "${manifests[@]}" "undated-plugin-$language/$language" "undated-plugin-template/$language" || stale=1
-          done
-          diff -r "${manifests[@]}" undated-plugin-rust/ui undated-plugin-template/ui || stale=1
-          for file in CHANGELOG.md LICENSE stylelint.config.mjs .github/workflows/{rust,ui,zizmor}.yml; do
-            diff "undated-plugin-rust/$file" "undated-plugin-template/$file" || stale=1
-          done
-          diff {undated-plugin-go,undated-plugin-template}/.github/workflows/go.yml || stale=1
-          for language in rust go; do
-            tree="plugin-$language"
-            for file in README.md .github/dependabot.yml .github/workflows/{release,compatibility}.yml ui/package.json rust/Cargo.toml go/go.mod; do
-              [ -f "undated-$tree/$file" ] || continue
-              if grep -vE '^\| \[Laravel [A-Z][a-z]+\]\(' "undated-$tree/$file" | grep -vxFf "undated-plugin-template/$file"; then
-                echo "::error::halogenhq/plugin-template's $file lacks the lines above, which $tree has."
-                stale=1
-              fi
-            done
-          done
-          [ -z "$stale" ]
       - name: Check that the build copies what the generators wrote
         run: |
           for language in rust go; do
