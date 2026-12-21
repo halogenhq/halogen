@@ -146,9 +146,8 @@ jobs:
           retention-days: 1
 
   # What the dashboard, the posts list and the post form take to load and to use, on each Forge, with its pages drawn by
-  # the browser and rendered by the server. The round trips, the requests and the bytes have budgets
-  # (conformance/browser/trace-budgets.ts), and the milliseconds only a report. The job's summary has the table, and the
-  # artifact the same numbers, which compare two commits.
+  # the browser and rendered by the server, as a report: the job's summary has the table, and the artifact the same
+  # numbers, which compare two commits. A page that the server renders must paint its content with the document.
   trace:
     name: trace (${{ matrix.backend }})
     needs: forge
