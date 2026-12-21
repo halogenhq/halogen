@@ -1,5 +1,5 @@
 // Package tests holds the test of the page "Keep large tables fast"
-// (docs/go/tables/large-tables.md).
+// (docs/tables/large-tables.md).
 package tests
 
 //#region tables/large-tables/8

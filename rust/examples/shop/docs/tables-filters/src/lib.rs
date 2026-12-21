@@ -1,4 +1,4 @@
-//! The filter examples for docs/tables and the soft-delete filter.
+//! The filter examples for docs/tables/filters.md.
 
 // The samples keep the reader's private items, which nothing calls.
 #![allow(dead_code)]

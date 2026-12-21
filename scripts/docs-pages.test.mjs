@@ -222,13 +222,7 @@ test('every folder lists its pages in its meta.json', () => {
     }
     for (const section of sections) {
         for (const slug of slugs.filter((slug) => existsSync(join(docs, slug, section)))) {
-            // The Resources and Test and deploy lanes move the last two pages out of the old Tables folders.
-            const remaining = meta(join(docs, slug, section)).pages.filter((item) => !isSeparator(item));
-            const moved = meta(join(docs, section)).pages;
-            const pending = (item) => ['large-tables', 'trashed-filter'].includes(item) && !moved.includes(item);
-            if (section !== 'tables' || !remaining.length || !remaining.every(pending)) {
-                problems.push(`docs/${slug}/${section}: the section is in docs/${section}; delete one of them`);
-            }
+            problems.push(`docs/${slug}/${section}: the section is in docs/${section}; delete one of them`);
         }
     }
     assert.deepEqual(problems, []);

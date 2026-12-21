@@ -1,4 +1,4 @@
-//! The samples of docs/rust/tables/large-tables.md.
+//! The samples of docs/tables/large-tables.md.
 
 pub mod stop_count_early {
     use crate::models::*;

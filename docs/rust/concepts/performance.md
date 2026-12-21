@@ -19,7 +19,7 @@ Every request to a panel's pages runs its middleware and asks the policy. Haloge
 
 Some props follow the page. The tabs' badge counts arrive after it, all from one query that selects keys and loads no model. The [summaries](../../tables/grouping.md#summaries) of every matching record come in a request of their own, so the rows wait for neither. A widget's data arrives right after the page, a chart's once it scrolls into view, and an `eager()` widget's with the page. A `lazy()` column computes its values for the rows of the page once the table shows.
 
-A [lazy list](../tables/large-tables.md#show-the-list-before-its-records) draws its page first, then fetches its records in a partial reload. Measure that reload for the list's queries. In The Forge's subscribers list, it reads a page of 50 records and their count in two queries, beside the five that open a moderator's request, and sends 2.1 kB.
+A [lazy list](../../tables/large-tables.md#show-the-list-before-its-records) draws its page first, then fetches its records in a partial reload. Measure that reload for the list's queries. In The Forge's subscribers list, it reads a page of 50 records and their count in two queries, beside the five that open a moderator's request, and sends 2.1 kB.
 
 The browser keeps the schema and the navigation across visits. The server still answers the navigation's checks on each visit, so that a role that changed shows at once, and sends the navigation again only when what it holds differs. The navigation lists the user's pinned [screens](../integrations/screens.md) too, one query of their table. A relationship filter's options depend on the user, so they travel in a prop of their own beside them.
 
@@ -291,7 +291,7 @@ A related label reads through the declared relationship, while policies and hook
 
 ## See also
 
-- How-to: [Keep large tables fast](../tables/large-tables.md)
+- How-to: [Keep large tables fast](../../tables/large-tables.md)
 - How-to: [Paginate and count](../../tables/search.md#pagination)
 - How-to: [Search a table](../../tables/search.md)
 - How-to: [Diagnose and tune performance](../deployment/performance.md)
