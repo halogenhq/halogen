@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -151,6 +152,9 @@ type Select struct {
 	editOptionForm         bool
 	tableSelect            bool
 	distinctSiblingOptions bool
+	codes                  *codes.Options
+	// The setter of a select of codes that a select of others called.
+	codeless string
 }
 
 // A form over a related model of its own, which a select's create option
@@ -188,6 +192,73 @@ type selectSource struct {
 func NewSelect[V any](field *V) *Select {
 	s := &Select{processing: maxItemsForProcessing}
 	s.field = newField(s, field)
+
+	return s
+}
+
+// NewTimeZoneSelect returns a field that chooses a time zone of the IANA
+// database, such as Asia/Ho_Chi_Minh, which it shows with its offset from
+// UTC. It writes the zone's name, and also takes a name that the database
+// keeps for another, such as the Asia/Saigon that a browser may report.
+func NewTimeZoneSelect[V any](field *V) *Select {
+	return newCodeSelect(field, schema.CodeKindTimeZone)
+}
+
+// NewCountrySelect returns a field that chooses a country, writes its
+// two-letter code of ISO 3166-1, such as VN, and shows its name in the
+// viewer's language:
+//
+//	form.NewCountrySelect(&v.CountryCode).Preferred("VN", "SG").Required()
+func NewCountrySelect[V any](field *V) *Select {
+	return newCodeSelect(field, schema.CodeKindCountry)
+}
+
+// NewCurrencySelect returns a field that chooses a currency, writes its
+// three-letter code of ISO 4217, such as VND, and shows its name in the
+// viewer's language. It leaves out the codes of funds, metals and tests.
+func NewCurrencySelect[V any](field *V) *Select {
+	return newCodeSelect(field, schema.CodeKindCurrency)
+}
+
+// NewLanguageSelect returns a field that chooses a language, writes its BCP
+// 47 tag and shows its name in the viewer's language. It offers the languages
+// of two letters, such as vi, and Only any tag, such as pt-BR.
+func NewLanguageSelect[V any](field *V) *Select {
+	return newCodeSelect(field, schema.CodeKindLanguage)
+}
+
+func newCodeSelect[V any](field *V, kind schema.CodeKind) *Select {
+	s := NewSelect(field)
+	s.codes = &codes.Options{Kind: kind}
+
+	return s
+}
+
+// Only makes a select of time zones, countries, currencies or languages
+// offer these codes alone, as in Only("VN", "SG", "TH"), which a write must
+// be among. The list is then short enough to need no search, which
+// Searchable adds back. The panel fails to boot when the standard has no such
+// code, or when one is named twice.
+func (s *Select) Only(code string, others ...string) *Select {
+	if s.codes == nil {
+		s.codeless = "Only"
+		return s
+	}
+	s.codes.Only = append([]string{code}, others...)
+
+	return s
+}
+
+// Preferred makes a select of time zones, countries, currencies or languages
+// show these codes first, in this order, before the others in the order of
+// their names. The panel fails to boot when the select doesn't offer one, or
+// when one is named twice.
+func (s *Select) Preferred(code string, others ...string) *Select {
+	if s.codes == nil {
+		s.codeless = "Preferred"
+		return s
+	}
+	s.codes.Preferred = append([]string{code}, others...)
 
 	return s
 }
@@ -252,7 +323,9 @@ func (s *Select) Boolean() *Select {
 	return s
 }
 
-// Multiple chooses several options, which a list column holds.
+// Multiple lets the user choose several options. The column must be a list,
+// such as a db.JSON[[]string], which a select on such a column always
+// writes, so this states it where the form is read.
 func (s *Select) Multiple() *Select {
 	s.multiple = true
 
@@ -748,15 +821,16 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	var problems []error
 	kind := valueType(column.Type).Kind()
-	list := bind.IsList(column.Type)
-	if s.multiple && !list {
+	// A select on a list column always writes a list.
+	multiple := bind.IsList(column.Type) || s.link != nil
+	if s.multiple && !multiple {
 		problems = append(problems, fmt.Errorf("the %s select chooses several options, which its column, of type %s, can't hold: use a list column", column.Column, column.Type))
 	}
 	if s.boolean && kind != reflect.Bool {
 		problems = append(problems, fmt.Errorf("the %s select chooses Yes or No, which its column, of type %s, can't hold: use a bool column", column.Column, column.Type))
 	}
-	if (s.minItems > 0 || s.maxItems > 0) && !s.multiple {
-		problems = append(problems, fmt.Errorf("the %s select bounds how many options it chooses: call Multiple", column.Column))
+	if (s.minItems > 0 || s.maxItems > 0) && !multiple {
+		problems = append(problems, fmt.Errorf("the %s select bounds how many options it chooses, which needs a list column", column.Column))
 	}
 
 	var source selectSource
@@ -820,8 +894,13 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if (len(s.decorators) > 0 || s.narrow != nil || len(s.searchColumns) > 0 || s.optionLabel != nil || s.optionsLimit != 0 || s.ignoreRecord) && s.relationship == nil && s.link == nil {
 		problems = append(problems, fmt.Errorf("the %s select narrows, searches, labels, describes or leaves a record out of its relationship's options, but it has no relationship: call Relationship", column.Column))
 	}
+	if s.codes != nil {
+		problems = append(problems, s.codeProblems(column)...)
+	} else if s.codeless != "" {
+		problems = append(problems, fmt.Errorf("the %s select calls %s, which names codes of NewTimeZoneSelect, NewCountrySelect, NewCurrencySelect or NewLanguageSelect: drop it", column.Column, s.codeless))
+	}
 	sources := 0
-	for _, set := range []bool{s.fixed, s.boolean, s.relationship != nil || s.link != nil, s.optionsFunc != nil, s.searchResults != nil, s.morph != nil} {
+	for _, set := range []bool{s.codes != nil, s.fixed, s.boolean, s.relationship != nil || s.link != nil, s.optionsFunc != nil, s.searchResults != nil, s.morph != nil} {
 		if set {
 			sources++
 		}
@@ -875,13 +954,13 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 			problems = append(problems, fmt.Errorf("the %s select's CreateOptionFormWith builds a form of %s, but the select chooses records of %s: take a *%s", column.Column, s.createForm.model, chosen, chosen.Name()))
 		}
 	}
-	if s.editOptionForm && s.multiple {
+	if s.editOptionForm && multiple {
 		problems = append(problems, fmt.Errorf("the %s select chooses several records, whose EditOptionForm can't tell which to edit: keep CreateOptionForm", column.Column))
 	}
 
 	var own []validation.Rule
 	switch {
-	case s.multiple:
+	case multiple:
 		if s.processing > 0 {
 			own = append(own, itemsCap{max: s.processing})
 		}
@@ -895,8 +974,8 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	case s.boolean:
 		own = append(own, sentBoolean)
 	}
+	var allowed []string
 	if s.fixed {
-		var allowed []string
 		for _, option := range fixed {
 			if !slices.Contains(disabled, option.Value) {
 				allowed = append(allowed, option.Value)
@@ -904,9 +983,18 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		}
 		own = append(own, in(allowed...))
 	}
+	if s.codes != nil {
+		own = append(own, in(s.codes.Accepted()...))
+	}
 	resolved, err := s.resolve(probe, own...)
 	if err != nil {
 		problems = append(problems, err)
+	}
+	if s.fixed {
+		problems = append(problems, defaultProblem(column.Column, resolved.base.Default, allowed))
+	}
+	if s.codes != nil {
+		problems = append(problems, defaultProblem(column.Column, resolved.base.Default, s.codes.Accepted()))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
@@ -922,6 +1010,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		Relationship:    source.relationship,
 		OptionsFrom:     optionsFrom,
 	}
+	if s.codes != nil {
+		sel.OptionsSource = s.codes.Source()
+	}
 	if s.link != nil {
 		sel.Relationship = relationshipOf(s.titleColumn)
 	}
@@ -931,7 +1022,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.ignoreRecord {
 		sel.Relationship.IgnoreRecord = new(true)
 	}
-	if s.multiple {
+	if multiple {
 		if sel.Default == nil {
 			sel.Default = []byte("[]")
 		}
@@ -944,8 +1035,8 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	setFlags(map[**bool]bool{
 		&sel.Boolean:                      s.boolean,
-		&sel.Multiple:                     s.multiple,
-		&sel.Searchable:                   s.searchable,
+		&sel.Multiple:                     multiple,
+		&sel.Searchable:                   s.searchable || s.codes != nil && s.codes.Only == nil,
 		&sel.SearchResults:                s.searchResults != nil || s.morph != nil,
 		&sel.Nullable:                     isNullable(column.Type) && s.link == nil,
 		&sel.Reorderable:                  s.reorderable,
@@ -987,12 +1078,14 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		return component, []bind.Input{input}, err
 	}
 	input.Wire, input.Dehydrate = unwrapped(column.Type)
+	withoutEmptyChoice(&input, column.Type, described.values())
 	input.Related = source.related
 	input.Exists = source.exists
 	input.Options = source.options
 	input.OptionLabels = source.labels
 	input.SearchResults = s.searchResults != nil
 	input.Holds = source.holds
+	input.Codes = s.codes
 	if s.tableSelect {
 		input.Records = source.records
 	}
@@ -1003,6 +1096,21 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Select: sel})
 
 	return component, []bind.Input{input}, err
+}
+
+func (s *Select) codeProblems(column bind.Field) []error {
+	var problems []error
+	if !bind.IsCode(column.Type) {
+		problems = append(problems, fmt.Errorf("the %s select writes a code, which its column, of type %s, can't hold: use a text column or a list of text", column.Column, column.Type))
+	}
+	if err := s.codes.Check(); err != nil {
+		problems = append(problems, fmt.Errorf("the %s select %w", column.Column, err))
+	}
+	if len(s.disabledOptions) > 0 || s.disabledFunc != nil {
+		problems = append(problems, fmt.Errorf("the %s select disables options, which are the codes of a standard: name those that it offers with Only", column.Column))
+	}
+
+	return problems
 }
 
 func (s *Select) parents(probe *bind.Probe) ([]string, error) {

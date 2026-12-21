@@ -43,6 +43,7 @@ pub mod auth;
 mod boot;
 pub mod broadcast;
 pub mod cluster;
+mod codes;
 pub mod collaboration;
 mod console;
 pub mod csp;
@@ -128,8 +129,8 @@ pub use http::middleware::is_session_read_only;
 pub use icon_set::IconSet;
 pub use model_column::{
     Boolean, Code, DateTime, FileNames, FilePath, HasRelation, HoldsValue, IntoModelColumns, LocaleMap, ModelColumn,
-    MorphColumn, Numeric, Position, RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList,
-    TextMap, TextPairs, Time, TimeOfDay,
+    MorphColumn, Numeric, Position, RichContent, Searchable, SliderValue, StandardCode, Ternary, Text, TextInputValue,
+    TextList, TextMap, TextPairs, Time, TimeOfDay,
 };
 pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, NavigationParent, Sidebar};
 pub use notification::{Notification, NotificationAction};

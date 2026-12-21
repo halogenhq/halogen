@@ -30,7 +30,7 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 | What the development server answers | `conformance/dev-mcp/cases.json`, and `search.json` for the docs search | `cargo test -p halogen-demo --test panel dev_mcp`, `go test ./tests/panel` in the Go Forge |
 | A builder's JSON | `conformance/corpus/v1/` and each language's declarations | `cargo test -p halogen --test parity`, `go test ./halogentest/parity` |
 | The wire types | `contract/v1`, the corpus and `conformance/contract` | `npm test --workspace @halogenhq/conformance`, `cargo test -p halogen-schema --test contract`, `go test ./schema` |
-| Expressions, field states, wire names, stored names, averages, stat ranges, icon sets | `conformance/vectors/` | Each backend's unit tests, and core's for expressions and field states |
+| Expressions, field states, wire names, stored names, averages, stat ranges, the standards' codes, icon sets | `conformance/vectors/` | Each backend's unit tests, and core's for expressions and field states |
 | What a run streams, and the message that core builds of it | `conformance/assistant/streams/` | `cargo test -p halogen --lib assistant::transcript`, `go test . -run StreamCase`, `npm test --workspace @halogenhq/core -- assistant-stream` |
 | What a provider sends and reads on its wire | `conformance/assistant/providers/<wire>/` | `cargo test -p halogen --lib assistant::providers`, `go test ./assistant` |
 | What a generator writes | The unit tests of `rust/halogen/src/console/` and `go/console/` | `cargo test -p halogen --lib console`, `go test ./console` |
@@ -59,7 +59,7 @@ Before a push, run the format, the lint and the types of what you changed, as `A
 | `rust-test` | `cargo nextest run <packages> --cargo-profile ci --locked --no-fail-fast` on PostgreSQL 19, in three legs. The crates' leg takes `halogen`, `halogen-macros`, `halogen-schema`, `halogen-react`, `halogen-redirects` and `halogen-forge-theme`, then `halogen`'s unit tests and its `search_engine` test with `--features dev-mcp,search`, since the compile-fail cases expect the default features' errors, and the doctests with `cargo test --doc`. Shop's leg takes `halogen-shop`, then each docs crate in a run of its own, and the previews' crate last with `--build-jobs 2`. The Forge's leg takes `halogen-demo` |
 | `go-lint` | `gofmt -l go`, `go generate ./schema` in `go/` with no change, then in `go/`, Go Shop, the Go Forge and its Redirects: `go mod tidy -diff` and govulncheck. golangci-lint runs on all but Shop, whose lint runs in `go-test`, after the tests whose build it reads |
 | `go-test` | Three legs. The module's: `go test ./...` and `go test -tags halogen_dev_mcp ./console` in `go/`, then the Go Forge and its Redirects on SQLite. Shop's: `go test ./...` on SQLite, and its golangci-lint. PostgreSQL 19's: the Go Forge, its Redirects and Shop's `./tests/smoke` |
-| `docs` | lychee offline with `lychee.toml`, and `cargo test -p halogen-shop --test docs_pages` |
+| `docs` | lychee offline with `lychee.toml`, and `npm run test:docs`, each language's rendering of the pages against both Shops |
 | `e2e` | The browser suite and its trace against both Forges, when the pull request carries the `e2e` label |
 | `full` | `full.yml`, each night on `main`, on a push to a release branch and for a dispatch with `full` |
 

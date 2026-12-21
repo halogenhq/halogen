@@ -84,6 +84,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./screens` | The data of each part of a screen. Its writes are the panel's visits |
 | `./markdown` | Markdown made safe: a field's or an entry's (`renderMarkdown`), and what the model wrote (`renderAnswer`) |
 | `./side-panel` | The handle that sizes the side panel |
+| `./codes` | The codes of a standard by the names that `Intl` gives them, for a select of codes and for a value that shows one |
 | `./chart`, `./formatted-value`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |
 | `./lang/en.json`, `./tokens.css`, `./preset.css`, `./fonts.css`, `./plugin.css` | The catalog and the stylesheets |
 

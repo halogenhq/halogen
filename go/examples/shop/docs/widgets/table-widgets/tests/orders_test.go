@@ -1,5 +1,5 @@
 // Package tests holds the tests of the page "Table widgets"
-// (docs/go/widgets/table-widgets.md), and boots its widgets on the home of
+// (docs/widgets/table-widgets.md), and boots its widgets on the home of
 // Shop's panel.
 package tests
 

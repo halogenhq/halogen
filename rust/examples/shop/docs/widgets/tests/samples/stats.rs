@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/widgets/stats.md.
+//! The test samples of docs/widgets/stats.md.
 
 mod testing {
     //#region widgets/stats/16

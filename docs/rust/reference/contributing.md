@@ -126,7 +126,7 @@ Use a database dedicated to your checkout. Start browser servers on a free port 
 
 ## Write the docs
 
-Read `.agents/skills/writing-halogen-docs/SKILL.md`, its `outline.md` and `shop.md`. Rewrite each affected page as a whole, with the same section anchors in the Rust and Go pages. Common protocol and browser details go in `docs/shared`.
+Read `.agents/skills/writing-halogen-docs/SKILL.md`, its `outline.md` and `shop.md`. Rewrite each affected page as a whole. A page of `docs/<section>` is written once for both languages: Rust's and Go's words differ only in `:::rust` and `:::go` blocks and `:rust[…]` and `:go[…]` spans, and each language's rendering has the same H2 and H3 headings. A section that keeps a page for each language, under `docs/rust` and `docs/go`, keeps the same section anchors in both. Common protocol and browser details go in `docs/shared`.
 
 A Rust sample is a region of the Shop file that owns it. Paths in this table start at `rust/examples/shop/`.
 
@@ -140,29 +140,29 @@ A Rust sample is a region of the Shop file that owns it. Paths in this table sta
 | The newest upgrade guide's code | Trybuild cases in `tests/compile_fail/upgrade/` for the code before, and the docs crate `docs/upgrade` for the code after |
 | An older upgrade guide's code | Frozen in `samples/upgrade/<guide>.rs`, such as `0-3.rs` |
 
-Put `//#region <id>` and `//#endregion <id>` on separate lines around exactly what the reader writes. An ID is the page's path under its language's docs without `.md`, then a descriptive name, such as `forms/text-input/customer-email`. Existing numbered IDs, `<page>/<n>`, stay as they are.
+Put `//#region <id>` and `//#endregion <id>` on separate lines around exactly what the reader writes. An ID is the page's slug, then a descriptive name, such as `forms/text-input/customer-email`. Existing numbered IDs, `<page>/<n>`, stay as they are.
 
-A page shows the region with `::include[<file>#<id>]`, on a line of its own between blank lines, with the file's path relative to the page. `meta` gives the reader's file title and any preview description. For a trybuild case, add `lang="rust,compile_fail"` and quote the diagnostic in a `text` block right after it. Pages hold no Rust or Go code of their own.
+A page shows the region with `::include[<file>#<id>]`, on a line of its own between blank lines, with the file's path relative to the page. On a page that both languages share, the Rust and the Go include of one sample stand side by side, and each language's rendering keeps its own. `meta` gives the reader's file title and any preview description. For a trybuild case, add `lang="rust,compile_fail"` and quote the diagnostic in a `text` block right after it, both in a `:::rust` block. Pages hold no Rust or Go code of their own.
 
 A sample with a `preview` has a frozen scene in `conformance/previews/<region>.json`. The scene holds the parts that both implementations compare, such as the form, the table, the infolist, the record actions, a resource page's props, a widget's data or a toast. Beside them are the records and options that only the renderer and the site read.
 
 The previews' crate builds each previewed sample's parts, or requests its resource page from seeded Shop as an admin, and compares them with the scene. When they differ, the test fails and writes the sample's parts under the crate's `CARGO_TARGET_TMPDIR`. Review them, then change the scene by hand.
 
-Run the Cargo commands in `rust/` and lychee at the repository root.
+Run the Cargo commands in `rust/`, and npm and lychee at the repository root.
 
 ```shell
-cargo test -p halogen-shop --test docs_pages
+npm run test:docs
 cargo test -p halogen-shop-docs-forms
 cargo test -p halogen-shop-docs-previews --test forms
 TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail
 lychee --config lychee.toml --offline 'docs/**/*.md' README.md
 ```
 
-- `docs_pages` checks pages, sidebars, front matter, both Shops' includes and regions, quoted errors, preview scenes, links and anchors.
+- `test:docs` checks sidebars, front matter, each language's rendering of every page with its headings, both Shops' includes and regions, quoted errors, preview scenes, links and anchors.
 - Each docs crate, such as `halogen-shop-docs-forms`, compiles its group's variants and runs its test samples against seeded Shop.
 - `halogen-shop-docs-previews` compares each previewed sample with its frozen scene, one target per section, and each scene is a test of its own.
 - `compile_fail` runs the rejected programs and compares their diagnostics with the adjacent `.stderr` files. The override above rewrites those files, so review them and run the test again without it.
-- CI's `docs` job checks links offline, and the nightly run checks web links too.
+- CI's `docs` job checks links offline and runs `test:docs`, and the nightly run checks web links too.
 
 ## Follow the conventions
 

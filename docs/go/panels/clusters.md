@@ -13,7 +13,7 @@ prerequisites:
 filament: Clusters
 ---
 
-Put Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../resources/index.md) keeps its own pages and policy. [Schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../widgets/dashboards.md) join the same cluster, whether you register them or a plugin does.
+Put Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../resources/index.md) keeps its own pages and policy. [Schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../../widgets/dashboards.md) join the same cluster, whether you register them or a plugin does.
 
 ## Declare the cluster
 

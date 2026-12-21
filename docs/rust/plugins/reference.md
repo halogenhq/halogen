@@ -241,7 +241,7 @@ the panel at `/admin` can't boot:
 - ShopDashboard leaves out the widget `out-of-stock`, which the panel doesn't add: drop the `without`
 ```
 
-A custom widget's component goes through the same asset module check as the plugin's other components. [Build a dashboard](../widgets/dashboards.md) describes the grid.
+A custom widget's component goes through the same asset module check as the plugin's other components. [Build a dashboard](../../widgets/dashboards.md) describes the grid.
 
 ## Startup hook [#boot]
 

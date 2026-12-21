@@ -1,0 +1,28 @@
+error[E0277]: a column of type `i32` holds no codes of a standard
+ --> tests/ui/select_country_on_a_number_column.rs:8:46
+  |
+8 |     let _ = Form::<Venue>::new().components([Select::country(Venue::capacity)]);
+  |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't text or a list of text
+  |
+  = help: the trait `StandardCode` is not implemented for `i32`
+  = note: a code is the text of a `String` or `Json<Vec<String>>` column, or of an `Option` of one
+help: the following other types implement trait `StandardCode`
+ --> src/model_column.rs
+  |
+  | impl StandardCode for String {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `String`
+  | impl StandardCode for Vec<String> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<String>`
+  | impl StandardCode for Json<Vec<String>> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<Vec<String>>`
+  | impl<T: StandardCode> StandardCode for Option<T> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+note: required by a bound in `halogen::form::Select::<M, V>::country`
+ --> src/form/fields/select.rs
+  |
+  | impl<M, V: FormValue> Select<M, V> {
+...
+  |     pub fn country<C>(column: C) -> Select<M, V, Codes>
+...
+  |         V: StandardCode,
+  |            ^^^^^^^^^^^^ required by this bound in `Select::<M, V>::country`

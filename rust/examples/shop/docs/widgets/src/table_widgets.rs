@@ -1,4 +1,4 @@
-//! The samples of docs/rust/widgets/table-widgets.md.
+//! The samples of docs/widgets/table-widgets.md.
 
 pub mod usage {
     //#region widgets/table-widgets/1

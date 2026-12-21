@@ -749,6 +749,21 @@ impl<T: TextList> TextList for Option<T> {
     const NULLABLE: bool = true;
 }
 
+/// A column type that holds codes of a standard, such as a country's, which `Select::time_zone`,
+/// `Select::country`, `Select::currency` and `Select::language` write, and a text column's
+/// `country_name` and its like name: text, or a list of it.
+#[diagnostic::on_unimplemented(
+    message = "a column of type `{Self}` holds no codes of a standard",
+    label = "this column isn't text or a list of text",
+    note = "a code is the text of a `String` or `Json<Vec<String>>` column, or of an `Option` of one"
+)]
+pub trait StandardCode {}
+
+impl StandardCode for String {}
+impl StandardCode for Vec<String> {}
+impl StandardCode for Json<Vec<String>> {}
+impl<T: StandardCode> StandardCode for Option<T> {}
+
 /// A column type that holds text by key, which `KeyValue` edits a row per key of: a JSON object, whose
 /// keys keep no order, or a JSON list of `(key, value)` pairs, which keeps the order that the user gives
 /// them.

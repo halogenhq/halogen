@@ -3,7 +3,7 @@ use halogen::{ActionResult, Icon, Input};
 use serde::{Deserialize, Serialize};
 
 use crate::admin::newsroom::Newsroom;
-use crate::admin::resources::{StaffResource, time_zone_label, time_zones_matching};
+use crate::admin::resources::StaffResource;
 use crate::models::User;
 
 /// How the newsroom reaches a staff member.
@@ -28,10 +28,8 @@ impl halogen::RecordPage for ContactDetailsPage {
                 .max_length(255)
                 .unique_in(User::email)
                 .validation_message(RuleKind::Unique, Newsroom::StaffAddressTaken),
-            Select::new(Contact::timezone)
+            Select::time_zone(Contact::timezone)
                 .label(Newsroom::StaffTimeZone)
-                .search_results_with(time_zones_matching)
-                .option_label_with(time_zone_label)
                 .placeholder(Newsroom::StaffHanoi)
                 .helper_text(Newsroom::StaffTimeZoneHelp),
         ))

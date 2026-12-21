@@ -34,7 +34,7 @@ List the panel in `laravel.Options.Packages` in `bootstrap/app.go`. The tables g
 | `ResourcesFunc` | No functions | [Actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) on every resource, at boot |
 | `Pages` | Empty | [Schema pages](../pages/schema-pages.md), each a value configured for this panel |
 | `CustomPages` | Empty | [Custom pages](../pages/custom-pages.md) |
-| `Dashboards` | None | The [home dashboard](../widgets/dashboards.md), at the empty slug, and the others |
+| `Dashboards` | None | The [home dashboard](../../widgets/dashboards.md), at the empty slug, and the others |
 | `Widgets` | None | Home dashboard widgets, after its own |
 | `HomeURL`, `HomeURLFunc` | No override | Fixed or per-user home destination |
 | `Profile` | None | [Account page](../users-and-access/profile.md) |

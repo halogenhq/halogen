@@ -2734,6 +2734,27 @@
                 }
             ]
         },
+        "CodeKind": {
+            "description": "The standard that a code comes from. The renderer writes the code's name in the viewer's language.",
+            "oneOf": [
+                {
+                    "const": "timeZone",
+                    "description": "A name of the IANA time zone database, such as `Asia/Ho_Chi_Minh`, shown with its offset from UTC."
+                },
+                {
+                    "const": "country",
+                    "description": "A two-letter country code of ISO 3166-1, such as `VN`."
+                },
+                {
+                    "const": "currency",
+                    "description": "A three-letter currency code of ISO 4217, such as `VND`."
+                },
+                {
+                    "const": "language",
+                    "description": "A BCP 47 language tag, such as `vi` or `pt-BR`."
+                }
+            ]
+        },
         "Color": {
             "description": "A color from the panel's palette, as Filament names them, or one that the panel registers, as\n`custom:<name>` with a kebab-case name. The renderer maps each one to a theme color that works in\nlight and dark mode.",
             "oneOf": [
@@ -6975,6 +6996,35 @@
             ],
             "description": "The fields whose values the options of a `Select` depend on: one field, sent to the\nfield-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their\norder."
         },
+        "OptionsSource": {
+            "description": "The codes of a standard that a `Select` offers. The renderer names each in the viewer's language\nand sorts them by name.",
+            "properties": {
+                "codes": {
+                    "description": "The codes that the select offers. The value may be another that the server takes, such as a\ntime zone's former name, which the renderer names too.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "kind": {
+                    "$ref": "#/$defs/CodeKind",
+                    "description": "The standard that the codes come from."
+                },
+                "preferred": {
+                    "description": "Those of `codes` that show first, in this order.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "kind",
+                "codes"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
         "Page": {
             "description": "A page of the panel besides the resources', such as its settings: a form of fields, entries and\nlayouts, which it submits when it has a submit handler, and the actions in its header.",
             "properties": {
@@ -8820,6 +8870,10 @@
                             "$ref": "#/$defs/OptionsFrom",
                             "description": "The fields whose values the options depend on, which the renderer loads them for from the\nfield-options endpoint."
                         },
+                        "optionsSource": {
+                            "$ref": "#/$defs/OptionsSource",
+                            "description": "The codes that are the options, such as every country's."
+                        },
                         "position": {
                             "$ref": "#/$defs/SelectPosition",
                             "description": "The side that the list opens on. Without one, it opens below, or above where there is no room\nbelow."
@@ -10316,6 +10370,10 @@
                 "list": {
                     "description": "Whether a list shows one item per line, rather than separated by commas.",
                     "type": "boolean"
+                },
+                "nameOf": {
+                    "$ref": "#/$defs/CodeKind",
+                    "description": "Shows the name of the code that the value holds, such as \"Vietnam\" for `VN`."
                 },
                 "numeric": {
                     "$ref": "#/$defs/NumberFormat",

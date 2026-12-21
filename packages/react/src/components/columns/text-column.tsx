@@ -12,6 +12,7 @@ import {
     type TextSize,
     type Translator,
 } from '@halogenhq/core';
+import { codeName } from '@halogenhq/core/codes';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { awaitsLazyState } from '@halogenhq/core/table';
@@ -28,7 +29,7 @@ import { Button } from '@/components/ui/button';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
-import { useTranslator } from '@/lib/i18n';
+import { useLanguage, useTranslator } from '@/lib/i18n';
 
 export const TEXT_SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
 
@@ -276,6 +277,7 @@ export type TextFormat = Pick<
     | 'color'
     | 'colors'
     | 'labels'
+    | 'nameOf'
     | 'format'
     | 'numeric'
     | 'prefix'
@@ -285,7 +287,10 @@ export type TextFormat = Pick<
     | 'timezone'
     | 'dateStyle'
     | 'timeStyle'
->;
+> & {
+    // The codes that `nameOf` names beside the value's, whose name one of them may share.
+    codes?: string[];
+};
 
 type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 
@@ -293,12 +298,13 @@ export function TextItem({ format, item, last }: ItemProps) {
     const t = useTranslator();
     const timeZone = useTimeZone();
     const locale = useFormattingLocale();
+    const language = useLanguage();
     if (format.format === 'since') use(RecordsContext);
     const tone = forValue(format.colors, item)?.color ?? format.color ?? undefined;
     const content = (
         <>
             {format.prefix}
-            {formatted(format, item, format.timezone ?? timeZone, locale, t)}
+            {formatted(format, item, format.timezone ?? timeZone, locale, language, t)}
             {format.suffix}
         </>
     );
@@ -311,9 +317,24 @@ export function TextItem({ format, item, last }: ItemProps) {
     );
 }
 
-function formatted(options: TextFormat, item: unknown, timeZone: string, locale: string, t: Translator): ReactNode {
+function formatted(
+    options: TextFormat,
+    item: unknown,
+    timeZone: string,
+    locale: string,
+    language: string,
+    t: Translator,
+): ReactNode {
     const label = forValue(options.labels, item)?.label;
     if (label !== undefined) return <Cut text={label} options={options} />;
+    if (options.nameOf && typeof item === 'string') {
+        // The server that renders the page may name the code otherwise than the browser.
+        return (
+            <span suppressHydrationWarning>
+                <Cut text={codeName(options.nameOf, item, language, options.codes)} options={options} />
+            </span>
+        );
+    }
     if (typeof item === 'boolean') return t(item ? 'values.true' : 'values.false');
     const number = options.numeric && formatNumber(item, { locale, ...options.numeric });
     if (number) return number;

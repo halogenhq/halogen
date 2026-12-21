@@ -15,12 +15,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `Panel.Records` opens a resource's reads, writes and actions to the application's own code and to plugins, and `panels.Panel(ctx, id)` finds a panel outside its requests.
 - Go: `make:halogen-resource --generate` writes the fields, columns and filters that Rust's writes, and `make:halogen-relation-manager` takes `--generate`, short `-G`.
 - Restore an earlier value from a record's timeline, in Rust and Go: `restorable` on `#[halogen::resource]` (`Restorable()` in Go) offers **Restore** on an entry that kept old values, for the whole change or one field. The preview reads the record as it stands in the stale save's merge dialog, and the restore runs through the resource's update, with its policy, field access, validation, hooks and version check. A secret, a file, a relationship, a value that the entry didn't keep and a field that the reader can't write are refused, each under its field. The restore's own entry, `values_restored`, names the entry it restored from. The contract's `ActivityEntry` takes `restoreUrl` and `restoredFrom`, `ActivityChange` takes `restorable`, and `ActivityRestorePreview` and `ActivityRestoreWrite` describe the restore's routes. The activity log's table takes a `restored_from` column and its store a `find` ([upgrade](https://halogenhq.dev/rust/docs/0.x/upgrade/0-5#restored-from)). The Forge's editors restore a post's headline and teaser, and its admins a colleague's details. [Restore an earlier value](https://halogenhq.dev/rust/docs/0.x/resources/activity-log#restore-an-earlier-value).
+- A select of time zones, countries, currencies or languages, in Rust and Go: `Select::time_zone(User::timezone)`, `country`, `currency` and `language` in Rust, and `form.NewTimeZoneSelect(&u.Timezone)`, `NewCountrySelect`, `NewCurrencySelect` and `NewLanguageSelect` in Go. Each writes the standard's code, checks it on the server and shows its name in the viewer's language, a time zone with its offset. `only` offers some codes and `preferred` puts some first. `country_name` (`CountryName` in Go) and its like show a code's name in a `TextColumn` or a `TextEntry`.
 - **Previous record** and **Next record** on the Edit and View pages, on `K` and `J`, lead through the list that the page was opened from, in Rust and Go: its tab, search, filters, sort and group, or its lens, under the same scope and policy, with the record's place in it. The record's link carries the list in `list`, and a save keeps it. `without_record_navigation` (`WithoutRecordNavigation`) turns it off for a resource. The Forge's moderators work the pending comments with it. [Move through the list](https://halogenhq.dev/rust/docs/0.x/resources/view-page#move-through-the-list).
 
 ### Changed
 
 - **Breaking:** Rust: a resource without pages refuses `ApiAccess::input` at boot, as in Go, and names its input with `input = ..` on `#[halogen::resource]`.
 - Rust: a resource may declare its `table` without a `form`, as in Go, and its Create and Edit pages have no fields.
+- A select, a radio, toggle buttons or a checkbox list that starts with a value that none of its fixed options holds, or that it disables, fails the boot, in Rust and Go, since no create could save it: add the option, or start with another.
 - **Breaking:** `J` and `K` open the next and the previous record on the Edit and View pages, so an action of their header that binds either alone fails the boot, in Rust and Go. Give the action another key, or set `without_record_navigation` (`WithoutRecordNavigation`) on the resource.
 
 ### Fixed
@@ -30,6 +32,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the panel boots with what `--generate` writes over a bool, a column with a database default, or an `OrderItem` beside an `Order` with `Items`.
 - Go: the `halogen.*` spans cover an export, a reorder, the global search and an imported row's check, query and write, as in Rust.
 - Rust: `--generate` writes a text input and a column for a `Decimal`, as in Go.
+- In Go, a create checks the value of a `Default` or a `DefaultFunc` against its field's rules, as in Rust. It wrote the value unchecked where the request left the field out.
+- In Go, a `Select` on a list column chooses several with or without `Multiple`, as toggle buttons do and as in Rust. Without it, the select sent one value, which every save refused.
+- In Go, the JSON Schema of a list or a map in a column that isn't a pointer takes no `null`, in `describe-resources` and the API's document, as in Rust.
+- A select, a radio or toggle buttons save no blank text, in Rust and Go. A text of spaces, which Laravel's rules skip, is a `422`, and an empty text chooses nothing, which is `null`. In Go, such a field of a column that isn't a pointer refuses a save with nothing chosen, as Rust does, where it wrote the column's empty value: give "" an option of its own where the column takes it.
 
 ### Progress bars
 

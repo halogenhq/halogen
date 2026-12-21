@@ -41,7 +41,7 @@ The [panel](../panels/index.md) registers them with `Pages`, `CustomPages` and `
 
 ## Reference
 
-- [Dashboards](../widgets/dashboards.md)
+- [Dashboards](../../widgets/dashboards.md)
 - [Record pages](../resources/record-pages.md)
 - [Panel configuration](../panels/configuration.md)
 

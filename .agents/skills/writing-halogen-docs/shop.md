@@ -146,9 +146,8 @@ The seed is fixed rows in `database/seeders/`, `team`, `catalog` and `sales` in 
 | `mark_as_shipped`, `customer_view`, `product_view`, `schema_snapshots`, `stock_alerts_plugin` | Shipping, the View pages, the order schema that each role receives, and the plugin. Pages include them by region. |
 | `plugin_crate` | A plugin crate's test on `halogen::testing::plugin_app` |
 | `compile_fail` | The samples that the compiler rejects |
-| `docs_pages` | [The pages](SKILL.md#check-the-pages) |
 
-The docs' samples have crates of their own under `docs/`: [the sample homes](SKILL.md#rust-sample-homes) list them, and `docs/previews` compares the previewed ones with `conformance/previews`.
+The docs' samples have crates of their own under `docs/`: [the sample homes](SKILL.md#rust-sample-homes) list them, and `docs/previews` compares the previewed ones with `conformance/previews`. `npm run test:docs`, at the repository's root, checks [the pages](SKILL.md#check-the-pages) against both Shops.
 
 ## Go Shop
 

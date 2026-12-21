@@ -12,7 +12,7 @@ prerequisites:
 filament: Resource widgets
 ---
 
-Show stock counts above the product list or a customer's spending below their record. A widget is a type whose `Content` method builds its content for the request, as [Write a widget](../widgets/write-a-widget.md) shows, and its context tells it which page and record it serves.
+Show stock counts above the product list or a customer's spending below their record. A widget is a type whose `Content` method builds its content for the request, as [Write a widget](../../widgets/write-a-widget.md) shows, and its context tells it which page and record it serves.
 
 ## Register a list summary
 
@@ -74,7 +74,7 @@ Check each page with [the widget assertions](../testing/pages-and-widgets.md), `
 
 ## See also
 
-- Reference: [Stats widgets](../widgets/stats.md)
+- Reference: [Stats widgets](../../widgets/stats.md)
 - How-to: [Add a View page](view-page.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

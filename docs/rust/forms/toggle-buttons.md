@@ -81,13 +81,13 @@ Each of these panics, so that the panel fails to boot:
 
 ### Initial value [#default]
 
-`default` starts the Create page on a choice, Draft in the product's form, and a create writes it when the input leaves the field out. On a list column it takes a list. The Edit page shows the record's value. A default that the column can't take panics, so that the panel fails to boot.
+`default` starts the Create page on a choice, Draft in the product's form, and a create writes it when the input leaves the field out. On a list column it takes a list. The Edit page shows the record's value. A default that the column can't take panics, so that the panel fails to boot. One that no button holds, or whose button is disabled, fails the boot too.
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-`default_with` takes the signed-in user and returns a value of the column, which a create also writes when the input leaves the field out. A value that the column can't take is a server error when the page opens.
+`default_with` takes the signed-in user and returns a value of the column, which a create also writes when the input leaves the field out. A value that the column can't take is a server error when the page opens. A create checks the value against the options.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default_with)
 

@@ -19,7 +19,7 @@ Each toolchain has its own root. All three read the neutral files in place. A pa
 | `contract` | `v1/`, one JSON Schema 2020-12 file per area, joined by file-relative `$ref`s with no `$id`, and `README.md`, its rules: versions, the query string, wire names |
 | `conformance/corpus` | What the builders emit for every built-in in its states, frozen by `v1.sha256`. Every renderer draws it |
 | `conformance/contract` | The presence cases: each field that may be absent or `null`, in each state |
-| `conformance/vectors` | The cases that every backend's logic answers the same: expressions (`expr-cases.json`) and field states (`field-state-cases.json`), which core runs too, wire names (`names.json`), the names of the abilities that a panel checks (`ability-names.json`), the names and keys that a backend stores in the framework's string columns (`stored-names.json`), a decimal column's average (`averages.json`) and the periods that a stat's range compares (`stat-ranges.json`) |
+| `conformance/vectors` | The cases that every backend's logic answers the same: expressions (`expr-cases.json`) and field states (`field-state-cases.json`), which core runs too, wire names (`names.json`), the names of the abilities that a panel checks (`ability-names.json`), the names and keys that a backend stores in the framework's string columns (`stored-names.json`), a decimal column's average (`averages.json`) and the periods that a stat's range compares (`stat-ranges.json`). `codes.json` holds the countries, currencies, languages and time zones that a select of codes offers and a write accepts, and `code-cases.json` what such a select boots with, takes and refuses |
 | `conformance/parity` | What builder parity allows: `known-missing.json`, the corpus files that a language doesn't build yet with the phase that will, and `accepted.json`, the differences kept on purpose with their reason |
 | `conformance/http` | The HTTP cases by area, described by `case.schema.json`: each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource. `smoke/` and `samples/` are for both Shops: `smoke/` walks each resource, and `samples/` runs the docs' samples that need a database, such as a translatable field |
 | `conformance/dev-mcp` | The development server's tools with what each takes and answers (`server.json`), the calls that both Forges answer the same (`cases.json`) and the docs search's rule with its cases (`search.json`) |
@@ -44,7 +44,7 @@ Each toolchain has its own root. All three read the neutral files in place. A pa
 | `packages/core` | `@halogenhq/core`: the types generated from the contract, the logic that every renderer runs, the registry, the custom elements' contract, the design tokens' CSS and the `en` catalog |
 | `packages/react` | `@halogenhq/react`: pages, layouts, components, hooks, and the generators' stubs in `stubs/` |
 | `packages/conformance` | `@halogenhq/conformance`: the suites that a renderer passes, over the corpus and the element fixtures |
-| `docs` | What halogenhq.dev renders: a section for each language, `rust/` and `go/`, with the same slugs and headings, and `shared/`, which names no language (D63). `go/known-missing.json` lists the Rust pages with no Go page yet |
+| `docs` | What halogenhq.dev renders: `<section>/`, each page written once with `:::rust` and `:::go` blocks where the languages differ and rendered for each (D89); `rust/` and `go/`, the sections not yet written once, with the same slugs and headings; and `shared/`, which names no language (D63). `go/known-missing.json` lists the Rust pages with no Go page yet |
 | `roadmap` | The roadmap, the phases' specs, the decisions, the research and the spikes' records |
 | `.agents/skills`, `rust/.agents/skills`, `go/.agents/skills` | The [skills](#skills): Halogen's at the root, each framework's in its implementation's directory |
 | `.claude/references` | Clones of the reference repositories, ignored by git |
@@ -58,7 +58,8 @@ Run Cargo in `rust/`, Go in the relevant module and npm at the repository root. 
 | Rust's format and lints | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres`, `cargo machete`, `cargo deny check` |
 | Rust's tests | `cargo test -p halogen --test parity`, `cargo test -p halogen-schema --test contract`, or any crate's. CI runs them with cargo-nextest. The compile-fail cases expect the errors of the toolchain that `rust-toolchain.toml` pins |
 | The Rust Forge | `DATABASE_URL=postgres://.. cargo test -p halogen-demo --test posts`, one test crate for each area, and `--test conformance` for the HTTP cases. Another engine takes its feature (`--no-default-features --features mysql` or `sqlite`) |
-| Rust Shop and the docs' samples | `cargo test -p halogen-shop`, `cargo test --manifest-path examples/shop/docs/<section>/Cargo.toml` and, for the pages themselves, `cargo test -p halogen-shop --test docs_pages` |
+| Rust Shop and the docs' samples | `cargo test -p halogen-shop` and `cargo test --manifest-path examples/shop/docs/<section>/Cargo.toml` |
+| The docs' pages | `npm run test:docs` at the repository root: each language's rendering against both Shops |
 | Go's format and lints | `gofmt -l .`, `go tool -modfile=<path to go/tools/go.mod> golangci-lint run ./...` (`go/.golangci.yml`), the same with `govulncheck ./...`, and `go mod tidy -diff`, in each of the four modules |
 | Go's tests | `go test ./...` in `go/`, with no database, and `go test -tags halogen_dev_mcp ./console` for `halogen:mcp`. A local `go.work` over the modules is fine and never committed |
 | The Go Forge | `DATABASE_URL='sqlite::memory:' go test ./...` in `go/examples/demo`, then in `plugins/redirects`. A server engine takes its URL. `go test ./tests/conformance` runs the HTTP cases |
@@ -77,11 +78,12 @@ Published packages contain only their own directories. Each backend therefore ke
 | `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` | CI |
 | `packages/core/lang/en.json`, `packages/core/lang/vi.json` | `rust/halogen/resources/lang/en.json`, `rust/halogen/resources/lang/vi.json`, `go/internal/lang/en.json`, `go/internal/lang/vi.json` | CI |
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` | CI |
+| `conformance/vectors/codes.json` | `rust/halogen/resources/codes.json`, `go/internal/codes/codes.json` | You, in the commit that changes it |
 | `conformance/dev-mcp/server.json` | `rust/halogen/resources/dev-mcp/server.json`, `go/internal/devmcp/resources/server.json` | You, in the commit that changes it |
 | `conformance/assistant/script.json`, The Forge's questions to its scripted assistant | `go/examples/demo/admin/script.json` | You, in the commit that changes it |
 | `rust/halogen/src/console/stubs/plugin`, the generators' stubs of a plugin's repository that both implementations write | `go/console/stubs/plugin` | You, in the commit that changes them |
 | `packages/core/css/contrast.json`, `packages/core/css/theme-contract.json` | `rust/halogen/resources/`, `go/internal/themecheck/` | You, in the commit that changes them |
-| `docs`, each language's pages with the shared ones as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` | CI |
+| `docs`, each language's rendering of its pages with the shared ones as Markdown with their samples (`scripts/docs.mjs`) | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` | CI |
 | `rust/examples/demo/resources/lang`, The Forge's catalogs: its Vietnamese messages of Halogen's and its own words | `go/examples/demo/resources/lang` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |
 

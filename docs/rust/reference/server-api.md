@@ -46,7 +46,7 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 | [`action`](../actions/index.md)                         | Built-in actions, action traits, `ActionGroup` and `ActionResult`                             |
 | [`relation_manager`](../resources/relation-managers.md) | Related lists and actions for an owner record                                                 |
 | [`global_search`](../resources/global-search.md)        | Providers and results for panel searches                                                      |
-| [`widgets`](../widgets/index.md)                        | `Widget`, stats, charts, trends, partitions and table widgets                                 |
+| [`widgets`](../../widgets/index.md)                        | `Widget`, stats, charts, trends, partitions and table widgets                                 |
 | [`cluster`](../panels/clusters.md)                      | `Cluster` and its metadata, `ClusterInfo`                                                     |
 | [`custom`](../extending/index.md)                       | Custom components, pages and handlers                                                         |
 | [`i18n`](../panels/languages.md)                        | `Catalog`, `Label` and request locale and time zone helpers                                   |
@@ -172,16 +172,16 @@ A setter such as `visible_for` accepts a policy method or a `NamedAbility` throu
 
 Use `ResourcePage` for a destination. For [headings](../resources/labels-and-urls.md#word-the-page-headings), `page_heading` takes a `RecordLessPage` for List or Create. On Edit and View, `record_heading` takes the operation and loaded record. Both hooks on `ResourceHooks` also receive the user and configuration.
 
-Implement `PanelPage` alongside a [custom page](../pages/custom-pages.md) or [dashboard](../widgets/dashboards.md) to declare its user, slug, title, cluster and navigation. The page macro supplies it for schema pages. Register [icon sets](../panels/icons.md#icon-sets) with `Panel::icon_set`.
+Implement `PanelPage` alongside a [custom page](../pages/custom-pages.md) or [dashboard](../../widgets/dashboards.md) to declare its user, slug, title, cluster and navigation. The page macro supplies it for schema pages. Register [icon sets](../panels/icons.md#icon-sets) with `Panel::icon_set`.
 
 For a type error on a column, first check `ModelColumn`, `HasRelation`, `HoldsValue`, `IntoModelColumns` or `MorphColumn`. Then check the value bound on the builder.
 
-| Value                    | Root exports                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Text and choices         | `Text`, `TextInputValue`, `Code`, `Searchable`, `EnumColumn`, `TextList`, `TextMap`, `TextPairs`, `LocaleMap` |
-| Numbers and flags        | `Numeric`, `Boolean`, `SliderValue`, `Ternary`, `Position`                                                    |
-| Dates and times          | `DateTime`, `Time`, `TimeOfDay`                                                                               |
-| Files and editor content | `FilePath`, `FileNames`, `RichContent`                                                                        |
+| Value                    | Root exports                                                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Text and choices         | `Text`, `TextInputValue`, `Code`, `StandardCode`, `Searchable`, `EnumColumn`, `TextList`, `TextMap`, `TextPairs`, `LocaleMap` |
+| Numbers and flags        | `Numeric`, `Boolean`, `SliderValue`, `Ternary`, `Position`                                                                    |
+| Dates and times          | `DateTime`, `Time`, `TimeOfDay`                                                                                               |
+| Files and editor content | `FilePath`, `FileNames`, `RichContent`                                                                                        |
 
 ## The stores
 

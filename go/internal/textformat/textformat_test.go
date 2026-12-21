@@ -143,6 +143,9 @@ func TestAFormatRefusesAValueThatItCantShow(t *testing.T) {
 		"words of a number": {
 			func(f *Formatter[*cell]) { f.Words(3) }, reflect.TypeFor[int](), "holds no text",
 		},
+		"a country's name of a number": {
+			func(f *Formatter[*cell]) { f.CountryName() }, reflect.TypeFor[int](), "the cell, whose type is int, holds no code, which TimeZoneName, CountryName, CurrencyName and LanguageName show the name of",
+		},
 		"a date's time of day": {
 			func(f *Formatter[*cell]) { f.Time() }, reflect.TypeFor[date.Date](), "the cell holds a date, which has no time of day that Time and TimeStyle show: show it with Date",
 		},

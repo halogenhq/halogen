@@ -35,9 +35,6 @@ halogen = { path = "../../halogen", features = ["contract-checks"] }
 # `halogen::testing::plugin_app`, which the plugin crates' test samples run on, keeps its records in
 # SQLite in memory.
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
-# `tests/docs_pages.rs` reads the docs' pages as CommonMark and their front matter as YAML.
-pulldown-cmark.workspace = true
-serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
 # The samples the compiler rejects, `tests/compile_fail`.
 trybuild.workspace = true
 

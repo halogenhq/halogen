@@ -191,5 +191,5 @@ The colors and a fixed maximum belong to the schema. This [test](../testing/tabl
 - Reference: [Column basics](column-basics.md)
 - Reference: [Relationship and aggregate columns](relationship-columns.md)
 - Reference: [ProgressEntry](../infolists/progress-entry.md)
-- Reference: [A stat's target](../widgets/stats.md#targets)
+- Reference: [A stat's target](../../widgets/stats.md#targets)
 - Testing: [Test tables](../testing/tables.md)

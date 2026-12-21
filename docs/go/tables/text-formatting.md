@@ -12,7 +12,7 @@ prerequisites:
 filament: TextColumn
 ---
 
-Use [`TextColumn`](text-column.md) to show dates, times, amounts, lists and rich text in a format that suits each value.
+Use [`TextColumn`](text-column.md) to show dates, times, amounts, the names of codes, lists and rich text in a format that suits each value.
 
 ## Usage
 
@@ -29,6 +29,7 @@ The function takes the product probe and returns the products table. Its single 
 - `Timezone` needs a `time.Time`.
 - `Bulleted` and `ExpandableLimitedList` need a list.
 - `Separator`, `Markdown`, `HTML` and `Words` need text.
+- The names of codes need text or a list of it.
 
 A pointer to any of those keeps its options. A computed column that returns `any` takes none of them. For `table.NewComputedTextColumn("contact", func(c *models.Customer) any { return c.Email }).Markdown()` as the first column of Shop's customers, `laravel.New` returns:
 
@@ -58,6 +59,7 @@ Return the value's own type, `string` here. See the [rejected date example](text
 | [Value divisor](#divide_by) | `DivideBy` | `int64` | Divides the number before it shows. |
 | [Formatting locale](#locale) | `Locale` | BCP 47 tag | Overrides the number's conventions. |
 | [Compact notation](#compact) | `Compact` | None | Shortens large quantities. |
+| [Names of codes](#country_name) | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | None | Shows the names of a standard's codes. |
 | [Lines of values](#list) | `List` | None | Puts each item on a line. |
 | [Bullet points](#bulleted) | `Bulleted` | None | Adds a bullet to each item. |
 | [Visible item limit](#limit_list) | `LimitList` | `int` | Shows the first few items and a count. |
@@ -225,6 +227,21 @@ For totals in euros, `Money("EUR")` picks the currency and `Locale("de-DE")` the
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/products.go#tables/text-formatting/17]{meta='title="admin/products.go"'}
 
 [`TextColumn.Compact` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Compact)
+
+## Names of codes [#country_name]
+
+Over a column that holds the codes of a standard, these formatters show each code's name in the viewer's language. The codes are those that a [select of codes](../forms/select.md#codes-of-a-standard) writes, and a value that the browser has no name for shows as it is. The column still sorts and searches by the code, as an export writes it. They need text or a list of it, and any other type stops the boot.
+
+| Method | Reads | Shows in English |
+|---|---|---|
+| `CountryName` | An ISO 3166-1 country code, `US` | United States |
+| `CurrencyName` | An ISO 4217 currency code, `USD` | US Dollar (USD) |
+| `LanguageName` | A BCP 47 language tag, `es` | Spanish |
+| `TimeZoneName` | An IANA time zone, `Asia/Tokyo` | Asia/Tokyo (GMT+9) |
+
+::include[../../../go/examples/shop/docs/tables/text-formatting/admin/customers.go#tables/text-formatting/country-name]{meta='title="admin/customers.go"'}
+
+[`TextColumn.CountryName` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.CountryName)
 
 ## Lists
 

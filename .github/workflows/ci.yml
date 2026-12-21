@@ -98,6 +98,8 @@ jobs:
               - 'lychee.toml'
               - 'rust/examples/shop/**'
               - 'go/examples/shop/**'
+              - 'scripts/docs-pages*.mjs'
+              - 'package-lock.json'
 
   # The npm workspaces' checks, and the copies of the bundle, the catalogs, the stubs and the docs that every backend job
   # below tests with, built once from this commit's sources.
@@ -456,12 +458,13 @@ jobs:
           DATABASE_URL: ${{ matrix.url }}
 
   # The links of the docs, the READMEs, the changelog and the community files, offline (full.yml checks the web's), and
-  # the pages' structure, includes and anchors, which lychee can't read from the site's custom heading IDs.
+  # each language's rendering of the pages: their structure, includes and anchors, which lychee can't read from the
+  # site's custom heading IDs or the language blocks.
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -480,14 +483,9 @@ jobs:
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
             rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
             go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: tests
-          save: false
-      - run: cp ../packages/core/lang/{en,vi}.json halogen/resources/lang/
-        working-directory: rust
-      - run: cargo test -p halogen-shop --test docs_pages --profile ci --locked
-        working-directory: rust
+      - uses: ./.github/actions/setup-node
+      - run: npm ci --ignore-scripts
+      - run: npm run test:docs
 
   e2e:
     needs: [frontend, images]

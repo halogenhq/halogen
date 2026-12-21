@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    DateFormat, DateStyle, EntryBase, FontFamily, FontWeight, NumberFormat, TextSize, ValueColor, ValueLabel, is_false,
+    CodeKind, DateFormat, DateStyle, EntryBase, FontFamily, FontWeight, NumberFormat, TextSize, ValueColor, ValueLabel,
+    is_false,
 };
 use crate::{Color, Icon, IconPosition};
 
@@ -39,6 +40,8 @@ pub struct TextEntry {
     pub format: Option<DateFormat>,
     /// Shows a number in the viewer's locale, or an amount of money in a currency.
     pub numeric: Option<NumberFormat>,
+    /// Shows the name of the code that the value holds, such as "Vietnam" for `VN`.
+    pub name_of: Option<CodeKind>,
     /// Text before the value, such as a currency sign.
     pub prefix: Option<String>,
     /// Text after the value, such as a unit.
