@@ -18547,7 +18547,7 @@
     {
      "depth": 2,
      "heading": "Run the frontend checks",
-     "markdown": "Install the pinned Node toolchain from the root lock file, and build before the static checks that read the bundle. The checks cover neutrality, unused code, generated component props, formatting, catalogs and selector rules, and Vitest runs core's logic and the renderer's conformance.\n\n```shell\nnpm ci\nnpm run copies\nnpm run check\nnpm run types:check\nnpm test\n```"
+     "markdown": "Install the pinned Node toolchain from the root lock file, and build before the static checks that read the bundle. The checks cover neutrality, unused code, generated component props, formatting and catalogs, and Vitest runs core's logic and the renderer's conformance.\n\n```shell\nnpm ci\nnpm run copies\nnpm run check\nnpm run types:check\nnpm test\n```"
     },
     {
      "depth": 2,
