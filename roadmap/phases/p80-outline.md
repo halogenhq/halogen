@@ -6,7 +6,7 @@ T80.0 of [P80](p80-docs.md), under D89. Each row is one source page, written onc
 
 - **Page** is the new path, `<section>/<page>` in `docs/<section>/<page>.mdx`. `index` is the section's landing, at the section's URL.
 - **Type** is Diátaxis's. **Words** is the budget of prose words in one language's rendering, tables included and samples aside, under D89: a reference page at most 1,200 and 500 at the median, a how-to 800, an explanation 1,200, a tutorial chapter 1,500 and an upgrade guide 2,000.
-- **Absorbs** lists the old pages that the page replaces. A slug names `docs/rust/<slug>.md` and `docs/go/<slug>.md`, and `shared/<page>` names `docs/shared/<page>.md`. (Rust) marks a page that only Rust has. The first is the primary. Each other one gets the H2 that follows its arrow, with that custom anchor, so a component or task keeps a heading that search scores and its old URL redirects to it. "Opening" folds a page into the text before the first H2.
+- **Absorbs** lists the old pages that the page replaces. A slug names `docs/rust/<slug>.md` and `docs/go/<slug>.md`, and `shared/<page>` names `docs/shared/<page>.md`. (Rust) marks a page that only Rust has. The first is the primary. Each other one gets the H2 that follows its arrow, so a component or task keeps a heading that search scores. "Opening" folds a page into the text before the first H2.
 - **Language** is blank where the page has language blocks only where Rust and Go differ. `whole` names the parts that keep a whole block per language, the procedures that differ end to end: an installation, a test setup, a deployment or a package's integration. `none` is the shared area, which names no language.
 - Each section keeps its rationale and its comparison with Filament on one page, named in the line under its heading. The old `Why it works this way`, `See also` and `Testing` sections go: rationale to that page, related pages to the front matter, tests to Test and deploy.
 
@@ -478,14 +478,14 @@ No samples.
 
 ## Removed
 
-Pages with no home, each with its redirect. The redirect list carries them too.
+Pages with no home.
 
-| Old page | Languages | Why | Redirect | Lane |
-|---|---|---|---|---|
-| `testing/reference` | Rust, Go | Hand-written API listing. `test-and-deploy/set-up-tests` links `halogen::testing` on docs.rs and `halogentest` on pkg.go.dev. | `test-and-deploy/set-up-tests#test-kit` | T80.2 |
-| `reference/server-api` | Rust, Go | Hand-written API listing. The Reference landing links each crate on docs.rs and each package on pkg.go.dev. | `reference#api-documentation` | T80.2 |
-| `upgrade/0-3` | Rust | Older guide. It stays at the `v0.5.0` tag and in `CHANGELOG.md`. | https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-3.md | T80.6 |
-| `upgrade/0-2` | Rust | Older guide. It stays at the `v0.5.0` tag and in `CHANGELOG.md`. | https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-2.md | T80.6 |
+| Old page | Languages | Why | Lane |
+|---|---|---|---|
+| `testing/reference` | Rust, Go | Hand-written API listing. `test-and-deploy/set-up-tests` links `halogen::testing` on docs.rs and `halogentest` on pkg.go.dev. | T80.2 |
+| `reference/server-api` | Rust, Go | Hand-written API listing. The Reference landing links each crate on docs.rs and each package on pkg.go.dev. | T80.2 |
+| `upgrade/0-3` | Rust | Older guide. It stays at the `v0.5.0` tag and in `CHANGELOG.md`. | T80.6 |
+| `upgrade/0-2` | Rust | Older guide. It stays at the `v0.5.0` tag and in `CHANGELOG.md`. | T80.6 |
 
 Their regions go with them, Rust/Go: `reference/server-api` (1/1), `upgrade/0-3` (20/0), `upgrade/0-2` (27/0). `samples/upgrade/0-3.rs` and `samples/upgrade/0-2.rs` go with the two guides.
 
@@ -509,17 +509,10 @@ Sources that can't be edited, or that T80.7 would otherwise have to chase, link 
 | `integrations/http-api` | `#serve-a-resource-without-pages` | `CHANGELOG.md` |
 | `users-and-access/mfa` | `#sign-in-with-a-passkey` | `CHANGELOG.md` |
 | `shared/support-policy` | `#laravel-versions` | `README.md` |
-| `test-and-deploy/set-up-tests` | `#test-kit` | the redirect from `testing/reference` |
-| `reference/index` | `#api-documentation` | the redirect from `reference/server-api` |
 
-## Redirects
+## Links that move
 
-`docs/redirects.json` holds 216 entries, one per old URL that moves, written by this outline. T80.1 writes the site's `_redirects` from it, and T80.7 adds each version and each page's Markdown copy.
-
-- `from` and `to` are page URLs below the version: an `index` is its folder, as `tutorial` for `tutorial/index`. A `to` takes the absorbing H2's anchor, since a browser keeps the request's fragment only when the `Location` has none.
-- An entry with no `language` holds in both languages, since Rust and Go share every slug that moves. `"language": "rust"` marks a page that only Rust has.
-- A `from` under `shared/` is the language-free URL `/docs/<version>/shared/<page>`. A `to` under `shared/` stays in the shared area. A `shared/` page that moves into a section redirects to the Rust rendering, where the language switch keeps the anchor.
-- A `to` that starts with `https://` leaves the site.
+The site keeps no redirects (D89). T80.7 points every link outside `docs/` at its page's new home.
 
 The outline keeps every slug that something outside `docs/` links to where the page still has that subject, as the audit lists them: `getting-started/installation`, `getting-started/coding-agents`, `resources`, `resources/definition`, `resources/record-stores`, `resources/relation-managers`, `resources/lifecycle-hooks`, `resources/activity-log`, `resources/lenses`, `resources/exports`, `resources/global-search`, `resources/soft-deletes`, `forms`, `forms/select`, `forms/file-upload`, `forms/translatable-fields`, `forms/expressions`, `forms/drafts-and-autosave`, `forms/rich-editor`, `forms/text-input`, `tables`, `tables/saved-views`, `tables/editable-cells`, `tables/reordering`, `actions/bulk-actions`, `widgets/charts`, `users-and-access/mfa`, `users-and-access/social-login`, `users-and-access/impersonation`, `integrations/access`, `integrations/oauth`, `integrations/resource-access`, `integrations/mcp-server`, `integrations/http-api`, `integrations/assistant`, `integrations/screens`, `extending/custom-components`, `panels/languages`, `panels/command-palette`, `reference/configuration`, `reference/filament-map`, `upgrade`, `upgrade/0-5`, `upgrade/0-4`, `shared/schema`, `shared/javascript-core`, `shared/element-contract`, `shared/catalog`, `shared/support-policy`, `shared/contributing`, `shared/glossary`.
 
@@ -571,5 +564,4 @@ A script outside the repository reads this file and the tree at `main`, and fail
 - an absorbed slug names no file, or a new path repeats;
 - a region of either Shop or a frozen scene has no new ID, or two get the same one;
 - a samples row disagrees with the tree;
-- `docs/redirects.json` misses a moved URL, sends one that doesn't move, or points at a page or anchor that the outline lacks;
 - a page breaks its type's budget, or the reference pages' median passes 500.
