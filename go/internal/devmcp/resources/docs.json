@@ -22502,7 +22502,7 @@
     {
      "depth": 2,
      "heading": "Supported lines",
-     "markdown": "Before 1.0, only the latest minor receives bug and security fixes. Read the upgrade guide before changing minors. A minor can change public APIs. Patches preserve compatibility within a line, subject to [one rule for Rust struct literals](#what-a-patch-release-may-add).\n\n| Halogen | Laravel | First release | Fix coverage |\n|---|---|---|---|\n| 0.5 | 0.4 | 0.5.0 (Rust and Go) | Bug and security fixes |\n| 0.4 | 0.4 | 0.4.0 (2026-12-17) | Superseded by 0.5 |\n| 0.3 | 0.3 | 0.3.0 (2026-12-15) | None, superseded by 0.4 |\n| 0.2 | 0.3 | 0.2.0 (2026-12-10) | None, superseded by 0.3 |\n| 0.1 | 0.2 | 0.1.0 (2026-12-08) | None, superseded by 0.2 |\n\nThe [changelog](changelog.md) lists releases. The [Rust](../rust/getting-started/compatibility.md) and [Go](../go/getting-started/compatibility.md) references list supported compilers, frameworks and databases. Each language, framework and database vendor sets its own support period. Halogen doesn't extend it."
+     "markdown": "Before 1.0, only the latest minor receives bug and security fixes. Read the upgrade guide before changing minors. A minor can change public APIs. Patches preserve compatibility within a line, subject to [one rule for Rust struct literals](#what-a-patch-release-may-add).\n\n| Halogen | Laravel | First release | Fix coverage |\n|---|---|---|---|\n| 0.5 | 0.4 | 0.5.0 (2026-12-21, Rust and Go) | Bug and security fixes |\n| 0.4 | 0.4 | 0.4.0 (2026-12-17) | Superseded by 0.5 |\n| 0.3 | 0.3 | 0.3.0 (2026-12-15) | None, superseded by 0.4 |\n| 0.2 | 0.3 | 0.2.0 (2026-12-10) | None, superseded by 0.3 |\n| 0.1 | 0.2 | 0.1.0 (2026-12-08) | None, superseded by 0.2 |\n\nThe [changelog](changelog.md) lists releases. The [Rust](../rust/getting-started/compatibility.md) and [Go](../go/getting-started/compatibility.md) references list supported compilers, frameworks and databases. Each language, framework and database vendor sets its own support period. Halogen doesn't extend it."
     },
     {
      "depth": 2,
@@ -22574,6 +22574,11 @@
      "depth": 2,
      "heading": "Releases",
      "markdown": "Halogen 0.5.0 runs on Laravel 0.4. The tags `v0.5.0` and `go/v0.5.0` identify the same commit. For the first Go release, follow the [Go upgrade guide](../go/upgrade/0-5.md) if you used a development build. Rust applications start with [Upgrade to 0.5](../rust/upgrade/0-5.md).\n\nUse the [release notes](https://github.com/halogenhq/halogen/releases) to find a version by title. GitHub uses the corresponding changelog section as its notes. Starting at 0.2.0, each version heading links to the diff from the preceding release."
+    },
+    {
+     "depth": 3,
+     "heading": "Releases of every language",
+     "markdown": "| Release | Date | Changes | Upgrade guide |\n|---|---|---|---|\n| 0.5.0 | 2026-12-21 | [Changes in 0.5.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#050---2026-12-21) | [Upgrade to 0.5 in Rust](../rust/upgrade/0-5.md), [in Go](../go/upgrade/0-5.md) |"
     },
     {
      "depth": 3,
