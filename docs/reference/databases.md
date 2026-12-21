@@ -6,7 +6,7 @@ related:
   - reference/configuration
   - tables/search
   - resources/lifecycle-hooks
-  - deployment/performance
+  - test-and-deploy/performance
 ---
 
 Your application :rust[enables a `laravel-rust` driver feature]:go[lists drivers from `go.laravel.com/db` in `laravel.Options.Drivers`]. Halogen uses the connection's dialect.

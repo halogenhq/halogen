@@ -84,7 +84,7 @@ Enable the panel's readiness route for the load balancer.
 
 Filter by panel, then by login and IP before sign-in or by actor afterward. Restrict log access. Paths, addresses and identifiers can identify users.
 
-| [Events](../rust/reference/events.md) | What to check |
+| [Events](../reference/events.md) | What to check |
 |---|---|
 | `LoginFailed`, `Lockout` | Distinguish refused credentials or admission from throttling. |
 | `LoggedIn`, `LoggedOut` | Check `remembered` when a session starts without a password. |

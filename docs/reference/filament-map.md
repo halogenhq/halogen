@@ -6,10 +6,10 @@ related:
   - getting-started/coming-from-filament
   - reference/commands
   - reference/index
-  - concepts/type-safety
+  - getting-started/how-it-works
 ---
 
-Start with the [Filament 6](https://filamentphp.com/docs/6.x) name on the left. For a walkthrough, see [Coming from Filament](../rust/getting-started/coming-from-filament.md). For signatures, see the [package APIs](index.md#package-apis).
+Start with the [Filament 6](https://filamentphp.com/docs/6.x) name on the left. For a walkthrough, see [Coming from Filament](../getting-started/coming-from-filament.md). For signatures, see the [package APIs](index.md#package-apis).
 
 ## Declarations
 
@@ -347,7 +347,7 @@ See [Commands](commands.md) for flags and registration.
 | Show pending changes | [Optimistic actions](../actions/results.md) with :rust[`optimistic` or `optimistic_with`]:go[`Optimistic` or `OptimisticFunc`] |
 | Reverse a write | [Undo](../actions/results.md) |
 | Merge concurrent edits | [Stale saves](../resources/lifecycle-hooks.md) |
-| Check access | [Smoke tests](../rust/testing/smoke-tests.md) and snapshots with :rust[`assert_resource_smoke`, `assert_schema_snapshot`]:go[`AssertResourceSmoke`, `AssertSchemaSnapshot`] |
-| Check tenant boundaries | [Tenant isolation](../rust/testing/tenancy.md) with :rust[`assert_tenant_isolation`]:go[`AssertTenantIsolation`] |
+| Check access | [Smoke tests](../test-and-deploy/set-up-tests.md) and snapshots with :rust[`assert_resource_smoke`, `assert_schema_snapshot`]:go[`AssertResourceSmoke`, `AssertSchemaSnapshot`] |
+| Check tenant boundaries | [Tenant isolation](../test-and-deploy/test-actions.md) with :rust[`assert_tenant_isolation`]:go[`AssertTenantIsolation`] |
 | Share work | [Saved views](../tables/saved-views.md), [activity log](../resources/activity-log.md), [discussions and collaborative editing](../panels/collaboration.md#discussions) |
 | Connect clients | [MCP server](../integrations/mcp-server.md) and [HTTP API](../integrations/http-api.md) |

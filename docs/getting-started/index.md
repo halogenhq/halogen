@@ -69,4 +69,4 @@ Start with [Laravel Rust installation](https://laravel.com/rust/docs/0.x/install
 Start with [Laravel Go installation](https://laravel.com/go/docs/0.x/installation). [Migrations](https://laravel.com/go/docs/0.x/migrations) define storage, [models](https://laravel.com/go/docs/0.x/models) expose fields and [policies](https://laravel.com/go/docs/0.x/authorization) decide who can act. Register the panel as a [package](https://laravel.com/go/docs/0.x/packages).
 :::
 
-[Inertia](how-it-works.md#request-lifecycle) carries page data to the renderer. Use [queue workers](../rust/deployment/workers.md) for background jobs and [application tests](../rust/testing/set-up.md) to check requests as different users.
+[Inertia](how-it-works.md#request-lifecycle) carries page data to the renderer. Use [queue workers](../test-and-deploy/workers.md) for background jobs and [application tests](../test-and-deploy/set-up-tests.md) to check requests as different users.

@@ -6,7 +6,7 @@ related:
   - panels/configuration
   - reference/commands
   - reference/databases
-  - deployment/checklist
+  - test-and-deploy/deployment
   - integrations/assistant
 ---
 

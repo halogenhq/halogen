@@ -6,8 +6,8 @@ related:
   - reference/boot-resources
   - reference/boot-forms
   - reference/configuration
-  - testing/smoke-tests
-  - deployment/doctor
+  - test-and-deploy/set-up-tests
+  - test-and-deploy/doctor
 ---
 
 Match each line to the declaration it names. The tables quote message fragments. Substitute your own names and paths.
@@ -42,7 +42,7 @@ The installer's assertion checks declarations. Start the application too for plu
 
 ::include[../../go/examples/shop/docs/reference/boot-errors/tests/panel_test.go#reference/boot-errors/2]{meta='title="admin/panel_test.go"'}
 
-Run the check again after resolving collisions. Check database tables after migration with [the doctor](../rust/deployment/doctor.md).
+Run the check again after resolving collisions. Check database tables after migration with [the doctor](../test-and-deploy/doctor.md).
 
 ## Panel and integrations [#boot-configuration]
 

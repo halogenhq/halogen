@@ -4,8 +4,8 @@ description: Give a coding agent the installed documentation and let it inspect 
 type: how-to
 related:
   - getting-started/installation
-  - deployment/doctor
-  - testing/smoke-tests
+  - test-and-deploy/doctor
+  - test-and-deploy/set-up-tests
   - integrations/mcp-server
 ---
 
@@ -78,9 +78,9 @@ Ask the agent to find the shipping rule, check who can ship a pending order and 
 | `list-resources` | None | Panels, plugins, slugs, models, pages, managers, abilities and API and MCP access. |
 | `describe-resource` | `panel`, `resource` | Declared components, actions, widgets, policies and input schemas. |
 | `page-schema` | `panel`, `resource`, `page`, `as` | Schema for `index`, `create`, `edit` or `view` as a user identified by key. |
-| `doctor` | None | [Findings](../rust/deployment/doctor.md) for each panel. |
+| `doctor` | None | [Findings](../test-and-deploy/doctor.md) for each panel. |
 
-Compare the declaration with `page-schema` for each role. Restart the server after edits, run the [boot and request checks](../rust/testing/smoke-tests.md) and inspect the doctor's findings.
+Compare the declaration with `page-schema` for each role. Restart the server after edits, run the [boot and request checks](../test-and-deploy/set-up-tests.md) and inspect the doctor's findings.
 
 ## What the server shares
 

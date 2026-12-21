@@ -6,7 +6,7 @@ related:
   - resources/activity-log
   - resources/lifecycle-hooks
   - shared/broadcasts
-  - testing/events-and-notifications
+  - test-and-deploy/test-actions
 api:
   rust: halogen::events
   go: halogenhq.dev/halogen.RecordUpdated
@@ -104,4 +104,4 @@ Each includes the panel. Failed logins, lockouts, denials and failed imports log
 | :rust[`halogen::broadcast::RecordsChanged`]:go[`halogen.RecordsChanged`] | Resource and record channels. :rust[`panel`, `tenant`, `resource`, `actor`, `deleted`, `keys`]:go[`Panel`, `Tenant`, `Resource`, `Actor`, `Deleted`, `Keys`] (up to 100). |
 | :rust[`halogen::discussions::DiscussionChanged`]:go[`halogen.DiscussionChanged`] | Discussion channel. :rust[`message`]:go[`Message`] identifies the message. |
 
-Check [event payloads](../rust/testing/events-and-notifications.md) with :rust[`assert_write_event` or `assert_security_event`]:go[`halogentest.AssertWriteEvent`, `AssertActionEvent` or `AssertSecurityEvent`]. Check delivery with :rust[`assert_record_broadcast` or `assert_discussion_broadcast`]:go[`AssertRecordBroadcast` or `AssertDiscussionBroadcast`].
+Check [event payloads](../test-and-deploy/test-actions.md) with :rust[`assert_write_event` or `assert_security_event`]:go[`halogentest.AssertWriteEvent`, `AssertActionEvent` or `AssertSecurityEvent`]. Check delivery with :rust[`assert_record_broadcast` or `assert_discussion_broadcast`]:go[`AssertRecordBroadcast` or `AssertDiscussionBroadcast`].

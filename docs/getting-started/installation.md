@@ -23,7 +23,7 @@ Install Halogen in a Laravel Go application with a `models.User` that implements
 :::rust
 For Halogen 0.5 use Rust 1.99 or later, a C compiler for the TLS dependencies and `laravel-rust = "0.4.0"`. Stay on Laravel Rust 0.4 patches. Halogen 0.6 targets Laravel 0.5. Check the [support policy](../shared/support-policy.md#laravel-versions) before changing minors.
 
-Enable your [database feature](../rust/reference/databases.md) on `laravel-rust`. Choose `database-postgres`, `database-mysql` for MySQL or MariaDB, or `database-sqlite`. Set `DB_CONNECTION` and `DATABASE_URL`.
+Enable your [database feature](../reference/databases.md) on `laravel-rust`. Choose `database-postgres`, `database-mysql` for MySQL or MariaDB, or `database-sqlite`. Set `DB_CONNECTION` and `DATABASE_URL`.
 
 Build for the production operating system and architecture.
 :::
@@ -31,14 +31,14 @@ Build for the production operating system and architecture.
 :::go
 For Halogen 0.5 use Go 1.27 or later and `go.laravel.com` v0.4.0 or a later 0.4 patch. Another dependency can select a higher minor. Halogen 0.6 targets Laravel 0.5. Check the [support policy](../shared/support-policy.md#laravel-versions) before changing minors.
 
-List your [database driver](../rust/reference/databases.md) in `laravel.Options.Drivers`. From `go.laravel.com/db` use `postgres.Driver`, `mysql.Driver` for MySQL or MariaDB, or `sqlite.Driver`. Match `DATABASE_URL` to the driver. Use `mariadb://` for MariaDB.
+List your [database driver](../reference/databases.md) in `laravel.Options.Drivers`. From `go.laravel.com/db` use `postgres.Driver`, `mysql.Driver` for MySQL or MariaDB, or `sqlite.Driver`. Match `DATABASE_URL` to the driver. Use `mariadb://` for MariaDB.
 
 Set `GOOS` and `GOARCH` for the deployment target.
 :::
 
-Use a current JavaScript browser and HTTPS or localhost for encrypted history. The binary embeds the panel. Node 26 or later builds Halogen frontend packages and runs [server rendering](../rust/deployment/server-rendering.md).
+Use a current JavaScript browser and HTTPS or localhost for encrypted history. The binary embeds the panel. Node 26 or later builds Halogen frontend packages and runs [server rendering](../test-and-deploy/performance.md).
 
-Check [optional capabilities](../rust/reference/optional-features.md) and test search on your target database. PostgreSQL uses `unaccent` for accent folding. SQLite folds ASCII case.
+Check [optional capabilities](../reference/configuration.md) and test search on your target database. PostgreSQL uses `unaccent` for accent folding. SQLite folds ASCII case.
 
 ## Register the commands and generate the panel [#add-the-dependencies-and-command-provider]
 
@@ -92,7 +92,7 @@ Run `go mod tidy` again for the generated test. Commit `go.mod` and `go.sum`. Ke
 
 If prompted to star the repository through `gh`, Enter accepts. A decline is remembered in `~/.halogen/declined-stars`. Piped input and `-n` skip the prompt.
 
-Follow the [installer report](../rust/reference/commands.md) to connect optional storage.
+Follow the [installer report](../reference/commands.md) to connect optional storage.
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
@@ -180,7 +180,7 @@ Wait for the rebuild. Check the required mark and counter on **Name**. Rebuild c
 Rebuild and check the required mark and counter on **Name**. Rebuild custom themes and asset modules when their sources change. If generation fails, export the model from `models` and migrate before `--generate`. Without the CLI, run commands through `go run .`, as in `go run . migrate`.
 :::
 
-If the renderer is missing, check the panel’s renderer declaration and package versions. Read the [boot report](../rust/reference/boot-errors.md) and application logs. Check route keys, tenant and scope for a `404`, submitted keys for validation errors and PostgreSQL's `unaccent` extension for search failures. Use `APP_DEBUG=true` only locally.
+If the renderer is missing, check the panel’s renderer declaration and package versions. Read the [boot report](../reference/boot-errors.md) and application logs. Check route keys, tenant and scope for a `404`, submitted keys for validation errors and PostgreSQL's `unaccent` extension for search failures. Use `APP_DEBUG=true` only locally.
 
 ```sh
 laravel halogen:doctor

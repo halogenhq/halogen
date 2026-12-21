@@ -4,9 +4,9 @@ description: Test the five resources and shipping rules, check indexes and deplo
 type: tutorial
 related:
   - getting-started/tutorial-actions
-  - testing/smoke-tests
-  - deployment/doctor
-  - deployment/checklist
+  - test-and-deploy/set-up-tests
+  - test-and-deploy/doctor
+  - test-and-deploy/deployment
 ---
 
 Start with [the working dashboard](tutorial-actions.md#dashboard). Check the requests Sam can make before releasing Shop to the team.
@@ -116,7 +116,7 @@ go test ./...
 ## Deploy the shop
 
 :::rust
-Run the [doctor](../rust/deployment/doctor.md) against the development database. Check the ability table. Viewing an order falls back to `OrderPolicy::update`. Read the findings for relationship keys, sort columns and environment settings.
+Run the [doctor](../test-and-deploy/doctor.md) against the development database. Check the ability table. Viewing an order falls back to `OrderPolicy::update`. Read the findings for relationship keys, sort columns and environment settings.
 
 ```sh
 laravel halogen:doctor
@@ -127,7 +127,7 @@ Keep the generated filename. Compare the suggested indexes with the database and
 :::
 
 :::go
-Run the [doctor](../rust/deployment/doctor.md) against the development database. Check the ability table and the findings for relationship keys and sort columns. An index starting with status helps a tab. Counting a customer's orders needs an index starting with the customer key.
+Run the [doctor](../test-and-deploy/doctor.md) against the development database. Check the ability table and the findings for relationship keys and sort columns. An index starting with status helps a tab. Counting a customer's orders needs an index starting with the customer key.
 
 ```sh
 laravel halogen:doctor
@@ -235,4 +235,4 @@ Shipping runs during the request. Supervise a separate worker for queued work.
 
 Restart the server and workers on each release. Check `/up` and open `/admin` over HTTPS. Verify both charts and an order's **Items** tab. Confirm staff can browse products and get `403` at `/admin/products/create`.
 
-**Next** · Check [backups, storage and monitoring](../rust/deployment/checklist.md) and compare your store with [the example apps](index.md#example-apps).
+**Next** · Check [backups, storage and monitoring](../test-and-deploy/deployment.md) and compare your store with [the example apps](index.md#example-apps).

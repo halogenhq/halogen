@@ -6,8 +6,8 @@ related:
   - getting-started/installation
   - reference/configuration
   - extending/build-a-plugin
-  - deployment/doctor
-  - deployment/workers
+  - test-and-deploy/doctor
+  - test-and-deploy/workers
 ---
 
 Check arguments with `laravel help <command>`. In production, invoke the application binary directly.
@@ -50,7 +50,7 @@ The installer preserves existing files. Replace its development admission rule b
 | `--imports` | Imported rows and :rust[workflow tables if missing]:go[instructions to register `workflow.CreateTables`] |
 | `--ai` | Personal access tokens and OAuth stores:go[, with MCP access] |
 | `--assistant` | Conversations and saved screens |
-| `--agents` | [Coding agent skill](../rust/getting-started/coding-agents.md) and development server instructions |
+| `--agents` | [Coding agent skill](../getting-started/coding-agents.md) and development server instructions |
 
 `make:halogen-user` prompts for omitted values. Pass `--name` if the column exists, `--email` for login and `--verified` to set `email_verified_at`. Omit `--password` for a hidden prompt.
 

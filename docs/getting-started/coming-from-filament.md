@@ -26,7 +26,7 @@ Start with a resource you know. In Shop, staff need the catalog to pack orders, 
 | Record action | :rust[Implement `Action<OrderResource>`.]:go[Implement `Definition`, `Authorize` and `Handle` and pass the value to `action.NewRecordAction`.] |
 | Plugin | Register [server behavior and assets](../extending/build-a-plugin.md) with :rust[`plugin`]:go[`Plugins`]. |
 
-Use the [Filament name map](../rust/reference/filament-map.md) to find another component.
+Use the [Filament name map](../reference/filament-map.md) to find another component.
 
 :::rust
 A toggle needs a boolean column. Try binding the featured switch to the product name.

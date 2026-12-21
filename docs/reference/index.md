@@ -30,7 +30,7 @@ Search for a few words from the message. Leave out names from your application.
 - [Resource boot errors](boot-resources.md) covers models, relationships, policies and tenants.
 - [Form and table boot errors](boot-forms.md) covers fields, columns, queries and sources.
 
-If the panel starts but a field is missing for one user, check [authorization](../users-and-access/authorization.md) and [test the form](../rust/testing/forms.md) as that user.
+If the panel starts but a field is missing for one user, check [authorization](../users-and-access/authorization.md) and [test the form](../test-and-deploy/test-resources.md) as that user.
 
 ## Package APIs
 

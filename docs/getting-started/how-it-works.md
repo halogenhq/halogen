@@ -82,7 +82,7 @@ error[E0407]: method `before_safe` is not a member of trait `halogen::ResourceHo
 
 ### What the boot check catches
 
-Two resources can compile separately and claim the same slug. The [boot check](../rust/reference/boot-errors.md) sees all registrations together. It checks names, required Create values, relationship targets and tenant ownership.:go[ `Register` resolves pointers against the probe using `db.Fields` and joins the errors. A pointer to a different product's field fails here.]
+Two resources can compile separately and claim the same slug. The [boot check](../reference/boot-errors.md) sees all registrations together. It checks names, required Create values, relationship targets and tenant ownership.:go[ `Register` resolves pointers against the probe using `db.Fields` and joins the errors. A pointer to a different product's field fails here.]
 
 If Create could omit a required SKU, keep the field visible and enabled. Require it with :rust[`required_on(Operation::Create)`]:go[`RequiredOn(schema.OperationCreate)`], supply a default or fill a hidden field with :rust[`Hidden::fill_on_create`]:go[`FillOnCreateFunc`].
 
@@ -90,7 +90,7 @@ If Create could omit a required SKU, keep the field visible and enabled. Require
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/type-safety/tests/panel_test.go#getting-started/how-it-works/type-safety-8]{meta='title="tests/panel_test.go"'}
 
-After migrations, run [the doctor](../rust/deployment/doctor.md) to check the database. Only a request supplies the viewer, current record and submitted values. Test access as each role, including a direct visit to a page the menu omits.
+After migrations, run [the doctor](../test-and-deploy/doctor.md) to check the database. Only a request supplies the viewer, current record and submitted values. Test access as each role, including a direct visit to a page the menu omits.
 
 ### What a list accepts
 
@@ -133,7 +133,7 @@ This delete hook returns `409` unless the order is pending or processing. Keep t
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/writes/admin/orders.go#getting-started/how-it-works/writes-1]{meta='title="admin/orders.go"'}
 
-Listen for `RecordCreated`, `RecordUpdated` or `RecordDeleted` to react to [writes](../rust/reference/events.md#write-events). `ActionRan` and `BulkActionRan` report actions. On cancellation, use the event's primary key to find the order's lines and restore stock.
+Listen for `RecordCreated`, `RecordUpdated` or `RecordDeleted` to react to [writes](../reference/events.md#write-events). `ActionRan` and `BulkActionRan` report actions. On cancellation, use the event's primary key to find the order's lines and restore stock.
 
 ::include[../../rust/examples/shop/docs/getting-started/tests/samples/how_it_works.rs#getting-started/how-it-works/writes-2]{meta='title="src/listeners.rs"'}
 
