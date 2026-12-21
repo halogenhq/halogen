@@ -175,20 +175,25 @@ impl<R: StoreResource> std::fmt::Debug for StoreParts<R> {
     }
 }
 
-// The write facts of a store's records, which keep no column of a model: by whether a save checks the version, and
-// whether the resource's `form_locked` may lock a form.
-static STORE_WRITES: [WriteFacts; 4] = [
-    store_writes(false, false),
-    store_writes(false, true),
-    store_writes(true, false),
-    store_writes(true, true),
+// The write facts of a store's records, which keep no column of a model: by whether a save checks the version, whether
+// the resource's `form_locked` may lock a form, and whether its `mutate_before_fill` may change what one shows.
+static STORE_WRITES: [WriteFacts; 8] = [
+    store_writes(false, false, false),
+    store_writes(false, false, true),
+    store_writes(false, true, false),
+    store_writes(false, true, true),
+    store_writes(true, false, false),
+    store_writes(true, false, true),
+    store_writes(true, true, false),
+    store_writes(true, true, true),
 ];
 
-const fn store_writes(version_check: bool, has_form_locked: bool) -> WriteFacts {
+const fn store_writes(version_check: bool, has_form_locked: bool, has_fill: bool) -> WriteFacts {
     WriteFacts {
         database_transactions: None,
         has_tree: false,
         has_form_locked,
+        has_fill,
         creates_itself: false,
         version_check,
         version_column: None,
@@ -325,8 +330,9 @@ impl<R: StoreResource> StoreParts<R> {
             },
             has_pages: true,
         };
-        let writes =
-            &STORE_WRITES[usize::from(declaration.version_check) * 2 + usize::from(hooks.form_locked.is_some())];
+        let writes = &STORE_WRITES[usize::from(declaration.version_check) * 4
+            + usize::from(hooks.form_locked.is_some()) * 2
+            + usize::from(hooks.mutate_before_fill.is_some())];
         let StoreDeclaration {
             name,
             form,

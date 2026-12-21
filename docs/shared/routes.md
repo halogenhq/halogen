@@ -44,6 +44,8 @@ The authentication slugs below are the defaults, which configured slugs replace.
 | Method | Path | Result |
 |---|---|---|
 | GET, POST | `{panel}/login` | Login form and submission |
+| GET, POST | `{panel}/login/passkey` | Passkey sign-in: the WebAuthn request options, uncached, then the browser's `credential` and `remember` |
+| GET | `/.well-known/passkey-endpoints` | Where a password manager adds and manages the user's passkeys, as `enroll` and `manage`. The first panel with a passkey sign-in on a host answers it |
 | GET, POST | `{panel}/forgot-password` | Password-reset request |
 | GET | `{panel}/reset-password/{token}` | Reset form |
 | POST | `{panel}/reset-password` | Reset submission |
@@ -54,6 +56,7 @@ The authentication slugs below are the defaults, which configured slugs replace.
 | GET, POST | `{panel}/verify-email` | Verification prompt or resend |
 | GET | `{panel}/email-change/verify`, `…/revert` | Confirm or revert an email change |
 | PUT | `{panel}/password` | Profile password change |
+| DELETE | The profile's `{panel}/{page}` | Delete the user's own account after a recent confirmation, and log out |
 | GET | `{panel}/impersonation/{user}` | Signed start of impersonation |
 | DELETE | `{panel}/impersonation` | Stop impersonation |
 | GET, POST | `{panel}/confirm-password` | Confirmation with a password, a second factor or a recovery code |
@@ -278,7 +281,8 @@ A network is an IPv4 address or an IPv6 `/64`. A guest's live field validation c
 | Request | Per-minute default | Counted by |
 |---|---|---|
 | Failed logins, social ones among them | 5 | Login on a network |
-| Failed logins, social ones among them | 5, unless the panel sets another | Network |
+| Failed logins, social and passkey ones among them | 5, unless the panel sets another | Network |
+| Passkey sign-in options and passkey endpoints | 60 each | Network |
 | Password confirmation | 5 | User on a network |
 | Failed password confirmations | As failed logins | Network |
 | Second-factor challenge | 5 | User |

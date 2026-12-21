@@ -899,7 +899,11 @@ impl Items {
     ) -> laravel::Result<()> {
         let mut restricted = false;
         for kind in self.kinds() {
-            let items = kind.form.access_of(user).await?;
+            let mut items = kind.form.access_of(user).await?;
+            // A save finds an item's record by its key.
+            if let Some(has_many) = &self.has_many {
+                items.keep_value(has_many.key());
+            }
             if items == FieldAccess::default() {
                 continue;
             }
@@ -1330,7 +1334,10 @@ mod tests {
 
     use super::*;
     use crate::action::InputField;
-    use crate::form::{FileUpload, FormComponentSpec, FormState, Select, Step, TextInput, Toggle, Wizard, field};
+    use crate::entries::TextEntry;
+    use crate::form::{
+        FileUpload, FormComponentSpec, FormState, Section, Select, Step, TextInput, Toggle, Wizard, field,
+    };
     use crate::model_column::fixtures::Post;
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -1622,6 +1629,33 @@ mod tests {
         let mut record = input(json!({ "members": [{ "name": "Ann", "email": "ann@example.com" }] }));
         editor.unseen().leave_out_of(&mut record);
         assert_eq!(Value::Object(record), json!({ "members": [{ "name": "Ann" }] }));
+    }
+
+    #[test]
+    fn a_layout_that_denies_the_user_takes_its_entries_out_of_the_items() {
+        let form = Form::<Post>::new().components((Repeater::new(Members).schema(|item| {
+            item.components((
+                TextInput::new(Member::NAME),
+                Section::new("Contact")
+                    .visible_for(is_admin)
+                    .schema((TextEntry::new(Member::EMAIL), TextEntry::new(Member::NAME))),
+            ))
+        }),));
+        let sees = |admin: bool| {
+            let access = ready(form.spec.access(&Editor { admin })).unwrap();
+            assert!(
+                !access.is_locked("members"),
+                "the items' fields are all the user's to change"
+            );
+            let mut record = input(json!({ "members": [{ "name": "Ann", "email": "ann@example.com" }] }));
+            access.unseen().leave_out_of(&mut record);
+            Value::Object(record)
+        };
+        assert_eq!(
+            sees(true),
+            json!({ "members": [{ "name": "Ann", "email": "ann@example.com" }] })
+        );
+        assert_eq!(sees(false), json!({ "members": [{ "name": "Ann" }] }));
     }
 
     #[test]

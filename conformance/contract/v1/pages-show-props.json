@@ -47,6 +47,22 @@
     },
     "cases": [
         {
+            "field": "accountDeletion",
+            "state": "absent"
+        },
+        {
+            "field": "accountDeletion",
+            "state": "null"
+        },
+        {
+            "field": "accountDeletion",
+            "state": "value",
+            "value": {
+                "url": "",
+                "denial": ""
+            }
+        },
+        {
             "field": "aiAccess",
             "state": "absent"
         },

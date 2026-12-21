@@ -39,7 +39,8 @@ func ImpersonatedBy(client *laraveltest.Client, panel string, impersonator, user
 // AccountEvent is an account event that AssertSecurityEvent checks with Laravel's fake.
 type AccountEvent interface {
 	accounts.Registered | accounts.EmailChangeRequested | accounts.EmailChanged | accounts.EmailChangeReverted |
-		accounts.PasswordConfirmed | accounts.PasswordConfirmationFailed | accounts.ImpersonationStarted | accounts.ImpersonationStopped
+		accounts.PasswordConfirmed | accounts.PasswordConfirmationFailed | accounts.ImpersonationStarted | accounts.ImpersonationStopped |
+		accounts.AccountDeleted
 }
 
 // VerificationLink returns the latest verification link queued for email.

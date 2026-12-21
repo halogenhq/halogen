@@ -171,6 +171,7 @@ func (OAuthAuthorize) Component() string { return string(schema.PageComponentOAu
 // PagesShow is the props of a schema page, Halogen/Pages/Show, whose
 // widgets' data are keyed props.
 type PagesShow struct {
+	AccountDeletion           schema.Nullable[schema.AccountDeletionState]           `json:"accountDeletion,omitzero"`
 	ActionBadges              *inertia.Prop                                          `json:"actionBadges,omitzero"`
 	ActionStates              map[string]schema.RecordActionState                    `json:"actionStates,omitzero"`
 	AIAccess                  *inertia.Prop                                          `json:"aiAccess,omitzero"`

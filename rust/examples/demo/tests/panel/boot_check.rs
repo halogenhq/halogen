@@ -92,6 +92,18 @@ fn the_boot_refuses_a_social_login_without_providers_with_one_twice_or_without_a
     assert_panel_boots(&panel().social_login([Provider::github(), Provider::google()]));
 }
 
+#[test]
+fn the_boot_refuses_a_passkey_login_without_passkeys_or_a_login_page() {
+    let panel = || Panel::new(any_user::<User>).renderer::<React>();
+    let without_passkeys = boot_report(&panel().passkey_login());
+    assert!(
+        without_passkeys.contains("it has a passkey login but no passkeys"),
+        "{without_passkeys}"
+    );
+    let hidden = boot_report(&panel().without_login().passkey_login());
+    assert!(hidden.contains("it has a passkey login and no login page"), "{hidden}");
+}
+
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "unlabeled-categories")]
 impl halogen::ResourceHooks for UnlabeledCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {

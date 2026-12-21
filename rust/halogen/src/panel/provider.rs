@@ -109,6 +109,17 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
                 ContentSecurityPolicy::clone(&panel.http.content_security_policy).add(Directive::ConnectSrc, [origin]),
             );
         }
+        // A host has one, which the first of its panels with a passkey login answers.
+        #[cfg(feature = "passkeys")]
+        if panel.auth.passkey_login.is_some() {
+            let host = panel.domain.as_deref().unwrap_or_default().to_ascii_lowercase();
+            let path = crate::http::handlers::passkey_logins::ENDPOINTS_PATH;
+            if app.builder::<RoutedFiles>().0.insert(format!("{host}{path}")) {
+                let endpoints = routed.clone();
+                app.routing()
+                    .routes(move |route| crate::http::routes::passkey_endpoints::<U, I>(route, &endpoints));
+            }
+        }
         app.routing()
             .routes(move |route| crate::http::routes::routes::<U, I>(route, &routed));
     }
@@ -170,7 +181,8 @@ impl ServiceProvider for SharedServiceProvider {
     }
 }
 
-// The application refuses a route registered twice, and its panels may share a bundle, a theme and a module.
+// The application refuses a route registered twice, and its panels may share a bundle, a theme, a module and a host's
+// passkey endpoints.
 #[derive(Default)]
 struct RoutedFiles(HashSet<String>);
 

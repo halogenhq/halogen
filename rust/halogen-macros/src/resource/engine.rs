@@ -305,6 +305,17 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                 })
             }
 
+            fn fill_form<'a>(
+                &'a self,
+                record: &'a ::halogen::ErasedRecord<'a>,
+                values: &'a mut Map<::std::string::String, Value>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let user = self.user.ok_or_else(|| ::laravel::abort(403))?;
+                    fill_form(values, record.downcast_ref()?, user).await
+                })
+            }
+
             fn rules(
                 &self,
                 record: ::core::option::Option<&::halogen::ErasedRecord<'_>>,

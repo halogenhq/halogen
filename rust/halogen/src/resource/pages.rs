@@ -142,7 +142,7 @@ pub(crate) async fn visible_schema<U: PanelUser>(
     user: &U,
 ) -> laravel::Result<(schema::Resource, Arc<FieldAccess>)> {
     let access = resource.schema().form_access(user).await?;
-    let form = PageForm::Seen(FieldAccess::clone(&access));
+    let form = PageForm::Seen(Box::new(FieldAccess::clone(&access)));
     let answer = PageAnswer::of(resource, Some(user), Some(form), None).await?;
     Ok((answer.schema(resource), access))
 }

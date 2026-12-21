@@ -44,7 +44,7 @@ pub trait FormComponentSpec: Send + Sync + 'static {
     }
 
     /// The `visible_for` of each layout in the component, the component itself included, with the
-    /// fields that it hides from the users it denies.
+    /// fields and the entries that it hides from the users it denies.
     fn restrictions(&self) -> Vec<Restriction<'_>> {
         Vec::new()
     }
@@ -55,11 +55,12 @@ pub trait FormComponentSpec: Send + Sync + 'static {
     }
 }
 
-/// A layout's `visible_for`, with the fields that it hides from the users it denies, which
-/// [`FormComponentSpec::restrictions`] gives.
+/// A layout's `visible_for`, with the fields and the entries that it hides from the users it denies,
+/// which [`FormComponentSpec::restrictions`] gives.
 pub struct Restriction<'a> {
     pub(crate) ability: &'a FieldAbility,
     pub(crate) fields: Vec<&'a Field>,
+    pub(crate) entries: Vec<&'a dyn EntrySpec>,
 }
 
 impl std::fmt::Debug for Restriction<'_> {
@@ -119,7 +120,8 @@ impl FormSpec {
     }
 
     /// What the entries shown on `operation`'s page show of `record`: their values, which the page
-    /// receives in the record, and their URLs. `attributes` is the record as its model serializes it.
+    /// receives in the record, and their URLs, without those of the layouts that `access` denies.
+    /// `attributes` is the record as its model serializes it.
     ///
     /// # Errors
     ///
@@ -129,9 +131,11 @@ impl FormSpec {
         operation: Operation,
         record: &ErasedRecord<'_>,
         attributes: &Map<String, Value>,
+        access: &FieldAccess,
     ) -> laravel::Result<schema::EntryStates> {
         let entries = self.components.iter().flat_map(|component| component.entries());
-        entry_states(entries, operation, record, attributes, &InfolistAccess::default())
+        let access = InfolistAccess::hiding(access.entries.clone());
+        entry_states(entries, operation, record, attributes, &access)
     }
 
     pub(crate) fn entry_names(&self) -> impl Iterator<Item = &'static str> {
@@ -230,6 +234,13 @@ impl FormSpec {
             access.denied.push((position, restriction.ability.clone()));
             for field in restriction.fields {
                 access.hide(field.name());
+            }
+            for entry in restriction.entries {
+                let name = entry.base().name();
+                access.entries.hide(name);
+                if !self.fields().any(|field| field.name() == name) {
+                    access.entry_values.push(name);
+                }
             }
         }
         for field in self.fields() {

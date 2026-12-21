@@ -247,7 +247,7 @@ impl<M: 'static> Form<M> {
 /// What one user may do with a form's fields: the fields that
 /// `visible_for` hides from them, their own or a layout's, and those that `editable_for` keeps them
 /// from changing. The pages leave the hidden ones out, with the layouts whose `visible_for` denies
-/// the user, and show the others read-only. The server neither validates nor writes either. It also
+/// the user and their entries, and show the others read-only. The server neither validates nor writes either. It also
 /// holds the values that `default_with` starts their create page with, and the options that
 /// `disabled_options_with` keeps them from choosing.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -261,6 +261,12 @@ pub struct FieldAccess {
     defaults: BTreeMap<&'static str, Value>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     disabled_options: BTreeMap<&'static str, Vec<String>>,
+    // The entries of the layouts that deny the user, which the layouts' positions name in a key.
+    #[serde(skip)]
+    entries: Unseen,
+    // Those of them whose values leave a record, since no field shows one under the same name.
+    #[serde(skip)]
+    entry_values: Vec<&'static str>,
     // Each with its layout's position in the form, by which a resource's `SchemaAnswer` names it.
     #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "positions")]
     denied: Vec<(usize, FieldAbility)>,
@@ -433,6 +439,11 @@ impl FieldAccess {
         }
     }
 
+    /// Keeps the value under `name` in the records, whatever entry shows it.
+    pub(crate) fn keep_value(&mut self, name: &str) {
+        self.entry_values.retain(|entry| *entry != name);
+    }
+
     /// Hides and locks the fields that `other` does.
     pub(crate) fn narrow(&mut self, other: &FieldAccess) {
         self.hidden.add(other.hidden.clone());
@@ -449,9 +460,11 @@ impl FieldAccess {
         }
     }
 
-    /// What the page leaves out of a record: the hidden fields, and those of the items of each list.
+    /// What the page leaves out of a record: the hidden fields, the values that only hidden entries show, and those of
+    /// the items of each list.
     pub(crate) fn unseen(&self) -> Unseen {
         let mut unseen = self.hidden.clone();
+        self.entry_values.iter().for_each(|entry| unseen.hide(entry));
         for (items, access) in &self.items {
             unseen.hide_items(items, access.unseen());
         }
@@ -554,7 +567,9 @@ mod tests {
 
     use super::*;
     use crate::Icon;
+    use crate::entries::TextEntry;
     use crate::model_column::fixtures::Post;
+    use crate::resource::ErasedRecord;
 
     fn ready<F: Future>(future: F) -> F::Output {
         let mut future = pin!(future);
@@ -818,6 +833,51 @@ mod tests {
             .unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A" }));
         assert!(form.spec.check(&["body"]).is_err(), "a user may not change the field");
+    }
+
+    #[test]
+    fn a_layout_that_denies_the_user_takes_its_entries_along_and_leaves_a_fields_own_value() {
+        let shows = |name, value: &'static str| TextEntry::computed(name, move |_: &Post| value);
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            Section::new("Costs").visible_for(is_admin).schema((
+                shows("fee", "300").url_with(|_: &Post| "/fee".to_owned()),
+                Group::new().schema((shows("title", "Masked"),)),
+            )),
+            Tabs::new().tab(
+                Tab::new("Notes")
+                    .visible_for(is_admin)
+                    .schema((shows("notes", "Too long"),)),
+            ),
+            Wizard::new().step(
+                Step::new("Board")
+                    .visible_for(is_admin)
+                    .schema((shows("board", "Closed"),)),
+            ),
+        ));
+        let sees = |user: Option<Editor>| {
+            let access = match &user {
+                Some(user) => ready(form.spec.access(user)).unwrap(),
+                None => ready(form.spec.guest_access()).unwrap(),
+            };
+            let record = ErasedRecord::new("posts", &Post);
+            let shown = form.spec.entry_states(Operation::Edit, &record, &Map::new(), &access);
+            let mut values = object(json!({ "title": "Own", "fee": 300 }));
+            access.unseen().leave_out_of(&mut values);
+            (serde_json::to_value(shown.unwrap()).unwrap(), Value::Object(values))
+        };
+        let (shown, values) = sees(Some(Editor { admin: true }));
+        assert_eq!(
+            shown["values"],
+            json!({ "fee": "300", "title": "Masked", "notes": "Too long", "board": "Closed" })
+        );
+        assert_eq!(shown["urls"], json!({ "fee": "/fee" }));
+        assert_eq!(values, json!({ "title": "Own", "fee": 300 }));
+        for user in [Some(Editor { admin: false }), None] {
+            let (shown, values) = sees(user);
+            assert_eq!(shown, serde_json::to_value(schema::EntryStates::default()).unwrap());
+            assert_eq!(values, json!({ "title": "Own" }));
+        }
     }
 
     #[test]

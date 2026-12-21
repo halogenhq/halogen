@@ -86,11 +86,16 @@ func (r *resource) asks(ctx context.Context, name string, ability policyAbility,
 	if ability == nil {
 		return nil
 	}
-	user := r.users.Current(ctx)
-	if user == nil {
+	if r.users.Current(ctx) == nil {
 		return auth.Allow(false)
 	}
 
+	return r.asksAnyone(ctx, name, ability, record)
+}
+
+// asksAnyone asks an ability that decides for a guest too, as GuestViewAny does. The panel's hooks answer for a user.
+func (r *resource) asksAnyone(ctx context.Context, name string, ability policyAbility, record any) error {
+	user := r.users.Current(ctx)
 	ask := func() error {
 		return users.Granted(ctx, user, r.abilityName(name), record != nil, func() error { return ability(ctx, user, record) })
 	}
@@ -137,9 +142,13 @@ func (r *resource) listPolicy(list *abilityList) {
 			list.add(users.NamedRecord(named(name), nil))
 		}
 	}
-	asked("view_any", r.policy.viewAny)
+	user("view_any", r.policy.viewAny != nil || r.policy.guestViewAny != nil, r.authorizeViewAny)
 	asked("create", r.policy.create)
-	record("view", r.policy.view)
+	view := r.policy.view
+	if r.policy.guestView != nil {
+		view = r.policy.guestView
+	}
+	record("view", view)
 	record("update", r.policy.update)
 	record("delete", r.policy.delete)
 	if r.hasSoftDeletes() {

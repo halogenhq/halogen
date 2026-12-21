@@ -225,6 +225,9 @@ func (r *resource) conflict(ctx context.Context, record any, version schema.Reco
 	if err != nil {
 		return err
 	}
+	if _, theirs, err = r.fill(ctx, record, theirs); err != nil {
+		return err
+	}
 	if err := r.addJoinRow(ctx, theirs, record); err != nil {
 		return err
 	}

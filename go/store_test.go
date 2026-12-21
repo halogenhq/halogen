@@ -345,6 +345,43 @@ func TestAStoreResourceSavesThroughItsStoreAndRefusesAStaleSave(t *testing.T) {
 	}
 }
 
+// The note keeps a tag that no form shows.
+func TestAStoresConflictHoldsTheValuesAsTheEditPageShowsThem(t *testing.T) {
+	const tag = "[archive] "
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: tag + "Old Quarter"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024"},
+	}
+	resource := clippingResource(store).WithoutViewPage().WithoutCreatePage().
+		RecordActions(action.NewEditAction()).EditHeaderActions().
+		RecordTitleFunc(func(_ context.Context, c *clipping) string { return "Clipping " + c.Name }).
+		MutateBeforeFill(func(_ context.Context, data *form.FormData[clipping], c *clipping) error {
+			data.Set(&data.Record().Note, strings.TrimPrefix(c.Note, tag))
+			return nil
+		}).
+		MutateBeforeSave(func(_ context.Context, data *form.FormData[clipping], _ *clipping) error {
+			note, _ := data.Get(&data.Record().Note)
+			data.Set(&data.Record().Note, tag+note)
+			return nil
+		})
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).Resources(resource)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	editor := client.ActingAs(&staffer{ID: 1}).From("/admin/clippings/hanoi.png/edit")
+
+	editor.Get("/admin/clippings/hanoi.png/edit").AssertOK().
+		AssertProp("record.note", "Old Quarter").
+		AssertProp("record.$title", "Clipping hanoi.png")
+	editor.PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm", "version": "6:1024"}).
+		AssertOK().
+		AssertFlash("conflict.theirs.note", "Old Quarter")
+	// The form takes their note for the one that the user didn't change, and sends it back.
+	editor.WithoutRedirects().PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Old Quarter", "version": "7:1024"}).AssertFound()
+	if store.rows[0].Note != tag+"Old Quarter" {
+		t.Errorf("the save wrote %q", store.rows[0].Note)
+	}
+}
+
 type scan struct {
 	Name string  `json:"name"`
 	Path *string `json:"path"`

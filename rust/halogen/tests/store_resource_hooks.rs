@@ -28,7 +28,7 @@ use laravel::auth::Access;
 use laravel::event::Event;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
 pub mod support;
 
@@ -591,6 +591,29 @@ impl halogen::StoreHooks for ClosedTicketResource {
     }
 }
 
+/// The tickets in a form that checks the version of each save.
+#[halogen::resource(store = Desk, policy = TicketPolicy, user = User, slug = "audited-tickets")]
+impl halogen::StoreHooks for AuditedTicketResource {
+    fn form(form: Form<Ticket>) -> Form<Ticket> {
+        form.components((TextInput::new(Ticket::subject).required(),))
+    }
+
+    fn table(table: Table<Ticket>) -> Table<Ticket> {
+        table.columns((TextColumn::new(Ticket::reference),))
+    }
+
+    async fn mutate_before_fill(data: &mut FormData<Ticket>, ticket: &Ticket, _user: &User) -> laravel::Result<()> {
+        let subject = ticket.subject.strip_prefix(TAG).unwrap_or(&ticket.subject);
+        data.insert(Ticket::subject, subject.to_owned());
+        Ok(())
+    }
+
+    async fn mutate_before_save(data: &mut FormData<Ticket>, _ticket: &Ticket, _user: &User) -> laravel::Result<()> {
+        tag(data);
+        Ok(())
+    }
+}
+
 fn ticket(reference: &str, subject: &str, is_closed: bool) -> Ticket {
     Ticket {
         reference: reference.to_owned(),
@@ -607,6 +630,14 @@ fn create() -> Application {
             .configured_resource(FiledTicketResource::with_configuration(Place::InSupport))
             .resource::<QuickTicketResource>()
             .resource::<RetitledTicketResource>(),
+    )
+}
+
+fn create_audited() -> Application {
+    serving(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .resource::<AuditedTicketResource>(),
     )
 }
 
@@ -991,4 +1022,27 @@ fn a_record_action_in_the_lists_header_fails_the_boot_naming_both() {
         "{report}"
     );
     assert_panel_boots(&panel().resource::<TicketResource>());
+}
+
+#[laravel::test(app = create_audited)]
+async fn a_conflict_holds_the_values_as_the_edit_page_shows_them(app: Application) -> laravel::Result<()> {
+    let save = async |subject: &Value, version: &Value| {
+        app.halogen()
+            .update_raw::<AuditedTicketResource>("T-1", json!({ "subject": subject, "version": version }))
+            .acting_as(&EDITOR)
+            .from("/admin/audited-tickets/T-1/edit")
+            .follow_redirects()
+            .await
+            .assert_halogen()
+    };
+    let conflict = save(&json!("Mine"), &json!("stale")).await;
+    let flash = serde_json::to_value(&conflict.page().flash)?;
+    let theirs = &flash["conflict"]["theirs"];
+    assert_eq!(theirs["subject"], "A missing issue");
+
+    // The form takes their value for a field that the user didn't change, and sends it back.
+    save(&theirs["subject"], &flash["conflict"]["version"]).await;
+    let kept = app.resolve::<Desk>().await.ticket("T-1").expect("the ticket");
+    assert_eq!(kept.subject, format!("{TAG}A missing issue"));
+    Ok(())
 }

@@ -66,11 +66,12 @@ func TestTheAnswerToTheConsentPageNeverWidensWhatTheClientAskedFor(t *testing.T)
 		scopes, resources []string
 		want              string
 	}{
-		"a scope that was never asked for":     {"read:posts write:posts delete:posts", []string{"read", "write", "actions"}, nil, "read:posts write:posts"},
-		"a resource that was never asked for":  {"read:posts write:posts", []string{"read", "write"}, []string{"comments"}, ""},
-		"a resource that the user can't open":  {"read write", []string{"read"}, []string{"posts", "staff"}, "read:posts"},
-		"every resource that the client asked": {"read write", []string{"read"}, nil, "read"},
-		"nothing ticked":                       {"read write", nil, []string{"posts"}, ""},
+		"a scope that was never asked for":        {"read:posts write:posts delete:posts", []string{"read", "write", "actions"}, nil, "read:posts write:posts"},
+		"a resource that was never asked for":     {"read:posts write:posts", []string{"read", "write"}, []string{"comments"}, ""},
+		"a resource that the user can't open":     {"read write", []string{"read"}, []string{"posts", "staff"}, "read:posts"},
+		"every resource that the client asked":    {"read write", []string{"read"}, nil, "read"},
+		"only resources that the user can't open": {"read write", []string{"read"}, []string{"staff"}, ""},
+		"nothing ticked":                          {"read write", nil, []string{"posts"}, ""},
 	} {
 		if got := chosenGrant(grant(test.asked), test.scopes, test.resources, listed).String(); got != test.want {
 			t.Errorf("%s: the answer grants %q, not %q", name, got, test.want)

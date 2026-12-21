@@ -20,7 +20,7 @@ use halogen::api::{Api, ApiAccess};
 use halogen::auth::HasImpersonation;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::events::RecordUpdated;
-use halogen::form::{FileUpload, Form, Select, TextInput};
+use halogen::form::{FileUpload, Form, Section, Select, TextInput};
 use halogen::records::{ListQuery, RecordList, ResourceError};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
@@ -218,6 +218,43 @@ impl BulkAction<ImageResource> for Archive {
     async fn handle(image: &mut Image, user: &User, _input: &()) -> laravel::Result<()> {
         tokio::time::advance(Duration::from_millis(10_001)).await;
         laravel::resolve::<Library>().await?.delete(&image.name, user).await
+    }
+}
+
+/// Everyone renames the images here, and the editors alone see how large each one is.
+pub struct DarkroomPolicy;
+
+impl DarkroomPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        false
+    }
+
+    pub fn update(_user: &User, _image: &Image) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _image: &Image) -> bool {
+        false
+    }
+}
+
+#[halogen::resource(store = Library, policy = DarkroomPolicy, user = User, slug = "darkroom", without_create_page)]
+impl halogen::StoreHooks for DarkroomResource {
+    fn form(form: Form<Image>) -> Form<Image> {
+        form.components((
+            TextInput::new(Image::name).required(),
+            Section::new("Print")
+                .visible_for(ImagePolicy::view_size)
+                .schema((TextEntry::new(Image::size).url_with(|image: &Image| format!("/prints/{}", image.size)),)),
+        ))
+    }
+
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name).sortable(),)).paginated([2])
     }
 }
 
@@ -750,6 +787,7 @@ fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .resource::<ImageResource>()
+        .resource::<DarkroomResource>()
         .resource::<ReleaseResource>()
 }
 
@@ -982,6 +1020,31 @@ async fn a_page_that_the_store_cant_serve_isnt_there(app: Application) {
         .acting_as(&EDITOR)
         .await
         .assert_not_found();
+}
+
+#[laravel::test(app = create)]
+async fn a_layouts_ability_hides_its_entries_on_the_pages_of_a_stores_record(app: Application) {
+    hold(&app, &["hanoi.png"]).await;
+    for (user, size, url) in [
+        (EDITOR, Some(json!(100)), Some(json!("/prints/100"))),
+        (WRITER, None, None),
+    ] {
+        let edit = app
+            .halogen()
+            .edit::<DarkroomResource>("hanoi.png")
+            .acting_as(&user)
+            .await;
+        let view = app
+            .halogen()
+            .show::<DarkroomResource>("hanoi.png")
+            .acting_as(&user)
+            .await;
+        for page in [edit.assert_halogen(), view.assert_halogen()] {
+            assert_eq!(page.prop("record.name"), Some(&json!("hanoi.png")));
+            assert_eq!(page.prop("record.size"), size.as_ref(), "{}", user.name);
+            assert_eq!(page.prop("entryUrls.size"), url.as_ref(), "{}", user.name);
+        }
+    }
 }
 
 #[laravel::test(app = create)]

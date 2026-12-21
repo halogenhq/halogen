@@ -11,12 +11,14 @@ import (
 
 	"github.com/pquerna/otp/totp"
 	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
 
@@ -281,6 +283,30 @@ func TestAPasskeyAnswersTheChallengeThatAskedForItAndNoEarlierOne(t *testing.T) 
 	if used := author.Passkeys.V[0].LastUsedAt; used == nil || !used.Equal(client.Now()) {
 		t.Errorf("the passkey was last used at %v", used)
 	}
+}
+
+func TestAPasskeySignsItsWriterInFromTheLoginPageUntilTheyRemoveIt(t *testing.T) {
+	client := tests.New(t).Freeze()
+	laptop, author := withPasskey(t, client, models.RoleAuthor)
+	signIn := func(counter uint32) *webtest.Response {
+		browser := client.NewBrowser().WithoutRedirects()
+		options := browser.GetJSON("/admin/login/passkey").AssertOK().JSON[jsontext.Value]()
+		response := browser.PostJSON("/admin/login/passkey", map[string]any{
+			"credential": laptop.Get(t, client.Context(), options, counter), "remember": false,
+		})
+		if response.Status == http.StatusFound {
+			browser.Get("/admin/forge").AssertOK()
+		}
+		return response
+	}
+	events := eventtest.New(client)
+	signIn(1).AssertRedirect("/admin")
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.LoggedIn) bool { return e.Actor == author.AuthIdentifier() })
+	// A counter that didn't grow is a copied authenticator's.
+	signIn(1).AssertUnprocessable().AssertInvalid("credential")
+
+	confirmed(client, author).From(profile).DeleteJSON(base+"/passkeys/"+author.Passkeys.V[0].ID, nil).AssertRedirect(profile)
+	signIn(3).AssertUnprocessable().AssertInvalid("credential")
 }
 
 func TestAPasskeyWhoseCounterDoesntGrowIsACopys(t *testing.T) {

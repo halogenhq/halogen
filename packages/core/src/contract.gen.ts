@@ -3869,6 +3869,12 @@ export type AuthLoginProps = SharedProps & {
      */
     form: Form;
     /**
+     * Where a passkey signs the user in, when the panel offers it: a `GET` answers the WebAuthn request
+     * options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as `credential` with
+     * `remember`.
+     */
+    passkeyLoginUrl?: string | null;
+    /**
      * The sign-up page, when the panel has a registration.
      */
     registrationUrl?: string | null;
@@ -4255,6 +4261,10 @@ export type InertiaPage =
  * via the `definition` "PagesShowProps".
  */
 export type PagesShowProps = SharedProps & {
+    /**
+     * The profile's section that deletes the user's account, when the panel has it.
+     */
+    accountDeletion?: AccountDeletionState | null;
     /**
      * The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it
      * shows: an action with nothing to show has none. Absent when no action that the user sees has such a
@@ -5057,6 +5067,25 @@ export interface AiGrantSummary {
      * tenant that the user left is its key.
      */
     tenants?: string[];
+}
+/**
+ * The profile's section that deletes the user's account, which a recent confirmation of the user's
+ * password or second factor comes before.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AccountDeletionState".
+ */
+export interface AccountDeletionState {
+    /**
+     * Why the user may not delete their account, which the section shows in place of its button: the
+     * policy's reason, or that the user acts as another. Absent when they may.
+     */
+    denial?: string;
+    /**
+     * The profile's own URL, where a `DELETE` deletes the account, then logs the user out and leads to
+     * the login page.
+     */
+    url: string;
 }
 /**
  * A field that an entry changed, as the viewer may see it now, or what an action reported that it changed beyond the record's columns.

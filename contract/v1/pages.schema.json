@@ -46,6 +46,24 @@
             ],
             "type": "object"
         },
+        "AccountDeletionState": {
+            "additionalProperties": false,
+            "description": "The profile's section that deletes the user's account, which a recent confirmation of the user's\npassword or second factor comes before.",
+            "properties": {
+                "denial": {
+                    "description": "Why the user may not delete their account, which the section shows in place of its button: the\npolicy's reason, or that the user acts as another. Absent when they may.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The profile's own URL, where a `DELETE` deletes the account, then logs the user out and leads to\nthe login page.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url"
+            ],
+            "type": "object"
+        },
         "ActivityChange": {
             "additionalProperties": false,
             "description": "A field that an entry changed, as the viewer may see it now, or what an action reported that it changed beyond the record's columns.",
@@ -640,6 +658,13 @@
                         "form": {
                             "$ref": "./schema.schema.json#/$defs/Form",
                             "description": "The login form: the panel's login page's, its login, password and \"Remember me\" unless the page\nsets others."
+                        },
+                        "passkeyLoginUrl": {
+                            "description": "Where a passkey signs the user in, when the panel offers it: a `GET` answers the WebAuthn request\noptions as JSON, `{\"publicKey\": ..}`, and a `POST` takes the assertion as `credential` with\n`remember`.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
                         },
                         "registrationUrl": {
                             "description": "The sign-up page, when the panel has a registration.",
@@ -2132,6 +2157,17 @@
                 {
                     "type": "object",
                     "properties": {
+                        "accountDeletion": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/AccountDeletionState"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The profile's section that deletes the user's account, when the panel has it."
+                        },
                         "actionBadges": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/NavigationBadge"

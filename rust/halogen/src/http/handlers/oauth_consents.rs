@@ -259,19 +259,18 @@ fn send_back(request: &Request, url: String) -> laravel::Result<Response> {
     }
 }
 
-// Never more than the client asked for.
+// Never more than the client asked for. An answer that names resources keeps to those that the user may open, which may
+// be none.
 fn chosen(asked: &Grant, scopes: &[String], resources: &[String], allowed: &[String]) -> Grant {
     let ticked: Grant = asked
         .scopes()
         .filter(|scope| scopes.iter().any(|ticked| ticked == scope.scope.as_str()))
         .cloned()
         .collect();
-    let resources: Vec<&String> = resources.iter().filter(|slug| allowed.contains(slug)).collect();
     if resources.is_empty() {
-        ticked
-    } else {
-        ticked.only(resources.into_iter().cloned())
+        return ticked;
     }
+    ticked.only(resources.iter().filter(|slug| allowed.contains(slug)).cloned())
 }
 
 // The keys of the tenants that the user let the client work in before, or none for wherever they work.
@@ -358,6 +357,14 @@ mod tests {
             "a resource the user can't list is dropped"
         );
         assert_eq!(chosen(&asked, &ticked, &[], &allowed).to_string(), "read");
+    }
+
+    #[test]
+    fn an_answer_for_resources_that_the_user_can_t_open_grants_nothing() {
+        let asked = grant("read write");
+        let allowed = ["posts".to_owned()];
+        let ticked = ["read".to_owned()];
+        assert!(chosen(&asked, &ticked, &["staff".to_owned()], &allowed).is_empty());
     }
 
     #[derive(Clone, serde::Serialize)]

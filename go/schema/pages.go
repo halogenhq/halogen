@@ -21,6 +21,17 @@ type AccessTokenItem struct {
 	Name string `json:"name"`
 }
 
+// AccountDeletionState is the profile's section that deletes the user's account, which a recent
+// confirmation of the user's password or second factor comes before.
+type AccountDeletionState struct {
+	// Denial is why the user may not delete their account, which the section shows in place of its
+	// button: the policy's reason, or that the user acts as another. Absent when they may.
+	Denial *string `json:"denial,omitzero"`
+	// URL is the profile's own URL, where a `DELETE` deletes the account, then logs the user out and
+	// leads to the login page.
+	URL string `json:"url"`
+}
+
 // ActivityChange is a field that an entry changed, as the viewer may see it now, or what an action
 // reported that it changed beyond the record's columns.
 type ActivityChange struct {
@@ -285,6 +296,10 @@ type AuthLoginProps struct {
 	// Form is the login form: the panel's login page's, its login, password and "Remember me" unless
 	// the page sets others.
 	Form Form `json:"form"`
+	// PasskeyLoginURL is where a passkey signs the user in, when the panel offers it: a `GET` answers
+	// the WebAuthn request options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as
+	// `credential` with `remember`.
+	PasskeyLoginURL Nullable[string] `json:"passkeyLoginUrl,omitzero"`
 	// RegistrationURL is the sign-up page, when the panel has a registration.
 	RegistrationURL Nullable[string] `json:"registrationUrl,omitzero"`
 	// RequestPasswordResetURL is the page that asks for a link to reset a forgotten password, when the
@@ -683,6 +698,8 @@ type PageError struct {
 type PagesShowProps struct {
 	SharedProps
 
+	// AccountDeletion is the profile's section that deletes the user's account, when the panel has it.
+	AccountDeletion Nullable[AccountDeletionState] `json:"accountDeletion,omitzero"`
 	// ActionBadges is the badges of the header's actions whose `countBadge` is set, by name, which
 	// the page loads after it shows: an action with nothing to show has none. Absent when no action
 	// that the user sees has such a badge.

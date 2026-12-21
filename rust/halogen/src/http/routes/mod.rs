@@ -112,6 +112,7 @@ pub(crate) const TENANT_ROOT_SEGMENTS: [&str; 6] = [
 
 // The routes of the features that the panel's builder turns on, which it keeps until the panel routes,
 // and the pages that a module outside `http` links to.
+pub(crate) use crate::http::handlers::account_deletions::routes as account_deletion;
 pub(crate) use crate::http::handlers::activity::index as activity_page;
 pub(crate) use crate::http::handlers::auth::routes as login;
 pub(crate) use crate::http::handlers::email_changes::{
@@ -120,6 +121,8 @@ pub(crate) use crate::http::handlers::email_changes::{
 pub(crate) use crate::http::handlers::impersonations::{
     link as impersonation_link, start_routes as impersonation_start, stop_routes as impersonation_stop,
 };
+#[cfg(feature = "passkeys")]
+pub(crate) use crate::http::handlers::passkey_logins::routes as passkey_login;
 pub(crate) use crate::http::handlers::password_resets::routes as password_reset;
 pub(crate) use crate::http::handlers::registrations::routes as registration;
 pub(crate) use crate::http::handlers::social_logins::routes as social_login;
@@ -218,6 +221,21 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
     }
 }
 
+// A password manager asks for it without the user's cookies, at the root of the panel's host.
+#[cfg(feature = "passkeys")]
+pub(crate) fn passkey_endpoints<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
+    use crate::http::handlers::passkey_logins::{ENDPOINTS_PATH, endpoints};
+    let endpoints = |route: &mut Router| {
+        route
+            .get(ENDPOINTS_PATH, endpoints::<U, I>)
+            .middleware(Throttle::per_minute(60).bucket("halogen.passkey-endpoints"));
+    };
+    match &panel.domain {
+        Some(domain) => route.domain(domain).group(endpoints),
+        None => endpoints(route),
+    }
+}
+
 // The panel lets the user, or a guest, in, then its `auth_middleware` and `gates` run. Without `auth_middleware`
 // between them, the gates let the user in themselves, which saves a middleware's stack.
 fn admitted<U: PanelUser, I: PanelId>(
@@ -290,6 +308,13 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         panel.auth.impersonation,
     );
     let social_login = panel.auth.social_login.as_ref().map(|social| social.routes);
+    let passkey_login = panel.auth.passkey_login;
+    let account_deletion = panel
+        .auth
+        .account_deletion
+        .as_ref()
+        .zip(panel.auth.profile)
+        .map(|(deletion, profile)| (deletion.routes, profile.page));
     let slugs = panel.auth.slugs.clone();
     let has_database_notifications = panel.notifications.database.is_some();
     let has_servers = panel.ai.mcp.is_some() || panel.ai.api.is_some();
@@ -446,7 +471,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                     }
                 });
                 route.middleware(guest).group(|route| {
-                    for routes in [login, password_reset, registration].into_iter().flatten() {
+                    for routes in [login, passkey_login, password_reset, registration]
+                        .into_iter()
+                        .flatten()
+                    {
                         routes(route, &slugs);
                     }
                     if let Some(routes) = social_login {
@@ -549,6 +577,11 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                             .as_ref()
                             .and_then(|subscription| subscription.page(&**page));
                         guarded(route, gate, |route| page.routes(route));
+                        if let Some((routes, profile)) = account_deletion
+                            && profile == page.page_type()
+                        {
+                            routes(route, &format!("/{}", page.slug()));
+                        }
                     }
                     let resources = |route: &mut Router| {
                         let gate = subscription.as_ref().map(Subscription::resources);

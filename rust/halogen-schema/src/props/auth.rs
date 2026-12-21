@@ -25,6 +25,15 @@ pub struct AuthLoginProps {
         with = "serde_with::rust::double_option"
     )]
     pub request_password_reset_url: Option<Option<String>>,
+    /// Where a passkey signs the user in, when the panel offers it: a `GET` answers the WebAuthn
+    /// request options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as
+    /// `credential` with `remember`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub passkey_login_url: Option<Option<String>>,
     /// The sign-up page, when the panel has a registration.
     #[serde(
         default,
@@ -266,6 +275,20 @@ pub struct AuthSetUpRequiredMultiFactorAuthenticationProps {
         with = "serde_with::rust::double_option"
     )]
     pub continue_url: Option<Option<String>>,
+}
+
+/// The profile's section that deletes the user's account, which a recent confirmation of the user's
+/// password or second factor comes before.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AccountDeletionState {
+    /// The profile's own URL, where a `DELETE` deletes the account, then logs the user out and leads to
+    /// the login page.
+    pub url: String,
+    /// Why the user may not delete their account, which the section shows in place of its button: the
+    /// policy's reason, or that the user acts as another. Absent when they may.
+    pub denial: Option<String>,
 }
 
 /// The user's multi-factor authentication, by provider, which the profile's section and the set-up

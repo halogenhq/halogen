@@ -209,12 +209,12 @@ mod tests {
         let form = Form::<Meetup>::new().components((TextInput::new(Seats("capacity")).visible_for(staff), seats()));
         let record = ErasedRecord::new("meetups", &MEETUP);
         let shown = |is_staff| {
+            let access = ready(form.spec.access(&Reader { is_staff })).unwrap();
             let mut shown = form
                 .spec
-                .entry_states(Operation::Edit, &record, &attributes())
+                .entry_states(Operation::Edit, &record, &attributes(), &access)
                 .unwrap()
                 .values;
-            let access = ready(form.spec.access(&Reader { is_staff })).unwrap();
             access.unseen().leave_out_of(&mut shown);
             shown[MAX_VALUES].clone()
         };

@@ -22,6 +22,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
+	"halogenhq.dev/halogen/internal/authenticator"
 	"halogenhq.dev/halogen/internal/contract"
 )
 
@@ -242,6 +243,8 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 	root := origin(config.From(client.Context()).App.URL)
 	browsers := map[string]*webtest.Client{}
 	last, renderer, captured := &contract.Page{}, "", map[string]any{}
+	device := passkeyDevice{appURL: config.From(client.Context()).App.URL}
+	var answered jsontext.Value
 	for i, step := range c.c.Steps {
 		at := fmt.Sprintf("the case %s, step %d", c.name, i+1)
 		persona := cmpOr(step.Request.Persona, c.c.Persona)
@@ -254,7 +257,11 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 			// Again at each step, since a login reads its user as the steps before it left them.
 			browser = actAs(browser, persona)
 		}
-		request, err := step.Request.build(root, last, renderer, captured)
+		credential, err := device.answer(step.Request.Passkey, answered)
+		if err != nil {
+			return fmt.Errorf("%s: %w", at, err)
+		}
+		request, err := step.Request.build(root, last, renderer, captured, credential)
 		if err != nil {
 			return fmt.Errorf("%s: %w", at, err)
 		}
@@ -279,9 +286,46 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 		if script := rendererScript.FindStringSubmatch(response.Body); script != nil {
 			renderer = script[1]
 		}
+		answered = nil
+		if body := jsontext.Value(response.Body); body.IsValid() {
+			answered = body
+		}
 	}
 
 	return nil
+}
+
+// The case's one passkey, which the authenticator makes and then signs with, its counter growing with each use.
+type passkeyDevice struct {
+	appURL  string
+	device  *authenticator.Authenticator
+	counter uint32
+}
+
+// The credential of the ceremony that options, the step before's answer, asks for, into the body's credential.
+func (d *passkeyDevice) answer(ceremony string, options jsontext.Value) (string, error) {
+	if ceremony == "" {
+		return "", nil
+	}
+	if options == nil {
+		return "", fmt.Errorf("answers a passkey's ceremony after a step that answered no JSON")
+	}
+	if d.device == nil {
+		device, err := authenticator.New([]byte("halogen-fake-authenticator"), d.appURL)
+		if err != nil {
+			return "", err
+		}
+		d.device = device
+	}
+	switch ceremony {
+	case "create":
+		return d.device.Create(options)
+	case "get":
+		d.counter++
+		return d.device.Get(options, d.counter)
+	}
+
+	return "", fmt.Errorf("answers the passkey ceremony %q, which is neither create nor get", ceremony)
 }
 
 // A path goes to APP_URL's origin, as laravel-rust's test client sends it.
@@ -349,6 +393,8 @@ type request struct {
 	KeepsOnceProps  bool     `json:"keepsOnceProps"`
 	Partial         *partial `json:"partial"`
 	FollowRedirects bool     `json:"followRedirects"`
+	// Passkey is the ceremony, create or get, that the case's authenticator answers into the body's credential.
+	Passkey string `json:"passkey"`
 }
 
 type partial struct {
@@ -375,7 +421,7 @@ func text(value any) string {
 // Every language serves the bundle of the renderer that draws a page at the same path.
 var rendererScript = regexp.MustCompile(`/vendor/halogen-([^/"]+)/app\.js`)
 
-func (r *request) build(root string, last *contract.Page, renderer string, captured map[string]any) (*http.Request, error) {
+func (r *request) build(root string, last *contract.Page, renderer string, captured map[string]any, credential string) (*http.Request, error) {
 	if renderer == "" && strings.Contains(r.Path, "{renderer}") {
 		return nil, fmt.Errorf("a renderer's file before any page: start the case with a full visit")
 	}
@@ -391,7 +437,24 @@ func (r *request) build(root string, last *contract.Page, renderer string, captu
 	contentType := ""
 	switch {
 	case r.JSON != nil:
-		body.WriteString(filledJSON(string(r.JSON), captured))
+		filled := filledJSON(string(r.JSON), captured)
+		if credential != "" {
+			var fields map[string]jsontext.Value
+			if err := json.Unmarshal([]byte(filled), &fields); err != nil {
+				return nil, err
+			}
+			answer, err := json.Marshal(credential)
+			if err != nil {
+				return nil, err
+			}
+			fields["credential"] = answer
+			sent, err := json.Marshal(fields)
+			if err != nil {
+				return nil, err
+			}
+			filled = string(sent)
+		}
+		body.WriteString(filled)
 		contentType = "application/json"
 	case len(r.Files) > 0:
 		form := multipart.NewWriter(&body)

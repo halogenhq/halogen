@@ -709,6 +709,7 @@ func TestADependentSelectOfARelatedRecordReadsAParentThatItsItemLeavesOut(t *tes
 
 func TestAnUndoHoldsThoughARelatedRecordChangedSinceTheRun(t *testing.T) {
 	// The note stands for a has-many repeater's items, which change without the record.
+	ctx := laraveltest.New(t, laravel.Options{}).Context()
 	resource := stories(t, func(inputs map[string]*bind.Input) { inputs["note"].Children = &bind.Children{} })
 	for _, undo := range []struct {
 		previous string
@@ -719,16 +720,16 @@ func TestAnUndoHoldsThoughARelatedRecordChangedSinceTheRun(t *testing.T) {
 			t.Fatal(err)
 		}
 		record := &story{ID: 5, Title: "Go", Note: "two slots"}
-		version, err := resource.undoVersion(t.Context(), record, previous)
+		version, err := resource.undoVersion(ctx, record, previous)
 		if err != nil {
 			t.Fatal(err)
 		}
 		record.Note = "three slots"
-		if _, same, err := resource.sameVersion(requestContext(), record, write{kind: writeUndo, values: previous, version: version.String()}); err != nil || same != undo.holds {
+		if _, same, err := resource.sameVersion(ctx, record, write{kind: writeUndo, values: previous, version: version.String()}); err != nil || same != undo.holds {
 			t.Errorf("an undo of %s holds: %v (%v)", undo.previous, same, err)
 		}
 		record.Title = "Zig"
-		if _, same, err := resource.sameVersion(requestContext(), record, write{kind: writeUndo, values: previous, version: version.String()}); err != nil || same {
+		if _, same, err := resource.sameVersion(ctx, record, write{kind: writeUndo, values: previous, version: version.String()}); err != nil || same {
 			t.Errorf("an undo of %s overwrites a later change (%v)", undo.previous, err)
 		}
 	}

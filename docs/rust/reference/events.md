@@ -107,6 +107,7 @@ Account events follow the same logging and dispatch. Each carries `panel` and `a
 | `ImpersonationStopped` | A user who returns to their account | `impersonated` | `info` |
 | `PasswordConfirmed` | A [confirmation](../users-and-access/password-confirmation.md) by password or second factor | `ip` | `info` |
 | `PasswordConfirmationFailed` | A wrong password, code or passkey | `ip` | `warn` |
+| `AccountDeleted` | A user who [deletes their own account](../users-and-access/profile.md#delete-the-account), inside the deletion's transaction | `ip` | `warn` |
 
 ## Realtime events
 

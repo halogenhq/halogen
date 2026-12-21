@@ -10,7 +10,7 @@ related:
   - shared/support-policy
 ---
 
-Halogen for Laravel Rust needs the language and framework versions that its release declares. Your application chooses the database driver.
+For Halogen 0.5, use Laravel Rust 0.4 and supply the database driver in your application.
 
 | Requirement | Supported configuration |
 |---|---|
@@ -25,15 +25,17 @@ Halogen for Laravel Rust needs the language and framework versions that its rele
 
 ## Framework and package versions [#one-version-for-every-piece]
 
-Each Halogen minor runs on the Laravel Rust minor of the same number: Halogen 0.4 on `laravel-rust` 0.4. Cargo's caret requirement takes the framework's 0.4 patch releases and refuses 0.5, whose types differ, so a new Laravel minor arrives with the next Halogen minor. The [support policy](../../shared/support-policy.md#laravel-versions) lists each line's framework.
+The caret requirement `laravel-rust = "0.4.0"` accepts 0.4 patches and excludes 0.5, whose types can differ. Halogen 0.6.0 takes Laravel 0.5. Check the [framework versions](../../shared/support-policy.md#laravel-versions) before changing minors.
 
-Install `halogen` and `halogen-react` of the same release. Each of Halogen's crates requires the others at its own exact version, so Cargo refuses a mix of releases. `halogen` re-exports the schema's types and the macros, so your application declares neither crate. Commit `Cargo.lock` to record the versions that the build resolves.
+Install matching releases of `halogen` and `halogen-react`. Halogen crates require exact versions of each other, so Cargo rejects a mix. Use the schema types and macros re-exported by `halogen` without adding their crates. Commit `Cargo.lock` to record the versions Cargo selects.
 
-The repository tests Laravel Rust at Halogen's minimum, at its latest patch release and on its `0.x` branch, where the next minor takes shape. Before 1.0, a minor release may change public APIs, and only the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) before moving between minors, with Laravel Rust's own [upgrade guide](https://laravel.com/rust/docs/upgrading) for the framework's changes, and the [changelog](../../shared/changelog.md) for each release's changes.
+Before 1.0, a Halogen minor can change public APIs and only the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) and [changelog](../../shared/changelog.md). When changing Laravel minors, follow [Laravel's upgrade guide](https://laravel.com/rust/docs/upgrading) too.
+
+CI tests the minimum framework version on pull requests, the latest compatible patch nightly and Laravel's `0.x` branch weekly. The weekly run catches changes ahead of the next minor.
 
 ### Security support [#security-fixes]
 
-Before 1.0, only the latest minor receives security fixes. From 1.0, the latest major and its predecessor receive them, the predecessor for one year after its successor's release. The framework and the database vendors set their own support periods.
+Before 1.0, security fixes go to the latest minor. From 1.0 they cover the latest major and its predecessor for one year after the successor ships. Framework and database vendors set their own support periods.
 
 ## Database drivers
 
@@ -43,29 +45,29 @@ Before 1.0, only the latest minor receives security fixes. From 1.0, the latest 
 | MySQL and MariaDB | `database-mysql` |
 | SQLite | `database-sqlite` |
 
-The `halogen` crate enables the framework's `database` feature and names no driver. Your application's driver feature completes it, and a connection URL can't compile in a driver that the binary lacks.
+`halogen` enables Laravel's `database` feature. Enable the driver feature in your application before compiling. A connection URL can select only a driver in the binary.
 
-The [database reference](../reference/databases.md) describes search and ordering on each engine. Accent-insensitive search on PostgreSQL needs its extension's migration, while SQLite has its own case-folding rules. Check those differences before promising identical matches across engines.
+Review [search and ordering by engine](../reference/databases.md). Accent-insensitive search on PostgreSQL requires an extension migration. SQLite folds case differently. Test the matches on the engine you deploy.
 
 ## Browsers and operating systems
 
-The panel runs in a browser with JavaScript enabled. Encrypted history needs a secure context, which HTTPS or localhost provides. Test accessibility and layout on your users' devices with your deployed theme and controls.
+Use a browser with JavaScript enabled. History encryption requires HTTPS or localhost. Check accessibility, layout, controls and browser features such as passkeys on your users' devices with your deployed theme.
 
-The browser suite in `conformance/browser` runs Chromium, and WebKit each night. It doesn't establish a tested matrix of browsers and versions. A feature that depends on the browser, such as passkeys, needs checks on the devices you deploy to.
+`conformance/browser` exercises Chromium and runs WebKit nightly. This coverage doesn't establish a browser version matrix.
 
-[Laravel Rust's installation guide](https://laravel.com/rust/docs/installation) covers development on macOS, Linux and Windows. Build the production binary for its target operating system and architecture, with its database driver and TLS configuration.
+[Laravel Rust's installation guide](https://laravel.com/rust/docs/installation) covers macOS, Linux and Windows. Build for the production operating system and architecture with your database driver and TLS configuration.
 
 ## Node and optional capabilities
 
-Serving the panel needs no Node process, since the renderer's crate embeds its bundle. A panel that [renders its pages on the server](../deployment/server-rendering.md) runs one on Node 26 or later. Halogen's npm packages, which your themes and asset modules build against, require Node 26 or later as well.
+The renderer embeds its bundle, so the application serves the panel without Node. Use Node 26 or later for [server rendering](../deployment/server-rendering.md) and for Halogen's npm packages when building themes or asset modules.
 
-[Optional capabilities](../reference/optional-features.md) lists the Cargo features. Storage, notifications, imports, broadcasting and machine interfaces also need the application's configuration: compiling a feature doesn't provision its service.
+Check [optional capabilities](../reference/optional-features.md) for Cargo features. Configure services separately for storage, notifications, imports, broadcasting and machine interfaces.
 
 ## Product and schema versions [#the-schema]
 
-The crates and npm packages share one product version. The Go module joins that numbering at 0.5.0, with `go/vX.Y.Z` tags, since it lives under `go/`. That doesn't change a Rust application's requirements.
+The crates, npm packages and Go module share a product version starting with 0.5.0. The `go/` directory gives the module its tag prefix. `go/v0.5.0` and `v0.5.0` name the same commit. The Go tag adds no dependency to a Rust application.
 
-The wire has a version of its own, `v: 1`. The renderer and each plugin declare the schema version they were built for, and boot refuses a mismatch with Halogen's. The [support policy](../../shared/support-policy.md#what-plugins-and-themes-rely-on) covers the stable extension surfaces and why a plugin's schema version must equal Halogen's. The [schema reference](../../shared/schema.md#versioning) defines compatible payload changes and the renderer's support for the preceding schema version.
+Rust and Go emit `v: 1` for the same declarations. The renderer and plugins must declare the matching schema version or the panel refuses to boot. The [support policy](../../shared/support-policy.md#what-plugins-and-themes-rely-on) explains plugin compatibility. The [schema reference](../../shared/schema.md#versioning) covers payload changes and how a renderer reads the preceding schema version.
 
 ## See also
 

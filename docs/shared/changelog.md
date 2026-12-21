@@ -8,33 +8,43 @@ related:
   - shared/schema
 ---
 
-Halogen's release history is the repository's [CHANGELOG.md](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md). Every package shares one version, so one section covers a release of the crates and the npm packages together, with the Go module's source at the same commit.
+Find changes by product version in [CHANGELOG.md](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md). One section covers the crates, npm packages and, from 0.5.0, the Go module.
 
 ## Releases
 
+Halogen 0.5.0 runs on Laravel 0.4. The tags `v0.5.0` and `go/v0.5.0` identify the same commit. For the first Go release, follow the [Go upgrade guide](../go/upgrade/0-5.md) if you used a development build. Rust applications start with [Upgrade to 0.5](../rust/upgrade/0-5.md).
+
+Use the [release notes](https://github.com/halogenhq/halogen/releases) to find a version by title. GitHub uses the corresponding changelog section as its notes. Starting at 0.2.0, each version heading links to the diff from the preceding release.
+
+### Releases of every language
+
 | Release | Date | Changes | Upgrade guide |
 |---|---|---|---|
-| 0.4.1 | 2026-12-17 | [Changes in 0.4.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#041---2026-12-17) | None: security fixes, with no change to an application's code |
+| 0.5.0 | 2026-12-21 | [Changes in 0.5.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#050---2026-12-21) | [Upgrade to 0.5 in Rust](../rust/upgrade/0-5.md), [in Go](../go/upgrade/0-5.md) |
+
+### Releases before the first Go tag
+
+| Release | Date | Changes | Upgrade guide |
+|---|---|---|---|
+| 0.4.1 | 2026-12-17 | [Changes in 0.4.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#041---2026-12-17) | Security fixes only. No application changes required. |
 | 0.4.0 | 2026-12-17 | [Changes in 0.4.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#040---2026-12-17) | [Upgrade to 0.4 from 0.3](../rust/upgrade/0-4.md) |
 | 0.3.0 | 2026-12-15 | [Changes in 0.3.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#030---2026-12-15) | [Upgrade to 0.3 from 0.2](../rust/upgrade/0-3.md) |
 | 0.2.0 | 2026-12-10 | [Changes in 0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10) | [Upgrade to 0.2 from 0.1](../rust/upgrade/0-2.md) |
 | 0.1.0 | 2026-12-08 | [Changes in 0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) | The first preview release |
 
-Each release has a GitHub release titled with its version, whose notes are its section. From 0.2.0 on, each version heading in `CHANGELOG.md` links the release's diff from the one before it.
+Go builds from these commits use pseudo-versions. Follow the [Go guides](../go/upgrade/index.md) for the corresponding source changes. Compare the source directly between revisions of the same line.
 
-The [Unreleased](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#unreleased) section collects what `main` holds after 0.4.1. It names no installable version. The next release's upgrade guide gives the steps for each breaking change it records.
-
-The Go module carries pseudo-versions until its first tag, which comes with Go parity. Its [upgrade guides](../go/upgrade/index.md) follow the same releases, and between two revisions of one release you compare the source.
+[Unreleased](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#unreleased) collects changes since the last release. It has no installable version. Check the target minor's guide for breaking changes.
 
 ## Reading a section
 
-A section groups its entries by effect: Security, Added, Changed, Removed and Fixed. From 0.2.0 on, the section of a minor opens with a link to its upgrade guide. The guide gives the steps an application takes, with the compiler's errors and each replacement. Read both before you raise a dependency.
+Look under **Security**, **Added**, **Changed**, **Removed** and **Fixed** for the effects on your application. Starting with 0.2.0, minor releases link to an upgrade guide with compiler errors and replacement calls. Read both before raising dependencies.
 
-A section can record a change to the schema beside the API's. The schema has its own version, which the product's version doesn't give: 0.3.0 [renamed several JSON flags](../rust/upgrade/0-3.md#schema-flags) and kept schema version 1. The [schema reference](schema.md#versioning) says how the two versions relate.
+Check schema changes separately. For example, [0.3.0 renamed JSON flags](../rust/upgrade/0-3.md#schema-flags) while keeping schema version 1. See [schema versioning](schema.md#versioning).
 
 ## Choosing a line
 
-The [support policy](support-policy.md) says which line receives fixes: before 1.0, the latest minor, 0.4. Before 1.0, a minor release may require changes to an application. Take the backend and the renderer from the same release, so an extension builds against the renderer that the panel serves.
+Before 1.0, the [support policy](support-policy.md) limits fixes to the latest minor, 0.5. Moving between minors can require application changes. Match the backend, renderer and any packages used to build extensions to the same release.
 
 ## See also
 

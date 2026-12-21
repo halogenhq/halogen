@@ -367,3 +367,49 @@ func TestAGrantHookLeavesARestrictionInPlace(t *testing.T) {
 		}
 	}
 }
+
+// A guest has no user whom a hook could answer about, so the policy alone decides what one sees.
+func TestAGrantHookAnswersForAMemberWhereGuestsReadToo(t *testing.T) {
+	guests := func() auth.GuestAbility[staffer] { return func(context.Context, *staffer) error { return nil } }
+	each := func(*clipping) auth.Ability[staffer] { return staffersOnly() }
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
+	resource := halogen.NewStoreResource(store, func(c *clipping) *string { return &c.Name }).
+		Policy(halogen.Policy[clipping, staffer]{
+			GuestViewAny: guests, GuestView: func(*clipping) auth.GuestAbility[staffer] { return guests() },
+			Update: each, Delete: each,
+		}).
+		WithoutCreatePage().WithoutEditPage().RecordActions().
+		Form(func(c *clipping) *form.Form { return form.New(form.NewTextInput(&c.Note)) }).
+		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) })
+	denied := ""
+	panel := halogen.NewPanel("public", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).GuestAccess().Resources(resource).
+		AuthorizeFunc(func(_ context.Context, user *staffer, ability halogen.PolicyAbility) (*bool, error) {
+			if user.ID == 2 && ability.Name == denied {
+				return new(false), nil
+			}
+			return nil, nil
+		})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+
+	for path, name := range map[string]string{"/public/clippings": "ClippingPolicy::view_any", "/public/clippings/hanoi.png": "ClippingPolicy::view"} {
+		denied = name
+		client.NewBrowser().Get(path).AssertOK()
+		client.ActingAs(&staffer{ID: 1}).Get(path).AssertOK()
+		client.ActingAs(&staffer{ID: 2}).Get(path).AssertForbidden()
+
+		abilities := panel.Abilities(t.Context())
+		listed := slices.IndexFunc(abilities, func(ability halogen.PanelAbility) bool { return ability.Name == name })
+		if listed < 0 {
+			t.Fatalf("the inventory lists %+v without %s", abilities, name)
+		}
+		if abilities[listed].TakesRecord {
+			continue
+		}
+		for id, want := range map[int64]bool{1: true, 2: false} {
+			allowed, err := panel.Allows(t.Context(), &staffer{ID: id}, abilities[listed])
+			if err != nil || allowed == nil || *allowed != want {
+				t.Errorf("Allows answers %v, %v for %s and staffer %d, want %v", allowed, err, name, id, want)
+			}
+		}
+	}
+}

@@ -12,9 +12,9 @@ use serde_json::{Value, json};
 use super::store::{NewActivity, UserActivity, key_text};
 use super::{BATCH, PAGE_SAVED};
 use crate::events::{
-    ActionChange, ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, FilesNotDeleted,
-    ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved, PanelActionRan,
-    PasswordReset, RecordCreated, RecordDeleted, RecordUpdated, ResourceActionRan,
+    AccountDeleted, ActionChange, ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange,
+    FilesNotDeleted, ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved,
+    PanelActionRan, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated, ResourceActionRan,
 };
 use crate::panel::AnyPanel;
 
@@ -160,6 +160,31 @@ pub(crate) fn listen<U: 'static>(
         ImportEnded => |event| ended(event.end), Some(event.resource.clone()), Origin::current(),
             [detail("written", json!(event.written)), detail("refused", json!(event.refused))];
     }
+
+    // In the deletion's transaction, while the user's row is still there for the entry's key to point to.
+    events.listen_at_dispatch(move |event: Event<AccountDeleted>| {
+        let log = Arc::clone(&log);
+        async move {
+            if !log.records(&event.panel, None) {
+                return Ok(());
+            }
+            let activity = NewActivity {
+                user: event.actor.clone(),
+                origin: Origin::Panel,
+                panel: event.panel.clone(),
+                resource: None,
+                record_key: None,
+                event: "account_deleted".to_owned(),
+                batch: None,
+                tenant: crate::tenancy::current_key(),
+                changes: vec![
+                    detail("account", json!(key_text(&event.actor))),
+                    detail("ip", json!(event.ip)),
+                ],
+            };
+            log.store.record(activity).await
+        }
+    });
 }
 
 fn ended(end: ImportEnd) -> &'static str {

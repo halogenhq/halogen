@@ -136,7 +136,7 @@ func (u *UserRecords) fields(r *web.Request, shown schema.Resource) ([]ExposedFi
 		if access.IsHidden(column) || input.CurrentPassword {
 			continue
 		}
-		described := fieldSchema(input, props[column])
+		described := fieldSchema(input, props[column], access)
 		label, _ := described["title"].(string)
 		fields = append(fields, ExposedField{Name: column, Label: label, Schema: described})
 	}

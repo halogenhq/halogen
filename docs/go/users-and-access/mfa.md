@@ -1,6 +1,6 @@
 ---
 title: "Configure multi-factor authentication"
-description: Ask for an authenticator code, an emailed code, a passkey or a factor of your own after the password, and require one of selected users.
+description: Ask for an authenticator code, an emailed code, a passkey or your own factor after the password, require one, or sign in with a passkey.
 type: how-to
 related:
   - users-and-access/profile
@@ -84,7 +84,7 @@ Turning emailed codes on takes one code, which shows that the address works. At 
 
 `Passkeys` lets a user add passkeys on their profile, name each one and remove it. A passkey is a key on the user's device, which they unlock with their fingerprint, their face or the device's PIN. Halogen checks it with [go-webauthn](https://github.com/go-webauthn/webauthn).
 
-A passkey belongs to the domain of `APP_URL` and works at that address alone, over HTTPS or on `localhost`. A change of domain leaves every passkey behind. WebAuthn has no passkeys for an IP address, so an `APP_URL` that holds one fails the boot:
+A passkey belongs to the domain of `APP_URL` and works at that address alone, over HTTPS or on `localhost`. A change of domain leaves every passkey behind. The profile asks the device to keep the passkey with its account, so that the login page can offer it, and a security key without room for one refuses to add it. WebAuthn has no passkeys for an IP address, so an `APP_URL` that holds one fails the boot:
 
 ```text
 halogen: the admin panel's passkeys need an application URL whose host is a domain, such as https://example.com or http://localhost, but APP_URL is "http://127.0.0.1:8000": the value must be a domain and not an IP address
@@ -93,6 +93,25 @@ halogen: the admin panel's passkeys need an application URL whose host is a doma
 Each visit of the challenge starts a ceremony, which replaces the one before it. It belongs to the browser that opened the page, lasts five minutes and takes one answer. The panel refuses an answer for another origin or domain, one whose device didn't verify the user, and one from a passkey that the user doesn't have.
 
 Some devices count each use of a passkey. Where the count doesn't grow, someone copied the key, and the panel refuses the answer.
+
+### Sign in with a passkey
+
+The panel's `PasskeyLogin` lets a passkey sign its user in from the login page, with no password and no second step. The passkey proves both the device and the fingerprint, face or PIN that unlocked it, which is what the second factor asks for:
+
+::include[../../../go/examples/shop/docs/users-and-access/mfa/passkeylogin/panel.go#users-and-access/mfa/passkey-login]{meta='title="admin/panel.go"'}
+
+The login page shows **Sign in with a passkey**, and the browser offers the device's passkeys for the panel in the login field's autofill. Both ask the device to verify the user. The login's [timebox](login.md#make-every-attempt-take-as-long) and the network's [limit of failed logins](login.md#limit-failed-logins) apply, and a refusal reads **This passkey couldn't sign you in. Try again.** A success dispatches `halogen.LoggedIn` and returns the user to the page they asked for.
+
+The panel finds the user by the passkey's credential ID, through a JSON query over the `passkeys` column of the users' table, and checks the handle that the device keeps for them. The panel's access ability decides whether the user may enter, as it does after a password.
+
+`/.well-known/passkey-endpoints` sends a password manager's user to the profile to add and manage passkeys. In a panel with tenants it names the panel's home, which leads the user to their tenant. A host has one such address, which the first of its panels with a passkey login answers.
+
+A panel without passkeys, or with `WithoutLogin`, fails the boot:
+
+```text
+halogen: the admin panel has a passkey login but no passkeys, which users add on their profile: add accounts.NewMultiFactorAuthentication().Passkeys(accounts.NewPasskeyAuthentication())
+halogen: the admin panel has a passkey login and no login page, where its button shows: drop WithoutLogin
+```
 
 ## Add a provider of your own
 
