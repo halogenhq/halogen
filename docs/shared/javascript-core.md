@@ -308,7 +308,7 @@ Import these subpaths of `@halogenhq/core` with the feature that needs them.
 | `./assistant`, `./assistant-context` | Hold a conversation with the panel's [assistant](assistant-protocol.md) with `createConversation`, and offer what a page shares with a message with `offerContext` |
 | `./screens` | Load the data of a part of a screen that the assistant composed with `screenPartData` |
 | `./side-panel` | Size the side panel beside the page with the `sidePanelHandle` primitive |
-| `./multi-factor-authentication` | Check `isPasskeySupported`, run a passkey's ceremony with `createPasskey` or `getPasskey`, and draw an authenticator app's set-up with `qrCode` |
+| `./multi-factor-authentication` | Check `isPasskeySupported` and `isConditionalMediationAvailable`, run a passkey's ceremony with `createPasskey` or `getPasskey`, and draw an authenticator app's set-up with `qrCode` |
 | `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |
 | `./formatted-date` | Write a timestamp, a date or a time of day with `formatDate`, as [the formats](#numbers-and-dates) describe |
 | `./formatted-value` | Write a stat's moment, size or length of time with `formatValue`, and its description's values with `replaceValues` |
@@ -323,7 +323,7 @@ Import these subpaths of `@halogenhq/core` with the feature that needs them.
 
 For example, `uploadFile` takes an object with `panelPath`, the contract's [`UploadTarget`](uploads.md#what-an-upload-is-for) as `target`, `field`, `file` and optional `signal` and `onProgress`. It waits for the writes to finish, and returns the token that the form submits.
 
-`createPasskey` and `getPasskey` take the server's options and return the credential as a JSON string, or `null` when the user cancels or the device refuses. `qrCode(text)` returns the code's `size` in modules and the `path` of its dark ones, for an SVG whose view box is `0 0 size size`.
+`createPasskey` and `getPasskey` take the server's options and return the credential as a JSON string, or `null` when the user cancels or the device refuses. `getPasskey`'s second argument takes the request's `mediation` and an abort `signal`: `{ mediation: 'conditional', signal }` offers the device's passkeys in a field whose `autocomplete` holds `webauthn`, and `isConditionalMediationAvailable()` resolves whether the browser can. `qrCode(text)` returns the code's `size` in modules and the `path` of its dark ones, for an SVG whose view box is `0 0 size size`.
 
 ## CSS and catalog entries
 

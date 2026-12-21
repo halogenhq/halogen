@@ -30,14 +30,15 @@ To test the challenge itself, post the login and the answer to `/admin/multi-fac
 - Answer with one `recovery_code` from two browsers at once. One of them passes.
 - For a passkey, add one with a `halogentest.FakeAuthenticator`, open the challenge at `?provider=passkey` and sign its `passkeyOptions` prop.
 
-`NewFakeAuthenticator` returns a device with one passkey, and `NewFakeAuthenticatorWithID` another device's. The device answers in two steps:
+`NewFakeAuthenticator` returns a device with one passkey, and `NewFakeAuthenticatorWithID` another device's. It adds the passkey, then answers with it:
 
 | Step | Request | What the device does |
 |---|---|---|
 | Add the passkey, with the [password confirmed](#confirm-the-password) | Post `name` and `credential` to `/admin/multi-factor-authentication/passkeys` | `Create(t, ctx, options)` signs the options of `GET /admin/multi-factor-authentication/passkeys/create` |
 | Answer the challenge | Post `provider`, which is `passkey`, and `code` | `Get(t, ctx, options, counter)` signs the prop, with a `counter` that grows at each use |
+| Sign in from the login page, with a [passkey login](../users-and-access/mfa.md#sign-in-with-a-passkey) | Post `credential` and `remember` to `/admin/login/passkey` from the browser that asked for the options | `Get(t, ctx, options, counter)` signs the options of `GET /admin/login/passkey` |
 
-It signs for the address in `APP_URL`, as the panel asks. Read the options as `jsontext.Value`, with `response.JSON[jsontext.Value]()` and `page.Prop[jsontext.Value]("passkeyOptions")`. The browser's own prompt needs a [browser test](browser-tests.md).
+It signs for the address in `APP_URL`, as the panel asks, and keeps the user's handle with the passkey, as a device does. Read the options as `jsontext.Value`, with `response.JSON[jsontext.Value]()` and `page.Prop[jsontext.Value]("passkeyOptions")`. The browser's own prompt and its autofill need a [browser test](browser-tests.md).
 
 The sixth answer in a minute gets a `429`. In a panel with tenants the challenge keeps its path outside the tenant, and a right answer leads to the user's default tenant.
 

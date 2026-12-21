@@ -110,4 +110,4 @@ A resource's form offers itself to the assistant while it shows (`useFormOffer` 
 
 ## Multi-factor authentication and passkeys
 
-`./multi-factor-authentication` holds WebAuthn's calls (`createPasskey`, `getPasskey`, `isPasskeySupported`) and the QR code. The login, the setup and the profile are forms with fixed fields on the same session. Recovery codes show once, in a dialog.
+`./multi-factor-authentication` holds WebAuthn's calls (`createPasskey`, `getPasskey`, `isPasskeySupported`, `isConditionalMediationAvailable`) and the QR code. The login page arms a conditional `getPasskey` for its login field's autofill, whose `autocomplete` it sets to `username webauthn`, and aborts it before the button's own ceremony. The login, the setup and the profile are forms with fixed fields on the same session. Recovery codes show once, in a dialog.
