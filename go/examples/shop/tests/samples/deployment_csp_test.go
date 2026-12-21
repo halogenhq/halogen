@@ -5,9 +5,9 @@ import (
 
 	"halogenhq.dev/halogen/halogentest"
 
-	"shop/docs/deployment/csp/admin"
-	reports "shop/docs/deployment/csp/reports"
-	rollout "shop/docs/deployment/csp/rollout"
+	"shop/docs/test-and-deploy/security/admin"
+	reports "shop/docs/test-and-deploy/security/reports"
+	rollout "shop/docs/test-and-deploy/security/rollout"
 )
 
 func TestEachPanelBoots(t *testing.T) {

@@ -7,7 +7,7 @@ related:
   - integrations/access
   - integrations/oauth
   - integrations/assistant
-  - testing/mcp
+  - test-and-deploy/test-extensions
 prerequisites:
   - integrations
 api:

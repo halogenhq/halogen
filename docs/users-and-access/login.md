@@ -6,7 +6,7 @@ related:
   - users-and-access
   - users-and-access/registration
   - users-and-access/mfa
-  - testing/accounts
+  - test-and-deploy/test-actions
 ---
 
 A guest opening a protected page goes to `{panel}/login` and returns to the intended page after signing in.

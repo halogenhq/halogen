@@ -1,7 +1,7 @@
 package bootstrap
 
 //#region reference/commands/19
-//#region deployment/workers/6
+//#region test-and-deploy/workers/6
 import (
 	"context"
 
@@ -16,5 +16,5 @@ func Schedule(_ context.Context, s *schedule.Schedule) {
 	s.Command("workflow:prune").Daily()
 }
 
-//#endregion deployment/workers/6
+//#endregion test-and-deploy/workers/6
 //#endregion reference/commands/19

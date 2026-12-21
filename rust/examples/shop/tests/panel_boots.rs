@@ -5,7 +5,7 @@
 
 //#region getting-started/how-it-works/type-safety-8
 //#region reference/boot-errors/2
-//#region testing/smoke-tests/3
+//#region test-and-deploy/set-up-tests/smoke-tests-3
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -14,5 +14,5 @@ fn panel_boots(_app: Application) {
 }
 //#endregion getting-started/how-it-works/type-safety-8
 //#endregion reference/boot-errors/2
-//#endregion testing/smoke-tests/3
+//#endregion test-and-deploy/set-up-tests/smoke-tests-3
 //#endregion getting-started/tutorial-ship/tests-1

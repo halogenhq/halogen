@@ -10,7 +10,6 @@ use app::{models, policies};
 pub mod custom_data;
 pub mod grouping;
 pub mod index;
-pub mod large_tables;
 pub mod layout;
 pub mod reordering;
 pub mod saved_views;

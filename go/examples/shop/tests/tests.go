@@ -3,7 +3,7 @@
 // memory otherwise.
 package tests
 
-//#region testing/set-up/3
+//#region test-and-deploy/set-up-tests/3
 import (
 	"os"
 	"testing"
@@ -28,4 +28,4 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	return laraveltest.New(t, bootstrap.Options(), with...)
 }
 
-//#endregion testing/set-up/3
+//#endregion test-and-deploy/set-up-tests/3

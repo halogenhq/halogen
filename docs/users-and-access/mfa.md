@@ -6,7 +6,7 @@ related:
   - users-and-access/profile
   - users-and-access/login
   - users-and-access/social-login
-  - testing/accounts
+  - test-and-deploy/test-actions
 ---
 
 Give Shop's team a choice of second factors and require admins to enroll.
@@ -72,7 +72,7 @@ Set the issuer shown in the authenticator and the number of recovery codes.
 
 The authenticator generates six digits every 30 seconds. The panel accepts the adjacent periods too and records the accepted step. Save recovery codes when they appear. Replacing them invalidates the earlier set.
 
-Email codes have six digits. Run a [queue worker](../rust/deployment/workers.md) to deliver `EmailAuthenticationCode`. A resend replaces the last code. A user can request two sends per minute.
+Email codes have six digits. Run a [queue worker](../test-and-deploy/workers.md) to deliver `EmailAuthenticationCode`. A resend replaces the last code. A user can request two sends per minute.
 
 ## Offer passkeys
 

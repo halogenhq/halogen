@@ -7,7 +7,7 @@ related:
   - actions/bulk-actions
   - panels/notifications
   - resources/lifecycle-hooks
-  - testing/actions
+  - test-and-deploy/test-actions
 prerequisites:
   - actions
 filament: Action

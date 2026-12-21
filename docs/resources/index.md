@@ -7,7 +7,7 @@ related:
   - resources/pages
   - resources/labels-and-urls
   - users-and-access/authorization
-  - testing/resources
+  - test-and-deploy/test-resources
 filament: Resource
 ---
 

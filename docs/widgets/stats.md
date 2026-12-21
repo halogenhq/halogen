@@ -6,7 +6,7 @@ related:
   - widgets
   - widgets/charts
   - widgets/dashboards
-  - testing/pages-and-widgets
+  - test-and-deploy/test-resources
 filament: StatsOverviewWidget
 api:
   rust: halogen::widgets::StatsOverviewWidget

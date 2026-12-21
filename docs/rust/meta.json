@@ -3,7 +3,6 @@
   "pages": [
     "---Start---",
     "getting-started",
-    "concepts",
     "---Build---",
     "panels",
     "resources",
@@ -18,8 +17,7 @@
     "---Extend---",
     "extending",
     "---Verify and operate---",
-    "testing",
-    "deployment",
+    "test-and-deploy",
     "---Look up and maintain---",
     "reference",
     "upgrade"

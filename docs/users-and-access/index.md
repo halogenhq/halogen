@@ -6,7 +6,7 @@ related:
   - users-and-access/authorization
   - users-and-access/login
   - users-and-access/tenancy
-  - testing/accounts
+  - test-and-deploy/test-actions
 ---
 
 Shop lets staff and admins sign in to the same panel. Both can ship an order. Only admins can change the catalog.

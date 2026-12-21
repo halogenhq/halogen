@@ -7,7 +7,7 @@ related:
   - panels/notifications
   - forms/rich-editor
   - resources/lifecycle-hooks
-  - testing/events-and-notifications
+  - test-and-deploy/test-actions
 ---
 
 Use a shared draft for the description that customers will read. Use a discussion for the team's questions about it.

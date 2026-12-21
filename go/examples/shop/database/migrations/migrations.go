@@ -69,12 +69,12 @@ var All = []db.Migration{
 	{Name: "2026_12_20_151000_add_support_hours_to_settings_table", Run: addSupportHoursToSettingsTable},
 }
 
-//#region deployment/workers/3
+//#region test-and-deploy/workers/3
 
 // The imports run in workflows.
 var workflowTables = db.Migration{Name: "2026_12_10_019001_create_workflow_tables", Run: workflow.CreateTables}
 
-//#endregion deployment/workers/3
+//#endregion test-and-deploy/workers/3
 
 //#region reference/databases/1
 
@@ -173,7 +173,7 @@ func createProductsTable(ctx context.Context) error {
 
 //#region getting-started/tutorial-orders/1
 
-//#region tables/large-tables/1
+//#region test-and-deploy/performance/large-tables-1
 
 func createOrdersTable(ctx context.Context) error {
 	return schema.Create(ctx, "orders", func(table *schema.Blueprint) {
@@ -194,7 +194,7 @@ func createOrdersTable(ctx context.Context) error {
 	})
 }
 
-//#endregion tables/large-tables/1
+//#endregion test-and-deploy/performance/large-tables-1
 
 //#endregion getting-started/tutorial-orders/1
 
@@ -459,7 +459,7 @@ func createSavedViewsTable(ctx context.Context) error {
 
 //#endregion tables/saved-views/2
 
-//#region deployment/workers/4
+//#region test-and-deploy/workers/4
 
 // Each write records its row in its own transaction, so a chunk of the import that runs again skips them.
 func createImportedRowsTable(ctx context.Context) error {
@@ -471,4 +471,4 @@ func createImportedRowsTable(ctx context.Context) error {
 	})
 }
 
-//#endregion deployment/workers/4
+//#endregion test-and-deploy/workers/4

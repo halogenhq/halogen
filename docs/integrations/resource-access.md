@@ -6,7 +6,7 @@ related:
   - integrations/assistant
   - integrations/mcp-server
   - integrations/http-api
-  - testing/mcp
+  - test-and-deploy/test-extensions
 prerequisites:
   - integrations
 api:

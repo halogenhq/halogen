@@ -7,7 +7,7 @@ related:
   - users-and-access/registration
   - users-and-access/mfa
   - users-and-access/impersonation
-  - testing/accounts
+  - test-and-deploy/test-actions
 ---
 
 Register a [schema page](../panels/pages.md) as the profile to give each signed-in user a place to edit their own details.
@@ -46,7 +46,7 @@ Enter the current password once and the replacement twice. The password form sub
 
 ## Email change
 
-Enable the flow and configure a [queue worker](../rust/deployment/workers.md) for both messages.
+Enable the flow and configure a [queue worker](../test-and-deploy/workers.md) for both messages.
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/email-change-1]{meta='title="src/admin/mod.rs"'}
 

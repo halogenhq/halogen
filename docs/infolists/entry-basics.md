@@ -7,7 +7,7 @@ related:
   - infolists/text-entry
   - forms/sections
   - actions/placing-actions
-  - testing/resources
+  - test-and-deploy/test-resources
 prerequisites:
   - resources
 filament: Entry

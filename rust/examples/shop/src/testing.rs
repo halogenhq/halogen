@@ -1,4 +1,4 @@
-//#region testing/set-up/3
+//#region test-and-deploy/set-up-tests/3
 use halogen::Panel;
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
@@ -35,4 +35,4 @@ pub fn configure(app: ApplicationBuilder) -> ApplicationBuilder {
         .refresh_database()
         .seed_once(crate::seeders::database)
 }
-//#endregion testing/set-up/3
+//#endregion test-and-deploy/set-up-tests/3

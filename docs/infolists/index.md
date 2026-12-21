@@ -6,7 +6,7 @@ related:
   - infolists/entry-basics
   - resources/pages
   - actions/modals
-  - testing/resources
+  - test-and-deploy/test-resources
 prerequisites:
   - resources
 filament: Infolist

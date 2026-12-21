@@ -7,7 +7,7 @@ related:
   - actions/modals
   - actions/reference
   - getting-started/how-it-works
-  - testing/actions
+  - test-and-deploy/test-actions
 prerequisites:
   - users-and-access/authorization
 filament: Action
@@ -96,7 +96,7 @@ Each resource for the same model and user can list the same action. The panel ch
 
 ### Check the result
 
-Shop's [action test](../rust/testing/actions.md) runs shipping as a staff member. It uses the order number as the route key and checks the success toast.
+Shop's [action test](../test-and-deploy/test-actions.md) runs shipping as a staff member. It uses the order number as the route key and checks the success toast.
 
 ::include[../../rust/examples/shop/docs/actions/tests/samples/index.rs#actions/index/write-an-action-5]{meta='title="tests/mark_as_shipped_action.rs"'}
 
