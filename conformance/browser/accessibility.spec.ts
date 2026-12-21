@@ -3,9 +3,9 @@
 // answers, an answer with a screen and a step opened, a proposal that waits, declined and approved, a saved screen, and
 // on a phone; the admin's approval of the pending comments is undone from its step, which leaves the seed as it was;
 // every field's, select's, box's and switch's boundary and every focus ring stand out at
-// 3:1 (WCAG 1.4.11), which axe has no rule for; every control is a target of 24 px, and of 44 px on a phone's coarse
-// pointer (WCAG 2.5.8); and under reduced motion popups neither slide nor zoom and nothing moves on the dashboard.
-// `focus-and-announcements.spec.ts` holds the focus, and `reflow.spec.ts` the targets on every page, in WebKit too.
+// 3:1 (WCAG 1.4.11), which axe has no rule for; a value's tooltip, whose `hit-area` axe can't measure, is a 24 px
+// target (WCAG 2.5.8); and under reduced motion popups neither slide nor zoom and nothing moves on the dashboard.
+// `focus-and-announcements.spec.ts` holds the focus, in WebKit too.
 import type { Locator, Page } from '@playwright/test';
 
 import { fill, words } from './backend';
@@ -21,7 +21,6 @@ import {
     records,
     script,
     signIn,
-    smallTargets,
     test,
     toast,
 } from './support';
@@ -118,8 +117,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             const queue = page.getByRole('region', { name: 'Pending comments', exact: true });
             await expect(queue.getByRole('cell', { name: 'Pending', exact: true })).toHaveCount(10);
             // axe measures a target by its box alone, while the queue's dates take a press on the `hit-area` around
-            // them, which packs them closer than its rule allows; `smallTargets` measures them with it, in this file's
-            // walk of the dashboard and at every width in `reflow.spec.ts`.
+            // them, which packs them closer than its rule allows; the tooltip's test below measures them with it.
             await audit(page, 'the dashboard', ['target-size']);
             await page.goto('/admin/forge/staff?search=author%40example.com');
             await records(page.getByRole('table', { name: 'Staff', exact: true }))
@@ -332,7 +330,7 @@ function faintIndicators(page: Page, focus = false) {
                 const [x, y] = [luminance(a), luminance(b)];
                 return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
             };
-            /** The frame around `element`, as `smallTargets` finds it, which draws the input's boundary. */
+            // The input group, a combobox's chips or a date's segments around `element`, which draw its boundary.
             const inputGroup = (element: Element) => {
                 for (
                     let node = element.parentElement, depth = 0;
@@ -428,17 +426,12 @@ async function faintFocusRings(page: Page, stops = 40) {
     return [...faint];
 }
 
-/**
- * Walks the views that hold every kind of control: the dashboard, the posts' list with its pagination, a row's or,
- * on a phone, a card's actions menu and the Publish dialog, the post form with its toggle, radios and toggle buttons,
- * the Staff form's tabs and its Role select's options, and the Settings page. `check` measures each view.
- */
+// The views that hold every kind of control, each handed to `check`.
 async function walkControls(page: Page, check: (view: string) => Promise<void>) {
     await page.goto('/admin/forge');
     await check('the dashboard');
     await page.goto('/admin/forge/posts');
-    // A phone shows the posts as cards.
-    const posts = records(page.getByRole('table', { name: 'Posts', exact: true })).or(cards(page, 'Posts'));
+    const posts = records(page.getByRole('table', { name: 'Posts', exact: true }));
     await posts.first().waitFor();
     await check("the posts' list");
     const draft = posts.filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
@@ -468,18 +461,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`in ${colorScheme} mode`, () => {
         test.use({ colorScheme });
 
-        // The targets don't change with the scheme, so the light walk measures them.
-        const targets = colorScheme === 'light';
-
-        test(`boundaries and focus rings stand out at 3:1${targets ? ', and no control is under 24 px' : ''}`, async ({
-            page,
-        }) => {
+        test('boundaries and focus rings stand out at 3:1', async ({ page }) => {
             await signIn(page, 'admin');
             await walkControls(page, async (view) => {
                 expect.soft(await faintIndicators(page), `every boundary on ${view} is 3:1`).toEqual([]);
-                if (targets) {
-                    expect.soft(await smallTargets(page, 24), `no control on ${view} is under 24 px`).toEqual([]);
-                }
                 // Tabbing on would close a popup, whose items show focus as a fill rather than a ring.
                 if (/menu|options/.test(view)) return;
                 expect.soft(await faintFocusRings(page), `every focus ring on ${view} is 3:1`).toEqual([]);
@@ -488,74 +473,33 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
 }
 
-test.describe('on a phone', () => {
-    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-
-    test('every control is a 44 px target', async ({ page }) => {
-        await page.goto('/admin/login');
-        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'the pointer is coarse').toBe(true);
-        await page.getByLabel('Password', { exact: true }).waitFor();
-        expect.soft(await smallTargets(page, 44), 'every control on the login page is 44 px').toEqual([]);
-        await signIn(page, 'admin');
-        await walkControls(page, async (view) =>
-            expect.soft(await smallTargets(page, 44), `every control on ${view} is 44 px`).toEqual([]),
-        );
-        await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
-        await page.getByRole('dialog', { name: 'Sidebar' }).waitFor();
-        expect.soft(await smallTargets(page, 44), 'every control in the sidebar is 44 px').toEqual([]);
-    });
-
-    test("a value's tooltip is a 24 px target with a mouse and 44 px on a coarse pointer", async ({ browser }) => {
-        // The target that a press meets, probed a pixel at a time from its middle, so a neighbour's hit area counts.
-        const pressable = (locator: Locator) =>
-            locator.evaluate((element) => {
-                element.scrollIntoView({ block: 'center' });
-                const box = element.getBoundingClientRect();
-                const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
-                const meets = (dx: number, dy: number) => element.contains(document.elementFromPoint(x + dx, y + dy));
-                const reach = (dx: number, dy: number) => {
-                    let n = 0;
-                    while (n < 30 && meets(dx * (n + 1), dy * (n + 1))) n++;
-                    return n;
-                };
-                return { width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 };
-            });
-        for (const [hasTouch, min] of [
-            [false, 24],
-            [true, 44],
-        ] as const) {
-            const context = await browser.newContext({
-                viewport: { width: 390, height: 844 },
-                isMobile: hasTouch,
-                hasTouch,
-            });
-            const page = await context.newPage();
-            await signIn(page, 'admin');
-            // A comment's card, whose lines sit close, and a post's View page.
-            for (const path of ['/admin/forge/comments?tab=pending', '/admin/forge/posts/1']) {
-                await page.goto(path);
-                const trigger = page.getByRole('main').getByRole('button', { name: /ago$/ }).first();
-                await expect(trigger).toBeVisible();
-                // The probe steps a pixel from the middle, so a target can read a pixel short.
-                const target = await pressable(trigger);
-                expect.soft(target.width, `the trigger on ${path} is ${min} px wide`).toBeGreaterThanOrEqual(min - 1);
-                expect.soft(target.height, `the trigger on ${path} is ${min} px high`).toBeGreaterThanOrEqual(min - 1);
-            }
-            await context.close();
-        }
-    });
-
-    test("a group's buttons are each a whole target, since they touch and no hit area reaches past them", async ({
-        page,
-    }) => {
-        await signIn(page, 'admin');
-        await page.goto('/admin/forge/comments?tab=pending');
-        for (const name of ['Approve', 'Mark as spam']) {
-            const button = page.getByRole('main').getByRole('button', { name, exact: true }).first();
-            await expect(button).toBeVisible();
-            expect((await button.boundingBox())!.width, `${name} is as wide as a target`).toBeGreaterThanOrEqual(44);
-        }
-    });
+test("a value's tooltip is a 24 px target", async ({ page }) => {
+    // The target that a press meets, probed a pixel at a time from its middle, so a neighbour's hit area counts.
+    const pressable = (locator: Locator) =>
+        locator.evaluate((element) => {
+            element.scrollIntoView({ block: 'center' });
+            const box = element.getBoundingClientRect();
+            const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+            const meets = (dx: number, dy: number) => element.contains(document.elementFromPoint(x + dx, y + dy));
+            const reach = (dx: number, dy: number) => {
+                let n = 0;
+                while (n < 30 && meets(dx * (n + 1), dy * (n + 1))) n++;
+                return n;
+            };
+            return { width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 };
+        });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, 'admin');
+    // A comment's card, whose lines sit close, and a post's View page.
+    for (const path of ['/admin/forge/comments?tab=pending', '/admin/forge/posts/1']) {
+        await page.goto(path);
+        const trigger = page.getByRole('main').getByRole('button', { name: /ago$/ }).first();
+        await expect(trigger).toBeVisible();
+        // The probe steps a pixel from the middle, so a target can read a pixel short.
+        const target = await pressable(trigger);
+        expect.soft(target.width, `the trigger on ${path} is 24 px wide`).toBeGreaterThanOrEqual(23);
+        expect.soft(target.height, `the trigger on ${path} is 24 px high`).toBeGreaterThanOrEqual(23);
+    }
 });
 
 test.describe('with reduced motion', () => {

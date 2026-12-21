@@ -142,7 +142,7 @@ Use your renderer's own Lucide dependency key: `runCorpus` fails when it isn't t
 
 ## Verify the complete panel
 
-Pass the corpus, element, list and action suites, the template checks, each backend's packaging check and The Forge's browser scenarios for your renderer, with its screenshots under a project of its own. Check loading, an authorization denial, validation, a stale save, keyboard operation and both themes, beyond the static schema.
+Pass the corpus, element, list and action suites, the template checks, each backend's packaging check and The Forge's browser scenarios for your renderer, under projects of its own. Check loading, an authorization denial, validation, a stale save, keyboard operation and both themes, beyond the static schema.
 
 ## See also
 

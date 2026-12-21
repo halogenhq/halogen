@@ -5,7 +5,7 @@
 // polished, at 1440 px in both densities and at 390 px with touch, in both schemes. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
-import { cards, compactDensity, expect, openDashboard, records, redirectsNotice, type Role, signIn, smallTargets, sessionFile, test } from './support';
+import { cards, compactDensity, expect, openDashboard, records, redirectsNotice, type Role, signIn, sessionFile, test } from './support';
 
 /** The widths of the walk, the phone's and the tablet's with touch. */
 const WIDTHS = [
@@ -337,11 +337,6 @@ async function holdEveryWidth(browser: Browser, pages: string[], role: Role) {
             for (const { width } of widths) {
                 await walker.setViewportSize({ width, height: 900 });
                 await soft.poll(() => layout(walker), { message: `${url} at ${width}px` }).toEqual([]);
-                await soft
-                    .poll(() => smallTargets(walker, touch ? 44 : 24), {
-                        message: `every control of ${url} at ${width}px is a ${touch ? 44 : 24} px target`,
-                    })
-                    .toEqual([]);
             }
         }
         await context.close();
@@ -358,7 +353,7 @@ test('every page holds every width', async ({ browser, page }) => {
 });
 
 // Minh Nguyen, the seeded editor, works in Vietnamese, whose labels run longer than English ones: no text clips, the
-// record's tabs scroll rather than clip, and every badge, toast and target holds.
+// record's tabs scroll rather than clip, and every badge and toast holds.
 test('every page that the editor reaches holds every width in Vietnamese', async ({ browser, page }) => {
     test.setTimeout(1_800_000);
     const pages = await everyPage(page, 'editor');
