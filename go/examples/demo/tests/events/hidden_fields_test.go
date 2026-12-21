@@ -1012,3 +1012,37 @@ func TestAListSendsNoDescriptionOfAHiddenColumn(t *testing.T) {
 		}
 	}
 }
+
+func TestAComputedColumnsOwnSearchLeavesOutAHiddenColumn(t *testing.T) {
+	client := feed(t, hiding("labels").
+		Table(func(m *models.Meetup) *table.Table {
+			return table.New(
+				table.NewTextColumn(&m.Title),
+				table.NewTextColumn(&m.ReservedSeats).VisibleFor(adminsAlone),
+				table.NewComputedTextColumn("label", func(_ context.Context, m *models.Meetup) string { return m.Title }).
+					SearchableBy(&m.Title, &m.ReservedSeats).SearchableIndividually(),
+				table.NewComputedTextColumn("seats", func(_ context.Context, m *models.Meetup) string { return m.Title }).
+					SearchableBy(&m.ReservedSeats).SearchableIndividually(),
+			)
+		}))
+	meetup := lineUp(t, client)
+	if _, err := model.Query[models.Meetup]().WhereEq("id", meetup.ID).Update(client.Context(), map[string]any{"reserved_seats": 73219}); err != nil {
+		t.Fatal(err)
+	}
+
+	for role, finds := range map[models.Role][2]int{models.RoleAdmin: {1, 1}, models.RoleEditor: {0, -1}} {
+		browser := tests.As(t, client, role)
+		all := browser.Get("/feed/labels").AssertOK().Prop[int]("records.total")
+		for at, column := range []string{"label", "seats"} {
+			want := finds[at]
+			if want < 0 {
+				// A search that looks in no column the user sees keeps every record.
+				want = all
+			}
+			found := browser.Get("/feed/labels?search_columns[" + column + "]=73219").AssertOK().Prop[int]("records.total")
+			if found != want {
+				t.Errorf("the %s's search of %s finds %d records, not %d", role, column, found, want)
+			}
+		}
+	}
+}
