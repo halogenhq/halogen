@@ -352,6 +352,7 @@ fn checked() -> Vec<Checked> {
         prime::Text,
         prime::UnorderedList,
         props::AccessTokenItem,
+        props::AccountDeletionState,
         props::ActivityIndexProps,
         props::ScreensIndexProps,
         props::ScreensShowProps,

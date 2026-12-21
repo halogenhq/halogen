@@ -85,6 +85,8 @@
     "refusals.admins_edit_admins": "Chỉ quản trị viên mới sửa được quản trị viên khác.",
     "refusals.cant_edit_staff": "Bạn không thể sửa nhân sự.",
     "refusals.cant_delete_yourself": "Bạn không thể xóa chính mình.",
+    "refusals.admins_close_staff_accounts": "Quản trị viên đóng tài khoản nhân sự từ danh sách Nhân sự.",
+    "refusals.delete_account_in_portal": "Người viết tự do xóa tài khoản của mình trong cổng người viết.",
     "refusals.admins_delete_staff": "Chỉ quản trị viên mới xóa nhân sự.",
     "refusals.own_role": "Bạn không thể đổi vai trò của chính mình.",
     "refusals.admins_change_roles": "Chỉ quản trị viên mới đổi vai trò.",

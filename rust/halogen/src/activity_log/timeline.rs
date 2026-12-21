@@ -38,10 +38,11 @@ pub(crate) const WRITES: [(&str, ActivityKind, &str); 6] = [
     (PAGE_SAVED, ActivityKind::Updated, "activity.event.page_saved"),
 ];
 
-pub(crate) const SECURITY: [(&str, &str); 9] = [
+pub(crate) const SECURITY: [(&str, &str); 10] = [
     ("logged_in", "activity.event.logged_in"),
     ("logged_out", "activity.event.logged_out"),
     ("password_reset", "activity.event.password_reset"),
+    ("account_deleted", "activity.event.account_deleted"),
     ("authorization_denied", "activity.event.authorization_denied"),
     ("export_downloaded", "activity.event.export_downloaded"),
     ("import_started", "activity.event.import_started"),
@@ -50,8 +51,9 @@ pub(crate) const SECURITY: [(&str, &str); 9] = [
     ("import_cancelled", "activity.event.import_cancelled"),
 ];
 
-const DETAILS: [(&str, &str); 7] = [
+const DETAILS: [(&str, &str); 8] = [
     ("ip", "activity.detail.ip"),
+    ("account", "activity.detail.account"),
     ("method", "activity.detail.method"),
     ("path", "activity.detail.path"),
     ("file", "activity.detail.file"),

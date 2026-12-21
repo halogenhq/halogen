@@ -42,8 +42,8 @@ var writeEvents = []loggedWrite{
 }
 
 var securityEvents = []string{
-	"logged_in", "logged_out", "password_reset", "authorization_denied", "export_downloaded", "import_started", "import_finished", "import_failed",
-	"import_cancelled",
+	"logged_in", "logged_out", "password_reset", "account_deleted", "authorization_denied", "export_downloaded", "import_started", "import_finished",
+	"import_failed", "import_cancelled",
 }
 
 func writeKindOf(event string) (schema.ActivityKind, bool) {

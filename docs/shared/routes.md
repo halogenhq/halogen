@@ -54,6 +54,7 @@ The authentication slugs below are the defaults, which configured slugs replace.
 | GET, POST | `{panel}/verify-email` | Verification prompt or resend |
 | GET | `{panel}/email-change/verify`, `…/revert` | Confirm or revert an email change |
 | PUT | `{panel}/password` | Profile password change |
+| DELETE | The profile's `{panel}/{page}` | Delete the user's own account after a recent confirmation, and log out |
 | GET | `{panel}/impersonation/{user}` | Signed start of impersonation |
 | DELETE | `{panel}/impersonation` | Stop impersonation |
 | GET, POST | `{panel}/confirm-password` | Confirmation with a password, a second factor or a recovery code |

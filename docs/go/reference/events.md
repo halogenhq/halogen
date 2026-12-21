@@ -110,6 +110,7 @@ These types live in `halogenhq.dev/halogen/accounts`, beside the account feature
 | `ImpersonationStopped` | A member returns to their own account | `Impersonated` |
 | `PasswordConfirmed` | A [password confirmation](../users-and-access/password-confirmation.md) succeeds | `IP` |
 | `PasswordConfirmationFailed` | A password confirmation is refused | `IP` |
+| `AccountDeleted` | A member [deletes their own account](../users-and-access/profile.md#delete-the-account), inside the deletion's transaction | `IP` |
 
 ## Realtime events
 

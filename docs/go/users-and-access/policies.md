@@ -30,6 +30,7 @@ An ability returns `nil` to allow the operation. Use `auth.Allow` for a boolean 
 | `halogen.NewPanel` | User | Refuse credentials at login or answer `403` on a protected request |
 | Multi-factor authentication's `RequiredFor` | User | Require setup of the users whom the ability allows |
 | `ActivityLogPage` | User | Hide the item and refuse the page on denial |
+| `AccountDeletionFor` | User | Show the reason in the profile's section and refuse the deletion on denial |
 | Navigation or menu `VisibleFor` | User | Hide the link on denial |
 | Render hook `VisibleFor` | User | Omit the content on denial |
 | Widget `VisibleFor` | User | Skip the widget and its content on denial |

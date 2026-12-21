@@ -114,6 +114,7 @@ pub(crate) const TENANT_ROOT_SEGMENTS: [&str; 6] = [
 
 // The routes of the features that the panel's builder turns on, which it keeps until the panel routes,
 // and the pages that a module outside `http` links to.
+pub(crate) use crate::http::handlers::account_deletions::routes as account_deletion;
 pub(crate) use crate::http::handlers::activity::index as activity_page;
 pub(crate) use crate::http::handlers::auth::routes as login;
 pub(crate) use crate::http::handlers::email_changes::{
@@ -292,6 +293,12 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         panel.auth.impersonation,
     );
     let social_login = panel.auth.social_login.as_ref().map(|social| social.routes);
+    let account_deletion = panel
+        .auth
+        .account_deletion
+        .as_ref()
+        .zip(panel.auth.profile)
+        .map(|(deletion, profile)| (deletion.routes, profile.page));
     let slugs = panel.auth.slugs.clone();
     let has_database_notifications = panel.notifications.database.is_some();
     let has_servers = panel.ai.mcp.is_some() || panel.ai.api.is_some();
@@ -551,6 +558,11 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                             .as_ref()
                             .and_then(|subscription| subscription.page(&**page));
                         guarded(route, gate, |route| page.routes(route));
+                        if let Some((routes, profile)) = account_deletion
+                            && profile == page.page_type()
+                        {
+                            routes(route, &format!("/{}", page.slug()));
+                        }
                     }
                     let resources = |route: &mut Router| {
                         let gate = subscription.as_ref().map(Subscription::resources);

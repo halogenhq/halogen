@@ -178,7 +178,7 @@ func TestAScreensPartsLoadWhileItsAnswerGoesOn(t *testing.T) {
 	go func() {
 		answered <- halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Show me the desk")
 	}()
-	conversation := runningConversation(t, client, editor)
+	conversation := runningConversation(t, client, editor, provider)
 	for deadline := time.Now().Add(10 * time.Second); len(provider.Sent()) < 2; time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the model never wrote after the screen")

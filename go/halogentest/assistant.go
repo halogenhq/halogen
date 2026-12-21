@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
@@ -271,10 +272,14 @@ type Assistant struct {
 
 // NewAssistant opens the assistant of the panel or tenant at path, such as
 // /admin/forge, as user past any second factor, with the fake provider of
-// client, if a test made one.
+// client, if a test made one. Each request, with the run that it starts, is
+// work of its own in the test's database transaction, so that a test may stop
+// or follow a run from another goroutine.
 func NewAssistant[U auth.Authenticatable](t testing.TB, client *laraveltest.Client, path string, user *U) *Assistant {
 	t.Helper()
-	acting := client.WithContext(func(ctx context.Context) context.Context { return WithMultiFactorChallengePassed(ctx, user) })
+	acting := client.WithContext(func(ctx context.Context) context.Context {
+		return db.Concurrent(WithMultiFactorChallengePassed(ctx, user))
+	})
 	if fake, ok := fakeAssistants.Load(client); ok {
 		acting = acting.WithContext(func(ctx context.Context) context.Context {
 			return providers.WithFake(ctx, fake.(*AssistantFake))
