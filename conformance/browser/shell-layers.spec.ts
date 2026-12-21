@@ -123,9 +123,10 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
 test("a table's header stays above its rows, and its pinned cells above the cells beside them", async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 700 });
     await signIn(page, 'admin');
+    // 25 rows, so each list runs past the window however short the rows that other tests put at its top.
     for (const [path, name] of [
-        ['/admin/forge/comments?tab=approved', 'Comments'],
-        ['/admin/forge/posts', 'Posts'],
+        ['/admin/forge/comments?tab=approved&per_page=25', 'Comments'],
+        ['/admin/forge/posts?per_page=25', 'Posts'],
         ['/admin/forge', 'Pending comments'],
     ] as const) {
         await page.goto(path);
