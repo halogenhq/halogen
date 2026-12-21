@@ -11,6 +11,14 @@ time {
 }
 
 /*
+ * The environment that the Forge runs in, whose line and badge would be in every screenshot. `visual.spec.ts` shoots them
+ * once, without these styles.
+ */
+[data-halogen-environment] {
+    display: none;
+}
+
+/*
  * A chart's dates, which its drawing writes along its axis. A mask's box would follow their width, and so the day of
  * the run, so they are hidden instead, which keeps their place. Every renderer marks the labels of a chart's category
  * axis with the contract's hook, and the canvas writes each in its element's visibility.

@@ -1,0 +1,38 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The staff's panel names the environment that the application runs in on the login, on a member's pages and on an error page, with its color, and the contributors' portal, which doesn't ask for it, names none.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "props": { "panel": { "environment": { "label": "Testing", "color": "info" }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/write/register" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Register",
+                "props": { "panel": { "environment": "$absent", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge", "persona": "editor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "panel": { "environment": { "label": "Testing", "color": "info" }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/nope", "persona": "editor" },
+            "response": {
+                "status": 404,
+                "component": "Halogen/Error",
+                "props": { "panel": { "environment": { "label": "Testing", "color": "info" }, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

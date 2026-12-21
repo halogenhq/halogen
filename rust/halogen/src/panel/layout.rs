@@ -1,12 +1,14 @@
 use super::Panel;
+use super::environment::BoxEnvironmentIndicator;
 use crate::PanelUser;
 use crate::form::FormDefaults;
 use crate::panel_id::PanelId;
 use crate::schema::{Density, Width};
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Layout {
     pub(crate) density: Option<Density>,
+    pub(crate) environment_indicator: Option<BoxEnvironmentIndicator>,
     pub(crate) form_defaults: FormDefaults,
     pub(crate) max_content_width: Option<Width>,
     pub(crate) simple_page_max_content_width: Option<Width>,

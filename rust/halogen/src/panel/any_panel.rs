@@ -635,7 +635,7 @@ impl<U> AnyPanel<U> {
             access: self.access.clone(),
             auth: self.auth.clone(),
             branding: self.branding.clone(),
-            layout: self.layout,
+            layout: self.layout.clone(),
             navigation: self.navigation.clone(),
             localization: self.localization.clone(),
             notifications: self.notifications.clone(),

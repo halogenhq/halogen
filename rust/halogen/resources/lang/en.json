@@ -9,6 +9,7 @@
     "layout.sidebar.toggle": "Toggle Sidebar",
     "layout.page_actions": "Page actions",
     "layout.search": "Search",
+    "layout.environment": "Environment: :name",
     "layout.close": "Close",
     "layout.resize_side_panel": "Resize the panel",
     "layout.user_menu.appearance": "Appearance",

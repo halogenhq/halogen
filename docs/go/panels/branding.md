@@ -1,6 +1,6 @@
 ---
 title: "Brand a panel"
-description: Set the panel’s product identity, fonts, theme modes and density.
+description: Set the panel’s product identity, fonts, theme modes, density and environment badge.
 type: how-to
 related:
   - panels/colors
@@ -12,7 +12,7 @@ prerequisites:
 filament: Panel branding and themes
 ---
 
-Make the panel recognizable through its name, images and accent color. Start with a panel that the application lists among its packages, as [Install Halogen](../getting-started/installation.md#generate-the-panel) generates it. Laravel Go serves a path such as `/logo.svg` from the application's `public` directory; an image, stylesheet or font on another origin needs that origin among the sources of the panel's `ContentSecurityPolicy`.
+Make the panel recognizable through its name, images and accent color, and mark staging so nobody takes it for production. Start with a panel that the application lists among its packages, as [Install Halogen](../getting-started/installation.md#generate-the-panel) generates it. Laravel Go serves a path such as `/logo.svg` from the application's `public` directory; an image, stylesheet or font on another origin needs that origin among the sources of the panel's `ContentSecurityPolicy`.
 
 ## Name and identify the panel
 
@@ -62,6 +62,22 @@ An appearance cookie informs server rendering, so the first paint has the user's
 `schema.DensityComfortable` is the default. `schema.DensityCompact` reduces control and row heights and gaps through the panel's [density tokens](../../shared/design-tokens.md#density). Coarse pointers keep targets of at least 44 pixels. A table's column manager can separately choose row density.
 
 Custom components should use the theme's fonts, colors and sizing tokens so they follow the same selections.
+
+## Mark the environment
+
+`EnvironmentIndicator` names the application's environment on every page, the login included: a badge in the top bar, and a line of its color along the top of the window. It reads `APP_ENV`:
+
+| Environment | Badge | Color |
+|---|---|---|
+| `staging` | Staging | Amber |
+| `production` | None | None |
+| Any other, such as `local` | Its name, such as Local | Blue |
+
+Choose the labels and colors with `EnvironmentIndicatorFunc`, whose function gets each environment, production included. Return `nil` to show nothing. This panel skips a laptop, marks production in red and leaves the rest at `halogen.EnvironmentIndicatorOf`, the default:
+
+::include[../../../go/examples/shop/docs/panels/branding/environment/panel.go#panels/branding/environment]{meta='title="admin/panel.go"'}
+
+`halogen.NewEnvironmentIndicator` takes text or a [catalog key](languages.md#register-every-used-catalog) and is blue unless `Color` sets another [color](colors.md). Guests read the label on the login page, so keep a server's name out of it. A panel without a top bar shows the badge at the end of the breadcrumbs' row.
 
 ## See also
 

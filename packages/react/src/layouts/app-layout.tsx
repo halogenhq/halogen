@@ -21,6 +21,7 @@ import { Suspense } from '@/components/suspense';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/shell/app-sidebar-header';
+import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { AssistantOwner } from '@/components/assistant/assistant-button';
@@ -219,6 +220,7 @@ function Shell({
                         </PageContent>
                     </SidePanelDock>
                 </SidebarInset>
+                <EnvironmentLine />
                 <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
                 <AssistantOwner />
                 {palette.loaded && (
@@ -292,6 +294,7 @@ function ContentBreadcrumbs({
         <div className="flex min-h-control min-w-0 items-center gap-2 empty:hidden">
             {toggle && <SidebarToggle />}
             <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
+            {panel.withoutTopbar && <EnvironmentBadge className="ms-auto" />}
         </div>
     );
 }

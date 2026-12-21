@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import contrast from '../../../core/css/contrast.json';
 import { TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import AppLayout from '@/layouts/app-layout';
+import AuthLayout from '@/layouts/auth-layout';
 import { english } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
@@ -506,6 +507,45 @@ describe('the topbar (U9)', () => {
         renderLayout('/admin/posts', { userMenu: { position: 'sidebar' } }, member);
         const avatar = screen.getByRole('button', { name: /Linh Tran/ });
         expect(screen.getByRole('banner').contains(avatar)).toBe(false);
+    });
+});
+
+describe("the environment's indicator", () => {
+    const environment = { label: 'Staging', color: 'warning' } as const;
+    const line = () => document.querySelector('[data-halogen-environment="line"]');
+    const badge = () => screen.getByText('Environment: Staging').closest('[data-halogen-environment="badge"]');
+
+    it('draws nothing in a panel that marks none', () => {
+        renderLayout('/admin/posts');
+        expect(document.querySelector('[data-halogen-environment]')).toBeNull();
+    });
+
+    it('heads the window with a line, and names the environment before the search field', () => {
+        renderLayout('/admin/posts', { environment });
+        expect(line()?.getAttribute('aria-hidden')).toBe('true');
+        expect(line()?.getAttribute('data-halogen-color')).toBe('warning');
+        expect(badge()?.querySelector('[data-halogen-badge]')?.getAttribute('data-halogen-color')).toBe('warning');
+        const search = within(screen.getByRole('banner')).getByRole('button', { name: 'Search' });
+        expect(badge()!.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("names it in the breadcrumbs' row of a panel without the topbar", () => {
+        renderLayout('/admin/categories/1/edit', { environment, withoutTopbar: true });
+        const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+        expect(badge()?.parentElement).toBe(crumbs.parentElement);
+        expect(line()).toBeTruthy();
+    });
+
+    it('marks a guest page too, beside the brand', () => {
+        renderLayout('/admin/login', { environment });
+        cleanup();
+        render(
+            <AuthLayout title="Log in">
+                <p>Form</p>
+            </AuthLayout>,
+        );
+        expect(line()).toBeTruthy();
+        expect(badge()?.parentElement?.textContent).toContain('The Forge');
     });
 });
 

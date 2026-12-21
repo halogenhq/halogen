@@ -13,6 +13,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -426,6 +427,11 @@ func (p *panel) sharePanel(r *web.Request, base string, member bool) inertia.Pro
 	panel["path"] = path
 	panel["sidebar"] = p.look.sidebarSchema(r)
 	panel["timezone"] = i18n.Timezone(r).String()
+	if p.look.environment != nil {
+		if indicator := p.look.environment(config.From(r).App.Env); indicator != nil {
+			panel["environment"] = indicator.schema(r)
+		}
+	}
 	if len(p.errorNotifications.statuses) > 0 {
 		panel["errorNotifications"] = p.errorNotifications.worded(r)
 	}
