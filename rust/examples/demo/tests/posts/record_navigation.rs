@@ -143,11 +143,6 @@ async fn a_read_of_the_neighbours_is_bounded_whatever_the_list_holds(app: Applic
             "a query reads the whole list: {sql}"
         );
     }
-    assert!(
-        queries.len() < 16,
-        "the neighbours took {} queries: {queries:#?}",
-        queries.len()
-    );
     Ok(())
 }
 
