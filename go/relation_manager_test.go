@@ -403,3 +403,145 @@ func TestAPanelRefusesAManagersTranslatedModelLabelWithoutItsPlural(t *testing.T
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }
+
+// A room reaches its aisles' tomes through them, holds stickers and signs
+// by their type and key, and shares labels with other records through a
+// polymorphic join table.
+type room struct {
+	ID       int64     `json:"id"`
+	Name     string    `json:"name"`
+	Aisles   []aisle   `json:"aisles,omitzero" model:"has_many"`
+	Tomes    []tome    `json:"tomes,omitzero" model:"has_many_through,through=aisles.tomes"`
+	Stickers []sticker `json:"stickers,omitzero" model:"morph_many,name=stuck"`
+	Signs    []sign    `json:"signs,omitzero" model:"morph_many,name=hung"`
+	Labels   []label   `json:"labels,omitzero" model:"morph_to_many,name=labelable"`
+}
+
+type aisle struct {
+	ID     int64  `json:"id"`
+	RoomID int64  `json:"room_id"`
+	Tomes  []tome `json:"tomes,omitzero" model:"has_many"`
+}
+
+type tome struct {
+	ID      int64  `json:"id"`
+	AisleID int64  `json:"aisle_id"`
+	Title   string `json:"title"`
+}
+
+// A sticker can't come off what it's stuck to.
+type sticker struct {
+	ID        int64  `json:"id"`
+	StuckType string `json:"stuck_type"`
+	StuckID   int64  `json:"stuck_id"`
+	Motto     string `json:"motto"`
+}
+
+// A sign comes down from where it hangs.
+type sign struct {
+	ID       int64   `json:"id"`
+	HungType *string `json:"hung_type"`
+	HungID   *int64  `json:"hung_id"`
+	Text     string  `json:"text"`
+}
+
+type label struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Rooms []room `json:"rooms,omitzero" model:"morphed_by_many,name=labelable"`
+}
+
+// A labelling is the join row that puts a label on a room.
+type labelling struct {
+	Color string `json:"color"`
+}
+
+func listed[M any](column func(m *M) *string) *halogen.Resource[M, user] {
+	return panels.NewResource[M]().
+		Policy(open[M]()).
+		Table(func(m *M) *table.Table { return table.New(table.NewTextColumn(column(m))) })
+}
+
+func rooms(managers ...halogen.RelationManagerItem) halogen.PanelResource[user] {
+	return listed(func(r *room) *string { return &r.Name }).RelationManagers(managers...)
+}
+
+func roomsKinds(roomManagers []halogen.RelationManagerItem, labelManagers ...halogen.RelationManagerItem) []halogen.PanelResource[user] {
+	return []halogen.PanelResource[user]{
+		rooms(roomManagers...),
+		listed(func(t *tome) *string { return &t.Title }),
+		listed(func(s *sticker) *string { return &s.Motto }),
+		listed(func(s *sign) *string { return &s.Text }),
+		listed(func(l *label) *string { return &l.Name }).RelationManagers(labelManagers...),
+	}
+}
+
+func TestAPanelTakesAManagerOverEachKindOfRelation(t *testing.T) {
+	tomes := panels.NewRelationManager(func(r *room) *[]tome { return &r.Tomes }).
+		Table(func(t *tome) *table.Table { return table.New(table.NewTextColumn(&t.Title)) })
+	signs := panels.NewRelationManager(func(r *room) *[]sign { return &r.Signs }).
+		RecordTitleAttribute(func(s *sign) *string { return &s.Text }).
+		Form(func(s *sign) *form.Form { return form.New(form.NewTextInput(&s.Text).Required()) }).
+		Table(func(s *sign) *table.Table { return table.New(table.NewTextColumn(&s.Text)) }).
+		HeaderActions(action.NewCreateAction(), action.NewAssociateAction()).
+		RecordActions(action.NewEditAction(), action.NewDissociateAction()).
+		ToolbarActions(action.NewDissociateBulkAction())
+	labels := panels.NewRelationManager(func(r *room) *[]label { return &r.Labels }).
+		RecordTitleAttribute(func(l *label) *string { return &l.Name }).
+		Table(func(l *label) *table.Table {
+			return table.New(table.NewTextColumn(&l.Name), table.NewJoinRowTextColumn(func(l *labelling) *string { return &l.Color }))
+		}).
+		JoinRowForm(func(l *labelling) *form.Form { return form.New(form.NewTextInput(&l.Color).Required()) }).
+		HeaderActions(action.NewAttachAction()).
+		RecordActions(action.NewDetachAction())
+	labelled := panels.NewRelationManager(func(l *label) *[]room { return &l.Rooms }).
+		RecordTitleAttribute(func(r *room) *string { return &r.Name }).
+		Table(func(r *room) *table.Table { return table.New(table.NewTextColumn(&r.Name)) }).
+		HeaderActions(action.NewAttachAction()).
+		RecordActions(action.NewDetachAction())
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(roomsKinds([]halogen.RelationManagerItem{tomes, signs, labels}, labelled)...))
+	for _, resource := range []string{"rooms resource", "labels resource"} {
+		if strings.Contains(message, resource) {
+			t.Errorf("the %s fails:\n%s", resource, message)
+		}
+	}
+}
+
+func TestAPanelRefusesAManagerThatWritesThroughAHasManyThrough(t *testing.T) {
+	tomes := panels.NewRelationManager(func(r *room) *[]tome { return &r.Tomes }).
+		RecordTitleAttribute(func(t *tome) *string { return &t.Title }).
+		HeaderActions(action.NewCreateAction(), action.NewAssociateAction()).
+		RecordActions(action.NewDissociateAction())
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(roomsKinds([]halogen.RelationManagerItem{tomes})...))
+	for _, want := range []string{
+		"its create action creates through the tomes relation, a has_many_through, which only reads: give the action its own create with CreateFunc, or the manager a CreateRecordFunc, or leave the action out of HeaderActions",
+		"its associate action links records to the owner, but the tomes relation, a has_many_through, only reads: remove it",
+		"its dissociate action links records to the owner, but the tomes relation, a has_many_through, only reads: remove it",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
+func TestAPanelRefusesAPolymorphicManagerWhoseLinksDontFitItsRelation(t *testing.T) {
+	stickers := panels.NewRelationManager(func(r *room) *[]sticker { return &r.Stickers }).
+		HeaderActions(action.NewAttachAction()).
+		RecordActions(action.NewDissociateAction())
+	labels := panels.NewRelationManager(func(r *room) *[]label { return &r.Labels }).
+		RecordTitleAttribute(func(l *label) *string { return &l.Name }).
+		HeaderActions(action.NewAssociateAction())
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(roomsKinds([]halogen.RelationManagerItem{stickers, labels})...))
+	for _, want := range []string{
+		"its attach action links through a join table, which the stickers relation, a morph_many, has none of: use action.NewAssociateAction",
+		"it can't dissociate a record: its columns stuck_type and stuck_id hold no NULL. Make both of sticker's fields pointers",
+		"its associate action sets a foreign key, which the labels relation, a morph_to_many, has none of: use action.NewAttachAction",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
