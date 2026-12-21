@@ -12,7 +12,7 @@ prerequisites:
 filament: ViewRecord
 ---
 
-Give users an order's summary at `/admin/orders/10263`. A [registered resource](create-a-resource.md) shows its form on the View page, or an [infolist](../infolists/index.md) of its own.
+Give users an order's summary at `/admin/orders/10263`. A [registered resource](create-a-resource.md) shows its form on the View page, or an [infolist](../../infolists/index.md) of its own.
 
 ## Build a read-only summary
 
@@ -79,6 +79,6 @@ Test a reader and an editor, and check that the page's props hold no value that 
 
 ## See also
 
-- Reference: [TextEntry](../infolists/text-entry.md)
+- Reference: [TextEntry](../../infolists/text-entry.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

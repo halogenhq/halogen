@@ -6,7 +6,7 @@ related:
   - tables/column-basics
   - forms/file-upload
   - deployment/files
-  - infolists/image-entry
+  - infolists/icon-entry
   - testing/tables
 prerequisites:
   - tables
@@ -212,5 +212,5 @@ Read an image's URL from the list's `records` prop, which holds the URL that the
 
 - How-to: [Lay out a table on every screen](layout.md)
 - Reference: [FileUpload](../forms/file-upload.md)
-- Reference: [ImageEntry](../infolists/image-entry.md)
+- Reference: [ImageEntry](../../infolists/icon-entry.md#image-entry)
 - Testing: [Test tables](../testing/tables.md)

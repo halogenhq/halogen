@@ -69,12 +69,8 @@ import (
 	togglebuttons "shop/docs/forms/toggle-buttons/admin"
 	toggle "shop/docs/forms/toggle/admin"
 	validation "shop/docs/forms/validation/admin"
-	codeentry "shop/docs/infolists/code-entry/admin"
-	colorentry "shop/docs/infolists/color-entry/admin"
 	entrybasics "shop/docs/infolists/entry-basics/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
-	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
-	progressentry "shop/docs/infolists/progress-entry/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	textentry "shop/docs/infolists/text-entry/admin"
 	compose "shop/docs/layouts/compose/admin"
@@ -347,8 +343,6 @@ var scenes = map[string]func() resource{
 	"forms/toggle/6":                      product(toggle.ColoredForm),
 	"forms/toggle/7":                      product(toggle.LabelAboveForm),
 	"forms/validation/2":                  order(validation.ShippedAtForm),
-	"infolists/code-entry/1":              productInfolist(codeentry.StructuredDataInfolist),
-	"infolists/color-entry/1":             productInfolist(colorentry.ColorsInfolist),
 	"infolists/entry-basics/1":            productInfolist(entrybasics.ProductInfolist),
 	"infolists/entry-basics/2":            productInfolist(entrybasics.SKUInfolist),
 	"infolists/entry-basics/4":            productInfolist(entrybasics.NameBesidePriceInfolist),
@@ -363,10 +357,6 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/8":              orderInfolist(iconentry.OrderStatusInfolist),
 	"infolists/icon-entry/9":              productInfolist(iconentry.FeaturedIconInfolist),
 	"infolists/icon-entry/10":             productInfolist(iconentry.MediumFeaturedInfolist),
-	"infolists/key-value-entry/1":         productInfolist(keyvalueentry.SpecificationsInfolist),
-	"infolists/key-value-entry/4":         productInfolist(keyvalueentry.DetailedSpecificationsInfolist),
-	"infolists/progress-entry/1":          productInfolist(progressentry.StockInfolist),
-	"infolists/progress-entry/5":          productInfolist(progressentry.StockColorsInfolist),
 	"infolists/repeatable-entry/1":        customerInfolist(repeatableentry.OrdersInfolist),
 	"infolists/repeatable-entry/4":        customerInfolist(repeatableentry.AddressesInfolist),
 	"infolists/repeatable-entry/7":        customerInfolist(repeatableentry.PlainAddressesInfolist),
@@ -492,6 +482,13 @@ var scenes = map[string]func() resource{
 	"tables/toggle-column/4": func() resource {
 		return togglecolumn.Products().Table(func(p *models.Product) *table.Table { return table.New(togglecolumn.Featured(p)) })
 	},
+
+	"infolists/icon-entry/code-entry-1":      productInfolist(iconentry.StructuredDataInfolist),
+	"infolists/icon-entry/color-entry-1":     productInfolist(iconentry.ColorsInfolist),
+	"infolists/icon-entry/key-value-entry-1": productInfolist(iconentry.SpecificationsInfolist),
+	"infolists/icon-entry/key-value-entry-4": productInfolist(iconentry.DetailedSpecificationsInfolist),
+	"infolists/icon-entry/progress-entry-1":  productInfolist(iconentry.StockInfolist),
+	"infolists/icon-entry/progress-entry-5":  productInfolist(iconentry.StockColorsInfolist),
 
 	"tables/editable-cells/1": func() resource {
 		return products().Form(editablecells.ProductForm).Table(editablecells.ProductsTable)

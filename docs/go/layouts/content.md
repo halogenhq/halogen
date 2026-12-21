@@ -20,7 +20,7 @@ Shop's order form warns about a delivery to the United States: the callout shows
 
 ::include[../../../go/examples/shop/docs/layouts/content/admin/orders.go#layouts/content/1]{meta='title="admin/orders.go"'}
 
-**Binds to:** no column. The [expression](../forms/expressions.md) reads the order's shipping country from the form's values. Use an [entry](../infolists/index.md) to show an attribute of the record.
+**Binds to:** no column. The [expression](../forms/expressions.md) reads the order's shipping country from the form's values. Use an [entry](../../infolists/index.md) to show an attribute of the record.
 
 **Checked at boot:** each expression and each action's field, which must point to a field of the probe that the form function receives, as the form's fields do.
 

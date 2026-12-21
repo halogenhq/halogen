@@ -20,7 +20,7 @@ Finish [Ship orders with an action](actions.md). Keep the row and bulk shipping 
 
 ## An infolist presents the order
 
-Import `halogenhq.dev/halogen/entries`, `halogenhq.dev/halogen/form` and `halogenhq.dev/halogen/schema`. Insert the [infolist](../infolists/index.md) after `orders := OrderList()`.
+Import `halogenhq.dev/halogen/entries`, `halogenhq.dev/halogen/form` and `halogenhq.dev/halogen/schema`. Insert the [infolist](../../infolists/index.md) after `orders := OrderList()`.
 
 ::include[../../../go/examples/shop/docs/tutorial/admin/order_pages.go#tutorial/view-page/1]{meta='title="admin/order_pages.go"'}
 

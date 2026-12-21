@@ -1,4 +1,4 @@
-//! The preview scenes of docs/rust/infolists/text-entry.
+//! The preview scenes of docs/infolists/text-entry.
 
 mod common;
 mod preview;

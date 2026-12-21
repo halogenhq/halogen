@@ -5,7 +5,7 @@ type: reference
 related:
   - tables/column-basics
   - tables/relationship-columns
-  - infolists/progress-entry
+  - infolists/icon-entry
   - widgets/stats
   - testing/tables
 prerequisites:
@@ -192,6 +192,6 @@ The colors and a fixed maximum belong to the schema. This [test](../testing/tabl
 
 - Reference: [Column basics](column-basics.md)
 - Reference: [Relationship and aggregate columns](relationship-columns.md)
-- Reference: [ProgressEntry](../infolists/progress-entry.md)
+- Reference: [ProgressEntry](../../infolists/icon-entry.md#progress-entry)
 - Reference: [A stat's target](../../widgets/stats.md#targets)
 - Testing: [Test tables](../testing/tables.md)

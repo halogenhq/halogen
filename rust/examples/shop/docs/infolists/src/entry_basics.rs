@@ -1,4 +1,4 @@
-//! The samples of docs/rust/infolists/entry-basics.md.
+//! The samples of docs/infolists/entry-basics.md.
 
 pub mod usage {
     //#region infolists/entry-basics/1

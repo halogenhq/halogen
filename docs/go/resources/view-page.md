@@ -12,7 +12,7 @@ prerequisites:
 filament: ViewRecord
 ---
 
-Give users an order's summary at `/admin/orders/10263`. A [registered resource](create-a-resource.md) shows its form on the View page, or an [infolist](../infolists/index.md) of its own.
+Give users an order's summary at `/admin/orders/10263`. A [registered resource](create-a-resource.md) shows its form on the View page, or an [infolist](../../infolists/index.md) of its own.
 
 ## Build a read-only summary
 
@@ -20,7 +20,7 @@ Here the edit form asks for the order's number alone, while the View page's `Inf
 
 ::include[../../../go/examples/shop/docs/resources/view-page/admin/orders.go#resources/view-page/1]{meta='title="admin/orders.go"'}
 
-`entries.New` takes the entries and the layout components that arrange them, and `Columns` lays them out in a grid. The status badge takes its words and colors from `Labels` and `Colors`, and [TextEntry](../infolists/text-entry.md) lists the other formats. The page receives the values that its visible entries read, and an entry that `VisibleFor` hides from the user leaves the page with its value.
+`entries.New` takes the entries and the layout components that arrange them, and `Columns` lays them out in a grid. The status badge takes its words and colors from `Labels` and `Colors`, and [TextEntry](../../infolists/text-entry.md) lists the other formats. The page receives the values that its visible entries read, and an entry that `VisibleFor` hides from the user leaves the page with its value.
 
 Without `Infolist`, the View page shows the form, read-only: choices show their labels, empty values a dash, and rich content keeps its formatting. The renderer leaves out hints, placeholders and editing toolbars, and some complex fields keep their read-only controls.
 
@@ -79,6 +79,6 @@ Test a reader and an editor, and check that the page's props hold no value that 
 
 ## See also
 
-- Reference: [TextEntry](../infolists/text-entry.md)
+- Reference: [TextEntry](../../infolists/text-entry.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

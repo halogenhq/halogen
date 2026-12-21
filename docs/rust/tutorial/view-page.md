@@ -25,7 +25,7 @@ The example places `infolist` in a resource with a one-field form and table. Bri
 
 ::include[../../../rust/examples/shop/docs/tutorial/src/view_page.rs#tutorial/view-page/1]{meta='title="src/admin/resources/orders.rs"'}
 
-The [infolist](../infolists/index.md) reads the customer name through `Order::customer`. The status badge uses the same labels and colours as the table. A missing shipment time displays **Not shipped**.
+The [infolist](../../infolists/index.md) reads the customer name through `Order::customer`. The status badge uses the same labels and colours as the table. A missing shipment time displays **Not shipped**.
 
 ## The list links to the View page
 

@@ -39,7 +39,7 @@ Each path below is relative to the module. Application code imports these packag
 | `collaboration` | `New`, which keeps the drafts of the collaborative rich editors in a table, with its `Document` and `Draft` types |
 | `databasenotifications` | `New`, which keeps the notifications of the [notification drawer](../../panels/notifications.md) in a table |
 | `discussions` | `New`, which keeps the messages of the record and page discussions in a table and finds their recipients, with `ContextRef`, `Message` and `StoredMessage`, and `NewChannel`, the notification channel that delivers their mentions and replies |
-| `entries` | [Infolists](../infolists/index.md) and their read-only entries |
+| `entries` | [Infolists](../../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | [Export](../resources/exports.md) columns, the CSV format and the Excel workbook |
 | `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, [`Secret`](../forms/text-input.md#secret) and `FormData`, the record and input that the write hooks receive |
 | `halogentest` | [Feature test helpers](../testing/index.md): the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms`, `AssertIconSetConforms` and the clients of the [MCP server](../testing/mcp.md) and the [HTTP API](../testing/http-api.md) |

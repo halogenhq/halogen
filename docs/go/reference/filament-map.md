@@ -238,7 +238,7 @@ Filters are typed by the field that they filter, and [Filter basics](../tables/f
 
 ## Infolists
 
-Entries mirror columns, and [Infolists](../infolists/index.md) covers each one.
+Entries mirror columns, and [Infolists](../../infolists/index.md) covers each one.
 
 | Filament 6 | Halogen |
 |---|---|

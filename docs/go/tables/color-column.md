@@ -5,7 +5,7 @@ type: reference
 related:
   - tables/column-basics
   - forms/color-picker
-  - infolists/color-entry
+  - infolists/icon-entry
   - testing/tables
 prerequisites:
   - tables
@@ -89,6 +89,6 @@ Compare the stored colors in the list's `records` prop, from which the browser d
 ## See also
 
 - How-to: [Lay out a table on every screen](layout.md)
-- Reference: [ColorEntry](../infolists/color-entry.md)
+- Reference: [ColorEntry](../../infolists/icon-entry.md#color-entry)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - Testing: [Test tables](../testing/tables.md)

@@ -5,7 +5,7 @@ type: reference
 related:
   - tables/column-basics
   - forms/color-picker
-  - infolists/color-entry
+  - infolists/icon-entry
   - testing/tables
 prerequisites:
   - tables

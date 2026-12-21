@@ -1,4 +1,4 @@
-//! The samples of docs/rust/infolists/index.md.
+//! The samples of docs/infolists/index.md.
 
 pub mod infolist_resource {
     //#region infolists/index/2

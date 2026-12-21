@@ -1,4 +1,4 @@
-//! The samples of docs/rust/infolists/text-entry.md.
+//! The samples of docs/infolists/text-entry.md.
 
 pub mod usage {
     use halogen::entries::{Infolist, TextEntry};

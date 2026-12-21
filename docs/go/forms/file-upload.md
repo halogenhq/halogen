@@ -98,7 +98,7 @@ Choose the disk and the directory that hold the stored paths. [Store uploads and
 
 ### File URLs [#visibility]
 
-`Visibility` takes a `schema.FileVisibility` in place of the disk's own choice: `schema.FileVisibilityPublic` for public URLs, or `schema.FileVisibilityPrivate` for signed URLs that last 30 minutes. The table's [image column](../tables/image-column.md) and the infolist's [image entry](../infolists/image-entry.md) take the same type.
+`Visibility` takes a `schema.FileVisibility` in place of the disk's own choice: `schema.FileVisibilityPublic` for public URLs, or `schema.FileVisibilityPrivate` for signed URLs that last 30 minutes. The table's [image column](../tables/image-column.md) and the infolist's [image entry](../../infolists/icon-entry.md#image-entry) take the same type.
 
 ::include[../../../go/examples/shop/docs/forms/file-upload/admin/uploads.go#forms/file-upload/3]{meta='title="admin/products.go"'}
 

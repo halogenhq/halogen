@@ -4,6 +4,8 @@ package admin
 import (
 	"context"
 
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 
@@ -20,11 +22,11 @@ func PurchasingInfolist(p *models.Product) *entries.Infolist {
 			VisibleFunc(func(p *models.Product) bool { return p.Cost != nil }).
 			Schema(
 				entries.NewTextEntry(&p.Cost).Money("USD"),
-				entries.NewComputedTextEntry("margin", func(_ context.Context, p *models.Product) any {
+				entries.NewComputedTextEntry("margin", func(_ context.Context, p *models.Product) *numeric.Decimal {
 					if p.Cost == nil {
 						return nil
 					}
-					return p.Price.Sub(*p.Cost)
+					return new(p.Price.Sub(*p.Cost))
 				}).Money("USD"),
 			),
 	)
