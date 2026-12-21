@@ -85,6 +85,8 @@
     "refusals.admins_edit_admins": "Only admins edit another admin.",
     "refusals.cant_edit_staff": "You can't edit staff.",
     "refusals.cant_delete_yourself": "You can't delete yourself.",
+    "refusals.admins_close_staff_accounts": "An admin closes a staff account from the Staff list.",
+    "refusals.delete_account_in_portal": "A freelance writer deletes their account in the writers' portal.",
     "refusals.admins_delete_staff": "Only admins delete staff.",
     "refusals.own_role": "You can't change your own role.",
     "refusals.admins_change_roles": "Only admins change roles.",

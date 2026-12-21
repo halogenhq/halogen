@@ -34,6 +34,8 @@ type accountOptions struct {
 	withoutRevealablePasswords bool
 	emailVerification          bool
 	withoutLogin               bool
+	passkeyLogin               bool
+	passkeyEndpoints           bool
 }
 
 // LoginRouteSlug sets the login page's path segment, login unless set, as

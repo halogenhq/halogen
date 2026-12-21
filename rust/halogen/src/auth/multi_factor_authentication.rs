@@ -408,6 +408,10 @@ where
     ) -> BoxFuture<'a, bool>;
 
     fn remove<'a>(&'a self, user: &'a U, id: &'a str) -> BoxFuture<'a, bool>;
+
+    fn start_login<'a>(&'a self, panel: &'a str, session: &'a str) -> BoxFuture<'a, Value>;
+
+    fn finish_login<'a>(&'a self, panel: &'a str, session: &'a str, assertion: &'a str) -> BoxFuture<'a, Option<U>>;
 }
 
 #[cfg(feature = "passkeys")]
@@ -441,6 +445,14 @@ impl<U: HasPasskeys> PasskeyManagement<U> for PasskeyAuthentication<U> {
 
     fn remove<'a>(&'a self, user: &'a U, id: &'a str) -> BoxFuture<'a, bool> {
         Box::pin(PasskeyAuthentication::remove(self, user, id))
+    }
+
+    fn start_login<'a>(&'a self, panel: &'a str, session: &'a str) -> BoxFuture<'a, Value> {
+        Box::pin(PasskeyAuthentication::start_login(self, panel, session))
+    }
+
+    fn finish_login<'a>(&'a self, panel: &'a str, session: &'a str, assertion: &'a str) -> BoxFuture<'a, Option<U>> {
+        Box::pin(PasskeyAuthentication::finish_login(self, panel, session, assertion))
     }
 }
 

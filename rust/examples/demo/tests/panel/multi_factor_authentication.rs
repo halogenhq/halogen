@@ -4,13 +4,20 @@
 //! factor, and the reset that an admin does for a colleague who lost their phone.
 
 use app::admin::actions::ResetMultiFactorAuthentication;
+use app::admin::profile::ProfilePage;
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
-use halogen::Status;
-use halogen::auth::{AppAuthentication, HasAppAuthentication, HasEmailAuthentication, HasPasskeys};
+use app::policies::AdminPolicy;
+use halogen::auth::{
+    AppAuthentication, HasAppAuthentication, HasEmailAuthentication, HasPasskeys, MultiFactorAuthentication,
+    PasskeyAuthentication,
+};
+use halogen::events::LoggedIn;
 use halogen::mail::EmailAuthenticationCode;
 use halogen::testing::prelude::*;
-use halogen::testing::{FakeAuthenticator, app_authentication_code};
+use halogen::testing::{FakeAuthenticator, app_authentication_code, assert_security_event};
+use halogen::{Panel, PanelId, Status, ability};
+use halogen_react::React;
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -113,25 +120,30 @@ fn passkey_options(response: &TestResponse) -> Value {
         .expect("the passkey's ceremony")
 }
 
-#[laravel::test]
-async fn a_passkey_answers_the_challenge_that_asked_for_it_and_no_earlier_one(app: Application) -> laravel::Result<()> {
-    let author = staff(Role::Author).await?;
-    let laptop = FakeAuthenticator::with_id(b"forge-work-laptop");
+/// Adds `laptop`'s passkey to `member`'s profile, as its dialog does.
+async fn add_passkey(app: &Application, member: &User, laptop: &FakeAuthenticator) {
     let created = app
         .get("/admin/multi-factor-authentication/passkeys/create")
-        .acting_as_past_challenge(&author)
-        .with_password_confirmed(&author)
+        .acting_as_past_challenge(member)
+        .with_password_confirmed(member)
         .header("accept", "application/json")
         .await;
     created.assert_ok().assert_header("cache-control", "no-store");
     app.post("/admin/multi-factor-authentication/passkeys")
         .with_cookies_from(&created)
-        .acting_as_past_challenge(&author)
-        .with_password_confirmed(&author)
+        .acting_as_past_challenge(member)
+        .with_password_confirmed(member)
         .json(json!({ "name": "Work laptop", "credential": laptop.create(&created.json()) }))
         .from("/admin/forge/profile")
         .await
         .assert_redirect_to("/admin/forge/profile");
+}
+
+#[laravel::test]
+async fn a_passkey_answers_the_challenge_that_asked_for_it_and_no_earlier_one(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let laptop = FakeAuthenticator::with_id(b"forge-work-laptop");
+    add_passkey(&app, &author, &laptop).await;
     let author = User::find_or_fail(author.id).await?;
     assert_eq!(
         author
@@ -174,6 +186,73 @@ async fn a_passkey_answers_the_challenge_that_asked_for_it_and_no_earlier_one(ap
     let author = User::find_or_fail(author.id).await?;
     assert!(author.passkeys()[0].last_used_at.is_some());
     Ok(())
+}
+
+#[laravel::test]
+async fn a_passkey_signs_its_writer_in_from_the_login_page_until_they_remove_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let laptop = FakeAuthenticator::with_id(b"forge-login-laptop");
+    add_passkey(&app, &author, &laptop).await;
+    let sign_in = async |counter| {
+        let options = app.get("/admin/login/passkey").await;
+        options.assert_ok();
+        app.post("/admin/login/passkey")
+            .with_cookies_from(&options)
+            .json(json!({ "credential": laptop.get(&options.json(), counter), "remember": false }))
+            .await
+    };
+
+    let events = laravel::event::fake();
+    let session = sign_in(1).await;
+    session.assert_redirect_to("/admin");
+    assert_security_event::<LoggedIn>(&events, |event| event.actor == json!(author.id));
+    app.get("/admin/forge").with_cookies_from(&session).await.assert_ok();
+
+    let id = User::find_or_fail(author.id).await?.passkeys()[0].id();
+    app.delete(format!("/admin/multi-factor-authentication/passkeys/{id}"))
+        .acting_as_past_challenge(&author)
+        .with_password_confirmed(&author)
+        .from("/admin/forge/profile")
+        .await
+        .assert_redirect_to("/admin/forge/profile");
+    sign_in(2).await.assert_unprocessable().assert_invalid(&["credential"]);
+    Ok(())
+}
+
+/// The newsroom's desk, a second staff panel on the Forge's host with a passkey login of its own.
+struct Desk;
+
+impl PanelId for Desk {
+    const ID: &'static str = "desk";
+}
+
+fn with_a_second_passkey_login() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            providers.add(
+                Panel::new(ability!(AdminPolicy::view_panel))
+                    .id::<Desk>()
+                    .path("/desk")
+                    .renderer::<React>()
+                    .profile::<ProfilePage>()
+                    .multi_factor_authentication(
+                        MultiFactorAuthentication::new().passkeys(PasskeyAuthentication::new()),
+                    )
+                    .passkey_login(),
+            );
+        })
+        .create()
+}
+
+#[laravel::test(app = with_a_second_passkey_login)]
+async fn the_first_panel_with_a_passkey_login_on_the_host_answers_its_passkey_endpoints(app: Application) {
+    app.get("/.well-known/passkey-endpoints")
+        .await
+        .assert_ok()
+        .assert_exact_json(json!({ "enroll": "http://localhost/admin", "manage": "http://localhost/admin" }));
+    app.get("/desk/login/passkey").await.assert_ok();
 }
 
 /// Turns `member`'s authenticator app on through their profile, as the set-up dialog does, and

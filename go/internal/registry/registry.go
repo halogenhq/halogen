@@ -26,6 +26,7 @@ type Panels struct {
 	plugins     []string
 	stores      map[reflect.Type]store
 	credentials map[string]credentials
+	routes      []mount
 }
 
 type mount struct{ domain, path string }
@@ -96,6 +97,19 @@ func (p *Panels) Install(id string) bool {
 		return false
 	}
 	p.plugins = append(p.plugins, id)
+
+	return true
+}
+
+// Claim reports whether the route at path on domain, or on every host when
+// domain is empty, is still to register, which the first panel that asks
+// does. The application refuses a route registered twice.
+func (p *Panels) Claim(domain, path string) bool {
+	at := mount{domain: strings.ToLower(domain), path: path}
+	if slices.Contains(p.routes, at) {
+		return false
+	}
+	p.routes = append(p.routes, at)
 
 	return true
 }

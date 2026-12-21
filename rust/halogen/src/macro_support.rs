@@ -32,6 +32,8 @@ pub use crate::form::json_schema::of as member_json_schema;
 pub use crate::form::spec::FormSpec;
 pub use crate::import::workflow::{ImportedRow, LIST_ATTRIBUTE};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
+#[cfg(feature = "passkeys")]
+pub use crate::model_database::holds_passkey;
 pub use crate::model_database::{connection, is_null, lost_race, tokens_table, transaction};
 pub use crate::page::nested_problems;
 pub use crate::panel::AbilityList;

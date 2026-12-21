@@ -61,11 +61,25 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
             requestPasswordResetUrl => panel
                 .auth.password_reset
                 .map(|_| panel.url(&format!("/{}", panel.auth.slugs.request_password_reset))),
+            passkeyLoginUrl => passkey_login_url(&panel),
             registrationUrl => panel.auth.registration.map(|_| registrations::url(&panel)),
             socialProviders => social_providers,
         },
     )
     .without_ssr()
+}
+
+#[cfg(feature = "passkeys")]
+fn passkey_login_url<U: PanelUser>(panel: &AnyPanel<U>) -> Option<String> {
+    panel
+        .auth
+        .passkey_login
+        .map(|_| crate::http::handlers::passkey_logins::url(panel))
+}
+
+#[cfg(not(feature = "passkeys"))]
+fn passkey_login_url<U: PanelUser>(_: &AnyPanel<U>) -> Option<String> {
+    None
 }
 
 // Laravel's guard dispatches its events for a login of its own, and the panel checks the credentials apart from it.

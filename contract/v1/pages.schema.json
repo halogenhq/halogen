@@ -659,6 +659,13 @@
                             "$ref": "./schema.schema.json#/$defs/Form",
                             "description": "The login form: the panel's login page's, its login, password and \"Remember me\" unless the page\nsets others."
                         },
+                        "passkeyLoginUrl": {
+                            "description": "Where a passkey signs the user in, when the panel offers it: a `GET` answers the WebAuthn request\noptions as JSON, `{\"publicKey\": ..}`, and a `POST` takes the assertion as `credential` with\n`remember`.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
                         "registrationUrl": {
                             "description": "The sign-up page, when the panel has a registration.",
                             "type": [

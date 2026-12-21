@@ -99,7 +99,11 @@
                         "except": { "type": "array", "items": { "type": "string" } }
                     }
                 },
-                "followRedirects": { "type": "boolean", "description": "Whether the request follows redirects, as a browser does." }
+                "followRedirects": { "type": "boolean", "description": "Whether the request follows redirects, as a browser does." },
+                "passkey": {
+                    "enum": ["create", "get"],
+                    "description": "The case's authenticator answers the WebAuthn options that the step before answered, as `navigator.credentials.create` or `get` does, into the JSON body's `credential`. The case has one passkey, made by `create`, whose counter grows with each `get`."
+                }
             },
             "not": { "anyOf": [{ "required": ["json", "form"] }, { "required": ["body", "json"] }, { "required": ["body", "form"] }] }
         },
