@@ -1046,3 +1046,30 @@ func TestAComputedColumnsOwnSearchLeavesOutAHiddenColumn(t *testing.T) {
 		}
 	}
 }
+
+func TestASelectOfARelatedItemAnswersToItsOwnAbility(t *testing.T) {
+	half := []schema.SelectOption{{Value: "30", Label: "Half an hour"}}
+	slots := panels.NewResource[models.AgendaItem]().WithoutCreatePage().WithoutTenantScope().
+		Policy(Policy[models.AgendaItem]{
+			ViewAny: policies.ViewAnyAgendaItems, Create: policies.CreateAgendaItem, Update: policies.UpdateAgendaItem, Delete: policies.DeleteAgendaItem,
+		}).
+		Table(func(a *models.AgendaItem) *table.Table { return table.New(table.NewTextColumn(&a.Title)) })
+	client := feed(t, slots, creating("stages").Form(func(m *models.Meetup) *form.Form {
+		return form.New(form.NewTextInput(&m.Title).Required(), form.NewDateTimePicker(&m.StartsAt).Required(), form.NewHasManyRepeater(&m.AgendaItems).
+			Schema(func(a *models.AgendaItem) []form.Component {
+				return []form.Component{
+					form.NewTextInput(&a.Title).Required(),
+					form.NewTimePicker(&a.StartsAt).Required(),
+					form.NewSelect(&a.Minutes).
+						SearchResultsFunc(func(context.Context, string) ([]schema.SelectOption, error) { return half, nil }).
+						OptionLabelsFunc(func(context.Context, []string) ([]schema.SelectOption, error) { return half, nil }).
+						VisibleFor(adminsAlone),
+				}
+			}))
+	}))
+
+	for role, status := range map[models.Role]int{models.RoleAdmin: http.StatusOK, models.RoleModerator: http.StatusForbidden} {
+		tests.As(t, client, role).WithHeader("Accept", "application/json").
+			Get("/feed/stages/fields/agenda_items.minutes/options?search=half").AssertStatus(status)
+	}
+}
