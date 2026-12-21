@@ -7,7 +7,7 @@ import { expect, type CDPSession, type Locator, type Page } from '@playwright/te
 // `shown` is the round trips, one after another, until a page's content has painted, `usable` those until that
 // content takes input and `complete` those until the page stops asking; `requests` and `kB` are those that the server
 // answers, with their headers. A repeat load has the files of the first in the browser's cache.
-export type Counts = { shown: number; usable: number; complete: number; requests: number; kB: number };
+type Counts = { shown: number; usable: number; complete: number; requests: number; kB: number };
 
 export type PageLoad = {
     page: string;
