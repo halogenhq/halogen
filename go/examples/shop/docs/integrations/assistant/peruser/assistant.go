@@ -1,7 +1,7 @@
-// Package peruser holds an assistant whose provider depends on the user, for "Choose the assistant's provider".
+// Package peruser holds an assistant whose provider depends on the user, for "Assistant".
 package peruser
 
-//#region integrations/providers/provider-for-each-user
+//#region integrations/assistant/providers-provider-for-each-user
 import (
 	"context"
 
@@ -21,4 +21,4 @@ func Assistant(anthropicKey string) *assistant.Assistant {
 	})
 }
 
-//#endregion integrations/providers/provider-for-each-user
+//#endregion integrations/assistant/providers-provider-for-each-user

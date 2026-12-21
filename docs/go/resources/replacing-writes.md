@@ -57,7 +57,7 @@ To change the row menu's **Delete** alone, pass `erase` to the built-in action's
 
 ::include[../../../go/examples/shop/docs/resources/replacing-writes/erase/customers.go#resources/replacing-writes/3]{meta='title="admin/customers.go"'}
 
-The function takes the same arguments as the resource's replacement, and the boot refuses one over another model. A record's Delete runs the first Delete by its name: the rows', then the edit and View pages' headers'. The headers' **Delete** therefore erases too, as do the deletes of the [MCP server](../integrations/mcp-server.md) and the [HTTP API](../integrations/http-api.md), while the bulk Delete and the import rows keep the resource's write.
+The function takes the same arguments as the resource's replacement, and the boot refuses one over another model. A record's Delete runs the first Delete by its name: the rows', then the edit and View pages' headers'. The headers' **Delete** therefore erases too, as do the deletes of the [MCP server](../../integrations/mcp-server.md) and the [HTTP API](../../integrations/http-api.md), while the bulk Delete and the import rows keep the resource's write.
 
 `action.NewCreateAction().CreateFunc` replaces a relation manager's create, which relates the returned record to its owner. `action.NewEditAction().SaveFunc` replaces the save of a manager's or a simple resource's edit modal, and the boot refuses it on an Edit action that opens a page. A relation manager replaces its own writes with its `CreateRecordFunc`, `SaveRecordFunc` and `DeleteRecordFunc`.
 

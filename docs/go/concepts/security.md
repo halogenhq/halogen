@@ -26,9 +26,9 @@ Actions check access at execution, including for each record in a bulk action. W
 
 ## Personal access tokens and tenants
 
-Clients of the [MCP server](../integrations/mcp-server.md) and [HTTP API](../integrations/http-api.md) send a bearer credential. A browser session alone can't authenticate them. MCP also checks a browser's origin. Each operation needs the resource's exposure, the credential's grant and the user's permission in that panel.
+Clients of the [MCP server](../../integrations/mcp-server.md) and [HTTP API](../../integrations/http-api.md) send a bearer credential. A browser session alone can't authenticate them. MCP also checks a browser's origin. Each operation needs the resource's exposure, the credential's grant and the user's permission in that panel.
 
-A [personal access token](../integrations/access.md#token-panel) belongs to the panel that issued it. Its `panel` value is the path, as in `/admin`, or the configured domain followed by the path, as in `staff.example.com/admin`. If you call `ai.AccessTokens` directly, pass that value after `ctx` to `Create`, `List`, `Revoke` and `Authenticate`.
+A [personal access token](../../integrations/access.md#token-panel) belongs to the panel that issued it. Its `panel` value is the path, as in `/admin`, or the configured domain followed by the path, as in `staff.example.com/admin`. If you call `ai.AccessTokens` directly, pass that value after `ctx` to `Create`, `List`, `Revoke` and `Authenticate`.
 
 | Lookup                                     | Result                                                                                                                                       |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,11 +56,11 @@ Authorize file delivery and keep working files on [private storage](../deploymen
 
 ### The assistant and its provider
 
-The [assistant](../integrations/assistant.md) works as the signed-in user and stays off during impersonation. A [provider](../integrations/providers.md) selected by `AI_PROVIDER`, `Provider` or `ProviderFunc` receives the conversation, shared context and tool results. Review each resource's `AI` declaration. Shop calls `WithoutFields(&o.Notes)` to keep order notes out of tool results and shared form values.
+The [assistant](../../integrations/assistant.md) works as the signed-in user and stays off during impersonation. A [provider](../../integrations/assistant.md#providers) selected by `AI_PROVIDER`, `Provider` or `ProviderFunc` receives the conversation, shared context and tool results. Review each resource's `AI` declaration. Shop calls `WithoutFields(&o.Notes)` to keep order notes out of tool results and shared form values.
 
-A record's text can't authorize a write. The server checks the proposed operation and freezes its arguments, target records and applicable versions. Each [approval](../integrations/assistant.md#approve-its-writes) allows one execution with fresh authorization and version checks. A bulk action keeps the selection the user reviewed. If two requests try to resume the same round, the loser gets `409`. Proposals expire after an hour.
+A record's text can't authorize a write. The server checks the proposed operation and freezes its arguments, target records and applicable versions. Each [approval](../../integrations/assistant.md#approve-its-writes) allows one execution with fresh authorization and version checks. A bulk action keeps the selection the user reviewed. If two requests try to resume the same round, the loser gets `409`. Proposals expire after an hour.
 
-The owner alone reads a conversation. Its place includes the panel's domain, path and, where applicable, tenant key. The same boundary applies to [saved screens](../integrations/screens.md). Pruning conversations for `/admin` skips a separate panel mounted at `/admin/desk`.
+The owner alone reads a conversation. Its place includes the panel's domain, path and, where applicable, tenant key. The same boundary applies to [saved screens](../../integrations/screens.md). Pruning conversations for `/admin` skips a separate panel mounted at `/admin/desk`.
 
 The application key encrypts conversation titles and messages along with saved screen titles and queries. Each viewer of a shared screen runs the queries with their own permissions. The built-in providers redact echoed API keys from errors before shortening the message. Logs and traces omit gateway credentials from provider URLs. Redact secrets in your own provider's errors too.
 
@@ -76,7 +76,7 @@ Halogen sanitizes rich editor content. Review custom HTML and sanitize Markdown 
 
 Default page sizes go up to 100 records. A selection holds up to 1,000 unless you set `Table.MaxSelectableRecords`. Review query costs and indexes before raising these limits. A record version can detect a stale edit. Use database constraints and transactions to protect rules across concurrent writes.
 
-The [assistant defaults](../integrations/assistant.md#set-its-limits) allow 10 messages per minute per user and panel and 1,000,000 tokens a day per user. A run defaults to 10 steps, with up to eight calls per step and 20 per run. It has five minutes from its start or approval.
+The [assistant defaults](../../integrations/assistant.md#set-its-limits) allow 10 messages per minute per user and panel and 1,000,000 tokens a day per user. A run defaults to 10 steps, with up to eight calls per step and 20 per run. It has five minutes from its start or approval.
 
 Keep debug output off in production and `APP_KEY` consistent across deployments. Restrict access to workers and logs. Monitor [security events](../reference/events.md#security-events) and revoke exposed tokens.
 

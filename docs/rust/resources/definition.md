@@ -72,7 +72,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ### Page shape
 
-[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. A model's resource always has a [View](view-page.md) page. A store resource leaves out a page with `without_create_page`, `without_edit_page` or `without_view_page`. `max_content_width` takes a `Width` for the pages, and `without_sticky_form_actions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that declares neither `form` nor `table` has no pages at all: `representation` names the type that its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
+[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. A model's resource always has a [View](view-page.md) page. A store resource leaves out a page with `without_create_page`, `without_edit_page` or `without_view_page`. `max_content_width` takes a `Width` for the pages, and `without_sticky_form_actions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that declares neither `form` nor `table` has no pages at all: `representation` names the type that its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../../integrations/http-api.md#serve-a-resource-without-pages) shows.
 
 ### Record identity
 
@@ -175,11 +175,11 @@ Each method takes and returns the builder it names, and a placement you write re
 | `ai` | `AiAccess<Self>`, what AI clients reach |
 | `api` | `ApiAccess<Self>`, what the HTTP API opens |
 
-The global search's hooks build a query or read the record already loaded, so they aren't `async`. Without `ai`, the AI clients of a panel with an [MCP server](../integrations/mcp-server.md) read the resource's records under the policy and change none. Without `api`, the [HTTP API](../integrations/http-api.md) opens nothing. `halogen::ai::AiAccess` and `halogen::api::ApiAccess` describe what each opens, and an action that one opens is one that the resource runs, such as Shop's `MarkAsShipped`:
+The global search's hooks build a query or read the record already loaded, so they aren't `async`. Without `ai`, the AI clients of a panel with an [MCP server](../../integrations/mcp-server.md) read the resource's records under the policy and change none. Without `api`, the [HTTP API](../../integrations/http-api.md) opens nothing. `halogen::ai::AiAccess` and `halogen::api::ApiAccess` describe what each opens, and an action that one opens is one that the resource runs, such as Shop's `MarkAsShipped`:
 
 ::include[../../../rust/examples/shop/samples/roadmap/resources/definition.rs#resources/definition/3]{meta='title="src/admin/resources/orders.rs"'}
 
-Both clients read orders without their notes, and only AI clients may ship one. [Give clients scoped access](../integrations/access.md) covers the tokens that reach them.
+Both clients read orders without their notes, and only AI clients may ship one. [Give clients scoped access](../../integrations/access.md) covers the tokens that reach them.
 
 ## Identity and generated helpers
 

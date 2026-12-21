@@ -21,7 +21,7 @@ Run a command with `laravel <command>` while you develop, and with your applicat
 | Write the files that render pages on the server | [`halogen:ssr`](#halogenssr) |
 | Start or end maintenance | [`halogen:down`](#halogendown), [`halogen:up`](#halogenup) |
 | Inspect an application from a coding agent | [`halogen:mcp`](#halogenmcp) |
-| Export the HTTP API's description | [`halogen:openapi`](../integrations/http-api.md#export-the-api-description), with `--panel` and `--output` |
+| Export the HTTP API's description | [`halogen:openapi`](../../integrations/http-api.md#export-the-api-description), with `--panel` and `--output` |
 
 ## The flags every generator shares
 
@@ -62,8 +62,8 @@ Each storage flag adds a model and its migration and prints the call that gives 
 | `--discussions` | The [discussions](../realtime/discussions.md) of records and pages |
 | `--collaboration` | The drafts of the [collaborative fields](../realtime/collaborative-editing.md) |
 | `--imports` | The `imported_rows` table of the [imports](../resources/imports.md), and the workflow tables unless a migration declares `workflow::tables!`. It warns when the queue's batch tables or the database notifications are missing. |
-| `--ai` | The users' [personal access tokens](../integrations/access.md) and the [OAuth server's](../integrations/oauth.md) clients, consents, codes, tokens and identities |
-| `--assistant` | The [assistant](../integrations/assistant.md)'s conversations and saved [screens](../integrations/screens.md), and prints the code that turns the assistant on |
+| `--ai` | The users' [personal access tokens](../../integrations/access.md) and the [OAuth server's](../../integrations/oauth.md) clients, consents, codes, tokens and identities |
+| `--assistant` | The [assistant](../../integrations/assistant.md)'s conversations and saved [screens](../../integrations/screens.md), and prints the code that turns the assistant on |
 | `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`, and prints the command that starts the development server |
 
 ## User creation [#makehalogen-user]

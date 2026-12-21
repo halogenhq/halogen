@@ -213,7 +213,7 @@ Fix the setting or create the missing table, then run the doctor again with the 
 | `allow_public_files_disk` | [Keep the files disk private](files.md#keep-the-files-disk-private) and remove the opt-out. |
 | `bootstrap/ssr` without this build's pages, with `INERTIA_SSR` on | Run [`halogen:ssr`](server-rendering.md#run-it-with-each-release), then restart its Node process. |
 | No notifications table | Run the [database notifications](../notifications/database.md) migration. |
-| No personal access tokens table | Run the token store's migration, which `halogen:install --ai` writes for [AI access](../integrations/access.md). |
+| No personal access tokens table | Run the token store's migration, which `halogen:install --ai` writes for [AI access](../../integrations/access.md). |
 | Personal access tokens without a panel, which every panel refuses | Give each token that should keep working to its panel, as the [0.5 upgrade guide](../upgrade/0-5.md#token-panel) shows. The others' users create new ones. The doctor counts the tokens that are neither revoked nor expired. |
 | No saved views table | Run the [saved views](../tables/saved-views.md) migration. |
 | No activity log table | Run the [activity log](../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |

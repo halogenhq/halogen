@@ -50,7 +50,7 @@ Leave these combinations free. An action that takes one fails the boot check.
 |---|---|
 | `?` | Shows the shortcuts |
 | `Cmd+K` / `Ctrl+K` | Opens the [command palette](../panels/command-palette.md) |
-| `Cmd+J` / `Ctrl+J` | Opens the [assistant](../integrations/assistant.md) |
+| `Cmd+J` / `Ctrl+J` | Opens the [assistant](../../integrations/assistant.md) |
 | `Cmd+B` / `Ctrl+B` | Shows or hides the sidebar |
 | `Cmd+S` / `Ctrl+S` | Saves a create or edit form |
 

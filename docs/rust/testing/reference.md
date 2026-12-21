@@ -330,7 +330,7 @@ A queued action's run is one batch of the panel's notification store's jobs, whe
 
 ## A screen's rules
 
-`resolve_screen` resolves a screen of the assistant's `show-screen` as the tool does for a user, under the tenant that `tenant` names, with no conversation and no provider. A test of what a [screen](../integrations/screens.md) refuses or shows reads its answer.
+`resolve_screen` resolves a screen of the assistant's `show-screen` as the tool does for a user, under the tenant that `tenant` names, with no conversation and no provider. A test of what a [screen](../../integrations/screens.md) refuses or shows reads its answer.
 
 | Method | On | Gives and asserts |
 |---|---|---|
@@ -353,7 +353,7 @@ Two more stand in for the parties whose keys sign what the panel verifies. They 
 
 | Stand-in | Builds with | Gives |
 |---|---|---|
-| [`FakeIdentityProvider`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeIdentityProvider.html), an organization's identity provider for [enterprise-managed authorization](../integrations/enterprise.md), with an ES256 key that it generates | [`new(issuer, kid)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeIdentityProvider.html#method.new) | [`jwk_set()`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeIdentityProvider.html#method.jwk_set), which the framework's HTTP fake serves at the trusted JWK set URI, and [`id_jag(claims)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeIdentityProvider.html#method.id_jag), an ID-JAG signed with its key, whose `iss` is the issuer |
+| [`FakeIdentityProvider`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeIdentityProvider.html), an organization's identity provider for [enterprise-managed authorization](../../integrations/oauth.md#enterprise), with an ES256 key that it generates | [`new(issuer, kid)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeIdentityProvider.html#method.new) | [`jwk_set()`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeIdentityProvider.html#method.jwk_set), which the framework's HTTP fake serves at the trusted JWK set URI, and [`id_jag(claims)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeIdentityProvider.html#method.id_jag), an ID-JAG signed with its key, whose `iss` is the issuer |
 | [`FakeAuthenticator`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeAuthenticator.html), a device with one passkey that signs for `APP_URL`'s relying party, with the `passkeys` feature too | [`new()`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeAuthenticator.html#method.new), or [`with_id(id)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeAuthenticator.html#method.with_id) for a credential ID of your own | [`create(&options)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeAuthenticator.html#method.create), the credential for a registration's options, and [`get(&options, counter)`](https://docs.rs/halogen/latest/halogen/testing/struct.FakeAuthenticator.html#method.get), the assertion for a challenge's or a passkey login's, with a counter that grows with each use |
 
 ## Account helpers

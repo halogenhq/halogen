@@ -71,7 +71,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Page shape
 
-[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that sets neither `Form` nor `Table` has no pages at all: `Representation` builds what its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
+[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that sets neither `Form` nor `Table` has no pages at all: `Representation` builds what its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../../integrations/http-api.md#serve-a-resource-without-pages) shows.
 
 ### Record identity
 
@@ -174,11 +174,11 @@ Each setter takes the place's `action.Item` values, and a list that you set repl
 | `AI` | `func(p *M) *ai.Access`, what AI clients reach |
 | `API` | `func(p *M) *api.Access`, what the HTTP API opens |
 
-Without `AI`, the AI clients of a panel with an [MCP server](../integrations/mcp-server.md) read the resource's records under the policy and change none. Without `API`, the [HTTP API](../integrations/http-api.md) opens nothing. An action that an access opens must be one that the resource runs, such as `MarkAsShipped` among Shop's record actions:
+Without `AI`, the AI clients of a panel with an [MCP server](../../integrations/mcp-server.md) read the resource's records under the policy and change none. Without `API`, the [HTTP API](../../integrations/http-api.md) opens nothing. An action that an access opens must be one that the resource runs, such as `MarkAsShipped` among Shop's record actions:
 
 ::include[../../../go/examples/shop/docs/resources/definition/clients/orders.go#resources/definition/3]{meta='title="admin/orders.go"'}
 
-Both clients read orders without their notes, and only AI clients may ship one. [Give clients scoped access](../integrations/access.md) covers the tokens that reach them.
+Both clients read orders without their notes, and only AI clients may ship one. [Give clients scoped access](../../integrations/access.md) covers the tokens that reach them.
 
 ## Resource values and helpers [#identity-and-generated-helpers]
 

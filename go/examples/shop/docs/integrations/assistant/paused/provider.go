@@ -1,7 +1,7 @@
-// Package paused holds a provider of the app's own, for "Choose the assistant's provider".
+// Package paused holds a provider of the app's own, for "Assistant".
 package paused
 
-//#region integrations/providers/provider-of-your-own
+//#region integrations/assistant/providers-provider-of-your-own
 import (
 	"context"
 	"iter"
@@ -28,4 +28,4 @@ func Assistant() *assistant.Assistant {
 	return assistant.New().Provider(Paused{})
 }
 
-//#endregion integrations/providers/provider-of-your-own
+//#endregion integrations/assistant/providers-provider-of-your-own

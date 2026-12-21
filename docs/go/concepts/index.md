@@ -33,7 +33,7 @@ A model owns stored data, and a resource decides how the panel uses it. Adding a
 - [Types, boot checks and request checks](type-safety.md) says when you learn that a field or a registration is invalid.
 - [Policies and record scopes](authorization.md) separates finding records from authorizing operations.
 - [The life of a write](writes.md) follows validation, storage and events.
-- [One panel, three interfaces](three-doors.md) compares pages, MCP and the HTTP API.
+- [One panel, three interfaces](../../integrations/index.md#three-doors) compares pages, MCP and the HTTP API.
 - [Where a panel spends its time](performance.md) explains the costs of the database, the transfer and the browser.
 - [Security boundaries and responsibilities](security.md) names the decisions your application makes.
 

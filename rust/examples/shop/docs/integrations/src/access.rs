@@ -1,4 +1,4 @@
-//! The samples of docs/rust/integrations/access.md.
+//! The samples of docs/integrations/access.md.
 
 pub mod register_token_store {
     //#region integrations/access/1

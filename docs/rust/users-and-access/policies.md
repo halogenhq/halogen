@@ -64,7 +64,7 @@ For Orders, user means `&User` and record means `&Order`. Tenant and resource sc
 | `moderate_discussion` | User, record | Denied | Manage other authors' messages |
 | `revoke_ai_access` | User, record | Denied | Revoke another user's clients or tokens |
 
-The panel lists an optional method that the policy declares, and its hooks answer it. A method that the policy leaves out keeps its default and has nothing to grant. Write policies see stored values. Apply restrictions on submitted values through validation and field authorization. Import and export checks repeat for queued work and downloads. [Client grants](../integrations/access.md#how-a-grant-meets-the-policies) further limit delegated access.
+The panel lists an optional method that the policy declares, and its hooks answer it. A method that the policy leaves out keeps its default and has nothing to grant. Write policies see stored values. Apply restrictions on submitted values through validation and field authorization. Import and export checks repeat for queued work and downloads. [Client grants](../../integrations/access.md#how-a-grant-meets-the-policies) further limit delegated access.
 
 ### Related records
 

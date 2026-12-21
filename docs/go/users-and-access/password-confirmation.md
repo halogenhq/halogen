@@ -25,7 +25,7 @@ The panel authorizes first. Without a recent confirmation, `Handle` doesn't run:
 
 After the confirmation, the browser returns to the page that it came from. For a record action submitted from the list, the return URL carries the action's name and the record's key, which open the modal again. The admin submits the cancellation once more. The panel keeps no copy of the submitted body.
 
-Code of your own, such as a custom page's handler, asks for the same confirmation with `accounts.RequirePasswordConfirmation(ctx)` from `halogenhq.dev/halogen/accounts`. It returns `nil` within the window and the `423` otherwise, after which the panel sends the visit to confirm and back. The panel asks for it itself before every [change of a second factor](mfa.md#confirm-before-a-factor-changes) and before it creates a [personal access token](../integrations/access.md#let-users-create-tokens).
+Code of your own, such as a custom page's handler, asks for the same confirmation with `accounts.RequirePasswordConfirmation(ctx)` from `halogenhq.dev/halogen/accounts`. It returns `nil` within the window and the `423` otherwise, after which the panel sends the visit to confirm and back. The panel asks for it itself before every [change of a second factor](mfa.md#confirm-before-a-factor-changes) and before it creates a [personal access token](../../integrations/access.md#let-users-create-tokens).
 
 ## What counts as a confirmation
 

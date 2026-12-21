@@ -54,7 +54,7 @@ A selected disk that doesn't exist stops the boot. A public disk for working fil
 
 ### Assistant provider
 
-The [assistant](../integrations/assistant.md) reads its provider from the environment, under the names that Laravel's AI SDK reads. With `AI_PROVIDER` unset, the assistant is off, even where a key is present, so an application that keeps a key for its own use never sends the panel's data by accident.
+The [assistant](../../integrations/assistant.md) reads its provider from the environment, under the names that Laravel's AI SDK reads. With `AI_PROVIDER` unset, the assistant is off, even where a key is present, so an application that keeps a key for its own use never sends the panel's data by accident.
 
 | `AI_PROVIDER` | Reads | Model unless set |
 |---|---|---|
@@ -62,11 +62,11 @@ The [assistant](../integrations/assistant.md) reads its provider from the enviro
 | `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
 | `ollama` | `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | None: name one |
 
-`OLLAMA_URL` is `http://localhost:11434/v1` unless set. A value that names none of the three, or a provider without its key or model, is a problem that `halogen:doctor` reports, and the assistant can't answer until it's fixed. `Assistant::provider` and `provider_with` replace the environment's provider in code. [Choose the assistant's provider](../integrations/providers.md) covers a provider for each user, a compatible endpoint and one of your own.
+`OLLAMA_URL` is `http://localhost:11434/v1` unless set. A value that names none of the three, or a provider without its key or model, is a problem that `halogen:doctor` reports, and the assistant can't answer until it's fixed. `Assistant::provider` and `provider_with` replace the environment's provider in code. [Choose the assistant's provider](../../integrations/assistant.md#providers) covers a provider for each user, a compatible endpoint and one of your own.
 
 ### Enterprise identity provider
 
-The `halogen.mcp.enterprise` section configures [enterprise authorization](../integrations/enterprise.md). Without an issuer, the ID-JAG grant is off. A panel with an OAuth server fails to boot when the section is misconfigured, such as an issuer without its key set's URL.
+The `halogen.mcp.enterprise` section configures [enterprise authorization](../../integrations/oauth.md#enterprise). Without an issuer, the ID-JAG grant is off. A panel with an OAuth server fails to boot when the section is misconfigured, such as an issuer without its key set's URL.
 
 | Variable | Value |
 |---|---|

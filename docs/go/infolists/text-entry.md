@@ -473,7 +473,7 @@ A computed entry reads only the record. For a value that another service holds, 
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/deliveries.go#infolists/text-entry/delivery]{meta='title="admin/orders.go"'}
 
-The name, `delivery`, also gives the default label. The View page calls the function with the record's key alone and waits for its answer, and so does a read of the record through the [HTTP API](../integrations/http-api.md) or the [MCP server](../integrations/mcp-server.md). In a [lazy section](entry-basics.md#sectionlazy), the entry loads once its section shows. A user from whom the entry is hidden causes no call.
+The name, `delivery`, also gives the default label. The View page calls the function with the record's key alone and waits for its answer, and so does a read of the record through the [HTTP API](../../integrations/http-api.md) or the [MCP server](../../integrations/mcp-server.md). In a [lazy section](entry-basics.md#sectionlazy), the entry loads once its section shows. A user from whom the entry is hidden causes no call.
 
 An order that the map leaves out shows the placeholder. An error from the function fails the request, so return an empty map when the page should show without the carrier's answer.
 

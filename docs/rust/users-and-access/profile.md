@@ -41,7 +41,7 @@ The page goes first in the [user menu](../panels/user-menu.md) rather than in th
 
 A profile that saves a new address directly must clear `email_verified_at` with it. The verified-address gate then sends the user to its prompt.
 
-`AiAccess` places the user's [access tokens and AI clients](../integrations/access.md#let-users-create-tokens) among the form's components, and they save on their own.
+`AiAccess` places the user's [access tokens and AI clients](../../integrations/access.md#let-users-create-tokens) among the form's components, and they save on their own.
 
 ## Update the password
 

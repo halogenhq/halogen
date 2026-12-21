@@ -47,7 +47,7 @@ Leave these combinations free. Taking one for an action fails the boot check.
 |---|---|
 | `?` | Show the shortcuts. |
 | `Cmd+K` / `Ctrl+K` | Open the command palette. |
-| `Cmd+J` / `Ctrl+J` | Open the [assistant](../integrations/assistant.md). |
+| `Cmd+J` / `Ctrl+J` | Open the [assistant](../../integrations/assistant.md). |
 | `Cmd+B` / `Ctrl+B` | Show or hide the sidebar. |
 | `Cmd+S` / `Ctrl+S` | Save a Create or Edit form. |
 

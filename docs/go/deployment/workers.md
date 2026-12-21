@@ -89,9 +89,9 @@ One server runs each panel's pruning every hour, and skips an hour while the las
 | [Activity log entries](../resources/activity-log.md) | Past the panel's `ActivityLogRetention`, when it's set. Otherwise they stay. |
 | Discussion messages | Once their record is deleted. |
 | [Collaborative drafts](../realtime/collaborative-editing.md) | Past the panel's `CollaborationDraftRetention` without an edit, 30 days by default. |
-| Conversations with the [assistant](../integrations/assistant.md) | Past the assistant's `Retention` since their last message, 90 days by default. |
-| The tokens that each of the assistant's steps spent, which the [daily budget](../integrations/assistant.md#set-its-limits) sums | Older than two days, since a day's budget reads its own day's tokens alone. |
-| [Access tokens](../integrations/access.md) and the [OAuth server](../integrations/oauth.md)'s codes and tokens | More than a day after they expired or were revoked. |
+| Conversations with the [assistant](../../integrations/assistant.md) | Past the assistant's `Retention` since their last message, 90 days by default. |
+| The tokens that each of the assistant's steps spent, which the [daily budget](../../integrations/assistant.md#set-its-limits) sums | Older than two days, since a day's budget reads its own day's tokens alone. |
+| [Access tokens](../../integrations/access.md) and the [OAuth server](../../integrations/oauth.md)'s codes and tokens | More than a day after they expired or were revoked. |
 
 The command prints how many files it deleted. An error while listing or deleting is reported with its panel, the rest is still deleted, and the command then exits with `1`. A file whose import receipts couldn't be deleted stays until the next run. A failed prune never fails a user's request.
 

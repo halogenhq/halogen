@@ -29,7 +29,7 @@ Keep `AssertInertia` for the pages of your application. It also looks for the co
 
 The contract's files are embedded in the module that your `go.mod` requires, so the checks match the Halogen version that your application runs on. Only your `_test.go` files import `halogentest`, so your application's binary leaves the checks out.
 
-`halogentest` also stands in for an outside party that signs what the panel verifies. `NewFakeIdentityProvider` signs an organization's ID-JAGs for [enterprise-managed authorization](../integrations/enterprise.md). `NewFakeAuthenticator` answers [passkey](../users-and-access/mfa.md#offer-passkeys) ceremonies.
+`halogentest` also stands in for an outside party that signs what the panel verifies. `NewFakeIdentityProvider` signs an organization's ID-JAGs for [enterprise-managed authorization](../../integrations/oauth.md#enterprise). `NewFakeAuthenticator` answers [passkey](../users-and-access/mfa.md#offer-passkeys) ceremonies.
 
 ## Give each test its own database
 

@@ -44,7 +44,7 @@ An authenticator app, emailed codes, a passkey or a provider of your own can sta
 - [Verify email changes](email-change.md) before they replace the stored address
 - [Connect social login](social-login.md)
 - [Configure multi-factor authentication](mfa.md) for your team
-- [Give clients scoped access](../integrations/access.md) to act as a user, with a token or their consent
+- [Give clients scoped access](../../integrations/access.md) to act as a user, with a token or their consent
 - [Ask for the password again](password-confirmation.md) before sensitive work
 - [Impersonate users](impersonation.md) to see what they see
 - [Open pages to guests](guest-access.md) under their policies

@@ -39,7 +39,7 @@ Register the profile and the email change's verification:
 
 A profile that saves a new address directly must clear `email_verified_at` with it. With the verified-address gate on, the panel then sends the user to its prompt.
 
-`form.NewAIAccess` places the user's [access tokens and AI clients](../integrations/access.md#let-users-create-tokens) among the form's components, and they save on their own.
+`form.NewAIAccess` places the user's [access tokens and AI clients](../../integrations/access.md#let-users-create-tokens) among the form's components, and they save on their own.
 
 ## Update the password
 

@@ -5,7 +5,7 @@ type: reference
 related:
   - shared/pages
   - shared/records
-  - shared/http-api
+  - integrations/http-api
   - shared/catalog
 ---
 
@@ -64,7 +64,7 @@ A stale browser save writes nothing. Its `conflict` flash supplies `theirs` and 
 
 A bulk action's run flashes one toast, whatever the size of the selection. Its title counts the records that the run wrote and those that it left. Its body groups those it left by outcome and reason: each of the first three reasons names up to three records and counts the rest, and the records of any other reason group by outcome alone.
 
-A client that needs what became of each record runs the action through the [HTTP API](http-api.md#actions), which answers with one outcome per selected record.
+A client that needs what became of each record runs the action through the [HTTP API](../integrations/http-api.md#actions), which answers with one outcome per selected record.
 
 ## Request errors
 
@@ -72,7 +72,7 @@ A general JSON error is a closed `{"message":"…"}` object. A `401` says that n
 
 A failed page visit renders `Halogen/Error` with `error.status` and `error.message`. Network feedback and panel error-notification preferences determine transient feedback. Don't translate an authorization denial into an apparent successful save.
 
-The bearer [HTTP API](http-api.md#errors) uses problem details, including version precondition statuses. Its envelope isn't a browser `ValidationErrorResponse`.
+The bearer [HTTP API](../integrations/http-api.md#errors) uses problem details, including version precondition statuses. Its envelope isn't a browser `ValidationErrorResponse`.
 
 ## See also
 

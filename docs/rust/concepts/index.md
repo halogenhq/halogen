@@ -33,7 +33,7 @@ A model owns stored data. A resource determines how the panel uses it. Registeri
 - [Types, boot checks and request checks](type-safety.md) locates each guarantee.
 - [Policies and record scopes](authorization.md) separates finding records from authorizing operations.
 - [The life of a write](writes.md) follows validation, persistence and events.
-- [One panel, three interfaces](three-doors.md) compares pages, MCP and the HTTP API.
+- [One panel, three interfaces](../../integrations/index.md#three-doors) compares pages, MCP and the HTTP API.
 - [Where a panel spends its time](performance.md) explains database, transfer and browser costs.
 - [Security boundaries and responsibilities](security.md) identifies the application's obligations.
 

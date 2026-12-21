@@ -1,15 +1,13 @@
 {
-  "title": "APIs and AI",
+  "title": "AI and APIs",
   "pages": [
     "index",
     "access",
     "oauth",
-    "enterprise",
     "resource-access",
     "mcp-server",
     "http-api",
     "assistant",
-    "screens",
-    "providers"
+    "screens"
   ]
 }

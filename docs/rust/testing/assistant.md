@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-The [assistant](../integrations/assistant.md) runs its tools in your application, as the user who asks. A test replaces its provider with a script, so it needs no key and no network, and checks what the tools did. Set up [feature tests](set-up.md) first.
+The [assistant](../../integrations/assistant.md) runs its tools in your application, as the user who asks. A test replaces its provider with a script, so it needs no key and no network, and checks what the tools did. Set up [feature tests](set-up.md) first.
 
 ## Script the provider
 
@@ -76,7 +76,7 @@ These sit beside the [testing helpers and assertions](reference.md) of the rest 
 
 ## See also
 
-- How-to: [Add the in-panel assistant](../integrations/assistant.md)
+- How-to: [Add the in-panel assistant](../../integrations/assistant.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test the MCP server](mcp.md)
 - Reference: [Testing helpers and assertions](reference.md)

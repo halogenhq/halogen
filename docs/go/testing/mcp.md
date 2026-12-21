@@ -6,12 +6,11 @@ related:
   - testing/index
   - integrations/mcp-server
   - concepts/writes
-  - shared/ai-tools
 prerequisites:
   - testing/set-up
 ---
 
-Call the [MCP server](../integrations/mcp-server.md) as a user's AI client does, through the panel's middleware, with the same grants, policies and confirmations. [Set up your tests](set-up.md) and the [token store](../integrations/access.md) first. Then compare the tools that a user discovers with the operations that they can complete.
+Call the [MCP server](../../integrations/mcp-server.md) as a user's AI client does, through the panel's middleware, with the same grants, policies and confirmations. [Set up your tests](set-up.md) and the [token store](../../integrations/access.md) first. Then compare the tools that a user discovers with the operations that they can complete.
 
 ## Create an access token
 
@@ -19,9 +18,9 @@ Call the [MCP server](../integrations/mcp-server.md) as a user's AI client does,
 
 ::include[../../../go/examples/shop/docs/testing/mcp/tests/mcp_test.go#testing/mcp/1]{meta='title="tests/mcp_test.go"'}
 
-`withMCP` serves the panel of [Serve an MCP server](../integrations/mcp-server.md#enable-the-server) in place of Shop's. The client checks that staff discover the read tools and no write, calls `list-records`, and checks the resource's name in the structured result.
+`withMCP` serves the panel of [Serve an MCP server](../../integrations/mcp-server.md#enable-the-server) in place of Shop's. The client checks that staff discover the read tools and no write, calls `list-records`, and checks the resource's name in the structured result.
 
-`CreateAccessToken` skips the account page's password confirmation and dispatches no event, so [test that page's own request](../integrations/access.md#test-token-authentication) apart. `Token` takes an OAuth access token too.
+`CreateAccessToken` skips the account page's password confirmation and dispatches no event, so [test that page's own request](../../integrations/access.md#let-users-create-tokens) apart. `Token` takes an OAuth access token too.
 
 ## Call the tools
 
@@ -64,7 +63,7 @@ After `run-action`, and its confirmation where the action asks for one, `AssertT
 
 ## See also
 
-- Reference: [AI tools, results and confirmation](../../shared/ai-tools.md)
+- Reference: [AI tools, results and confirmation](../../integrations/mcp-server.md#ai-tools)
 - Testing: [Test authorization](authorization.md)
 - Reference: [Testing helpers and assertions](reference.md)
 - Explanation: [The life of a write](../concepts/writes.md)

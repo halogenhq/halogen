@@ -25,7 +25,7 @@ The panel authorizes first. Without a recent confirmation, `handle` doesn't run:
 
 After the confirmation, the browser returns to the page that it came from. A record action submitted from the list opens its modal again, and the admin submits the cancellation once more. The panel keeps no copy of the submitted body.
 
-The panel asks for the same confirmation before every [change of a second factor](mfa.md#confirm-before-a-factor-changes) and before it creates a [personal access token](../integrations/access.md#let-users-create-tokens).
+The panel asks for the same confirmation before every [change of a second factor](mfa.md#confirm-before-a-factor-changes) and before it creates a [personal access token](../../integrations/access.md#let-users-create-tokens).
 
 ## What counts as a confirmation
 

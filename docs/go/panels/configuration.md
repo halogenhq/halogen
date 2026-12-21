@@ -198,10 +198,10 @@ Every model-backed resource in a tenant panel declares [ownership](../tenancy/ow
 | `WithoutGlobalSearch`, `GlobalSearchProviders` | Record search on; no providers | Remove record search, or add [searches of your own](../resources/global-search.md#search-your-own-sources) |
 | `WithoutSplitGlobalSearchTerms` | Each word matches | Match the whole phrase in every resource |
 | `WorkbookImports` | CSV only | [Excel workbooks](../resources/imports.md#bound-file-parsing) in every import of the panel |
-| `AccessTokens`, `OAuth` | Off | [Client grants](../integrations/access.md) and the [authorization server](../integrations/oauth.md) |
-| `MCP`, `API`, `WithoutUI` | Browser pages only | Serve an [MCP server](../integrations/mcp-server.md) or an [HTTP API](../integrations/http-api.md), with or without pages |
-| `Assistant`, `Conversations` | Off | The [in-panel assistant](../integrations/assistant.md) and the store of its conversations, which it requires |
-| `Screens` | Off | The assistant's [saved screens](../integrations/screens.md) |
+| `AccessTokens`, `OAuth` | Off | [Client grants](../../integrations/access.md) and the [authorization server](../../integrations/oauth.md) |
+| `MCP`, `API`, `WithoutUI` | Browser pages only | Serve an [MCP server](../../integrations/mcp-server.md) or an [HTTP API](../../integrations/http-api.md), with or without pages |
+| `Assistant`, `Conversations` | Off | The [in-panel assistant](../../integrations/assistant.md) and the store of its conversations, which it requires |
+| `Screens` | Off | The assistant's [saved screens](../../integrations/screens.md) |
 | `AssetModules`, `Stylesheet`, `Theme`, `ThemePreset` | No application assets | [Assets](../extending/asset-modules.md) and [themes](../extending/themes.md) |
 | `RenderHooks` | No application hooks | [Render hooks](../extending/render-hooks.md) |
 | `Plugins` | No plugins | [Packaged extensions](../plugins/build.md) |

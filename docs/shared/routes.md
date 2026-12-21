@@ -6,8 +6,8 @@ related:
   - shared/query
   - shared/flash-and-errors
   - shared/uploads
-  - shared/http-api
-  - shared/ai-tools
+  - integrations/http-api
+  - integrations/mcp-server
 ---
 
 Panel routes start at the panel's path, `/admin` in Shop. A feature's routes exist when the panel turns that feature on, and a tenant or a cluster adds path segments.
@@ -257,7 +257,7 @@ A cluster prefixes its members' paths, as `/admin/catalog/products`. Signed expo
 
 POST `{panel}/mcp` serves MCP, and in a panel with tenants POST `{panel}/{tenant}/mcp` too. OAuth metadata answers at the well-known endpoints. Consent is `{panel}/oauth/authorize`, and the token, registration and revocation endpoints are `/oauth/token`, `/oauth/register` and `/oauth/revoke`. GET and POST of the consent page are browser operations, and the bearer routes authenticate on their own.
 
-The [HTTP API](http-api.md) lives under `{panel}/api`.
+The [HTTP API](../integrations/http-api.md#requests-and-responses) lives under `{panel}/api`.
 
 ## Assistant and screens
 
@@ -311,6 +311,6 @@ An OAuth body holds 64 KB at most. Actions and the login configuration apply the
 - Reference: [Query strings and saved-view state](query.md)
 - Reference: [Flash data, validation and errors](flash-and-errors.md)
 - Reference: [Upload requests, tokens and values](uploads.md)
-- Reference: [HTTP API requests and responses](http-api.md)
+- Reference: [HTTP API requests and responses](../integrations/http-api.md#requests-and-responses)
 - Reference: [Assistant protocol](assistant-protocol.md)
 - Explanation: [How a panel handles a request](../rust/concepts/request-lifecycle.md)

@@ -59,7 +59,7 @@ For orders, user means `*models.User` and record means `*models.Order`. Tenant a
 | `ViewActivity` | Yes | Restrict the activity timeline beyond read access. |
 | `Discuss` | Yes | Post to a discussion. Defaults to read access. |
 | `ModerateDiscussion` | Yes | Moderate other authors' messages. Denied by default. |
-| `RevokeAIAccess` | Yes | On the resource of the panel's users, see and revoke another user's [tokens and AI clients](../integrations/access.md#revoke-a-token). Denied by default. |
+| `RevokeAIAccess` | Yes | On the resource of the panel's users, see and revoke another user's [tokens and AI clients](../../integrations/access.md#revoke-a-token). Denied by default. |
 
 The panel lists an optional ability that the policy sets, and its hooks answer it. Set `Owner` to name the abilities after another type, as `Owner: "ImagePolicy"` does for the policy of a store of `MediaFile` images.
 

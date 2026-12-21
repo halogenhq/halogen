@@ -60,7 +60,7 @@ The panel's own routes answer before a resource's or a custom page's, so the boo
 | Signing in and the account | `login`, `register`, `forgot-password`, `reset-password`, `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation` |
 | The panel's endpoints | `uploads`, `database-notifications`, `queued-runs`, `global-search`, `activity`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready`, `manifest.webmanifest` |
 | Tenants | `new`, where a member registers a tenant |
-| The integrations | `mcp`, `oauth`, `access-tokens`, `ai-clients`, `assistant`, `screens`, and `api`, where the [HTTP API](../integrations/http-api.md#enable-the-api) answers |
+| The integrations | `mcp`, `oauth`, `access-tokens`, `ai-clients`, `assistant`, `screens`, and `api`, where the [HTTP API](../../integrations/http-api.md#enable-the-api) answers |
 
 The slugs that `LoginRouteSlug`, `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` give the guest pages are taken as well. Choose a slug outside them, such as `files` for an uploads resource. [Avoid reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them with the routes that take them.
 
