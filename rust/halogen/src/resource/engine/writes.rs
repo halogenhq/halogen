@@ -41,6 +41,8 @@ pub struct WriteFacts {
     pub has_tree: bool,
     /// Whether the resource's `form_locked` may lock a record's form.
     pub has_form_locked: bool,
+    /// Whether the resource's `mutate_before_fill` may change what the form shows of a record.
+    pub has_fill: bool,
     /// Whether the resource's `create_record` inserts its records.
     pub creates_itself: bool,
     /// Whether an update checks the version that its input carries (D24).
@@ -323,9 +325,11 @@ impl<'f> EditForm<'f> {
         let projected = self.versioned(projected);
         let mut column = self.version_column(record)?;
         if self.hashes_unversioned() {
-            column = column.map(|column| version_token(None, &Value::Array(vec![column, projected.clone()])));
+            column = column
+                .map(|column| version_token(None, &Value::Array(vec![column, projected.clone()])))
+                .transpose()?;
         }
-        Ok(version_token(column, &projected))
+        version_token(column, &projected)
     }
 
     // `projected` with what each related value versions, in place of what it loaded to show.
@@ -702,13 +706,17 @@ async fn update_or_preview(
         .transactions(edit.form, &write.kind)
         .update(enabled, version.is_some())
         || previewed.is_some();
+    // An import's row has just found its record under the import's own lock.
+    let reads_again = edit.writes.has_form_locked
+        || version.is_some()
+        || transactions && !matches!(write.kind, WriteKind::Import) && engine.source().connection()?.is_some();
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
     let updated = transaction(engine.source(), transactions, async || {
         // Inside the write's transaction, the row stays locked until it ends, so that no other save comes between
         // the checks and the write. The locked row is authorized again, since a save that came first may have taken
         // it out of the user's reach.
-        if edit.writes.has_form_locked || version.is_some() {
+        if reads_again {
             record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
             authorize_update(engine, &record, trace).await?;
         }
@@ -721,7 +729,7 @@ async fn update_or_preview(
                 checked = edit.item_keys(theirs);
             }
             if edit.own_version(&record).await?.is_some() || edit.version_of(&record, &theirs)? != *version {
-                return conflict(&edit, writer, &record, theirs).await;
+                return conflict(engine, writer, &record, theirs).await;
             }
         }
         if let WriteKind::Cell(column) = &write.kind
@@ -742,7 +750,7 @@ async fn update_or_preview(
         let mut form = trace.validate(validated).await?;
         if edit.is_overtaken(&form, &item_keys, &stored) {
             let theirs = edit.edit_values(&record, false).await?;
-            return conflict(&edit, writer, &record, theirs).await;
+            return conflict(engine, writer, &record, theirs).await;
         }
         let save = engine.save(&mut form, replaceable)?;
         let key = edit.record.key_of(&record)?;
@@ -772,7 +780,7 @@ async fn update_or_preview(
             // A store that found the record changed since `version` wrote nothing, so the files go with the save.
             std::mem::take(&mut files).discard().await;
             let values = edit.edit_values(&theirs, false).await?;
-            return conflict(&edit, writer, &theirs, values).await;
+            return conflict(engine, writer, &theirs, values).await;
         }
         let mut changes = edit.changes(Some(&before), Some(&record))?;
         changes.extend(related);
@@ -871,16 +879,19 @@ pub(crate) fn field_changes(
 
 // The save over `theirs`, the edit values of the record as another save left it, without what the user may not see.
 async fn conflict(
-    edit: &EditForm<'_>,
+    engine: &dyn ResourceEngine,
     writer: &dyn Writer,
     record: &ErasedRecord<'_>,
     theirs: Value,
 ) -> laravel::Result<Update> {
+    let edit = engine.edit_form();
     let version = match edit.own_version(record).await? {
         Some(version) => version,
         None => edit.version_of(record, &theirs)?,
     };
     let mut theirs = record_object(edit.record, theirs)?;
+    // The form takes these values, so they are what the edit page fills it with.
+    engine.fill_form(record, &mut theirs).await?;
     let related = edit.related_access(writer, Some(record)).await?;
     related.unseen().leave_out_of(&mut theirs);
     Ok(Update::Conflict(schema::Conflict { theirs, version }))

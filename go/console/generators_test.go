@@ -210,7 +210,7 @@ func TestInstallWritesTheAgentSkillOnceAndKeepsAnEditedOne(t *testing.T) {
 		AssertErrorOutputContains("Created `.agents/skills/halogen/SKILL.md`").
 		AssertErrorOutputContains(register)
 	written := read(t, base, skillFile)
-	assertHolds(t, written, "name: halogen\n", register, "https://halogenhq.dev/llms.mdx/go/docs/main/llms.txt")
+	assertHolds(t, written, "name: halogen\n", register, "https://halogenhq.dev/llms.mdx/go/docs/0.x/llms.txt")
 
 	client.Command("halogen:install --renderer example.com/renderer --agents").AssertSuccessful().
 		AssertErrorOutputMissing("SKILL.md").

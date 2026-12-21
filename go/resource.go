@@ -1667,37 +1667,19 @@ func (r *resource) attributes(ctx context.Context, by reader, record any) (schem
 	if err := r.itemsForProcessing(attributes); err != nil {
 		return nil, err
 	}
-	if err := r.addTitle(ctx, attributes, record); err != nil {
-		return nil, err
-	}
 	// A save compares the stored record's version, whatever the page shows.
 	version, err := r.formVersion(ctx, record)
 	if err != nil {
 		return nil, err
 	}
-	if r.lifecycle.mutateBeforeFill != nil {
-		filled := r.model.Copy(record)
-		values := &bind.FormValues{Written: recordInputs(r.resolved.inputs)}
-		hooked := ctx
-		if r.newExtra != nil {
-			values.Extra = r.newExtra()
-			hooked = bind.WithExtra(ctx, values.Extra)
-		}
-		if err := r.lifecycle.mutateBeforeFill(hooked, filled, values, record); err != nil {
-			return nil, err
-		}
-		if values.Err != nil {
-			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeFill: %w", r.labels.Slug, values.Err)
-		}
-		if attributes, err = r.editAttributes(filled); err != nil {
-			return nil, err
-		}
-		if err := r.addExtra(attributes, values); err != nil {
-			return nil, err
-		}
-		record = filled
+	filled, attributes, err := r.fill(ctx, record, attributes)
+	if err != nil {
+		return nil, err
 	}
-	if attributes, err = r.whole(record, attributes); err != nil {
+	if err := r.addTitle(ctx, attributes, record); err != nil {
+		return nil, err
+	}
+	if attributes, err = r.whole(filled, attributes); err != nil {
 		return nil, err
 	}
 	if err := r.addJoinRow(ctx, attributes, record); err != nil {
@@ -1714,6 +1696,33 @@ func (r *resource) attributes(ctx context.Context, by reader, record any) (schem
 	attributes["version"] = jsontext.Value(encoded)
 
 	return attributes, nil
+}
+
+// fill is attributes, the edit page's values of record, as MutateBeforeFill leaves them on a copy of it, which it answers
+// too. Whatever shows the form the record's values shows these: the hook may mask one, or turn it into what its
+// counterpart before a save turns back.
+func (r *resource) fill(ctx context.Context, record any, attributes schema.ResourceRecord) (any, schema.ResourceRecord, error) {
+	if r.lifecycle.mutateBeforeFill == nil {
+		return record, attributes, nil
+	}
+	filled := r.model.Copy(record)
+	values := &bind.FormValues{Written: recordInputs(r.resolved.inputs)}
+	if r.newExtra != nil {
+		values.Extra = r.newExtra()
+		ctx = bind.WithExtra(ctx, values.Extra)
+	}
+	if err := r.lifecycle.mutateBeforeFill(ctx, filled, values, record); err != nil {
+		return nil, nil, err
+	}
+	if values.Err != nil {
+		return nil, nil, fmt.Errorf("halogen: the %s resource's MutateBeforeFill: %w", r.labels.Slug, values.Err)
+	}
+	attributes, err := r.editAttributes(filled)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return filled, attributes, r.addExtra(attributes, values)
 }
 
 // A page can't send back more items than a save processes.
@@ -1780,8 +1789,7 @@ func formatStates(inputs []bind.Input, attributes schema.ResourceRecord) error {
 
 func (r *resource) authorizeViewAny(ctx context.Context) error {
 	if r.policy.guestViewAny != nil {
-		user := r.users.Current(ctx)
-		return decidedOnce(ctx, r.policy.declared, user, "view_any", func() error { return r.policy.guestViewAny(ctx, user, nil) })
+		return r.asksAnyone(ctx, "view_any", r.policy.guestViewAny, nil)
 	}
 	if r.policy.viewAny == nil {
 		return auth.DenyAsNotFound()
@@ -1815,7 +1823,7 @@ func (r *resource) authorize(ctx context.Context, ability schema.RecordAbility, 
 		return auth.Deny("Forbidden")
 	}
 	if r.policy.guestView != nil && ability == schema.RecordAbilityView {
-		return r.policy.guestView(ctx, r.users.Current(ctx), record)
+		return r.asksAnyone(ctx, "view", r.policy.guestView, record)
 	}
 	var of policyAbility
 	name := string(ability)

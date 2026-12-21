@@ -10,7 +10,7 @@ related:
   - shared/support-policy
 ---
 
-Halogen for Laravel Go is the Go module `halogenhq.dev/halogen`. It follows the language and framework requirements that its `go.mod` declares, and your application chooses its database drivers.
+For Halogen 0.5, use Laravel Go 0.4 and supply the database driver in your application.
 
 | Requirement | Supported configuration |
 |---|---|
@@ -24,17 +24,17 @@ Halogen for Laravel Go is the Go module `halogenhq.dev/halogen`. It follows the 
 
 ## Framework and package versions [#one-version-for-every-piece]
 
-One `go get halogenhq.dev/halogen/console` brings the panel, its builders, its console commands and the React renderer, since each is a package of the one module. The panel and the renderer always come from the same commit, and your application's `go.sum` records which one it resolved.
+Install `halogenhq.dev/halogen` with `go get halogenhq.dev/halogen@v0.5.0`. The module contains the panel, builders, console commands and React renderer. A versionless request can select a later release. Check the selected versions with `go list -m halogenhq.dev/halogen go.laravel.com`. Commit `go.mod` and `go.sum` together.
 
-Each Halogen minor runs on the Laravel Go minor of the same number: Halogen 0.4 on Laravel Go 0.4. The module's `go.mod` requires that minor's first release, and Go's minimum version selection keeps your application's own requirement when it's higher, so a 0.4 patch release works. Go sets no upper bound, so an application that requires Laravel Go 0.5 builds Halogen 0.4 against it, which may not compile: take the Halogen minor of the same number instead. The [support policy](../../shared/support-policy.md#laravel-versions) lists each line's framework.
+The module requires `go.laravel.com v0.4.0`. Go keeps a higher 0.4 patch required by your application. Minimum version selection sets no upper bound. Another requirement can select 0.5 or a pseudo-version from Laravel's `0.x` branch, as a Laravel Cloud starter can. Those builds may contain incompatible changes.
 
-An application that requires a commit of Laravel Go's `0.x` branch by its pseudo-version, as Laravel Cloud's Go starter can, builds Halogen against that commit, which may already hold the next minor's changes. The repository tests the module against Laravel Go's minimum on each pull request, and against its latest patch release and its `0.x` branch each day, so a framework commit that breaks the build shows there first. Read Laravel Go's own [upgrade guide](https://laravel.com/go/docs/upgrading) when its minor changes.
+Keep Laravel Go on 0.4 until you move to Halogen 0.6.0 for Laravel 0.5. Read [Laravel's upgrade guide](https://laravel.com/go/docs/upgrading) when you change framework minors. For a panel built from a Halogen development commit, follow [Upgrade to 0.5](../upgrade/0-5.md).
 
-The Go module carries no release tag until Halogen 0.5.0. Until then, `go get` resolves a pseudo-version of the repository's `main` branch, and any commit may change public APIs. From its first tag, the module takes `go/vX.Y.Z` tags beside each `vX.Y.Z` release of the crates and npm packages, since it lives under `go/` in the repository. The [changelog](../../shared/changelog.md) identifies each release's changes, and the [upgrade guides](../upgrade/index.md) give the steps in Go.
+CI tests the minimum framework version on pull requests, the latest compatible patch nightly and Laravel's `0.x` branch weekly. The weekly run catches changes ahead of the next minor.
 
 ### Security support [#security-fixes]
 
-Before 1.0, only the latest minor receives security fixes. From 1.0, the latest major and its predecessor receive them, the predecessor for one year after its successor's release. The framework and the database vendors set their own support periods.
+Before 1.0, security fixes go to the latest minor. From 1.0 they cover the latest major and its predecessor for one year after the successor ships. Framework and database vendors set their own support periods.
 
 ## Database drivers
 
@@ -44,29 +44,31 @@ Before 1.0, only the latest minor receives security fixes. From 1.0, the latest 
 | MySQL and MariaDB | `mysql.Driver`, from `go.laravel.com/db/mysql`, with a `mysql://` or a `mariadb://` URL |
 | SQLite | `sqlite.Driver`, from `go.laravel.com/db/sqlite` |
 
-Halogen's module imports no driver package. Your application lists the drivers it uses in `laravel.Options.Drivers`, and Halogen reads the connection's dialect where a query differs between engines. `DATABASE_URL`'s scheme selects among the listed drivers. When no listed driver handles it, the application stops as it starts, with an error that names the driver to add. Connect to MariaDB with the `mariadb://` scheme, which tells the driver that the server is MariaDB rather than MySQL.
+List your drivers in `laravel.Options.Drivers`. Halogen imports none and selects SQL by the connection's dialect. The `DATABASE_URL` scheme chooses a registered driver. Use `mariadb://` to distinguish MariaDB from MySQL. If no driver accepts the URL, startup fails with the name of the driver to add.
 
-The repository's tests run Halogen's example applications on SQLite and on the oldest and the latest release of PostgreSQL, MySQL and MariaDB that it supports. Search folds case and accents on PostgreSQL through `unaccent`, which needs its extension's migration, and on MySQL and MariaDB through their accent-insensitive collations, while SQLite folds the case of ASCII letters alone. Records without a value sort last on every engine. Check those differences before promising identical matches across engines.
+CI runs the examples on SQLite and the oldest and latest supported PostgreSQL, MySQL and MariaDB releases. Records with missing values sort last on every engine. PostgreSQL needs the `unaccent` extension migration to fold accents as well as case. MySQL and MariaDB use accent-insensitive collations. SQLite folds only ASCII case. Check the results on your target engine.
 
 ## Browsers and operating systems
 
-The panel is a browser application with JavaScript enabled. Its history encryption needs a secure context, which HTTPS or localhost provides. Test accessibility and layout on your users' devices with your deployed theme and controls.
+Use a browser with JavaScript enabled. History encryption requires HTTPS or localhost. Check accessibility, layout, controls and browser features such as passkeys on your users' devices with your deployed theme.
 
-The repository's browser suite in `conformance/browser` runs Chromium, and WebKit each night. It doesn't establish a tested matrix of browsers and versions.
+`conformance/browser` exercises Chromium and runs WebKit nightly. This coverage doesn't establish a browser version matrix.
 
-Development follows the framework's operating-system setup: see [Laravel Go's installation guide](https://laravel.com/go/docs/installation) for macOS, Linux and Windows. Build the production binary for its target operating system and architecture with `GOOS` and `GOARCH`, and the database drivers it lists are compiled into it.
+[Laravel Go's installation guide](https://laravel.com/go/docs/installation) covers macOS, Linux and Windows. Set `GOOS` and `GOARCH` for the production binary. Go compiles the listed database drivers into it.
 
 ## Node and optional capabilities
 
-Serving the panel needs no Node process. The renderer's package embeds its bundle with `//go:embed`, and the panel serves it from the application's binary. A panel that [renders its pages on the server](../deployment/server-rendering.md) runs one on Node 26 or later. Your application's own frontend has a build of its own: `laravel dev` runs Vite beside the server, and `npm run build` builds the assets for production. Halogen's npm packages, which your themes and asset modules build against, require Node 26 or later.
+The renderer embeds its bundle with `//go:embed`, so the application serves the panel without Node. Use Node 26 or later for [server rendering](../deployment/server-rendering.md) and for Halogen's npm packages when building themes or asset modules.
 
-The Go module has no build tags or optional packages to switch on for a panel's features. Go links only the packages that your application imports, so a capability costs nothing in the binary until your code uses it. The one build tag, `halogen_dev_mcp`, compiles the [development server](coding-agents.md) for a coding agent, and a deployed binary leaves it out.
+Your application's frontend has its own build. `laravel dev` runs Vite alongside the server. Use `npm run build` for production assets.
+
+Panel features require no build tags. Go links the packages the application uses. Reserve `halogen_dev_mcp` for the [development server](coding-agents.md) and omit it from deployment builds.
 
 ## Product and schema versions [#the-schema]
 
-The wire carries `v: 1`, apart from the product version, so every language emits the same schema for the same declaration, and one renderer draws them all. The [shared schema reference](../../shared/schema.md) defines compatible payload changes and the renderer's support for the preceding schema version.
+The crates, npm packages and Go module share a product version starting with 0.5.0. The `go/` directory gives the module its tag prefix. `go/v0.5.0` and `v0.5.0` name the same commit. The renderer and panel always come from one module version. See the [changelog](../../shared/changelog.md) for each release.
 
-A Go application's renderer is a package of the module that declares its panel, so the two can't come from different releases.
+Rust and Go emit `v: 1` for the same declarations. The renderer and plugins must declare the matching schema version or the panel refuses to boot. The [support policy](../../shared/support-policy.md#what-plugins-and-themes-rely-on) explains plugin compatibility. The [schema reference](../../shared/schema.md#versioning) covers payload changes and how a renderer reads the preceding schema version.
 
 ## See also
 

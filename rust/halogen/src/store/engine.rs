@@ -1,10 +1,10 @@
 use laravel::auth::Access;
 use laravel::db::Connection;
 use laravel::validation::{Rules, Unique};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::declaration::{StoreResource, page_url};
-use super::typed::{StoreTyped, member};
+use super::typed::{StoreTyped, fill_form, member};
 use super::{Capability, RecordStore, Stored, record_key};
 use crate::RecordAbility;
 use crate::action::version_text;
@@ -134,6 +134,10 @@ impl<R: StoreResource> ResourceEngine for StoreEngine<'_, R> {
                 None => Ok(None),
             }
         })
+    }
+
+    fn fill_form<'a>(&'a self, record: &'a ErasedRecord<'a>, values: &'a mut Map<String, Value>) -> BoxFuture<'a, ()> {
+        Box::pin(async move { fill_form::<R>(values, record.downcast_ref::<R::Model>()?, self.member()?).await })
     }
 
     fn rules(&self, record: Option<&ErasedRecord<'_>>) -> laravel::Result<Rules> {

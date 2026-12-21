@@ -6,6 +6,8 @@
 use app::admin::actions::Approve;
 use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Role, User};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -324,6 +326,13 @@ async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> l
         .expect("an older page")
         .to_owned();
     list(Some(&next)).await.assert_halogen().has_count("records.data", 1);
+
+    // The order may compare a value that the list masks, so its cursor tells none.
+    let told = URL_SAFE_NO_PAD.decode(&next).expect("the cursor is URL-safe base64");
+    assert!(!String::from_utf8_lossy(&told).contains("created_at"));
+    first.equals("records.next_cursor", next.as_str());
+    let url = first.prop("records.next_page_url").and_then(Value::as_str);
+    assert!(url.is_some_and(|url| url.ends_with(&format!("cursor={next}"))));
     Ok(())
 }
 

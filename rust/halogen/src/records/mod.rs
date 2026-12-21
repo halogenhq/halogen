@@ -54,8 +54,8 @@ use crate::resource::engine::aggregates::{Aggregated, Aggregation};
 use crate::resource::pages::refuse_read_only;
 use crate::resource::unseen::{Unseen, shows_relation};
 use crate::resource::{
-    Exposure, Narrowing, Preview, ProgramReader, RecordAbility, RunsOn, SchemaAnswer, Seen, TableQuery, Update, Write,
-    WriteKind,
+    Exposure, Narrowing, Preview, ProgramReader, RecordAbility, RunsOn, SavedRecord, SchemaAnswer, Seen, TableQuery,
+    Update, Write, WriteKind,
 };
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{CardRole, EditSuggestion, EditSuggestions, RECORD_TITLE};
@@ -811,8 +811,14 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let names: Vec<&str> = names.filter(|name| schema.attribute_schema(name).is_some()).collect();
         let own = self.resource().reads().record_attributes(record, &names)?;
         let mut kept = own.clone();
-        if let Some(infolist) = schema.infolist() {
-            infolist.leave_out_rejected(record, &own, &mut kept)?;
+        match schema.infolist() {
+            Some(infolist) => infolist.leave_out_rejected(record, &own, &mut kept)?,
+            // The fill hook may mask what it changes.
+            None => {
+                for name in self.resource().reads().changed_by_fill(record, &values).await? {
+                    kept.remove(&name);
+                }
+            }
         }
         let mut withheld = self.withheld().await?;
         withheld.add_paths(&schema.computed_entries());
@@ -899,10 +905,21 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let related = self.panel.related_resources(self.resource());
         let write = Write::new(WriteKind::Program, values, None);
         let saved = self.writes()?.store(self.user, write, &related).await?;
-        Ok(WrittenRecord {
-            key: saved.key,
-            title: saved.title,
-        })
+        self.written(saved).await
+    }
+
+    // The save's own title may come from a field that the exposure keeps out. None for a record that the save moved out of
+    // what the user may read.
+    async fn written(&self, saved: SavedRecord) -> Result<WrittenRecord, ResourceError> {
+        let title = match self.exposure().excluded_fields() {
+            [] => saved.title,
+            _ => match self.titles(std::slice::from_ref(&saved.key), 1).await {
+                Ok(titles) => titles.into_iter().next(),
+                Err(ResourceError::NotFound | ResourceError::Forbidden(_)) => None,
+                Err(error) => return Err(error),
+            },
+        };
+        Ok(WrittenRecord { key: saved.key, title })
     }
 
     /// What [`create`](Self::create) answers of `values`, without creating the record: the policy, the
@@ -957,10 +974,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         match updated {
             Update::Saved(saved) => {
                 crate::collaboration::sync::settle_attachments(self.panel, self.resource(), &saved).await;
-                Ok(WrittenRecord {
-                    key: saved.key,
-                    title: saved.title,
-                })
+                self.written(saved).await
             }
             Update::Conflict(conflict) => Err(self.stale(conflict).await?),
         }
