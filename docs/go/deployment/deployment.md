@@ -28,7 +28,7 @@ The panel compares the renderer's schema version with the server's, and doesn't 
 
 ## Set the production environment
 
-The framework reads production values from `.env` or from the host's environment. The access rule that `halogen:install` writes admits users only in the `local` and `testing` environments, so replace it with [your own rule](../users-and-access/panel-access.md) of who belongs in the panel.
+The framework reads production values from `.env` or from the host's environment. The access rule that `halogen:install` writes admits users only in the `local` and `testing` environments, so replace it with [your own rule](../../users-and-access/index.md) of who belongs in the panel.
 
 Keep one `APP_KEY` across releases and instances, use a shared cache and a queue that workers read, and set the public HTTPS URL before the queue sends links. Keep debug output off: in debug mode, a server error's page shows the error's message.
 
@@ -48,13 +48,13 @@ SESSION_DRIVER=database
 |---|---|
 | `APP_NAME` | The panel's default brand and the suffix of its page titles. `BrandName` overrides it. |
 | `APP_ENV`, `APP_DEBUG` | `production` and `false`. The installed access rule admits users only in `local` and `testing`, so supply your own. |
-| `APP_KEY` | One key across servers and releases. It protects cookies, upload tokens, authenticator secrets, list cursors and the URLs that the application signs. Another key invalidates sessions and pending uploads, and can't decrypt the authenticator secrets stored under the old one. It also asks open forms to merge once where [a record's version](../resources/stale-saves.md#add-a-save-counter) hashes its fields, and sends open lists' cursors to the first page. List the old key in `APP_PREVIOUS_KEYS` to keep all of them working. |
-| `APP_URL` | The public HTTPS URL. Links in emails and queued notifications start with it, and in production the application answers only its host and that host's subdomains. [Passkeys](../users-and-access/mfa.md#offer-passkeys) belong to its domain, and a change of domain leaves them behind. |
+| `APP_KEY` | One key across servers and releases. It protects cookies, upload tokens, authenticator secrets, list cursors and the URLs that the application signs. Another key invalidates sessions and pending uploads, and can't decrypt the authenticator secrets stored under the old one. It also asks open forms to merge once where [a record's version](../../resources/lifecycle-hooks.md#add-a-save-counter) hashes its fields, and sends open lists' cursors to the first page. List the old key in `APP_PREVIOUS_KEYS` to keep all of them working. |
+| `APP_URL` | The public HTTPS URL. Links in emails and queued notifications start with it, and in production the application answers only its host and that host's subdomains. [Passkeys](../../users-and-access/mfa.md#offer-passkeys) belong to its domain, and a change of domain leaves them behind. |
 | `QUEUE_CONNECTION` | A connection that workers read. The doctor reports a `sync` default outside development. |
 | `CACHE_STORE` | A store that every server and the console share, such as `database` or `redis`. It holds the throttles, the upload quotas, the one-time export links and the session locks. The default, `memory`, keeps each of them inside one process. |
 | `SESSION_DRIVER` | A server-side store, such as `database` or `redis`, whose writes the session lock puts in order. The default, `cookie`, keeps the session in the browser, which drops one over 4 KB, and takes no lock. The doctor flags it outside development. |
 | `SESSION_LIFETIME` | The minutes after which an [idle session](#run-one-write-of-a-session-at-a-time) ends, 120 unless set. |
-| `SESSION_DOMAIN` | For [tenant domains](../tenancy/domains.md), their parent domain, such as `.example.com`, so that one login serves them all. |
+| `SESSION_DOMAIN` | For [tenant domains](../../users-and-access/tenant-pages.md), their parent domain, such as `.example.com`, so that one login serves them all. |
 | `BROADCAST_CONNECTION`, `REVERB_*` | The credentials that [Run realtime in production](../../panels/realtime.md#production) lists, when the panel broadcasts. |
 | Plugin settings | Every variable that a listed plugin's `Install` requires. A missing or invalid one stops the start. |
 

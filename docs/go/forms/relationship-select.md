@@ -93,7 +93,7 @@ A row that isn't a struct with a column, or `PivotData` on a select that links n
 the status select writes join-row columns with PivotData, which only a NewBelongsToManySelect links: remove PivotData
 ```
 
-The values are the same for every record. To edit each record's join row, use a relation manager's [join-row form](../resources/relation-managers.md#show-the-join-rows-columns).
+The values are the same for every record. To edit each record's join row, use a relation manager's [join-row form](../../resources/relation-managers.md#show-the-join-rows-columns).
 
 [`Select.PivotData` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.PivotData)
 
@@ -233,5 +233,5 @@ This [test](../testing/forms.md) serves Shop's panel with a product form that cr
 
 - Reference: [Select](select.md)
 - How-to: [Validate input](validation.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test forms](../testing/forms.md)

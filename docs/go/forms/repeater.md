@@ -6,7 +6,7 @@ related:
   - forms/form-state
   - forms/field-basics
   - forms/validation
-  - resources/nested-resources
+  - resources/relation-managers
   - testing/forms
 prerequisites:
   - forms/form-state
@@ -324,7 +324,7 @@ The panel needs a resource of the related model, whose policy decides the writes
 its items repeater writes the records of models.OrderItem, which the panel has no resource of: add that model's resource, whose policy decides who writes them
 ```
 
-A save writes the order first, then its lines, in one transaction. The record's version covers the lines, so a colleague's change to one of them is a [conflict](../resources/stale-saves.md) too.
+A save writes the order first, then its lines, in one transaction. The record's version covers the lines, so a colleague's change to one of them is a [conflict](../../resources/lifecycle-hooks.md#stale-saves) too.
 
 Each submitted item carries the key of its record:
 
@@ -338,7 +338,7 @@ A relationship select in an item takes a record that it offers the user. A line 
 
 The related policy decides `Create` once per save, and `Update` or `Delete` for each record. A denial or a hook's error rolls back the whole save. The related model's own hooks and events run on each write, and the order's `RecordUpdated` event has one change for the whole list.
 
-Edit a large collection, or records that need separate saves, filters or actions, through a [relation manager](../resources/relation-managers.md) or a [nested resource](../resources/nested-resources.md).
+Edit a large collection, or records that need separate saves, filters or actions, through a [relation manager](../../resources/relation-managers.md) or a [nested resource](../../resources/relation-managers.md#nested-resources).
 
 [`form.NewHasManyRepeater` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewHasManyRepeater)
 
@@ -394,7 +394,7 @@ The field takes the relationship's name, `products`. Each item holds the product
 
 A save writes the supplier, then links it to exactly the chosen products in the same transaction, writing each item's fields into its join row. A product appears once among the items, and each must be one that the select offers from the product resource's scope, or the item's `id` gets a `422`.
 
-A repeater of join rows without a `Schema` stops the boot: choose the records with `NewBelongsToManySelect` instead. A join table with a model and key of its own takes a has-many relationship to that model and [NewHasManyRepeater](#repeaterhas_many). For many links, a search or separate saves, use a [relation manager](../resources/relation-managers.md) with its join-row form.
+A repeater of join rows without a `Schema` stops the boot: choose the records with `NewBelongsToManySelect` instead. A join table with a model and key of its own takes a has-many relationship to that model and [NewHasManyRepeater](#repeaterhas_many). For many links, a search or separate saves, use a [relation manager](../../resources/relation-managers.md) with its join-row form.
 
 ## Testing
 
@@ -406,7 +406,7 @@ This [test](../testing/forms.md) submits **Home** and **Office** as primary addr
 
 - How-to: [Validate input](validation.md)
 - How-to: [React to input on the server](live-fields.md)
-- How-to: [Manage related records](../resources/relation-managers.md)
-- How-to: [Nest a resource under its parent](../resources/nested-resources.md)
+- How-to: [Manage related records](../../resources/relation-managers.md)
+- How-to: [Nest a resource under its parent](../../resources/relation-managers.md#nested-resources)
 - Reference: [RepeatableEntry](../infolists/repeatable-entry.md)
 - Explanation: [The life of a write](../concepts/writes.md)

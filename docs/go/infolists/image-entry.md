@@ -186,7 +186,7 @@ The [View test](../testing/resources.md) stores `products/headphones.jpg` in a p
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [Entry basics](entry-basics.md)
 - Reference: [ImageColumn](../../tables/icon-column.md#image-column)
 - Testing: [Test resource pages and writes](../testing/resources.md)

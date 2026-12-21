@@ -71,7 +71,7 @@ The server keeps keys within the list scope and selection limit. The handler ski
 
 ## Run on the rows as the user saw them
 
-`requires_version` checks each supplied [record version](../resources/stale-saves.md). A changed row gets a rejection while others can proceed. Choose individual rows for this check. An all-matching selection carries no versions, and a missing version gives the server nothing to compare.
+`requires_version` checks each supplied [record version](../../resources/lifecycle-hooks.md#stale-saves). A changed row gets a rejection while others can proceed. Choose individual rows for this check. An all-matching selection carries no versions, and a missing version gives the server nothing to compare.
 
 ## See also
 

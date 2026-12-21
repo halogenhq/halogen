@@ -5,7 +5,7 @@ type: reference
 related:
   - infolists/entry-basics
   - tables/text-column
-  - resources/view-page
+  - resources/pages
   - panels/languages
   - testing/resources
 prerequisites:
@@ -450,7 +450,7 @@ the `description` entry's `file_attachments_disk` and `file_attachments_visibili
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/33]{meta='title="src/admin/resources/products.rs" preview="A Category entry showing Headphones, the name of the headphones’ category."'}
 
-The View page loads each relation with the record, in one query. A registered resource of the related model applies its [scope](../resources/scoping.md) and its `view_any`, and a user whom it denies sees the placeholder. A relation to many records gives a list of the column's values.
+The View page loads each relation with the record, in one query. A registered resource of the related model applies its [scope](../../users-and-access/authorization.md#scoping) and its `view_any`, and a user whom it denies sees the placeholder. A relation to many records gives a list of the column's values.
 
 A relationship entry shows on the View page alone, so a `Form` doesn't compile with one. Outside the `infolist()` of a `#[halogen::resource]`, such as in an action's modal, Halogen can't name the entry and panics:
 
@@ -515,7 +515,7 @@ The [View test](../testing/resources.md) creates a product, opens it by its slug
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md)
 - Reference: [Entry basics](entry-basics.md)
 - Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

@@ -5,7 +5,7 @@ type: how-to
 related:
   - actions/undo
   - actions/bulk-actions
-  - resources/stale-saves
+  - resources/lifecycle-hooks
   - actions/reference
 prerequisites:
   - actions
@@ -67,7 +67,7 @@ The trigger submits the record's version. After locking and authorization, the s
 - `Optimistic` leaves it off, since its patch reads nothing. Add `RequiresVersion` beside it when the decision depends on what the row showed.
 - A bulk run compares the version of each row selected on the page.
 
-The version comes from the resource's [concurrent-edit protection](../resources/stale-saves.md). A request without one skips the comparison, and a resource with `WithoutVersionCheck` sends none.
+The version comes from the resource's [concurrent-edit protection](../../resources/lifecycle-hooks.md#stale-saves). A request without one skips the comparison, and a resource with `WithoutVersionCheck` sends none.
 
 ## Troubleshooting
 

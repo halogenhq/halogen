@@ -86,7 +86,7 @@ One server runs each panel's pruning every hour, and skips an hour while the las
 |---|---|
 | Uploads that no save took | After one day. |
 | Export and import files, abandoned working files included | Past the panel's [`ExportsRetention`](files.md#keep-export-files-for-as-long-as-you-need), seven days by default. An import's receipts go first, then its files. Panels that share a disk read only their own directories, so another panel's imports keep their files for as long as that panel's retention says. |
-| [Activity log entries](../resources/activity-log.md) | Past the panel's `ActivityLogRetention`, when it's set. Otherwise they stay. |
+| [Activity log entries](../../resources/activity-log.md) | Past the panel's `ActivityLogRetention`, when it's set. Otherwise they stay. |
 | Discussion messages | Once their record is deleted. |
 | [Collaborative drafts](../../panels/collaboration.md#collaborative-editing) | Past the panel's `CollaborationDraftRetention` without an edit, 30 days by default. |
 | Conversations with the [assistant](../integrations/assistant.md) | Past the assistant's `Retention` since their last message, 90 days by default. |

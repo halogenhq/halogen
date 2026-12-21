@@ -143,7 +143,7 @@ A [View page test](../testing/resources.md) creates a product and requests it by
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [Entry basics](entry-basics.md)
 - Reference: [ProgressColumn](../../tables/icon-column.md#progress-column)
 - Testing: [Test resource pages and writes](../testing/resources.md)

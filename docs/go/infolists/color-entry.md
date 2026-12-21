@@ -20,7 +20,7 @@ Present the colors that a product comes in as read-only facts. A value that isn'
 
 ::include[../../../go/examples/shop/docs/infolists/color-entry/admin/products.go#infolists/color-entry/1]{meta='title="admin/products.go"'}
 
-`Resource.Infolist` takes the function, as [Add a View page](../resources/view-page.md) shows.
+`Resource.Infolist` takes the function, as [Add a View page](../../resources/pages.md#view-page) shows.
 
 **Binds to:** a `string` field, a list of them such as a `db.JSON[[]string]`, and a pointer to either for a nullable column. Wrapping needs a list.
 
@@ -70,7 +70,7 @@ Compare the stored colors with `AssertInfolistEntryState`, which reads the text 
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [Entry basics](entry-basics.md)
 - Reference: [ColorColumn](../../tables/icon-column.md#color-column)
 - Testing: [Test resource pages and writes](../testing/resources.md)

@@ -6,7 +6,7 @@ related:
   - tables/search
   - tables/filters
   - tables/layout
-  - resources/list-page
+  - resources/pages
 ---
 
 Use tabs for queues you define and saved views for combinations that people choose themselves.

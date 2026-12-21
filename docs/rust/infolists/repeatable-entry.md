@@ -6,7 +6,7 @@ related:
   - infolists/entry-basics
   - forms/repeater
   - resources/relation-managers
-  - resources/scoping
+  - users-and-access/authorization
   - testing/resources
 prerequisites:
   - infolists
@@ -49,7 +49,7 @@ Each order is a row of a table, under four headings in the order of the four ent
 an infolist can't name a repeatable entry: write its relation as a path, as in `RepeatableEntry::relationship(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`
 ```
 
-The View page loads the relation with the record, in one query. A registered resource of the related model applies its [scope](../resources/scoping.md) and its `view_any`. A user whom `view_any` denies gets no records, so the placeholder shows.
+The View page loads the relation with the record, in one query. A registered resource of the related model applies its [scope](../../users-and-access/authorization.md#scoping) and its `view_any`. A user whom `view_any` denies gets no records, so the placeholder shows.
 
 Each child entry reads the item's own columns, or computes from the item. An item loads no relation of its own, so a relationship entry among the children panics.
 
@@ -126,7 +126,7 @@ CustomerResource's infolist: the `orders` entry's table has 3 columns for the 4 
 
 ## Item limit
 
-An entry processes at most 1,000 items, `halogen::entries::MAX_ITEMS_FOR_PROCESSING`. A record with more answers `413` before Halogen builds the items' states. The limit refuses the record rather than paging its items, so put a collection that can grow past it in a [relation manager](../resources/relation-managers.md).
+An entry processes at most 1,000 items, `halogen::entries::MAX_ITEMS_FOR_PROCESSING`. A record with more answers `413` before Halogen builds the items' states. The limit refuses the record rather than paging its items, so put a collection that can grow past it in a [relation manager](../../resources/relation-managers.md).
 
 ```text
 The `orders` entry processes at most 1000 items.
@@ -154,7 +154,7 @@ Each item's state carries its child entries' values under `values`, beside the `
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [Entry basics](entry-basics.md)
 - Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

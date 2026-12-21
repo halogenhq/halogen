@@ -15,7 +15,7 @@ prerequisites:
 
 ## Usage
 
-Show a product's name and its stock, as a bar toward the 100 units that a shelf holds. `Resource.Infolist` takes the function, as [Add a View page](../resources/view-page.md) shows.
+Show a product's name and its stock, as a bar toward the 100 units that a shelf holds. `Resource.Infolist` takes the function, as [Add a View page](../../resources/pages.md#view-page) shows.
 
 ::include[../../../go/examples/shop/docs/infolists/progress-entry/admin/products.go#infolists/progress-entry/1]{meta='title="admin/products.go"'}
 
@@ -143,7 +143,7 @@ Check the stored value, which the bar and its text show, with `AssertInfolistEnt
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [Entry basics](entry-basics.md)
 - Reference: [ProgressColumn](../../tables/icon-column.md#progress-column)
 - Testing: [Test resource pages and writes](../testing/resources.md)

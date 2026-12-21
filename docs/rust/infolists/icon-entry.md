@@ -155,7 +155,7 @@ A [View page test](../testing/resources.md) creates a featured product and reque
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [Entry basics](entry-basics.md)
 - Reference: [IconColumn](../../tables/icon-column.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

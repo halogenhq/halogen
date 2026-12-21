@@ -274,13 +274,13 @@ Choose a search closure or a built-in mode, not both.
 OrderResource's `TrashedFilter` lists the trash, and the resource deletes its records for good: soft-delete them with `soft_deletes = Order::deleted_at`
 ```
 
-Give the resource soft deletes over a nullable timestamp, or remove `TrashedFilter`. See [Delete, trash and restore records](../resources/soft-deletes.md).
+Give the resource soft deletes over a nullable timestamp, or remove `TrashedFilter`. See [Delete, trash and restore records](../../resources/soft-deletes.md).
 
 ## Tables backed by a source
 
 A schema page's `PageTable::source` checks its table against what its `TableSource` declares in `SORTABLE`, `SEARCHABLE` and `FILTERABLE`. Its problems start with the page's type and its table, as below for Shop's [shipping rates](../../tables/custom-data.md), whose source is `CarrierRates`.
 
-A resource over a [record store](../resources/record-stores.md) reports the same problems under its own name. It also refuses what only a model's query serves: tabs, groups, `reorderable(..)`, cursor pagination, a filter's or the search's closure and a named sort, as in ``ProductPhotoResource's table has tabs, which narrow a model's query: its store lists the records itself, from the list's query``.
+A resource over a [record store](../../resources/record-stores.md) reports the same problems under its own name. It also refuses what only a model's query serves: tabs, groups, `reorderable(..)`, cursor pagination, a filter's or the search's closure and a named sort, as in ``ProductPhotoResource's table has tabs, which narrow a model's query: its store lists the records itself, from the list's query``.
 
 ### A source cannot sort a column
 
@@ -380,7 +380,7 @@ Set `resolve_record`, so that an `update_only` import finds the records it updat
 CustomerResource: the import resolves records by `email`, which it doesn't import: add an `ImportColumn` for it
 ```
 
-Import the column that `resolve_record` names with an `ImportColumn`. See [Import records](../resources/imports.md).
+Import the column that `resolve_record` names with an `ImportColumn`. See [Import records](../../resources/exports.md#imports).
 
 ### Options that the dialog doesn't ask for
 
@@ -388,7 +388,7 @@ Import the column that `resolve_record` names with an `ImportColumn`. See [Impor
 CustomerResource: the import's fill of `discount` reads `CustomerImportOptions`, which the dialog doesn't collect: add its fields with `options::<CustomerImportOptions>`
 ```
 
-Call `options::<I>` on the import with the input that its closures read. A column of an [export](../resources/exports.md#collect-export-options) that reads options needs them on the export in the same way.
+Call `options::<I>` on the import with the input that its closures read. A column of an [export](../../resources/exports.md#collect-export-options) that reads options needs them on the export in the same way.
 
 ## See also
 

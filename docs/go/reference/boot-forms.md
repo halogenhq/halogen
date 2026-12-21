@@ -76,7 +76,7 @@ The model requires a column whose field isn't a pointer, has no `db:",default"` 
 halogen: the admin panel's orders resource: its form: a create could leave out customer_id, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(schema.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:",default"
 ```
 
-Let the create reach the value. Shop's order form makes `form.NewSelect(&o.CustomerID)` `Required()`. A field with a `VisibleWhen`, `HiddenWhen`, `DisabledWhen`, `VisibleFor` or `EditableFor` counts as one that a create can leave out, so give it a `Default` or fill it with a `Hidden` field instead. The check skips a resource with `WithoutCreatePage`, one over a record store, and one whose [`CreateRecordFunc`](../resources/replacing-writes.md#replace-creation) sets the columns itself.
+Let the create reach the value. Shop's order form makes `form.NewSelect(&o.CustomerID)` `Required()`. A field with a `VisibleWhen`, `HiddenWhen`, `DisabledWhen`, `VisibleFor` or `EditableFor` counts as one that a create can leave out, so give it a `Default` or fill it with a `Hidden` field instead. The check skips a resource with `WithoutCreatePage`, one over a record store, and one whose [`CreateRecordFunc`](../../resources/lifecycle-hooks.md#assign-an-order-number) sets the columns itself.
 
 ### A field the resource can't save
 
@@ -118,7 +118,7 @@ Keep a field of the column that `StoreFileNamesIn` names. Shop's product form pu
 halogen: the admin panel's products resource: its RulesFunc checks the sku column, which no field of its form writes: add a field of the column to the form, or remove the rules
 ```
 
-Add the field that the resource's `RulesFunc` checks, or remove the rule. [Authorize a resource](../resources/authorization.md#add-user-dependent-validation) shows a `RulesFunc` that depends on the user.
+Add the field that the resource's `RulesFunc` checks, or remove the rule. [Authorize a resource](../../users-and-access/authorization.md#add-user-dependent-validation) shows a `RulesFunc` that depends on the user.
 
 ### A field using the version name [#a-field-named-version]
 
@@ -126,7 +126,7 @@ Add the field that the resource's `RulesFunc` checks, or remove the rule. [Autho
 halogen: the admin panel's products resource: its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck
 ```
 
-Rename the column, or call `WithoutVersionCheck()` on the resource, which gives up [the check of concurrent edits](../resources/stale-saves.md).
+Rename the column, or call `WithoutVersionCheck()` on the resource, which gives up [the check of concurrent edits](../../resources/lifecycle-hooks.md#stale-saves).
 
 ### A collaborative field without its drafts
 

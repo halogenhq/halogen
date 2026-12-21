@@ -15,8 +15,8 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	replacing "shop/docs/resources/replacing-writes/admin"
-	erasing "shop/docs/resources/replacing-writes/erase"
+	replacing "shop/docs/resources/lifecycle-hooks/replacing-writes/admin"
+	erasing "shop/docs/resources/lifecycle-hooks/replacing-writes/erase"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

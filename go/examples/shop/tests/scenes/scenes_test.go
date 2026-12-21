@@ -89,15 +89,15 @@ import (
 	cancelled "shop/docs/panels/notifications/database/notifications"
 	notificationoptions "shop/docs/panels/notifications/reference/notifications"
 	definition "shop/docs/resources/definition/admin"
-	editpage "shop/docs/resources/edit-page/admin"
 	resources "shop/docs/resources/index/admin"
-	listpageactions "shop/docs/resources/list-page/actions"
-	listpagetabs "shop/docs/resources/list-page/tabs"
-	simpleresources "shop/docs/resources/simple-resources/admin"
+	listpageactions "shop/docs/resources/pages/actions"
+	editpage "shop/docs/resources/pages/edit-page/admin"
+	simpleresources "shop/docs/resources/pages/simple-resources/admin"
+	listpagetabs "shop/docs/resources/pages/tabs"
+	viewpage "shop/docs/resources/pages/view-page/admin"
+	viewpageheader "shop/docs/resources/pages/view-page/header"
+	viewpagereading "shop/docs/resources/pages/view-page/reading"
 	softdeletes "shop/docs/resources/soft-deletes/admin"
-	viewpage "shop/docs/resources/view-page/admin"
-	viewpageheader "shop/docs/resources/view-page/header"
-	viewpagereading "shop/docs/resources/view-page/reading"
 	columnbasics "shop/docs/tables/column-basics/admin"
 	editablecells "shop/docs/tables/editable-cells/admin"
 	checkboxcolumn "shop/docs/tables/editable-cells/checkbox-column/admin"
@@ -538,17 +538,17 @@ var inputScenes = map[string]func() resource{
 }
 
 var pageScenes = map[string]pageScene{
-	"resources/definition/1":       {func() resource { return definition.Orders() }, "orders", "number"},
-	"resources/edit-page/5":        {func() resource { return editpage.Orders() }, "orders", "number"},
-	"resources/edit-page/7":        {func() resource { return editpage.SectionedProducts() }, "products", "slug"},
-	"resources/index/2":            {func() resource { return resources.Customers() }, "customers", ""},
-	"resources/list-page/1":        {func() resource { return listpageactions.Orders() }, "orders", ""},
-	"resources/list-page/3":        {func() resource { return listpagetabs.Orders() }, "orders", ""},
-	"resources/simple-resources/1": {func() resource { return simpleresources.Categories() }, "categories", ""},
-	"resources/soft-deletes/3":     {func() resource { return softdeletes.Customers() }, "customers", ""},
-	"resources/view-page/1":        {func() resource { return viewpage.Orders() }, "orders", "number"},
-	"resources/view-page/3":        {func() resource { return viewpagereading.Orders() }, "orders", "number"},
-	"resources/view-page/4":        {func() resource { return viewpageheader.Orders() }, "orders", "number"},
+	"resources/definition/1":             {func() resource { return definition.Orders() }, "orders", "number"},
+	"resources/pages/edit-page-5":        {func() resource { return editpage.Orders() }, "orders", "number"},
+	"resources/pages/edit-page-7":        {func() resource { return editpage.SectionedProducts() }, "products", "slug"},
+	"resources/index/2":                  {func() resource { return resources.Customers() }, "customers", ""},
+	"resources/pages/1":                  {func() resource { return listpageactions.Orders() }, "orders", ""},
+	"resources/pages/3":                  {func() resource { return listpagetabs.Orders() }, "orders", ""},
+	"resources/pages/simple-resources-1": {func() resource { return simpleresources.Categories() }, "categories", ""},
+	"resources/soft-deletes/3":           {func() resource { return softdeletes.Customers() }, "customers", ""},
+	"resources/pages/view-page-1":        {func() resource { return viewpage.Orders() }, "orders", "number"},
+	"resources/pages/view-page-3":        {func() resource { return viewpagereading.Orders() }, "orders", "number"},
+	"resources/pages/view-page-4":        {func() resource { return viewpageheader.Orders() }, "orders", "number"},
 }
 
 // A stats overview, which holds a sample's lone stat, or a chart.

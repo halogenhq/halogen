@@ -39,7 +39,7 @@ Halogen checks full pages, flash data, validation errors and the JSON its helper
 
 If you send partial reload headers yourself, use `assert_halogen_partial_reload()`. It checks each returned prop without requiring the rest of the page. The `reload_only` and `widget_data` helpers handle this for you.
 
-Add the `testing` feature beside it when your tests stand in for an outside party that signs what the panel verifies. `FakeIdentityProvider` signs an organization's ID-JAGs for [enterprise-managed authorization](../integrations/enterprise.md), and with `passkeys`, `FakeAuthenticator` answers [passkey](../users-and-access/mfa.md#offer-passkeys) ceremonies. Both live in `halogen::testing`.
+Add the `testing` feature beside it when your tests stand in for an outside party that signs what the panel verifies. `FakeIdentityProvider` signs an organization's ID-JAGs for [enterprise-managed authorization](../integrations/enterprise.md), and with `passkeys`, `FakeAuthenticator` answers [passkey](../../users-and-access/mfa.md#offer-passkeys) ceremonies. Both live in `halogen::testing`.
 
 ```toml {title="Cargo.toml"}
 [dev-dependencies]

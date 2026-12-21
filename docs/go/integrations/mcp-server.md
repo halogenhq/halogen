@@ -46,7 +46,7 @@ The policy alone decides which records a client reads. A resource whose `Without
 
 A record leaves out what the panel hides from the user. A field that [`WithoutFields` keeps](resource-access.md#keep-fields-from-every-ai) leaves the results, the search, the filters, the sorts, the groups and the summaries too.
 
-In a [panel with tenants](../tenancy/index.md), a member connects to `/admin/{tenant}/mcp`, whose metadata names that URL, and the account page shows that URL beside a new token. The panel's own URL, `/admin/mcp`, answers every call with a `403`: a call runs under a tenant, as the panel's pages do, since the checks that decide it, and the hooks that answer them, such as a roles plugin's, hold per tenant. An OAuth token for `/admin/mcp` works under each tenant that its grant reaches, and one for a tenant's URL works at that URL alone. [Keep a consent per server](oauth.md#keep-a-consent-per-server) lists the URLs that a client may ask for. A [nested resource](../resources/nested-resources.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
+In a [panel with tenants](../../users-and-access/tenancy.md), a member connects to `/admin/{tenant}/mcp`, whose metadata names that URL, and the account page shows that URL beside a new token. The panel's own URL, `/admin/mcp`, answers every call with a `403`: a call runs under a tenant, as the panel's pages do, since the checks that decide it, and the hooks that answer them, such as a roles plugin's, hold per tenant. An OAuth token for `/admin/mcp` works under each tenant that its grant reaches, and one for a tenant's URL works at that URL alone. [Keep a consent per server](oauth.md#keep-a-consent-per-server) lists the URLs that a client may ask for. A [nested resource](../../resources/relation-managers.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
 
 ## Write through the resource
 
@@ -54,7 +54,7 @@ A write that you open runs the resource's validation, hooks, transaction and [wr
 
 `update-record` sends the fields that change, with the `version` from `get-record`. On a stale version it writes nothing and returns the current values, for the client to compare before it tries again.
 
-`run-action` takes one key for a record action, keys or a selection for a bulk action, and no key for an action on the resource as a whole. The policy decides on each record, and a [versioned action](../resources/stale-saves.md#cover-other-edit-paths) takes each one's version. Downloads, navigation and password prompts stay in the panel.
+`run-action` takes one key for a record action, keys or a selection for a bulk action, and no key for an action on the resource as a whole. The policy decides on each record, and a [versioned action](../../resources/lifecycle-hooks.md#add-a-save-counter) takes each one's version. Downloads, navigation and password prompts stay in the panel.
 
 ## Confirm destructive runs
 
@@ -80,7 +80,7 @@ A user makes 120 tool calls a minute across their tokens and clients, of which 3
 
 `WriteRateLimit` leaves 20 writes and actions a minute, and `RateLimit` would change the total. A call over a limit gets the error `rate_limited`, with `retryAfter` in seconds. Before any credential is read, the route itself takes 600 requests a minute from one network, an IPv4 address or an IPv6 `/64`, each with a body of up to 4 MiB.
 
-Each call opens the [span](../deployment/observability.md#export-traces) `halogen.mcp`, which names its tool and its resource, and neither its arguments nor its rows. A client's writes dispatch the panel's [write events](../reference/events.md#write-events), whose `Actor` is the user. Their `Origin` has the `Kind` `schema.ActivityOriginKindMCP`, the client's name as `Client` and the token's ID as `Token`. The [activity log](../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via Claude”.
+Each call opens the [span](../deployment/observability.md#export-traces) `halogen.mcp`, which names its tool and its resource, and neither its arguments nor its rows. A client's writes dispatch the panel's [write events](../reference/events.md#write-events), whose `Actor` is the user. Their `Origin` has the `Kind` `schema.ActivityOriginKindMCP`, the client's name as `Client` and the token's ID as `Token`. The [activity log](../../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via Claude”.
 
 ## See also
 

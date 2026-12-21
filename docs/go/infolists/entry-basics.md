@@ -4,7 +4,7 @@ description: Set an entry's label, grid place, link, visibility and actions, and
 type: reference
 related:
   - infolists
-  - resources/view-page
+  - resources/pages
   - layouts/compose
   - testing/resources
 prerequisites:
@@ -20,7 +20,7 @@ Build an `*entries.Infolist` over `*models.Product` in two columns. The product 
 
 ::include[../../../go/examples/shop/docs/infolists/entry-basics/admin/products.go#infolists/entry-basics/1]{meta='title="admin/products.go"'}
 
-`Resource.Infolist` takes the function, as [Add a View page](../resources/view-page.md) shows.
+`Resource.Infolist` takes the function, as [Add a View page](../../resources/pages.md#view-page) shows.
 
 **Binds to:** a field of the probe, a related record's column, an aggregate of a relationship or what a function computes from the record. Each entry type sets the values it shows, as [TextEntry](text-entry.md) holds its formatters to the field's type.
 
@@ -313,7 +313,7 @@ In a [View test](../testing/resources.md), check both the entry and its data. Th
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md#view-page)
 - Reference: [TextEntry](text-entry.md)
 - Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

@@ -12,7 +12,7 @@ prerequisites:
 filament: Virtual fields and dehydrated(false)
 ---
 
-An order form can ask whether to email the customer without a column on `Order` for the answer. Declare the answer in a struct beside the resource and read it in a [lifecycle hook](../resources/lifecycle-hooks.md).
+An order form can ask whether to email the customer without a column on `Order` for the answer. Declare the answer in a struct beside the resource and read it in a [lifecycle hook](../../resources/lifecycle-hooks.md).
 
 ## Add an input to a resource's form
 
@@ -69,4 +69,4 @@ Extra fields stay out of the write events' changes and the import's columns. An 
 - Reference: [Field basics](field-basics.md)
 - Reference: [Validation rules](validation-rules.md)
 - Explanation: [Form values and their lifecycle](form-state.md)
-- How-to: [Run code around writes](../resources/lifecycle-hooks.md)
+- How-to: [Run code around writes](../../resources/lifecycle-hooks.md)

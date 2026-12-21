@@ -1,6 +1,5 @@
 // Package admin holds the orders resource whose titles name the customer, of
-// the page "Set labels, URLs and navigation"
-// (docs/go/resources/labels-and-urls.md).
+// the page "Labels and URLs" (docs/resources/labels-and-urls.md).
 package admin
 
 //#region resources/labels-and-urls/5

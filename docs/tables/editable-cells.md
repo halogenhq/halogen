@@ -5,7 +5,7 @@ type: reference
 related:
   - tables/column-basics
   - tables/filters
-  - resources/list-page
+  - resources/pages
 ---
 
 An editable cell saves one value through the resource’s form field for that column.

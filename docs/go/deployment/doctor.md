@@ -21,7 +21,7 @@ Run the command with the release's configuration. It inspects each resource of t
 laravel halogen:doctor
 ```
 
-The report has a section for each panel, headed **Panel**, or ``Panel `admin` `` when the application has several. A section gives the panel's findings and its plugins, themes and icon sets. Then, for each resource, it gives a table of the abilities with the policy method that decides each one, named as [the panel lists it](../resources/authorization.md#list-the-abilities-that-the-panel-checks), followed by the resource's findings. A count of the problems closes the report. Shop's report on a production environment, with its seed migrated on SQLite, opens with:
+The report has a section for each panel, headed **Panel**, or ``Panel `admin` `` when the application has several. A section gives the panel's findings and its plugins, themes and icon sets. Then, for each resource, it gives a table of the abilities with the policy method that decides each one, named as [the panel lists it](../../users-and-access/authorization.md#list-the-abilities-that-the-panel-checks), followed by the resource's findings. A count of the problems closes the report. Shop's report on a production environment, with its seed migrated on SQLite, opens with:
 
 ```text
 Panel
@@ -236,7 +236,7 @@ Fix the setting or create the missing table, then run the doctor again with the 
 | No personal access tokens or OAuth server tables | Run the migrations that `halogen:install --ai` writes for [AI access](../integrations/access.md). |
 | Personal access tokens without a panel, which every panel refuses | Give each token that should keep working to its panel, as the [0.5 upgrade guide](../upgrade/0-5.md#token-panel) shows. The others' users create new ones. The doctor counts the tokens that are neither revoked nor expired. |
 | No saved views table | Run the [saved views](../../tables/saved-views.md) migration. |
-| No activity log table | Run the [activity log](../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
+| No activity log table | Run the [activity log](../../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
 | No discussion messages table | Run the [discussions](../../panels/collaboration.md#discussions) migration. |
 | No collaborative drafts table | Run the [collaborative editing](../../panels/collaboration.md#collaborative-editing) migration, which `halogen:install --collaboration` writes. |
 | No conversations or screens table | Run the [assistant](../integrations/assistant.md)'s migrations, which `halogen:install --assistant` writes. |

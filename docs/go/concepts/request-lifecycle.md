@@ -4,8 +4,8 @@ description: Follow a visit through the panel's middleware, its access ability, 
 type: explanation
 related:
   - concepts/type-safety
-  - users-and-access/panel-access
-  - concepts/authorization
+  - users-and-access
+  - users-and-access/authorization
   - concepts/writes
 ---
 
@@ -17,7 +17,7 @@ The panel is a Laravel Go package. Its `Register` adds its routes with `Registra
 
 On protected routes, the panel checks for a signed-in user, then runs the access ability that `halogen.NewPanel` takes. A guest goes to `{panel}/login`, and the panel keeps the URL of an ordinary `GET` visit so that the login returns there. A request that expects JSON gets `401` instead. A signed-in user whom the ability refuses receives its denial, a `403` with the ability's message unless it chose another status.
 
-The login routes run the opposite check: a signed-in user who opens `{panel}/login` goes to the panel's home. [Decide who may use a panel](../users-and-access/panel-access.md) writes the access ability.
+The login routes run the opposite check: a signed-in user who opens `{panel}/login` goes to the panel's home. [Decide who may use a panel](../../users-and-access/index.md#panel-access) writes the access ability.
 
 ## Tenant and record lookup
 
@@ -61,6 +61,6 @@ Scoping before policy checks avoids revealing whether an unreachable key exists.
 ## See also
 
 - Explanation: [Types, boot checks and request checks](type-safety.md)
-- How-to: [Decide who may use a panel](../users-and-access/panel-access.md)
+- How-to: [Decide who may use a panel](../../users-and-access/index.md#panel-access)
 - Reference: [HTTP routes and endpoint behavior](../../shared/routes.md)
 - Reference: [Flash data, validation and errors](../../shared/flash-and-errors.md)

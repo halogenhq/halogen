@@ -56,5 +56,5 @@ Read [Declarations, the schema and the renderer](../concepts/schema-and-renderer
 
 - How-to: [Integrate a custom page](../../panels/pages.md#custom-pages)
 - How-to: [Build a plugin](../plugins/build.md)
-- How-to: [Build a resource over other data](../resources/record-stores.md)
+- How-to: [Build a resource over other data](../../resources/record-stores.md)
 - Testing: [Test server extensions](../testing/extensions.md)

@@ -58,7 +58,7 @@ The grant holds `read:orders` and `read:products`. A bare `read` covers every re
 
 ## Limit a token to some tenants
 
-In a [panel with tenants](../tenancy/index.md), a token works in every tenant of its user, and in those that they join later. The account page lets the user pick some of them instead. In code, `ReadOrders().OnlyTenants(&northShop)` returns such a grant, with an error for a tenant model whose key it can't read.
+In a [panel with tenants](../../users-and-access/tenancy.md), a token works in every tenant of its user, and in those that they join later. The account page lets the user pick some of them instead. In code, `ReadOrders().OnlyTenants(&northShop)` returns such a grant, with an error for a tenant model whose key it can't read.
 
 | URL | Answer to a token limited to North Shop |
 |---|---|
@@ -74,7 +74,7 @@ A grant belongs to one user, who chooses it within what the panel offers them. E
 
 The resource's and the tenant's scopes bound the records that a client reaches, and the policy checks the requested record too: Shop's staff can't delete an order, even with `ai.ScopeDelete`.
 
-Users manage their own grants. Managing another user's access needs `RevokeAIAccess` in the [policy of the users' resource](../users-and-access/policies.md#resource-abilities), which denies it when left out.
+Users manage their own grants. Managing another user's access needs `RevokeAIAccess` in the [policy of the users' resource](../../users-and-access/policies.md#resource-abilities), which denies it when left out.
 
 ## Keep each token in its panel [#token-panel]
 
@@ -94,7 +94,7 @@ WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known
 
 ## Offer tokens on the account page [#let-users-create-tokens]
 
-The profile generator includes `form.NewAIAccess()`. On your [profile page](../users-and-access/profile.md), place it after the inputs:
+The profile generator includes `form.NewAIAccess()`. On your [profile page](../../users-and-access/profile.md), place it after the inputs:
 
 ::include[../../../go/examples/shop/admin/profile.go#integrations/access/4]{meta='title="admin/profile.go"'}
 
@@ -102,7 +102,7 @@ The section lists the panel's personal tokens, each row with its creation, last 
 
 To create a token, the user enters a name and chooses its scopes, resources, tenants and expiry among the choices open to them: the resources that the panel's MCP server and HTTP API open, and the tenants that the user belongs to. The lifetimes are 7, 30 and 90 days, up to `MaxLifetime`, so this panel offers the first two. The server checks the choice again and answers a wrong one with a `422`.
 
-Creating a token needs a recent [password confirmation](../users-and-access/password-confirmation.md). The dialog shows the secret once, beside the MCP server's URL in a panel that serves one, and the user copies it before closing the dialog. The response sets `Cache-Control: no-store`, and the account page never shows the secret again. Keep it out of logs, URLs and browser storage.
+Creating a token needs a recent [password confirmation](../../users-and-access/profile.md#password-confirmation). The dialog shows the secret once, beside the MCP server's URL in a panel that serves one, and the user copies it before closing the dialog. The response sets `Cache-Control: no-store`, and the account page never shows the secret again. Keep it out of logs, URLs and browser storage.
 
 ## Send the bearer credential
 
@@ -132,7 +132,7 @@ The member's View page lists their tokens of the panel and their clients with **
 
 ## Follow token and client events
 
-Halogen logs these [security events](../reference/events.md#security-events) through `log/slog` before it dispatches them. They live in `halogenhq.dev/halogen/ai`, and none holds a secret. A refused grant records its reason without the assertion. The [activity log](../resources/activity-log.md) keeps none of them, so listen to them where you need a record.
+Halogen logs these [security events](../reference/events.md#security-events) through `log/slog` before it dispatches them. They live in `halogenhq.dev/halogen/ai`, and none holds a secret. A refused grant records its reason without the assertion. The [activity log](../../resources/activity-log.md) keeps none of them, so listen to them where you need a record.
 
 | Event | Dispatched when | Fields beside `Panel` | Level |
 |---|---|---|---|
@@ -155,6 +155,6 @@ Check that an accepted token and a revoked one differ, then change the user's ac
 
 - How-to: [Serve an MCP server](mcp-server.md)
 - How-to: [Connect clients with OAuth](oauth.md)
-- How-to: [Provide a profile and account page](../users-and-access/profile.md)
-- Reference: [Policy methods](../users-and-access/policies.md)
+- How-to: [Provide a profile and account page](../../users-and-access/profile.md)
+- Reference: [Policy methods](../../users-and-access/policies.md)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)

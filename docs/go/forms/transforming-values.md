@@ -62,7 +62,7 @@ On load, typed hydration comes before JSON formatting. On submit, character remo
 
 ## Change several values at once
 
-Use the resource's [lifecycle hooks](../resources/lifecycle-hooks.md) when a change needs several fields or the record. `MutateBeforeFill` prepares the values that the edit page loads, and `MutateBeforeCreate` and `MutateBeforeSave` change the values that a write takes, through `FormData`'s `Get` and `Set`. A value set from the creating user alone belongs in [Hidden](hidden.md)'s `FillOnCreateFunc`.
+Use the resource's [lifecycle hooks](../../resources/lifecycle-hooks.md) when a change needs several fields or the record. `MutateBeforeFill` prepares the values that the edit page loads, and `MutateBeforeCreate` and `MutateBeforeSave` change the values that a write takes, through `FormData`'s `Get` and `Set`. A value set from the creating user alone belongs in [Hidden](hidden.md)'s `FillOnCreateFunc`.
 
 ## Troubleshooting
 
@@ -88,5 +88,5 @@ A pattern of ASCII letters alone refuses accented and non-Latin slugs. Use the U
 
 - Explanation: [Form values and their lifecycle](form-state.md)
 - Reference: [Validation rules](validation-rules.md)
-- How-to: [Run code around a write](../resources/lifecycle-hooks.md)
+- How-to: [Run code around a write](../../resources/lifecycle-hooks.md)
 - Testing: [Test forms](../testing/forms.md)

@@ -41,7 +41,7 @@ A submitted key must pass the relationship check even when the request bypasses 
 
 ## Know the tree's limits
 
-The hierarchy belongs to the picker. The resource's list stays flat, and a parent filter finds direct children. For more than 1,000 choices, use a searchable [relationship select](relationship-select.md). Use a [relation manager](../resources/relation-managers.md) for a separate table of the related records.
+The hierarchy belongs to the picker. The resource's list stays flat, and a parent filter finds direct children. For more than 1,000 choices, use a searchable [relationship select](relationship-select.md). Use a [relation manager](../../resources/relation-managers.md) for a separate table of the related records.
 
 ## See also
 

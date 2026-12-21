@@ -182,9 +182,9 @@ The field's rules, its visibility, `EditableFor`, `HiddenOn` and its conditions 
 
 - A user who doesn't see the field reads no point on any page, through the [HTTP API](../integrations/http-api.md) or through the [MCP server](../integrations/mcp-server.md).
 - `Save` runs after the product's row, inside the save's transaction, on create and edit, in a relation manager's modals and through the HTTP API and MCP. An error rolls the whole save back, and a `*web.InputError` shows as the field's errors.
-- The Edit page's [version](../resources/stale-saves.md) covers the point. A save from a version that another save overtook writes nothing, and the conflict flash holds the stored point in `theirs`.
-- The [activity log](../resources/activity-log.md) records the `form.Change` that `Save` returns.
-- The boot refuses an [import](../resources/imports.md) column of the field, and a field that a column of `Product` holds. It reports what the related value's `Problems` method returns.
+- The Edit page's [version](../../resources/lifecycle-hooks.md#stale-saves) covers the point. A save from a version that another save overtook writes nothing, and the conflict flash holds the stored point in `theirs`.
+- The [activity log](../../resources/activity-log.md) records the `form.Change` that `Save` returns.
+- The boot refuses an [import](../../resources/exports.md#imports) column of the field, and a field that a column of `Product` holds. It reports what the related value's `Problems` method returns.
 
 ## Test the plugin
 

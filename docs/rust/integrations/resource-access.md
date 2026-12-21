@@ -17,7 +17,7 @@ One declaration rules both of the panel's AI interfaces: the [assistant](assista
 
 A resource opens its reads to AI unless its `fn ai` says otherwise, so review each resource before you turn on either interface. `AiAccess::none()` keeps a resource out of discovery and refuses every tool on it.
 
-`fn ai() -> AiAccess<Self>` is a method of the resource's `ResourceHooks` implementation, the one that `#[halogen::resource]` marks, beside `form` and `table`. A resource over a [record store](../resources/record-stores.md) declares it in its `StoreHooks`. These are Shop's orders:
+`fn ai() -> AiAccess<Self>` is a method of the resource's `ResourceHooks` implementation, the one that `#[halogen::resource]` marks, beside `form` and `table`. A resource over a [record store](../../resources/record-stores.md) declares it in its `StoreHooks`. These are Shop's orders:
 
 ::include[../../../rust/examples/shop/src/admin/resources/orders.rs#integrations/resource-access/orders]{meta='title="src/admin/resources/orders.rs"'}
 

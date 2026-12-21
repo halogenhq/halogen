@@ -23,7 +23,7 @@ Extend the part of the panel your store needs and keep its routing, authorizatio
 | An application-specific screen | [Custom page](../../panels/pages.md#custom-pages) |
 | Extra CSS and compiled utilities | [Theme](themes.md) |
 | A reusable set of registrations | [Plugin](../plugins/build.md) |
-| Records from another data source | [Record store](../resources/record-stores.md) |
+| Records from another data source | [Record store](../../resources/record-stores.md) |
 | Another frontend drawing the panel | [Renderer](renderer-integration.md) |
 | Different generated files | [Generator templates](generators.md) |
 
@@ -56,5 +56,5 @@ Read [Declarations, the schema and the renderer](../concepts/schema-and-renderer
 
 - How-to: [Integrate a custom page](../../panels/pages.md#custom-pages)
 - How-to: [Build a plugin](../plugins/build.md)
-- How-to: [Build a resource over other data](../resources/record-stores.md)
+- How-to: [Build a resource over other data](../../resources/record-stores.md)
 - Testing: [Test server extensions and stores](../testing/extensions.md)

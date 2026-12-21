@@ -25,7 +25,7 @@ Add filters to let staff narrow the list without typing a search.
 | Persistent control | `always_visible` | `AlwaysVisible` | Keep this control visible. Other filters appear when active or chosen from **Add filter**. |
 | Initial value | `default` | `Default` | Set a ternary choice, select value or checkbox while the query sets no filters. |
 
-A column withheld by policy takes its field filters with it. To include or isolate deleted records, see [soft deletes](../rust/resources/soft-deletes.md).
+A column withheld by policy takes its field filters with it. To include or isolate deleted records, see [soft deletes](../resources/soft-deletes.md).
 
 ## Filter layout [#filter-layout]
 

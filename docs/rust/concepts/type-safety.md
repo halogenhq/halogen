@@ -5,7 +5,7 @@ type: explanation
 related:
   - reference/boot-errors
   - testing/smoke-tests
-  - concepts/authorization
+  - users-and-access/authorization
   - deployment/doctor
 prerequisites:
   - concepts
@@ -48,7 +48,7 @@ A resource's hooks are the methods of its `impl halogen::ResourceHooks`, so the 
 error[E0407]: method `before_safe` is not a member of trait `halogen::ResourceHooks`
 ```
 
-Rename it `before_save`, which the compiler suggests, with the [hook's signature](../resources/lifecycle-hooks.md). A hook that the trait doesn't have can't compile, so none sits in the `impl` without ever running.
+Rename it `before_save`, which the compiler suggests, with the [hook's signature](../../resources/lifecycle-hooks.md). A hook that the trait doesn't have can't compile, so none sits in the `impl` without ever running.
 
 The macro checks the policy's `view_any`, `create`, `update` and `delete`. A View page with an ability of its own adds `view`, and soft deletes add `restore` and `force_delete`. An action carries its resource's type too, so an order's action on products is a [compiler error](../reference/compile-errors.md).
 

@@ -38,7 +38,7 @@ Choose text constraints from [TextInput](text-input.md)'s setters: length, patte
 
 ::include[../../../go/examples/shop/docs/forms/validation/admin/categories.go#forms/validation/4]{meta='title="admin/categories.go"'}
 
-A [schema page](../../panels/pages.md#choose-related-records-and-check-unique-values) or a [record page](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) has no model of its own, so name the column with `UniqueIn(func(p *models.Product) *string { return &p.SKU })`, and narrow its query with `UniqueInWhere`. A check against the record's own model leaves that record out.
+A [schema page](../../panels/pages.md#choose-related-records-and-check-unique-values) or a [record page](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) has no model of its own, so name the column with `UniqueIn(func(p *models.Product) *string { return &p.SKU })`, and narrow its query with `UniqueInWhere`. A check against the record's own model leaves that record out.
 
 ## Check a value against another table
 
@@ -58,7 +58,7 @@ Pass Laravel Go's `validation.Rule` values to `Rules` when the field has no matc
 
 ## Check what depends on the user or the record
 
-`RulesFunc` adds the rules that a function returns for one column, from the request's context, which carries the user, and the record being saved. Create passes a `nil` record. These rules join the field's rules and keep its exclusions, and an error the function returns fails the request. A rule for a column that the form never writes stops the boot. For a decision about the whole write, use a [lifecycle hook](../resources/lifecycle-hooks.md) such as `MutateBeforeSave` or `BeforeSave`.
+`RulesFunc` adds the rules that a function returns for one column, from the request's context, which carries the user, and the record being saved. Create passes a `nil` record. These rules join the field's rules and keep its exclusions, and an error the function returns fails the request. A rule for a column that the form never writes stops the boot. For a decision about the whole write, use a [lifecycle hook](../../resources/lifecycle-hooks.md) such as `MutateBeforeSave` or `BeforeSave`.
 
 ::include[../../../go/examples/shop/docs/forms/validation/admin/orders.go#forms/validation/6]{meta='title="admin/orders.go"'}
 

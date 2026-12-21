@@ -6,7 +6,7 @@ import (
 
 	"go.laravel.com/laraveltest"
 
-	"shop/docs/users-and-access/email-verification/bootstrap"
+	"shop/docs/users-and-access/registration/email-verification/bootstrap"
 )
 
 func TestTheApplicationStarts(t *testing.T) {

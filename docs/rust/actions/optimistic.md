@@ -5,7 +5,7 @@ type: how-to
 related:
   - actions/undo
   - actions/bulk-actions
-  - resources/stale-saves
+  - resources/lifecycle-hooks
   - actions/reference
 prerequisites:
   - actions
@@ -64,7 +64,7 @@ After locking and authorization, the server compares the submitted version befor
 
 `optimistic_with` requests the check automatically. Add `requires_version` explicitly for a fixed patch. A bulk run compares the versions of individually selected rows.
 
-[Concurrent-edit protection](../resources/stale-saves.md) supplies the token. Requests without a token skip the comparison. A resource with `without_version_check` supplies none.
+[Concurrent-edit protection](../../resources/lifecycle-hooks.md#stale-saves) supplies the token. Requests without a token skip the comparison. A resource with `without_version_check` supplies none.
 
 ## Troubleshooting
 

@@ -173,7 +173,7 @@ A page action runs without a record. Once an admin confirms, this one cancels th
 
 ::include[../../go/examples/shop/docs/widgets/dashboards/actions/cancel_unpaid_orders.go#widgets/dashboards/7]{meta='title="admin/cancel_unpaid_orders.go"'}
 
-The handler queries every order. On a scoped panel, apply your [resource scope](../rust/resources/scoping.md) before the update. :rust[An existing dashboard adds the action to its `header_actions` builder.]:go[Register the action in the dashboard's `HeaderActions`.]
+The handler queries every order. On a scoped panel, apply your [resource scope](../users-and-access/authorization.md#scoping) before the update. :rust[An existing dashboard adds the action to its `header_actions` builder.]:go[Register the action in the dashboard's `HeaderActions`.]
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/8]{meta='title="src/admin/reports.rs"'}
 
@@ -269,7 +269,7 @@ Keep the home dashboard out of the cluster. A dashboard in a cluster needs a slu
 - ReportsDashboard's widget `daily-revenue` is placed on a resource's page with `on`, but a dashboard shows each of its widgets: leave `on` to a resource's header and footer widgets
 ```
 
-Keep `on` for [resource widgets](../rust/resources/widgets.md). A dashboard shows every widget it registers, as each one's visibility allows.
+Keep `on` for [resource widgets](../resources/widgets.md#select-resource-page-kinds). A dashboard shows every widget it registers, as each one's visibility allows.
 
 A widget whose filters type differs from the dashboard's doesn't compile. Use the dashboard's type even in a widget that ignores the filters.
 :::
@@ -279,7 +279,7 @@ A widget whose filters type differs from the dashboard's doesn't compile. Use th
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's dashboard at "/reports": its widget revenue-per-week is placed on a resource's page with On, but a dashboard shows each of its widgets: leave On to a resource's header and footer widgets
 ```
 
-Keep `On` for [resource widgets](../rust/resources/widgets.md). A dashboard shows every widget it places, as each one's visibility allows.
+Keep `On` for [resource widgets](../resources/widgets.md#select-resource-page-kinds). A dashboard shows every widget it places, as each one's visibility allows.
 
 A widget whose filters type differs from the dashboard's fails the boot:
 
@@ -293,6 +293,6 @@ Use the dashboard's filters type for each widget that reads filters. A widget th
 ## See also
 
 - How-to: [Group resources in a cluster](../panels/navigation.md#clusters)
-- How-to: [Add widgets to resource pages](../rust/resources/widgets.md)
+- How-to: [Add widgets to resource pages](../resources/widgets.md#register-a-list-summary)
 - How-to: [Build a page from fields, tables and widgets](../panels/pages.md#schema-pages)
 - Testing: [Test pages, dashboards and widgets](../rust/testing/pages-and-widgets.md)

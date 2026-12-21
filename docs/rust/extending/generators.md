@@ -4,7 +4,7 @@ description: Change the templates that halogen:install and the make:halogen-* ge
 type: how-to
 related:
   - reference/commands
-  - resources/create-a-resource
+  - resources
   - extending/custom-components
   - plugins/publish
   - extending/renderer-integration

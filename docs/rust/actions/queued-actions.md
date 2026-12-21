@@ -32,7 +32,7 @@ The request checks the input and the user's access, counts the run against the a
 
 An `atomic` run writes every selected record or none: a failure on any record rolls back the others, and the notification counts them as not attempted. Its one job takes the action's [`timeout`](#queue-and-timeout), a minute unless you give it more, so give an atomic action that runs on large selections the time that the whole selection needs. A job that runs out rolls back every record, which fails as out of time.
 
-The same action queues from a [relation manager's](../resources/relation-managers.md) rows or toolbar, whose jobs are the manager's own, and from a plugin's resources and pages that are generic over the panel's user. A form action, which runs beside a field as the form changes, and the panel's own header actions run during the request, and `queued` on either stops the boot.
+The same action queues from a [relation manager's](../../resources/relation-managers.md) rows or toolbar, whose jobs are the manager's own, and from a plugin's resources and pages that are generic over the panel's user. A form action, which runs beside a field as the form changes, and the panel's own header actions run during the request, and `queued` on either stops the boot.
 
 ## Queue an action on no record
 

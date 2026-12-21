@@ -6,7 +6,7 @@ related:
   - panels/configuration
   - panels/navigation
   - panels/pages
-  - users-and-access/panel-access
+  - users-and-access
   - testing/smoke-tests
 filament: Panel
 api:
@@ -32,7 +32,7 @@ Add `admin.Panel()` to `laravel.Options.Packages` in `bootstrap/app.go`. A panel
 
 Like Filament, Halogen groups page registrations, navigation and appearance by panel. Use one panel when the team shares a workspace. A resource policy can let staff read products while only admins can edit them. Use a second panel when the warehouse needs its own entry point, home page or admission rule.
 
-If each store needs the same pages with separate records, use [tenancy](../rust/tenancy/index.md).
+If each store needs the same pages with separate records, use [tenancy](../users-and-access/tenancy.md).
 
 Each panel runs as an Inertia application. Its renderer supplies the browser bundle. Halogen checks the registrations together at boot, so it can catch a link to a missing resource before anyone follows it.
 
@@ -58,7 +58,7 @@ Shop measures how long it takes to serve a request, including a visit to the log
 | Public routes | `routes` | `Routes` | Adds endpoints under the panel path. |
 | Protected routes | `authenticated_routes` | `AuthenticatedRoutes` | Requires panel admission. |
 
-Before writing session data, check :rust[`halogen::is_session_read_only(request)`]:go[`halogen.IsSessionReadOnly(ctx)`]. Allow for a missing user on reads opened by [guest access](../rust/users-and-access/guest-access.md). Here the stricter cache rule applies inside the second layer.
+Before writing session data, check :rust[`halogen::is_session_read_only(request)`]:go[`halogen.IsSessionReadOnly(ctx)`]. Allow for a missing user on reads opened by [guest access](../users-and-access/authorization.md). Here the stricter cache rule applies inside the second layer.
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/middleware-3]{meta='title="src/admin/mod.rs"'}
 

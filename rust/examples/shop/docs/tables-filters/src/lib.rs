@@ -8,4 +8,3 @@
 use app::models;
 
 pub mod filters;
-pub mod trashed_filter;

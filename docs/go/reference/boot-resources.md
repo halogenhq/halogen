@@ -5,8 +5,8 @@ type: reference
 related:
   - reference/boot-errors
   - concepts/type-safety
-  - tenancy/ownership
-  - resources/nested-resources
+  - users-and-access/tenancy
+  - resources/relation-managers
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -62,7 +62,7 @@ The panel's own routes answer before a resource's or a custom page's, so the boo
 | Tenants | `new`, where a member registers a tenant |
 | The integrations | `mcp`, `oauth`, `access-tokens`, `ai-clients`, `assistant`, `screens`, and `api`, where the [HTTP API](../integrations/http-api.md#enable-the-api) answers |
 
-The slugs that `LoginRouteSlug`, `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` give the guest pages are taken as well. Choose a slug outside them, such as `files` for an uploads resource. [Avoid reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them with the routes that take them.
+The slugs that `LoginRouteSlug`, `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` give the guest pages are taken as well. Choose a slug outside them, such as `files` for an uploads resource. See [Choose a path](../../resources/labels-and-urls.md#choose-a-path) for the slug rules.
 
 ### An empty label
 
@@ -148,7 +148,7 @@ A record page's selects stay out of this check. Their options answer `403` until
 halogen: the admin panel's customers resource's orders relation manager: the panel has no resource of Order, whose policy and scope bound the manager's records: register one
 ```
 
-Register the managed model's resource on this panel before you add its [relation manager](../resources/relation-managers.md).
+Register the managed model's resource on this panel before you add its [relation manager](../../resources/relation-managers.md).
 
 ### An option form the related resource can't save
 
@@ -220,7 +220,7 @@ halogen: the admin panel's orders resource: its form: the form's component 1: a 
 
 ## Pages, record pages and dashboards
 
-A schema page's and a record page's form binds the page's data type, a struct in place of a model's row, so it has no table of its own. Its relationship selects read through the related models' resources. [Build a page from fields, tables and widgets](../../panels/pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
+A schema page's and a record page's form binds the page's data type, a struct in place of a model's row, so it has no table of its own. Its relationship selects read through the related models' resources. [Build a page from fields, tables and widgets](../../panels/pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
 
 ### A unique rule without its column
 
@@ -316,7 +316,7 @@ halogen: the admin panel's dashboard at "": its widget shop-overview is placed o
 halogen: the settings page: its header widget shop-overview is placed on a resource's page with On, but a page shows each of its widgets: leave On to a resource's header and footer widgets
 ```
 
-`On` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../resources/widgets.md) shows. Remove it from the widgets of a dashboard and a schema page.
+`On` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../../resources/widgets.md#select-resource-page-kinds) shows. Remove it from the widgets of a dashboard and a schema page.
 
 ### A dashboard's widgets and the panel's
 
@@ -386,7 +386,7 @@ An item under itself, or under a resource that the panel doesn't register, fails
 halogen: the shops panel's orders resource doesn't say which tenant owns its records: name what holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope
 ```
 
-Name what holds each record's tenant with `TenantOwnershipRelationship`, or share the records between every tenant with `WithoutTenantScope`. A resource with both fails with `keep TenantOwnershipRelationship or WithoutTenantScope`. [Assign tenant ownership to records](../tenancy/ownership.md) compares the declarations.
+Name what holds each record's tenant with `TenantOwnershipRelationship`, or share the records between every tenant with `WithoutTenantScope`. A resource with both fails with `keep TenantOwnershipRelationship or WithoutTenantScope`. [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership) compares the declarations.
 
 ### A tenant-owned resource in a panel without those tenants
 
@@ -498,7 +498,7 @@ halogen: the shops panel: its tenant domain "shop.example.com" isn't a host with
 halogen: the shops panel: it answers its tenants on their own hosts with TenantDomain, where TenantRoutePrefix has no path to shape: remove it
 ```
 
-Give the host one `{tenant}` label, remove `TenantRoutePrefix` and `TenantSlugAttribute`, and find the tenants by their model's route key, which its `RouteKeyName` method sets. [Serve tenants on their own domains](../tenancy/domains.md) sets one up.
+Give the host one `{tenant}` label, remove `TenantRoutePrefix` and `TenantSlugAttribute`, and find the tenants by their model's route key, which its `RouteKeyName` method sets. [Serve tenants on their own domains](../../users-and-access/tenant-pages.md#domains) sets one up.
 
 ### A subscription that nothing confirms
 
@@ -506,7 +506,7 @@ Give the host one `{tenant}` label, remove `TenantRoutePrefix` and `TenantSlugAt
 halogen: the shops panel: the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with TenantBillingProvider
 ```
 
-Register a billing provider that confirms the subscription, as [Require a tenant subscription](../tenancy/billing.md) shows. The message names the panel and each resource and page whose `RequiresTenantSubscription` or `WithoutTenantSubscription` says whether one is required.
+Register a billing provider that confirms the subscription, as [Require a tenant subscription](../../users-and-access/tenant-pages.md#billing) shows. The message names the panel and each resource and page whose `RequiresTenantSubscription` or `WithoutTenantSubscription` says whether one is required.
 
 ### A billing provider for another model
 
@@ -545,7 +545,7 @@ The panel binds a nested resource's parent from a resource with pages of its own
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
-- How-to: [Assign tenant ownership to records](../tenancy/ownership.md)
-- How-to: [Nest a resource under its parent](../resources/nested-resources.md)
-- How-to: [Add widgets to resource pages](../resources/widgets.md)
+- How-to: [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership)
+- How-to: [Nest a resource under its parent](../../resources/relation-managers.md)
+- How-to: [Add widgets to resource pages](../../resources/widgets.md#register-a-list-summary)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

@@ -288,13 +288,13 @@ Choose a `SearchFunc` or a built-in mode, not both.
 halogen: the admin panel's customers resource: TrashedFilter needs SoftDeletes on its resource
 ```
 
-Give the resource `SoftDeletes(func(c *models.Customer) **time.Time { return &c.DeletedAt })`, whose policy needs `Restore` and `ForceDelete`, or remove `table.NewTrashedFilter()`. The restore and force delete actions report `restore needs SoftDeletes on its resource` the same way. See [Delete, trash and restore records](../resources/soft-deletes.md).
+Give the resource `SoftDeletes(func(c *models.Customer) **time.Time { return &c.DeletedAt })`, whose policy needs `Restore` and `ForceDelete`, or remove `table.NewTrashedFilter()`. The restore and force delete actions report `restore needs SoftDeletes on its resource` the same way. See [Delete, trash and restore records](../../resources/soft-deletes.md).
 
 ## Tables backed by a source
 
 `halogen.NewSourceTable` checks its table against the source's `SourceCapabilities`. A schema page reports the problems after `the <slug> page table:`, as below for Shop's [shipping rates](../../tables/custom-data.md), with no `halogen:` before them.
 
-A resource over a [record store](../resources/record-stores.md) reports the same problems after `its store <type>:`. A source table also refuses what only a model's query serves: cursor pages, tabs, groups and `Reorderable`, as `a table source takes numbered pages, so remove cursor pagination` and `the table has tabs, which narrow a model's query: the source lists the records itself, from the list's query` show.
+A resource over a [record store](../../resources/record-stores.md) reports the same problems after `its store <type>:`. A source table also refuses what only a model's query serves: cursor pages, tabs, groups and `Reorderable`, as `a table source takes numbered pages, so remove cursor pagination` and `the table has tabs, which narrow a model's query: the source lists the records itself, from the list's query` show.
 
 ### A source cannot sort a column
 
@@ -394,7 +394,7 @@ Give the import `ResolveRecord(&c.Email)`, so that an `UpdateOnly()` import find
 halogen: the admin panel's customers resource: its import: the import resolves records by email, which it doesn't import: add an imports.NewColumn for it
 ```
 
-Import the column that `ResolveRecord` names. Shop's customer import resolves by email, which `imports.NewColumn(&c.Email)` imports. See [Import records](../resources/imports.md).
+Import the column that `ResolveRecord` names. Shop's customer import resolves by email, which `imports.NewColumn(&c.Email)` imports. See [Import records](../../resources/exports.md#imports).
 
 ### Options that the dialog doesn't ask for
 
@@ -402,7 +402,7 @@ Import the column that `ResolveRecord` names. Shop's customer import resolves by
 halogen: the admin panel's customers resource: its import: the import's fill of discount reads admin.CustomerImportOptions, which the dialog doesn't ask for: add its fields with Options
 ```
 
-Call `Options` on the importer with the struct that its functions read. A column of an [export](../resources/exports.md#collect-export-options) that reads options needs them on the exporter in the same way.
+Call `Options` on the importer with the struct that its functions read. A column of an [export](../../resources/exports.md#collect-export-options) that reads options needs them on the exporter in the same way.
 
 ## See also
 

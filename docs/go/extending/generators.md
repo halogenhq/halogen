@@ -4,7 +4,7 @@ description: Publish the templates that the make:halogen-* generators write from
 type: how-to
 related:
   - reference/commands
-  - resources/create-a-resource
+  - resources
   - extending/custom-components
   - plugins/publish
   - extending/renderer-integration

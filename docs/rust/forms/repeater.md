@@ -337,13 +337,13 @@ Use `Repeater::has_many` on `Order::items` to edit related `OrderItem` records. 
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/28]{meta='preview="An Items table of two rows, Aria Wireless Headphones at $249.00 and Pulse Sport Earbuds at $129.00, one of each, with an Add item button."'}
 
-Register the related resource or boot fails. The parent save writes its record first, then its items in the same transaction. The version includes the items. Halogen locks the related records and checks for [concurrent edits](../resources/stale-saves.md) before matching them.
+Register the related resource or boot fails. The parent save writes its record first, then its items in the same transaction. The version includes the items. Halogen locks the related records and checks for [concurrent edits](../../resources/lifecycle-hooks.md#stale-saves) before matching them.
 
 Only keys belonging to this parent match. The first match updates the record if anything changed. Unmatched items and clones create records through the relation, which supplies the foreign key. Omitted records are deleted unless `without_deleting` preserves them.
 
 The related policy checks `create` once per save and `update` or `delete` per record. A denial or hook failure rolls back the entire save. Model hooks and events run on each write. The parent's `RecordUpdated` includes one `FieldChange` for the list.
 
-Use a [relation manager](../resources/relation-managers.md) for large collections or records that need separate saves, scopes or actions.
+Use a [relation manager](../../resources/relation-managers.md) for large collections or records that need separate saves, scopes or actions.
 
 [`Repeater::has_many` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.has_many)
 
@@ -395,7 +395,7 @@ The field takes the relation's name, `products`. Each item holds the product's k
 
 A save writes the supplier, then links it to exactly the chosen products with the relation's `sync` in the same transaction, writing each item's fields into its join row. A product appears once among the items, and each must be one that the select offers from the product resource's scope, or the item's `id` gets a `422`. The supplier's `RecordUpdated` carries one `FieldChange` for the list.
 
-A `schema` that lays out no join column doesn't compile: choose the records with `Select::belongs_to_many` instead. A join table with a model and key of its own takes a has-many relation to that model and [has_many](#repeaterhas_many). For many links, a search or separate saves, use a [relation manager](../resources/relation-managers.md) with its join-row form.
+A `schema` that lays out no join column doesn't compile: choose the records with `Select::belongs_to_many` instead. A join table with a model and key of its own takes a has-many relation to that model and [has_many](#repeaterhas_many). For many links, a search or separate saves, use a [relation manager](../../resources/relation-managers.md) with its join-row form.
 
 [`Repeater::belongs_to_many` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.belongs_to_many)
 
@@ -408,7 +408,7 @@ With the address form registered, this [test](../testing/forms.md) builds **Home
 ## See also
 
 - How-to: [Validate input](validation.md)
-- How-to: [Manage related records](../resources/relation-managers.md)
+- How-to: [Manage related records](../../resources/relation-managers.md)
 - Reference: [Field basics](field-basics.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test forms](../testing/forms.md)

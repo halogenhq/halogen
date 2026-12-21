@@ -37,7 +37,7 @@ The first locale matters twice: an expression reads its value, and `required` as
 
 The form's schema carries `locales`, the content locales with their labels and the one that the form shows first, and each translatable field carries `translatable`. The Create, Edit and View pages show the switcher above the fields. A switch sends no request: the browser keeps every locale's unsaved input and submits the whole map. The page writes the locale into its address as `?locale=vi`, so a reload opens on it. The switcher marks each locale in which a field has an error, and each one in which a field that the form shows has no value.
 
-A [relation manager's](../resources/relation-managers.md) create, edit and view modals, and a simple resource's, show the switcher above their own fields. Each modal opens on the locale that its page's address names, so an editor who switched the product's page to Vietnamese edits a related record in Vietnamese too. A switch inside the modal leaves the page as it is.
+A [relation manager's](../../resources/relation-managers.md) create, edit and view modals, and a simple resource's, show the switcher above their own fields. Each modal opens on the locale that its page's address names, so an editor who switched the product's page to Vietnamese edits a related record in Vietnamese too. A switch inside the modal leaves the page as it is.
 
 ## Require more than one locale
 
@@ -62,7 +62,7 @@ As the user leaves the field, a [Precognition](validation.md#validate-a-field-as
 
 The version that a save checks covers the whole map, as it covers any column. A draft sees the whole map too. A client of the HTTP API or the MCP server sends the map, and the field's JSON Schema lists each content locale, requiring those that the page requires.
 
-The [activity log](../resources/activity-log.md) keeps the whole map. Its timeline shows a change for each locale that a write changed: `summary.vi`, labelled "Summary (Vietnamese)", with that locale's values before and after. A reader who may not see the field sees none of its locales.
+The [activity log](../../resources/activity-log.md) keeps the whole map. Its timeline shows a change for each locale that a write changed: `summary.vi`, labelled "Summary (Vietnamese)", with that locale's values before and after. A reader who may not see the field sees none of its locales.
 
 ## How a save sets each locale
 
@@ -117,9 +117,9 @@ The infolist's schema carries `locales`, and the View page shows the switcher ab
 
 ## Import and export a translatable column
 
-An [export](../resources/exports.md) writes a translatable column once for each of the panel's content locales. Each column is named after the table's column and the locale, as `summary_en` and `summary_vi`, and headed with the locale, as "Summary (English)". A cell holds that locale's value as the driver reads it, through the model's accessor and with no fallback, so a translator sees what is missing. The export's dialog lists each locale's column, and a choice of columns names them. An `ExportColumn` of a translatable column changes each locale's column, and the locale follows its `label`.
+An [export](../../resources/exports.md#exports) writes a translatable column once for each of the panel's content locales. Each column is named after the table's column and the locale, as `summary_en` and `summary_vi`, and headed with the locale, as "Summary (English)". A cell holds that locale's value as the driver reads it, through the model's accessor and with no fallback, so a translator sees what is missing. The export's dialog lists each locale's column, and a choice of columns names them. An `ExportColumn` of a translatable column changes each locale's column, and the locale follows its `label`.
 
-An [`ImportColumn`](../resources/imports.md) of a translatable field reads a column of the file for each content locale, named and labelled as the export's, so a file that an export wrote imports as it is. A row gathers the cells into the field's map, which the form validates and writes as an edit's:
+An [`ImportColumn`](../../resources/exports.md#imports) of a translatable field reads a column of the file for each content locale, named and labelled as the export's, so a file that an export wrote imports as it is. A row gathers the cells into the field's map, which the form validates and writes as an edit's:
 
 | Cell | Result |
 |---|---|

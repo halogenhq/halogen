@@ -17,7 +17,7 @@ prerequisites:
 | Event | Dispatched for |
 |---|---|
 | `RecordCreated` | A create. Its changes hold each field of the form, each from `null`. |
-| `RecordUpdated` | A save that changes a field, with the fields that it changed. A [record page](../resources/record-pages.md)'s save, with the page's own fields beside the form's. A restore from the trash, and each record that a reorder moves, with its position. A save that changes nothing dispatches none. |
+| `RecordUpdated` | A save that changes a field, with the fields that it changed. A [record page](../../resources/record-pages.md)'s save, with the page's own fields beside the form's. A restore from the trash, and each record that a reorder moves, with its position. A save that changes nothing dispatches none. |
 | `RecordDeleted` | A delete, a move to the trash or a delete for good, with the values before it, each to `null`. |
 | `FilesNotDeleted` | [Files of a deleted record](../forms/file-upload.md#without_deleting_files_with_record) that stay on their disk, since the disk refused to delete them or the database couldn't tell whether another record holds them. Its changes hold the paths, each to `null`. It follows the delete's commit. |
 | `ActionRan` | A record action's run, with the form's columns that it changed and what the action reported that it changed beyond them. |
@@ -44,11 +44,11 @@ prerequisites:
 
 An event is a write's last step. It follows the resource's after hook, such as `after_save`, inside the write's transaction when the panel runs one, so a write that its hook refused dispatches none. A run on no record dispatches its event once the action's `handle` succeeds. A refused run, a failed one and a Precognition request dispatch none.
 
-A [form action](../forms/form-actions.md) dispatches `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value that it sets reaches the record with the save. An action that [`Panel::resources_with`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan` with no `changes`, since the panel can't compare what it wrote.
+A [form action](../forms/form-actions.md) dispatches `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value that it sets reaches the record with the save. An action that [`Panel::resources_with`](../../resources/pages.md#extend-several-lists) adds dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan` with no `changes`, since the panel can't compare what it wrote.
 
 `change(field)` finds one `FieldChange { field, label, old, new }`, whose `label` is `None`. A secret value reads `[redacted]` unless it is `null`: a `PasswordHash` or `Encrypted` column, or one that the model doesn't serialize. A many-to-many field's values are the related keys, as strings.
 
-An action's `handle` reports what it wrote beyond the record's columns, such as a plugin's own table, with `halogen::action::changed(ActionChange::new(name, label, old, new))`. `ActionChange { name, label, old, new }` holds the label in the run's locale, and `secret()` reads `[redacted]` in place of each value that isn't `null`. The [activity log](../resources/activity-log.md#record-an-actions-own-changes) keeps each one as a `FieldChange` with its `label`, after the form's fields. An undo puts back `changes` alone.
+An action's `handle` reports what it wrote beyond the record's columns, such as a plugin's own table, with `halogen::action::changed(ActionChange::new(name, label, old, new))`. `ActionChange { name, label, old, new }` holds the label in the run's locale, and `secret()` reads `[redacted]` in place of each value that isn't `null`. The [activity log](../../resources/activity-log.md#record-an-actions-own-changes) keeps each one as a `FieldChange` with its `label`, after the form's fields. An undo puts back `changes` alone.
 
 `Origin::current()` reads the request's or the job's context, and is `Origin::Panel` without one. Calls to the [MCP server](../integrations/mcp-server.md) and the [HTTP API](../integrations/http-api.md) carry `Mcp { client, token }` and `Api { client, token }`: the name of the OAuth client or of the access token, and the credential's ID, never its secret. A write that the user approved in the [assistant](../integrations/assistant.md) carries `Assistant { conversation }`, the ID of the conversation. `Origin` is `#[non_exhaustive]`, so a `match` on it ends with a wildcard arm.
 
@@ -89,7 +89,7 @@ Laravel's own events of `laravel::auth::events` fire beside these, each once. Th
 | A return with a remember cookie | `LoggedIn<U>`, whose `remember` is true |
 | A sign-up | `Registered<U>`, then `LoggedIn<U>` |
 | A reset | `PasswordResetLinkSent<U>` once a link goes out, and `PasswordReset<U>` |
-| A start and a stop of impersonation | `LoggedIn<U>`, which a listener [tells from a login](../users-and-access/impersonation.md#keep-the-acting-session-visible) |
+| A start and a stop of impersonation | `LoggedIn<U>`, which a listener [tells from a login](../../users-and-access/impersonation.md#keep-the-acting-session-visible) |
 
 `LoginFailed::user` holds a user whom the panel denied, and is `None` after a wrong password.
 
@@ -99,15 +99,15 @@ Account events follow the same logging and dispatch. Each carries `panel` and `a
 
 | Event | Dispatched for | Other fields | Level |
 |---|---|---|---|
-| `Registered` | A guest's [registration](../users-and-access/registration.md) | `ip` | `info` |
-| `EmailChangeRequested` | A member's request of an [email change](../users-and-access/email-change.md) | None | `info` |
+| `Registered` | A guest's [registration](../../users-and-access/registration.md) | `ip` | `info` |
+| `EmailChangeRequested` | A member's request of an [email change](../../users-and-access/profile.md#email-change) | None | `info` |
 | `EmailChanged` | A requested address verified | `ip` | `info` |
 | `EmailChangeReverted` | The original address's link that blocks or reverses a change | `ip` | `warn` |
-| `ImpersonationStarted` | A user who starts [impersonation](../users-and-access/impersonation.md) | `impersonated`, `ip` | `warn` |
+| `ImpersonationStarted` | A user who starts [impersonation](../../users-and-access/impersonation.md) | `impersonated`, `ip` | `warn` |
 | `ImpersonationStopped` | A user who returns to their account | `impersonated` | `info` |
-| `PasswordConfirmed` | A [confirmation](../users-and-access/password-confirmation.md) by password or second factor | `ip` | `info` |
+| `PasswordConfirmed` | A [confirmation](../../users-and-access/profile.md#password-confirmation) by password or second factor | `ip` | `info` |
 | `PasswordConfirmationFailed` | A wrong password, code or passkey | `ip` | `warn` |
-| `AccountDeleted` | A user who [deletes their own account](../users-and-access/profile.md#delete-the-account), inside the deletion's transaction | `ip` | `warn` |
+| `AccountDeleted` | A user who [deletes their own account](../../users-and-access/profile.md#delete-the-account), inside the deletion's transaction | `ip` | `warn` |
 
 ## Realtime events
 
@@ -127,6 +127,6 @@ Install the event fake before the request, and match the payload with `assert_wr
 ## See also
 
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
-- How-to: [Keep an activity log](../resources/activity-log.md)
+- How-to: [Keep an activity log](../../resources/activity-log.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Reference: [Plugin registration and lifecycle](../plugins/reference.md#write-events)

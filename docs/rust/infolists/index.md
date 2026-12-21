@@ -5,7 +5,7 @@ type: explanation
 related:
   - infolists/entry-basics
   - infolists/text-entry
-  - resources/view-page
+  - resources/pages
   - layouts/section-and-fieldset
   - testing/resources
 prerequisites:
@@ -50,7 +50,7 @@ Halogen uses Filament's entry names and ties each builder to a Rust value type. 
 
 ## Guides
 
-- [Add a View page](../resources/view-page.md) for a record summary.
+- [Add a View page](../../resources/pages.md#view-page) for a record summary.
 - [Ask for input in a modal](../actions/modals.md) when the user must also submit a decision.
 
 ## Reference

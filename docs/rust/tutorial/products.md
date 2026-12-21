@@ -6,7 +6,7 @@ related:
   - forms/toggle-buttons
   - forms/tree-selects
   - tables/filters
-  - resources/simple-resources
+  - resources/pages
   - tutorial/roles
 prerequisites:
   - tutorial/set-up
@@ -79,7 +79,7 @@ Create `ProductResource`. Import the `HasOptions` trait so you can call `Product
 |---|---|---|
 | [`ToggleButtons`](../forms/toggle-buttons.md) | `options` | The editor offers all three statuses and starts on **Draft** for a create. |
 | [`TextColumn`](../../tables/text-column.md) | `labels` | Each badge shows the label for the saved value. |
-| [`SelectFilter`](../../tables/filters.md#select-filter) | `options` | Choosing **Active** limits the list to products with that value. |
+| [`SelectFilter`](../../tables/filters.md) | `options` | Choosing **Active** limits the list to products with that value. |
 
 Both resources use `crate::admin::Department`. You'll declare it when you register them together.
 
@@ -91,7 +91,7 @@ The [category tree](../forms/tree-selects.md) follows `Category::parent_id` and 
 
 ## Categories edit in modals under the catalog
 
-Mark `CategoryResource` as [simple](../resources/simple-resources.md) to keep the list open while you edit a category. Here the tree writes to `Category::parent_id`. Call `ignore_record` to exclude the current category and its descendants.
+Mark `CategoryResource` as [simple](../../resources/pages.md#simple-resources) to keep the list open while you edit a category. Here the tree writes to `Category::parent_id`. Call `ignore_record` to exclude the current category and its descendants.
 
 ::include[../../../rust/examples/shop/docs/tutorial/src/products.rs#tutorial/products/10]{meta='title="src/admin/resources/categories.rs"'}
 

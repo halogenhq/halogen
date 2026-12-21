@@ -5,7 +5,7 @@ type: how-to
 related:
   - actions/queued-actions
   - concepts/writes
-  - tables/trashed-filter
+  - resources/soft-deletes
   - testing/resources
 prerequisites:
   - actions/write-an-action
@@ -47,7 +47,7 @@ Choosing **Undo** uses the offer once. Halogen restores the fields through the r
 Keep the version check on to protect later edits. `WithoutVersionCheck` removes that protection.
 
 - A nested resource's undo URL includes the parent's key.
-- A run from a [relation manager](../resources/relation-managers.md) uses the related resource's form, version and update route. A manager whose related resource is itself nested lacks the parent key for that route, and offers no undo.
+- A run from a [relation manager](../../resources/relation-managers.md) uses the related resource's form, version and update route. A manager whose related resource is itself nested lacks the parent key for that route, and offers no undo.
 - A [queued action](queued-actions.md#know-what-a-queued-action-cant-do) and an action on no record refuse `Undoable` at boot.
 
 ## Undo with another action
@@ -65,9 +65,9 @@ Set `DatabaseTransactions` on the panel to commit the stock and status changes t
 
 ## Restore a deleted record
 
-On a resource with [soft deletes](../resources/soft-deletes.md), list `action.NewRestoreAction()` so the delete toast offers **Restore**. The button shows only when the policy allows a restore, and the toast stays open until the user dismisses it or chooses the button.
+On a resource with [soft deletes](../../resources/soft-deletes.md), list `action.NewRestoreAction()` so the delete toast offers **Restore**. The button shows only when the policy allows a restore, and the toast stays open until the user dismisses it or chooses the button.
 
-A single row's button runs the resource's restore action. A bulk delete offers to restore the permitted records together, in one transaction. A delete from a relation manager offers recovery through the related resource. The [trashed filter](../tables/trashed-filter.md) lists the records to restore later.
+A single row's button runs the resource's restore action. A bulk delete offers to restore the permitted records together, in one transaction. A delete from a relation manager offers recovery through the related resource. The [trashed filter](../../resources/soft-deletes.md#trashed-filter) lists the records to restore later.
 
 ## Test an undo
 
@@ -78,6 +78,6 @@ For an explicit reversal, read `halogentest.ToastActionURL(t, response, "reopen-
 ## See also
 
 - How-to: [Show the outcome at once](optimistic.md)
-- How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
+- How-to: [Delete, trash and restore records](../../resources/soft-deletes.md)
 - Reference: [Action definitions and results](reference.md)
 - Explanation: [The life of a write](../concepts/writes.md)

@@ -100,7 +100,7 @@ Use `in_panel` to vary a shared resource's list by `PanelId`. This version of `r
 
 ::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/6]{meta='title="src/admin/resources/orders.rs"'}
 
-A different label doesn't restrict editable fields. Each panel checks admission and the destination still checks access. [Relation managers](../resources/relation-managers.md) have separate action lists and check the parent before related work. Entries and notification buttons can reuse a registered record action by type.
+A different label doesn't restrict editable fields. Each panel checks admission and the destination still checks access. [Relation managers](../../resources/relation-managers.md) have separate action lists and check the parent before related work. Entries and notification buttons can reuse a registered record action by type.
 
 ## See also
 

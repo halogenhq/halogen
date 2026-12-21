@@ -13,7 +13,7 @@ prerequisites:
 filament: Forms
 ---
 
-Choose the type that receives the user's answers. For a [resource](../resources/index.md), bind fields to the model's fields that you want to write. For an action modal, a schema page or a dashboard's filters, bind them to the fields of a struct of your own.
+Choose the type that receives the user's answers. For a [resource](../../resources/index.md), bind fields to the model's fields that you want to write. For an action modal, a schema page or a dashboard's filters, bind them to the fields of a struct of your own.
 
 ```mermaid
 flowchart LR
@@ -42,7 +42,7 @@ An action's input is a struct of its own, and its `Definition.Schema` returns th
 - [Validate input](validation.md) and word field errors.
 - [Show, hide and disable fields](expressions.md) as values change.
 - [Make options follow other fields](dependent-options.md) or [react to input on the server](live-fields.md).
-- [Control who sees and changes a field](field-authorization.md) with policy abilities.
+- [Control who sees and changes a field](../../users-and-access/authorization.md#field-authorization) with policy abilities.
 - [Transform values on the way in and out](transforming-values.md).
 - [Add inputs the record doesn't store](extra-inputs.md) for resource hooks.
 - [Keep drafts and autosave](drafts-and-autosave.md) on long forms.

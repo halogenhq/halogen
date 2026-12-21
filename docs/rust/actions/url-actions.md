@@ -3,7 +3,7 @@ title: Link out with an action
 description: Place record links in rows, headers and entries, open a list from its header with a count, and control who sees each link.
 type: how-to
 related:
-  - resources/linking
+  - resources/labels-and-urls
   - actions/placing-actions
   - actions/reference
   - testing/actions
@@ -71,7 +71,7 @@ Resource and page actions can [count for the user](reference.md#triggers) too.
 
 ## See also
 
-- How-to: [Link to resource pages and action modals](../resources/linking.md)
+- How-to: [Link to resource pages and action modals](../../resources/labels-and-urls.md#linking)
 - Reference: [Action definitions and results](reference.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test actions](../testing/actions.md)

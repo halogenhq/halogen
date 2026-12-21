@@ -30,7 +30,7 @@ Give each server and worker the same [uploads and generated files](files.md). A 
 
 ## Set the production environment
 
-Replace the installer's access rule, which admits users only in the `local` and `testing` environments, with your [panel policy](../users-and-access/panel-access.md). Supply real credentials for the settings below, and set the public URL before the team registers passkeys or receives links by email.
+Replace the installer's access rule, which admits users only in the `local` and `testing` environments, with your [panel policy](../../users-and-access/index.md). Supply real credentials for the settings below, and set the public URL before the team registers passkeys or receives links by email.
 
 ```ini {title=".env"}
 APP_NAME=Shop
@@ -48,13 +48,13 @@ SESSION_DRIVER=database
 |---|---|
 | `APP_NAME` | The panel's default brand and the suffix of its page titles. `Panel::brand_name` overrides it. |
 | `APP_ENV`, `APP_DEBUG` | Use `production` and `false`. In debug mode, a write's error can show its message and source location in a toast. |
-| `APP_KEY` | Keep one key on every instance and across releases. Another key invalidates sessions, pending uploads and the URLs that the application signs, and can't decrypt the authenticator secrets stored under the old one. It also asks open forms to merge once where [a record's version](../resources/stale-saves.md#add-a-save-counter) hashes its fields, and sends open lists' cursors to the first page. List the old key in `APP_PREVIOUS_KEYS` to keep all of them working. S3 signs its own URLs with the storage's credentials. |
+| `APP_KEY` | Keep one key on every instance and across releases. Another key invalidates sessions, pending uploads and the URLs that the application signs, and can't decrypt the authenticator secrets stored under the old one. It also asks open forms to merge once where [a record's version](../../resources/lifecycle-hooks.md#add-a-save-counter) hashes its fields, and sends open lists' cursors to the first page. List the old key in `APP_PREVIOUS_KEYS` to keep all of them working. S3 signs its own URLs with the storage's credentials. |
 | `APP_URL` | Use the public HTTPS origin, which links in emails and queued notifications start with. Changing the host affects the passkeys registered for it. |
 | `QUEUE_CONNECTION` | Pick a connection that the workers read. The doctor flags `sync` outside development. |
 | `CACHE_STORE` | Share a store such as `database` or `redis` across servers and console commands. It holds the maintenance marker, the throttles, the upload quotas, the one-time export links and the session locks. |
 | `SESSION_DRIVER` | Use a server-side store such as `database` or `redis`, whose writes the session lock puts in order. The default, `cookie`, keeps the session in the browser, which drops one over 4 KB, and the doctor flags it outside development. |
 | `SESSION_LIFETIME` | Set the minutes after which an [idle session](#run-one-write-of-a-session-at-a-time) ends, 120 unless set. |
-| `SESSION_DOMAIN` | Set a common parent such as `.example.com` for one login across [tenant domains](../tenancy/domains.md). |
+| `SESSION_DOMAIN` | Set a common parent such as `.example.com` for one login across [tenant domains](../../users-and-access/tenant-pages.md). |
 | `BROADCAST_CONNECTION`, `REVERB_*` | Supply the [broadcast service's settings](../../panels/realtime.md#production) for live updates. |
 | Plugin settings | Provide every configuration section that a plugin requires before boot. |
 

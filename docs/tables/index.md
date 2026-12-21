@@ -6,7 +6,7 @@ related:
   - tables/column-basics
   - tables/filters
   - tables/search
-  - resources/list-page
+  - resources/pages
 filament: Table
 api:
   rust: halogen::table::Table

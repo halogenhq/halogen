@@ -1,4 +1,4 @@
-//! The samples of docs/rust/resources' global search, lifecycle hooks, replacing writes,
+//! The samples of docs/resources' global search, lifecycle hooks, replacing writes,
 //! stale saves, soft deletes, exports, imports, lenses, record stores and activity log
 //! that run as tests or declare items that Laravel Rust discovers, which the pages
 //! include by region.
@@ -13,6 +13,5 @@ use app::{admin, models, stores};
 mod activity_log;
 mod global_search;
 mod lenses;
+mod lifecycle_hooks;
 mod record_stores;
-mod replacing_writes;
-mod stale_saves;

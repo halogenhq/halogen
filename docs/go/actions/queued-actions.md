@@ -32,7 +32,7 @@ List it as any bulk action, with `action.NewBulkAction(ArchiveSelected{})` in th
 
 An `Atomic` run writes every selected record or none: a failure on any record rolls back the others, and the notification counts them as not attempted. Its one job takes the action's [`Timeout`](#queue-and-timeout), a minute unless you give it more, so give an atomic action that runs on large selections the time that the whole selection needs. A job that runs out rolls back every record, which fails as out of time.
 
-The same action queues from a [relation manager's](../resources/relation-managers.md) rows or toolbar, whose jobs are the manager's own. A form action, which runs beside a field as the form changes, and the panel's own actions run during the request, and `Queued` on either fails the boot.
+The same action queues from a [relation manager's](../../resources/relation-managers.md) rows or toolbar, whose jobs are the manager's own. A form action, which runs beside a field as the form changes, and the panel's own actions run during the request, and `Queued` on either fails the boot.
 
 ## Queue an action on no record
 

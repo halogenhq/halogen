@@ -4,18 +4,16 @@ description: Follow authorization, validation, hooks, persistence, events and co
 type: explanation
 related:
   - resources/lifecycle-hooks
-  - resources/stale-saves
-  - resources/replacing-writes
   - reference/events
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 ---
 
 When a staff member saves an order, Halogen checks the submitted values against the order they can reach. A hook can refuse the operation. A listener can react to the change. Where you put each step determines what happens if it fails.
 
 ## From input to stored record
 
-Create starts with the resource's `create` ability. Update finds the record within the [resource scope](authorization.md#reachable-records) and checks `update`. The server evaluates field access and form expressions before deciding which submitted values participate.
+Create starts with the resource's `create` ability. Update finds the record within the [resource scope](../../users-and-access/authorization.md#reachable-records) and checks `update`. The server evaluates field access and form expressions before deciding which submitted values participate.
 
 Halogen decodes those values using the model column types. It applies validation rules and checks related keys against the available records. Invalid input returns field errors before persistence.
 
@@ -49,7 +47,7 @@ Edit can send `record.version` alongside the values the user sees. Suppose two s
 
 The panel redirects with conflict data in flash. The form can show the stored values so the user can resolve the edit. Inertia reserves its own `409` exchange for asset version changes. Autosave checks the submitted record version too.
 
-A version protects against an accidental overwrite when the client supplies it. The request still needs authorization and the database still needs its constraints. See [concurrent edits](../resources/stale-saves.md) for version choices.
+A version protects against an accidental overwrite when the client supplies it. The request still needs authorization and the database still needs its constraints. See [concurrent edits](../../resources/lifecycle-hooks.md#stale-saves) for version choices.
 
 ## Hooks and write events
 
@@ -79,7 +77,7 @@ Choose where failures belong. If a stock change must succeed with the order, kee
 
 ## See also
 
-- **How-to** [Run code around a write](../resources/lifecycle-hooks.md)
-- **How-to** [Replace a write](../resources/replacing-writes.md)
+- **How-to** [Run code around a write](../../resources/lifecycle-hooks.md)
+- **How-to** [Replace a write](../../resources/lifecycle-hooks.md#replacing-writes)
 - **Reference** [Events](../reference/events.md)
 - **Testing** [Test events and notifications](../testing/events-and-notifications.md)

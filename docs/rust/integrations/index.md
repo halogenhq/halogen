@@ -9,7 +9,7 @@ related:
   - integrations/assistant
   - integrations/http-api
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 ---
 
 Shop opens the same resources to its team's browsers, to AI clients, to the assistant inside the panel and to scripts. Choose the interface, then what each resource opens to it and who holds a credential for it.
@@ -35,7 +35,7 @@ The activity log names the person and the interface: "Ada via the assistant", "A
 
 One policy path lets a resource's rule protect every interface. Models get described tools rather than code to run, and one `fn ai` rules what both AI interfaces reach. Scripts get explicit request and response contracts. The assistant joins the model to the person who approves its writes.
 
-Read [One panel, three interfaces](../concepts/three-doors.md) for the boundary, and [Policies and record scopes](../concepts/authorization.md) before you open an operation.
+Read [One panel, three interfaces](../concepts/three-doors.md) for the boundary, and [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes) before you open an operation.
 
 ## Guides
 

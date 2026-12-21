@@ -6,7 +6,7 @@ related:
   - reference/boot-errors
   - concepts/type-safety
   - resources/record-pages
-  - tenancy/ownership
+  - users-and-access/tenancy
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -45,7 +45,7 @@ A fixed segment of the panel's own routes wins over a slug for the methods that 
 - The panel's endpoints: `uploads`, `database-notifications`, `queued-runs`, `global-search`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready`, and `activity` once the panel opens the Activity page.
 - The integrations: `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients`, `assistant`, `screens`.
 
-[Avoid reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them with the routes that take them.
+See [Choose a path](../../resources/labels-and-urls.md#choose-a-path) for the slug rules.
 
 ### An empty label
 
@@ -177,7 +177,7 @@ Bind the select to the foreign key of a declared belongs-to relation, such as `O
 
 ## Pages, record pages and dashboards
 
-A schema page's and a record page's form is an input struct rather than a model's row, so it has no table of its own, and its options come through the related resources' routes. The input of an action's modal has no table either. [Build a page from fields, tables and widgets](../../panels/pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
+A schema page's and a record page's form is an input struct rather than a model's row, so it has no table of its own, and its options come through the related resources' routes. The input of an action's modal has no table either. [Build a page from fields, tables and widgets](../../panels/pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
 
 ### A unique rule without its column
 
@@ -265,7 +265,7 @@ SettingsPage's widget `shop-overview` is placed on a resource's page with `on`, 
 its widget `shop-overview` is placed on a resource's page with `on`, but the home dashboard shows each of the panel's widgets: drop the `on`
 ```
 
-`on` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../resources/widgets.md) shows. Remove it from the widgets of a dashboard, a schema page and the panel.
+`on` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../../resources/widgets.md#select-resource-page-kinds) shows. Remove it from the widgets of a dashboard, a schema page and the panel.
 
 ### A dashboard's widgets and the panel's
 
@@ -337,7 +337,7 @@ Remove the argument, or take the declaration out of its cluster. A nested resour
 the `orders` resource doesn't say whose its records are, in a panel whose tenants are `Store`: own them with `tenant = Store, tenant_ownership_relationship = ..`, or share them between every tenant with `without_tenant_scope`
 ```
 
-Declare the tenant that owns each resource's records, or share them between every tenant with `without_tenant_scope`. [Assign tenant ownership to records](../tenancy/ownership.md) compares the declarations.
+Declare the tenant that owns each resource's records, or share them between every tenant with `without_tenant_scope`. [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership) compares the declarations.
 
 ### A tenant-owned resource in a panel without those tenants
 
@@ -449,7 +449,7 @@ its tenant domain `shop.example.com` isn't a host with one `{tenant}` label, suc
 its tenants answer on their own hosts, `{tenant}.example.com`, where `tenant_route_prefix` has no path to shape: drop it, and find the tenants by their model's route key, as `#[model(route_key = "slug")]` sets it
 ```
 
-Give the host one `{tenant}` label, remove the settings of the path's prefix, and find the tenants by their model's route key. [Serve tenants on their own domains](../tenancy/domains.md) sets one up.
+Give the host one `{tenant}` label, remove the settings of the path's prefix, and find the tenants by their model's route key. [Serve tenants on their own domains](../../users-and-access/tenant-pages.md#domains) sets one up.
 
 ### A subscription that nothing confirms
 
@@ -457,7 +457,7 @@ Give the host one `{tenant}` label, remove the settings of the path's prefix, an
 the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with `.tenant_billing_provider(provider)`
 ```
 
-Register a billing provider that confirms the subscription, as [Require a tenant subscription](../tenancy/billing.md) shows. The message also names each resource and page that requires one.
+Register a billing provider that confirms the subscription, as [Require a tenant subscription](../../users-and-access/tenant-pages.md#billing) shows. The message also names each resource and page that requires one.
 
 ### A billing provider for another model
 
@@ -491,12 +491,12 @@ Choose a slug outside the parent record's own routes, such as `items`: `create`,
 ItemReviewResource nests under OrderItemResource, which is nested itself: nest it under a resource of its own
 ```
 
-The panel binds a nested resource's parent from a resource of its own, so a nested resource nests one level deep. Nest the resource under a resource that has its own pages, or show its records in a relation manager of the nested resource. [Nest a resource under its parent](../resources/nested-resources.md) shows the declaration.
+The panel binds a nested resource's parent from a resource of its own, so a nested resource nests one level deep. Nest the resource under a resource that has its own pages, or show its records in a relation manager of the nested resource. [Nest a resource under its parent](../../resources/relation-managers.md) shows the declaration.
 
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
-- How-to: [Add pages under a record](../resources/record-pages.md)
-- How-to: [Assign tenant ownership to records](../tenancy/ownership.md)
-- How-to: [Add widgets to resource pages](../resources/widgets.md)
+- How-to: [Add pages under a record](../../resources/record-pages.md)
+- How-to: [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership)
+- How-to: [Add widgets to resource pages](../../resources/widgets.md#register-a-list-summary)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

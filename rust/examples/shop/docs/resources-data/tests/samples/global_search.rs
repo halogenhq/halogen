@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/resources/global-search.md.
+//! The test samples of docs/resources/global-search.md.
 
 mod test_inclusion_exclusion {
     //#region resources/global-search/13

@@ -32,7 +32,7 @@ A missing or invalid bearer token returns `401`. The `WWW-Authenticate` challeng
 
 ## Open a resource's operations
 
-Import `halogen::api::ApiAccess`. Add `fn api() -> ApiAccess<Self>` beside `form` and `table` in the resource's `#[halogen::resource]` implementation of `ResourceHooks`. For a [record store](../resources/record-stores.md), use `StoreHooks`. The orders already register both shipping actions and `ItemsRelationManager`.
+Import `halogen::api::ApiAccess`. Add `fn api() -> ApiAccess<Self>` beside `form` and `table` in the resource's `#[halogen::resource]` implementation of `ResourceHooks`. For a [record store](../../resources/record-stores.md), use `StoreHooks`. The orders already register both shipping actions and `ItemsRelationManager`.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/3]{meta='title="src/admin/orders.rs"'}
 
@@ -101,7 +101,7 @@ curl -X POST https://shop.example.com/admin/api/orders/actions/mark-selected-as-
 
 Send `selection.keys` for explicit route keys. A record action takes one key. Omit `selection` for the whole resource. For bulk runs, `all: true` takes optional `filters`, `search`, `read` and `except`. The limit is `max_selectable_records` for synchronous runs and 100,000 records for queued runs.
 
-A [versioned bulk action](../resources/stale-saves.md#cover-other-edit-paths) requires explicit keys. Send each record's tag in `If-Match`. A versioned single-record action needs its tag too.
+A [versioned bulk action](../../resources/lifecycle-hooks.md#stale-saves) requires explicit keys. Send each record's tag in `If-Match`. A versioned single-record action needs its tag too.
 
 The action checks each record's authorization, validates `input` and applies its rate limit. Errors point under `/input` or `/selection`. Read `data` and check every [outcome](../../shared/http-api.md#actions) in `records` for `succeeded`, `rejected`, `failed` or `notAttempted`.
 
@@ -115,11 +115,11 @@ Only the user who started the run can follow it, in the same panel and tenant, f
 
 ## Link related records
 
-`relation_manager` exposes the operations the [manager](../resources/relation-managers.md) offers. Shop's items manager offers no linking or unlinking, so both requests return `403`.
+`relation_manager` exposes the operations the [manager](../../resources/relation-managers.md) offers. Shop's items manager offers no linking or unlinking, so both requests return `403`.
 
 With attach or associate enabled, send `keys` to `POST /admin/api/orders/10263/relationships/items`. The manager checks `update` on the order and the policy for each related record. Success returns `204`. A record the manager can't link gives `422` at `/keys`.
 
-For an attach with a [`join_row_form`](../resources/relation-managers.md#show-the-join-rows-columns), send join row values in `input`. Check pointers such as `/input/lead_time_days`. Send `DELETE` with `keys` to detach or dissociate and read each outcome.
+For an attach with a [`join_row_form`](../../resources/relation-managers.md#show-the-join-rows-columns), send join row values in `input`. Check pointers such as `/input/lead_time_days`. Send `DELETE` with `keys` to detach or dissociate and read each outcome.
 
 ## Shape what scripts read and write
 
@@ -137,13 +137,13 @@ Import `halogen::api::ApiAccess` and select both types in `ProductResource`.
 
 ## Serve a resource without pages
 
-The marketing platform issues Shop's coupons for one store at a time. Keep the [coupon policy and tenant ownership](../tenancy/ownership.md#own-records-through-a-tenant-key). Replace `form` and `table` with `representation` and `input`.
+The marketing platform issues Shop's coupons for one store at a time. Keep the [coupon policy and tenant ownership](../../users-and-access/tenancy.md#own-records-through-a-tenant-key). Replace `form` and `table` with `representation` and `input`.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/10]{meta='title="src/admin/resources/coupons.rs"'}
 
 The resource's browser URLs return `404`. The sidebar, global search and create menu omit it. The API, MCP server and application code read coupons as `CouponCode`.
 
-`IssuedCoupon` derives `Input`, `Validate` and `Fill` as a [fill struct](https://laravel.com/rust/docs/0.x/models#fill-structs). The store supplies `store_id`. Each create or update checks the policy. Halogen validates the struct's rules and the resource's [`rules`](../resources/authorization.md), decodes the input and fills the record. Create and save hooks receive that input. The write event reports changes to the representation's fields, so include only values clients may read.
+`IssuedCoupon` derives `Input`, `Validate` and `Fill` as a [fill struct](https://laravel.com/rust/docs/0.x/models#fill-structs). The store supplies `store_id`. Each create or update checks the policy. Halogen validates the struct's rules and the resource's [`rules`](../../users-and-access/authorization.md), decodes the input and fills the record. Create and save hooks receive that input. The write event reports changes to the representation's fields, so include only values clients may read.
 
 A fill struct writes every declared field. Supply both `code` and `percent_off` on create and update. OpenAPI requires both on `PATCH`. Without `input`, opening create or update fails the boot check. So does `ApiAccess::input`, which fills a form that the resource doesn't have.
 
@@ -176,15 +176,15 @@ Boot requires each exposed name to resolve to exactly one page or the panel. A r
 
 ## Tenants and nested resources
 
-A [tenant panel](../tenancy/index.md) serves `/admin/{tenant}/api` or `/admin/api` on the tenant's host. Missing membership, a [token restricted to other tenants](access.md#limit-a-token-to-some-tenants) and another tenant's record all give `404`.
+A [tenant panel](../../users-and-access/tenancy.md) serves `/admin/{tenant}/api` or `/admin/api` on the tenant's host. Missing membership, a [token restricted to other tenants](access.md#limit-a-token-to-some-tenants) and another tenant's record all give `404`.
 
-Call a [nested resource](../resources/nested-resources.md) at `/admin/api/{parent}/{parent_key}/{resource}`. Halogen checks the parent's scope and `view` first. A child under the wrong parent returns `404`.
+Call a [nested resource](../../resources/relation-managers.md#nested-resources) at `/admin/api/{parent}/{parent_key}/{resource}`. Halogen checks the parent's scope and `view` first. A child under the wrong parent returns `404`.
 
 ## Limits and origin
 
 Each user gets 120 calls per minute across tokens, including up to 30 writes and action calls. Set `Api::rate_limit` and `Api::write_rate_limit` with `laravel::rate_limit::Limit`. After `429`, wait for `Retry-After`.
 
-[Write events](../reference/events.md#write-events) and `AuthorizationDenied` on a policy refusal carry `Origin::Api`. It holds the credential ID and the personal token's name or OAuth client's name. The [activity log](../resources/activity-log.md#understand-recorded-events) shows “Olivia Martin via the API”.
+[Write events](../reference/events.md#write-events) and `AuthorizationDenied` on a policy refusal carry `Origin::Api`. It holds the credential ID and the personal token's name or OAuth client's name. The [activity log](../../resources/activity-log.md#understand-recorded-events) shows “Olivia Martin via the API”.
 
 ## Export the API description
 
@@ -208,4 +208,4 @@ Enable `contract-checks` to validate list pages, search results, action results 
 
 - [Test the HTTP API](../testing/http-api.md) covers stale tags, rejected input and queued actions.
 - [One panel, three interfaces](../concepts/three-doors.md) explains how the interfaces share policies.
-- [Stale saves](../resources/stale-saves.md) explains how to choose a version column.
+- [Stale saves](../../resources/lifecycle-hooks.md#stale-saves) explains how to choose a version column.

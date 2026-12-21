@@ -4,7 +4,7 @@ description: Create the application, define team roles, install the panel and si
 type: tutorial
 related:
   - getting-started/installation
-  - users-and-access/panel-access
+  - users-and-access
   - panels/branding
   - tutorial/products
 prerequisites:
@@ -70,7 +70,7 @@ laravel halogen:install
 
 Follow the installer's report for any module declarations it leaves to you. Look for `tests/panel_boots.rs` and `providers.add(admin::panel());`. Once the panel is registered, remove the temporary provider. The panel supplies its own commands.
 
-Set the [panel access rule](../users-and-access/panel-access.md) in `AdminPolicy`. Export it from `src/policies/mod.rs`.
+Set the [panel access rule](../../users-and-access/index.md#panel-access) in `AdminPolicy`. Export it from `src/policies/mod.rs`.
 
 ::include[../../../rust/examples/shop/src/policies/admin.rs#tutorial/set-up/8]{meta='title="src/policies/admin.rs"'}
 

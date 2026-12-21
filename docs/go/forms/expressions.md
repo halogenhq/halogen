@@ -14,7 +14,7 @@ filament: Conditional fields
 
 Use an expression when a field's visibility, availability or requirement depends on another value in the form. The browser and the server evaluate the same expression.
 
-Before you start, declare the fields that the expression reads in the same form. A decision that depends on the user belongs to a field's `VisibleFor` and `EditableFor` [abilities](field-authorization.md), not to an expression over the form's values.
+Before you start, declare the fields that the expression reads in the same form. A decision that depends on the user belongs to a field's `VisibleFor` and `EditableFor` [abilities](../../users-and-access/authorization.md#field-authorization), not to an expression over the form's values.
 
 ## Show a field while another holds a value
 

@@ -143,8 +143,8 @@ Some setters add to what the panel holds. Others hold one value, which the panel
 | `multi_factor_authentication_provider` | A second factor after the panel's providers, or the panel's only one |
 | `content_security_policy` | Sources to allow in a directive, beside those allowed before |
 | `widget`, `widget_with` | [Home dashboard widgets](#widgets) after the dashboard's own |
-| `resources_with` | [Actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) on every resource, the plugins' resources among them, after those added before |
-| `authorize_with` | An [authorization hook](../resources/authorization.md#answer-before-the-policies) that answers before the policies, after the hooks added before |
+| `resources_with` | [Actions, columns and filters](../../resources/pages.md#extend-several-lists) on every resource, the plugins' resources among them, after those added before |
+| `authorize_with` | An [authorization hook](../../users-and-access/authorization.md#answer-before-the-policies) that answers before the policies, after the hooks added before |
 | `catalog` | A [catalog](#labels-and-translations), which the panel registers once, however many plugins add it |
 
 `SupplierCatalog` adds the **Catalog** group and a link to the supplier's catalog. It also allows the supplier's product images with `Directive::ImgSrc`.
@@ -153,7 +153,7 @@ Some setters add to what the panel holds. Others hold one value, which the panel
 
 Shop gives **Catalog** the `Store` icon, so the group keeps its icon and place, and the link joins its items. On a panel without that group, the plugin adds it with `Package`. The panel's policy keeps every source that the panel allowed, since the setter only adds.
 
-A [second factor's provider](../users-and-access/mfa.md#add-a-provider-of-your-own) whose ID another provider has fails the boot, whoever adds it.
+A [second factor's provider](../../users-and-access/mfa.md#add-a-provider-of-your-own) whose ID another provider has fails the boot, whoever adds it.
 
 ### Settings of one value
 
@@ -220,7 +220,7 @@ The field's rules, visibility and conditions gate the value as they gate a colum
 
 A page of the plugin's over its own table filters by the values that its rows hold. A select filter reads those choices for the user on each visit with [`options_with`](../../tables/filters.md#options_with), outside the resource's schema.
 
-The application's own lists filter by the plugin's rows through a [`PanelFilter`](../resources/list-page.md#add-a-filter), which `resources_with` adds to each resource with `add_filter`, such as the products by a plugin's tags. Its `keys` callback queries the plugin's tables alone and selects the keys of the records to keep.
+The application's own lists filter by the plugin's rows through a [`PanelFilter`](../../resources/pages.md#extend-several-lists), which `resources_with` adds to each resource with `add_filter`, such as the products by a plugin's tags. Its `keys` callback queries the plugin's tables alone and selects the keys of the records to keep.
 
 ## Dashboard widgets [#widgets]
 
@@ -314,7 +314,7 @@ A plugin's route identifies no tenant by itself. A plugin that can't serve a pan
 
 A plugin listens to the resources' [write events](../reference/events.md#write-events) with listeners that its service provider registers. A listener marked `at_dispatch` runs inside the write's transaction, so its own writes commit or roll back with the record. An event names its resource by slug, so a plugin that follows one of the application's resources compares the event's `resource` with that slug. `halogen::tenancy::id()` and `key` read the request's tenant.
 
-An event's `changes` hold the form's columns that the write changed. An action that writes the plugin's own rows, such as a product's reorder point, reports each change with `halogen::action::changed(ActionChange::new(..))`. The record's `ActionRan`, or each record's `BulkActionRan` in a bulk run, carries it in `action_changes`, and the [activity log](../resources/activity-log.md#record-an-actions-own-changes) shows it after the form's fields.
+An event's `changes` hold the form's columns that the write changed. An action that writes the plugin's own rows, such as a product's reorder point, reports each change with `halogen::action::changed(ActionChange::new(..))`. The record's `ActionRan`, or each record's `BulkActionRan` in a bulk run, carries it in `action_changes`, and the [activity log](../../resources/activity-log.md#record-an-actions-own-changes) shows it after the form's fields.
 
 ## Actions that call a service
 

@@ -5,7 +5,7 @@ type: reference
 related:
   - infolists/entry-basics
   - tables/text-column
-  - resources/view-page
+  - resources/pages
   - panels/languages
   - testing/resources
 prerequisites:
@@ -539,7 +539,7 @@ The [View test](../testing/resources.md) creates a product, opens it by its slug
 
 ## See also
 
-- How-to: [Add a View page](../resources/view-page.md)
+- How-to: [Add a View page](../../resources/pages.md)
 - Reference: [Entry basics](entry-basics.md)
 - Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

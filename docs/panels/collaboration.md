@@ -6,7 +6,7 @@ related:
   - panels/realtime
   - panels/notifications
   - forms/rich-editor
-  - resources/stale-saves
+  - resources/lifecycle-hooks
   - testing/events-and-notifications
 ---
 
@@ -48,7 +48,7 @@ The first editor starts a missing draft from the stored description. As people t
 
 Anyone editing the document can save an image that a colleague attached. On save, stored paths replace the draft's upload tokens.
 
-**Save** submits the shared value with the other fields. Authorization, validation and the [record version check](../rust/resources/stale-saves.md) still apply. Closing the editor without saving leaves the shared draft available to colleagues.
+**Save** submits the shared value with the other fields. Authorization, validation and the [record version check](../resources/lifecycle-hooks.md) still apply. Closing the editor without saving leaves the shared draft available to colleagues.
 
 ### Prune idle drafts
 

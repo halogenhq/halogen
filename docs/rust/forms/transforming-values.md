@@ -68,7 +68,7 @@ On load, typed hydration runs before JSON formatting. On submit, Halogen strips 
 
 ## Change several values at once
 
-Use [resource hooks](../resources/lifecycle-hooks.md) when the conversion needs the record or several fields. Prepare values in `mutate_before_fill`. Change typed write data in `mutate_before_create` or `mutate_before_save`. For a server assignment based on the creating user, use [Hidden](hidden.md).
+Use [resource hooks](../../resources/lifecycle-hooks.md) when the conversion needs the record or several fields. Prepare values in `mutate_before_fill`. Change typed write data in `mutate_before_create` or `mutate_before_save`. For a server assignment based on the creating user, use [Hidden](hidden.md).
 
 ## Troubleshooting
 

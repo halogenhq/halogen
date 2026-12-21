@@ -1,4 +1,4 @@
-//! The samples of docs/rust/resources/lenses.md.
+//! The samples of docs/resources/lenses.md.
 
 pub mod list_low_stock {
     //#region resources/lenses/1

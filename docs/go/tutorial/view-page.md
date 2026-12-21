@@ -3,7 +3,7 @@ title: Show an order
 description: Give the team a read-only order summary and a list of the lines to pack, with editing under the same order.
 type: tutorial
 related:
-  - resources/view-page
+  - resources/pages
   - infolists
   - tutorial/dashboard
 prerequisites:
@@ -32,7 +32,7 @@ Replace the `RecordActions` call. Leave `ToolbarActions` in place.
 
 ::include[../../../go/examples/shop/docs/tutorial/admin/order_pages.go#tutorial/view-page/2]{meta='title="admin/order_pages.go"'}
 
-Choose **View** in a row's menu. Both roles can open the [View page](../resources/view-page.md) because the order policy allows both to update it and supplies no separate View ability.
+Choose **View** in a row's menu. Both roles can open the [View page](../../resources/pages.md#view-page) because the order policy allows both to update it and supplies no separate View ability.
 
 ## Items have a policy and resource
 
@@ -50,7 +50,7 @@ Create the resource in package `admin`. Its own form asks for an order and a pro
 
 ## The record page includes its lines
 
-Add a [relation manager](../resources/relation-managers.md) for `Order.Items`. In this form the open order supplies the parent, so Sam only chooses the product, quantity and unit price.
+Add a [relation manager](../../resources/relation-managers.md) for `Order.Items`. In this form the open order supplies the parent, so Sam only chooses the product, quantity and unit price.
 
 ::include[../../../go/examples/shop/admin/items.go#tutorial/view-page/5]{meta='title="admin/items.go"'}
 
