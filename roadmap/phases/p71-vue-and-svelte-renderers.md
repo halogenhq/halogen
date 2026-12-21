@@ -560,7 +560,7 @@
 - **The coverage map.** The demo's README names the renderer setting and each renderer's components.
 
 **Acceptance**
-- `npm run check`, `types:check`, `test` and `build` pass at the root with the three renderers, and the neutrality gate passes with nothing excluded but each renderer's packages and the apps.
+- `npm run check`, `types:check`, `test` and `build` pass at the root with the three renderers, and nothing but each renderer's packages and the apps names a framework (D57).
 - Each renderer passes `runCorpus` and `runElements` with axe, and its crate and Go package pass the renderer conformance of their language.
 - The Forge's browser suite passes under each renderer on every engine against the Rust backend, and P70 T70.54 runs it against the Go backend.
 - A host on Vue or Svelte installs Halogen with `cargo add halogen halogen-vue` or `go get` of the module and its renderer, with no Node step, and `make:halogen-component` writes a component in the panel's framework.
