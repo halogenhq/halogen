@@ -224,8 +224,9 @@ impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
     }
 }
 
-/// The user whom the plugin directory's check signs in.
+/// The user whom the plugin directory's check signs in: its `Default`, who holds no role.
 #[model(table = "users")]
+#[derive(Default)]
 pub struct CheckUser {
     pub id: i64,
 }
