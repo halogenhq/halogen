@@ -36,7 +36,7 @@ A [personal access token](../../integrations/access.md#token-panel) belongs to t
 | Authenticate a token from another panel    | After looking up the ID and verifying the secret, the server returns the same `401` as for an unknown token, even on a shared table.         |
 | Authenticate a token with an empty `panel` | `Authenticate` returns `ai.ErrTokenWithoutPanel`. The server returns `401` with an `error_description` asking the user to replace the token. |
 
-Follow the [0.5 token migration](../upgrade/0-5.md#token-panel) before serving requests. Add the migration for `halogen_access_tokens.panel` to `migrations.All`. Assign each token you intend to keep to its known issuer. Leave uncertain rows empty and have users replace those tokens. Moving a panel also changes the value to match.
+Follow the [0.5 token migration](../../upgrade/0-5.md#token-panel) before serving requests. Add the migration for `halogen_access_tokens.panel` to `migrations.All`. Assign each token you intend to keep to its known issuer. Leave uncertain rows empty and have users replace those tokens. Moving a panel also changes the value to match.
 
 ### The tenant in the URL
 

@@ -28,7 +28,7 @@ Install `halogenhq.dev/halogen` with `go get halogenhq.dev/halogen@v0.5.0`. The 
 
 The module requires `go.laravel.com v0.4.0`. Go keeps a higher 0.4 patch required by your application. Minimum version selection sets no upper bound. Another requirement can select 0.5 or a pseudo-version from Laravel's `0.x` branch, as a Laravel Cloud starter can. Those builds may contain incompatible changes.
 
-Keep Laravel Go on 0.4 until you move to Halogen 0.6.0 for Laravel 0.5. Read [Laravel's upgrade guide](https://laravel.com/go/docs/upgrading) when you change framework minors. For a panel built from a Halogen development commit, follow [Upgrade to 0.5](../upgrade/0-5.md).
+Keep Laravel Go on 0.4 until you move to Halogen 0.6.0 for Laravel 0.5. Read [Laravel's upgrade guide](https://laravel.com/go/docs/upgrading) when you change framework minors. For a panel built from a Halogen development commit, follow [Upgrade to 0.5](../../upgrade/0-5.md).
 
 CI tests the minimum framework version on pull requests, the latest compatible patch nightly and Laravel's `0.x` branch weekly. The weekly run catches changes ahead of the next minor.
 

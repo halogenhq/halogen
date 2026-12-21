@@ -29,7 +29,7 @@ The caret requirement `laravel-rust = "0.4.0"` accepts 0.4 patches and excludes 
 
 Install matching releases of `halogen` and `halogen-react`. Halogen crates require exact versions of each other, so Cargo rejects a mix. Use the schema types and macros re-exported by `halogen` without adding their crates. Commit `Cargo.lock` to record the versions Cargo selects.
 
-Before 1.0, a Halogen minor can change public APIs and only the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) and [changelog](../../shared/support-policy.md#changelog). When changing Laravel minors, follow [Laravel's upgrade guide](https://laravel.com/rust/docs/upgrading) too.
+Before 1.0, a Halogen minor can change public APIs and only the latest minor receives fixes. Read the [upgrade guides](../../upgrade/index.md) and [changelog](../../shared/support-policy.md#changelog). When changing Laravel minors, follow [Laravel's upgrade guide](https://laravel.com/rust/docs/upgrading) too.
 
 CI tests the minimum framework version on pull requests, the latest compatible patch nightly and Laravel's `0.x` branch weekly. The weekly run catches changes ahead of the next minor.
 

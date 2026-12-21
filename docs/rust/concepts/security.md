@@ -34,7 +34,7 @@ A [personal access token](../../integrations/access.md#token-panel) belongs to t
 - Authentication looks up the token by ID, verifies the secret and checks the stored panel. Another panel's token gets the same `401` as an unknown token.
 - A token with an empty `panel` also gets `401`. The challenge's `error_description` tells the user to replace it.
 
-Before serving requests, follow the [0.5 token migration](../upgrade/0-5.md#token-panel). Add `panel: String` to `AccessToken` and migrate `halogen_access_tokens`. Assign only tokens whose issuing panel you can identify. If you move a panel, migrate its tokens to the intended domain and path or have users replace them.
+Before serving requests, follow the [0.5 token migration](../../upgrade/0-5.md#token-panel). Add `panel: String` to `AccessToken` and migrate `halogen_access_tokens`. Assign only tokens whose issuing panel you can identify. If you move a panel, migrate its tokens to the intended domain and path or have users replace them.
 
 ### The tenant in the URL
 
