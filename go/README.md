@@ -1,22 +1,28 @@
 # halogenhq.dev/halogen
 
-[![Version](https://img.shields.io/badge/version-untagged-lightgrey)](https://github.com/halogenhq/halogen/tree/main/go) [![Go Reference](https://pkg.go.dev/badge/halogenhq.dev/halogen.svg)](https://pkg.go.dev/halogenhq.dev/halogen)
+[![Go Reference](https://pkg.go.dev/badge/halogenhq.dev/halogen.svg)](https://pkg.go.dev/halogenhq.dev/halogen)
 
 Open-source admin panels for Laravel.
 
-This module is Halogen for Laravel Go: the panel, the resource builders and the request handlers. Builders bind to pointers into your model's fields, resolved to columns when the panel registers. Policies guard every record before the panel sends its schema through Inertia to the renderer. The React renderer, `halogenhq.dev/halogen/react`, serves its prebuilt bundle without a Node process.
+This module is Halogen for Laravel Go: the panel, the resource builders and the request handlers.
+
+Pass pointers to model fields into the builders. The panel resolves them to columns at registration and checks policies before sending records and schema through Inertia. The React renderer in `halogenhq.dev/halogen/react` embeds its bundle, so the panel runs without Node.
 
 ## Install
 
+Use Go 1.27 or later and Laravel Go 0.4. Halogen 0.5 requires `go.laravel.com v0.4.0`.
+
 ```shell
-go get halogenhq.dev/halogen/console@main
+go get halogenhq.dev/halogen@v0.5.0
 ```
 
-The module is untagged until Halogen 0.5.0, when `go/v0.5.0` tags it beside the crates. Pin the resolved pseudo-version for repeatable builds; the [support policy](https://halogenhq.dev/docs/main/shared/support-policy) describes how it joins tagged releases.
+The first Go tag, `go/v0.5.0`, points to the same commit as `v0.5.0` for the crates and npm packages. Each release uses that pair of tags with its own version. See the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) for fix coverage.
+
+Follow the [installation guide](https://halogenhq.dev/go/docs/0.x/getting-started/installation) to register the commands, panel and renderer.
 
 ## Example
 
-This excerpt from [Go Shop](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/admin/products.go) uses its `models` and `policies` packages, plus `halogenhq.dev/halogen/form` and `halogenhq.dev/halogen/table`. The panel's package declares `panels`, `Resource` and `Policy` once, for its user type:
+[Go Shop](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/admin/products.go) defines `panels`, `Resource` and `Policy` once for the panel's user type. This excerpt uses Shop's `models` and `policies` with `halogenhq.dev/halogen/form` and `halogenhq.dev/halogen/table`.
 
 ```go
 func Products() *Resource[models.Product] {
@@ -34,7 +40,7 @@ func Products() *Resource[models.Product] {
 }
 ```
 
-Keep the model's other required fields in its form. The [Go installation guide](https://halogenhq.dev/go/docs/main/getting-started/installation) registers the panel and the renderer.
+Include the product's other required fields when you build its form.
 
 ## License
 

@@ -11,27 +11,27 @@ prerequisites:
   - getting-started/installation
 ---
 
-Give your agent the documentation that ships with your [installed panel](installation.md) and a way to inspect the running application. The local `halogen:mcp` command uses the [Go MCP SDK](https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk/mcp) over standard input and output. It opens no HTTP route and needs no panel access token.
+Connect your agent to `halogen:mcp` to inspect your [installed panel](installation.md) and search its bundled documentation. The local command uses the [Go MCP SDK](https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk/mcp) over standard input and output. It needs no HTTP route or panel token.
 
 ## Install the skill
 
-From the application root, run the installer against your existing panel.
+Run the installer in the application root.
 
 ```shell
 laravel halogen:install --agents
 ```
 
-The installer writes `.agents/skills/halogen/SKILL.md` beside the Laravel Go skills and prints the server command. Link that directory where your agent looks for skills. Keep project conventions in your own instructions. The installer preserves an existing skill, so move your edits aside before installing another copy.
+The command prints the server command and writes `.agents/skills/halogen/SKILL.md` alongside Laravel Go's skills. Link the directory where your agent expects skills. Keep project conventions separately. Move an edited skill aside before reinstalling because the installer preserves existing files.
 
 ## Register the development server
 
-Set `APP_ENV=local` for development. Check that [the command provider](installation.md#add-the-dependencies-and-command-provider) is in `Packages` in `bootstrap/app.go` alongside the panels. Start the server once to allow time for compilation.
+Set `APP_ENV=local`. Confirm that `Packages` in `bootstrap/app.go` includes the [command provider](installation.md#add-the-dependencies-and-command-provider) alongside the panels. Run the command once to let Go compile it.
 
 ```shell
 go run -tags halogen_dev_mcp . halogen:mcp
 ```
 
-The server waits for the client to send a message. Stop this first run with `Ctrl+C`. Have your agent start the same command in the application root. For a client that reads `.mcp.json`, use this entry.
+Stop it with `Ctrl+C` when it waits for client input. Configure the agent to start it in the application root. For clients that use `.mcp.json`, add this entry.
 
 ```json {title=".mcp.json"}
 {
@@ -45,18 +45,18 @@ The server waits for the client to send a message. Stop this first run with `Ctr
 }
 ```
 
-Keep the build tag off the deployment command. It includes the development tools and embedded documentation. The [panel's MCP server](../integrations/mcp-server.md) has separate registration and access rules.
+The build tag includes development tools and embedded documentation. Omit it from production builds. The [panel MCP server](../integrations/mcp-server.md) has its own registration and access rules.
 
 ## Let the agent read the documentation
 
-Ask the agent to look up a method before editing the resource. Both tools work offline.
+Ask the agent to check method names before editing a resource. Both lookups work offline.
 
 | Tool | Arguments | Result |
 |---|---|---|
 | `search-docs` | `query` and optionally `page` | Up to ten matching sections with paths, headings and excerpts. Set `page` to `forms` or `forms/text-input` to narrow the search. |
 | `read-doc` | `page` and optionally `heading` | Markdown with the Shop samples. Pass a heading from the search to include that section and its subsections. |
 
-Without MCP, use the [Go documentation index](https://halogenhq.dev/llms.mdx/go/docs/main/llms.txt) or [all the Go pages in one file](https://halogenhq.dev/llms.mdx/go/docs/main/llms-full.txt). Those files follow `main`. Check the installed version with `go list -m halogenhq.dev/halogen`.
+Without MCP, check `go list -m halogenhq.dev/halogen`. For the latest release, use the [Go index](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms.txt) or [all the Go pages in one file](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms-full.txt). Use `main` in place of `0.x` for development builds from that branch.
 
 ## Let the agent inspect the panels
 
@@ -67,29 +67,29 @@ Without MCP, use the [Go documentation index](https://halogenhq.dev/llms.mdx/go/
 | `page-schema` | `panel`, `resource`, `page`, `as` | The schema and header actions for the user whose key you pass as a string |
 | `doctor` | None | [Inspection findings](../deployment/doctor.md) for each panel |
 
-Use the panel ID and resource slug from `list-resources`. Choose a declared page from `index`, `create`, `edit` and `view`. For example, compare the Orders list for two local users by changing `as`. A tenant panel uses each user's default tenant.
+Take the panel ID and resource slug from `list-resources`. Pick a declared `index`, `create`, `edit` or `view` page. Change `as` to compare the Orders list for two local users. Tenant panels use each user's default tenant.
 
 ## Know what the server shares
 
-The tools return declarations without record values. `page-schema` looks up the user and checks panel entry. It checks list and create access for those pages. It takes no record key, so test permission to edit a particular order with a request.
+The tools show declarations without record values. `page-schema` looks up the user and checks admission plus list or create access where applicable. It takes no record key. Test permission to edit a particular order with a request.
 
-Halogen redacts secrets, dates and user-dependent defaults. Treat labels and help text as application data. The tools advertise read-only access. The doctor's disk check writes and deletes a probe file. Outside `local` and `testing`, the server lists no tools and explains why in its instructions.
+Halogen redacts secrets, dates and user-dependent defaults. Treat help and labels as data. The tools advertise read-only access, though the doctor's disk check creates and deletes a probe file. Outside `local` and `testing`, the server explains the restriction and advertises no tools.
 
 ## Give the agent a task it can check
 
-For Shop's shipping action, ask the agent to find the policy, identify which orders can ship and test a selection that mixes open and shipped orders. Specify what should happen to each order.
+For Shop's shipping action, ask the agent to trace the policy and determine which orders can ship. Give the expected outcome for each order in a mixed selection of open and shipped orders and request a test.
 
-After changing code, restart the server so it loads the changed declarations. Run the [panel boot test](../testing/smoke-tests.md#check-that-the-panel-boots), check the affected requests and ask for the doctor's findings.
+Restart the server after edits to reload declarations. Run the [panel boot test](../testing/smoke-tests.md#check-that-the-panel-boots), exercise affected requests and review the doctor's findings.
 
 ## Troubleshooting
 
 ### The agent suggests a method that doesn't exist
 
-Compare `search-docs` with the installed type, for example `go doc halogenhq.dev/halogen/form.TextInput`. Check that the agent runs in the module that owns the panel.
+Confirm that the agent runs in the panel's module. Compare `search-docs` results with the installed signature using `go doc halogenhq.dev/halogen/form.TextInput`.
 
 ### The agent sees no tools
 
-An unknown command usually means the build lacks `halogen_dev_mcp` or `Packages` lacks `console.New[models.User]()`. Run the command directly to see startup errors. If it starts, check the environment it inherited from the client.
+Run the command directly. If it's unknown, check `halogen_dev_mcp` and `console.New[models.User]()` in `Packages`. If startup succeeds, inspect the environment inherited from the client.
 
 ### The server refuses to start
 
@@ -97,7 +97,7 @@ An unknown command usually means the build lacks `halogen_dev_mcp` or `Packages`
 `halogen:mcp` answers on the standard output, where the application writes its log: start it with `LOG_CHANNEL=stderr`
 ```
 
-Reserve standard output for MCP messages. Remove `stdout` from the configured log channels and restart the command with `LOG_CHANNEL=stderr`.
+Keep standard output for MCP. Remove `stdout` from log channels and restart with `LOG_CHANNEL=stderr`.
 
 ## See also
 
