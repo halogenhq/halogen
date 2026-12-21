@@ -1,5 +1,5 @@
 // Package admin holds the reports dashboard that only the admins read, of the
-// page "Build a dashboard" (docs/widgets/dashboards.md).
+// page "Dashboards" (docs/widgets/dashboards.md).
 package admin
 
 //#region widgets/dashboards/3

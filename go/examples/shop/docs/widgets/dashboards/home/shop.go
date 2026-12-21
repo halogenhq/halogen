@@ -12,9 +12,3 @@ import (
 func Orders() *halogen.Resource[models.Order, models.User] {
 	return shop.Orders()
 }
-
-// OrderItems is Shop's own resource of the orders' lines, which bounds the
-// lines that an order's page lists.
-func OrderItems() *halogen.Resource[models.OrderItem, models.User] {
-	return shop.OrderItems()
-}

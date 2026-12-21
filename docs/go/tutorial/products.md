@@ -5,7 +5,7 @@ type: tutorial
 related:
   - forms/text-input
   - forms/file-upload
-  - tables/filter-basics
+  - tables/filters
   - tutorial/roles
 prerequisites:
   - tutorial/set-up
@@ -35,7 +35,7 @@ Replace the generated functions. Each takes `context.Context`, and the table def
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#tutorial/products/3]{meta='title="database/migrations/create_products_table.go"'}
 
-For the extension migration, import `go.laravel.com/db` beside `context`. PostgreSQL folds accents with `unaccent` when the list [searches](../tables/search.md), and the migration checks the dialect before it runs the statement. Your database user needs permission to install the extension when it's absent.
+For the extension migration, import `go.laravel.com/db` beside `context`. PostgreSQL folds accents with `unaccent` when the list [searches](../../tables/search.md), and the migration checks the dialect before it runs the statement. Your database user needs permission to install the extension when it's absent.
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#tutorial/products/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
@@ -85,11 +85,11 @@ Build the resource. The form and the table receive a product whose field pointer
 
 ::include[../../../go/examples/shop/docs/tutorial/admin/products.go#tutorial/products/9]{meta='title="admin/products.go"'}
 
-The slug follows the name until you edit it. The database backs the form's checks for a unique slug and SKU. The price input takes amounts from zero up, and the list shows them in USD. The [category tree](../forms/tree-selects.md) arranges the categories by their parents and saves your choice to the product's category. The [upload field](../forms/file-upload.md) keeps up to eight photos on the public disk.
+The slug follows the name until you edit it. The database backs the form's checks for a unique slug and SKU. The price input takes amounts from zero up, and the list shows them in USD. The [category tree](../../forms/relationship-select.md#tree-selects) arranges the categories by their parents and saves your choice to the product's category. The [upload field](../../forms/file-upload.md) keeps up to eight photos on the public disk.
 
 ## Categories edit in modals under the catalog
 
-Mark the categories' resource [simple](../resources/simple-resources.md) with `Simple`, to create and edit categories from the list in a modal. The parent's tree writes the category's own parent, and `IgnoreRecord` leaves out the category you're editing and its descendants.
+Mark the categories' resource [simple](../../resources/pages.md#simple-resources) with `Simple`, to create and edit categories from the list in a modal. The parent's tree writes the category's own parent, and `IgnoreRecord` leaves out the category you're editing and its descendants.
 
 ::include[../../../go/examples/shop/docs/tutorial/admin/categories.go#tutorial/products/10]{meta='title="admin/categories.go"'}
 

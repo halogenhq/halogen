@@ -1,4 +1,4 @@
-//! The samples of docs/rust/extending/asset-modules.md.
+//! The samples of docs/extending/asset-modules.md.
 
 pub mod new {
     //#region extending/asset-modules/1

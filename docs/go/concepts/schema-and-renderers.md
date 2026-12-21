@@ -4,7 +4,7 @@ description: Understand what the server declares, what crosses the wire and when
 type: explanation
 related:
   - shared/schema
-  - extending/renderer-integration
+  - extending/asset-modules
   - concepts/type-safety
   - getting-started/compatibility
 ---
@@ -17,7 +17,7 @@ Builders take pointers to the fields of a Laravel Go model and produce schema va
 
 ::include[../../../go/examples/shop/docs/concepts/schema-and-renderers/admin/products.go#concepts/schema-and-renderers/1]{meta='title="admin/products.go"'}
 
-The browser receives field names, labels and options such as `maxLength`. A field's name is its column's, so `category_id` stays snake_case whatever the Go field is called. Labels from a catalog are resolved in the request's locale before serialization. An icon travels as its name and its [drawing](../../shared/icons.md#drawings), so the browser needs no request to show it.
+The browser receives field names, labels and options such as `maxLength`. A field's name is its column's, so `category_id` stays snake_case whatever the Go field is called. Labels from a catalog are resolved in the request's locale before serialization. An icon travels as its name and its [drawing](../../shared/catalog.md#drawings), so the browser needs no request to show it.
 
 Functions, policies and hooks remain server code. Their answers can enter page props; their code doesn't. Expressions passed to `VisibleWhen` are data that both the browser and the server evaluate.
 
@@ -47,7 +47,7 @@ Record projection follows what the page declares. A list's row holds its route k
 
 The panel names its renderer with `Renderer(react.New())`, and registers it. The `halogenhq.dev/halogen/react` package embeds the built assets of `@halogenhq/react` with `//go:embed`, so a deployed panel serves them from its binary, under `/vendor/halogen-react/`. Ordinary Go resource changes need neither a Node server nor a frontend build.
 
-Frontend work is appropriate for a custom component, custom page, custom element, theme or asset module. Its build belongs to your extension, which the panel loads with `AssetModules` and `Theme`. The server still declares props and checks access. The shared guides cover the browser half, starting with [Draw custom fields, columns, entries and hook content](../../shared/custom-components.md).
+Frontend work is appropriate for a custom component, custom page, custom element, theme or asset module. Its build belongs to your extension, which the panel loads with `AssetModules` and `Theme`. The server still declares props and checks access. The shared guides cover the browser half, starting with [Draw custom fields, columns, entries and hook content](../../extending/custom-components.md#draw).
 
 CI copies the renderer bundle from `packages/react/dist/panel` to `go/react/dist`. It also copies Lucide's drawings and both [interface catalogs](../../panels/languages.md) into the backend package. English and Vietnamese come from `packages/core/lang`. The server merges any application overrides before the browser loads the messages.
 

@@ -1,4 +1,6 @@
-//! The samples of docs/rust/tables/grouping.md.
+//! The samples of docs/tables/grouping.md.
+
+pub mod summaries;
 
 pub mod offer_groups {
     //#region tables/grouping/1

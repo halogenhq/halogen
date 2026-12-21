@@ -1,4 +1,8 @@
-//! The samples of docs/rust/forms/field-basics.md.
+//! The samples of docs/forms/field-basics.md.
+
+pub mod extra_inputs;
+pub mod form_actions;
+pub mod hidden;
 
 pub mod usage {
     //#region forms/field-basics/1
@@ -274,7 +278,7 @@ pub mod default_2 {
     //#endregion forms/field-basics/18
 }
 
-pub mod hidden {
+pub mod hidden_on {
     //#region forms/field-basics/19
     use halogen::form::{DateTimePicker, Form, Operation};
 

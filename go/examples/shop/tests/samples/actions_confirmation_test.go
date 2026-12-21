@@ -14,7 +14,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	confirmation "shop/docs/actions/confirmation/admin"
+	confirmation "shop/docs/actions/modals/confirmation"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

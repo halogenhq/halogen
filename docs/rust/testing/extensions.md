@@ -4,7 +4,7 @@ description: Check plugins in any panel, test a plugin crate on its own, and che
 type: how-to
 related:
   - testing/index
-  - plugins/publish
+  - extending/publish-a-plugin
   - concepts/type-safety
   - concepts/writes
 prerequisites:
@@ -45,7 +45,7 @@ the panel `suppliers` doesn't add the `maintenance-banner` plugin: add it as the
 
 A plugin crate has no application of its own. `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds one around the panel that a test passes it, signed into by the panel's users. Enable Laravel Rust's `database-sqlite` feature in the dev-dependencies. `configure` returns the `ApplicationBuilder`, and `create` builds the application for `#[laravel::test(app = create)]`.
 
-A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) that asks nothing more of it runs on `FixtureUser`. It serializes and deserializes, so a resource whose queued work carries the user runs its jobs with it.
+A [plugin generic over the user](../../extending/publish-a-plugin.md#make-it-generic-over-the-applications-user) that asks nothing more of it runs on `FixtureUser`. It serializes and deserializes, so a resource whose queued work carries the user runs its jobs with it.
 
 ::include[../../../rust/examples/shop/tests/plugin_crate.rs#testing/extensions/3]{meta='title="tests/common/mod.rs"'}
 
@@ -63,7 +63,7 @@ A panel with a queued action shows database notifications. Give the test's panel
 
 Keep this test in a target that uses nothing of an application's crate. Laravel Rust collects every `#[laravel::auth::page]` that the test binary links, and refuses to start when no route serves one. An application's email verification page also needs a user type that derives `MustVerifyEmail`, which these users don't. To test the plugin inside an application, use that application's own `app`.
 
-The plugin directory's check signs in a user of the crate's own, which the crate exports: see [Check a plugin that needs the application's types](../plugins/publish.md#check-a-plugin-that-needs-the-applications-types).
+The plugin directory's check signs in a user of the crate's own, which the crate exports: see [Check a plugin that needs the application's types](../../extending/publish-a-plugin.md#check-a-plugin-that-needs-the-applications-types).
 
 ## Check a custom component's props
 
@@ -98,15 +98,15 @@ Import the renderer's type and call the assertion in a plain test.
 
 The check covers the renderer's ID, its schema version, the bundle's files, the manifest's entry under `PAGES` for each page component, the shared modules, the generator stubs and the stylesheet's path in its npm package. It never reads the npm package.
 
-For a theme, `assert_theme_conforms::<T, R>()` checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../shared/themes.md#the-contracts-version) that the theme targets. Contrast is checked in each mode and density, outside media queries.
+For a theme, `assert_theme_conforms::<T, R>()` checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../extending/themes.md#the-theme-contract) that the theme targets. Contrast is checked in each mode and density, outside media queries.
 
 For an [icon set](../../panels/branding.md#icon-sets), `assert_icon_set_conforms::<S>()` checks the rules that the panel's boot checks: an ID in kebab case, each name under it, each drawing of SVG's basic shapes with their geometry and paint attributes, and a drawing for each custom icon that the set gives a place. It also asks for a custom icon of the set's own for every `IconAlias`, which a published set gives, and names each place that keeps the renderer's icon.
 
-Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
+Use [frontend conformance tests](../../shared/write-a-renderer.md#frontend-conformance) for rendering, custom elements and accessibility.
 
 ## See also
 
-- **How-to** [Package and publish a plugin](../plugins/publish.md)
+- **How-to** [Package and publish a plugin](../../extending/publish-a-plugin.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
 - **Testing** [Smoke-test every resource](smoke-tests.md)
 - **Reference** [Testing helpers and assertions](reference.md)

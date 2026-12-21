@@ -76,7 +76,7 @@ Return a `Panel<User>` from `admin::panel()` and register it with the applicatio
 | `MultiFactorAuthenticationProvider::getManagementSchemaComponents()` | Register a `MultiFactorAuthenticationProvider<User>` with `.provider(..)`. Its `actions` method supplies setup and removal actions.                             |
 | `->resources([...])`, `->pages([...])`                               | Register each type with `.resource::<OrderResource>()` or `.page::<P>()`.                                                                                       |
 | `->plugin(..)`                                                       | `.plugin::<P>()` uses defaults. `.plugin_with(plugin)` takes a configured value.                                                                                |
-| Plugin marketplace                                                   | Check the [plugin directory](../plugins/publish.md#list-it-in-the-plugin-directory) for compatible releases and install the crate with `cargo add`.             |
+| Plugin marketplace                                                   | Check the [plugin directory](../../extending/publish-a-plugin.md#list-it-in-the-plugin-directory) for compatible releases and install the crate with `cargo add`.             |
 
 | Filament 6                                                    | Appearance and navigation                                                                                                          |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -128,7 +128,7 @@ Choose the tenant model on the panel. Declare [ownership](../../users-and-access
 
 ## Resources
 
-Put `#[halogen::resource(model = Order, policy = OrderPolicy)]` on `impl halogen::ResourceHooks for OrderResource`. The compiler checks each [hook](../resources/lifecycle-hooks.md) against its trait. A [record store](../resources/record-stores.md) implements `StoreHooks` and a [relation manager](../resources/relation-managers.md) implements `RelationManagerHooks`.
+Put `#[halogen::resource(model = Order, policy = OrderPolicy)]` on `impl halogen::ResourceHooks for OrderResource`. The compiler checks each [hook](../../resources/lifecycle-hooks.md) against its trait. A [record store](../../resources/record-stores.md) implements `StoreHooks` and a [relation manager](../../resources/relation-managers.md) implements `RelationManagerHooks`.
 
 | Filament 6                                                                     | Resource declaration                                                                                                                           |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -170,7 +170,7 @@ Put `#[halogen::resource(model = Order, policy = OrderPolicy)]` on `impl halogen
 
 ## Forms
 
-Bind each [field](../forms/index.md) to the column it edits. For a related record, supply the column that identifies it and the one the user sees.
+Bind each [field](../../forms/index.md) to the column it edits. For a related record, supply the column that identifies it and the one the user sees.
 
 | Filament 6                                                                     | Field or layout                                                                                                                                      |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -193,7 +193,7 @@ Bind each [field](../forms/index.md) to the column it edits. For a related recor
 | `Builder::make(..)->blocks(..)`                                                | Derive `halogen::Blocks` on the enum. Call `.block(block, build)` for each variant on `Builder::new(column)`.                                        |
 | `Section`, `Fieldset`, `Grid`, `Group`, `Tabs`, `Wizard`, `Flex`, `FusedGroup` | Use the matching layout type.                                                                                                                        |
 | `->columns(['sm' => 2])`, `->columnSpan(..)`                                   | `.columns(Responsive::new(1).from(ContainerSize::Sm, 2))` and `.column_span(2)` use the container width.                                             |
-| A custom field view                                                            | Implement `CustomField` and register the drawing with `registerHalogenComponent` or use a [custom element](../extending/custom-elements.md).         |
+| A custom field view                                                            | Implement `CustomField` and register the drawing with `registerHalogenComponent` or use a [custom element](../../extending/custom-elements.md).         |
 
 | Filament 6                                        | State and validation                                                                                               |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -208,7 +208,7 @@ Bind each [field](../forms/index.md) to the column it edits. For a related recor
 
 ## Tables
 
-A [table](../tables/index.md) declares the columns a user can see and the operations available on them. Shop displays the customer's name through a relationship and groups orders by status.
+A [table](../../tables/index.md) declares the columns a user can see and the operations available on them. Shop displays the customer's name through a relationship and groups orders by status.
 
 | Filament 6                                                          | Columns and presentation                                                                                       |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -242,7 +242,7 @@ A [table](../tables/index.md) declares the columns a user can see and the operat
 
 ## Filters
 
-For a [filter](../tables/filter-basics.md) on a stored value, start with its column. For a condition such as low stock, name the filter and supply the query.
+For a [filter](../../tables/filters.md) on a stored value, start with its column. For a condition such as low stock, name the filter and supply the query.
 
 | Filament 6                                                         | Halogen for Rust                                                                                                              |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -258,7 +258,7 @@ For a [filter](../tables/filter-basics.md) on a stored value, start with its col
 
 ## Infolists
 
-Build a read-only [infolist](../infolists/index.md) in the resource's `infolist` hook. The server omits hidden entry values from the page.
+Build a read-only [infolist](../../infolists/index.md) in the resource's `infolist` hook. The server omits hidden entry values from the page.
 
 | Filament 6                                      | Halogen for Rust                                                                           |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -269,7 +269,7 @@ Build a read-only [infolist](../infolists/index.md) in the resource's `infolist`
 
 ## Actions
 
-Shop declares `MarkAsShipped` once and places it on orders. The [action](../actions/index.md) owns its input, authorization and work. The resource chooses where users can run it.
+Shop declares `MarkAsShipped` once and places it on orders. The [action](../../actions/index.md) owns its input, authorization and work. The resource chooses where users can run it.
 
 | Filament 6                                                            | Halogen for Rust                                                                                                                   |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -328,7 +328,7 @@ These Filament features have no direct setting or generator in a Rust panel.
 
 | Filament 6                                                                                     | Where to put the behavior                                                                                                             |
 | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Livewire components and Blade views                                                            | Build a [custom page](../../panels/pages.md#custom-pages) or [custom component](../extending/custom-components.md) for the Inertia application. |
+| Livewire components and Blade views                                                            | Build a [custom page](../../panels/pages.md#custom-pages) or [custom component](../../extending/custom-components.md) for the Inertia application. |
 | `visibleJs()`, `hiddenJs()`                                                                    | Express the condition with typed fields so the server can check it too.                                                               |
 | Strict authorization switch                                                                    | Declare the required policy methods. A missing one fails compilation.                                                                 |
 | `make:filament-livewire-form`, `make:filament-livewire-table`, `make:filament-livewire-schema` | Put the form or table on a resource, page or widget inside the panel.                                                                 |
@@ -341,12 +341,12 @@ These Filament features have no direct setting or generator in a Rust panel.
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Catch an incompatible field or misspelled hook | Typed columns and trait methods give compiler errors at the declaration.                                                                                                                                            |
 | Check a deployment                             | The [boot check](boot-errors.md) reports configuration problems together. [`halogen:doctor`](commands.md#halogendoctor) inspects tables, columns and indexes.                                                       |
-| Choose how to draw a panel                     | `.renderer::<React>()` selects an embedded bundle. [Custom elements](../extending/custom-elements.md) work across renderers.                                                                                        |
+| Choose how to draw a panel                     | `.renderer::<React>()` selects an embedded bundle. [Custom elements](../../extending/custom-elements.md) work across renderers.                                                                                        |
 | Limit the data sent to a page                  | [Projection](../../users-and-access/authorization.md) restricts values to what the user may see.                                                                                                                              |
-| Show a change while a request runs             | [Optimistic actions](../actions/optimistic.md) use `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` or `.optimistic_with(..)`. A refusal restores the row.                                   |
-| Recover from a write                           | Offer [undo](../actions/undo.md) in a toast or let the user merge a [stale save](../resources/stale-saves.md).                                                                                                      |
+| Show a change while a request runs             | [Optimistic actions](../../actions/results.md) use `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` or `.optimistic_with(..)`. A refusal restores the row.                                   |
+| Recover from a write                           | Offer [undo](../../actions/results.md) in a toast or let the user merge a [stale save](../../resources/lifecycle-hooks.md).                                                                                                      |
 | Check access as different users                | Use [`assert_resource_smoke`](../testing/smoke-tests.md) for pages and writes, `assert_schema_snapshot` for the visible schema and [`assert_tenant_isolation`](../testing/tenancy.md) for tenant boundaries.        |
-| Share work                                     | Register stores for [saved views](../tables/saved-views.md), [activity](../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions) and [collaborative editing](../../panels/collaboration.md#collaborative-editing). |
+| Share work                                     | Register stores for [saved views](../../tables/saved-views.md), [activity](../../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions) and [collaborative editing](../../panels/collaboration.md#collaborative-editing). |
 | Let programs use resources                     | The [MCP server](../../integrations/mcp-server.md), [HTTP API](../../integrations/http-api.md) and [assistant](../../integrations/assistant.md) apply resource policies to the acting user.                                  |
 
 ## See also

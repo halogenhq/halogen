@@ -4,7 +4,7 @@ description: Understand query, prop-transfer and browser costs before choosing p
 type: explanation
 related:
   - tables/large-tables
-  - tables/pagination
+  - tables/search
   - deployment/performance
   - concepts/request-lifecycle
 ---
@@ -17,15 +17,15 @@ The [benchmark](#the-benchmark) measures the server at 10,000 and 1,000,000 rows
 
 Every request to a panel's pages runs its middleware and asks the policy. Halogen computes the costly page props in closures, so a partial reload runs only those of the props it names. The bell's reload asks for the unread count alone, and its gzipped response is 0.2 kB. The whole posts list sends 11.6 kB: the records, the query and each row's abilities. A visit back to the list sends 4.0 kB, since the browser kept the schema and the navigation from the first.
 
-Some props follow the page. The tabs' badge counts arrive after it, all from one query that selects keys and loads no model. The [summaries](../tables/summaries.md) of every matching record come in a request of their own, so the rows wait for neither. A widget's data arrives right after the page, a chart's once it scrolls into view, and an `eager()` widget's with the page. A `lazy()` column computes its values for the rows of the page once the table shows.
+Some props follow the page. The tabs' badge counts arrive after it, all from one query that selects keys and loads no model. The [summaries](../../tables/grouping.md#summaries) of every matching record come in a request of their own, so the rows wait for neither. A widget's data arrives right after the page, a chart's once it scrolls into view, and an `eager()` widget's with the page. A `lazy()` column computes its values for the rows of the page once the table shows.
 
-A [lazy list](../tables/large-tables.md#show-the-list-before-its-records) draws its page first, then fetches its records in a partial reload. Measure that reload for the list's queries. In The Forge's subscribers list, it reads a page of 50 records and their count in two queries, beside the five that open a moderator's request, and sends 2.1 kB.
+A [lazy list](../../tables/large-tables.md#show-the-list-before-its-records) draws its page first, then fetches its records in a partial reload. Measure that reload for the list's queries. In The Forge's subscribers list, it reads a page of 50 records and their count in two queries, beside the five that open a moderator's request, and sends 2.1 kB.
 
 The browser keeps the schema and the navigation across visits. The server still answers the navigation's checks on each visit, so that a role that changed shows at once, and sends the navigation again only when what it holds differs. The navigation lists the user's pinned [screens](../../integrations/screens.md) too, one query of their table. A relationship filter's options depend on the user, so they travel in a prop of their own beside them.
 
 A list loads whole models, since policies, hooks and computed columns take the record. What reaches the browser is a separate [projection](schema-and-renderers.md#schema-and-request-values) of the shown columns. A page of ten of The Forge's posts reads 11.2 kB of rows from PostgreSQL, of which the columns that the list shows hold 2.0 kB. Move a large document or a binary value that no list needs onto a related model.
 
-A [relationship column](../tables/relationship-columns.md) of a belongs-to relation, over a column whose type has an order, reads that column alone for the page's rows, in one query. Another relation, or another column type, loads the page's related records in one query. A count, a presence check, a sum or an average of a relation also takes one query for the page.
+A [relationship column](../../tables/relationship-columns.md) of a belongs-to relation, over a column whose type has an order, reads that column alone for the page's rows, in one query. Another relation, or another column type, loads the page's related records in one query. A count, a presence check, a sum or an average of a relation also takes one query for the page.
 
 Each row asks its policy, and the `authorize` of each of its actions, once. The posts list of 10 asked 136 checks, and the list of 50 asked 458. Look for a closure of yours that queries once per row. A bulk action grows with its selection, since each record has its own policy check, write and events. Deleting 50 subscribers ran 206 queries on PostgreSQL.
 
@@ -54,7 +54,7 @@ A table offers pages of 10, 25, 50 and 100 records. `max_selectable_records`, 1,
 
 ## Search modes and their plans
 
-A contains search can scan the table. A [trigram search](../tables/search.md#trigram) uses a `gin_trgm_ops` index of each searchable column on PostgreSQL, and contains matching on the other engines. An [engine search](../tables/search.md#engine) takes at most 1,000 keys from the search engine and applies the resource's scope to them.
+A contains search can scan the table. A [trigram search](../../tables/search.md#trigram) uses a `gin_trgm_ops` index of each searchable column on PostgreSQL, and contains matching on the other engines. An [engine search](../../tables/search.md#engine) takes at most 1,000 keys from the search engine and applies the resource's scope to them.
 
 Halogen cuts a search to 1,000 characters, and searches one of more than 50 words as a whole. Neither limit bounds the rows that the database examines, so check the plan with the user's sort and filters in place.
 
@@ -72,7 +72,7 @@ Aggregate
                     ->  Bitmap Index Scan on subscribers_publication_id_status_created_at_index
 ```
 
-Without a sort of the user's, a [full-text search](../tables/search.md#fulltext) lists the best matches first. The server reads it as a union of key sets: one from the full-text index, and one for each column or relationship searched beside it. It scores only what the index finds. A post found by its author's name alone follows the ranked posts in the list's order, and the count scores nothing.
+Without a sort of the user's, a [full-text search](../../tables/search.md#fulltext) lists the best matches first. The server reads it as a union of key sets: one from the full-text index, and one for each column or relationship searched beside it. It scores only what the index finds. A post found by its author's name alone follows the ranked posts in the list's order, and the count scores nothing.
 
 ```sql
 select posts.id
@@ -93,7 +93,7 @@ On PostgreSQL, a query of its own reads the keys that each set finds first, and 
 
 A bound array costs a broad search. A prepared statement settles on a plan for any values, which counts ten keys in an array, so PostgreSQL finds each key by the primary key for the page and joins each to the scores. At a million posts, the search for an author's name, whose words the index finds in a few posts beside the author's 143,000, took 570 ms, against 299 ms for a word of the text that the index alone finds.
 
-Ranking parses the text of each match on PostgreSQL. A [stored search vector](../tables/search.md#fulltext) keeps the parsed words in a column that your migration adds, as The Forge's posts have.
+Ranking parses the text of each match on PostgreSQL. A [stored search vector](../../tables/search.md#fulltext) keeps the parsed words in a column that your migration adds, as The Forge's posts have.
 
 On SQLite, an FTS5 subquery gives each match's `rank` once, and the search joins it by key. MySQL and MariaDB score with `MATCH … AGAINST` on the full-text index. They explain a statement only with its values in place, so copy it from the slow query log to read its plan.
 
@@ -101,7 +101,7 @@ A search through a relation other than a belongs-to, such as the posts' search o
 
 ## Exports
 
-An [export](../resources/exports.md) streams up to `ExportAction::max_rows`, 50,000 rows unless set. It reads the keys of its records in one query, in the list's order, then the records 500 at a time, and writes the file as it reads them, never holding the whole file in memory. Streaming 10,000 posts took 90 queries and 138 ms on PostgreSQL.
+An [export](../../resources/exports.md#exports) streams up to `ExportAction::max_rows`, 50,000 rows unless set. It reads the keys of its records in one query, in the list's order, then the records 500 at a time, and writes the file as it reads them, never holding the whole file in memory. Streaming 10,000 posts took 90 queries and 138 ms on PostgreSQL.
 
 A larger export, a format that can't stream, such as XLSX, and an action marked `queued` run as a queue batch. A planning job freezes the matching keys in ranges of 10,000. Each range's job writes its part a page at a time, and the batch's callback streams the parts into the file. A database notification links the user to it. At a million posts, the queued case ran 8,430 queries and peaked at 6,087 KiB of heap on PostgreSQL, running the plan, the 100 range jobs and the callback one after another, as one worker would.
 
@@ -291,7 +291,7 @@ A related label reads through the declared relationship, while policies and hook
 
 ## See also
 
-- How-to: [Keep large tables fast](../tables/large-tables.md)
-- How-to: [Paginate and count](../tables/pagination.md)
-- How-to: [Search a table](../tables/search.md)
+- How-to: [Keep large tables fast](../../tables/large-tables.md)
+- How-to: [Paginate and count](../../tables/search.md#pagination)
+- How-to: [Search a table](../../tables/search.md)
 - How-to: [Diagnose and tune performance](../deployment/performance.md)

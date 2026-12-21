@@ -5,7 +5,7 @@ type: how-to
 related:
   - panels/navigation
   - extending/themes
-  - shared/icons
+  - shared/catalog
   - shared/design-tokens
 filament: Panel
 api:
@@ -55,7 +55,7 @@ Hide the indicator locally and give the live store a danger badge.
 
 ## Colors
 
-Pass an opaque CSS color for each role you want to change. Halogen derives shades for both modes. Check contrast again if your [theme](../rust/extending/themes.md) changes the surfaces.
+Pass an opaque CSS color for each role you want to change. Halogen derives shades for both modes. Check contrast again if your [theme](../extending/themes.md) changes the surfaces.
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/colors-1]{meta='title="src/admin/mod.rs"'}
 
@@ -87,7 +87,7 @@ Register a separate color for featured products before selecting it with :rust[`
 
 ## Icons
 
-Choose a Lucide shape from the [icon catalog](../shared/icons.md). For `shopping-cart`, use :rust[`Icon::ShoppingCart`]:go[`schema.IconShoppingCart`]. Use :rust[`icons`]:go[`Icons`] to replace interface icons by alias.
+Choose a Lucide shape from the [icon catalog](../shared/catalog.md#icons). For `shopping-cart`, use :rust[`Icon::ShoppingCart`]:go[`schema.IconShoppingCart`]. Use :rust[`icons`]:go[`Icons`] to replace interface icons by alias.
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/icons-1]{meta='title="src/admin/mod.rs"'}
 
@@ -95,7 +95,7 @@ Choose a Lucide shape from the [icon catalog](../shared/icons.md). For `shopping
 
 ### Icon sets
 
-Bundle custom drawings in an icon set. Give each drawing a kebab-case name prefixed with the set ID and a hyphen. Use the [allowed SVG elements](../shared/icons.md#what-a-drawing-holds) on a 24 by 24 grid.
+Bundle custom drawings in an icon set. Give each drawing a kebab-case name prefixed with the set ID and a hyphen. Use the [allowed SVG elements](../shared/catalog.md#what-a-drawing-holds) on a 24 by 24 grid.
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/icons-2]{meta='title="src/admin/mod.rs"'}
 

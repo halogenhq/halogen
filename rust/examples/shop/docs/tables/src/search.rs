@@ -1,4 +1,7 @@
-//! The samples of docs/rust/tables/search.md.
+//! The samples of docs/tables/search.md.
+
+pub mod pagination;
+pub mod sort;
 
 pub mod make_column_searchable {
     //#region tables/search/1

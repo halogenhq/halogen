@@ -41,7 +41,7 @@ go build ./...
 
 ## The team has a customer form and list
 
-Create the resource in package `admin`. The [text inputs](../forms/text-input.md) check the format and uniqueness of each email and limit the optional phone number to 32 characters.
+Create the resource in package `admin`. The [text inputs](../../forms/text-input.md) check the format and uniqueness of each email and limit the optional phone number to 32 characters.
 
 ::include[../../../go/examples/shop/docs/tutorial/admin/customers.go#tutorial/customers/3]{meta='title="admin/customers.go"'}
 
@@ -53,7 +53,7 @@ In `Panel`, insert the Sales group and contact registration before the Catalog g
 
 ::include[../../../go/examples/shop/docs/tutorial/admin/chapters_test.go#tutorial/customers/4]{meta='title="admin/panel.go"'}
 
-Run `go test ./admin`. Sign in as Sam, open **Customers** and save a name, email and country. Try the same email on a second contact to see the [validation error](../forms/validation.md).
+Run `go test ./admin`. Sign in as Sam, open **Customers** and save a name, email and country. Try the same email on a second contact to see the [validation error](../../forms/validation.md).
 
 Find the first contact by name and add a phone number. Sam can save the change. Sign in as Olivia to check that the admin can also delete the contact.
 

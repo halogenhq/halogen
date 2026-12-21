@@ -1,6 +1,6 @@
 package admin
 
-//#region forms/form-actions/1
+//#region forms/field-basics/form-actions-1
 import (
 	"context"
 	"net/http"
@@ -58,4 +58,4 @@ func (UseCustomerCountry) Handle(ctx context.Context, state *form.State, o *mode
 	return action.None(), nil
 }
 
-//#endregion forms/form-actions/1
+//#endregion forms/field-basics/form-actions-1

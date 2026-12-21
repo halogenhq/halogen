@@ -23,7 +23,7 @@ laravel queue:work
 | Panel work | What the worker runs |
 |---|---|
 | Account mail | Password reset links, verification links, address change links and notices, and email codes. |
-| [Queued actions](../actions/queued-actions.md) | A batch of jobs of 100 records each, or one job for the whole selection of an atomic or collection action, then a job that sends the database notification that sums the run up. |
+| [Queued actions](../../actions/queued-actions.md) | A batch of jobs of 100 records each, or one job for the whole selection of an atomic or collection action, then a job that sends the database notification that sums the run up. |
 | Queued and Excel exports | A job that freezes the keys of the export's records, a batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
 | Imports | A durable workflow that dispatches batches of jobs, each writing a chunk of rows, waits for each batch, then notifies the user. |
 | [Broadcasting](../../panels/realtime.md#production) | The events of committed writes, one for up to 100 records, and the progress of each user's queued runs. |
@@ -86,7 +86,7 @@ One server runs each panel's pruning every hour, and skips an hour while the las
 |---|---|
 | Uploads that no save took | After one day. |
 | Export and import files, abandoned working files included | Past the panel's [`ExportsRetention`](files.md#keep-export-files-for-as-long-as-you-need), seven days by default. An import's receipts go first, then its files. Panels that share a disk read only their own directories, so another panel's imports keep their files for as long as that panel's retention says. |
-| [Activity log entries](../resources/activity-log.md) | Past the panel's `ActivityLogRetention`, when it's set. Otherwise they stay. |
+| [Activity log entries](../../resources/activity-log.md) | Past the panel's `ActivityLogRetention`, when it's set. Otherwise they stay. |
 | Discussion messages | Once their record is deleted. |
 | [Collaborative drafts](../../panels/collaboration.md#collaborative-editing) | Past the panel's `CollaborationDraftRetention` without an edit, 30 days by default. |
 | Conversations with the [assistant](../../integrations/assistant.md) | Past the assistant's `Retention` since their last message, 90 days by default. |
@@ -97,7 +97,7 @@ The command prints how many files it deleted. An error while listing or deleting
 
 ## See also
 
-- How-to: [Run long actions in the background](../actions/queued-actions.md)
+- How-to: [Run long actions in the background](../../actions/queued-actions.md)
 - How-to: [Check a release with halogen:doctor](doctor.md)
 - Reference: [Production checklist](checklist.md)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)

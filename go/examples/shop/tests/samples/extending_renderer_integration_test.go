@@ -7,7 +7,7 @@ import (
 
 	"halogenhq.dev/halogen/halogentest"
 
-	svelte "shop/docs/extending/renderer-integration/svelte"
+	svelte "shop/docs/extending/asset-modules/svelte"
 )
 
 type recorder struct {

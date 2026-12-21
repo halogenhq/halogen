@@ -8,7 +8,7 @@ related:
   - concepts/schema-and-renderers
 ---
 
-An order starts as a Go model. To let staff find it, inspect its items and mark it shipped, [declare a resource](../resources/create-a-resource.md) and register it on the panel. The panel adds the routes and checks who can use them. Start with the boundary you need to understand, then follow its guide.
+An order starts as a Go model. To let staff find it, inspect its items and mark it shipped, [declare a resource](../../resources/index.md#create-a-resource) and register it on the panel. The panel adds the routes and checks who can use them. Start with the boundary you need to understand, then follow its guide.
 
 ## The parts and their owners
 
@@ -39,7 +39,7 @@ A model owns stored data, and a resource decides how the panel uses it. Adding a
 
 ## Reference
 
-The [shared schema reference](../../shared/schema.md) reads a declaration as the renderer receives it. [Form values and their lifecycle](../forms/form-state.md) follows the values that change while the user edits a record.
+The [shared schema reference](../../shared/schema.md) reads a declaration as the renderer receives it. [Form values and their lifecycle](../../forms/index.md#form-state) follows the values that change while the user edits a record.
 
 ## Why it works this way
 
@@ -52,5 +52,5 @@ Read [Laravel foundations](../getting-started/new-to-laravel.md) first if those 
 ## See also
 
 - Tutorial: [Build the Shop](../tutorial/index.md)
-- How-to: [Define and register a resource](../resources/create-a-resource.md)
+- How-to: [Define and register a resource](../../resources/index.md#create-a-resource)
 - Testing: [Test authorization](../testing/authorization.md)

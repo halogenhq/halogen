@@ -22,7 +22,7 @@ Separate references keep each fact beside its owner: wire behavior in the neutra
 
 ## Guides
 
-- [Develop and check a contribution](contributing.md): workspace layout, commands and generated sources.
+- [Develop and check a contribution](../../shared/contributing.md#develop): workspace layout, commands and generated sources.
 
 ## Reference
 
@@ -32,7 +32,7 @@ Separate references keep each fact beside its owner: wire behavior in the neutra
 - [Optional capabilities](optional-features.md)
 - [Database compatibility and behavior](databases.md)
 - [Server events](events.md)
-- [Route registration and typed URLs](routes.md)
+- [Route registration and typed URLs](../../resources/labels-and-urls.md#routes)
 - [Filament to Halogen](filament-map.md)
 
 ## Diagnostics

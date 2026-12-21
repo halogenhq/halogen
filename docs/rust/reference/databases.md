@@ -5,8 +5,8 @@ type: reference
 related:
   - getting-started/compatibility
   - tables/search
-  - tables/sort
-  - resources/stale-saves
+  - tables/search
+  - resources/lifecycle-hooks
   - concepts/performance
 prerequisites:
   - concepts/schema-and-renderers
@@ -47,11 +47,11 @@ Laravel Rust keeps the statements that a connection prepared, and runs them agai
 
 ### SQLite
 
-Laravel Rust's driver turns on write-ahead logging for a writable file database, unless the URL's `journal_mode` sets another mode, so reads go on during a write. A [full-text search](../tables/search.md#fulltext) reads an FTS5 table named `{table}_fts`, with the model's column names, whose `rowid` is the record's key. Give it the `unicode61` tokenizer with `remove_diacritics 2`, so a search matches across accents, and keep it in step with the table on each write.
+Laravel Rust's driver turns on write-ahead logging for a writable file database, unless the URL's `journal_mode` sets another mode, so reads go on during a write. A [full-text search](../../tables/search.md#fulltext) reads an FTS5 table named `{table}_fts`, with the model's column names, whose `rowid` is the record's key. Give it the `unicode61` tokenizer with `remove_diacritics 2`, so a search matches across accents, and keep it in step with the table on each write.
 
 ## Search
 
-A table searches with `SearchMode::Contains` unless you [choose another mode](../tables/search.md#choose-a-search-mode), whatever its row count. A substring search reads `%` and `_` in the term as literal characters. For identifiers, `TextColumn::without_search_folding` keeps case and accents, and the term still matches part of a value.
+A table searches with `SearchMode::Contains` unless you [choose another mode](../../tables/search.md#choose-a-search-mode), whatever its row count. A substring search reads `%` and `_` in the term as literal characters. For identifiers, `TextColumn::without_search_folding` keeps case and accents, and the term still matches part of a value.
 
 | Engine | Default substring match | With `without_search_folding()` |
 |---|---|---|
@@ -100,7 +100,7 @@ End the index with the key in the direction of the last level. MySQL, MariaDB an
 
 ## Concurrent saves
 
-When the Edit form sends a version, the save reads the record again in a transaction, checks its authorization and the version, and writes nothing when another save changed it. The panel then redirects back with a `conflict` flash, which holds the stored values that the user may see and their version. [Handle concurrent edits](../resources/stale-saves.md) shows the form's side.
+When the Edit form sends a version, the save reads the record again in a transaction, checks its authorization and the version, and writes nothing when another save changed it. The panel then redirects back with a `conflict` flash, which holds the stored values that the user may see and their version. [Handle concurrent edits](../../resources/lifecycle-hooks.md#stale-saves) shows the form's side.
 
 PostgreSQL, MySQL and MariaDB lock the record's row with `FOR UPDATE`. SQLite starts each transaction with `BEGIN IMMEDIATE`, which takes the write lock, so the second save waits for the first before it reads. An action that requires the record's version checks it the same way. Keep a rule over several records, such as a unique order number, in a database constraint.
 
@@ -112,7 +112,7 @@ To run Shop's and The Forge's tests on another engine, build them with its featu
 
 ## See also
 
-- How-to: [Develop and check a contribution](contributing.md)
-- How-to: [Search a table](../tables/search.md)
-- Reference: [Query strings and saved-view state](../../shared/query.md)
+- How-to: [Develop and check a contribution](../../shared/contributing.md#develop)
+- How-to: [Search a table](../../tables/search.md)
+- Reference: [Query strings and saved-view state](../../shared/records.md#query)
 - Explanation: [Where a panel spends its time](../concepts/performance.md)

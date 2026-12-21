@@ -21,7 +21,7 @@ The home dashboard answers at the panel's path, and another dashboard at its slu
 
 `StatsOverviewData[W]` and `ChartData[W]` return the widget's data from the page, or from the partial reload that the browser sends for a widget that loads after it. `TableWidgetData[W]` and `CustomWidgetData[W, D]` do the same for a table and for a component of your own. The chart counts every order of the last 30 days, the seed's among them, so the test reads the counts before it creates its orders and compares.
 
-`AssertWidgetHidden[W]` checks that a widget is missing for a user whom its ability denies, and that the page holds none of its data. Check which records a table widget shows on [the resource's list](tables.md), and [what it returns](../../widgets/table-widgets.md#testing) with the widget.
+`AssertWidgetHidden[W]` checks that a widget is missing for a user whom its ability denies, and that the page holds none of its data. Check which records a table widget shows on [the resource's list](tables.md), and [what it returns](../../widgets/dashboards.md#table-widgets) with the widget.
 
 ## Filter a dashboard
 

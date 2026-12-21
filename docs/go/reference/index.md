@@ -15,9 +15,9 @@ When a panel behaves differently on two machines, start with [configuration and 
 
 ## Reference boundaries
 
-The [package map](server-api.md) identifies the Go type behind a declaration. For a method's effect, open its component page, such as [TextInput](../forms/text-input.md). For the signature your application builds against, run `go doc halogenhq.dev/halogen/form.TextInput` in its module or consult the [package documentation](https://pkg.go.dev/halogenhq.dev/halogen).
+The [package map](server-api.md) identifies the Go type behind a declaration. For a method's effect, open its component page, such as [TextInput](../../forms/text-input.md). For the signature your application builds against, run `go doc halogenhq.dev/halogen/form.TextInput` in its module or consult the [package documentation](https://pkg.go.dev/halogenhq.dev/halogen).
 
-Follow a value across the network in the [schema](../../shared/schema.md), [page props](../../shared/pages.md) and [list query](../../shared/query.md) references.
+Follow a value across the network in the [schema](../../shared/schema.md), [page props](../../shared/pages.md) and [list query](../../shared/records.md#query) references.
 
 ## Why it works this way
 
@@ -27,7 +27,7 @@ For a field missing only for staff, compare the responses for staff and an admin
 
 ## Guides
 
-[Develop and check a contribution](contributing.md) locates the Go module, the example applications and the checks for each.
+[Develop and check a contribution](../../shared/contributing.md#develop) locates the Go module, the example applications and the checks for each.
 
 ## Reference
 
@@ -39,7 +39,7 @@ For a field missing only for staff, compare the responses for staff and an admin
 | Drivers, packages and build tags to include | [Optional capabilities](optional-features.md) |
 | Search indexes, text ordering and concurrent saves | [Database compatibility and behavior](databases.md) |
 | What a write or account change dispatches | [Server events](events.md) |
-| Route names and URL helpers | [Route registration and typed URLs](routes.md) |
+| Route names and URL helpers | [Route registration and typed URLs](../../resources/labels-and-urls.md#routes) |
 | The equivalent of a Filament declaration | [Filament map](filament-map.md) |
 
 ## Diagnostics
@@ -52,4 +52,4 @@ If `laravel.New` returns a registration error, [diagnose the boot failure](boot-
 
 - [Types, boot checks and request checks](../concepts/type-safety.md) explains when Halogen can detect a problem.
 - [Run and develop a panel](../getting-started/development.md) covers the local workflow.
-- [Flash data, validation and errors](../../shared/flash-and-errors.md) describes the response to a failed request.
+- [Flash data, validation and errors](../../shared/routes.md#flash-and-errors) describes the response to a failed request.

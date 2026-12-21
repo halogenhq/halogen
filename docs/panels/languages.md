@@ -27,7 +27,7 @@ Set the panel's language to `vi` for Vietnamese or supply a catalog for another 
 | Preference | `on_locale_changed` | `OnLocaleChanged` | Saves a signed-in user's choice. |
 | Recipient | `preferred_locale_with` | `PreferredLocaleFunc` | Selects a recipient's notification language. |
 | Application labels | `catalog`, `catalog_translations` | `Catalog`, `CatalogTranslations` | Registers typed labels and overrides. |
-| Record content | `content_locale`, `translation_driver` | `ContentLocale`, `TranslationDriver` | Names editable languages and selects [translation storage](../rust/forms/translatable-fields.md). |
+| Record content | `content_locale`, `translation_driver` | `ContentLocale`, `TranslationDriver` | Names editable languages and selects [translation storage](../forms/translatable-fields.md). |
 | Display zone | `timezone`, `timezone_with` | `Timezone`, `TimezoneFunc` | Chooses a fixed zone or a user's preference. |
 | Number and date formats | `formatting_locale`, `formatting_locale_with` | `FormattingLocale`, `FormattingLocaleFunc` | Sets regional conventions independently of the interface. |
 

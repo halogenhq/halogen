@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "FileUpload"
-// (docs/go/forms/file-upload.md).
+// (docs/forms/file-upload.md).
 package admin
 
 //#region forms/file-upload/1

@@ -1,5 +1,5 @@
 // Package admin holds the suppliers' notes manager of the page "Relation
-// managers" (docs/go/resources/relation-managers.md), which associates a note
+// managers" (docs/resources/relation-managers.md), which associates a note
 // with a supplier through its morph.
 package admin
 

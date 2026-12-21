@@ -10,7 +10,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	tabs "shop/docs/layouts/tabs/admin"
+	tabs "shop/docs/forms/sections/tabs/admin"
 	"shop/models"
 	"shop/policies"
 )

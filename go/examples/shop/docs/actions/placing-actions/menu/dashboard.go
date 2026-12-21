@@ -1,5 +1,4 @@
-// Package admin holds the dashboard's menu of actions of the page "Place
-// actions on pages" (docs/go/actions/placing-actions.md).
+// Package admin holds the action samples for docs/actions/placing-actions.md.
 package admin
 
 import (

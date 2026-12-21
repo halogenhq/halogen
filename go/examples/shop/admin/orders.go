@@ -48,12 +48,12 @@ func Orders() *Resource[models.Order] {
 						Searchable().
 						Required(),
 					form.NewTextInput(&o.Total).Prefix("$").Required().MinValue(0),
-					//#region forms/form-actions/2
+					//#region forms/field-basics/form-actions-2
 					form.NewTextInput(&o.ShippingCountry).
 						Required().
 						MaxLength(100).
 						SuffixAction(action.NewFormAction(UseCustomerCountry{})),
-					//#endregion forms/form-actions/2
+					//#endregion forms/field-basics/form-actions-2
 					form.NewDateTimePicker(&o.PlacedAt).Required().BeforeDate(form.RelativeDateNow),
 					// Couriers deliver from 8 am to 8 pm, on the half hour.
 					form.NewTimePicker(&o.DeliverAfter).

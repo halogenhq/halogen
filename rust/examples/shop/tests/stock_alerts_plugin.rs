@@ -2,7 +2,7 @@
 //! boot checks, its notice's props are what their schema describes, and its list of the
 //! products that run low downloads for the admins alone.
 
-//#region plugins/build/7
+//#region extending/build-a-plugin/7
 use app::admin::plugins::StockAlerts;
 use app::models::{Product, User};
 use halogen::testing::assert_plugin_conforms;
@@ -78,4 +78,4 @@ async fn the_notice_counts_the_products_that_run_low(
     );
     Ok(())
 }
-//#endregion plugins/build/7
+//#endregion extending/build-a-plugin/7

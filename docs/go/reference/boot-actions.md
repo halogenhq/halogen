@@ -5,7 +5,7 @@ type: reference
 related:
   - actions
   - panels/command-palette
-  - forms/form-actions
+  - forms/field-basics
   - concepts/type-safety
 prerequisites:
   - concepts/schema-and-renderers
@@ -21,7 +21,7 @@ Find the panel and resource in the [registration error](../concepts/type-safety.
 its list's header actions hold the mark-as-shipped action, which runs on a record, and the page has none: show it in RecordActions, EditHeaderActions or ViewHeaderActions
 ```
 
-Move the action to the row, Edit page or View page so the handler receives an order. For a selection, register a [bulk action](../actions/bulk-actions.md) in `ToolbarActions`.
+Move the action to the row, Edit page or View page so the handler receives an order. For a selection, register a [bulk action](../../actions/bulk-actions.md) in `ToolbarActions`.
 
 ```text
 its record actions hold the sync-orders action, which runs on no record: show it in a page's header actions or in ToolbarActions
@@ -67,7 +67,7 @@ Remove the bindings from the toolbar action. Bind the single-order action if the
 its read-only form can't run the form actions generate-sku: only a resource's create and edit forms and the form of a schema page that submits run them
 ```
 
-Move [Generate SKU](../forms/form-actions.md) to the product's Create or Edit form. On a schema page, give the form a submit handler before registering server actions. A record page's form runs none, with a `SubmitFunc` or without, and its message starts with `its form`.
+Move [Generate SKU](../../forms/field-basics.md) to the product's Create or Edit form. On a schema page, give the form a submit handler before registering server actions. A record page's form runs none, with a `SubmitFunc` or without, and its message starts with `its form`.
 
 ### Impersonation without the panel's support
 
@@ -79,6 +79,6 @@ Enable `Impersonation()` on the panel that owns the user resource or remove `acc
 
 ## See also
 
-- Explanation: [Actions](../actions/index.md)
+- Explanation: [Actions](../../actions/index.md)
 - How-to: [Bind keys to actions](../../panels/command-palette.md#key-bindings)
 - How-to: [Test authorization](../testing/authorization.md)

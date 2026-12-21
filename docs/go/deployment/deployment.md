@@ -48,7 +48,7 @@ SESSION_DRIVER=database
 |---|---|
 | `APP_NAME` | The panel's default brand and the suffix of its page titles. `BrandName` overrides it. |
 | `APP_ENV`, `APP_DEBUG` | `production` and `false`. The installed access rule admits users only in `local` and `testing`, so supply your own. |
-| `APP_KEY` | One key across servers and releases. It protects cookies, upload tokens, authenticator secrets, list cursors and the URLs that the application signs. Another key invalidates sessions and pending uploads, and can't decrypt the authenticator secrets stored under the old one. It also asks open forms to merge once where [a record's version](../resources/stale-saves.md#add-a-save-counter) hashes its fields, and sends open lists' cursors to the first page. List the old key in `APP_PREVIOUS_KEYS` to keep all of them working. |
+| `APP_KEY` | One key across servers and releases. It protects cookies, upload tokens, authenticator secrets, list cursors and the URLs that the application signs. Another key invalidates sessions and pending uploads, and can't decrypt the authenticator secrets stored under the old one. It also asks open forms to merge once where [a record's version](../../resources/lifecycle-hooks.md#add-a-save-counter) hashes its fields, and sends open lists' cursors to the first page. List the old key in `APP_PREVIOUS_KEYS` to keep all of them working. |
 | `APP_URL` | The public HTTPS URL. Links in emails and queued notifications start with it, and in production the application answers only its host and that host's subdomains. [Passkeys](../../users-and-access/mfa.md#offer-passkeys) belong to its domain, and a change of domain leaves them behind. |
 | `QUEUE_CONNECTION` | A connection that workers read. The doctor reports a `sync` default outside development. |
 | `CACHE_STORE` | A store that every server and the console share, such as `database` or `redis`. It holds the throttles, the upload quotas, the one-time export links and the session locks. The default, `memory`, keeps each of them inside one process. |
@@ -100,9 +100,9 @@ Once the session has ended, the server refuses each of the page's requests, and 
 | A save, an action, the validation of a field | Goes to the login page | Stays with what the user typed, under the same toast |
 | A page, a search or a filter that the user picks | Goes to the login page | Goes to the login page |
 
-The login leads back to the page. **Log in** on the toast opens it in another tab, and the form saves once the user is logged in there. A save takes only [the uploads of its own session](../forms/file-upload.md), so they choose the form's files again.
+The login leads back to the page. **Log in** on the toast opens it in another tab, and the form saves once the user is logged in there. A save takes only [the uploads of its own session](../../forms/file-upload.md), so they choose the form's files again.
 
-[Autosave](../forms/drafts-and-autosave.md#autosave-the-edit-page) extends the session while someone types on the edit page. A user who logged in with **Remember me** is logged in again and goes on.
+[Autosave](../../forms/drafts-and-autosave.md#autosave-the-edit-page) extends the session while someone types on the edit page. A user who logged in with **Remember me** is logged in again and goes on.
 
 ## Hold the panels in maintenance
 

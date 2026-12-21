@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/resources/record-stores.md.
+//! The test samples of docs/resources/record-stores.md.
 
 mod register_resource {
     //#region resources/record-stores/2

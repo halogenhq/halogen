@@ -1,6 +1,6 @@
 # Tokens, patterns and themes
 
-The design system is CSS in `packages/core/css/` (D45), which every renderer shares. `docs/shared/design-tokens.md` and `docs/shared/css-hooks.md` are its public pages, so a change to a token or a hook is a change to them.
+The design system is CSS in `packages/core/css/` (D45), which every renderer shares. `docs/shared/design-tokens.md` and `docs/shared/design-tokens.md` are its public pages, so a change to a token or a hook is a change to them.
 
 | File | What it holds |
 |---|---|
@@ -52,7 +52,7 @@ The layers are raised, sticky, shell, overlay and toast. What opens in the brows
 
 A theme, a plugin and the browser suite may select only the attributes in `packages/core/src/css-hooks.ts`: a part, its value and its `data-halogen-state`. Every renderer sets them alike, and `runCorpus` checks each.
 
-- A hook joins in a minor release, with its row in `docs/shared/css-hooks.md` and its name in the theme contract.
+- A hook joins in a minor release, with its row in `docs/shared/design-tokens.md` and its name in the theme contract.
 - A rename starts the theme contract's next version. From 1.0 it waits for a major release, after a minor one that sets both names.
 - `data-slot` and every other attribute are the renderer's own.
 

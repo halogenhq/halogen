@@ -58,5 +58,5 @@ The Forge's [request benchmark](../concepts/performance.md) measures its own wor
 
 - [Filament name map](../reference/filament-map.md) (reference)
 - [Types and checks](../concepts/type-safety.md) (explanation)
-- [Build a plugin](../plugins/build.md) (how-to)
+- [Build a plugin](../../extending/build-a-plugin.md) (how-to)
 - [Build your first resource](quickstart.md) (tutorial)

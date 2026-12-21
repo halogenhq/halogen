@@ -8,7 +8,7 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
-	live "shop/docs/forms/live-fields/admin"
+	live "shop/docs/forms/expressions/live-fields/admin"
 	"shop/models"
 )
 

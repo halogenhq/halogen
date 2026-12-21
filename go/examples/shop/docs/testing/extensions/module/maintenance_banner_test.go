@@ -22,7 +22,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
 
-	maintenancebanner "shop/docs/plugins/reference/banner"
+	maintenancebanner "shop/docs/extending/build-a-plugin/banner"
 )
 
 // user is the tests' user, whom the panel lets in.

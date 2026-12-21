@@ -1,4 +1,7 @@
-//! The samples of docs/rust/forms/date-time-picker.md.
+//! The samples of docs/forms/date-time-picker.md.
+
+pub mod date_range_picker;
+pub mod time_picker;
 
 pub mod usage {
     //#region forms/date-time-picker/1

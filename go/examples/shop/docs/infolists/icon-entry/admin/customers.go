@@ -29,8 +29,7 @@ func AddressesInfolist(c *models.Customer) *entries.Infolist {
 
 //#region infolists/icon-entry/11
 
-// ContactChannelsInfolist shows each way the customer agreed to be
-// contacted, wrapping the icons onto more lines when they don't fit.
+// ContactChannelsInfolist sets the layout for a list of icons.
 func ContactChannelsInfolist(c *models.Customer) *entries.Infolist {
 	return entries.New(entries.NewIconEntry(&c.ContactChannels).Wrap())
 }

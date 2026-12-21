@@ -1,5 +1,5 @@
 // Package tests holds the test of the page "Search a table"
-// (docs/go/tables/search.md).
+// (docs/tables/search.md).
 package tests
 
 //#region tables/search/14

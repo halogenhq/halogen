@@ -1,5 +1,4 @@
-// Package tests runs the lens of the page "Offer another view of a resource"
-// (docs/go/resources/lenses.md).
+// Package tests runs the lens of the page "Lenses" (docs/resources/lenses.md).
 package tests
 
 import (

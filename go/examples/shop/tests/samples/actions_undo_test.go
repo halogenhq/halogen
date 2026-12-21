@@ -15,7 +15,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	undoable "shop/docs/actions/undo/admin"
+	undoable "shop/docs/actions/results/undo"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

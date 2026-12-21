@@ -4,8 +4,6 @@ description: Follow authorization, validation, hooks, persistence, events and co
 type: explanation
 related:
   - resources/lifecycle-hooks
-  - resources/stale-saves
-  - resources/replacing-writes
   - reference/events
 prerequisites:
   - users-and-access/authorization
@@ -24,7 +22,7 @@ Halogen decodes those values using the model column types. It applies validation
 | Prepare typed data | `mutate_before_create` or `mutate_before_save` |
 | Check the operation | `before_create` or `before_save` |
 | Write the record | Model setters or your `create_record` or `save_record` replacement |
-| Write related data | Many-to-many synchronization, has-many writes and the record of a [layout over a relation](../layouts/section-and-fieldset.md#groupbelongs_to), which comes before the form's record when that one belongs to it |
+| Write related data | Many-to-many synchronization, has-many writes and the record of a [layout over a relation](../../forms/sections.md#edit-one-related-record), which comes before the form's record when that one belongs to it |
 | Run your own follow-up | `after_create` or `after_save`, over the saved record |
 | Dispatch the change | `RecordCreated` or, for a change, `RecordUpdated` |
 | Finish the request | A redirect and feedback |
@@ -33,13 +31,13 @@ An error stops the remaining stages. Whether an earlier database change survives
 
 ## Transaction boundaries
 
-The panel can wrap writes in database transactions. A resource can choose its own setting. Some operations require a transaction regardless of the default. A has-many repeater and a layout over a related record need the changes of both records to succeed together, and a form with a [file upload](../forms/file-upload.md) needs its stored files to end as the record does.
+The panel can wrap writes in database transactions. A resource can choose its own setting. Some operations require a transaction regardless of the default. A has-many repeater and a layout over a related record need the changes of both records to succeed together, and a form with a [file upload](../../forms/file-upload.md) needs its stored files to end as the record does.
 
-The files follow the transaction's outcome. Once it commits, Halogen deletes the uploads the save took and the files the record dropped. Once it rolls back, Halogen deletes the copies it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them. A delete for good takes [the record's files](../forms/file-upload.md#without_deleting_files_with_record) with it once it commits.
+The files follow the transaction's outcome. Once it commits, Halogen deletes the uploads the save took and the files the record dropped. Once it rolls back, Halogen deletes the copies it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them. A delete for good takes [the record's files](../../forms/file-upload.md#keep-or-remove-stored-files) with it once it commits.
 
 A versioned save compares the submitted version with a locked row. Without the lock, two requests could read the same version, both pass the comparison and overwrite each other. Checks that depend on a form lock also need a consistent record.
 
-A rollback covers database work on that connection. It can't recall an email or reverse a remote API call. Schedule those effects after commit and decide how a job should handle a retry. An action whose user waits for a service's answer [leaves the transaction](../actions/write-an-action.md#call-a-service).
+A rollback covers database work on that connection. It can't recall an email or reverse a remote API call. Schedule those effects after commit and decide how a job should handle a retry. An action whose user waits for a service's answer [leaves the transaction](../../actions/index.md#call-a-service).
 
 Check bulk outcomes per record. A successful change to one order can coexist with a refusal on another order in the same selection.
 
@@ -49,7 +47,7 @@ Edit can send `record.version` alongside the values the user sees. Suppose two s
 
 The panel redirects with conflict data in flash. The form can show the stored values so the user can resolve the edit. Inertia reserves its own `409` exchange for asset version changes. Autosave checks the submitted record version too.
 
-A version protects against an accidental overwrite when the client supplies it. The request still needs authorization and the database still needs its constraints. See [concurrent edits](../resources/stale-saves.md) for version choices.
+A version protects against an accidental overwrite when the client supplies it. The request still needs authorization and the database still needs its constraints. See [concurrent edits](../../resources/lifecycle-hooks.md#stale-saves) for version choices.
 
 ## Hooks and write events
 
@@ -79,7 +77,7 @@ Choose where failures belong. If a stock change must succeed with the order, kee
 
 ## See also
 
-- **How-to** [Run code around a write](../resources/lifecycle-hooks.md)
-- **How-to** [Replace a write](../resources/replacing-writes.md)
+- **How-to** [Run code around a write](../../resources/lifecycle-hooks.md)
+- **How-to** [Replace a write](../../resources/lifecycle-hooks.md#replacing-writes)
 - **Reference** [Events](../reference/events.md)
 - **Testing** [Test events and notifications](../testing/events-and-notifications.md)

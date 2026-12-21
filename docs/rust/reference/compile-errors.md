@@ -24,7 +24,7 @@ The resource macro needs a Laravel Rust model. Apply `#[model]` to `Draft` if it
 
 ### A component that doesn't fit the column
 
-The `form` function takes and returns a `Form<Product>`. The column belongs to the correct model, but the [toggle](../forms/toggle.md) requires a boolean value.
+The `form` function takes and returns a `Form<Product>`. The column belongs to the correct model, but the [toggle](../../forms/toggle.md) requires a boolean value.
 
 ::include[../../../rust/examples/shop/tests/compile_fail/reference/compile_errors/component_doesnt_fit_column.rs#reference/compile-errors/2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
@@ -77,7 +77,7 @@ implement `halogen::Action<{R}>` for `{Self}`, and add it to the resource's `rec
 
 </details>
 
-Register `MarkAsShipped` on `OrderResource`. For a product operation, [write an action](../actions/write-an-action.md) implementing `halogen::Action<ProductResource>` and add it to that resource's record actions.
+Register `MarkAsShipped` on `OrderResource`. For a product operation, [write an action](../../actions/index.md#write-an-action) implementing `halogen::Action<ProductResource>` and add it to that resource's record actions.
 
 ### A column of another model
 

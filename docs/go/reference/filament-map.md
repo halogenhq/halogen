@@ -68,7 +68,7 @@ A panel is a value that its builder configures, and [Panels](../../panels/index.
 | `->resources([...])`, `->pages([...])` | `.Resources(Orders(), Customers())`, `.Pages(SettingsPage())` |
 | `$title`, `$navigationLabel`, `$navigationIcon`, `$shouldRegisterNavigation` on a page | The title that `halogen.NewPage` takes, then `.NavigationLabel(..)`, `.NavigationIcon(..)` and `.WithoutNavigation()`, which a custom page and a dashboard take too |
 | `->plugin(...)` | `.Plugins(reviews.New[models.User]())`, with the plugin's own setters on its value |
-| Filament's plugin marketplace | The [plugin directory](../plugins/publish.md#list-it-in-the-plugin-directory), where a listing names the package of each language and the releases it was checked on. The application installs the module with `go get`. |
+| Filament's plugin marketplace | The [plugin directory](../../extending/publish-a-plugin.md#list-it-in-the-plugin-directory), where a listing names the package of each language and the releases it was checked on. The application installs the module with `go get`. |
 | A second `PanelProvider` with `->id('wholesale')` | A second `halogen.NewPanel("wholesale", ..)`, listed beside the first |
 | `->domain('wholesale.example.com')` | `.Domain("wholesale.example.com")` |
 | `Filament::getCurrentPanel()->getId() === 'wholesale'` | `panels.CurrentPanel(ctx).ID() == "wholesale"`, in a request and in the jobs that it dispatches |
@@ -120,7 +120,7 @@ Tenancy is typed by the tenant's model, and [Tenant boundaries](../../users-and-
 
 ## Resources
 
-A resource is a value of `panels.NewResource[models.Order]()`, whose setters take its form, table, infolist and hooks as functions. [Resources](../resources/index.md) covers its pages and hooks.
+A resource is a value of `panels.NewResource[models.Order]()`, whose setters take its form, table, infolist and hooks as functions. [Resources](../../resources/index.md) covers its pages and hooks.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -155,7 +155,7 @@ A resource is a value of `panels.NewResource[models.Order]()`, whose setters tak
 
 ## Forms
 
-Fields take pointers into the model's probe, and [Forms](../forms/index.md) covers each field and layout.
+Fields take pointers into the model's probe, and [Forms](../../forms/index.md) covers each field and layout.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -191,7 +191,7 @@ Fields take pointers into the model's probe, and [Forms](../forms/index.md) cove
 
 ## Tables
 
-Columns take pointers into the probe too, and [Tables, queries and filters](../tables/index.md) covers each column and option.
+Columns take pointers into the probe too, and [Tables, queries and filters](../../tables/index.md) covers each column and option.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -222,7 +222,7 @@ Columns take pointers into the probe too, and [Tables, queries and filters](../t
 
 ## Filters
 
-Filters are typed by the field that they filter, and [Filter basics](../tables/filter-basics.md) covers what every kind shares.
+Filters are typed by the field that they filter, and [Filter basics](../../tables/filters.md) covers what every kind shares.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -238,7 +238,7 @@ Filters are typed by the field that they filter, and [Filter basics](../tables/f
 
 ## Infolists
 
-Entries mirror columns, and [Infolists](../infolists/index.md) covers each one.
+Entries mirror columns, and [Infolists](../../infolists/index.md) covers each one.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -248,7 +248,7 @@ Entries mirror columns, and [Infolists](../infolists/index.md) covers each one.
 
 ## Actions
 
-Actions are types, and [Actions](../actions/index.md) covers their definition, authorization and placement.
+Actions are types, and [Actions](../../actions/index.md) covers their definition, authorization and placement.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -305,7 +305,7 @@ These Filament capabilities have no matching Halogen declaration. Choose an appl
 
 | Filament 6 | In Halogen |
 |---|---|
-| Livewire components and Blade views in the panel | None. The panel is an Inertia app: write a [custom page](../../panels/pages.md#custom-pages) or a [custom component](../extending/custom-components.md) for your renderer, or a custom element. |
+| Livewire components and Blade views in the panel | None. The panel is an Inertia app: write a [custom page](../../panels/pages.md#custom-pages) or a [custom component](../../extending/custom-components.md) for your renderer, or a custom element. |
 | `visibleJs()`, `hiddenJs()` and other JavaScript strings | None. Visibility rules are typed expressions that the browser interprets and the server checks again, and nothing runs `eval`. |
 | Strict authorization mode | None: every resource is strict. A policy without a function that the resource needs fails the boot. |
 | `make:filament-livewire-form`, `-table`, `-schema`, standalone forms and tables outside a panel | None. Forms and tables live in resources, pages and widgets. |
@@ -322,14 +322,14 @@ These capabilities rest on Halogen's contract, its boot checks or its SPA bounda
 | The [boot check](boot-errors.md) | `laravel.New` returns every misconfiguration of the panels at once, and the application doesn't start |
 | [`halogen:doctor`](commands.md#halogendoctor) | Checks the panel against its database: missing columns, indexes and unsafe defaults |
 | A renderer chosen as a value | `.Renderer(react.New())`, with the bundle embedded in the module and served from your binary |
-| [Custom elements](../extending/custom-elements.md) | Components written once, without a framework, for every renderer |
+| [Custom elements](../../extending/custom-elements.md) | Components written once, without a framework, for every renderer |
 | [Projection](../../users-and-access/authorization.md) | Each page sends only the columns that its fields, columns and entries show |
-| [Optimistic actions](../actions/optimistic.md) | `.Optimistic(..)` shows a run's outcome in its rows at once, or `.OptimisticFunc(..)` from the row as it shows, which sends the row's version; a refused run puts the rows back |
-| [Undo](../actions/undo.md) | A toast takes a run back |
-| [Stale-save protection](../resources/stale-saves.md) | A save of a record changed since it opened shows a merge instead of overwriting |
+| [Optimistic actions](../../actions/results.md) | `.Optimistic(..)` shows a run's outcome in its rows at once, or `.OptimisticFunc(..)` from the row as it shows, which sends the row's version; a refused run puts the rows back |
+| [Undo](../../actions/results.md) | A toast takes a run back |
+| [Stale-save protection](../../resources/lifecycle-hooks.md) | A save of a record changed since it opened shows a merge instead of overwriting |
 | [Smoke tests](../testing/smoke-tests.md) and schema snapshots | `halogentest.AssertResourceSmoke` walks a resource through every page and write as allowed and denied users |
 | The [tenant isolation kit](../testing/tenancy.md) | `halogentest.AssertTenantIsolation` checks that no request reaches another tenant's records |
-| [Saved views](../tables/saved-views.md), the [activity log](../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions), [collaborative rich text](../../panels/collaboration.md#collaborative-editing) | Built in, each over a store that `halogen:install` writes |
+| [Saved views](../../tables/saved-views.md), the [activity log](../../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions), [collaborative rich text](../../panels/collaboration.md#collaborative-editing) | Built in, each over a store that `halogen:install` writes |
 | The [MCP server](../../integrations/mcp-server.md) and the [HTTP API](../../integrations/http-api.md) | The same resources, under the same policies, for AI clients, scripts and other services |
 
 ## See also

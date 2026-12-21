@@ -4,7 +4,7 @@ description: Understand what the server declares, what crosses the wire and when
 type: explanation
 related:
   - shared/schema
-  - extending/renderer-integration
+  - extending/asset-modules
   - users-and-access/authorization
   - getting-started/compatibility
 ---
@@ -19,7 +19,7 @@ This `form` function takes a `Form<Product>` and returns it with two required fi
 
 `TextInput` binds the SKU to `Product::sku`. Its length limit appears as `maxLength` in the schema. `Select::relationship` binds the stored key to `Product::category_id` and displays `Category::name`. The user searches by name and submits a key.
 
-The schema uses camel case for options. Record attributes keep their column spelling, so `category_id` retains its underscore. The server resolves translated labels in the request's locale. An icon travels as its name and its [drawing](../../shared/icons.md#drawings), so the browser needs no request to show it.
+The schema uses camel case for options. Record attributes keep their column spelling, so `category_id` retains its underscore. The server resolves translated labels in the request's locale. An icon travels as its name and its [drawing](../../shared/catalog.md#drawings), so the browser needs no request to show it.
 
 A policy, closure or hook runs on the server. The browser can receive the result, such as a default value or permission to edit. An expression passed to `visible_when` travels as data. The browser can evaluate it as the user types and the server can evaluate it again on submission.
 
@@ -29,7 +29,7 @@ The [JSON contract](../../shared/schema.md) lives in `contract/v1`. Its files de
 
 The schema carries `v: 1` independently of a crate's release number. An addition within a version must leave existing payloads valid. An incompatible change requires another schema version. The panel checks the renderer's declared version at boot and rejects a mismatch.
 
-The frozen examples in `conformance/corpus` serve both ends of a request. Builder tests check that each backend produces the expected description. [Renderer tests](../../shared/frontend-conformance.md) draw those same descriptions. Separate cases exercise absent, null and populated values.
+The frozen examples in `conformance/corpus` serve both ends of a request. Builder tests check that each backend produces the expected description. [Renderer tests](../../shared/write-a-renderer.md#frontend-conformance) draw those same descriptions. Separate cases exercise absent, null and populated values.
 
 ## Schema and request values
 
@@ -51,7 +51,7 @@ On a partial reload, leaving a prop out can preserve its earlier value. Sending 
 
 Select `halogen_react::React` with `.renderer::<halogen_react::React>()`. The crate embeds the bundle built by `@halogenhq/react`. Your deployed binary can serve the panel. Editing an ordinary Rust resource needs no Node server or frontend build.
 
-Build browser assets when you provide a custom component, custom page, custom element, theme or asset module. Keep the prop declaration and access checks on the server. The [renderer integration guide](../extending/renderer-integration.md) covers registration.
+Build browser assets when you provide a custom component, custom page, custom element, theme or asset module. Keep the prop declaration and access checks on the server. The [renderer integration guide](../../extending/asset-modules.md#renderer-integration) covers registration.
 
 CI copies the renderer bundle from `packages/react/dist/panel` to `rust/halogen-react/dist`. It also copies Lucide's drawings and both [interface catalogs](../../panels/languages.md) into the backend package. English and Vietnamese come from `packages/core/lang`. The server merges any application overrides before the browser loads the messages.
 
@@ -69,7 +69,7 @@ This separation also lets a server test inspect exactly which fields reached the
 
 ## See also
 
-- **How-to** [Build an asset module](../extending/asset-modules.md)
+- **How-to** [Build an asset module](../../extending/asset-modules.md)
 - **How-to** [Control field access](../../users-and-access/authorization.md#field-authorization)
 - **Reference** [The schema](../../shared/schema.md)
 - **Testing** [Compare role snapshots](../testing/authorization.md#keep-each-roles-view-in-a-snapshot)

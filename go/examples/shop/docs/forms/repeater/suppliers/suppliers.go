@@ -1,5 +1,5 @@
 // Package suppliers holds the suppliers whose products the page "Repeater"
-// (docs/go/forms/repeater.md) repeats with their join rows.
+// (docs/forms/repeater.md) repeats with their join rows.
 package suppliers
 
 import (

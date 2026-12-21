@@ -2,8 +2,6 @@
   "title": "Server reference",
   "pages": [
     "index",
-    "---Guides---",
-    "contributing",
     "---Reference---",
     "server-api",
     "commands",
@@ -11,7 +9,6 @@
     "optional-features",
     "databases",
     "events",
-    "routes",
     "filament-map",
     "---Diagnostics---",
     "boot-errors",

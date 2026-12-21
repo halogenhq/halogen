@@ -1,0 +1,25 @@
+error[E0277]: a key-value field can't edit a column of type `Option<String>`
+ --> tests/compile_fail/forms/tags_input/key_value_description.rs:8:22
+  |
+8 |     form.components((KeyValue::new(Product::description),))
+  |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't a JSON object of text or a list of pairs of text
+  |
+  = help: the trait `TextMap` is not implemented for `Option<String>`
+  = note: `KeyValue` takes a `Json<BTreeMap<String, String>>` column, a `Json<Vec<(String, String)>>` that keeps the pairs' order, or an `Option` of one
+help: the following other types implement trait `TextMap`
+ --> $WORKSPACE/halogen/src/model_column.rs
+  |
+  | impl TextMap for Option<Json<BTreeMap<String, String>>> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<laravel::db::json::Json<BTreeMap<String, String>>>`
+...
+  | impl TextMap for Option<Json<Vec<(String, String)>>> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<laravel::db::json::Json<Vec<(String, String)>>>`
+note: required by a bound in `halogen::form::KeyValue::<M, V>::new`
+ --> $WORKSPACE/halogen/src/form/fields/key_value.rs
+  |
+  | impl<M, V> KeyValue<M, V> {
+  |     /// A list of key-value pairs that writes `column`, labelled from the column's name unless `label` sets another.
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         V: TextMap,
+  |            ^^^^^^^ required by this bound in `KeyValue::<M, V>::new`

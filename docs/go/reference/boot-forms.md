@@ -46,7 +46,7 @@ Check the value with `Distinct()` across a repeater's items, with `UniqueIn` [on
 
 ### Live fields outside a form that sends its state
 
-A field's `AfterStateUpdated` runs on the server when the form sends its values, as [React to input on the server](../forms/live-fields.md) shows. The forms of a resource and of a relation manager send them, and so do an action's modal and a schema page's form with a submit handler. A schema page without one shows its form read-only, as Shop's settings page would without its `SubmitFunc`:
+A field's `AfterStateUpdated` runs on the server when the form sends its values, as [React to input on the server](../../forms/expressions.md#live-fields) shows. The forms of a resource and of a relation manager send them, and so do an action's modal and a schema page's form with a submit handler. A schema page without one shows its form read-only, as Shop's settings page would without its `SubmitFunc`:
 
 ```text
 halogen: the settings page: its read-only form can't run the AfterStateUpdated of store_name: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state
@@ -66,7 +66,7 @@ Move the live field into a resource's form or a schema page that saves, or give 
 halogen: the admin panel's orders resource: its form has the use-customer-country form action twice: show it once
 ```
 
-Place [the form action](../forms/form-actions.md) once, for example in the shipping country's suffix slot alone. A schema page's form reports the same problem after `halogen: the settings page:`.
+Place [the form action](../../forms/field-basics.md#form-actions) once, for example in the shipping country's suffix slot alone. A schema page's form reports the same problem after `halogen: the settings page:`.
 
 ### A create could leave out a required column
 
@@ -76,7 +76,7 @@ The model requires a column whose field isn't a pointer, has no `db:",default"` 
 halogen: the admin panel's orders resource: its form: a create could leave out customer_id, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(schema.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:",default"
 ```
 
-Let the create reach the value. Shop's order form makes `form.NewSelect(&o.CustomerID)` `Required()`. A field with a `VisibleWhen`, `HiddenWhen`, `DisabledWhen`, `VisibleFor` or `EditableFor` counts as one that a create can leave out, so give it a `Default` or fill it with a `Hidden` field instead. The check skips a resource with `WithoutCreatePage`, one over a record store, and one whose [`CreateRecordFunc`](../resources/replacing-writes.md#replace-creation) sets the columns itself.
+Let the create reach the value. Shop's order form makes `form.NewSelect(&o.CustomerID)` `Required()`. A field with a `VisibleWhen`, `HiddenWhen`, `DisabledWhen`, `VisibleFor` or `EditableFor` counts as one that a create can leave out, so give it a `Default` or fill it with a `Hidden` field instead. The check skips a resource with `WithoutCreatePage`, one over a record store, and one whose [`CreateRecordFunc`](../../resources/lifecycle-hooks.md#assign-an-order-number) sets the columns itself.
 
 ### A field the resource can't save
 
@@ -102,7 +102,7 @@ Close the character class, as `Regex("^[A-Z]+$")` does. Go's `regexp` package co
 halogen: the admin panel's products resource: its form: the expressions that hide or disable price, stock read one another in a cycle (price → stock → price), so the form could never settle which fields it submits: a field's VisibleWhen, HiddenWhen and DisabledWhen can't read the field itself, nor a field whose own expressions read it
 ```
 
-Remove the field's reference to itself, or one edge of the cycle, so that the [expressions](../forms/expressions.md) that hide and disable fields settle. `RequiredWhen` takes no part in the cycle, since requiring a field doesn't change its value.
+Remove the field's reference to itself, or one edge of the cycle, so that the [expressions](../../forms/expressions.md) that hide and disable fields settle. `RequiredWhen` takes no part in the cycle, since requiring a field doesn't change its value.
 
 ### A file field's names in a column no field writes
 
@@ -110,7 +110,7 @@ Remove the field's reference to itself, or one edge of the cycle, so that the [e
 halogen: the admin panel's products resource: its form: the manual file upload keeps its files' names in manual_name, which no field of the form writes
 ```
 
-Keep a field of the column that `StoreFileNamesIn` names. Shop's product form puts `form.NewHidden(&p.ManualName)` beside its [file upload](../forms/file-upload.md).
+Keep a field of the column that `StoreFileNamesIn` names. Shop's product form puts `form.NewHidden(&p.ManualName)` beside its [file upload](../../forms/file-upload.md).
 
 ### A rule for a column the form lacks
 
@@ -126,7 +126,7 @@ Add the field that the resource's `RulesFunc` checks, or remove the rule. [Autho
 halogen: the admin panel's products resource: its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck
 ```
 
-Rename the column, or call `WithoutVersionCheck()` on the resource, which gives up [the check of concurrent edits](../resources/stale-saves.md).
+Rename the column, or call `WithoutVersionCheck()` on the resource, which gives up [the check of concurrent edits](../../resources/lifecycle-hooks.md#stale-saves).
 
 ### A collaborative field without its drafts
 
@@ -139,6 +139,6 @@ Run `laravel halogen:install --collaboration`, which writes the draft store and 
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
-- How-to: [Validate input](../forms/validation.md)
+- How-to: [Validate input](../../forms/validation.md)
 - How-to: [Smoke-test every resource](../testing/smoke-tests.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)

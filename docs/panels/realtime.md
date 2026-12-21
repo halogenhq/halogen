@@ -137,4 +137,4 @@ Use :rust[`user_name_with` and `user_avatar_with`]:go[`UserNameFunc` and `UserAv
 
 ::include[../../go/examples/shop/docs/panels/realtime/presence/admin/panel.go#panels/realtime/presence-1]{meta='title="admin/panel.go"'}
 
-Set `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=members` for field focus markers. They carry field paths alone. Fields with conditional visibility omit these markers. Disabling client events removes the markers but keeps record presence. A remote save updates untouched fields and preserves local typing. Use [Review changes](../rust/resources/stale-saves.md) when both editors changed the same value. A deletion shows a banner.
+Set `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=members` for field focus markers. They carry field paths alone. Fields with conditional visibility omit these markers. Disabling client events removes the markers but keeps record presence. A remote save updates untouched fields and preserves local typing. Use [Review changes](../resources/lifecycle-hooks.md) when both editors changed the same value. A deletion shows a banner.

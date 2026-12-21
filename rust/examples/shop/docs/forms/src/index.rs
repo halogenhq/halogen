@@ -1,4 +1,6 @@
-//! The samples of docs/rust/forms/index.md.
+//! The samples of docs/forms/index.md.
+
+pub mod form_state;
 
 pub mod declare_resource_form {
     //#region forms/index/2

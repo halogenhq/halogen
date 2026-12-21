@@ -2,7 +2,7 @@
 // commands, its admin panel, which React draws, and its schedule.
 package bootstrap
 
-//#region reference/routes/1
+//#region resources/labels-and-urls/routes-1
 //#region getting-started/installation/2
 import (
 	laravel "go.laravel.com"
@@ -34,4 +34,4 @@ func Options() laravel.Options {
 }
 
 //#endregion getting-started/installation/2
-//#endregion reference/routes/1
+//#endregion resources/labels-and-urls/routes-1

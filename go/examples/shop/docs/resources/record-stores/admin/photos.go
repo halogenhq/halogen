@@ -1,5 +1,5 @@
-// Package admin holds the resource of the page "Build a resource over other
-// data" (docs/go/resources/record-stores.md).
+// Package admin holds the resource of the page "Record stores"
+// (docs/resources/record-stores.md).
 package admin
 
 //#region resources/record-stores/2

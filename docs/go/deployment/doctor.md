@@ -6,7 +6,7 @@ related:
   - deployment/index
   - concepts/type-safety
   - concepts/writes
-  - plugins/install
+  - extending/plugins
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -61,9 +61,9 @@ The **Plugins** table has a row for each of the panel's plugins, in the order th
 | Asset modules | Each module that the plugin adds, as its namespace and file or its URL, with the renderer it's written for, or `custom elements` for one that every renderer hosts |
 | Settings | `checked` for a plugin whose `CheckSettings` checks its value at boot, and `none` for one without |
 
-A plugin sets nothing for its version. [Module version](../plugins/reference.md#version) describes how the doctor finds it, and the schema version beside it.
+A plugin sets nothing for its version. [Module version](../../extending/build-a-plugin.md#registration) describes how the doctor finds it, and the schema version beside it.
 
-A panel with theme presets also has a **Themes** table, in the order that it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets. A panel with [icon sets](../../panels/branding.md#icon-sets) has an **Icon sets** table, with each set's ID, such as `phosphor-icons`.
+A panel with theme presets also has a **Themes** table, in the order that it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** the version of the [theme contract](../../extending/themes.md#the-theme-contract) that it targets. A panel with [icon sets](../../panels/branding.md#icon-sets) has an **Icon sets** table, with each set's ID, such as `phosphor-icons`.
 
 ## Check the plugins for advisories
 
@@ -136,7 +136,7 @@ A tenant-owned resource's list always filters by its tenant's column, and a nest
 
 ### A large list with no index in its default order
 
-An index on the first column of the [default order](../tables/sort.md#index-the-default-order) still leaves the rows that tie on it to sort. From 100,000 rows, the doctor compares the whole order with each index, behind the tenant's or the parent's column, the columns that the default tab and the filters compare with a value, and the trash's column:
+An index on the first column of the [default order](../../tables/search.md#index-the-default-order) still leaves the rows that tie on it to sort. From 100,000 rows, the doctor compares the whole order with each index, behind the tenant's or the parent's column, the columns that the default tab and the filters compare with a value, and the trash's column:
 
 ```text
 `customers` holds 250000 rows with no index in the list's default order, so each page sorts the rows it matches: index `(country, name, id)`.
@@ -235,8 +235,8 @@ Fix the setting or create the missing table, then run the doctor again with the 
 | No notifications table | Run the [database notifications](../../panels/notifications.md#database) migration. |
 | No personal access tokens or OAuth server tables | Run the migrations that `halogen:install --ai` writes for [AI access](../../integrations/access.md). |
 | Personal access tokens without a panel, which every panel refuses | Give each token that should keep working to its panel, as the [0.5 upgrade guide](../upgrade/0-5.md#token-panel) shows. The others' users create new ones. The doctor counts the tokens that are neither revoked nor expired. |
-| No saved views table | Run the [saved views](../tables/saved-views.md) migration. |
-| No activity log table | Run the [activity log](../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
+| No saved views table | Run the [saved views](../../tables/saved-views.md) migration. |
+| No activity log table | Run the [activity log](../../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
 | No discussion messages table | Run the [discussions](../../panels/collaboration.md#discussions) migration. |
 | No collaborative drafts table | Run the [collaborative editing](../../panels/collaboration.md#collaborative-editing) migration, which `halogen:install --collaboration` writes. |
 | No conversations or screens table | Run the [assistant](../../integrations/assistant.md)'s migrations, which `halogen:install --assistant` writes. |
@@ -274,6 +274,6 @@ The doctor doesn't compare column types, read full-text or trigram indexes, or i
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - How-to: [Run workers, scheduling and pruning](workers.md)
-- How-to: [Install and configure a plugin](../plugins/install.md)
+- How-to: [Install and configure a plugin](../../extending/plugins.md#install)
 - Reference: [Production checklist](checklist.md)
 - Explanation: [Testing a panel](../testing/index.md)

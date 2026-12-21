@@ -62,11 +62,6 @@ path = "tests/infolists_text_entry.rs"
 harness = false
 
 [[test]]
-name = "layouts"
-path = "tests/layouts.rs"
-harness = false
-
-[[test]]
 name = "panels"
 path = "tests/panels.rs"
 harness = false

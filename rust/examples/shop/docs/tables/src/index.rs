@@ -1,4 +1,4 @@
-//! The samples of docs/rust/tables/index.md.
+//! The samples of docs/tables/index.md.
 
 pub mod table_resource {
     //#region tables/index/2

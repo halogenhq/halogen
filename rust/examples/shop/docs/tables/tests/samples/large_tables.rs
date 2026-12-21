@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/tables/large-tables.md.
+//! The test samples of docs/tables/large-tables.md.
 
 mod show_list_records_2 {
     //#region tables/large-tables/8

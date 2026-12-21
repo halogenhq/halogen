@@ -72,7 +72,7 @@ Import `Lockout` from `halogen::events` and receive it as `Event<Lockout>` in a 
 
 ::include[../../../rust/examples/shop/docs/deployment/tests/samples/observability.rs#deployment/observability/3]{meta='title="src/listeners/lockouts.rs"'}
 
-The panel logs before dispatch. It reports a listener failure and lets the request continue. Use the [activity log](../resources/activity-log.md) for supported actor events that pass its filters and listeners for other retention or alerting needs.
+The panel logs before dispatch. It reports a listener failure and lets the request continue. Use the [activity log](../../resources/activity-log.md) for supported actor events that pass its filters and listeners for other retention or alerting needs.
 
 ## Test the trail
 

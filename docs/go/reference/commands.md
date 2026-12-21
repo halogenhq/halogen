@@ -49,11 +49,11 @@ Each storage flag writes the store's value in the panel's package and its table'
 | Flag | Also writes |
 |---|---|
 | `--notifications` | The users' [database notifications](../../panels/notifications.md#database) |
-| `--saved-views` | The lists' [saved views](../tables/saved-views.md) |
-| `--activity-log` | The [activity log](../resources/activity-log.md) |
+| `--saved-views` | The lists' [saved views](../../tables/saved-views.md) |
+| `--activity-log` | The [activity log](../../resources/activity-log.md) |
 | `--discussions` | The [discussions](../../panels/collaboration.md#discussions) of records and pages |
 | `--collaboration` | The drafts of the [collaborative fields](../../panels/collaboration.md#collaborative-editing) |
-| `--imports` | The migration of the `imported_rows` table of the [imports](../resources/imports.md), and the line that adds the workflow tables with `workflow.CreateTables` |
+| `--imports` | The migration of the `imported_rows` table of the [imports](../../resources/exports.md), and the line that adds the workflow tables with `workflow.CreateTables` |
 | `--ai` | The users' [personal access tokens](../../integrations/access.md) and the [OAuth server](../../integrations/oauth.md), with the MCP server that AI clients reach through them |
 | `--assistant` | The [assistant](../../integrations/assistant.md)'s conversations and saved [screens](../../integrations/screens.md), with the setter that turns the assistant on |
 | `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`, and prints the command that starts the development server |
@@ -86,15 +86,15 @@ laravel make:halogen-resource Product --generate
 | `MODEL` | The model's type, such as `Product` |
 | `--record-title-attribute <STRING>` | The column that labels the records, in place of a `name` or `title` column |
 | `--view` | Authorizes the View page with a `View` ability of its own, in place of `Update` |
-| `--simple` | A [simple resource](../resources/simple-resources.md), whose list creates and edits in modals |
+| `--simple` | A [simple resource](../../resources/pages.md), whose list creates and edits in modals |
 | `--all` | Writes a resource for each model of the `models` package that has none. It takes no `MODEL` or `--record-title-attribute`. |
 | `--generate`, `-G` | Fills the form, the table and the filters in from the model's fields and its table in the database, and writes a relation manager for each has-many and belongs-to-many relation |
 
-[What each type of column becomes](../resources/create-a-resource.md#read-what-it-wrote) is the same for a resource and a relation manager. The command names each column it leaves out, with the reason. It reads the table of every relation before it writes a file, and stops at one that the database doesn't have.
+The generator maps columns the same way for a resource and a relation manager. [Review the fields](../../resources/index.md#review-the-fields) before you register either one. The command names each column it leaves out, with the reason. It reads the table of every relation before it writes a file, and stops at one that the database doesn't have.
 
 ## Relation manager generation [#makehalogen-relation-manager]
 
-`make:halogen-relation-manager` takes the owner model and the relation's field, tagged `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` or `morphed_by_many`. It writes the [relation manager](../resources/relation-managers.md), which shows under the owner resource's Edit page, and prints the `RelationManagers` line for the owner's resource.
+`make:halogen-relation-manager` takes the owner model and the relation's field, tagged `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` or `morphed_by_many`. It writes the [relation manager](../../resources/relation-managers.md), which shows under the owner resource's Edit page, and prints the `RelationManagers` line for the owner's resource.
 
 ```shell
 laravel make:halogen-relation-manager Customer Orders --generate
@@ -176,7 +176,7 @@ laravel make:halogen-cluster Catalog
 
 ## Widget generation [#makehalogen-widget]
 
-`make:halogen-widget` writes a [widget](../../widgets/write-a-widget.md) into the panel's `widgets` package and prints the line that places it on a dashboard or a resource's page. The widget's name comes from its type.
+`make:halogen-widget` writes a [widget](../../widgets/index.md#write-a-widget) into the panel's `widgets` package and prints the line that places it on a dashboard or a resource's page. The widget's name comes from its type.
 
 ```shell
 laravel make:halogen-widget RecentOrders --table --model Order
@@ -204,7 +204,7 @@ laravel make:halogen-component StockGauge --column
 | `--entry` | An infolist entry |
 | `--element` | The component as a custom element, which imports no framework |
 | `--widget` | With `--element`, a widget's content |
-| `--hook` | With `--element`, a [render hook's](../extending/render-hooks.md) component |
+| `--hook` | With `--element`, a [render hook's](../../extending/render-hooks.md) component |
 
 ## Action generation [#makehalogen-action]
 
@@ -268,7 +268,7 @@ laravel make:halogen-plugin StockAlerts --element
 | `--repository <STRING>` | Required with `--module`: the repository's URL, whose `go/` directory the module path names |
 | `--migration` | With `--module`, a migration of the plugin's own table, which the plugin installs, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB |
 
-A tag `vX.Y.Z` of the plugin's repository releases the package of every language, the Go module by a tag `go/vX.Y.Z` of its own. [Build a plugin](../plugins/build.md) walks through the generated plugin, and [Package and publish a plugin](../plugins/publish.md) releases a module.
+A tag `vX.Y.Z` of the plugin's repository releases the package of every language, the Go module by a tag `go/vX.Y.Z` of its own. [Build a plugin](../../extending/build-a-plugin.md) walks through the generated plugin, and [Package and publish a plugin](../../extending/publish-a-plugin.md) releases a module.
 
 ## Generator templates [#halogenstubs]
 
@@ -347,7 +347,7 @@ Admit traffic at the load balancer once `halogen:doctor --strict` passes and the
 
 ## See also
 
-- **How-to** [Customize the generators](../extending/generators.md)
+- **How-to** [Customize the generators](../../extending/generators.md)
 - **How-to** [Deploy a panel](../deployment/deployment.md)
 - **How-to** [Check a release with halogen:doctor](../deployment/doctor.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)

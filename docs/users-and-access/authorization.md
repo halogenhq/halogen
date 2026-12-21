@@ -69,7 +69,7 @@ Start counts and reports from :rust[`ProductResource::scoped_query(user)`]:go[`P
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/scoping/admin/stock.go#users-and-access/authorization/scoping-2]{meta='title="admin/stock.go"'}
 
-The scope leaves out the list's search and filters. In a [resource widget](../rust/resources/widgets.md), narrow the model query with :rust[`Context::scope`]:go[`Context.Scope`]. Read :rust[`table_query()`]:go[`TableQuery()`] on the list page to apply its search, filters and tab too.
+The scope leaves out the list's search and filters. In a [resource widget](../widgets/dashboards.md#resource-widgets), narrow the model query with :rust[`Context::scope`]:go[`Context.Scope`]. Read :rust[`table_query()`]:go[`TableQuery()`] on the list page to apply its search, filters and tab too.
 
 ## Fields [#field-authorization]
 
@@ -87,7 +87,7 @@ A user may read a customer without permission to see their phone number. Apply t
 | Form lock | `form_locked` | `FormLockedFunc` | Supplies a reason to prevent saves. |
 | Read-only table | `read_only_for` | `ReadOnlyFor` | When the check succeeds, removes selection and actions and refuses action requests. |
 
-Staff can see an order's status even if only admins can set it. A field denied by either ability skips validation and assignment, including a Create default. :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`] can keep a value hidden by an [expression](../rust/forms/expressions.md). It can't override an ability.
+Staff can see an order's status even if only admins can set it. A field denied by either ability skips validation and assignment, including a Create default. :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`] can keep a value hidden by an [expression](../forms/expressions.md). It can't override an ability.
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/field-authorization-1]{meta='title="src/admin/resources/orders.rs"'}
 

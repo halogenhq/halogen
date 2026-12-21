@@ -37,7 +37,7 @@ A constructor that accepts several types lists them. `form.NewTextarea(&p.Stock)
 int does not satisfy form.Textual (int missing in ~string | *string)
 ```
 
-[Resource hooks](../resources/lifecycle-hooks.md) are methods with typed signatures, so a typo such as `products.BeforeSafe(...)` can't turn into a function that never runs:
+[Resource hooks](../../resources/lifecycle-hooks.md) are methods with typed signatures, so a typo such as `products.BeforeSafe(...)` can't turn into a function that never runs:
 
 ```text
 products.BeforeSafe undefined (type *halogen.Resource[models.Product, models.User] has no field or method BeforeSafe)
@@ -91,7 +91,7 @@ A declaration that boots doesn't prove that a production migration ran. Run your
 
 A list's page size is one of the sizes that its table's `Paginated` names, 10, 25, 50 and 100 unless it names others. Any other `per_page` reads the table's default size, its first one or the one that `DefaultPaginationPageOption` names. A filter that the table doesn't declare stays out of the query, and a `tab` that names none of its tabs opens its default tab. These checks keep the query to the table's own choices, and don't prove that a query is cheap.
 
-A valid panel can still receive a stale version or meet revoked access. [Validate input](../forms/validation.md) covers the rules of each field, and your tests need those cases as well as a boot check.
+A valid panel can still receive a stale version or meet revoked access. [Validate input](../../forms/validation.md) covers the rules of each field, and your tests need those cases as well as a boot check.
 
 ## Why it works this way
 
@@ -104,6 +104,6 @@ The cost is a check that runs when the application starts rather than in your ed
 ## See also
 
 - Reference: [Diagnose a failed boot](../reference/boot-errors.md)
-- How-to: [Validate input](../forms/validation.md)
+- How-to: [Validate input](../../forms/validation.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
 - Testing: [Test authorization](../testing/authorization.md)

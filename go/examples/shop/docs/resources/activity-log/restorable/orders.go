@@ -1,5 +1,5 @@
 // Package admin holds the orders whose timeline restores an earlier value, of
-// the page "Keep an activity log" (docs/go/resources/activity-log.md).
+// the page "Activity log" (docs/resources/activity-log.md).
 package admin
 
 //#region resources/activity-log/restorable

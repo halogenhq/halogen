@@ -6,7 +6,7 @@ related:
   - tutorial
   - testing
   - concepts
-  - plugins/build
+  - extending/build-a-plugin
 ---
 
 Shop is the store behind the documentation's samples. The Forge is the reference magazine used to verify feature interactions. Choose Shop to follow a declaration in a small domain, or The Forge to inspect a feature alongside policies, tenants and other workflows.
@@ -77,4 +77,4 @@ Keeping the two applications distinct lets the tutorial finish a defined workflo
 - Tutorial: [Test the shop](../tutorial/tests.md)
 - Explanation: [How Halogen fits together](../concepts/index.md)
 - Testing: [Testing overview](../testing/index.md)
-- How-to: [Build a plugin](../plugins/build.md)
+- How-to: [Build a plugin](../../extending/build-a-plugin.md)

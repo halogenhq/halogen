@@ -63,4 +63,4 @@ Scoping before policy checks avoids revealing whether an unreachable key exists.
 - Explanation: [Types, boot checks and request checks](type-safety.md)
 - How-to: [Decide who may use a panel](../../users-and-access/index.md#panel-access)
 - Reference: [HTTP routes and endpoint behavior](../../shared/routes.md)
-- Reference: [Flash data, validation and errors](../../shared/flash-and-errors.md)
+- Reference: [Flash data, validation and errors](../../shared/routes.md#flash-and-errors)

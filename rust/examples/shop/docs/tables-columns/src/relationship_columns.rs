@@ -1,4 +1,4 @@
-//! The samples of docs/rust/tables/relationship-columns.md.
+//! The samples of docs/tables/relationship-columns.md.
 
 pub mod usage {
     //#region tables/relationship-columns/1

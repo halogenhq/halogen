@@ -95,14 +95,14 @@ impl halogen::ResourceHooks for ProductResource {
                         .min_value(0)
                         .default(0)
                         .suffix("units"),
-                    //#region plugins/build/reorder-point-field
+                    //#region extending/build-a-plugin/reorder-point-field
                     ReorderPoint::related("reorder_below", (), ReorderPoints)
                         .label("Reorder below")
                         .helper_text("Units. Empty for the shop's threshold.")
                         .rule(Rule::min_value(1))
                         .visible_for(ProductPolicy::create)
                         .disabled_when(field(Product::status).eq("archived")),
-                    //#endregion plugins/build/reorder-point-field
+                    //#endregion extending/build-a-plugin/reorder-point-field
                 )),
                 Section::new("Media").schema((
                     FileUpload::new(Product::images)

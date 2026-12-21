@@ -4,7 +4,7 @@ description: Check which records a list returns, how it orders them and what hap
 type: how-to
 related:
   - testing/resources
-  - tables/filter-basics
+  - tables/filters
   - tables/saved-views
   - tables/custom-data
 prerequisites:
@@ -15,7 +15,7 @@ Start with a [resource request](resources.md) as a member of the team. Pick reco
 
 ## Search, sort and filter the list
 
-Send the choices in the [list URL](../tables/index.md#query-and-access). This test creates a category, so the active headphones on other shelves stay out of the count.
+Send the choices in the [list URL](../../tables/index.md#query-and-access). This test creates a category, so the active headphones on other shelves stay out of the count.
 
 ::include[../../../go/examples/shop/docs/testing/tables/tests/products_test.go#testing/tables/1]{meta='title="tests/products_test.go"'}
 
@@ -41,24 +41,24 @@ Check the choices that the server accepted, as well as the records. Halogen drop
 
 | Request | Response |
 |---|---|
-| `tab=pending` | `query.tab` names the open [tab](../tables/tabs.md), apart from the filters. A name that isn't one of the tabs opens the table's default tab, or its first. A table without tabs answers `null`. |
-| `group=-status` | `query.group` gives the [group](../tables/grouping.md) and its direction. The `groups` prop describes the spans on this page. |
+| `tab=pending` | `query.tab` names the open [tab](../../tables/saved-views.md#tabs), apart from the filters. A name that isn't one of the tabs opens the table's default tab, or its first. A table without tabs answers `null`. |
+| `group=-status` | `query.group` gives the [group](../../tables/grouping.md) and its direction. The `groups` prop describes the spans on this page. |
 | `sort=-status,placed_at` | `query.sort` lists the accepted levels in priority order. |
-| `search_columns[email]=mai` | `query.searchColumns.email` holds the text on a table that offers [the email column's own search](../tables/search.md). |
+| `search_columns[email]=mai` | `query.searchColumns.email` holds the text on a table that offers [the email column's own search](../../tables/search.md). |
 
 Only `tab` opens a tab. A `filter[tab]` is a filter like any other, which a table without a filter named `tab` drops. Groups order the records first, and the sort levels order the records within each group. Halogen reads the first five distinct sort names.
 
 ## Count the records
 
-`AssertCountTableRecords` checks the paginator's total when the list counts one. With [simple or cursor pagination](../tables/pagination.md), it counts the records on this page.
+`AssertCountTableRecords` checks the paginator's total when the list counts one. With [simple or cursor pagination](../../tables/search.md#pagination), it counts the records on this page.
 
 Test a count limit on both sides of its threshold. On page one, a limit of 10,000 gives a total of 10,001 when there are more matches. Narrow the search below the limit and check the exact total.
 
 ## Filter with a custom filter or the query builder
 
-Use the [form filter's](../tables/query-filter.md#schema) name and field names in the URL, as in `filter[price][min]=100`. Check the chips in `filterIndicators` and the records they describe. Form values that the fields' rules refuse leave the filter inactive.
+Use the [form filter's](../../tables/filters.md#schema) name and field names in the URL, as in `filter[price][min]=100`. Check the chips in `filterIndicators` and the records they describe. Form values that the fields' rules refuse leave the filter inactive.
 
-For a [query builder](../tables/query-builder.md), send each rule's position. Shop's orders list accepts `filter[builder][0][constraint]=shipped_at&filter[builder][0][operator]=is_filled.inverse`. The suffix negates the test, so the orders that wait for shipment pass.
+For a [query builder](../../tables/filters.md#query-builder), send each rule's position. Shop's orders list accepts `filter[builder][0][constraint]=shipped_at&filter[builder][0][operator]=is_filled.inverse`. The suffix negates the test, so the orders that wait for shipment pass.
 
 In an **or** block, send the alternative's position and the rule's, as in `filter[builder][1][or][0][0][constraint]`. Try an unknown constraint, an operator the constraint doesn't support and a tree over the configured limits. Each leaves the whole tree inactive.
 
@@ -66,13 +66,13 @@ In an **or** block, send the alternative's position and the rule's, as in `filte
 
 Start with `orders := halogentest.ResourceAt("/admin/orders")`. Pass `orders.SaveView` the test, the browser and a `halogentest.View` with a name and a query string without its leading `?`. Set `Layout`, `Shared` or `IsDefault` when the test needs them. A view starts private.
 
-`halogentest.SavedViews` reads the menu, and `halogentest.SavedView` finds one entry by its name. Check its owner and `State.Layout`, and pass its ID to `UpdateView` and `DeleteView`. A colleague can apply a [shared view](../tables/saved-views.md#share-views-with-the-team) but gets `404` on either write. Sharing without permission answers `403`.
+`halogentest.SavedViews` reads the menu, and `halogentest.SavedView` finds one entry by its name. Check its owner and `State.Layout`, and pass its ID to `UpdateView` and `DeleteView`. A colleague can apply a [shared view](../../tables/saved-views.md#share-views-with-the-team) but gets `404` on either write. Sharing without permission answers `403`.
 
 Check the `422` of an empty name, a name over 255 characters, a query over 8,000 characters and an invalid layout. For a default view, visit the bare list URL with redirects disabled and check the destination. An explicit query or a partial reload keeps its own state.
 
 ## Test a table from another source
 
-Give the [shipping rates page](../tables/custom-data.md) three services at the same price. With two rows per page, the tie crosses a page boundary. The test asks for descending prices, and the service names still run in ascending order within the tie.
+Give the [shipping rates page](../../tables/custom-data.md) three services at the same price. With two rows per page, the tie crosses a page boundary. The test asks for descending prices, and the service names still run in ascending order within the tie.
 
 ::include[../../../go/examples/shop/docs/testing/tables/tests/shipping_rates_test.go#testing/tables/3]{meta='title="tests/shipping_rates_test.go"'}
 
@@ -89,4 +89,4 @@ Repeat the search as a user with narrower access. `AssertGlobalSearchResultMissi
 - Testing: [Test authorization](authorization.md)
 - Testing: [Smoke-test every resource](smoke-tests.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Reference: [Query strings and saved-view state](../../shared/query.md)
+- Reference: [Query strings and saved-view state](../../shared/records.md#query)

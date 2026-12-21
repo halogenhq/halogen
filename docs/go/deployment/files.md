@@ -56,7 +56,7 @@ Check the bucket policy separately. `AllowPublicFilesDisk` opts out of the publi
 
 ## Limit what users upload
 
-Set `MaxSize` in KiB on each [FileUpload](../forms/file-upload.md). Halogen checks the destination and field rules at upload and checks the file again when the operation claims its token. Unclaimed uploads expire after a day.
+Set `MaxSize` in KiB on each [FileUpload](../../forms/file-upload.md). Halogen checks the destination and field rules at upload and checks the file again when the operation claims its token. Unclaimed uploads expire after a day.
 
 To cap the space one user can occupy while files wait, call this helper on the panel before registering it.
 
