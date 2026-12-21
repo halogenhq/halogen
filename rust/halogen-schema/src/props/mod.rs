@@ -28,11 +28,11 @@ pub use ai_access::{
     CreatedAccessToken, NewAccessTokenOptions,
 };
 pub use auth::{
-    AppAuthenticationSecret, AppAuthenticationState, AuthConfirmPasswordProps, AuthEmailVerificationPromptProps,
-    AuthLoginProps, AuthMultiFactorChallengeProps, AuthRegisterProps, AuthRequestPasswordResetProps,
-    AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps, EmailAuthenticationState,
-    MultiFactorAuthenticationProviderState, MultiFactorAuthenticationState, MultiFactorChallengeInput,
-    MultiFactorChallengeProvider, RegisteredPasskey, SocialLoginProvider,
+    AccountDeletionState, AppAuthenticationSecret, AppAuthenticationState, AuthConfirmPasswordProps,
+    AuthEmailVerificationPromptProps, AuthLoginProps, AuthMultiFactorChallengeProps, AuthRegisterProps,
+    AuthRequestPasswordResetProps, AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps,
+    EmailAuthenticationState, MultiFactorAuthenticationProviderState, MultiFactorAuthenticationState,
+    MultiFactorChallengeInput, MultiFactorChallengeProvider, RegisteredPasskey, SocialLoginProvider,
 };
 pub use pages::{DashboardProps, ErrorProps, PageError, PagesShowProps};
 pub use resources::{

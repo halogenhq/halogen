@@ -1,6 +1,6 @@
 ---
 title: "Provide a profile and account page"
-description: Provide a typed profile form with account details, password updates, second-factor management and access for AI clients.
+description: Provide a typed profile form with account details, password updates, second factors, access for AI clients and account deletion.
 type: how-to
 related:
   - users-and-access/email-change
@@ -13,7 +13,7 @@ prerequisites:
 filament: profile
 ---
 
-Give each user one account page for their details, their password, their second factors and the clients that act as them. The profile is a [schema page](../pages/schema-pages.md) with typed input, whose `mount` reads the user and whose `submit` saves them.
+Give each user one account page for their details, their password, their second factors, the clients that act as them and the deletion of their account. The profile is a [schema page](../pages/schema-pages.md) with typed input, whose `mount` reads the user and whose `submit` saves them.
 
 ## Generate the account page
 
@@ -55,6 +55,28 @@ A panel with [multi-factor authentication](mfa.md) and no profile fails the boot
 
 ```text
 it has multi-factor authentication but no profile, where users turn it on and off: add one with `.profile::<EditProfile>()`
+```
+
+## Delete the account
+
+`Panel::account_deletion` adds a **Delete account** section to the profile. The user implements `HasAccountDeletion`, whose `delete_account` hands the user's records over or anonymizes them, then deletes the user. In Shop the orders that a member took by phone stay without a taker:
+
+::include[../../../rust/examples/shop/src/models/user.rs#users-and-access/profile/delete-account]{meta='title="src/models/user.rs"'}
+
+`Panel::account_deletion_for` lets a policy decide who may. On a denial the section shows the reason in place of the button, and the delete answers `403` with it. A user who [acts as another](impersonation.md) may not delete the account either:
+
+::include[../../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/delete-account-panel]{meta='title="src/admin/mod.rs"'}
+
+The button asks in a dialog, then sends `DELETE` to the profile's URL, which needs a [recent confirmation](password-confirmation.md) of the password or a second factor. Without one the confirm page comes first and returns to the profile with the dialog open again.
+
+In one database transaction the panel dispatches `AccountDeleted` and runs `delete_account`, so a failure keeps the account and its records whole. The rows whose foreign keys cascade go with the user's row, as Halogen's tables of access tokens, AI clients, conversations, saved screens, saved views and notifications do. Passkeys are on the row itself. A discussion's messages and the activity log's entries keep their rows with no author, and a discussion shows **Former user**.
+
+The panel then logs the user out of this device and leads to the login page, with **Your account was deleted.** The user's other sessions and remember cookies find no user from then on. `AccountDeleted` is an [account event](../reference/events.md#account-events), logged at `warn`, and the panel's [activity log](../resources/activity-log.md) records `account_deleted` with the account's key and the IP address.
+
+A panel with account deletion and no profile fails the boot:
+
+```text
+it has account deletion but no profile, where its section shows: add one with `.profile::<EditProfile>()`
 ```
 
 ## See also

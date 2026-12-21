@@ -24,6 +24,17 @@ var ViewStaffMember = ability.NewRecord("UserPolicy", "view", func(_ context.Con
 	return auth.Allow(user.Role != models.RoleModerator)
 })
 
+// DeleteOwnAccount refuses everyone in the newsroom their own account's
+// deletion: an admin closes a staff account from the Staff list, and a
+// freelance writer deletes theirs in the portal.
+var DeleteOwnAccount = ability.New("AdminPolicy", "delete_own_account", func(ctx context.Context, user *models.User) error {
+	if user.Role == models.RoleContributor {
+		return auth.Deny(models.Records.Message(ctx, "refusals.delete_account_in_portal"))
+	}
+
+	return auth.Deny(models.Records.Message(ctx, "refusals.admins_close_staff_accounts"))
+})
+
 // InviteStaff lets admins add a colleague, whom the panel invites to set
 // their own password.
 var InviteStaff = ability.New("AdminPolicy", "invite_staff", func(_ context.Context, user *models.User) error { return auth.Allow(user.IsAdmin()) })

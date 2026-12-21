@@ -1,0 +1,71 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Bao, a freelance writer, deletes his account from his portal profile: the panel asks him to confirm his password first, returns to the profile with the dialog open, then deletes the account, logs him out and leads to the portal. In the newsroom the profile's section says why staff don't delete their own accounts, to An, a staff writer, and to Bao, and refuses the delete with the same reason.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/profile", "persona": "author" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "accountDeletion": {
+                        "url": "http://localhost/admin/forge/profile",
+                        "denial": "An admin closes a staff account from the Staff list."
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "DELETE", "path": "/admin/forge/profile", "persona": "author", "headers": { "Accept": "application/json" } },
+            "response": { "status": 403, "json": { "message": "An admin closes a staff account from the Staff list." } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/profile" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "accountDeletion": {
+                        "url": "http://localhost/admin/forge/profile",
+                        "denial": "Người viết tự do xóa tài khoản của mình trong cổng người viết."
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/write/forge/profile" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "accountDeletion": { "url": "http://localhost/write/forge/profile" }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "DELETE", "path": "/write/forge/profile", "headers": { "Accept": "application/json" } },
+            "response": { "status": 423 }
+        },
+        {
+            "request": { "method": "DELETE", "path": "/write/forge/profile", "inertia": true, "from": "/write/forge/profile" },
+            "response": { "status": 303, "redirect": "/write/confirm-password" }
+        },
+        {
+            "request": { "method": "GET", "path": "/write/confirm-password" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/ConfirmPassword",
+                "props": { "cancelUrl": "http://localhost/write/forge/profile?delete_account=1", "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/write/confirm-password", "json": { "password": "password" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": { "method": "DELETE", "path": "/write/forge/profile", "inertia": true, "from": "/write/forge/profile" },
+            "response": { "status": 303, "redirect": "/write" }
+        }
+    ]
+}

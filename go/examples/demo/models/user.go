@@ -7,6 +7,7 @@ package models
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -316,6 +317,51 @@ func (u *User) DefaultTenant(ctx context.Context) (*Publication, error) {
 // any other title's pages are a 404 to them.
 func (u *User) CanAccessTenant(ctx context.Context, publication *Publication) (bool, error) {
 	return u.publications().Where("id", "=", publication.ID).Exists(ctx)
+}
+
+// HandOverPosts gives a freelance writer's posts, drafts and published
+// alike, to an editor of the title each was written for, or to the first
+// admin where the title has no editor, before their account goes, so that
+// nothing the magazine commissioned goes with them.
+func (u *User) HandOverPosts(ctx context.Context) error {
+	publications, err := model.Query[Post]().WhereEq("user_id", u.ID).Distinct().Pluck[int64](ctx, "publication_id")
+	if err != nil {
+		return err
+	}
+	for _, publication := range publications {
+		heir, err := heirOf(ctx, publication)
+		if err != nil {
+			return err
+		}
+		posts := model.Query[Post]().WhereEq("user_id", u.ID).WhereEq("publication_id", publication)
+		if _, err := posts.Update(ctx, db.Values{"user_id": heir}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func heirOf(ctx context.Context, publication int64) (int64, error) {
+	editors, err := model.Query[User]().WhereEq("role", RoleEditor).WhereRelationEq("publications", "id", publication).
+		OrderBy("id").Limit(1).Pluck[int64](ctx, "id")
+	if err != nil || len(editors) > 0 {
+		return first(editors), err
+	}
+	admins, err := model.Query[User]().WhereEq("role", RoleAdmin).OrderBy("id").Limit(1).Pluck[int64](ctx, "id")
+	if err == nil && len(admins) == 0 {
+		err = errors.New("models: the magazine has no admin to hand the posts to")
+	}
+
+	return first(admins), err
+}
+
+func first(keys []int64) int64 {
+	if len(keys) == 0 {
+		return 0
+	}
+
+	return keys[0]
 }
 
 // An admin works for every title, whether or not it lists them.

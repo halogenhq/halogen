@@ -165,7 +165,7 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     Y7 P71 the Vue and Svelte renderers (alone): T71.1 ─▶ Vue T71.2–T71.4 ‖ Svelte T71.5–T71.7
        ─▶ T71.8 backends ‖ T71.9 conformance ─▶ T71.10 The Forge under each ─▶ T71.11 docs
 M7  Y8a the closing check's missing browser tests: P8 T8.15 ‖ P38 T38.14
-    Y8 P36 T36.10 CI as the gate ‖ T36.11 security review ‖ T36.12 accessibility and baselines per renderer
+    Y8 P36 T36.10 CI as the gate ‖ T36.11 security review ‖ T36.12 accessibility per renderer
     Z  P43 T43.10 coverage ─▶ P19 T19.7 the pages that keep roadmap ─▶ P18 T18.6 schema v1 re-freeze
     ══ gate ══ ─▶ P21 1.0
 After laravel/go-framework#741 merges, before or after the gate  P70 T70.60, Go's assistant on Laravel Go's AI SDK (U41)
@@ -202,7 +202,7 @@ Phases in one row own disjoint files and run together in one workflow call.
   - **A break lands before its minor is cut (D75, D79).** A minor's patches can't break a host, so a break waits for the next minor: 0.5.0 for what `release/0.5` takes (D83), 0.6.0 for what lands on `main` after the branch is cut.
   - **C ran P76 beside Y6,** from the audit of 2026-12-17: its breaks and the engine's own changes merged before 0.5.0.
   - **A ran P77 beside Y6,** from the UI audit of 2026-12-18, a round per severity with its shots, before 0.5.0.
-  - **Y8 verifies what Y4 to Y7 added** (P36 T36.10–T36.12): CI as the gate for it, a security review of its surface, and accessibility and visual baselines per renderer. Verification, not building, is the limit of this plan (D60).
+  - **Y8 verifies what Y4 to Y7 added** (P36 T36.10–T36.12): CI as the gate for it, a security review of its surface, and accessibility per renderer. Verification, not building, is the limit of this plan (D60).
   - **Z runs last,** so the coverage map, the docs and the frozen corpus describe what ships, P56's screens, P59's API, F1 to F3's features and P71's renderers included.
 - **Upstream dependencies.** T14.8 (U14 and LG5), T45.7 (U31), T55.1 (modelcontextprotocol/conformance#453) and T66.8's retry (U10) run in the first wave after their dependency ships. U20 (T51.6) and U23 (T45.3 on SQLite) were declined on 2026-12-18, and T42.1 (an Inertia option) and T73.21 (LG22) have no ask filed: before the gate the maintainer decides whether each ships as a documented limitation or becomes Halogen's own (D38). Go's assistant waits on laravel/go-framework#741 under D60's rule (T70.60).
 - **The specification's parity (D55)** is scheduled with the phases that own its tasks; its agent and API interfaces come with P55 and P59 in wave Y5 and P56 in Y6 (D60).
@@ -256,7 +256,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | in progress |
 | [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | in progress |
 | [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4, M6 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | in progress |
-| [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation; CI coverage and security reviews in Y2 and Y8, and baselines per renderer | M4; T36.8–T36.9 in M6 (Y2), T36.10–T36.12 in M7 (Y8) | M3; Y4–Y7 for T36.10–T36.12 | in progress |
+| [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation; CI coverage and security reviews in Y2 and Y8, and accessibility per renderer | M4; T36.8–T36.9 in M6 (Y2), T36.10–T36.12 in M7 (Y8) | M3; Y4–Y7 for T36.10–T36.12 | in progress |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4, M6, M7 | P34, P35, P36 | in progress |
 | [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | in progress |
 | [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | M6 | P14, P34, P27, P35 | in progress |
