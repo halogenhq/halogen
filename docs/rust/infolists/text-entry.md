@@ -6,7 +6,7 @@ related:
   - infolists/entry-basics
   - tables/text-column
   - resources/view-page
-  - panels/time-zones
+  - panels/languages
   - testing/resources
 prerequisites:
   - infolists
@@ -95,7 +95,7 @@ error[E0277]: a date component can't show a column of type `String`
 
 ## Text
 
-Pass the entries to `infolist.components` as a tuple. A formatter changes how the value shows, and the record's value stays as it is. A prefix and a suffix take words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+Pass the entries to `infolist.components` as a tuple. A formatter changes how the value shows, and the record's value stays as it is. A prefix and a suffix take words or a [catalog's key](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Prefix
 
@@ -167,7 +167,7 @@ Text is small unless `size` sets another. `TextSize::Large` suits a product name
 
 ### Icon
 
-`icon` takes an [icon](../panels/icons.md) from `halogen::Icon`, here a map pin before the shipping country. `Icon::custom` names an icon that your asset module provides.
+`icon` takes an [icon](../../panels/branding.md#icons) from `halogen::Icon`, here a map pin before the shipping country. `Icon::custom` names an icon that your asset module provides.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/11]{meta='title="src/admin/resources/orders.rs" preview="A Ships to entry with a map pin icon before United States, the first order’s destination."'}
 
@@ -227,7 +227,7 @@ The icon comes before the value. `IconPosition::After`, from `halogen::schema`, 
 
 ## Dates and times
 
-The request's locale writes dates and times. A timestamp shows in the viewer's [time zone](../panels/time-zones.md), which decides its day and its time. A calendar date, a wall time and a time of day name no instant, so they show what the column holds in every zone. A timestamp or a wall time without a date setter shows its date and time.
+The request's locale writes dates and times. A timestamp shows in the viewer's [time zone](../../panels/languages.md#time-zones), which decides its day and its time. A calendar date, a wall time and a time of day name no instant, so they show what the column holds in every zone. A timestamp or a wall time without a date setter shows its date and time.
 
 ### Calendar date [#date]
 

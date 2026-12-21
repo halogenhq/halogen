@@ -48,7 +48,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Headers
 
-Each pair is one row, and no pairs show the entry's placeholder or a dash. Name the headings for what the pairs hold, in words or with a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
+Each pair is one row, and no pairs show the entry's placeholder or a dash. Name the headings for what the pairs hold, in words or with a label of one of your [catalogs](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Key heading [#key_label]
 

@@ -55,7 +55,7 @@ Halogen derives the name `mark-as-shipped` from `MarkAsShipped`. Give the defini
 - [Let users undo](undo.md)
 - [Link out with an action](url-actions.md)
 - [Limit how often an action runs](rate-limits.md)
-- [Bind keys to actions](key-bindings.md)
+- [Bind keys to actions](../../panels/command-palette.md#key-bindings)
 
 ## Reference
 
@@ -67,5 +67,5 @@ Halogen derives the name `mark-as-shipped` from `MarkAsShipped`. Give the defini
 
 - How-to: [Run actions from forms](../forms/form-actions.md)
 - Explanation: [The life of a write](../concepts/writes.md)
-- Reference: [Notification options](../notifications/reference.md)
+- Reference: [Notification options](../../panels/notifications.md#options)
 - Testing: [Test actions](../testing/actions.md)

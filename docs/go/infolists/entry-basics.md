@@ -65,7 +65,7 @@ The examples below use [`entries.NewTextEntry`](text-entry.md). The same setters
 
 ## Labels
 
-An entry's label, like its placeholder, help text and tooltip, takes words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
+An entry's label, like its placeholder, help text and tooltip, takes words or a label of one of your [catalogs](../../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
 
 ### Label
 

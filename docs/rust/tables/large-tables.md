@@ -4,6 +4,7 @@ description: Cut the query costs of a large list with indexes, capped counts, ke
 type: how-to
 related:
   - tables/search
+  - tables/search
   - deployment/doctor
   - concepts/performance
   - deployment/performance
@@ -16,7 +17,7 @@ A long order history can spend more time counting its matches than reading a pag
 
 ## Know where the time goes
 
-Time the count and the page's records apart. Then add what loads after the rows: the count of each tab with a badge, the [counts of the header's actions](../actions/url-actions.md#open-a-list-from-its-header) and the [summaries](../../tables/grouping.md#summaries) of every match. [Relationship columns](../../tables/relationship-columns.md) and aggregates read through a subquery or one more query for the page, never a query per row.
+Time the count and the page's records apart. Then add what loads after the rows: the count of each tab with a badge, the [counts of the header's actions](../actions/url-actions.md#open-a-list-from-its-header) and the [summaries](../../tables/grouping.md) of every match. [Relationship columns](../../tables/relationship-columns.md) and aggregates read through a subquery or one more query for the page, never a query per row.
 
 Read each query's plan too, as [where a panel spends its time](../concepts/performance.md) shows. An index in the list's order lets a page read its own rows alone. These parts read every match, or every row before the page, so they grow with the table:
 
@@ -71,7 +72,7 @@ In the resource's `table`, set `Table::count_limit` when users rarely need the e
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/2]
 
-The count reads at most 10,001 matches. Past 10,000, the footer shows **10000+** with **Previous** and **Next**, and no last page. The tab badges stop at the same limit. A narrower result keeps its exact count. To skip the count, use [simple pages](../../tables/search.md#pagination) and leave out the tab badges.
+The count reads at most 10,001 matches. Past 10,000, the footer shows **10000+** with **Previous** and **Next**, and no last page. The tab badges stop at the same limit. A narrower result keeps its exact count. To skip the count, use [simple pages](../../tables/search.md#page-without-a-count) and leave out the tab badges.
 
 ## Page by keyset
 
@@ -126,7 +127,7 @@ An export doesn't page. It reads the keys of its records in the list's order, th
 ## See also
 
 - Explanation: [Where a panel spends its time](../concepts/performance.md)
-- How-to: [Paginate and count](../../tables/search.md#pagination)
+- How-to: [Paginate and count](../../tables/search.md)
 - How-to: [Search a table](../../tables/search.md)
-- How-to: [Set content widths and navigation layout](../panels/layout.md)
+- How-to: [Set content widths and navigation layout](../../panels/branding.md#layout)
 - Testing: [Test tables](../testing/tables.md)

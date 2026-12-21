@@ -82,7 +82,7 @@ Keys derived from labels identify parts of a page. They follow the same word bou
 
 Contract objects are closed unless their definition allows extra properties. A built-in component, column or filter rejects unknown properties. `OpenComponent`, `OpenColumn` and `OpenFilter` accept registered names outside the reserved built-ins, with the props every component, column or filter has and props of their own beside them.
 
-You define the `props` of a [custom field, entry, layout, column or filter](custom-components.md) in its `.schema.json` file. [Custom pages](custom-pages.md) also supply their own props. These extensions leave the surrounding built-in's requirements intact.
+You define the `props` of a [custom field, entry, layout, column or filter](custom-components.md) in its `.schema.json` file. [Custom pages](../panels/pages.md#draw-a-custom-page) also supply their own props. These extensions leave the surrounding built-in's requirements intact.
 
 The contract also accepts application data in record attributes, stat values, option form records, rich editor block preview configuration and computed render hook values. Inertia can include protocol metadata alongside `component`, `props` and `url` in the page object.
 

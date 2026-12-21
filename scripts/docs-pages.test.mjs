@@ -538,7 +538,7 @@ test('the quoted errors are the compiler’s', () => {
 });
 
 // The sections whose pages draw a live preview under a sample.
-const PREVIEWED = ['forms', 'layouts', 'tables', 'infolists', 'actions', 'widgets', 'resources', 'notifications'];
+const PREVIEWED = ['forms', 'layouts', 'tables', 'infolists', 'actions', 'widgets', 'resources', 'panels'];
 
 test('every preview has its scene', () => {
     const problems = [];

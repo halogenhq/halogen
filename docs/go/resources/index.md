@@ -52,6 +52,6 @@ Look up [form field options](../forms/field-basics.md) and [text columns](../../
 
 ## See also
 
-- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
+- How-to: [Build a page from fields, tables and widgets](../../panels/pages.md#schema-pages)
 - Explanation: [What Go and the boot check catch](../concepts/type-safety.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

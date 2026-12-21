@@ -6,7 +6,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/admin"
-	layout "shop/docs/panels/layout/admin"
+	layout "shop/docs/panels/branding/layout/admin"
 )
 
 func TestOrderPageLayout(t *testing.T) {

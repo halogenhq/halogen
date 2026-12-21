@@ -193,7 +193,7 @@ Adding, copying and removing items changes the unsaved list. The server checks c
 
 ### Add-button label [#add_action_label]
 
-`add_action_label` tells the user exactly what **Add address** inserts. It takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+`add_action_label` tells the user exactly what **Add address** inserts. It takes words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/14]{meta='preview="Home and Office address cards above an Add address button."'}
 

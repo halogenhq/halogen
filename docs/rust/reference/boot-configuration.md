@@ -467,7 +467,7 @@ Derive the framework's configuration section for the plugin's config, and discov
 the panel's locale `es` has no messages: add them with `Panel::translations("es", ..)`
 ```
 
-Halogen embeds English and Vietnamese. For another [panel language](../panels/languages.md), supply interface messages with `translations("es", json)`. The same check applies to languages in the user menu.
+Halogen embeds English and Vietnamese. For another [panel language](../../panels/languages.md), supply interface messages with `translations("es", json)`. The same check applies to languages in the user menu.
 
 ### Translations of keys Halogen doesn't have
 
@@ -604,6 +604,6 @@ Set the panel's ID right after `Panel::new`, before any page.
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
-- How-to: [Group resources in a cluster](../panels/clusters.md)
+- How-to: [Group resources in a cluster](../../panels/navigation.md#clusters)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)

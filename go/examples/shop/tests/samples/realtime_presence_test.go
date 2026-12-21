@@ -8,7 +8,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	presence "shop/docs/realtime/presence/admin"
+	presence "shop/docs/panels/realtime/presence/admin"
 	"shop/tests"
 )
 

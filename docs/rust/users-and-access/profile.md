@@ -5,15 +5,15 @@ type: how-to
 related:
   - users-and-access/email-change
   - users-and-access/mfa
-  - pages/schema-pages
-  - panels/user-menu
+  - panels/pages
+  - panels/navigation
   - testing/accounts
 prerequisites:
-  - pages/schema-pages
+  - panels/pages
 filament: profile
 ---
 
-Give each user one account page for their details, their password, their second factors, the clients that act as them and the deletion of their account. The profile is a [schema page](../pages/schema-pages.md) with typed input, whose `mount` reads the user and whose `submit` saves them.
+Give each user one account page for their details, their password, their second factors, the clients that act as them and the deletion of their account. The profile is a [schema page](../../panels/pages.md#schema-pages) with typed input, whose `mount` reads the user and whose `submit` saves them.
 
 ## Generate the account page
 
@@ -29,7 +29,7 @@ Register it with `Panel::profile`, here beside verified email changes:
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/3]{meta='title="src/admin/mod.rs"'}
 
-The page goes first in the [user menu](../panels/user-menu.md) rather than in the sidebar, under its navigation label, **Profile** here, with its navigation icon or `CircleUser`. Its URL is `/admin/profile`, or under the selected tenant.
+The page goes first in the [user menu](../../panels/navigation.md#user-menu) rather than in the sidebar, under its navigation label, **Profile** here, with its navigation icon or `CircleUser`. Its URL is `/admin/profile`, or under the selected tenant.
 
 ## Save details through typed input
 

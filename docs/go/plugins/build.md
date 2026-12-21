@@ -131,7 +131,7 @@ To draw the renderer's own controls, write [custom components](../../shared/cust
 
 An element that shows words of its own, such as the notice's link, takes them from a catalog that the plugin ships, so they read in each request's locale:
 
-- Give the plugin a key type and a catalog of [`i18n.NewCatalog`](../panels/languages.md#label-your-own-fields-from-a-catalog), with the embedded JSON messages of `en` and of each other locale that it ships. Register it from `Register` with `panel.Catalog(text)`.
+- Give the plugin a key type and a catalog of [`i18n.NewCatalog`](../../panels/languages.md#label-your-own-fields-from-a-catalog), with the embedded JSON messages of `en` and of each other locale that it ships. Register it from `Register` with `panel.Catalog(text)`.
 - The boot refuses a plugin's catalog that lacks `en`, a locale that it ships and that lacks one of its keys, and a message whose key the catalog doesn't declare. In a locale of the panel that the plugin doesn't ship, its words read in `en`. List the plugin's locales in your README. An application adds another with the panel's `CatalogTranslations`.
 - Put the catalog's `i18n.Label`s in the props, and describe each as a `string` in the component's schema. A custom field's, column's, entry's, filter's or layout's props and a render hook's `PropsFunc` encode in each request's locale. A render hook's `Props` encode once, in `en`.
 - Leave a message's `:name` placeholders, as in `:count products run low`, for the element to fill with what it shows.

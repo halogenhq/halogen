@@ -1,4 +1,4 @@
-//! The samples of docs/rust/panels/configuration.md.
+//! The samples of docs/panels/configuration.md.
 
 pub mod registration {
     //#region panels/configuration/1

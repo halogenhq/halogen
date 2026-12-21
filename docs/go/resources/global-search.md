@@ -12,7 +12,7 @@ prerequisites:
 filament: Global search
 ---
 
-The support team can open a customer by their email, or an order by its customer's name, from any page of the panel. They press `Cmd+K` or `Ctrl+K`, or the top bar's button, and type into the [command palette](../panels/command-palette.md).
+The support team can open a customer by their email, or an order by its customer's name, from any page of the panel. They press `Cmd+K` or `Ctrl+K`, or the top bar's button, and type into the [command palette](../../panels/command-palette.md).
 
 ## Choose searchable columns
 

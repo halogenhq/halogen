@@ -33,7 +33,7 @@ A layout holds the same fields, over the probe's fields, that you would place di
 
 Column counts and spans respond to the containing form or card, including one inside a modal. They don't infer their space from the window. `schema.ContainerSize` and `schema.Responsive` give explicit thresholds, and a numeric column count fits its columns to the standard size steps.
 
-The panel's content limit caps the width available to every layout. Set that limit in [Set content widths and navigation layout](../panels/layout.md), then arrange the content within it.
+The panel's content limit caps the width available to every layout. Set that limit in [Set content widths and navigation layout](../../panels/branding.md#layout), then arrange the content within it.
 
 ## Why it works this way
 

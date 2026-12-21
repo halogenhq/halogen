@@ -66,7 +66,7 @@ The plugin configures its resources and pages before it adds them, with setters 
 
 ### The plugin's place in the panel [#placement]
 
-[`halogen.Placement`](https://pkg.go.dev/halogenhq.dev/halogen#Placement) holds where the application files the plugin's resources and pages: in one of its [clusters](../panels/clusters.md) with `Cluster(cluster)`, or under a sidebar group with `NavigationGroup(label)`. Keep one in the plugin's value, start it at the plugin's own group, and let the plugin's `Cluster` and `NavigationGroup` setters pass the application's choice to it.
+[`halogen.Placement`](https://pkg.go.dev/halogenhq.dev/halogen#Placement) holds where the application files the plugin's resources and pages: in one of its [clusters](../../panels/navigation.md#clusters) with `Cluster(cluster)`, or under a sidebar group with `NavigationGroup(label)`. Keep one in the plugin's value, start it at the plugin's own group, and let the plugin's `Cluster` and `NavigationGroup` setters pass the application's choice to it.
 
 In `Register`, a resource, a store resource, a custom page or a schema page takes it with its `Placement(&placement)` setter.
 
@@ -79,7 +79,7 @@ A plugin knows neither the application's models nor its configuration. In a page
 | Call | Gives |
 |---|---|
 | `halogen.PluginOf[P](ctx)` | The value that the panel of the request, or of the request that dispatched the job, lists, as Filament's `Plugin::get()`. Elsewhere, such as in a command, the value of the first panel that registered with the plugin |
-| `halogen.UserNameOf(ctx, user)` | The name that the panel's user menu shows: what [`UserNameFunc`](../panels/configuration.md#navigation-and-appearance) gives, or else the user's `name` attribute, their login or their key |
+| `halogen.UserNameOf(ctx, user)` | The name that the panel's user menu shows: what [`UserNameFunc`](../../panels/configuration.md#navigation-and-appearance) gives, or else the user's `name` attribute, their login or their key |
 | `i18n.Locale(ctx)` | The request's locale, such as `vi`, in which the plugin's own values show, such as a tag's name. `en` outside a request |
 | `tenancy.ID(ctx)` | The request's tenant whatever its model, as `Publication:3`, the model's name and the key, and false outside a tenant |
 | `tenancy.Key[K](ctx)` | The tenant's key as a `K`, such as `int64`, and false outside a tenant |
@@ -191,7 +191,7 @@ If your plugin needs one, name it in the README with what it gives up. The appli
 
 ## Labels and translations
 
-A plugin labels what it adds with a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) of its own, `i18n.NewCatalog`, and registers it in `Register` with the panel's `Catalog`. `LabelCount` and `LabelWith` word a counted message, or one with values, in the locale of each request that shows it. An element's words go in its props as `i18n.Label`s, as [Give the elements words in each locale](build.md#give-the-elements-words-in-each-locale) shows.
+A plugin labels what it adds with a [catalog](../../panels/languages.md#label-your-own-fields-from-a-catalog) of its own, `i18n.NewCatalog`, and registers it in `Register` with the panel's `Catalog`. `LabelCount` and `LabelWith` word a counted message, or one with values, in the locale of each request that shows it. An element's words go in its props as `i18n.Label`s, as [Give the elements words in each locale](build.md#give-the-elements-words-in-each-locale) shows.
 
 A plugin can't know the locales of the panels that install it, so the catalog that its `Register` adds needs `en` alone. In a locale of the panel that the catalog lacks, and for a key that a locale leaves out, its words read in `en`. List the plugin's locales in its README. The boot refuses a plugin's catalog that lacks `en` or one of its keys there, and a message whose key the catalog doesn't declare:
 
@@ -201,7 +201,7 @@ halogen: the admin panel: the stock-alerts plugin: the stock-alerts catalog's en
 
 The application gives the catalog a locale that it lacks, or rewords some of its messages, with the panel's `CatalogTranslations(catalog, locale, json)`, as Laravel keeps a package's in `lang/vendor/<package>/<locale>.json`. Those messages come before the catalog's own, in that panel's requests and the jobs that those queue.
 
-A catalog that the application registers itself needs every locale of the panel, a plugin's catalog too when your code adds it with `Catalog`. [Register every used catalog](../panels/languages.md#register-every-used-catalog) lists those checks, and how to translate a plugin's catalog.
+A catalog that the application registers itself needs every locale of the panel, a plugin's catalog too when your code adds it with `Catalog`. [Register every used catalog](../../panels/languages.md#register-every-used-catalog) lists those checks, and how to translate a plugin's catalog.
 
 ## Fields over the plugin's own rows [#related-values]
 

@@ -6,7 +6,7 @@ related:
   - shared/themes
   - shared/design-tokens
   - shared/css-hooks
-  - panels/colors
+  - panels/branding
   - extending/custom-components
 prerequisites:
   - concepts/schema-and-renderers
@@ -19,7 +19,7 @@ The panel applies [design tokens](../../shared/design-tokens.md) in this order:
 
 1. The renderer's stylesheet, or your compiled theme in its place.
 2. The theme crates in registration order, each as its stylesheet and then the colors it declares.
-3. The panel's own [colors](../panels/colors.md) and [brand fonts](../panels/branding.md).
+3. The panel's own [colors](../../panels/branding.md#colors) and [brand fonts](../../panels/branding.md).
 
 [Build and style a theme](../../shared/themes.md) covers the CSS. This page covers the crate, the panel and the test.
 

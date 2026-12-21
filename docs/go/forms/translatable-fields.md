@@ -23,7 +23,7 @@ A translatable field writes a JSON object from locale to value, such as `{"en": 
 
 ## Name the panel's content locales
 
-The panel's `ContentLocale` adds a locale, a BCP 47 tag such as `vi`, with the label that the switcher shows. The label is words or a label of one of your [catalogs](../panels/languages.md), read in the reader's language. Name each locale once, in the order that the switcher lists them. The panel's `TranslationDriver` names the [driver](#write-a-driver) that reads and writes the values.
+The panel's `ContentLocale` adds a locale, a BCP 47 tag such as `vi`, with the label that the switcher shows. The label is words or a label of one of your [catalogs](../../panels/languages.md), read in the reader's language. Name each locale once, in the order that the switcher lists them. The panel's `TranslationDriver` names the [driver](#write-a-driver) that reads and writes the values.
 
 ::include[../../../go/examples/shop/admin/panel.go#forms/translatable-fields/panel]{meta='title="admin/panel.go"'}
 
@@ -171,5 +171,5 @@ A test sends the whole map as the field's value, and reads the column back. `hal
 - How-to: [Validate input](validation.md)
 - Explanation: [Form state](form-state.md)
 - Reference: [TextColumn](../../tables/text-column.md)
-- How-to: [Translate a panel](../panels/languages.md)
+- How-to: [Translate a panel](../../panels/languages.md)
 - Testing: [Test forms](../testing/forms.md)
