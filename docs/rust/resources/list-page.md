@@ -7,7 +7,7 @@ related:
   - tables/tabs
   - tables/empty-state
   - resources/widgets
-  - resources/authorization
+  - users-and-access/authorization
 prerequisites:
   - resources
 filament: ListRecords
@@ -21,7 +21,7 @@ Add `CancelUnpaidOrders` to `index_header_actions`. It implements `ResourceActio
 
 ::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/1]{meta='title="src/admin/resources/orders.rs" preview="An Orders list with Cancel unpaid orders and New order buttons in its header, a search field and three order numbers."'}
 
-The action queries the whole store through `Order::query()`. For orders restricted by user or tenant, start the handler's query with [`OrderResource::scoped_query`](scoping.md) and the acting user.
+The action queries the whole store through `Order::query()`. For orders restricted by user or tenant, start the handler's query with [`OrderResource::scoped_query`](../../users-and-access/authorization.md#scoping) and the acting user.
 
 Only admins see **Cancel unpaid orders**. A direct request from staff returns `403`. The action appears before the create button, whose visibility depends on `create`. Actions that don't fit move into **More**.
 
@@ -95,7 +95,7 @@ A plugin keeps rows of its own about the resource's records, such as the roles o
 
 The filter is a select, after the resource's own filters, as `SelectFilter::query` declares one. It takes `label`, `placeholder`, `multiple`, `always_visible`, fixed `options`, or `search_results_with` with `option_labels_with` for options that the server finds. A value reaches `keys` only when it is one of the options or has a label, and a filter that keeps no value leaves the list as it is.
 
-It works as one of the resource's own filters: in the filters form and its chips, in the URL's `filter[tagged][]`, in [saved views](../tables/saved-views.md), in the `filter` of the [HTTP API](../integrations/http-api.md) and the [MCP server](../integrations/mcp-server.md), and in the export of a filtered list. A resource's [lenses](lenses.md) take it too. A guest's list, under [guest access](../users-and-access/guest-access.md), passes `None` as the user.
+It works as one of the resource's own filters: in the filters form and its chips, in the URL's `filter[tagged][]`, in [saved views](../tables/saved-views.md), in the `filter` of the [HTTP API](../integrations/http-api.md) and the [MCP server](../integrations/mcp-server.md), and in the export of a filtered list. A resource's [lenses](lenses.md) take it too. A guest's list, under [guest access](../../users-and-access/authorization.md#guest-access), passes `None` as the user.
 
 The boot rejects a filter whose name one of the resource's own filters, one of its lenses' or another addition uses, and one without options. A [record store](record-stores.md) lists its records itself, so the boot refuses a filter on its resource with ``whose store lists its records itself: a filter that the panel adds narrows a model's query``.
 
@@ -106,6 +106,6 @@ Check the tabs and both empty states as a user with list access. Test a denied v
 ## See also
 
 - How-to: [Save and share views](../tables/saved-views.md)
-- How-to: [Authorize a resource](authorization.md)
+- How-to: [Authorize a resource](../../users-and-access/authorization.md)
 - Reference: [Plugin registration and lifecycle](../plugins/reference.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

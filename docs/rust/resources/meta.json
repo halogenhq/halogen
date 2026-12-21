@@ -8,8 +8,6 @@
     "create-page",
     "edit-page",
     "view-page",
-    "authorization",
-    "scoping",
     "labels-and-urls",
     "simple-resources",
     "relation-managers",

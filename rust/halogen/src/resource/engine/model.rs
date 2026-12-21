@@ -719,6 +719,15 @@ impl ModelFacts {
         })
     }
 
+    // Whether `name` is a foreign key that can hold NULL and that the declarations don't name as a column.
+    pub(crate) fn is_undeclared_optional_key(&self, name: &str) -> bool {
+        self.declared(name).is_none()
+            && self
+                .fields
+                .iter()
+                .any(|field| field.name == name && !field.relations.is_empty() && !field.required)
+    }
+
     // Whether the table's column `name` holds text, which a sort's collation orders.
     pub(crate) fn is_text(&self, name: &str) -> bool {
         self.declared(name)

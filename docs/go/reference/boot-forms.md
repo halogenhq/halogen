@@ -118,7 +118,7 @@ Keep a field of the column that `StoreFileNamesIn` names. Shop's product form pu
 halogen: the admin panel's products resource: its RulesFunc checks the sku column, which no field of its form writes: add a field of the column to the form, or remove the rules
 ```
 
-Add the field that the resource's `RulesFunc` checks, or remove the rule. [Authorize a resource](../resources/authorization.md#add-user-dependent-validation) shows a `RulesFunc` that depends on the user.
+Add the field that the resource's `RulesFunc` checks, or remove the rule. [Authorize a resource](../../users-and-access/authorization.md#add-user-dependent-validation) shows a `RulesFunc` that depends on the user.
 
 ### A field using the version name [#a-field-named-version]
 

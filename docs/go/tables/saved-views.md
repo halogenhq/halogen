@@ -70,5 +70,5 @@ A request to share without the ability answers `403`, and one that renames or de
 
 - How-to: [Search a table](search.md)
 - How-to: [Lay out filters](filter-layout.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

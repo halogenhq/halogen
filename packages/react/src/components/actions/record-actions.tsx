@@ -1,6 +1,8 @@
 import {
+    pathOf,
     recordKey,
     recordTitle,
+    withList,
     type Action,
     type ActionGroup,
     type ActionItem,
@@ -35,6 +37,8 @@ type Props = {
     record: ResourceRecord;
     // The record's actions run under it.
     recordUrl: string;
+    // The query of the list that its pages lead through, which their links carry.
+    list?: string;
     // The actions that run on no record, such as a page header's, run under it.
     resourceUrl?: string;
     runner: ActionRunner;
@@ -173,7 +177,16 @@ export function RowMenuItems({
 
 export type RecordRunProps = Pick<
     Props,
-    'items' | 'states' | 'resource' | 'record' | 'recordUrl' | 'resourceUrl' | 'runner' | 'selected' | 'tableProp'
+    | 'items'
+    | 'states'
+    | 'resource'
+    | 'record'
+    | 'recordUrl'
+    | 'list'
+    | 'resourceUrl'
+    | 'runner'
+    | 'selected'
+    | 'tableProp'
 >;
 
 // An action that reads the table's selection posts the selected records' keys in its input, and waits, disabled with a
@@ -185,6 +198,7 @@ export function recordActionRun(
         resource,
         record,
         recordUrl,
+        list,
         resourceUrl,
         runner,
         selected = NONE_SELECTED,
@@ -192,7 +206,8 @@ export function recordActionRun(
     }: RecordRunProps,
     t: Translator,
 ): ActionRun {
-    const states = selected.isEmpty ? awaitingSelection(given, actionsOf(items), t) : given;
+    const linked = list === undefined ? given : withLists(given, actionsOf(items), recordUrl, list);
+    const states = selected.isEmpty ? awaitingSelection(linked, actionsOf(items), t) : linked;
     const url = (action: Action) => actionUrl(action, states, recordUrl, resourceUrl);
     const run = (action: Action, trigger: HTMLElement | null) => {
         const denial = states[action.name]?.authorizationNotification;
@@ -227,6 +242,23 @@ function optimisticRow(
     const keyName = resource.recordRouteKeyName;
     const key = String(record[keyName]);
     return optimisticRows(keyName, (each) => each === key, patch, tableProp);
+}
+
+function withLists(
+    states: Record<string, RecordActionState>,
+    actions: Action[],
+    recordUrl: string,
+    list: string,
+): Record<string, RecordActionState> {
+    const linked = { ...states };
+    for (const action of actions) {
+        const state = states[action.name];
+        if (!state?.url) continue;
+        // A built-in's page is the panel's, whatever origin the application's own URL names.
+        const url = builtinName(action) ? pathOf(state.url) : state.url;
+        linked[action.name] = { ...state, url: withList(url, recordUrl, list) };
+    }
+    return linked;
 }
 
 // An action that reads the selection is disabled while nothing is selected.

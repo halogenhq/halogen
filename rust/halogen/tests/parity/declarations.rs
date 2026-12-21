@@ -3294,9 +3294,9 @@ support::model!(HttpLogEntry { id: i64, path: String });
 /// A resource whose model's name has several words and an acronym, which Rust spells as one word (`HttpLogEntry`, the
 /// API Guidelines' C-CASE) and Go in one case (`HTTPLogEntry`): its slug and labels derive from the name as
 /// `#[halogen::resource]` derives them, which the contract's naming rule makes the same in every language.
-fn resource_names() -> Vec<Built> {
+fn http_log_entries() -> schema::Resource {
     let labels = Labels::new("HttpLogEntry");
-    vec![Built::resource(schema::Resource {
+    schema::Resource {
         slug: labels.slug,
         model_label: labels.model_label.text(),
         plural_model_label: labels.plural_model_label.text(),
@@ -3306,6 +3306,17 @@ fn resource_names() -> Vec<Built> {
             .columns((TextColumn::new(HttpLogEntry::path),))
             .to_schema(),
         ..schema::Resource::default()
+    }
+}
+
+fn resource_names() -> Vec<Built> {
+    vec![Built::resource(http_log_entries())]
+}
+
+fn record_navigation() -> Vec<Built> {
+    vec![Built::resource(schema::Resource {
+        without_record_navigation: true,
+        ..http_log_entries()
     })]
 }
 
@@ -3411,6 +3422,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("one-time-code-input", one_time_code_input),
         ("soft-deletes", soft_deletes),
         ("resource-names", resource_names),
+        ("record-navigation", record_navigation),
         ("optimistic-actions", optimistic_actions),
         ("reordering", reordering),
         ("custom-colors", custom_colors),

@@ -1,4 +1,4 @@
-//! The samples of docs/rust/users-and-access/social-login.md.
+//! The samples of docs/users-and-access/social-login.md.
 
 pub mod offer_providers {
     //#region users-and-access/social-login/1

@@ -2,12 +2,14 @@ import {
     formDraftKey,
     failed,
     isBuiltin,
+    listOf,
     recordKey,
     recordUrl,
     rememberDraft,
     resourceCacheTag,
     restoreDraft,
     shownFields,
+    withList,
     type ActionsEndpoint,
     type Component,
     type FileUrls,
@@ -106,14 +108,15 @@ function DraftedForm({
     const panel = usePanel();
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
+    const url = record ? recordUrl(base, resource, record) : base;
     const invalidateCacheTags = resourceCacheTag(resource.slug);
     const endpoint: FormEndpoint = record
         ? {
               method: 'patch',
-              url: recordUrl(base, resource, record),
+              url: withList(url, url, listOf(page.url)),
               options: { invalidateCacheTags },
           }
-        : { method: 'post', url: base };
+        : { method: 'post', url };
     const live: LiveEndpoint = record
         ? {
               url: `${base}/form-state`,
@@ -163,7 +166,6 @@ function DraftedForm({
     const change = useLiveRecord(store, resource.slug, presence);
     const [reviewing, setReviewing] = useState(false);
     const names = useMemo(() => new Set(fields.map(({ name }) => name)), [fields]);
-    const { url } = endpoint;
     const { focusedOn } = presence;
     const liveFields = useMemo<LiveFields | null>(
         () =>

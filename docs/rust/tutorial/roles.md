@@ -3,8 +3,7 @@ title: Decide who does what
 description: Reserve catalog writes for admins while staff retain read access, and inspect the denied cases in the browser.
 type: tutorial
 related:
-  - concepts/authorization
-  - resources/authorization
+  - users-and-access/authorization
   - testing/authorization
   - tutorial/customers
 prerequisites:
@@ -17,7 +16,7 @@ Keep the catalog readable for Sam while reserving changes for Olivia. Both team 
 
 ## Before you start
 
-Finish [Manage products and categories](products.md). Keep the two team logins and the existing resource declarations. You'll change the [policies](../concepts/authorization.md) those resources name.
+Finish [Manage products and categories](products.md). Keep the two team logins and the existing resource declarations. You'll change the [policies](../../users-and-access/authorization.md#policies-and-scopes) those resources name.
 
 ## Category writes require an admin
 

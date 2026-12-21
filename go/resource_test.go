@@ -234,6 +234,28 @@ func TestAResourceRefusesKeyBindingsThatClashOnAPage(t *testing.T) {
 	}
 }
 
+func TestAResourceKeepsTheKeysOfItsRecordNavigation(t *testing.T) {
+	entries := func() *halogen.Resource[entry, user] {
+		return panels.NewResource[entry]().
+			Policy(open[entry]()).
+			Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+			EditHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyJ)})).
+			ViewHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyK)}))
+	}
+	err := hooks(entries()).Boot()
+	for _, want := range []string{
+		"its edit page's archive action binds j, which opens the next record: give it another key",
+		"its View page's archive action binds k, which opens the previous record: give it another key",
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the resource boots without %q: %v", want, err)
+		}
+	}
+	if err := hooks(entries().WithoutRecordNavigation()).Boot(); err != nil {
+		t.Errorf("a resource without record navigation refuses their keys to its actions: %v", err)
+	}
+}
+
 func TestAResourceRefusesAnActionWhereThePageHasNoRecordForIt(t *testing.T) {
 	err := hooks(panels.NewResource[entry]().
 		Policy(open[entry]()).

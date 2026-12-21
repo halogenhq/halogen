@@ -2539,7 +2539,7 @@ dependencies = [
  "halogen",
  "halogen-react",
  "halogen-shop",
- "halogen-shop-docs-tenancy",
+ "halogen-shop-docs-users-and-access",
  "laravel-rust",
  "schemars 1.2.3",
  "serde",
@@ -2675,16 +2675,6 @@ dependencies = [
  "halogen-shop",
  "laravel-rust",
  "serde",
-]
-
-[[package]]
-name = "halogen-shop-docs-tenancy"
-version = "0.5.0-dev.0"
-dependencies = [
- "halogen",
- "halogen-react",
- "halogen-shop",
- "laravel-rust",
 ]
 
 [[package]]

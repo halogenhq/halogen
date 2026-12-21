@@ -5,7 +5,7 @@ type: explanation
 related:
   - reference/filament-map
   - concepts/type-safety
-  - concepts/authorization
+  - users-and-access/authorization
   - tutorial
 ---
 
@@ -46,7 +46,7 @@ Callbacks describe when they run. A field responds to input with `after_state_up
 
 Your application owns the roles. In Shop, both admins and staff can search the catalog. Only admins can edit it. A missing required policy method prevents the resource from compiling. Actions declare authorization too. Bulk operations check individual records.
 
-Tenant ownership and the resource query scope determine whether the user can reach the record. A lookup outside that scope gives `404` before the record policy runs. Use [field authorization](../concepts/authorization.md) to protect a value such as cost. A display expression can hide a control while its value remains available.
+Tenant ownership and the resource query scope determine whether the user can reach the record. A lookup outside that scope gives `404` before the record policy runs. Use [field authorization](../../users-and-access/authorization.md#policies-and-scopes) to protect a value such as cost. A display expression can hide a control while its value remains available.
 
 ## Browser and extension work
 

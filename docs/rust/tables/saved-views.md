@@ -5,7 +5,7 @@ type: how-to
 related:
   - tables/tabs
   - tables/layout
-  - tenancy
+  - users-and-access/tenancy
   - testing/tables
 prerequisites:
   - tables
@@ -68,5 +68,5 @@ Guests have no Views menu.
 
 - Reference: [Column basics](column-basics.md)
 - How-to: [Search a table](search.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

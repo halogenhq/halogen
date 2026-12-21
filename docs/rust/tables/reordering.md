@@ -8,7 +8,7 @@ related:
   - users-and-access/policies
   - testing/tables
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 filament: reorderable
 ---
 
@@ -92,6 +92,6 @@ Order the store's own queries by the column, ascending as the resource's default
 
 - How-to: [Sort a table](sort.md)
 - How-to: [Search and sort loaded records in the browser](client-side.md)
-- Reference: [Policy methods](../users-and-access/policies.md)
+- Reference: [Policy methods](../../users-and-access/policies.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test tables](../testing/tables.md)

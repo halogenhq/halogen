@@ -89,6 +89,24 @@
             "value": ""
         },
         {
+            "field": "recordNavigation",
+            "state": "absent"
+        },
+        {
+            "field": "recordNavigation",
+            "state": "null"
+        },
+        {
+            "field": "recordNavigation",
+            "state": "value",
+            "value": {
+                "previous": "12",
+                "next": null,
+                "position": 2,
+                "total": 2
+            }
+        },
+        {
             "field": "relationManagerBadges",
             "state": "absent"
         },

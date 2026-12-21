@@ -89,5 +89,5 @@ Check the relation's kind. A related record's column sorts through a `belongs_to
 - How-to: [Search a table](search.md)
 - How-to: [Paginate and count](pagination.md)
 - How-to: [Group rows](grouping.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

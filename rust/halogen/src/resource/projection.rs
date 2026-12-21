@@ -175,6 +175,7 @@ mod tests {
             table: table.to_schema(),
             max_content_width: None,
             form_actions_are_sticky: true,
+            without_record_navigation: false,
             autosave: None,
             breadcrumbs: Vec::new(),
             icon_nodes: schema::IconNodes::new(),

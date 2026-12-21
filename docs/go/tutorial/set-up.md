@@ -4,7 +4,7 @@ description: Create a Laravel Go application, register the store panel and sign 
 type: tutorial
 related:
   - getting-started/installation
-  - users-and-access/panel-access
+  - users-and-access
   - tutorial/products
 prerequisites:
   - tutorial
@@ -69,7 +69,7 @@ Add the modules that the panel's test imports.
 go mod tidy
 ```
 
-Create a `policies` package. Shop keeps team members in `users` and buyers in a separate table. Both team roles pass the [panel access check](../users-and-access/panel-access.md).
+Create a `policies` package. Shop keeps team members in `users` and buyers in a separate table. Both team roles pass the [panel access check](../../users-and-access/index.md#panel-access).
 
 ::include[../../../go/examples/shop/policies/policies.go#tutorial/set-up/8]{meta='title="policies/policies.go"'}
 
