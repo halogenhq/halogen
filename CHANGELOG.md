@@ -34,7 +34,7 @@ Every check that names its ability, such as a record page's `policy`, an action'
 
 - A personal access token works only on the panel that issued it, and a 0.4 token answers `401` until the upgrade gives it a panel. Another panel's MCP server and HTTP API accepted it when the panels shared a token table.
 - Go: the panel's browser writes check CSRF when the application's web stack has no CSRF check. Removing the check from the web stack removed it from the panel.
-- Rust: `describe-resources` names a related resource only to a caller who may describe it. A token over the posts alone could read the slugs of the sections and the tags.
+- Rust: `describe-resources` names only the related resources that the caller may describe and the actions that it may run, and no title column that its access keeps out. A token over the posts alone could read the slugs of the sections and the tags, and a read-only one the names of every action.
 - Rust: `#[derive(Input)]` keeps a nested `Secret` `writeOnly` in the input's JSON Schema. A store that finds secrets by the schema, such as the Settings plugin's, could keep it unencrypted.
 - The HTTP API and the MCP server leave out of a record the entries that `visible_with` (`VisibleFunc`) hides, fields over relationships the user may not read and a lens row's fields. A representation or a `without_fields` resource sent them to every reader.
 - Go: a relationship select or filter labels only the records that it offers the user. A list filter, a dashboard and an edit page named any record by its key.
@@ -42,6 +42,17 @@ Every check that names its ability, such as a record page's `policy`, an action'
 - Rate limits on logins, password resets, sign-ups, the HTTP API, the MCP server, OAuth and other public routes count an IPv6 `/64` as one client. A host with a `/64` got a limit for each address.
 - Only their policy answers the second factor's `required_for` and a table's `read_only_for` (`RequiredFor`, `ReadOnlyFor`). A grant hook could lift them for a role.
 - Under tenants, the MCP server runs calls only at a tenant's URL, and the panel's own URL answers `403`. A call there skipped grant hooks that answer per tenant, such as the Permissions plugin's.
+- Rust: a form layout's `visible_for` keeps the values and `url_with` links of the entries in it from the users whom it denies, in a repeater's or a builder's items and in an action's modal too. The pages hid such entries but sent both to every user who could open the record, and so did the HTTP API and the MCP server on a resource without an infolist.
+- Go: an image column of a schema page's source table sends an image's URL in place of its path, and nothing of an image on a private disk, since no policy says who may view a row. It sent every image's path to everyone who opened the page.
+- A save conflict holds the values as the edit page shows them after `mutate_before_fill` (`MutateBeforeFill`), and a merged save writes back what the hook converted. It held the record's own values, so a masked value reached the user's browser and a price shown in another unit was saved as shown.
+- Through an access with `without_fields` (`WithoutFields`), the HTTP API's record and the MCP server's `get-record` leave out a field that `mutate_before_fill` (`MutateBeforeFill`) changes, on a resource without an infolist. They answered the client the record's own value, which the hook may mask.
+- The cursors of a list with `cursor_paginate` or `infinite_scroll` (`CursorPaginate`, `InfiniteScroll`) are sealed with the application's key for the list that gave them, and one from before the upgrade opens the first page. A cursor held the values that the list sorts by, which it may mask or never show, and a user who wrote cursors of their own could find them.
+- A record's version that hashes the edit page's fields is keyed with the application's key, and a form left open through the upgrade asks its user to merge once. A user who knew the rest of the record could check guesses at a field that the form hid from them.
+- Rust: a save without a version reads its record again inside its transaction, with the row locked, and checks the policy there. A user could save a record that another request had taken out of their reach in between.
+- Rust: the MCP server's `create-record` and `update-record` answer no title that comes from a field that the access keeps out, and unlinking related records through the HTTP API or the MCP server answers no title of theirs. A client read titles that its access kept from it.
+- Go: the JSON Schema that `describe-resources` gives of a repeater's items and a builder's blocks leaves out a field that `VisibleFor` hides from the user. It described the field to everyone who could describe the resource.
+- An OAuth client whose user limits it to some resources on the consent page gets no grant when none of them is still open to the user as the answer arrives. It got the scopes that it asked for over every resource that the user reaches.
+- The panel's token endpoint fetches a client's metadata document for an identity provider's grant only in a panel with an identity provider. Without one, anyone could have the server fetch a URL of their choice.
 
 ### Added
 
@@ -273,6 +284,7 @@ Every check that names its ability, such as a record page's `policy`, an action'
 - Rust: setters of repeatable entries and choice fields take either order, and store, filter and custom block forms get the form's boot checks.
 - Rust: resources generic over their user take hooks that name no user, and the macros take types with several arguments.
 - Rust: `halogen:doctor` accepts the index that `morphs` adds, and `Fieldset`'s `Default` keeps its border.
+- Rust: a model resource's form boots with an `IconEntry`, a `ColorEntry`, a `KeyValueEntry`, a `CodeEntry` or a custom entry of a column that no field writes, where the boot asked to write that column in `form()`.
 - Go: the HTTP API and the MCP server keep numbers past 2^53 - 1 whole, take fields as `describe-resources` gives them, and type moments and dates in JSON Schema.
 - Go: action groups and form actions read their catalog labels in the request's locale, and a render hook's `i18n.Label` encodes as its message.
 - Go: `tenancy.Key` and `tenancy.ID` report no tenant before the panel resolves one, the sidebar asks its policies under the page's tenant, and jobs keep large tenant keys whole.
@@ -286,6 +298,7 @@ Every check that names its ability, such as a record page's `policy`, an action'
 - Go: select tables and table widgets show cells as the list does, embedded lists keep their page links, and a list's summaries don't run its search again.
 - Go: a relationship column's own search box finds its records, where it answered `500`.
 - Go: `halogen:prune` reports each failing part and prunes the rest, `halogen:install` runs a flag on an existing panel, and `APP_DEBUG` reloads after a build.
+- Go: the edit page of a resource with `MutateBeforeFill` shows the record's title, which the hook's values dropped.
 
 ## [0.4.1] - 2026-12-17
 
