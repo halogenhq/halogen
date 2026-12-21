@@ -189,6 +189,7 @@ pub(crate) fn listen<U: 'static>(
                     detail("account", json!(key_text(&event.actor))),
                     detail("ip", json!(event.ip)),
                 ],
+                restored_from: None,
             };
             log.store.record(activity).await
         }
