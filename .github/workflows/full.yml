@@ -420,7 +420,8 @@ jobs:
       - run: go test ./... || test -s admin/testdata/snapshots/users.user.json
       - run: go test ./...
 
-  # The links of the docs, the READMEs, the changelog and the community files on the web, which ci.yml checks offline.
+  # The links of the docs, the READMEs, the changelog and the community files on the web, which ci.yml checks offline,
+  # as a report in the job's summary: a site that is down for a night fails nothing.
   links:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -435,6 +436,7 @@ jobs:
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           lycheeVersion: v0.24.2
+          fail: false
           args: >-
             --config lychee.toml
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'

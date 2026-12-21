@@ -151,7 +151,7 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     A  P77 the UI audit, beside Y6: T77.1 ─▶ T77.2 ─▶ T77.3 ─▶ T77.4 ─▶ T77.6, and T77.5 once P56 has merged
     Y7 P71 the Vue and Svelte renderers (alone): T71.1 ─▶ Vue T71.2–T71.4 ‖ Svelte T71.5–T71.7
        ─▶ T71.8 backends ‖ T71.9 conformance ─▶ T71.10 The Forge under each ─▶ T71.11 docs
-M7  Y8 P36 T36.10 CI as the gate ‖ T36.11 security review ‖ T36.12 accessibility and baselines per renderer
+M7  Y8 P36 T36.10 CI as the gate ‖ T36.11 security review ‖ T36.12 accessibility per renderer
     Z  P43 T43.10 coverage ─▶ P19 T19.3 docs ─▶ P18 T18.6 schema v1 re-freeze
     ══ gate ══ ─▶ P21 1.0
 After the ask ships, before or after the gate  T56.17 on the framework's AI SDK (U41)
@@ -187,7 +187,7 @@ Phases in one row own disjoint files and run together in one workflow call.
   - **A break lands before its minor is cut (D75, D79).** 0.4.0 waits for P74 T74.21's capability restructure and P65's breaking tasks (T65.30, T65.34–T65.37), since 0.4's patches can't break a host.
   - **C runs P76 beside Y6,** from the audit of 2026-12-17: what breaks a host lands before 0.5.0, and the engine's own changes after it, in any 0.5 patch.
   - **A runs P77 beside Y6,** from the UI audit of 2026-12-18, a round per severity with its shots, before 0.5.0. The assistant's round waits for P56 to merge.
-  - **Y8 verifies what Y4 to Y7 added** (P36 T36.10–T36.12): CI as the gate for it, a security review of its surface, and accessibility and visual baselines per renderer. Verification, not building, is the limit of this plan (D60).
+  - **Y8 verifies what Y4 to Y7 added** (P36 T36.10–T36.12): CI as the gate for it, a security review of its surface, and accessibility per renderer. Verification, not building, is the limit of this plan (D60).
   - **Z runs last,** so the coverage map, the docs and the frozen corpus describe what ships, P56's screens, P59's API and P71's renderers included.
 - **Upstream dependencies.** T14.8 (U14), T45.3 on SQLite (U23), T51.6 (U20) and T42.1 (an Inertia option) run in the first wave after their dependencies ship. Before the gate the maintainer decides whether each outstanding gap ships as a documented limitation (D38). U41 has a separate release rule (D60).
 - **The specification's parity (D55)** is scheduled with the phases that own its tasks; its agent and API interfaces come with P55 and P59 in wave Y5 and P56 in Y6 (D60).
@@ -241,7 +241,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | in progress |
 | [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | in progress |
 | [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4, M6 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | review |
-| [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation; CI coverage and security reviews in Y2 and Y8, and baselines per renderer | M4; T36.8–T36.9 in M6 (Y2), T36.10–T36.12 in M7 (Y8) | M3; Y4–Y7 for T36.10–T36.12 | in progress |
+| [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation; CI coverage and security reviews in Y2 and Y8, and accessibility per renderer | M4; T36.8–T36.9 in M6 (Y2), T36.10–T36.12 in M7 (Y8) | M3; Y4–Y7 for T36.10–T36.12 | in progress |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4, M6, M7 | P34, P35, P36 | in progress |
 | [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | review |
 | [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | M6 | P14, P34, P27, P35 | review |

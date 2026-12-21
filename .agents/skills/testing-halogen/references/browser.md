@@ -26,7 +26,6 @@ Each renderer has its own, named after its ID:
 | Project | What it runs |
 |---|---|
 | `react-setup` | `staff.setup.ts`, which logs each seeded role in once and saves its session under `.auth/<host>/`, with the admin's and the editor's recovery codes for the run |
-| `react-visual-chromium`, `react-visual-webkit` | `visual.spec.ts` on the untouched seed, in Playwright's Linux image |
 | `react-chromium` | Every other scenario |
 | `react-ssr-chromium` | `server-rendering.spec.ts`, on [the Forge that renders on the server](#the-forge-that-renders-on-the-server) |
 | `react-webkit` | `reflow.spec.ts`, `focus-and-announcements.spec.ts` and `joined-controls.spec.ts`, in the image |
@@ -37,7 +36,7 @@ Each renderer has its own, named after its ID:
 - A scenario about one renderer's internals carries its tag, `@react`. Everything else holds for every renderer.
 - `trace.spec.ts` has a config and a run of its own ([the trace](#the-trace)).
 
-CI runs both Forges on PostgreSQL, since nothing that a browser adds depends on the engine, in four shards each. The `e2e` label runs Chromium's projects, WebKit's screenshots and the trace, and `full.yml` adds WebKit's other projects. WebKit's screenshots are of the Rust Forge alone. A failed shard uploads its traces, and `playwright-report` merges every shard.
+CI runs both Forges on PostgreSQL, since nothing that a browser adds depends on the engine, in four shards each. The `e2e` label runs Chromium's projects and the trace, and `full.yml` adds WebKit's projects. A failed shard uploads its traces, and `playwright-report` merges every shard.
 
 ## Write a scenario
 
@@ -85,20 +84,11 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 - **React's commits** aren't here, since `<Profiler>` is off in the production build that the panel ships. `data-table-renders.test.tsx`, `form-renders.test.tsx` and `app-layout-renders.test.tsx` in `packages/react/src` name what each change renders.
 - **The JavaScript of each page** has its budget in `packages/react/.size-limit.js` (`halogen-frontend`).
 
-## Screenshots
-
-`visual.spec.ts` shoots each kind of page and overlay at 390 pixels with touch and 1440 with a mouse. Chromium covers both themes and the compact density at 1440, WebKit the light theme.
-
-- **Baselines** are in `__screenshots__/react/` and `__screenshots__/react-webkit/`, shared by both backends.
-- **They come from CI alone.** Look at the expected, the actual and the diff first. When the change is meant, add the `update snapshots` label, and Halogen Bot commits the baselines to the branch. Review each image: the run on the bot's commit compares every baseline it took, WebKit's too, and fails on one that it took wrong. A refactor changes none.
-- **What follows the calendar or the clock** is hidden with its geometry kept. `dated()` masks each `<time>`, the audience chart and the month's writer fees. `visual.css` gives a `<time>` one width, and hides a chart's date labels through `data-halogen-chart-labels`, a date field's text, a list's date groups, a compared stat and the posts' weekly chart.
-- `settle` waits for the deferred props, the parts that load on scroll and the parts whose code is on its way, each of which shows a busy placeholder of its size, before a shot.
-
 ## Layout and accessibility
 
 - **`reflow.spec.ts`** walks every page that the admin reaches, and the editor in Vietnamese, at 390, 768, 1024, 1280, 1440 and 1920 pixels. It checks overflow, overlap, clipped labels and the targets: 24 pixels for a mouse, 44 for a finger.
 - **`accessibility.spec.ts`** runs `audit`, axe on WCAG 2.2 A and AA, over each kind of page and overlay in both themes, with the contrast of boundaries and focus rings that axe has no rule for. A call leaves out a rule only where another check measures it.
 - **`focus-and-announcements.spec.ts`** follows the focus through visits, saves, dialogs and deletes, in both browsers.
-- **`csp.spec.ts`** holds the enforced policy, which the visuals bypass for their stylesheet.
+- **`csp.spec.ts`** holds the enforced policy.
 
-To read a failure, open the images in `test-results`, or the trace with `npx playwright show-trace <trace.zip>`.
+To read a failure, open its trace in `test-results` with `npx playwright show-trace <trace.zip>`.
