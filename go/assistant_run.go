@@ -752,7 +752,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 			x.spent.OutputTokens += event.Usage.OutputTokens
 			x.going = assistant.Usage{}
 			if spent := event.Usage.InputTokens + event.Usage.OutputTokens; spent > 0 {
-				if err := x.panel.ai.conversations.Spend(ctx, auth.ID(x.r), spent); err != nil {
+				if err := x.panel.ai.conversations.Spend(context.WithoutCancel(ctx), auth.ID(x.r), spent); err != nil {
 					return false, false, err
 				}
 			}

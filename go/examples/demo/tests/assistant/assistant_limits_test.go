@@ -122,7 +122,7 @@ func TestAStoppedAnswerStillCountsAgainstTheBudget(t *testing.T) {
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
 	answered := make(chan *halogentest.AssistantAnswer, 1)
 	go func() { answered <- staff.Send("Read every post") }()
-	id := runningConversation(t, client, editor)
+	id := runningConversation(t, client, editor, provider)
 	halogentest.NewAssistant(t, client, forgeAssistant, editor).InConversation(id).Stop().AssertNoContent()
 	<-answered
 
@@ -143,7 +143,7 @@ func TestAStoppedAnswerWhoseProviderCountedNothingYetCountsWhatItSentAndWrote(t 
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
 	answered := make(chan *halogentest.AssistantAnswer, 1)
 	go func() { answered <- staff.Send("Write it all") }()
-	id := runningConversation(t, client, editor)
+	id := runningConversation(t, client, editor, provider)
 	halogentest.NewAssistant(t, client, forgeAssistant, editor).InConversation(id).Stop().AssertNoContent()
 	<-answered
 
@@ -170,12 +170,15 @@ func TestSuggestionsWithoutASharedFormAreAToolErrorAndTheRunEnds(t *testing.T) {
 		AssertStatus(schema.MessageStatusCompleted)
 }
 
-// runningConversation is the ID of user's conversation once its answer runs. It reads the row, since a request waits
-// for the app's background work, which holds the run.
-func runningConversation(t *testing.T, client *laraveltest.Client, user *models.User) string {
+// runningConversation is the ID of user's conversation once its answer's step reached provider. It reads the row,
+// since a request waits for the app's background work, which holds the run.
+func runningConversation(t *testing.T, client *laraveltest.Client, user *models.User, provider *halogentest.AssistantFake) string {
 	t.Helper()
 	ctx := db.Concurrent(client.Context())
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if len(provider.Sent()) == 0 {
+			continue
+		}
 		running, err := db.Table("halogen_conversations").WhereEq("user_id", user.ID).WhereNotNull("running_message_id").Pluck[string](ctx, "id")
 		if err != nil {
 			t.Fatal(err)
@@ -184,7 +187,7 @@ func runningConversation(t *testing.T, client *laraveltest.Client, user *models.
 			return running[0]
 		}
 	}
-	t.Fatal("the run never started")
+	t.Fatal("the run never reached its provider")
 
 	return ""
 }
@@ -197,7 +200,7 @@ func TestAStopEndsARunThatWaitsForItsProvider(t *testing.T) {
 	t.Cleanup(provider.Release)
 	answered := make(chan *halogentest.AssistantAnswer, 1)
 	go func() { answered <- halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Think it over") }()
-	conversation := runningConversation(t, client, editor)
+	conversation := runningConversation(t, client, editor, provider)
 	halogentest.NewAssistant(t, client, forgeAssistant, editor).InConversation(conversation).Stop().AssertNoContent()
 
 	select {
