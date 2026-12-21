@@ -23,7 +23,7 @@ Follow a value across the network in the [schema](../../shared/schema.md), [page
 
 Go checks the type of a field pointer. When the panel registers, it can resolve that pointer to a column and check the resources that supply relationship options. When a request arrives, the policy can decide what its user may see and change.
 
-For a field missing only for staff, compare the responses for staff and an admin. [Test forms](../testing/forms.md) shows how to inspect the field state for each user.
+For a field missing only for staff, compare the responses for staff and an admin. [Test forms](../../test-and-deploy/test-resources.md#forms) shows how to inspect the field state for each user.
 
 ## Guides
 

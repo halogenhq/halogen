@@ -4,7 +4,7 @@ description: Match a panel write, action run, account operation or broadcast to 
 type: reference
 related:
   - concepts/writes
-  - testing/events-and-notifications
+  - test-and-deploy/test-actions
   - panels/realtime
   - users-and-access/policies
 prerequisites:
@@ -131,5 +131,5 @@ Install `eventtest.New(client)` before sending the request, then use `halogentes
 
 - How-to: [Set up broadcasting](../../panels/realtime.md#set-up)
 - How-to: [Keep an activity log](../../resources/activity-log.md)
-- Testing: [Test resource pages and writes](../testing/resources.md)
+- Testing: [Test resource pages and writes](../../test-and-deploy/test-resources.md)
 - Reference: [Plugin registration and lifecycle](../../extending/build-a-plugin.md#write-events)

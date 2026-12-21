@@ -6,7 +6,7 @@ related:
   - getting-started/installation
   - concepts/type-safety
   - concepts/schema-and-renderers
-  - deployment/doctor
+  - test-and-deploy/doctor
 prerequisites:
   - getting-started/installation
 ---
@@ -81,4 +81,4 @@ For Go Shop, the seed recreates the documented team and store records. In your o
 - Tutorial: [Build your first resource](quickstart.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Test forms](../testing/forms.md)
+- Testing: [Test forms](../../test-and-deploy/test-resources.md#forms)

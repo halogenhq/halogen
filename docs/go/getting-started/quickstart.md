@@ -6,7 +6,7 @@ related:
   - getting-started/installation
   - getting-started/development
   - forms/text-input
-  - testing/smoke-tests
+  - test-and-deploy/set-up-tests
 prerequisites:
   - getting-started/installation
 ---

@@ -59,7 +59,7 @@ Use a browser with JavaScript enabled. History encryption requires HTTPS or loca
 
 ## Node and optional capabilities
 
-The renderer embeds its bundle, so the application serves the panel without Node. Use Node 26 or later for [server rendering](../deployment/server-rendering.md) and for Halogen's npm packages when building themes or asset modules.
+The renderer embeds its bundle, so the application serves the panel without Node. Use Node 26 or later for [server rendering](../../test-and-deploy/performance.md#server-rendering) and for Halogen's npm packages when building themes or asset modules.
 
 Check [optional capabilities](../reference/optional-features.md) for Cargo features. Configure services separately for storage, notifications, imports, broadcasting and machine interfaces.
 
@@ -75,4 +75,4 @@ Rust and Go emit `v: 1` for the same declarations. The renderer and plugins must
 - Reference: [Release and support policy](../../shared/support-policy.md)
 - Reference: [Databases](../reference/databases.md)
 - Reference: [Plugin registration and lifecycle](../../extending/build-a-plugin.md#registration)
-- Reference: [Production checklist](../deployment/checklist.md)
+- Reference: [Production checklist](../../test-and-deploy/deployment.md#checklist)

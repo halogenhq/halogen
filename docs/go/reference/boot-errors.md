@@ -42,10 +42,10 @@ Each line names a declaration, its panel and the combination it refuses, and say
 
 ## Checks after boot
 
-Run [the doctor](../deployment/doctor.md) after migrations to check database tables, selected indexes and storage access. Exercise list and write requests with [smoke tests](../testing/smoke-tests.md) and `halogentest.AssertResourceSmoke`. Use [role-specific requests](../testing/authorization.md) for policy decisions and record scopes, since declarations alone can't establish those outcomes.
+Run [the doctor](../../test-and-deploy/doctor.md) after migrations to check database tables, selected indexes and storage access. Exercise list and write requests with [smoke tests](../../test-and-deploy/set-up-tests.md#smoke-tests) and `halogentest.AssertResourceSmoke`. Use [role-specific requests](../../test-and-deploy/test-resources.md#authorization) for policy decisions and record scopes, since declarations alone can't establish those outcomes.
 
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
+- Testing: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)
+- How-to: [Check a release with halogen:doctor](../../test-and-deploy/doctor.md)

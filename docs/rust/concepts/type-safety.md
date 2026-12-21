@@ -4,9 +4,9 @@ description: Locate configuration failures in the compiler, panel boot or reques
 type: explanation
 related:
   - reference/boot-errors
-  - testing/smoke-tests
+  - test-and-deploy/set-up-tests
   - users-and-access/authorization
-  - deployment/doctor
+  - test-and-deploy/doctor
 prerequisites:
   - concepts
 ---
@@ -84,7 +84,7 @@ A panel that boots leaves the decisions that depend on live data. Test them with
 | Record version | A stale save answers the conflict and writes nothing. |
 | List query | Only the declared sorts, filters and searches apply. |
 
-A page holds up to 100 records by default, and a selection up to 1,000. A table offers larger pages within its `max_selectable_records`. A bounded result can still need an expensive query, so [measure the work](performance.md) on representative data.
+A page holds up to 100 records by default, and a selection up to 1,000. A table offers larger pages within its `max_selectable_records`. A bounded result can still need an expensive query, so [measure the work](../../test-and-deploy/performance.md#where-the-time-goes) on representative data.
 
 ## Why it works this way
 
@@ -98,5 +98,5 @@ Keep a test at each level. A boot test proves that the form supplies the SKU. On
 
 - **Reference** [Resource boot errors](../reference/boot-errors.md)
 - **How-to** [Validate input](../../forms/validation.md)
-- **How-to** [Inspect deployment configuration](../deployment/doctor.md)
-- **Testing** [Test authorization](../testing/authorization.md)
+- **How-to** [Inspect deployment configuration](../../test-and-deploy/doctor.md)
+- **Testing** [Test authorization](../../test-and-deploy/test-resources.md#authorization)

@@ -4,7 +4,7 @@ description: Inspect list indexes, build the application and run migrations, the
 type: tutorial
 related:
   - reference/databases
-  - deployment/csp
+  - test-and-deploy/security
   - reference/optional-features
 prerequisites:
   - tutorial/tests
@@ -113,4 +113,4 @@ Restart the server and the workers with each release. Check `/up`, then sign in 
 
 ## Next
 
-[Configure the panel's Content Security Policy](../deployment/csp.md)
+[Configure the panel's Content Security Policy](../../test-and-deploy/security.md#csp)

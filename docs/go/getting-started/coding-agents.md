@@ -5,8 +5,8 @@ type: how-to
 related:
   - reference/commands
   - reference/optional-features
-  - deployment/doctor
-  - testing/smoke-tests
+  - test-and-deploy/doctor
+  - test-and-deploy/set-up-tests
 prerequisites:
   - getting-started/installation
 ---
@@ -65,7 +65,7 @@ Without MCP, check `go list -m halogenhq.dev/halogen`. For the latest release, u
 | `list-resources` | None | Panels, plugins, resource slugs, models, pages, relation managers, policies and exposure through the HTTP API and MCP |
 | `describe-resource` | `panel`, `resource` | The declared form, table, infolist, header actions, widgets and policy functions |
 | `page-schema` | `panel`, `resource`, `page`, `as` | The schema and header actions for the user whose key you pass as a string |
-| `doctor` | None | [Inspection findings](../deployment/doctor.md) for each panel |
+| `doctor` | None | [Inspection findings](../../test-and-deploy/doctor.md) for each panel |
 
 Take the panel ID and resource slug from `list-resources`. Pick a declared `index`, `create`, `edit` or `view` page. Change `as` to compare the Orders list for two local users. Tenant panels use each user's default tenant.
 
@@ -79,7 +79,7 @@ Halogen redacts secrets, dates and user-dependent defaults. Treat help and label
 
 For Shop's shipping action, ask the agent to trace the policy and determine which orders can ship. Give the expected outcome for each order in a mixed selection of open and shipped orders and request a test.
 
-Restart the server after edits to reload declarations. Run the [panel boot test](../testing/smoke-tests.md#check-that-the-panel-boots), exercise affected requests and review the doctor's findings.
+Restart the server after edits to reload declarations. Run the [panel boot test](../../test-and-deploy/set-up-tests.md#smoke-tests), exercise affected requests and review the doctor's findings.
 
 ## Troubleshooting
 
@@ -103,4 +103,4 @@ Keep standard output for MCP. Remove `stdout` from log channels and restart with
 
 - [Console commands](../reference/commands.md) lists the installer flags.
 - [Optional capabilities](../reference/optional-features.md) explains build tags.
-- [Smoke-test every resource](../testing/smoke-tests.md) covers page requests.
+- [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests) covers page requests.

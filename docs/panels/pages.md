@@ -6,7 +6,7 @@ related:
   - panels/navigation
   - resources/record-pages
   - extending/asset-modules
-  - testing/pages-and-widgets
+  - test-and-deploy/test-resources
 filament: Page
 api:
   rust: halogen::Page

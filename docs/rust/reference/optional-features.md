@@ -14,7 +14,7 @@ Cargo features choose the server's optional capabilities, and the panel's declar
 
 ## Server capabilities
 
-The default set is `xlsx`, `generators` and `passkeys`. `search` goes in the dependencies of an application whose lists search a model's search engine, and `dev-mcp` in none: the command that starts the development server turns it on. `contract-checks` and `testing` belong in its development dependencies, for [test validation](../testing/set-up.md#check-every-page-against-the-contract) and the test kit's fakes.
+The default set is `xlsx`, `generators` and `passkeys`. `search` goes in the dependencies of an application whose lists search a model's search engine, and `dev-mcp` in none: the command that starts the development server turns it on. `contract-checks` and `testing` belong in its development dependencies, for [test validation](../../test-and-deploy/set-up-tests.md#check-every-page-against-the-contract) and the test kit's fakes.
 
 | Feature | Default | Adds | Brings |
 |---|---|---|---|
@@ -24,7 +24,7 @@ The default set is `xlsx`, `generators` and `passkeys`. `search` goes in the dep
 | `search` | Off | `Table::search_engine(Post::search)`, which hands a list's [search](../../tables/search.md) to a `#[model(searchable)]` model's search engine | laravel-rust's `search` |
 | `dev-mcp` | Off | [`halogen:mcp`](commands.md#halogenmcp), the development server for [coding agents](../getting-started/coding-agents.md), with the documentation that it searches, and `halogen::testing::DevMcp`, which calls it in a test | rmcp's `transport-io` |
 | `contract-checks` | Off | `halogen::testing` validates every page, flash and JSON response that a feature test reads against Halogen's contract. `halogen:install` enables it in the application's dev-dependencies | `jsonschema` |
-| `testing` | Off | `halogen::testing`'s fakes of the parties whose keys sign what the panel verifies: `FakeIdentityProvider`, which signs the ID-JAGs of [enterprise-managed authorization](../../integrations/oauth.md#enterprise), and with `passkeys`, `FakeAuthenticator`, which answers [passkey ceremonies](../testing/accounts.md#answer-the-challenge) | `p256`, `serde_cbor_2` |
+| `testing` | Off | `halogen::testing`'s fakes of the parties whose keys sign what the panel verifies: `FakeIdentityProvider`, which signs the ID-JAGs of [enterprise-managed authorization](../../integrations/oauth.md#enterprise), and with `passkeys`, `FakeAuthenticator`, which answers [passkey ceremonies](../../test-and-deploy/test-actions.md#answer-the-challenge) | `p256`, `serde_cbor_2` |
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -78,6 +78,6 @@ cargo doc --open -p halogen --features search,testing
 
 ## See also
 
-- How-to: [Deploy a panel](../deployment/deployment.md)
-- Testing: [Set up tests](../testing/set-up.md)
+- How-to: [Deploy a panel](../../test-and-deploy/deployment.md)
+- Testing: [Set up tests](../../test-and-deploy/set-up-tests.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)

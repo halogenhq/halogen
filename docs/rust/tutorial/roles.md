@@ -4,7 +4,7 @@ description: Reserve catalog writes for admins while staff retain read access, a
 type: tutorial
 related:
   - users-and-access/authorization
-  - testing/authorization
+  - test-and-deploy/test-resources
   - tutorial/customers
 prerequisites:
   - tutorial/products

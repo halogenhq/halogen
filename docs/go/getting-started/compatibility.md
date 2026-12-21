@@ -58,7 +58,7 @@ Use a browser with JavaScript enabled. History encryption requires HTTPS or loca
 
 ## Node and optional capabilities
 
-The renderer embeds its bundle with `//go:embed`, so the application serves the panel without Node. Use Node 26 or later for [server rendering](../deployment/server-rendering.md) and for Halogen's npm packages when building themes or asset modules.
+The renderer embeds its bundle with `//go:embed`, so the application serves the panel without Node. Use Node 26 or later for [server rendering](../../test-and-deploy/performance.md#server-rendering) and for Halogen's npm packages when building themes or asset modules.
 
 Your application's frontend has its own build. `laravel dev` runs Vite alongside the server. Use `npm run build` for production assets.
 

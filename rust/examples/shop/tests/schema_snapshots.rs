@@ -3,7 +3,7 @@
 //! change to the form, the table or the actions that reaches a role shows in that role's
 //! file.
 
-//#region testing/authorization/2
+//#region test-and-deploy/test-resources/authorization-2
 use app::admin::resources::OrderResource;
 use app::models::{Role, User};
 use halogen::testing::assert_schema_snapshot;
@@ -20,5 +20,5 @@ async fn staff_see_the_orders(_app: Application) -> laravel::Result<()> {
     let staff = User::factory().staff().create().await?;
     assert_schema_snapshot::<OrderResource>(&staff, Role::Staff).await
 }
-//#endregion testing/authorization/2
+//#endregion test-and-deploy/test-resources/authorization-2
 //#endregion tutorial/tests/4

@@ -37,7 +37,7 @@ A resource binds one record source to a policy and declares how people and clien
 | Related records | `relation_managers` | `RelationManagers` | Show [related tables](relation-managers.md). |
 | Record pages | `record_sub_navigation` | `RecordSubNavigation` | Link [destinations](record-pages.md) for a record. |
 | Registration | `configuration`, `configured_table` | `Clone`, `Table` | Vary the [list and navigation](labels-and-urls.md) by registration. |
-| Projection | `without_projection` | `WithoutProjection` | Send whole records. Check for [private fields](../rust/concepts/security.md) first. |
+| Projection | `without_projection` | `WithoutProjection` | Send whole records. Check for [private fields](../test-and-deploy/security.md) first. |
 | Discussions | `discussions` | `Discussions` | Open a [thread](../panels/collaboration.md) on Edit and View. |
 | [Ownership](../users-and-access/tenancy.md) | `tenant`, `tenant_ownership_relationship`, `without_tenant_scope` | `TenantOwnershipRelationship`, `WithoutTenantScope` | Name the tenant relationship or share records across tenants. |
 | [Billing](../users-and-access/tenant-pages.md) | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | Override the panel's subscription requirement. |

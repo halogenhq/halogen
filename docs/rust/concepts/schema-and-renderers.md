@@ -72,4 +72,4 @@ This separation also lets a server test inspect exactly which fields reached the
 - **How-to** [Build an asset module](../../extending/asset-modules.md)
 - **How-to** [Control field access](../../users-and-access/authorization.md#field-authorization)
 - **Reference** [The schema](../../shared/schema.md)
-- **Testing** [Compare role snapshots](../testing/authorization.md#keep-each-roles-view-in-a-snapshot)
+- **Testing** [Compare role snapshots](../../test-and-deploy/test-resources.md#authorization)

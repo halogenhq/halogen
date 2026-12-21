@@ -4,7 +4,7 @@ description: Run the documentation store and use the reference magazine to inspe
 type: explanation
 related:
   - tutorial
-  - testing
+  - test-and-deploy
   - concepts
   - extending/build-a-plugin
 ---
@@ -76,5 +76,5 @@ Keeping the two applications distinct lets the tutorial finish a defined workflo
 
 - Tutorial: [Test the shop](../tutorial/tests.md)
 - Explanation: [How Halogen fits together](../concepts/index.md)
-- Testing: [Testing overview](../testing/index.md)
+- Testing: [Testing overview](../../test-and-deploy/index.md)
 - How-to: [Build a plugin](../../extending/build-a-plugin.md)

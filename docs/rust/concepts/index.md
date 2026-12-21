@@ -34,8 +34,8 @@ A model owns stored data. A resource determines how the panel uses it. Registeri
 - [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes) separates finding records from authorizing operations.
 - [The life of a write](writes.md) follows validation, persistence and events.
 - [One panel, three interfaces](../../integrations/index.md#three-doors) compares pages, MCP and the HTTP API.
-- [Where a panel spends its time](performance.md) explains database, transfer and browser costs.
-- [Security boundaries and responsibilities](security.md) identifies the application's obligations.
+- [Where a panel spends its time](../../test-and-deploy/performance.md#where-the-time-goes) explains database, transfer and browser costs.
+- [Security boundaries and responsibilities](../../test-and-deploy/security.md) identifies the application's obligations.
 
 ## Reference
 
@@ -45,10 +45,10 @@ Use the [shared schema reference](../../shared/schema.md) for wire definitions a
 
 Halogen uses Laravel Rust's models, policies and services rather than requiring a second application stack. Its versioned schema separates server decisions from browser drawing. The same contract serves Rust and Go, and each language expresses declarations in its own idiom.
 
-Read [Laravel foundations](../getting-started/new-to-laravel.md) before building if those framework services are unfamiliar. Use [testing](../testing/index.md) to check the resulting workflow.
+Read [Laravel foundations](../getting-started/new-to-laravel.md) before building if those framework services are unfamiliar. Use [testing](../../test-and-deploy/index.md) to check the resulting workflow.
 
 ## See also
 
 - Tutorial: [Build the Shop](../tutorial/index.md)
 - How-to: [Define and register a resource](../../resources/index.md#create-a-resource)
-- Testing: [Test authorization](../testing/authorization.md)
+- Testing: [Test authorization](../../test-and-deploy/test-resources.md#authorization)

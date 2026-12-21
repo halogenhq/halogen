@@ -47,13 +47,13 @@ Give each prototype the same records. Inspect the SQL for the category picker, s
 
 The compiler catches a toggle bound to a string. A pointer to a field of the right type on the wrong model can compile. Halogen resolves field pointers when the panel registers, so include a test that boots your application.
 
-Your team decides who may see cost and which orders can ship. Include [tests of allowed and denied requests](../testing/forms.md) and inspect the queries on production-sized data.
+Your team decides who may see cost and which orders can ship. Include [tests of allowed and denied requests](../../test-and-deploy/test-resources.md#forms) and inspect the queries on production-sized data.
 
 ## Why it works this way
 
 A shared [schema](../../shared/schema.md) lets Go and Rust use the same renderer. You can change field declarations in Go and keep the browser controls. For a custom control, your team owns its browser behavior and the code that reads its props.
 
-The Forge's [request benchmark](../concepts/performance.md#the-benchmark) measures its own lists and operations. Compare the same measures on your workflow, including latency, query counts and response sizes.
+The Forge's [request benchmark](https://github.com/halogenhq/halogen/actions/workflows/bench.yml) measures its own lists and operations. Compare the same measures on your workflow, including latency, query counts and response sizes.
 
 ## See also
 

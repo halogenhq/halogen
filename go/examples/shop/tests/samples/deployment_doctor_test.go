@@ -13,8 +13,8 @@ import (
 	"halogenhq.dev/halogen/react"
 
 	shop "shop/admin"
-	"shop/docs/deployment/doctor/admin"
-	"shop/docs/deployment/doctor/findings"
+	"shop/docs/test-and-deploy/doctor/admin"
+	"shop/docs/test-and-deploy/doctor/findings"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

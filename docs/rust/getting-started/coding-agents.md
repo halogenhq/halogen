@@ -5,8 +5,8 @@ type: how-to
 related:
   - reference/commands
   - reference/filament-map
-  - deployment/doctor
-  - testing/smoke-tests
+  - test-and-deploy/doctor
+  - test-and-deploy/set-up-tests
 prerequisites:
   - getting-started/installation
 ---
@@ -68,7 +68,7 @@ Four tools read the application as it runs, so the agent sees what the builders 
 | `list-resources` | Nothing | Each panel with its plugins and resources: the resource's model, pages, relation managers, the policy method behind each ability, and what its HTTP API and MCP server open |
 | `describe-resource` | `panel`, `resource` | The resource as its code declares it: the form, table and infolist, the pages' header actions, the widgets, the policy method behind each guarded field, column and entry, and the JSON Schemas of what its forms, filters and actions accept |
 | `page-schema` | `panel`, `resource`, `page`, `as` | What one page sends to the user whose key is `as`, after the policies |
-| `doctor` | Nothing | The findings of [`halogen:doctor`](../deployment/doctor.md) for each panel |
+| `doctor` | Nothing | The findings of [`halogen:doctor`](../../test-and-deploy/doctor.md) for each panel |
 
 `page` is `index`, `create`, `edit` or `view`. Compare `describe-resource` with `page-schema` to see what a policy hides from a role: ask for the Orders list as an admin, then as a staff member.
 
@@ -87,7 +87,7 @@ Labels, help texts and messages come from your application. The server tells the
 
 Name the result that the panel's user sees, the resource and the cases that must be refused. For a shipping change, say which order states may ship, who may ship them, and what happens to a selection that mixes orders that can and can't ship.
 
-Ask the agent to read the guide of the feature and describe the resource first, then to report what it changed and which checks it ran. The compiler checks types, the [boot test](../testing/smoke-tests.md#check-that-the-panel-boots) checks what the panel registers, resource tests check requests, and the doctor checks the database. A build that succeeds doesn't prove the whole workflow.
+Ask the agent to read the guide of the feature and describe the resource first, then to report what it changed and which checks it ran. The compiler checks types, the [boot test](../../test-and-deploy/set-up-tests.md#smoke-tests) checks what the panel registers, resource tests check requests, and the doctor checks the database. A build that succeeds doesn't prove the whole workflow.
 
 ## Troubleshooting
 
@@ -110,6 +110,6 @@ The standard output belongs to the protocol. Set `LOG_CHANNEL` to `stderr` in `.
 ## See also
 
 - Reference: [Console commands](../reference/commands.md)
-- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
+- How-to: [Check a release with halogen:doctor](../../test-and-deploy/doctor.md)
 - How-to: [Serve an MCP server](../../integrations/mcp-server.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Testing: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)

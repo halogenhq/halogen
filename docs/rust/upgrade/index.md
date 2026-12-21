@@ -3,7 +3,7 @@ title: Upgrade an application
 description: Upgrade matching packages, apply each minor release guide and verify the deployed panel.
 type: how-to
 related:
-  - testing/smoke-tests
+  - test-and-deploy/set-up-tests
   - concepts/type-safety
   - concepts/writes
 prerequisites:
@@ -43,18 +43,18 @@ Work in this order:
 
 ## Check the result
 
-Run the [smoke tests](../testing/smoke-tests.md) of every resource first. Then test each role, the writes that a policy refuses, and the actions that matter most to your team. Review the changes in snapshots and generated files before you accept them.
+Run the [smoke tests](../../test-and-deploy/set-up-tests.md#smoke-tests) of every resource first. Then test each role, the writes that a policy refuses, and the actions that matter most to your team. Review the changes in snapshots and generated files before you accept them.
 
-Open the pages that have custom components in a browser. Enable the [`contract-checks`](../testing/set-up.md#check-every-page-against-the-contract) feature in the development dependencies, which checks each page and JSON answer that a test reads.
+Open the pages that have custom components in a browser. Enable the [`contract-checks`](../../test-and-deploy/set-up-tests.md#check-every-page-against-the-contract) feature in the development dependencies, which checks each page and JSON answer that a test reads.
 
 ## Deploy
 
 Finish the queued work of the version you leave when its guide asks for it. Then migrate once, run `halogen:doctor --strict` with the production settings, admit traffic and restart the workers.
 
-Keep the encryption key. Open a generated file's link and check that background work arrives. The [production checklist](../deployment/checklist.md) covers the infrastructure.
+Keep the encryption key. Open a generated file's link and check that background work arrives. The [production checklist](../../test-and-deploy/deployment.md#checklist) covers the infrastructure.
 
 ## See also
 
 - Reference: [Release and support policy](../../shared/support-policy.md)
-- How-to: [Deploy a panel](../deployment/deployment.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- How-to: [Deploy a panel](../../test-and-deploy/deployment.md)
+- Testing: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)

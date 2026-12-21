@@ -5,7 +5,7 @@ type: reference
 related:
   - forms/field-basics
   - forms/expressions
-  - testing/forms
+  - test-and-deploy/test-resources
 ---
 
 Declare rules on the fields that collect the values so Create and Edit can report errors beside the inputs.

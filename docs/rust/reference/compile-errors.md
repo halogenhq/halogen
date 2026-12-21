@@ -107,5 +107,5 @@ Set `slug = "blog-posts"` on the resource. Use a single dash between words and k
 ## See also
 
 - **Reference** [Diagnose a failed boot](boot-errors.md)
-- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
-- **How-to** [Check a release with halogen:doctor](../deployment/doctor.md)
+- **Testing** [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)
+- **How-to** [Check a release with halogen:doctor](../../test-and-deploy/doctor.md)

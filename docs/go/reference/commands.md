@@ -294,7 +294,7 @@ laravel halogen:doctor --strict
 | `--advisories` | Fetches the plugin directory's security advisories and counts each one that names an installed plugin's version as a problem. The command fails when it can't fetch them. |
 | `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins`, `themes`, `iconSets` and `resources`, and `problems`, the count of findings and advisories |
 
-An error during the inspection fails either mode. [Check a release with halogen:doctor](../deployment/doctor.md) explains each finding.
+An error during the inspection fails either mode. [Check a release with halogen:doctor](../../test-and-deploy/doctor.md) explains each finding.
 
 ## Coding agents [#halogenmcp]
 
@@ -335,20 +335,20 @@ Each panel runs the same cleanup every hour on the application's schedule, on on
 laravel halogen:ssr
 ```
 
-It fails when no listed panel calls `SSR`, and when two that do have different renderers, since the application runs one SSR server. [Render pages on the server](../deployment/server-rendering.md) covers the process that it prepares.
+It fails when no listed panel calls `SSR`, and when two that do have different renderers, since the application runs one SSR server. [Render pages on the server](../../test-and-deploy/performance.md#server-rendering) covers the process that it prepares.
 
 ## Maintenance at the load balancer [#halogendown]
 
-Laravel Go has no maintenance mode, and Halogen for Laravel Go has no command that holds the panels in one. The framework's [upgrade guide](https://github.com/laravel/go-framework/blob/0.x/docs/upgrade.md#maintenance-mode-has-been-removed) leaves a deploy's downtime to the load balancer or the hosting platform. Hold traffic there while the migrations run, as [Hold the panels in maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) places it in a release.
+Laravel Go has no maintenance mode, and Halogen for Laravel Go has no command that holds the panels in one. The framework's [upgrade guide](https://github.com/laravel/go-framework/blob/0.x/docs/upgrade.md#maintenance-mode-has-been-removed) leaves a deploy's downtime to the load balancer or the hosting platform. Hold traffic there while the migrations run, as [Hold the panels in maintenance](../../test-and-deploy/deployment.md#hold-the-panels-in-maintenance) places it in a release.
 
 ## Traffic back after the release [#halogenup]
 
-Admit traffic at the load balancer once `halogen:doctor --strict` passes and the panel's [readiness route](../deployment/doctor.md#probe-a-release-before-it-takes-traffic) answers `204`. A platform that waits for readiness reads that route on its own.
+Admit traffic at the load balancer once `halogen:doctor --strict` passes and the panel's [readiness route](../../test-and-deploy/doctor.md#probe-a-release-before-it-takes-traffic) answers `204`. A platform that waits for readiness reads that route on its own.
 
 ## See also
 
 - **How-to** [Customize the generators](../../extending/generators.md)
-- **How-to** [Deploy a panel](../deployment/deployment.md)
-- **How-to** [Check a release with halogen:doctor](../deployment/doctor.md)
+- **How-to** [Deploy a panel](../../test-and-deploy/deployment.md)
+- **How-to** [Check a release with halogen:doctor](../../test-and-deploy/doctor.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
 - **Reference** [Server API and package map](server-api.md)

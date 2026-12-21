@@ -42,5 +42,5 @@ Start with [Diagnose a failed boot](boot-errors.md). Choose [panel configuration
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
+- Testing: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)
+- Reference: [Testing helpers and assertions](https://docs.rs/halogen/latest/halogen/testing/)

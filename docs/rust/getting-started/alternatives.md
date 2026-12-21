@@ -6,7 +6,7 @@ related:
   - getting-started/coming-from-filament
   - reference/filament-map
   - concepts/type-safety
-  - concepts/performance
+  - test-and-deploy/performance
 prerequisites:
   - getting-started
 ---
@@ -44,7 +44,7 @@ Use each project's own model binding, authorization and extension APIs. Validate
 
 ## Costs of typed declarations
 
-Typed columns catch incompatible controls at compile time. Boot checks catch settings that conflict when the panel registers. Account for compile times and the time it takes to interpret trait errors. Your [workflow tests](../testing/forms.md) still need to cover policy decisions and queries against representative data.
+Typed columns catch incompatible controls at compile time. Boot checks catch settings that conflict when the panel registers. Account for compile times and the time it takes to interpret trait errors. Your [workflow tests](../../test-and-deploy/test-resources.md#forms) still need to cover policy decisions and queries against representative data.
 
 Halogen ships the React renderer in `halogen-react`. Its embedded browser assets let you deploy a resource change with a Rust build. A custom renderer component also needs an asset module, a frontend build and a Content Security Policy that permits its assets.
 
@@ -52,7 +52,7 @@ Halogen ships the React renderer in `halogen-react`. Its embedded browser assets
 
 Rust and Go share a [schema](../../shared/schema.md). That lets one renderer draw the page while the host's models and policies govern each operation. Check the controls in the renderer you intend to deploy.
 
-The Forge's [request benchmark](../concepts/performance.md) measures its own workflows. Compare latency, transfer size and maintenance work on your prototype.
+The Forge's [request benchmark](../../test-and-deploy/performance.md#where-the-time-goes) measures its own workflows. Compare latency, transfer size and maintenance work on your prototype.
 
 ## See also
 

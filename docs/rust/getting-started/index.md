@@ -38,7 +38,7 @@ Register the resource on a panel to serve its pages. Laravel Rust runs the polic
 
 ## Reference
 
-Check [compatibility](compatibility.md) before choosing a toolchain, database and browser. Once a resource is registered, choose a [test](../testing/index.md) for the decisions each role depends on.
+Check [compatibility](compatibility.md) before choosing a toolchain, database and browser. Once a resource is registered, choose a [test](../../test-and-deploy/index.md) for the decisions each role depends on.
 
 ## Languages and shared pages
 
@@ -51,4 +51,4 @@ Shared pages cover browser extensions, project policies and the JSON contract th
 - **Tutorial** [Build the Shop](../tutorial/index.md)
 - **How-to** [Define and register a resource](../../resources/index.md)
 - **Explanation** [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
-- **Testing** [Smoke-test resources](../testing/smoke-tests.md)
+- **Testing** [Smoke-test resources](../../test-and-deploy/set-up-tests.md#smoke-tests)

@@ -499,4 +499,4 @@ The panel binds a nested resource's parent from a resource of its own, so a nest
 - How-to: [Add pages under a record](../../resources/record-pages.md)
 - How-to: [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership)
 - How-to: [Add widgets to resource pages](../../widgets/dashboards.md#resource-widgets)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Testing: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)

@@ -3,10 +3,9 @@ title: Test the shop
 description: Check the tutorial workflow with panel boot, five resource smoke tests, shipping assertions and per-role schema snapshots.
 type: tutorial
 related:
-  - testing
-  - testing/smoke-tests
-  - testing/actions
-  - testing/reference
+  - test-and-deploy
+  - test-and-deploy/set-up-tests
+  - test-and-deploy/test-actions
 prerequisites:
   - tutorial/dashboard
 ---
@@ -33,13 +32,13 @@ Import your resources and models from `app`. Give `assert_resource_smoke` an adm
 
 ::include[../../../rust/examples/shop/docs/tutorial/tests/samples/tests.rs#tutorial/tests/2]{meta='title="tests/smoke.rs"'}
 
-Run `cargo test --test smoke`. The [smoke tests](../testing/smoke-tests.md) exercise the admin's workflow, including the category modals. They check staff denials for catalog writes and for deleting customers or orders.
+Run `cargo test --test smoke`. The [smoke tests](../../test-and-deploy/set-up-tests.md#smoke-tests) exercise the admin's workflow, including the category modals. They check staff denials for catalog writes and for deleting customers or orders.
 
 The item test passes an empty list of denied users. Both roles can maintain lines. The helper follows the policy's answers, so write separate assertions for business rules you want to hold even if the policy changes.
 
 ## Shipping checks persistence and refusal
 
-Call both [shipping actions](../testing/actions.md) as staff. Pass order numbers as route keys and use the database IDs when reading back the records.
+Call both [shipping actions](../../test-and-deploy/test-actions.md) as staff. Pass order numbers as route keys and use the database IDs when reading back the records.
 
 ::include[../../../rust/examples/shop/tests/mark_as_shipped.rs#tutorial/tests/3]{meta='title="tests/mark_as_shipped.rs"'}
 
@@ -57,7 +56,7 @@ Run `cargo test --test schema_snapshots`. A missing or changed snapshot makes th
 
 Identical schemas can still lead to different delete decisions on a record. Keep the request checks and run `cargo test` for the full application.
 
-The [finished Shop](../getting-started/example-apps.md) also runs shared cases from `conformance/http/smoke` through [the test kit](../testing/reference.md). Your five tests use the tutorial resources directly.
+The [finished Shop](../getting-started/example-apps.md) also runs shared cases from `conformance/http/smoke` through [the test kit](https://docs.rs/halogen/latest/halogen/testing/). Your five tests use the tutorial resources directly.
 
 ## What you built
 

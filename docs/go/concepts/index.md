@@ -34,8 +34,8 @@ A model owns stored data, and a resource decides how the panel uses it. Adding a
 - [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes) separates finding records from authorizing operations.
 - [The life of a write](writes.md) follows validation, storage and events.
 - [One panel, three interfaces](../../integrations/index.md#three-doors) compares pages, MCP and the HTTP API.
-- [Where a panel spends its time](performance.md) explains the costs of the database, the transfer and the browser.
-- [Security boundaries and responsibilities](security.md) names the decisions your application makes.
+- [Where a panel spends its time](../../test-and-deploy/performance.md#where-the-time-goes) explains the costs of the database, the transfer and the browser.
+- [Security boundaries and responsibilities](../../test-and-deploy/security.md) names the decisions your application makes.
 
 ## Reference
 
@@ -47,10 +47,10 @@ Shop uses Laravel Go's own models, policies and authentication, so the panel nee
 
 Halogen sends the browser a versioned description of the page and the data for this request. The same renderer draws the pages of Go and Rust, while each language writes its declarations in its own idiom and its handlers keep the model and user types.
 
-Read [Laravel foundations](../getting-started/new-to-laravel.md) first if those framework services are new to you. [Testing a panel](../testing/index.md) checks the resulting workflow.
+Read [Laravel foundations](../getting-started/new-to-laravel.md) first if those framework services are new to you. [Testing a panel](../../test-and-deploy/index.md) checks the resulting workflow.
 
 ## See also
 
 - Tutorial: [Build the Shop](../tutorial/index.md)
 - How-to: [Define and register a resource](../../resources/index.md#create-a-resource)
-- Testing: [Test authorization](../testing/authorization.md)
+- Testing: [Test authorization](../../test-and-deploy/test-resources.md#authorization)

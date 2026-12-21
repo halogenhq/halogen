@@ -5,8 +5,8 @@ type: how-to
 related:
   - getting-started/compatibility
   - shared/support-policy
-  - testing
-  - deployment/files
+  - test-and-deploy
+  - test-and-deploy/workers
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -47,18 +47,18 @@ Match `@halogenhq/core` and `@halogenhq/react` to 0.5.0 if you use them in compo
 
 ## Check the result
 
-Run `go build ./...` and `go vet ./...` again. Point `DATABASE_URL` at a dedicated test database and run `go test ./...`. Start the app and [smoke-test every resource](../testing/smoke-tests.md). Review schema snapshot changes for each role.
+Run `go build ./...` and `go vet ./...` again. Point `DATABASE_URL` at a dedicated test database and run `go test ./...`. Start the app and [smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests). Review schema snapshot changes for each role.
 
-Exercise the actions your team relies on. Test an allowed write and a denied one. Check callback order and confirm a failed write leaves the record intact. `halogentest` checks pages and JSON responses against the contract. Run [browser tests](../testing/browser-tests.md) for changed controls and application components.
+Exercise the actions your team relies on. Test an allowed write and a denied one. Check callback order and confirm a failed write leaves the record intact. `halogentest` checks pages and JSON responses against the contract. Run [browser tests](../../test-and-deploy/set-up-tests.md#browser-tests) for changed controls and application components.
 
 ## Deploy
 
 Finish any queued work the guide requires on the outgoing build. Keep the encryption key stable across instances. Apply each migration once and run `laravel halogen:doctor --strict` with production settings. Resolve findings before admitting traffic.
 
-Restart workers on the same build. Verify a queued task and a [file download](../deployment/files.md) through the deployed panel. Review the [production checklist](../deployment/checklist.md).
+Restart workers on the same build. Verify a queued task and a [file download](../../test-and-deploy/workers.md#files) through the deployed panel. Review the [production checklist](../../test-and-deploy/deployment.md#checklist).
 
 ## See also
 
 - [Reference for release and support policy](../../shared/support-policy.md)
 - [Reference for database engines](../reference/databases.md)
-- [Testing guide for panels](../testing/index.md)
+- [Testing guide for panels](../../test-and-deploy/index.md)

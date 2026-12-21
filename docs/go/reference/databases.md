@@ -7,7 +7,7 @@ related:
   - tables/search
   - tables/search
   - resources/lifecycle-hooks
-  - concepts/performance
+  - test-and-deploy/performance
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -113,4 +113,4 @@ To run Shop's and The Forge's tests on another engine, set `DATABASE_URL` and ru
 - How-to: [Develop and check a contribution](../../shared/contributing.md#develop)
 - How-to: [Search a table](../../tables/search.md)
 - Reference: [Query strings and saved-view state](../../shared/records.md#query)
-- Explanation: [Where a panel spends its time](../concepts/performance.md)
+- Explanation: [Where a panel spends its time](../../test-and-deploy/performance.md#where-the-time-goes)

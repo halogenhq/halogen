@@ -286,7 +286,7 @@ Dashboards and widgets are values and types, and [Dashboards and widgets](../../
 
 ## Tests
 
-Tests send requests through `laraveltest` and read the pages with `halogentest`, and [Testing a panel](../testing/index.md) covers each helper. A record is named by its route key, which for Shop's orders is the number.
+Tests send requests through `laraveltest` and read the pages with `halogentest`, and [Testing a panel](../../test-and-deploy/index.md) covers each helper. A record is named by its route key, which for Shop's orders is the number.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -327,8 +327,8 @@ These capabilities rest on Halogen's contract, its boot checks or its SPA bounda
 | [Optimistic actions](../../actions/results.md) | `.Optimistic(..)` shows a run's outcome in its rows at once, or `.OptimisticFunc(..)` from the row as it shows, which sends the row's version; a refused run puts the rows back |
 | [Undo](../../actions/results.md) | A toast takes a run back |
 | [Stale-save protection](../../resources/lifecycle-hooks.md) | A save of a record changed since it opened shows a merge instead of overwriting |
-| [Smoke tests](../testing/smoke-tests.md) and schema snapshots | `halogentest.AssertResourceSmoke` walks a resource through every page and write as allowed and denied users |
-| The [tenant isolation kit](../testing/tenancy.md) | `halogentest.AssertTenantIsolation` checks that no request reaches another tenant's records |
+| [Smoke tests](../../test-and-deploy/set-up-tests.md#smoke-tests) and schema snapshots | `halogentest.AssertResourceSmoke` walks a resource through every page and write as allowed and denied users |
+| The [tenant isolation kit](../../test-and-deploy/test-actions.md#tenancy) | `halogentest.AssertTenantIsolation` checks that no request reaches another tenant's records |
 | [Saved views](../../tables/saved-views.md), the [activity log](../../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions), [collaborative rich text](../../panels/collaboration.md#collaborative-editing) | Built in, each over a store that `halogen:install` writes |
 | The [MCP server](../../integrations/mcp-server.md) and the [HTTP API](../../integrations/http-api.md) | The same resources, under the same policies, for AI clients, scripts and other services |
 
@@ -336,5 +336,5 @@ These capabilities rest on Halogen's contract, its boot checks or its SPA bounda
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - How-to: [Organize the navigation](../../panels/navigation.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
+- Testing: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)
+- Reference: [Testing helpers and assertions](https://pkg.go.dev/halogenhq.dev/halogen/halogentest)

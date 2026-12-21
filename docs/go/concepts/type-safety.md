@@ -6,7 +6,7 @@ related:
   - reference/boot-errors
   - concepts/request-lifecycle
   - users-and-access/authorization
-  - testing/smoke-tests
+  - test-and-deploy/set-up-tests
 prerequisites:
   - concepts
 ---
@@ -77,7 +77,7 @@ The [boot report](../reference/boot-errors.md) groups the rest by area. Shop's t
 
 ::include[../../../go/examples/shop/docs/concepts/type-safety/tests/panel_test.go#concepts/type-safety/8]{meta='title="tests/panel_test.go"'}
 
-A declaration that boots doesn't prove that a production migration ran. Run your application's migrations, then [`halogen:doctor`](../deployment/doctor.md) to check the connected database and the deployment's settings.
+A declaration that boots doesn't prove that a production migration ran. Run your application's migrations, then [`halogen:doctor`](../../test-and-deploy/doctor.md) to check the connected database and the deployment's settings.
 
 ## What a request checks
 
@@ -99,11 +99,11 @@ Go's generics put a field's type where a builder uses it: the constructor's type
 
 The boot sees the registered panel as a whole, such as which resource owns the parent records that another resource's ownership goes through. Request checks then use the user, the database and the submitted values, which neither the compiler nor the boot can predict. In Rust, the compiler catches some of the problems that Go's boot reports, such as a numeric bound on a text column, and Go reports them before the application serves a request.
 
-The cost is a check that runs when the application starts rather than in your editor, and a test that builds the application brings it back into `go test`. A boot that succeeds rules out an invalid declaration, but it doesn't show that a policy allows the right people. [Test policy outcomes](../testing/authorization.md) separately.
+The cost is a check that runs when the application starts rather than in your editor, and a test that builds the application brings it back into `go test`. A boot that succeeds rules out an invalid declaration, but it doesn't show that a policy allows the right people. [Test policy outcomes](../../test-and-deploy/test-resources.md#authorization) separately.
 
 ## See also
 
 - Reference: [Diagnose a failed boot](../reference/boot-errors.md)
 - How-to: [Validate input](../../forms/validation.md)
-- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- How-to: [Check a release with halogen:doctor](../../test-and-deploy/doctor.md)
+- Testing: [Test authorization](../../test-and-deploy/test-resources.md#authorization)

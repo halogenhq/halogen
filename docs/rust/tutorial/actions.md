@@ -6,7 +6,7 @@ related:
   - actions
   - actions/bulk-actions
   - actions/results
-  - testing/actions
+  - test-and-deploy/test-actions
 prerequisites:
   - tutorial/orders
 ---

@@ -3,7 +3,7 @@ title: Test the shop
 description: Exercise five resources, verify shipping and refusal against stored orders and review a schema snapshot for each role.
 type: tutorial
 related:
-  - testing/forms
+  - test-and-deploy/test-resources
   - actions
   - tutorial/ship
 prerequisites:

@@ -140,5 +140,5 @@ Run `laravel halogen:install --collaboration`, which writes the draft store and 
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
 - How-to: [Validate input](../../forms/validation.md)
-- How-to: [Smoke-test every resource](../testing/smoke-tests.md)
-- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
+- How-to: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)
+- How-to: [Check a release with halogen:doctor](../../test-and-deploy/doctor.md)

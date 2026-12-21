@@ -7,7 +7,7 @@ related:
   - widgets/stats
   - widgets/charts
   - panels/realtime
-  - testing/pages-and-widgets
+  - test-and-deploy/test-resources
 filament: Widget
 api:
   rust: halogen::widgets::Widget

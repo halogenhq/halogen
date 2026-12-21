@@ -5,7 +5,7 @@ type: reference
 related:
   - users-and-access/authorization
   - users-and-access
-  - testing/authorization
+  - test-and-deploy/test-resources
 ---
 
 A policy groups the decisions Halogen asks about a user and, for a record operation, the record.

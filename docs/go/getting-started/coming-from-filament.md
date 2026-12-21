@@ -68,5 +68,5 @@ Test those decisions at the point where they take effect. Boot the resource with
 
 - Tutorial: [Build your first resource](quickstart.md)
 - How-to: [Write an action](../../actions/index.md#write-an-action)
-- Testing: [Test forms](../testing/forms.md)
+- Testing: [Test forms](../../test-and-deploy/test-resources.md#forms)
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)

@@ -111,4 +111,4 @@ Follow the module declarations from your library root to the model. A file alone
 - **How-to** [Run and develop a panel](development.md)
 - **Explanation** [How a panel handles a request](../concepts/request-lifecycle.md)
 - **Reference** [Console commands](../reference/commands.md)
-- **Testing** [Smoke-test resources](../testing/smoke-tests.md)
+- **Testing** [Smoke-test resources](../../test-and-deploy/set-up-tests.md#smoke-tests)

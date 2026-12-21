@@ -69,7 +69,7 @@ The bundle needs its script, styles, fonts, Vite manifest, `version.json` and th
 the renderer `react` (React)'s bundle has no `ssr.js`, which `ssr()` renders the pages with: update the renderer, or drop `ssr()`
 ```
 
-Update to a release of the renderer that ships `ssr.js`. Without `ssr()`, the panel sends its shell and [the browser draws the page](../deployment/server-rendering.md).
+Update to a release of the renderer that ships `ssr.js`. Without `ssr()`, the panel sends its shell and [the browser draws the page](../../test-and-deploy/performance.md#server-rendering).
 
 ### An asset module for another renderer
 
@@ -129,7 +129,7 @@ The `manifest.json` beside the module belongs to another build that shares its d
 the stylesheet `https://cdn.example.com/print.css` is on an origin that the panel's Content Security Policy doesn't allow: add it with `content_security_policy(Directive::StyleSrc, [..])`
 ```
 
-[Allow the origin](../deployment/csp.md#allow-the-sources-your-content-needs) on the panel, as `content_security_policy(Directive::StyleSrc, ["https://cdn.example.com"])`, or serve the stylesheet from the panel's own origin.
+[Allow the origin](../../test-and-deploy/security.md#csp) on the panel, as `content_security_policy(Directive::StyleSrc, ["https://cdn.example.com"])`, or serve the stylesheet from the panel's own origin.
 
 ## Navigation and clusters
 
@@ -449,7 +449,7 @@ Add the disk to the `filesystems` configuration, or point `files_disk` at a priv
 the panel's files disk is `public`, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with `Panel::allow_public_files_disk`
 ```
 
-[Keep the files disk private](../deployment/files.md#keep-the-files-disk-private). Use `allow_public_files_disk()` only when public downloads are what you want.
+[Keep the files disk private](../../test-and-deploy/workers.md#keep-the-files-disk-private). Use `allow_public_files_disk()` only when public downloads are what you want.
 
 ### A plugin's config section isn't set
 
@@ -605,5 +605,5 @@ Set the panel's ID right after `Panel::new`, before any page.
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
 - How-to: [Group resources in a cluster](../../panels/navigation.md#clusters)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
+- Testing: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)
+- How-to: [Check a release with halogen:doctor](../../test-and-deploy/doctor.md)

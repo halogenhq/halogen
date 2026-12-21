@@ -5,7 +5,7 @@ type: how-to
 related:
   - panels/notifications
   - panels/collaboration
-  - deployment/workers
+  - test-and-deploy/workers
   - shared/broadcasts
 filament: Broadcasting
 api:
@@ -36,13 +36,13 @@ Laravel Go includes a local Reverb server. Call `Broadcasting` on the panel befo
 :::rust
 Set `BROADCAST_CONNECTION=reverb` in `.env`. Give the application and server the same `REVERB_APP_ID`, `REVERB_APP_KEY` and `REVERB_APP_SECRET`. For local HTTP use `REVERB_HOST=localhost`, `REVERB_PORT=8080` and `REVERB_SCHEME=http`.
 
-Run `laravel reverb:start` alongside the application and a [queue worker](../rust/deployment/workers.md). Check the [Laravel Rust connection settings](https://laravel.com/rust/docs/0.x/broadcasting) if the client can't subscribe.
+Run `laravel reverb:start` alongside the application and a [queue worker](../test-and-deploy/workers.md). Check the [Laravel Rust connection settings](https://laravel.com/rust/docs/0.x/broadcasting) if the client can't subscribe.
 :::
 
 :::go
 Configure the default connection before the application registers the panel. Set `BROADCAST_CONNECTION=reverb` and supply `REVERB_APP_ID`, `REVERB_APP_KEY` and `REVERB_APP_SECRET` in `.env`. For local HTTP use `REVERB_HOST=localhost`, `REVERB_PORT=8080` and `REVERB_SCHEME=http`.
 
-Start `laravel reverb:start` and a [queue worker](../rust/deployment/workers.md) beside the application. Check [Laravel Go broadcasting](https://laravel.com/go/docs/0.x/broadcasting) if jobs run but no message arrives.
+Start `laravel reverb:start` and a [queue worker](../test-and-deploy/workers.md) beside the application. Check [Laravel Go broadcasting](https://laravel.com/go/docs/0.x/broadcasting) if jobs run but no message arrives.
 :::
 
 :::rust

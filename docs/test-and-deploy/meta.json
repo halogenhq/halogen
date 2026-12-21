@@ -1,0 +1,17 @@
+{
+  "title": "Test and deploy",
+  "pages": [
+    "index",
+    "---Testing---",
+    "set-up-tests",
+    "test-resources",
+    "test-actions",
+    "test-extensions",
+    "---Deployment---",
+    "deployment",
+    "workers",
+    "doctor",
+    "performance",
+    "security"
+  ]
+}

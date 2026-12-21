@@ -84,4 +84,4 @@ Keep the default `products` or choose `Slug("shop-products")`, in lowercase ASCI
 - Tutorial: [Build your first resource](../getting-started/quickstart.md)
 - How-to: [Write an action](../../actions/index.md#write-an-action)
 - Reference: [Resource, relationship and tenancy boot errors](boot-resources.md)
-- Testing: [Test forms](../testing/forms.md)
+- Testing: [Test forms](../../test-and-deploy/test-resources.md#forms)

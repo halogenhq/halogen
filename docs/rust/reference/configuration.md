@@ -14,7 +14,7 @@ You choose the panel's behavior in Rust, and the deployment supplies its setting
 
 ## Environment variables
 
-Keep credentials in the deployment's environment. Review the [production checklist](../deployment/checklist.md) when you change a value that the web application and the workers share.
+Keep credentials in the deployment's environment. Review the [production checklist](../../test-and-deploy/deployment.md#checklist) when you change a value that the web application and the workers share.
 
 | Variable | Where it takes effect |
 |---|---|
@@ -85,6 +85,6 @@ A plugin in the application's crate has its section discovered with the applicat
 
 ## See also
 
-- How-to: [Deploy a panel](../deployment/deployment.md)
-- Testing: [Set up tests](../testing/set-up.md)
+- How-to: [Deploy a panel](../../test-and-deploy/deployment.md)
+- Testing: [Set up tests](../../test-and-deploy/set-up-tests.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)

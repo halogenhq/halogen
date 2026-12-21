@@ -68,7 +68,7 @@ The bundle needs `app.js`, `app.css`, `fonts.css`, Vite's `manifest.json`, `vers
 halogen: the admin panel: the renderer react's bundle has no ssr.js, which SSR renders the pages with: update the renderer, or drop SSR
 ```
 
-Update to a release of the renderer that ships `ssr.js`. Without `SSR`, the panel sends its shell and [the browser draws the page](../deployment/server-rendering.md).
+Update to a release of the renderer that ships `ssr.js`. Without `SSR`, the panel sends its shell and [the browser draws the page](../../test-and-deploy/performance.md#server-rendering).
 
 ### An asset module for another renderer
 
@@ -128,7 +128,7 @@ The `manifest.json` beside the module belongs to another build that shares its d
 halogen: the admin panel's stylesheet "https://cdn.example.com/print.css" needs a path in the public directory or an origin allowed by style-src
 ```
 
-[Allow the origin](../deployment/csp.md#allow-the-sources-your-content-needs) on the panel, as `ContentSecurityPolicy(halogen.DirectiveStyleSrc, "https://cdn.example.com")`, or serve the stylesheet from the public directory.
+[Allow the origin](../../test-and-deploy/security.md#csp) on the panel, as `ContentSecurityPolicy(halogen.DirectiveStyleSrc, "https://cdn.example.com")`, or serve the stylesheet from the public directory.
 
 ## Navigation and clusters
 
@@ -448,7 +448,7 @@ Add the disk to the application's `Filesystems.Disks`, or point `FilesDisk` at a
 halogen: the admin panel: the panel's files disk is public, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as local, or allow it with AllowPublicFilesDisk
 ```
 
-[Keep the files disk private](../deployment/files.md#keep-the-files-disk-private). A local disk that is `Public` and a cloud disk with a `URL` count as public. Use `AllowPublicFilesDisk` only when public downloads are what you want.
+[Keep the files disk private](../../test-and-deploy/workers.md#keep-the-files-disk-private). A local disk that is `Public` and a cloud disk with a `URL` count as public. Use `AllowPublicFilesDisk` only when public downloads are what you want.
 
 ### A plugin's config section isn't set
 
@@ -608,5 +608,5 @@ The order can't go wrong in Go: `halogen.NewPanel` takes the ID as its first arg
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
 - How-to: [Group resources in a cluster](../../panels/navigation.md#clusters)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
+- Testing: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)
+- How-to: [Check a release with halogen:doctor](../../test-and-deploy/doctor.md)

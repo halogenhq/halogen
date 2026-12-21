@@ -3,10 +3,9 @@ title: Deploy the shop
 description: Inspect database findings, build the release and configure production application, migration and worker processes.
 type: tutorial
 related:
-  - deployment/doctor
-  - deployment/deployment
-  - deployment/checklist
-  - deployment/workers
+  - test-and-deploy/doctor
+  - test-and-deploy/deployment
+  - test-and-deploy/workers
 prerequisites:
   - tutorial/tests
 ---
@@ -21,7 +20,7 @@ Complete [Test the shop](tests.md). Start on the tutorial database so you can in
 
 ## The doctor identifies configuration work
 
-Run [the doctor](../deployment/doctor.md) against the migrated database.
+Run [the doctor](../../test-and-deploy/doctor.md) against the migrated database.
 
 ```shell
 laravel halogen:doctor
@@ -113,7 +112,7 @@ For queued work, supervise a second process with the same binary and environment
 
 Restart the workers on each release. Open `/admin` over HTTPS and check both charts and an order's **View** page. Verify that staff can browse the catalog and can't open the product creation page.
 
-Review the [production checklist](../deployment/checklist.md) for backups, storage and monitoring. [Shop and The Forge](../getting-started/example-apps.md) compares your store with the example applications.
+Review the [production checklist](../../test-and-deploy/deployment.md#checklist) for backups, storage and monitoring. [Shop and The Forge](../getting-started/example-apps.md) compares your store with the example applications.
 
 ## What you built
 
@@ -124,4 +123,4 @@ Review the [production checklist](../deployment/checklist.md) for backups, stora
 
 ## Next
 
-[Deploy a panel](../deployment/deployment.md)
+[Deploy a panel](../../test-and-deploy/deployment.md)

@@ -27,7 +27,7 @@ The package paths below are relative to `halogenhq.dev/halogen`.
 | AI access | Give the panel `ai.NewAccessTokens` and `ai.NewOAuthServer` from `ai`, and its MCP server from `mcp`. `halogen:install --ai` writes the stores and their migrations. See [Give clients scoped access](../../integrations/access.md) and [Serve an MCP server](../../integrations/mcp-server.md). |
 | Coding agents | Run `go run -tags halogen_dev_mcp . halogen:mcp`. The tag compiles the [development server](../getting-started/coding-agents.md) into that build alone, with its MCP SDK and the documentation that it searches. |
 | Contract checks | Import `halogentest` in your tests. Its page readers validate the props, flash and errors they read against the embedded contract. |
-| Test fakes | `halogentest.NewFakeIdentityProvider` signs the assertions of [an identity provider that grants access](../../integrations/oauth.md), and `halogentest.NewFakeAuthenticator` answers [passkey ceremonies](../testing/accounts.md#answer-the-challenge). |
+| Test fakes | `halogentest.NewFakeIdentityProvider` signs the assertions of [an identity provider that grants access](../../integrations/oauth.md), and `halogentest.NewFakeAuthenticator` answers [passkey ceremonies](../../test-and-deploy/test-actions.md#answer-the-challenge). |
 
 Imports and queued exports, including workbooks, need [database notifications](../../panels/notifications.md#database). Give the notification store to `Panel.DatabaseNotifications`. Run a worker for an asynchronous queue.
 
@@ -66,4 +66,4 @@ Run `go list -m halogenhq.dev/halogen` in your application to identify the selec
 
 - Reference: [Requirements and compatibility](../getting-started/compatibility.md)
 - How-to: [Run and develop a panel](../getting-started/development.md)
-- Testing: [Test forms](../testing/forms.md)
+- Testing: [Test forms](../../test-and-deploy/test-resources.md#forms)

@@ -81,4 +81,4 @@ Enable `Impersonation()` on the panel that owns the user resource or remove `acc
 
 - Explanation: [Actions](../../actions/index.md)
 - How-to: [Bind keys to actions](../../panels/command-palette.md#key-bindings)
-- How-to: [Test authorization](../testing/authorization.md)
+- How-to: [Test authorization](../../test-and-deploy/test-resources.md#authorization)

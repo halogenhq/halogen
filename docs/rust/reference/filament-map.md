@@ -308,7 +308,7 @@ Implement `PanelPage` and `Dashboard` on the [dashboard](../../widgets/dashboard
 
 ## Tests
 
-Import `InteractsWithHalogen` and `AssertsHalogenPages` from [`halogen::testing`](../testing/index.md) to send a request and inspect its page. Shop uses the order number as the route key. Pass that number to actions and assertions.
+Import `InteractsWithHalogen` and `AssertsHalogenPages` from [`halogen::testing`](../../test-and-deploy/index.md) to send a request and inspect its page. Shop uses the order number as the route key. Pass that number to actions and assertions.
 
 | Filament 6                                                  | Halogen for Rust                                                                                                                                              |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -345,7 +345,7 @@ These Filament features have no direct setting or generator in a Rust panel.
 | Limit the data sent to a page                  | [Projection](../../users-and-access/authorization.md) restricts values to what the user may see.                                                                                                                              |
 | Show a change while a request runs             | [Optimistic actions](../../actions/results.md) use `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` or `.optimistic_with(..)`. A refusal restores the row.                                   |
 | Recover from a write                           | Offer [undo](../../actions/results.md) in a toast or let the user merge a [stale save](../../resources/lifecycle-hooks.md).                                                                                                      |
-| Check access as different users                | Use [`assert_resource_smoke`](../testing/smoke-tests.md) for pages and writes, `assert_schema_snapshot` for the visible schema and [`assert_tenant_isolation`](../testing/tenancy.md) for tenant boundaries.        |
+| Check access as different users                | Use [`assert_resource_smoke`](../../test-and-deploy/set-up-tests.md#smoke-tests) for pages and writes, `assert_schema_snapshot` for the visible schema and [`assert_tenant_isolation`](../../test-and-deploy/test-actions.md#tenancy) for tenant boundaries.        |
 | Share work                                     | Register stores for [saved views](../../tables/saved-views.md), [activity](../../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions) and [collaborative editing](../../panels/collaboration.md#collaborative-editing). |
 | Let programs use resources                     | The [MCP server](../../integrations/mcp-server.md), [HTTP API](../../integrations/http-api.md) and [assistant](../../integrations/assistant.md) apply resource policies to the acting user.                                  |
 
@@ -354,4 +354,4 @@ These Filament features have no direct setting or generator in a Rust panel.
 - **Reference** [Server imports and macros](server-api.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
 - **How-to** [Organize the navigation](../../panels/navigation.md)
-- **Testing** [Find an assertion](../testing/reference.md)
+- **Testing** [Find an assertion](https://docs.rs/halogen/latest/halogen/testing/)

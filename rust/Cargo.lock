@@ -2457,16 +2457,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "halogen-shop-docs-deployment"
-version = "0.5.0-dev.0"
-dependencies = [
- "halogen",
- "halogen-react",
- "halogen-shop",
- "laravel-rust",
-]
-
-[[package]]
 name = "halogen-shop-docs-extending"
 version = "0.5.0-dev.0"
 dependencies = [
@@ -2664,7 +2654,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "halogen-shop-docs-testing"
+name = "halogen-shop-docs-test-and-deploy"
 version = "0.5.0-dev.0"
 dependencies = [
  "halogen",

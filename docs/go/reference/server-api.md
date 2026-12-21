@@ -6,7 +6,7 @@ related:
   - reference/optional-features
   - getting-started/installation
   - concepts/type-safety
-  - testing
+  - test-and-deploy
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -42,8 +42,8 @@ Each path below is relative to the module. Application code imports these packag
 | `entries` | [Infolists](../../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | [Export](../../resources/exports.md) columns, the CSV format and the Excel workbook |
 | `form` | [Fields](../../forms/index.md), layouts, expressions, validation rules, [`Secret`](../../forms/text-input.md#secret) and `FormData`, the record and input that the write hooks receive |
-| `halogentest` | [Feature test helpers](../testing/index.md): the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms`, `AssertIconSetConforms` and the clients of the [MCP server](../testing/mcp.md) and the [HTTP API](../testing/http-api.md) |
-| `halogentest/conformance` | The runners of the [HTTP cases](../testing/reference.md#http-conformance-cases) and the other suites that test Halogen itself |
+| `halogentest` | [Feature test helpers](../../test-and-deploy/index.md): the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms`, `AssertIconSetConforms` and the clients of the [MCP server](../../test-and-deploy/test-extensions.md#mcp) and the [HTTP API](../../test-and-deploy/test-extensions.md#http-api) |
+| `halogentest/conformance` | The runners of the [HTTP cases](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance) and the other suites that test Halogen itself |
 | `i18n` | [Catalogs and labels](../../panels/languages.md), `Words`, which a setter of shown words takes, and the request's locale and [time zone](../../panels/languages.md#time-zones) |
 | `imports`, `imports/xlsx` | [Import](../../resources/exports.md) columns, mapping and validation, `IsRun`, which tells an import's workflow run, and `WorkbookReader`, which `Panel.WorkbookImports` takes and `imports/xlsx` implements |
 | `mcp` | [The panel's MCP server](../../integrations/mcp-server.md), which `mcp.New` configures |
@@ -73,7 +73,7 @@ Each path below is relative to the module. Application code imports these packag
 | AI and script access | `MCPServer`, `AIAccess`, `APIServer`, `APIAccess` and `AssistantSettings`, which the constructors of `mcp`, `ai`, `api` and `assistant` return, for `Panel.MCP`, `Resource.AI`, `Panel.API`, `Resource.API` and `Panel.Assistant` |
 | Extensions | `Plugin`, `PluginBooter`, `PluginInstaller`, `PluginSettings`, `PluginOf`, `RenderHook`, `HookPage`, `NewAssetModule`, `NewEmbeddedAssetModule`, `CustomElements`, `RendererID` |
 | Requests | `IsSessionReadOnly`, `UserNameOf`, `OriginOf` |
-| Browser protections | `Directive` and its constants, such as `DirectiveImgSrc`, which [`Panel.ContentSecurityPolicy`](../deployment/csp.md) takes |
+| Browser protections | `Directive` and its constants, such as `DirectiveImgSrc`, which [`Panel.ContentSecurityPolicy`](../../test-and-deploy/security.md#csp) takes |
 
 `PanelResource[U]` is what a panel of users `U` lists. `NewResource` and `NewStoreResource` are the only ways to make one, and the method that carries `U` is unexported, so `Resources` refuses a resource of another user type at compile time. A `PanelResource` offers `Labels`, its slug and [labels](../../resources/labels-and-urls.md), which a plugin or a `ResourcesFunc` picks a resource out by.
 
@@ -172,4 +172,4 @@ go doc halogenhq.dev/halogen.StoreResource
 - **How-to** [Install Halogen](../getting-started/installation.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
 - **Reference** [Console commands](commands.md)
-- **Testing** [Test resource pages and writes](../testing/resources.md)
+- **Testing** [Test resource pages and writes](../../test-and-deploy/test-resources.md)

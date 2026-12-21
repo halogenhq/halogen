@@ -5,7 +5,7 @@ type: how-to
 related:
   - users-and-access/tenant-pages
   - users-and-access/authorization
-  - testing/tenancy
+  - test-and-deploy/test-actions
 ---
 
 Use a tenant-aware panel when the same colleague works in several stores and needs a separate catalog or order book for each.

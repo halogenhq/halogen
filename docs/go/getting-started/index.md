@@ -38,7 +38,7 @@ The form asks for a name, a unique email address and a country. The table shows 
 
 ## Reference
 
-Check [compatibility](compatibility.md) before you choose a Go version, a database and a browser. Once a resource is registered, choose a [test](../testing/index.md) for the decisions each role depends on.
+Check [compatibility](compatibility.md) before you choose a Go version, a database and a browser. Once a resource is registered, choose a [test](../../test-and-deploy/index.md) for the decisions each role depends on.
 
 ## Languages and shared pages
 
@@ -51,4 +51,4 @@ Shared pages cover browser extensions, project policies and the JSON contract th
 - Tutorial: [Build the Shop](../tutorial/index.md)
 - How-to: [Define and register a resource](../../resources/index.md)
 - Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Testing: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)

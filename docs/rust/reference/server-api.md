@@ -7,7 +7,7 @@ related:
   - resources/definition
   - concepts/writes
   - reference/optional-features
-  - testing/reference
+  - test-and-deploy/set-up-tests
 prerequisites:
   - concepts/schema-and-renderers
 roadmap: [P56]
@@ -52,7 +52,7 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 | [`i18n`](../../panels/languages.md)                        | `Catalog`, `Label` and request locale and time zone helpers                                   |
 | [`auth`](../../users-and-access/index.md)                  | Account pages, verification, social login, second factors and impersonation                   |
 | [`tenancy`](../../users-and-access/tenancy.md)                        | Tenant membership, keys and URLs                                                              |
-| [`csp`](../deployment/csp.md)                           | `Directive` for `Panel::content_security_policy`                                              |
+| [`csp`](../../test-and-deploy/security.md#csp)                           | `Directive` for `Panel::content_security_policy`                                              |
 | `mail`                                                  | Messages for sign-in codes, email changes and discussions                                     |
 
 #### Records and integrations
@@ -72,7 +72,7 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 | [`ai`](../../integrations/resource-access.md)                               | AI access, [MCP tools](../../integrations/mcp-server.md), [credentials and grants](../../integrations/access.md) |
 | [`assistant`](../../integrations/assistant.md)                              | Assistant settings and [providers](../../integrations/assistant.md#providers)                                           |
 | [`screens`](../../integrations/screens.md)                                  | Saved screens, sharing and pins                                                                            |
-| [`testing`](../testing/reference.md)                                     | Clients, assertions and fakes                                                                              |
+| [`testing`](https://docs.rs/halogen/latest/halogen/testing/)                                     | Clients, assertions and fakes                                                                              |
 
 Use `halogen::json` for JSON maps and values. Leave `halogen::macro_support` to generated code. Its items fall outside the public API's compatibility guarantees.
 
@@ -247,4 +247,4 @@ cargo doc --open -p halogen
 - **Reference** [Panel configuration](../../panels/configuration.md)
 - **Explanation** [How writes work](../concepts/writes.md)
 - **Reference** [Optional features](optional-features.md)
-- **Testing** [Exercise resource pages and writes](../testing/resources.md)
+- **Testing** [Exercise resource pages and writes](../../test-and-deploy/test-resources.md)

@@ -6,7 +6,7 @@ related:
   - getting-started/installation
   - tutorial
   - resources
-  - testing/smoke-tests
+  - test-and-deploy/set-up-tests
 prerequisites:
   - getting-started/installation
 ---
@@ -73,7 +73,7 @@ Open the generated integration test. It imports the resource and models from `ap
 
 ::include[../../../rust/examples/shop/docs/getting-started/tests/samples/quickstart.rs#getting-started/quickstart/7]{meta='title="tests/products_resource.rs"'}
 
-The [smoke test](../testing/smoke-tests.md) creates a product through the factory. The factory omits stock, so the database supplies zero and the user can complete the delete step. The empty array means the test supplies no restricted users.
+The [smoke test](../../test-and-deploy/set-up-tests.md#smoke-tests) creates a product through the factory. The factory omits stock, so the database supplies zero and the user can complete the delete step. The empty array means the test supplies no restricted users.
 
 The second test records the form and table visible to the user. Run both tests from your application crate.
 

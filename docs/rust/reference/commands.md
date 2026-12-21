@@ -291,7 +291,7 @@ laravel halogen:doctor --strict
 | `--advisories` | Fetches the plugin directory's security advisories and counts each one that names an installed plugin's version as a problem. The command fails when it can't fetch them. |
 | `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins`, `themes`, `iconSets` and `resources`, and `problems`, the count of findings and advisories |
 
-An error during the inspection fails either mode. [Check a release with halogen:doctor](../deployment/doctor.md) explains each finding.
+An error during the inspection fails either mode. [Check a release with halogen:doctor](../../test-and-deploy/doctor.md) explains each finding.
 
 ## Coding agents [#halogenmcp]
 
@@ -332,11 +332,11 @@ Schedule it every hour in the function that `#[schedule::tasks]` marks in `src/s
 laravel halogen:ssr
 ```
 
-It exits with `1` when no panel has `ssr()`, and when two that have it use different renderers, since the application runs one SSR server. [Render pages on the server](../deployment/server-rendering.md) covers the process that it prepares.
+It exits with `1` when no panel has `ssr()`, and when two that have it use different renderers, since the application runs one SSR server. [Render pages on the server](../../test-and-deploy/performance.md#server-rendering) covers the process that it prepares.
 
 ## Maintenance mode [#halogendown]
 
-`halogen:down` holds every panel in [maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance). The web servers must share the default cache store, so the command refuses the `memory` and `discard` stores. Running it again replaces the options and the secret.
+`halogen:down` holds every panel in [maintenance](../../test-and-deploy/deployment.md#hold-the-panels-in-maintenance). The web servers must share the default cache store, so the command refuses the `memory` and `discard` stores. Running it again replaces the options and the secret.
 
 ```shell
 laravel halogen:down --with-secret --retry=60
@@ -364,7 +364,7 @@ laravel halogen:up
 ## See also
 
 - **How-to** [Customize the generators](../../extending/generators.md)
-- **How-to** [Deploy a panel](../deployment/deployment.md)
-- **How-to** [Check a release with halogen:doctor](../deployment/doctor.md)
+- **How-to** [Deploy a panel](../../test-and-deploy/deployment.md)
+- **How-to** [Check a release with halogen:doctor](../../test-and-deploy/doctor.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
-- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
+- **Testing** [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)

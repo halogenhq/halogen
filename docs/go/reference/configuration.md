@@ -3,7 +3,7 @@ title: Configuration and environment
 description: Find the environment variables and Go settings that control panel requests, workers, the assistant, enterprise authorization and plugins.
 type: reference
 related:
-  - deployment/checklist
+  - test-and-deploy/deployment
   - integrations/assistant
   - integrations/oauth
   - extending/build-a-plugin
@@ -27,7 +27,7 @@ Use [panel settings](../../panels/configuration.md) for choices that vary by pan
 | `SESSION_SECURE_COOKIE`, `SESSION_DOMAIN` | Set the first to `true` for HTTPS. Set the second to a shared parent such as `.example.com` for [tenant subdomains](../../users-and-access/tenant-pages.md#domains). |
 | `CACHE_STORE` | A store shared by the servers for throttling and session locks. |
 | `FILESYSTEM_DISK` | Private storage for uploads, imports and exports. Override it with `Panel.FilesDisk`. |
-| `QUEUE_CONNECTION` | A connection your [workers](../deployment/workers.md) consume. With `sync`, jobs run in the request. |
+| `QUEUE_CONNECTION` | A connection your [workers](../../test-and-deploy/workers.md) consume. With `sync`, jobs run in the request. |
 | `BROADCAST_CONNECTION` | Use `reverb` for [live updates](../../panels/realtime.md#production). |
 | `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | The browser needs the key, host, port and scheme. Keep the secret on the server. |
 | `REVERB_APP_MAX_MESSAGE_SIZE` | Reverb's limit for a client message, in bytes. The default is 10,000. |
@@ -58,7 +58,7 @@ With the default [assistant](../../integrations/assistant.md) configuration, lea
 | `openai` | `OPENAI_API_KEY` | `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
 | `ollama` | `OLLAMA_MODEL` | `OLLAMA_URL`, `OLLAMA_API_KEY` | Supply the model name. |
 
-`OLLAMA_URL` defaults to `http://localhost:11434/v1`. [Run the doctor](../deployment/doctor.md) to find an unknown provider or a missing required value. To override the environment, [choose a provider](../../integrations/assistant.md#providers) with `Assistant.Provider` for the panel or `ProviderFunc` for each user.
+`OLLAMA_URL` defaults to `http://localhost:11434/v1`. [Run the doctor](../../test-and-deploy/doctor.md) to find an unknown provider or a missing required value. To override the environment, [choose a provider](../../integrations/assistant.md#providers) with `Assistant.Provider` for the panel or `ProviderFunc` for each user.
 
 ### Enterprise identity provider
 
@@ -87,6 +87,6 @@ Set a positive threshold or remove the override. Choose where the notice appears
 
 ## See also
 
-- [Production checklist](../deployment/checklist.md) covers release checks.
-- [Deploy a panel](../deployment/deployment.md) explains how to configure the server.
-- [Test extensions](../testing/extensions.md) covers plugin tests.
+- [Production checklist](../../test-and-deploy/deployment.md#checklist) covers release checks.
+- [Deploy a panel](../../test-and-deploy/deployment.md) explains how to configure the server.
+- [Test extensions](../../test-and-deploy/test-extensions.md) covers plugin tests.

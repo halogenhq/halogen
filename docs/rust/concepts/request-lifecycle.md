@@ -45,9 +45,9 @@ In order: match the route, run middleware, establish access, resolve the tenant 
 
 Saving sends `PATCH /admin/orders/10263`. It repeats access and record checks before validation and the [write lifecycle](writes.md). A successful save redirects with feedback. Validation errors return the form's field errors without a write.
 
-A partial reload asks for named props. Reloading notification state can leave the orders query unevaluated. Tab counts can arrive after the list, and widgets can wait until visible. The reloads that a page sends by itself only read the session, so its widgets load side by side while [the writes of a session take turns](../deployment/deployment.md#run-one-write-of-a-session-at-a-time). A search or a filter that the user picks saves it, as a visit to a page does. Reusing a schema through an Inertia `once` prop saves transfer work while request authorization still runs.
+A partial reload asks for named props. Reloading notification state can leave the orders query unevaluated. Tab counts can arrive after the list, and widgets can wait until visible. The reloads that a page sends by itself only read the session, so its widgets load side by side while [the writes of a session take turns](../../test-and-deploy/deployment.md#run-one-write-of-a-session-at-a-time). A search or a filter that the user picks saves it, as a visit to a page does. Reusing a schema through an Inertia `once` prop saves transfer work while request authorization still runs.
 
-An ordinary Inertia submission whose CSRF token has expired returns to its form with **The page expired, so nothing was saved. Try again.** JSON and Precognition requests retain their error response. A submission in an [ended session](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) gets a `401`, and its form waits for the user to log in again. History encryption protects cached page data in a secure browser context, and logout clears its key.
+An ordinary Inertia submission whose CSRF token has expired returns to its form with **The page expired, so nothing was saved. Try again.** JSON and Precognition requests retain their error response. A submission in an [ended session](../../test-and-deploy/deployment.md#run-one-write-of-a-session-at-a-time) gets a `401`, and its form waits for the user to log in again. History encryption protects cached page data in a secure browser context, and logout clears its key.
 
 ## Why it works this way
 
@@ -62,4 +62,4 @@ Scoping before policy checks avoids revealing whether an unreachable key exists.
 - How-to: [Add panel middleware](../../panels/index.md#middleware)
 - Explanation: [Policies and record scopes](../../users-and-access/authorization.md)
 - Reference: [Routes and query strings](../../resources/labels-and-urls.md)
-- Testing: [Test resources](../testing/resources.md)
+- Testing: [Test resources](../../test-and-deploy/test-resources.md)

@@ -47,10 +47,10 @@ The assertion panics with the combined report. Inside an application test it als
 
 ## Checks after boot
 
-Run [the doctor](../deployment/doctor.md) after migrations to check database tables, selected indexes and storage access. Exercise list and write requests with [smoke tests](../testing/smoke-tests.md). Use [role-specific requests](../testing/authorization.md) for policy decisions and record scopes.
+Run [the doctor](../../test-and-deploy/doctor.md) after migrations to check database tables, selected indexes and storage access. Exercise list and write requests with [smoke tests](../../test-and-deploy/set-up-tests.md#smoke-tests). Use [role-specific requests](../../test-and-deploy/test-resources.md#authorization) for policy decisions and record scopes.
 
 ## See also
 
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
-- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
-- **Reference** [Testing helpers and assertions](../testing/reference.md)
+- **Testing** [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)
+- **Reference** [Testing helpers and assertions](https://docs.rs/halogen/latest/halogen/testing/)

@@ -6,7 +6,7 @@ related:
   - getting-started/installation
   - concepts/type-safety
   - concepts/schema-and-renderers
-  - deployment/doctor
+  - test-and-deploy/doctor
 prerequisites:
   - getting-started/installation
 ---
@@ -72,11 +72,11 @@ For a repeatable starting point, recreate a disposable database and run the appl
 laravel migrate:fresh --seed
 ```
 
-Shop recreates its team, catalog, customers and orders. Your own seeders determine what appears in your panel. Keep [test databases](../testing/set-up.md) separate from development and production data.
+Shop recreates its team, catalog, customers and orders. Your own seeders determine what appears in your panel. Keep [test databases](../../test-and-deploy/set-up-tests.md) separate from development and production data.
 
 ## See also
 
-- **How-to** [Inspect configuration with the doctor](../deployment/doctor.md)
+- **How-to** [Inspect configuration with the doctor](../../test-and-deploy/doctor.md)
 - **Explanation** [Declarations and rendering](../concepts/schema-and-renderers.md)
-- **Testing** [Smoke-test resources](../testing/smoke-tests.md)
+- **Testing** [Smoke-test resources](../../test-and-deploy/set-up-tests.md#smoke-tests)
 - **Tutorial** [Manage products and categories](../tutorial/products.md)

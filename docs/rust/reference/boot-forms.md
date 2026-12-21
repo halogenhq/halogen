@@ -117,5 +117,5 @@ Install the collaboration store and register `.collaboration_drafts::<Collaborat
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
 - How-to: [React to input on the server](../../forms/expressions.md#live-fields)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
+- Testing: [Smoke-test every resource](../../test-and-deploy/set-up-tests.md#smoke-tests)
+- How-to: [Check a release with halogen:doctor](../../test-and-deploy/doctor.md)

@@ -86,4 +86,4 @@ Choose where a failure belongs. A stock change that must succeed with the order 
 - How-to: [Run code around a write](../../resources/lifecycle-hooks.md)
 - How-to: [Replace a write](../../resources/lifecycle-hooks.md#replacing-writes)
 - Reference: [Events](../reference/events.md)
-- Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
+- Testing: [Test events, notifications and collaboration](../../test-and-deploy/test-actions.md#events-and-notifications)

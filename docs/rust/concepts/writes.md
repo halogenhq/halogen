@@ -80,4 +80,4 @@ Choose where failures belong. If a stock change must succeed with the order, kee
 - **How-to** [Run code around a write](../../resources/lifecycle-hooks.md)
 - **How-to** [Replace a write](../../resources/lifecycle-hooks.md#replacing-writes)
 - **Reference** [Events](../reference/events.md)
-- **Testing** [Test events and notifications](../testing/events-and-notifications.md)
+- **Testing** [Test events and notifications](../../test-and-deploy/test-actions.md#events-and-notifications)

@@ -57,7 +57,7 @@ Complete `ShopDashboard` with both charts after the eager overview.
 
 Ship a recent pending order and reopen `/admin`. In **Orders by status**, the **Pending** slice falls by one and the **Shipped** slice rises by one. Revenue stays the same, since a shipped order still counts.
 
-Both roles see the same figures, because both read the same customers and orders. Each chart loads on its own, which defers its query until the team scrolls to it. As the order history grows, [check each widget's query cost](../concepts/performance.md).
+Both roles see the same figures, because both read the same customers and orders. Each chart loads on its own, which defers its query until the team scrolls to it. As the order history grows, [check each widget's query cost](../../test-and-deploy/performance.md#where-the-time-goes).
 
 ## What you built
 

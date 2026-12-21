@@ -7,7 +7,7 @@ related:
   - tables/search
   - tables/search
   - resources/lifecycle-hooks
-  - concepts/performance
+  - test-and-deploy/performance
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -106,7 +106,7 @@ PostgreSQL, MySQL and MariaDB lock the record's row with `FOR UPDATE`. SQLite st
 
 ## Tests on each engine
 
-Run your feature tests on the engine that you deploy: a test on SQLite in memory exercises no PostgreSQL extension and no MySQL collation. Commit full-text fixtures before you search them on InnoDB, and include accented terms and tied sort values, so the tests go through the engine's own comparisons. [Test the stale submission](../testing/resources.md#catch-a-stale-save) too.
+Run your feature tests on the engine that you deploy: a test on SQLite in memory exercises no PostgreSQL extension and no MySQL collation. Commit full-text fixtures before you search them on InnoDB, and include accented terms and tied sort values, so the tests go through the engine's own comparisons. [Test the stale submission](../../test-and-deploy/test-resources.md#catch-a-stale-save) too.
 
 To run Shop's and The Forge's tests on another engine, build them with its feature and set `DATABASE_URL`, as `cargo test -p halogen-shop --no-default-features --features mysql` in `rust/`. A server database needs a user that can create the tests' databases.
 
@@ -115,4 +115,4 @@ To run Shop's and The Forge's tests on another engine, build them with its featu
 - How-to: [Develop and check a contribution](../../shared/contributing.md#develop)
 - How-to: [Search a table](../../tables/search.md)
 - Reference: [Query strings and saved-view state](../../shared/records.md#query)
-- Explanation: [Where a panel spends its time](../concepts/performance.md)
+- Explanation: [Where a panel spends its time](../../test-and-deploy/performance.md#where-the-time-goes)

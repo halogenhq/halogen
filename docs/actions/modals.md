@@ -7,7 +7,7 @@ related:
   - actions/placing-actions
   - forms/validation
   - users-and-access/profile
-  - testing/actions
+  - test-and-deploy/test-actions
 prerequisites:
   - actions
 filament: Action
