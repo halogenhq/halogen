@@ -77,7 +77,7 @@ Each path below is relative to the module. Application code imports these packag
 
 `PanelResource[U]` is what a panel of users `U` lists. `NewResource` and `NewStoreResource` are the only ways to make one, and the method that carries `U` is unexported, so `Resources` refuses a resource of another user type at compile time. A `PanelResource` offers `Labels`, its slug and [labels](../../resources/labels-and-urls.md), which a plugin or a `ResourcesFunc` picks a resource out by.
 
-`ResourcesFunc` hands its function each resource and its `ResourceAdditions`, on which a plugin adds actions, `PanelColumn`s and `PanelFilter`s to every list. A [`PanelFilter`](../../resources/pages.md#add-a-filter) keeps the records whose keys a query of the plugin's own tables selects.
+`ResourcesFunc` hands its function each resource and its `ResourceAdditions`, on which a plugin adds actions, `PanelColumn`s and `PanelFilter`s to every list. A [`PanelFilter`](../../resources/pages.md#extend-several-lists) keeps the records whose keys a query of the plugin's own tables selects.
 
 A `Resource` keeps its builder methods, its URL helpers (`IndexURL`, `CreateURL`, `EditURL`, `ViewURL`, their `In` forms, `ActionURL` and `RunURL`), `ScopedQuery`, `Under` and `Clone`. The panel reads everything else of it, such as its lists, finds, writes and policy checks, through methods of its own. A test reaches a resource's boot and schema through `halogentest.AssertResourceBoots` and `halogentest.ResourceSchema`.
 

@@ -22,7 +22,7 @@ Use a resource's list for work across records and its Create, Edit and View page
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Header | `index_header_actions` | `IndexHeaderActions` | Place actions that run without a record. Include :rust[`add_import`]:go[`NewImportAction`] and :rust[`add_export`]:go[`NewExportAction`] to keep [file transfers](exports.md) here. |
-| Widgets | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | Place [summaries](../rust/resources/widgets.md) above or below the table. |
+| Widgets | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | Place [summaries](widgets.md#register-a-list-summary) above or below the table. |
 | Tabs | `tabs` | `Tabs` | Offer named subsets of the list. |
 | Empty list | `empty_state_heading`, `empty_state_description`, `empty_state_icon`, `empty_state_action` | `EmptyStateHeading`, `EmptyStateDescription`, `EmptyStateIcon`, `EmptyStateAction` | Explain why there are no rows and offer an action. |
 | Page width | `max_content_width` | `MaxContentWidth` | Override the panel width. |

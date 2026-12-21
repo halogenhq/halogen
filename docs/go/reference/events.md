@@ -49,7 +49,7 @@ The record and record action events carry these fields:
 
 An event is a write's last step. It follows the resource's after hook, such as `AfterSave`, inside the write's transaction when it has one, so a write that rolled back or that its hook refused fires none. A run on no record fires its event once the action's `Handle` succeeds. A refused run, a failed one and a Precognition request fire none.
 
-A [form action](../forms/form-actions.md) fires `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value that it sets reaches the record with the save. An action that [`ResourcesFunc`](../../resources/pages.md#add-actions-and-columns-to-every-resource) adds fires the same events as the resource's own.
+A [form action](../forms/form-actions.md) fires `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value that it sets reaches the record with the save. An action that [`ResourcesFunc`](../../resources/pages.md#extend-several-lists) adds fires the same events as the resource's own.
 
 A change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`. On the create, update and page events, `Change("stock")` returns the change and whether the field is among them.
 

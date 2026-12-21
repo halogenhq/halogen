@@ -162,7 +162,7 @@ Call `Resource::identity` on one registration or iterate over `AnyPanel::resourc
 
 Use `ErasedRecord::downcast_ref` to borrow the concrete model. A mismatch reports the resource and both types and produces a `500` in a handler. For a model query, use the resource's [`scoped_query`](../../users-and-access/authorization.md).
 
-A plugin can use `Panel::resources_with` to select registrations by identity. It receives `ResourceAdditions` for actions, `PanelColumn` values and [`PanelFilter`](../../resources/pages.md#add-a-filter) queries. The `ColumnValues` callback supplies a page of values by route key. To retrieve a registered plugin, call `halogen::plugin::<P>().await?`.
+A plugin can use `Panel::resources_with` to select registrations by identity. It receives `ResourceAdditions` for actions, `PanelColumn` values and [`PanelFilter`](../../resources/pages.md#extend-several-lists) queries. The `ColumnValues` callback supplies a page of values by route key. To retrieve a registered plugin, call `halogen::plugin::<P>().await?`.
 
 #### Builders and bounds
 
@@ -170,7 +170,7 @@ Use `ResourceConfiguration` to vary a registration. A `Lens` supplies another li
 
 A setter such as `visible_for` accepts a policy method or a `NamedAbility` through `IntoAbility`. Wrap the method path in `ability!` so `Panel::authorize_with` can identify the check by name.
 
-Use `ResourcePage` for a destination. For [headings](../../resources/labels-and-urls.md#word-the-page-headings), `page_heading` takes a `RecordLessPage` for List or Create. On Edit and View, `record_heading` takes the operation and loaded record. Both hooks on `ResourceHooks` also receive the user and configuration.
+Use `ResourcePage` for a destination. For [headings](../../resources/labels-and-urls.md#name-individual-records), `page_heading` takes a `RecordLessPage` for List or Create. On Edit and View, `record_heading` takes the operation and loaded record. Both hooks on `ResourceHooks` also receive the user and configuration.
 
 Implement `PanelPage` alongside a [custom page](../../panels/pages.md#custom-pages) or [dashboard](../../widgets/dashboards.md) to declare its user, slug, title, cluster and navigation. The page macro supplies it for schema pages. Register [icon sets](../../panels/branding.md#icon-sets) with `Panel::icon_set`.
 

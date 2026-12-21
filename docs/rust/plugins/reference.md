@@ -143,7 +143,7 @@ Some setters add to what the panel holds. Others hold one value, which the panel
 | `multi_factor_authentication_provider` | A second factor after the panel's providers, or the panel's only one |
 | `content_security_policy` | Sources to allow in a directive, beside those allowed before |
 | `widget`, `widget_with` | [Home dashboard widgets](#widgets) after the dashboard's own |
-| `resources_with` | [Actions, columns and filters](../../resources/pages.md#add-actions-and-columns-to-every-resource) on every resource, the plugins' resources among them, after those added before |
+| `resources_with` | [Actions, columns and filters](../../resources/pages.md#extend-several-lists) on every resource, the plugins' resources among them, after those added before |
 | `authorize_with` | An [authorization hook](../../users-and-access/authorization.md#answer-before-the-policies) that answers before the policies, after the hooks added before |
 | `catalog` | A [catalog](#labels-and-translations), which the panel registers once, however many plugins add it |
 
@@ -220,7 +220,7 @@ The field's rules, visibility and conditions gate the value as they gate a colum
 
 A page of the plugin's over its own table filters by the values that its rows hold. A select filter reads those choices for the user on each visit with [`options_with`](../tables/select-filter.md#options_with), outside the resource's schema.
 
-The application's own lists filter by the plugin's rows through a [`PanelFilter`](../../resources/pages.md#add-a-filter), which `resources_with` adds to each resource with `add_filter`, such as the products by a plugin's tags. Its `keys` callback queries the plugin's tables alone and selects the keys of the records to keep.
+The application's own lists filter by the plugin's rows through a [`PanelFilter`](../../resources/pages.md#extend-several-lists), which `resources_with` adds to each resource with `add_filter`, such as the products by a plugin's tags. Its `keys` callback queries the plugin's tables alone and selects the keys of the records to keep.
 
 ## Dashboard widgets [#widgets]
 

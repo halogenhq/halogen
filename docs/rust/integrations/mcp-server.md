@@ -55,7 +55,7 @@ A write that you open runs the resource's validation, hooks, transaction and [wr
 
 `update-record` sends the fields that change, with the `version` from `get-record`. On a stale version it writes nothing and returns the current values, for the client to compare before it tries again.
 
-`run-action` takes one key for a record action, keys or a selection for a bulk action, and no key for an action on the resource as a whole. The policy decides on each record, and a [versioned action](../../resources/lifecycle-hooks.md#cover-other-edit-paths) takes each one's version. Downloads, navigation and password prompts stay in the panel.
+`run-action` takes one key for a record action, keys or a selection for a bulk action, and no key for an action on the resource as a whole. The policy decides on each record, and a [versioned action](../../resources/lifecycle-hooks.md#add-a-save-counter) takes each one's version. Downloads, navigation and password prompts stay in the panel.
 
 ## Confirm destructive runs
 

@@ -90,7 +90,7 @@ laravel make:halogen-resource Product --generate
 | `--all` | Writes a resource for each model of the `models` package that has none. It takes no `MODEL` or `--record-title-attribute`. |
 | `--generate`, `-G` | Fills the form, the table and the filters in from the model's fields and its table in the database, and writes a relation manager for each has-many and belongs-to-many relation |
 
-[What each type of column becomes](../../resources/index.md#read-what-it-wrote) is the same for a resource and a relation manager. The command names each column it leaves out, with the reason. It reads the table of every relation before it writes a file, and stops at one that the database doesn't have.
+The generator maps columns the same way for a resource and a relation manager. [Review the fields](../../resources/index.md#review-the-fields) before you register either one. The command names each column it leaves out, with the reason. It reads the table of every relation before it writes a file, and stops at one that the database doesn't have.
 
 ## Relation manager generation [#makehalogen-relation-manager]
 

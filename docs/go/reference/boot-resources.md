@@ -62,7 +62,7 @@ The panel's own routes answer before a resource's or a custom page's, so the boo
 | Tenants | `new`, where a member registers a tenant |
 | The integrations | `mcp`, `oauth`, `access-tokens`, `ai-clients`, `assistant`, `screens`, and `api`, where the [HTTP API](../integrations/http-api.md#enable-the-api) answers |
 
-The slugs that `LoginRouteSlug`, `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` give the guest pages are taken as well. Choose a slug outside them, such as `files` for an uploads resource. [Avoid reserved paths](../../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them with the routes that take them.
+The slugs that `LoginRouteSlug`, `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` give the guest pages are taken as well. Choose a slug outside them, such as `files` for an uploads resource. See [Choose a path](../../resources/labels-and-urls.md#choose-a-path) for the slug rules.
 
 ### An empty label
 
@@ -316,7 +316,7 @@ halogen: the admin panel's dashboard at "": its widget shop-overview is placed o
 halogen: the settings page: its header widget shop-overview is placed on a resource's page with On, but a page shows each of its widgets: leave On to a resource's header and footer widgets
 ```
 
-`On` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../resources/widgets.md) shows. Remove it from the widgets of a dashboard and a schema page.
+`On` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../../resources/widgets.md#select-resource-page-kinds) shows. Remove it from the widgets of a dashboard and a schema page.
 
 ### A dashboard's widgets and the panel's
 
@@ -547,5 +547,5 @@ The panel binds a nested resource's parent from a resource with pages of its own
 - Reference: [Diagnose a failed boot](boot-errors.md)
 - How-to: [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership)
 - How-to: [Nest a resource under its parent](../../resources/relation-managers.md)
-- How-to: [Add widgets to resource pages](../resources/widgets.md)
+- How-to: [Add widgets to resource pages](../../resources/widgets.md#register-a-list-summary)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

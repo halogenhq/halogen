@@ -79,6 +79,6 @@ Apply [authorization](../users-and-access/authorization.md#policies-and-scopes) 
 
 ## See also
 
-- How-to: [Add widgets to resource pages](../rust/resources/widgets.md)
+- How-to: [Add widgets to resource pages](../resources/widgets.md#register-a-list-summary)
 - How-to: [Build a page from fields, tables and widgets](../panels/pages.md#schema-pages)
 - Testing: [Test pages, dashboards and widgets](../rust/testing/pages-and-widgets.md)

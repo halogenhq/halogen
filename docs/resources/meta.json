@@ -7,6 +7,7 @@
     "labels-and-urls",
     "relation-managers",
     "record-pages",
+    "widgets",
     "global-search",
     "lifecycle-hooks",
     "soft-deletes",

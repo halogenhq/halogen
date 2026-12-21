@@ -69,7 +69,7 @@ Start counts and reports from :rust[`ProductResource::scoped_query(user)`]:go[`P
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/scoping/admin/stock.go#users-and-access/authorization/scoping-2]{meta='title="admin/stock.go"'}
 
-The scope leaves out the list's search and filters. In a [resource widget](../rust/resources/widgets.md), narrow the model query with :rust[`Context::scope`]:go[`Context.Scope`]. Read :rust[`table_query()`]:go[`TableQuery()`] on the list page to apply its search, filters and tab too.
+The scope leaves out the list's search and filters. In a [resource widget](../resources/widgets.md#retain-scope-and-current-filters), narrow the model query with :rust[`Context::scope`]:go[`Context.Scope`]. Read :rust[`table_query()`]:go[`TableQuery()`] on the list page to apply its search, filters and tab too.
 
 ## Fields [#field-authorization]
 
