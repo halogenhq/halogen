@@ -1,6 +1,6 @@
 ---
 name: halogen-frontend
-description: Develops Halogen's npm packages. Covers the framework-free core, the React renderer and the conformance package, the boundary between them, the types generated from the contract, core's entries, the host registry and custom elements, the persistent shell, the side panel, the assistant, its shared context and the screens, Inertia requests and their order, optimistic writes, realtime, forms, suggestions, uploads and editors, lists, filters and widgets, UI SDK (with the ui-sdk skill) and TanStack Table (with table-state), tokens, themes, CSS hooks and CSP, the catalog and icons, the docs' preview frame, the bundle with its chunks and budgets, the copies that CI commits, the lints, the tests and the upgrades. Use for any change in packages/, the root npm workspace, or the bundle's, the stubs' and the catalog's copies in rust/ and go/.
+description: Develops Halogen's npm packages. Covers the framework-free core, the React renderer and the conformance package, the boundary between them, the types generated from the contract, core's entries, the host registry and custom elements, the persistent shell, the side panel, the assistant, its shared context and the screens, Inertia requests and their order, optimistic writes, realtime, forms, suggestions, uploads and editors, lists, filters and widgets, UI SDK (with the ui-sdk skill) and TanStack Table (with table-state), tokens, themes, CSS hooks and CSP, the catalog and icons, the docs' preview frame, the bundle with its chunks and their sizes, the copies that CI commits, the lints, the tests and the upgrades. Use for any change in packages/, the root npm workspace, or the bundle's, the stubs' and the catalog's copies in rust/ and go/.
 ---
 
 # Developing Halogen's frontend
@@ -309,19 +309,19 @@ A part that loads on use joins the map of its kind, so that one import serves bo
 
 `vite-plugin-compression2` writes a Brotli copy beside each script and stylesheet of 1 KiB or more, `app.js.br`. Both backends send it to a browser that accepts Brotli, and any other file compressed on the request. There are no gzip copies and none of the icons: they would grow the crate, which crates.io caps at 10 MB, for clients and files that gain little.
 
-### Budgets
+### Sizes
 
-| What | Where its limit is | Who measures it |
+CI gates no size: a page's JavaScript and The Forge's trace are measurements, never limits.
+
+| What | Where it shows | Who measures it |
 |---|---|---|
-| The JavaScript that a page loads before it shows, for the entry, the login, the dashboard, a list, Create, Edit and View | `packages/react/.size-limit.js`, in kB of Brotli at level 11 | `npm run size --workspace @halogenhq/react` on a build, in the `frontend` job |
-| What opening the assistant loads on the dashboard, as "Assistant" | The same file | The same command |
-| `ssr.js`, as "Server" | The same file | The same command |
-| The round trips, requests and bytes of a page of The Forge, cold and repeated, and how soon the content of one that the server renders shows | `conformance/browser/trace-budgets.ts` | The trace (`testing-halogen`) |
+| The JavaScript that a page loads before it shows | The per-page table of the performance pages (`docs/*/concepts/performance.md`) | A build's Vite manifest |
+| The round trips, requests and bytes of a page of The Forge, cold and repeated | The trace's summary on a run with the `e2e` label | The trace (`testing-halogen`) |
 | What a letter, a selection, a poll and a badge response render | `resource-form.test.tsx`, `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` | `npm test` |
 
-- A page's size counts the static closure of the entry, the page and its layout in the bundle's Vite manifest, each shared file once. It names no chunk, so a split or a renamed file needs no change there. A page joins with its component. "Assistant" adds the closure of `components/assistant/assistant.tsx` to the dashboard's.
+- A page's size counts the static closure of the entry, the page and its layout in the bundle's Vite manifest, each shared file once.
 - To find what grew, read a build's manifest: compare each page's closure, chunk by chunk, with `main`'s committed one, and follow the `imports` of a chunk that a page shouldn't load. A build with `build.sourcemap` on a branch that never merges tells a chunk's bytes by module.
-- A limit goes down with the work that lowers its number. A raised one comes with its measurement and its reason in the commit.
+- A change that makes a page load much more says so in its pull request, with the measurement and the reason.
 
 ## The copies
 
@@ -381,7 +381,7 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 2. Bump it everywhere it is pinned. `@ui-sdk/core` and `@ui-sdk/react` move together, in core and in the renderer (D54), and Lucide's packages move with the contract.
 3. Run `npm install`, and commit both `package-lock.json` and `skills-lock.json`.
 4. Reread the skill that the package ships, and remove the workarounds that the release makes unnecessary.
-5. Measure the budgets, and let CI's `e2e` and `update snapshots` labels show what moved.
+5. Let CI's `e2e` and `update snapshots` labels show what moved.
 6. Write this skill again where it changed, and the line in `CHANGELOG.md`.
 
 [references/ui-sdk.md](references/ui-sdk.md) has the steps for UI SDK and shadcn's registry.

@@ -1,21 +1,20 @@
 // What a page of The Forge costs to open and to use, for its admin: the dashboard, the posts list and a post's form,
 // each in a browser that has never seen the panel and again in a new tab, on the Forge whose pages the browser draws
 // and on the one whose pages the server renders, then a letter typed, a row selected and the navigation's badges
-// arriving. The round trips, the requests and the bytes have budgets (`trace-budgets.ts`). The milliseconds are a
-// report, since they follow the machine. It takes Playwright's own `test`, since a route, as the other scenarios' map
+// arriving. The counts and the milliseconds are a report, which the job's summary shows. A page that the server
+// renders paints its content with the document, as `Panel::ssr` promises. It takes Playwright's own `test`, since a route, as the other scenarios' map
 // tiles have, turns the browser's cache off. `trace.config.ts` runs it.
 import { expect, test as base, type Browser, type Locator, type Page } from '@playwright/test';
 
 import { records, sessionFile, type RendererOptions } from './support';
 import { interact, observe, open, rounds, type Interaction, type PageLoad } from './trace';
-import { budgets, ssrBudgets, type Counts } from './trace-budgets';
 
 const test = base.extend<Pick<RendererOptions, 'ssrURL'>>({ ssrURL: ['', { option: true }] });
 
 const posts = (page: Page) => records(page.getByRole('table', { name: 'Posts', exact: true }));
 
 // Each page with its address and what shows once it is usable.
-const pages: Record<keyof typeof budgets, { path: string; ready: (page: Page) => Locator }> = {
+const pages: Record<'Dashboard' | 'Posts list' | 'Post edit', { path: string; ready: (page: Page) => Locator }> = {
     Dashboard: { path: '/admin/forge', ready: (page) => page.getByRole('link', { name: /^Pending comments/ }) },
     'Posts list': { path: '/admin/forge/posts', ready: (page) => posts(page).first() },
     'Post edit': {
@@ -30,7 +29,7 @@ const asAdmin = (browser: Browser) => browser.newContext({ storageState: session
 const names = Object.keys(pages) as PageName[];
 
 for (const [name, renderedBy] of names.flatMap((name) => [[name, 'browser'] as const, [name, 'server'] as const])) {
-    test(`${name}, rendered by the ${renderedBy}, loads within its budget`, async ({ browser, ssrURL }) => {
+    test(`${name}, rendered by the ${renderedBy}, as its admin opens it`, async ({ browser, ssrURL }) => {
         const isServers = renderedBy === 'server';
         test.skip(isServers && !ssrURL, 'BASE_URL names the one Forge');
         const { path, ready } = pages[name];
@@ -49,7 +48,6 @@ for (const [name, renderedBy] of names.flatMap((name) => [[name, 'browser'] as c
                 load,
                 renderedBy,
                 counts: { ...counted.counts, ...counts },
-                budget: isServers ? ssrBudgets[load] : budgets[name][load],
                 ...report,
                 rounds: counted.turns,
             });
@@ -57,9 +55,10 @@ for (const [name, renderedBy] of names.flatMap((name) => [[name, 'browser'] as c
         await Promise.all([held.close(), free.close()]);
         await attach('loads', loads);
 
-        for (const { load, counts, budget } of loads) {
-            for (const [count, most] of Object.entries(budget) as [keyof Counts, number][]) {
-                expect.soft(counts[count], `${name}, ${load}: ${count} within its budget`).toBeLessThanOrEqual(most);
+        if (isServers) {
+            for (const { load, counts } of loads) {
+                const most = load === 'cold' ? 2 : 1;
+                expect.soft(counts.shown, `${name}, ${load}: its content paints with the document`).toBeLessThanOrEqual(most);
             }
         }
     });

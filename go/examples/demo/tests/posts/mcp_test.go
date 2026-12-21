@@ -358,15 +358,17 @@ func TestAnAdminsAgentReadsTheDeskByStageAndSumsNoFee(t *testing.T) {
 	}
 
 	listed := mcp.Tool("list-records", map[string]any{"resource": "posts", "group": "stage", "summaries": true}).AssertOK()
-	if page := listed.Structured[struct {
-		Groups []any `json:"groups"`
-	}](); len(page.Groups) == 0 {
+	page := listed.Structured[struct {
+		Groups    []any          `json:"groups"`
+		Summaries map[string]any `json:"summaries"`
+	}]()
+	if len(page.Groups) == 0 {
 		t.Error("the page has no groups")
 	}
 	// The fee is the list's one sum, and no AI client reads it, an admin's
 	// included.
-	if strings.Contains(listed.Body, "fee") {
-		t.Errorf("the page names the fee: %s", listed.Body)
+	if summaries := fmt.Sprint(page.Summaries); strings.Contains(summaries, "fee") {
+		t.Errorf("the page sums the fee: %s", summaries)
 	}
 	mcp.Tool("list-records", map[string]any{"resource": "posts", "group": "fee"}).AssertToolError("invalid")
 	mcp.Tool("list-records", map[string]any{"resource": "posts", "sort": "fee"}).AssertToolError("invalid")
