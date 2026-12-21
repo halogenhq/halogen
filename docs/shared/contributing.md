@@ -74,7 +74,7 @@ CI commits the bundles, catalogs, documentation for development search and demo 
 
 Use a lowercase branch and imperative commit subjects. Give each logical change its own commit. Include the example and coverage with the feature. Link the issue, describe the problem and result, and list checks and limitations so reviewers can reproduce it.
 
-A maintainer can add `e2e` to exercise both backends in the browser. For an intentional visual change, `update snapshots` tells CI to retake the baselines and commit them to the branch.
+A maintainer can add `e2e` to exercise both backends in the browser.
 
 ## Releases
 
