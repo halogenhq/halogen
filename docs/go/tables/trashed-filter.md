@@ -3,7 +3,7 @@ title: TrashedFilter
 description: Choose whether a list excludes deleted records, includes them alongside active records or shows the trash alone.
 type: reference
 related:
-  - tables/filter-basics
+  - tables/filters
   - concepts/authorization
   - actions/undo
   - testing/resources
@@ -66,6 +66,6 @@ Also visit the ordinary list and the list with `filter[trashed]=1`. Test `restor
 
 ## See also
 
-- **Reference** [Filter basics](filter-basics.md)
-- **How-to** [Lay out filters](filter-layout.md)
+- **Reference** [Filter basics](../../tables/filters.md)
+- **How-to** [Lay out filters](../../tables/filters.md#filter-layout)
 - **Testing** [Test resource pages and writes](../testing/resources.md#test-the-trash)

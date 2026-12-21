@@ -72,5 +72,5 @@ Keep the amount numeric. Let the formatter place the currency and separators. A 
 ## See also
 
 - **Reference** [Date and time fields](../forms/date-time-picker.md)
-- **How-to** [Filter dates](../tables/date-filter.md)
+- **How-to** [Filter dates](../../tables/filters.md#date-filter)
 - **Testing** [Test tables](../testing/tables.md)

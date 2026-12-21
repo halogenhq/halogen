@@ -208,7 +208,7 @@ Bind each [field](../forms/index.md) to the column it edits. For a related recor
 
 ## Tables
 
-A [table](../tables/index.md) declares the columns a user can see and the operations available on them. Shop displays the customer's name through a relationship and groups orders by status.
+A [table](../../tables/index.md) declares the columns a user can see and the operations available on them. Shop displays the customer's name through a relationship and groups orders by status.
 
 | Filament 6                                                          | Columns and presentation                                                                                       |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -242,7 +242,7 @@ A [table](../tables/index.md) declares the columns a user can see and the operat
 
 ## Filters
 
-For a [filter](../tables/filter-basics.md) on a stored value, start with its column. For a condition such as low stock, name the filter and supply the query.
+For a [filter](../../tables/filters.md) on a stored value, start with its column. For a condition such as low stock, name the filter and supply the query.
 
 | Filament 6                                                         | Halogen for Rust                                                                                                              |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -346,7 +346,7 @@ These Filament features have no direct setting or generator in a Rust panel.
 | Show a change while a request runs             | [Optimistic actions](../actions/optimistic.md) use `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` or `.optimistic_with(..)`. A refusal restores the row.                                   |
 | Recover from a write                           | Offer [undo](../actions/undo.md) in a toast or let the user merge a [stale save](../resources/stale-saves.md).                                                                                                      |
 | Check access as different users                | Use [`assert_resource_smoke`](../testing/smoke-tests.md) for pages and writes, `assert_schema_snapshot` for the visible schema and [`assert_tenant_isolation`](../testing/tenancy.md) for tenant boundaries.        |
-| Share work                                     | Register stores for [saved views](../tables/saved-views.md), [activity](../resources/activity-log.md), [discussions](../realtime/discussions.md) and [collaborative editing](../realtime/collaborative-editing.md). |
+| Share work                                     | Register stores for [saved views](../../tables/saved-views.md), [activity](../resources/activity-log.md), [discussions](../realtime/discussions.md) and [collaborative editing](../realtime/collaborative-editing.md). |
 | Let programs use resources                     | The [MCP server](../integrations/mcp-server.md), [HTTP API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) apply resource policies to the acting user.                                  |
 
 ## See also

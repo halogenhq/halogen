@@ -11,7 +11,7 @@ prerequisites:
   - concepts/writes
 ---
 
-Browse and delete product photos on disk through a record store. A record store is a [table source](../tables/custom-data.md) whose type also implements Halogen's capability interfaces for lookups and writes, and Halogen keeps [validation and the policy's checks](../concepts/writes.md) around those calls.
+Browse and delete product photos on disk through a record store. A record store is a [table source](../../tables/custom-data.md) whose type also implements Halogen's capability interfaces for lookups and writes, and Halogen keeps [validation and the policy's checks](../concepts/writes.md) around those calls.
 
 ## Define rows and accessible operations
 

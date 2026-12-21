@@ -111,7 +111,7 @@ A tenant-owned or nested resource's list always filters by its tenant's or its p
 
 ### A large list with no index in its default order
 
-An index on the first column of the [default order](../tables/sort.md#index-the-default-order) still leaves the rows that tie on it to sort. From 100,000 rows, the doctor compares the whole order with each index, behind the tenant's and the parent's keys, the columns that the default tab and filters compare with a value, and the trash's column.
+An index on the first column of the [default order](../../tables/search.md#index-the-default-order) still leaves the rows that tie on it to sort. From 100,000 rows, the doctor compares the whole order with each index, behind the tenant's and the parent's keys, the columns that the default tab and filters compare with a value, and the trash's column.
 
 ```text
 `customers` holds 250000 rows with no index in the list's default order, so each page sorts the rows it matches: index `(country, name, id)`.
@@ -215,7 +215,7 @@ Fix the setting or create the missing table, then run the doctor again with the 
 | No notifications table | Run the [database notifications](../notifications/database.md) migration. |
 | No personal access tokens table | Run the token store's migration, which `halogen:install --ai` writes for [AI access](../integrations/access.md). |
 | Personal access tokens without a panel, which every panel refuses | Give each token that should keep working to its panel, as the [0.5 upgrade guide](../upgrade/0-5.md#token-panel) shows. The others' users create new ones. The doctor counts the tokens that are neither revoked nor expired. |
-| No saved views table | Run the [saved views](../tables/saved-views.md) migration. |
+| No saved views table | Run the [saved views](../../tables/saved-views.md) migration. |
 | No activity log table | Run the [activity log](../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
 | No discussion messages table | Run the [discussions](../realtime/discussions.md) migration. |
 | No `imported_rows` or workflow table | Run `halogen:install --imports`, then migrate, for the [imports](../resources/imports.md). |

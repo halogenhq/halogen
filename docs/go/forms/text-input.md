@@ -153,7 +153,7 @@ The JSON Schema of the data keeps a `form.Secret` `writeOnly` wherever the data 
 
 A `form.Secret` belongs to the data of a schema page, an action's modal or a page store. It marshals as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in a [`crypt.Encrypted`](https://laravel.com/go/docs/0.x/encryption#encrypting-model-columns) column of Laravel Go. The database stores that column encrypted, it refuses to encode as JSON, and the log redacts it. It takes no field, so a page's store or an action's handler writes it from a `form.Secret`, as [the settings' store](../pages/schema-pages.md#read-and-save-through-a-store) does.
 
-A table's rows are what its list, the HTTP API and the MCP server read. The row of a [record store](../resources/record-stores.md) or of a page's [table source](../tables/custom-data.md) holds no `form.Secret`, and the boot refuses one with a problem that names its field:
+A table's rows are what its list, the HTTP API and the MCP server read. The row of a [record store](../resources/record-stores.md) or of a page's [table source](../../tables/custom-data.md) holds no `form.Secret`, and the boot refuses one with a problem that names its field:
 
 ```text
 its rows hold a form.Secret in Key, which the lists, the API and MCP read: keep the secret in the store, out of its rows

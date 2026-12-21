@@ -4,7 +4,7 @@ description: Include or isolate soft-deleted records in a resource list.
 type: reference
 related:
   - resources/soft-deletes
-  - tables/filter-basics
+  - tables/filters
   - actions/built-in-actions
   - testing/resources
 prerequisites:
@@ -30,7 +30,7 @@ ProductResource's `TrashedFilter` lists the trash, and the resource deletes its 
 
 ## Options
 
-Use the [shared filter options](filter-basics.md) to name and place the control. The filter has no configurable default. The list starts outside the trash. The following values go under `filter[trashed]`.
+Use the [shared filter options](../../tables/filters.md) to name and place the control. The filter has no configurable default. The list starts outside the trash. The following values go under `filter[trashed]`.
 
 | Choice | URL value | Result |
 |---|---|---|
@@ -54,7 +54,7 @@ Test the two writes separately under their respective policies. [Test resource p
 
 ## See also
 
-- How-to: [Lay out filters](filter-layout.md)
-- Reference: [Filter basics](filter-basics.md)
-- Explanation: [Tables, queries and filters](index.md)
+- How-to: [Lay out filters](../../tables/filters.md#filter-layout)
+- Reference: [Filter basics](../../tables/filters.md)
+- Explanation: [Tables, queries and filters](../../tables/index.md)
 - Testing: [Test tables](../testing/tables.md)

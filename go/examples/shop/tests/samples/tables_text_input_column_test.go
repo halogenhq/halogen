@@ -12,7 +12,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	inputs "shop/docs/tables/text-input-column/admin"
+	inputs "shop/docs/tables/editable-cells/text-input-column/admin"
 	"shop/models"
 	"shop/policies"
 )

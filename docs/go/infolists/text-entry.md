@@ -486,7 +486,7 @@ Read the record's own fields in the function. For what other records hold, use a
 
 ## Values from another service [#textentryloaded]
 
-A computed entry reads only the record. For a value that another service holds, such as where the carrier has an order, use `entries.NewLoadedTextEntry`. It takes the same arguments as [`table.NewLoadedTextColumn`](../tables/relationship-columns.md#textcolumnloaded): a name, a function that gives the record's key, and a function that receives the request's context with a slice of keys and returns a map of their values. This entry calls `deliveries`, the function of the orders list's loaded column, so one function serves both.
+A computed entry reads only the record. For a value that another service holds, such as where the carrier has an order, use `entries.NewLoadedTextEntry`. It takes the same arguments as [`table.NewLoadedTextColumn`](../../tables/relationship-columns.md#textcolumnloaded): a name, a function that gives the record's key, and a function that receives the request's context with a slice of keys and returns a map of their values. This entry calls `deliveries`, the function of the orders list's loaded column, so one function serves both.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/deliveries.go#infolists/text-entry/delivery]{meta='title="admin/orders.go"'}
 
@@ -517,7 +517,7 @@ Over the order's `Items`, these entries count the lines, sum their quantities, a
 
 The View page's query computes each aggregate with a subquery and loads no item. A [lazy section](entry-basics.md#sectionlazy) computes it with that section's query. The related model's resource in the panel applies its scope, which leaves out the records that it soft deletes, and a user whom its `ViewAny` denies sees the placeholder.
 
-Laravel Go loads an aggregate into the model's field that its tag names, as [table aggregates](../tables/text-column.md) do. A missing field fails the boot, with the field to add. A sum of unit prices, which are decimals, asks for a `*numeric.Decimal`:
+Laravel Go loads an aggregate into the model's field that its tag names, as [table aggregates](../../tables/text-column.md) do. A missing field fails the boot, with the field to add. A sum of unit prices, which are decimals, asks for a `*numeric.Decimal`:
 
 ```text
 Order has no field for the sum of its items: add ItemsSumUnitPrice *numeric.Decimal `json:"items_sum_unit_price,omitzero" model:"sum=items.unit_price"`

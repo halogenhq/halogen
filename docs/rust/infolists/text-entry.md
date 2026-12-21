@@ -472,7 +472,7 @@ The function reads the record's own attributes and runs no query. For what other
 
 ## Values from another service [#textentryloaded]
 
-A computed entry reads only the record. For a value that another service holds, such as where the carrier has an order, use `TextEntry::loaded`. It takes the same arguments as [`TextColumn::loaded`](../tables/relationship-columns.md#textcolumnloaded): a name, a closure that gives the record's key, and an async function that receives a `Vec` of keys and returns a `HashMap` of their values. This entry calls `deliveries`, the function of the orders list's loaded column, so one function serves both.
+A computed entry reads only the record. For a value that another service holds, such as where the carrier has an order, use `TextEntry::loaded`. It takes the same arguments as [`TextColumn::loaded`](../../tables/relationship-columns.md#textcolumnloaded): a name, a closure that gives the record's key, and an async function that receives a `Vec` of keys and returns a `HashMap` of their values. This entry calls `deliveries`, the function of the orders list's loaded column, so one function serves both.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/delivery]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -499,7 +499,7 @@ The map's value type decides the formatters, as a computed entry's result does. 
 
 The View page's query computes each aggregate with a subquery and loads no related record. A [lazy section](entry-basics.md#sectionlazy) computes it with that section's query. A registered resource of the related model applies its scope, which leaves out the records that it soft deletes, and a user whom its `view_any` denies sees the placeholder.
 
-As with [table aggregates](../tables/text-column.md), the macro names the entries after the relation and the column, such as `items_count` and `items_sum_quantity`. Write the relation and the column as paths in the resource's `infolist`. A `Form` doesn't compile with an aggregate entry, and one outside the resource's `infolist()` panics:
+As with [table aggregates](../../tables/text-column.md), the macro names the entries after the relation and the column, such as `items_count` and `items_sum_quantity`. Write the relation and the column as paths in the resource's `infolist`. A `Form` doesn't compile with an aggregate entry, and one outside the resource's `infolist()` panics:
 
 ```text
 an infolist can't name an aggregate entry of a relation: write its relation as a path, as in `TextEntry::count(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`

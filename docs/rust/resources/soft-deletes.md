@@ -50,7 +50,7 @@ A [relation manager](relation-managers.md) follows the related resource. If orde
 
 Scoped queries, relationship choices, manager rows and related View entries exclude trashed records. So do `TextColumn::count`, `exists`, `sum`, `avg` and `IconColumn::exists`. Sorting by count uses the same total users see.
 
-A [relationship column](../tables/relationship-columns.md) over several records, such as each customer's order numbers, leaves out those in the trash, in the list and in its export, and a [search](../tables/search.md#search-a-related-records-column) through the relation looks outside the trash too. Over a `#[belongs_to]` relation, an order whose customer is in the trash still shows the customer's name and is found by it.
+A [relationship column](../../tables/relationship-columns.md) over several records, such as each customer's order numbers, leaves out those in the trash, in the list and in its export, and a [search](../../tables/search.md#search-a-related-records-column) through the relation looks outside the trash too. Over a `#[belongs_to]` relation, an order whose customer is in the trash still shows the customer's name and is found by it.
 
 ## Keep write history
 

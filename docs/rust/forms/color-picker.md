@@ -3,7 +3,7 @@ title: ColorPicker
 description: Choose a CSS color for a category, offer preset swatches and validate the notation that the storefront reads.
 type: reference
 related:
-  - tables/color-column
+  - tables/icon-column
   - forms/field-basics
   - forms/validation
   - testing/forms
@@ -16,7 +16,7 @@ filament: ColorPicker
 
 ## Usage
 
-Shop gives each category a storefront accent. Offer six colors from the store's palette in the category modal. Show the saved value in the list with a [`ColorColumn`](../tables/color-column.md).
+Shop gives each category a storefront accent. Offer six colors from the store's palette in the category modal. Show the saved value in the list with a [`ColorColumn`](../../tables/icon-column.md#color-column).
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/color_picker.rs#forms/color-picker/1]{meta='title="src/admin/resources/categories.rs" preview="The Headphones category shows #1d4ed8 beside a blue swatch in Color."'}
 

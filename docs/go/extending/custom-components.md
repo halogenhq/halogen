@@ -128,13 +128,13 @@ List both display names in the module, so that the renderer resolves the cell an
 
 ## Add a filter
 
-A [custom filter](../tables/filter-basics.md) keeps the products between two stock levels. The slider receives `StockSliderProps` with an upper limit of 100. Its value decodes as a `StockBounds` with both thumbs' positions, and `QueryFunc` keeps the products whose stock lies between them.
+A [custom filter](../../tables/filters.md) keeps the products between two stock levels. The slider receives `StockSliderProps` with an upper limit of 100. Its value decodes as a `StockBounds` with both thumbs' positions, and `QueryFunc` keeps the products whose stock lies between them.
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/stock_slider.go#extending/custom-components/11]{meta='title="admin/products.go"'}
 
 The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The function takes the request's context, a `*model.Builder[models.Product]`, the user and the decoded `*StockBounds`, and counts both ends. `IndicatorsFunc` gives the user a removable indicator of the range, and without it the indicator shows the filter's label.
 
-Input that doesn't decode, such as `filter[stock][min]=ten`, drops the stock condition and its indicator from the list. As with a [QueryFilter](../tables/query-filter.md#schema), a custom filter without `QueryFunc` would keep every record, so the panel refuses to boot:
+Input that doesn't decode, such as `filter[stock][min]=ten`, drops the stock condition and its indicator from the list. As with a [QueryFilter](../../tables/filters.md#schema), a custom filter without `QueryFunc` would keep every record, so the panel refuses to boot:
 
 ```text
 the stock filter has no query: give it one with QueryFunc
@@ -181,7 +181,7 @@ The edit page's version covers the value, so that a save from a page that anothe
 |---|---|---|
 | `form.NewRelatedCustomField[M]` | A pointer to the probe's field, the component's name and the related value | A field of the component that loads, checks and saves through the value |
 | `form.NewRelatedCheckboxList[M]` | A pointer to the probe's field, a list, and a related value that is a `form.RelatedOptioner[M]` | A [checkbox list](../forms/checkbox-list.md#checkboxlistrelated) of the options that `Options` gives for each record and user, which loads, checks and saves through the value |
-| `table.NewRelatedTextColumn[M, V]` | The column's name and the related value, or any `table.RelatedLoader[M, V]` | A [lazy](../tables/relationship-columns.md#lazy) column that fills a page's cells with one `Load` |
+| `table.NewRelatedTextColumn[M, V]` | The column's name and the related value, or any `table.RelatedLoader[M, V]` | A [lazy](../../tables/relationship-columns.md#lazy) column that fills a page's cells with one `Load` |
 | `table.NewRelatedCustomColumn[M, V]` | The column's name, the component's name and the related value, or any `table.RelatedLoader[M, V]` | A lazy column of the component, as a media collection's thumbnails, that fills a page's cells with one `Load`. `Props` sets its props. |
 | `entries.NewRelatedTextEntry` | A pointer to the probe's field that the form's field takes | An entry of the value that the View page loads through the field, for a user who sees the field |
 | `entries.NewRelatedCustomEntry` | A pointer to the probe's field that the form's field takes, and the component's name | An entry of the component, as a media collection's thumbnails, that shows the value that the View page loads through the field, for a user who sees the field. `Props` sets its props. |
@@ -251,5 +251,5 @@ its store writes the record alone, not the related value of its reorder_below fi
 - How-to: [Draw custom components](../../shared/custom-components.md)
 - How-to: [Integrate custom elements](custom-elements.md)
 - Reference: [Asset modules](asset-modules.md)
-- Reference: [QueryFilter](../tables/query-filter.md)
+- Reference: [QueryFilter](../../tables/filters.md#query-filter)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)

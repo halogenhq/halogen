@@ -3,7 +3,6 @@ title: Keep large tables fast
 description: Cut the query costs of a large list with indexes, capped counts, keyset pages, indexed search and records loaded after the page.
 type: how-to
 related:
-  - tables/pagination
   - tables/search
   - deployment/doctor
   - concepts/performance
@@ -13,11 +12,11 @@ prerequisites:
 filament: Large tables
 ---
 
-A long order history can spend more time counting its matches than reading a page of them. Measure each query of the [list](index.md) before you change its indexes or how it pages.
+A long order history can spend more time counting its matches than reading a page of them. Measure each query of the [list](../../tables/index.md) before you change its indexes or how it pages.
 
 ## Know where the time goes
 
-Time the count and the page's records apart. Then add what loads after the rows: the count of each tab with a badge, the [counts of the header's actions](../actions/url-actions.md#open-a-list-from-its-header) and the [summaries](summaries.md) of every match. [Relationship columns](relationship-columns.md) and aggregates read through a subquery or one more query for the page, never a query per row.
+Time the count and the page's records apart. Then add what loads after the rows: the count of each tab with a badge, the [counts of the header's actions](../actions/url-actions.md#open-a-list-from-its-header) and the [summaries](../../tables/grouping.md#summaries) of every match. [Relationship columns](../../tables/relationship-columns.md) and aggregates read through a subquery or one more query for the page, never a query per row.
 
 Read each query's plan too, as [where a panel spends its time](../concepts/performance.md) shows. An index in the list's order lets a page read its own rows alone. These parts read every match, or every row before the page, so they grow with the table:
 
@@ -72,7 +71,7 @@ In the resource's `table`, set `Table::count_limit` when users rarely need the e
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/2]
 
-The count reads at most 10,001 matches. Past 10,000, the footer shows **10000+** with **Previous** and **Next**, and no last page. The tab badges stop at the same limit. A narrower result keeps its exact count. To skip the count, use [simple pages](pagination.md#page-without-a-count) and leave out the tab badges.
+The count reads at most 10,001 matches. Past 10,000, the footer shows **10000+** with **Previous** and **Next**, and no last page. The tab badges stop at the same limit. A narrower result keeps its exact count. To skip the count, use [simple pages](../../tables/search.md#pagination) and leave out the tab badges.
 
 ## Page by keyset
 
@@ -84,11 +83,11 @@ Index the sort's columns, and read each page after the last values of the one be
 
 ## Search through an index
 
-On PostgreSQL, make the customer's email searchable with `SearchMode::Trigram`. Create the matching [trigram index](search.md#trigram), which the database uses for any part of a value. A B-tree index can't serve a search with a leading wildcard.
+On PostgreSQL, make the customer's email searchable with `SearchMode::Trigram`. Create the matching [trigram index](../../tables/search.md#trigram), which the database uses for any part of a value. A B-tree index can't serve a search with a leading wildcard.
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/4]
 
-Choose `SearchMode::FullText` for indexed words, with a [stored search vector](search.md#fulltext) when a search matches many long texts on PostgreSQL, or `SearchMode::Engine` for a model in a search engine. The engine hands the list at most 1,000 keys, before the scope and the filters apply. A search of a column of a `#[belongs_to]` relation's record reads the related keys first, in every mode, and filters through a subquery past 1,000 of them. Through any other relation, a subquery finds the records.
+Choose `SearchMode::FullText` for indexed words, with a [stored search vector](../../tables/search.md#fulltext) when a search matches many long texts on PostgreSQL, or `SearchMode::Engine` for a model in a search engine. The engine hands the list at most 1,000 keys, before the scope and the filters apply. A search of a column of a `#[belongs_to]` relation's record reads the related keys first, in every mode, and filters through a subquery past 1,000 of them. Through any other relation, a subquery finds the records.
 
 ## Show the list before its records
 
@@ -120,14 +119,14 @@ When the first response holds the rows already, `load_table` returns it unchange
 
 ## Ask for less on each visit
 
-A change of page reuses the schema and the navigation. Polling refreshes the records. On an infinite list, a cell's write reloads its own row. [Lazy computed columns](relationship-columns.md#lazy) ask for the visible rows' values after the rows, and relationship filters fetch their choices apart. Each record callback runs once per row, so check its cost at the largest page size.
+A change of page reuses the schema and the navigation. Polling refreshes the records. On an infinite list, a cell's write reloads its own row. [Lazy computed columns](../../tables/relationship-columns.md#lazy) ask for the visible rows' values after the rows, and relationship filters fetch their choices apart. Each record callback runs once per row, so check its cost at the largest page size.
 
 An export doesn't page. It reads the keys of its records in the list's order, then the records in batches of 500.
 
 ## See also
 
 - Explanation: [Where a panel spends its time](../concepts/performance.md)
-- How-to: [Paginate and count](pagination.md)
-- How-to: [Search a table](search.md)
+- How-to: [Paginate and count](../../tables/search.md#pagination)
+- How-to: [Search a table](../../tables/search.md)
 - How-to: [Set content widths and navigation layout](../panels/layout.md)
 - Testing: [Test tables](../testing/tables.md)

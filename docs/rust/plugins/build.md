@@ -153,7 +153,7 @@ Replace the original query so the notice and CSV use the product's override when
 
 `ReorderPoint::related` binds `reorder_below` to the form. The minimum is one unit. Only admins see the field, and archived products keep their value.
 
-Use `TextColumn::related("reorder_below", ReorderPoints)` for the [lazy column](../tables/relationship-columns.md#lazy) and `TextEntry::related::<ReorderPoints>("reorder_below")` on View. Apply `visible_for(ProductPolicy::create)` to both. The column loads independently.
+Use `TextColumn::related("reorder_below", ReorderPoints)` for the [lazy column](../../tables/relationship-columns.md#lazy) and `TextEntry::related::<ReorderPoints>("reorder_below")` on View. Apply `visible_for(ProductPolicy::create)` to both. The column loads independently.
 
 ### What the server does with the point
 

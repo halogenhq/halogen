@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Search a table"
-// (docs/go/tables/search.md).
+// (docs/tables/search.md).
 package admin
 
 //#region tables/search/1

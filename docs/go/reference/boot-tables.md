@@ -20,7 +20,7 @@ Find the message that your panel's `Register` returns, then change the setting i
 halogen: the admin panel's products resource: its table's low_stock filter applies a query that it has none of: give it one with QueryFunc
 ```
 
-`table.NewQueryFilter`, `table.NewFormQueryFilter`, `table.NewQueryTernaryFilter` and `table.NewQuerySelectFilter` keep the records through their `QueryFunc` alone, which takes the request's context, the model's query and the panel's user. Give the filter its function, as Shop's [low stock filter](../tables/query-filter.md) does. A custom filter without one fails with `its table: the low_stock filter has no query: give it one with QueryFunc`.
+`table.NewQueryFilter`, `table.NewFormQueryFilter`, `table.NewQueryTernaryFilter` and `table.NewQuerySelectFilter` keep the records through their `QueryFunc` alone, which takes the request's context, the model's query and the panel's user. Give the filter its function, as Shop's [low stock filter](../../tables/filters.md#query-filter) does. A custom filter without one fails with `its table: the low_stock filter has no query: give it one with QueryFunc`.
 
 ### A named sort without its order
 
@@ -28,7 +28,7 @@ halogen: the admin panel's products resource: its table's low_stock filter appli
 halogen: the admin panel's orders resource: its table: the table's default sort, level 1, orders by waiting_first, which has no function: give it one with QueryFunc
 ```
 
-Give `table.NewNamedSort("waiting_first", table.SortDirectionAsc)` its `QueryFunc`, which orders the query in the direction it receives, as [Sort by an order that no column holds](../tables/sort.md#sort-by-an-order-that-no-column-holds) shows. A `table.NewSort` over a column orders by its column, so a `QueryFunc` on it fails with `a sort by a column orders by its column: give QueryFunc to a NewNamedSort`.
+Give `table.NewNamedSort("waiting_first", table.SortDirectionAsc)` its `QueryFunc`, which orders the query in the direction it receives, as [Sort by an order that no column holds](../../tables/search.md#sort-by-an-order-that-no-column-holds) shows. A `table.NewSort` over a column orders by its column, so a `QueryFunc` on it fails with `a sort by a column orders by its column: give QueryFunc to a NewNamedSort`.
 
 ### A closure of another user type
 
@@ -74,7 +74,7 @@ Tag a field, such as `search:"text"` on the product's `Name`, or choose another 
 search: models.Product isn't searchable: list models.Product{} in laravel.Options.Searchable
 ```
 
-List `models.Product{}` there. [Search-engine matching](../tables/search.md#engine) sets up both.
+List `models.Product{}` there. [Search-engine matching](../../tables/search.md#engine) sets up both.
 
 ### A column action absent from the row actions
 
@@ -90,13 +90,13 @@ Register `MarkAsShipped` in `RecordActions`, or remove the column's `Action[Mark
 halogen: the admin panel's orders resource: its table: the table's column 1: the items__quantity column can't link to its related record: the items relationship relates several records. Link a column of a relationship to one record, or drop URLToRelated
 ```
 
-A cell opens one page, so [`URLToRelated`](../tables/column-basics.md#url_to_related) takes a relationship to one record, such as `&o.Customer`. That record's page comes from the model's resource, which the panel needs outside any parent:
+A cell opens one page, so [`URLToRelated`](../../tables/column-basics.md#url_to_related) takes a relationship to one record, such as `&o.Customer`. That record's page comes from the model's resource, which the panel needs outside any parent:
 
 ```text
 halogen: the admin panel's orders resource: its customer__name column can't link to its related record: the panel has no resource of models.Customer, or only one nested under a parent record. Add the model's resource, whose policy decides the page that the cell opens, or drop URLToRelated
 ```
 
-Register `Customers()` in the panel, or link the cell with [`URLFunc`](../tables/column-basics.md#url_with). On a column that shows no relationship, `URLToRelated` fails with `the number column shows no related record that URLToRelated can link to: show one with NewRelationshipTextColumn, or link with URLFunc`.
+Register `Customers()` in the panel, or link the cell with [`URLFunc`](../../tables/column-basics.md#url_with). On a column that shows no relationship, `URLToRelated` fails with `the number column shows no related record that URLToRelated can link to: show one with NewRelationshipTextColumn, or link with URLFunc`.
 
 ### An empty-state action absent from the header
 
@@ -104,7 +104,7 @@ Register `Customers()` in the panel, or link the cell with [`URLFunc`](../tables
 halogen: the admin panel's customers resource: its table's empty state offers the action.ImportAction action, which isn't one of its IndexHeaderActions: add it there
 ```
 
-Add `action.NewImportAction()` to `IndexHeaderActions`, or remove `EmptyStateAction[action.ImportAction]()` from the table. The [empty state](../tables/empty-state.md) offers the actions of the list's header alone.
+Add `action.NewImportAction()` to `IndexHeaderActions`, or remove `EmptyStateAction[action.ImportAction]()` from the table. The [empty state](../../tables/layout.md#empty-state) offers the actions of the list's header alone.
 
 ### A filter laid out twice
 
@@ -120,7 +120,7 @@ Name the filter in one grid or section of `FiltersFormSchema`.
 halogen: the admin panel's products resource: its table: the table's filters form lays out a status filter, which isn't among its table's filters
 ```
 
-Declare the filter in `Filters`, or remove its name from the [filter layout](../tables/filter-layout.md).
+Declare the filter in `Filters`, or remove its name from the [filter layout](../../tables/filters.md#filter-layout).
 
 ### A default tab that no tab has
 
@@ -128,7 +128,7 @@ Declare the filter in `Filters`, or remove its name from the [filter layout](../
 halogen: the admin panel's orders resource: its table: the table's DefaultTab names everything, which isn't one of its tabs
 ```
 
-Name one of the table's [tabs](../tables/tabs.md#open-another-tab-first) in `DefaultTab`, or remove it to open the first. Two tabs of one name fail with `the table has two tabs named pending: keep one`.
+Name one of the table's [tabs](../../tables/saved-views.md#open-another-tab-first) in `DefaultTab`, or remove it to open the first. Two tabs of one name fail with `the table has two tabs named pending: keep one`.
 
 ### A polling toggle without polling
 
@@ -144,7 +144,7 @@ Set `Poll(30 * time.Second)` before you offer the toggle, or remove `PollingTogg
 halogen: the admin panel's orders resource: its table: the table counts no records, which SimplePaginate() pages without: remove CountLimit(500) or SimplePaginate()
 ```
 
-Keep numbered pages with a count limit, or drop the limit from a list that pages without a total. `CursorPaginate()` counts no records either, and `WithoutPagination()` pages as `SimplePaginate()` does, as [Paginate and count](../tables/pagination.md) explains.
+Keep numbered pages with a count limit, or drop the limit from a list that pages without a total. `CursorPaginate()` counts no records either, and `WithoutPagination()` pages as `SimplePaginate()` does, as [Paginate and count](../../tables/search.md#pagination) explains.
 
 ### One page combined with a cursor
 
@@ -176,7 +176,7 @@ Search in full text through the stored `search_vector` column, which [Database c
 halogen: the admin panel's products resource: its table's featured column writes through the form's field of the same column, which the form must have and its edit page write: add the field, or show the column with a column that doesn't edit
 ```
 
-A cell's write is the Edit page's save of that field alone, so the form needs a field of the column that the Edit page writes. Shop's product form has `form.NewToggle(&p.Featured)` beside the list's `table.NewToggleColumn(&p.Featured)`. See [Edit records in the table](../tables/editable-cells.md).
+A cell's write is the Edit page's save of that field alone, so the form needs a field of the column that the Edit page writes. Shop's product form has `form.NewToggle(&p.Featured)` beside the list's `table.NewToggleColumn(&p.Featured)`. See [Edit records in the table](../../tables/editable-cells.md).
 
 ### A cursor-paginated table sorted by a nullable column
 
@@ -192,7 +192,7 @@ Sort cursor pages only by columns whose fields aren't pointers, or page by numbe
 halogen: the admin panel's orders resource: its table: the table pages by cursor, which can't order its status group by labels: drop its Labels or CursorPaginate
 ```
 
-Shop's orders [group](../tables/grouping.md) by status in its labels' order, which numbered pages allow. Remove the group's `Labels`, or keep numbered pages.
+Shop's orders [group](../../tables/grouping.md) by status in its labels' order, which numbered pages allow. Remove the group's `Labels`, or keep numbered pages.
 
 ### Cursor groups on a nullable column
 
@@ -232,7 +232,7 @@ Keep every size of `Paginated` within the cap, 1,000 by default, or raise it wit
 halogen: the admin panel's categories resource: its table: the table can't sort by path in the browser, which sorts a column by its own values: drop its sort or ClientSide
 ```
 
-The browser sorts a column by the values it shows, so a computed column that `SortableBy` sorts by other columns needs the server. A search of a related record's column fails the same way, with `the table can't search a related record's column in the browser: drop its search or ClientSide`. Drop the sort or the search, or keep the table on the server. See [Search and sort loaded records in the browser](../tables/client-side.md).
+The browser sorts a column by the values it shows, so a computed column that `SortableBy` sorts by other columns needs the server. A search of a related record's column fails the same way, with `the table can't search a related record's column in the browser: drop its search or ClientSide`. Drop the sort or the search, or keep the table on the server. See [Search and sort loaded records in the browser](../../tables/custom-data.md#client-side).
 
 ### A client-side selection above the row cap
 
@@ -292,7 +292,7 @@ Give the resource `SoftDeletes(func(c *models.Customer) **time.Time { return &c.
 
 ## Tables backed by a source
 
-`halogen.NewSourceTable` checks its table against the source's `SourceCapabilities`. A schema page reports the problems after `the <slug> page table:`, as below for Shop's [shipping rates](../tables/custom-data.md), with no `halogen:` before them.
+`halogen.NewSourceTable` checks its table against the source's `SourceCapabilities`. A schema page reports the problems after `the <slug> page table:`, as below for Shop's [shipping rates](../../tables/custom-data.md), with no `halogen:` before them.
 
 A resource over a [record store](../resources/record-stores.md) reports the same problems after `its store <type>:`. A source table also refuses what only a model's query serves: cursor pages, tabs, groups and `Reorderable`, as `a table source takes numbered pages, so remove cursor pagination` and `the table has tabs, which narrow a model's query: the source lists the records itself, from the list's query` show.
 

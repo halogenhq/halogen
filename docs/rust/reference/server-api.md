@@ -41,7 +41,7 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 | Module                                                  | What to import                                                                                |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | [`form`](../forms/index.md)                             | Fields, layouts, expressions, rules, `FormData` and [`Secret`](../forms/text-input.md#secret) |
-| [`table`](../tables/index.md)                           | Columns, filters, tabs, groups, sorts and `TableSource`                                       |
+| [`table`](../../tables/index.md)                           | Columns, filters, tabs, groups, sorts and `TableSource`                                       |
 | [`entries`](../infolists/index.md)                      | An infolist and its read-only entries                                                         |
 | [`action`](../actions/index.md)                         | Built-in actions, action traits, `ActionGroup` and `ActionResult`                             |
 | [`relation_manager`](../resources/relation-managers.md) | Related lists and actions for an owner record                                                 |

@@ -209,7 +209,7 @@ A plugin's field can keep its value in rows of its own, such as a media collecti
 
 The field's rules, visibility and conditions gate the value as they gate a column's, and its save runs in the record's transaction. `form.RelatedChecker`'s `Check` receives the record that an edit changes, so it refuses an item of another record, and `form.RelatedVersioner`'s `Version` says what of the value the edit page's version covers. [Keep a related value in your own tables](../extending/custom-components.md#keep-a-related-value-in-your-own-tables) lists what the value implements, and [Keep a product's reorder point](build.md#keep-a-products-reorder-point) builds one.
 
-A page of the plugin's over its own table filters by the values that its rows hold. A select filter reads those choices for the user on each visit with [`OptionsFunc`](../tables/select-filter.md#options_with), outside the resource's schema.
+A page of the plugin's over its own table filters by the values that its rows hold. A select filter reads those choices for the user on each visit with [`OptionsFunc`](../../tables/filters.md#options_with), outside the resource's schema.
 
 The application's own lists filter by the plugin's rows through a [`halogen.NewPanelFilter`](../resources/list-page.md#add-a-filter), which `ResourcesFunc` adds to each resource with `AddFilter`, such as the products by a plugin's tags. Its function queries the plugin's tables alone and selects the keys of the records to keep.
 

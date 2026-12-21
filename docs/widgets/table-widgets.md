@@ -105,11 +105,11 @@ The setters of a widget's place, its span, its loading, its refreshes and who se
 ### Resource table
 
 :::rust
-Start with `TableWidget::<R>::new()` for the resource's columns and controls. Row actions start disabled. When broadcasting is enabled, resource writes refresh the widget and preserve table state. A column's [summaries](../rust/tables/summaries.md#summaries-of-the-page-and-of-all-records) show in the widget's footer, over every record that it keeps.
+Start with `TableWidget::<R>::new()` for the resource's columns and controls. Row actions start disabled. When broadcasting is enabled, resource writes refresh the widget and preserve table state. A column's [summaries](../tables/grouping.md#summaries-of-the-page-and-of-all-records) show in the widget's footer, over every record that it keeps.
 :::
 
 :::go
-`widgets.NewTableWidget[models.Order]()` starts from the resource's columns and controls. Its record actions are off until `RecordActions` offers them. A column's [summaries](../rust/tables/summaries.md#summaries-of-the-page-and-of-all-records) show in the widget's footer, over every record that it keeps.
+`widgets.NewTableWidget[models.Order]()` starts from the resource's columns and controls. Its record actions are off until `RecordActions` offers them. A column's [summaries](../tables/grouping.md#summaries-of-the-page-and-of-all-records) show in the widget's footer, over every record that it keeps.
 
 [Table widget API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#TableWidget).
 :::
@@ -297,6 +297,6 @@ Check the records that a tab or a filter keeps on the resource's own list, which
 :::go
 - How-to: [Write a widget](write-a-widget.md)
 - How-to: [Build a dashboard](dashboards.md)
-- How-to: [Add tabs to a list](../rust/tables/tabs.md)
+- How-to: [Add tabs to a list](../tables/saved-views.md#tabs)
 - Testing: [Test pages, dashboards and widgets](../rust/testing/pages-and-widgets.md)
 :::

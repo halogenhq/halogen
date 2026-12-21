@@ -126,7 +126,7 @@ The boot check needs a resource of the model on the panel:
 the `low-stock` page's table lists the records of a model that the panel has no resource for: add that model's resource, whose table and policy the page's table follows
 ```
 
-`PageTable::source` shows the rows of a [table source](../tables/custom-data.md) in the same place, whose sorts, searches and filters the boot check verifies. Its rows have no record pages or actions. Either table keeps its state under `table` in the query string, as `table[page]=2`, and a visit of the table reloads it alone, keeping the form's input.
+`PageTable::source` shows the rows of a [table source](../../tables/custom-data.md) in the same place, whose sorts, searches and filters the boot check verifies. Its rows have no record pages or actions. Either table keeps its state under `table` in the query string, as `table[page]=2`, and a visit of the table reloads it alone, keeping the form's input.
 
 ## Add actions and widgets to the header
 

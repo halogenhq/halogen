@@ -174,7 +174,7 @@ A product runs low below its own point, or below the threshold when it has none.
 
 `form.NewRelatedCustomField[models.Product]` takes the probe's `ReorderBelow` field, the component's name and the related value. The setters decide as they do on a column's field: `Rules(rule.Min(1))` refuses a point below one unit, `VisibleFor(policies.CreateProduct)` shows the field to admins, and `DisabledWhen` locks it on an archived product.
 
-The list and the View page show the point too. `table.NewRelatedTextColumn[models.Product, *int]("reorder_below", plugins.ReorderPoints{})` fills a page's cells with one `Load` once the rows show, since the column is [lazy](../tables/relationship-columns.md#lazy). `entries.NewRelatedTextEntry(&p.ReorderBelow)` shows the point that the View page loads through the field. Shop gives both `VisibleFor(policies.CreateProduct)`, since the column loads the points apart from the field.
+The list and the View page show the point too. `table.NewRelatedTextColumn[models.Product, *int]("reorder_below", plugins.ReorderPoints{})` fills a page's cells with one `Load` once the rows show, since the column is [lazy](../../tables/relationship-columns.md#lazy). `entries.NewRelatedTextEntry(&p.ReorderBelow)` shows the point that the View page loads through the field. Shop gives both `VisibleFor(policies.CreateProduct)`, since the column loads the points apart from the field.
 
 ### What the server does with the point
 

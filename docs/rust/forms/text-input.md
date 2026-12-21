@@ -152,7 +152,7 @@ The input's JSON Schema keeps a `Secret` `writeOnly` wherever the input holds on
 
 A `Secret` belongs to an input: a schema page's data, an action's modal or a page store's. It serializes as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in an [`Encrypted`](https://laravel.com/rust/docs/0.x/encryption#encrypting-model-columns) column of Laravel Rust. The database stores that column encrypted, it never serializes, and the log redacts it. It takes no field, so a page's store or an action's handler writes it from a `Secret`, as [the settings' store](../pages/schema-pages.md#read-and-save-through-a-store) does.
 
-A table's rows are what its list, the HTTP API and the MCP server read. The row of a [table source](../tables/custom-data.md) holds no `Secret`, and `#[derive(Row)]` refuses one:
+A table's rows are what its list, the HTTP API and the MCP server read. The row of a [table source](../../tables/custom-data.md) holds no `Secret`, and `#[derive(Row)]` refuses one:
 
 ```text
 a row is what the lists, the API and MCP read, so it holds no `Secret`: keep the secret in the store, out of its rows

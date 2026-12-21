@@ -64,7 +64,7 @@ A group shows up to ten records. `global_search_results_limit` sets another limi
 
 Three rules order the records of a group, each one settling the ties of the rule before it:
 
-1. A [full-text search](../tables/search.md#fulltext) lists the most relevant records first.
+1. A [full-text search](../../tables/search.md#fulltext) lists the most relevant records first.
 2. An `order_by` that `modify_global_search_query` adds comes next.
 3. The highest primary key comes first, so the newest records lead where keys grow.
 
@@ -83,7 +83,7 @@ The search runs as the resource's list does, for the user who types:
 - A column that the table withholds from the user isn't searched, so a match never reveals its value.
 - A result needs the policy's `view` or `update` on its record. The browser receives the title, the details and the links, never the record.
 
-The table's [search settings](../tables/search.md) decide how the words match. Every word or quoted phrase must occur in one of the columns, and past 50 of them the input is searched as one piece. `split_global_search_terms = false` searches for the input as it is, whatever the table does. A full-text index serves the search when its columns are the resource's searchable text columns. With other columns, each term matches as a substring.
+The table's [search settings](../../tables/search.md) decide how the words match. Every word or quoted phrase must occur in one of the columns, and past 50 of them the input is searched as one piece. `split_global_search_terms = false` searches for the input as it is, whatever the table does. A full-text index serves the search when its columns are the resource's searchable text columns. With other columns, each term matches as a substring.
 
 ## Search your own sources
 
@@ -145,6 +145,6 @@ When a record that you expect is missing, look at the column's visibility and th
 
 - Reference: [Resource definition](definition.md)
 - How-to: [Nest a resource under its parent](nested-resources.md)
-- How-to: [Search a table](../tables/search.md)
+- How-to: [Search a table](../../tables/search.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

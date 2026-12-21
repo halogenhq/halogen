@@ -4,7 +4,7 @@ description: Display CSS colors as labeled swatches, with copying and wrapping f
 type: reference
 related:
   - infolists/entry-basics
-  - tables/color-column
+  - tables/icon-column
   - forms/color-picker
   - testing/resources
 prerequisites:
@@ -72,5 +72,5 @@ Compare the stored colors with `AssertInfolistEntryState`, which reads the text 
 
 - How-to: [Add a View page](../resources/view-page.md)
 - Reference: [Entry basics](entry-basics.md)
-- Reference: [ColorColumn](../tables/color-column.md)
+- Reference: [ColorColumn](../../tables/icon-column.md#color-column)
 - Testing: [Test resource pages and writes](../testing/resources.md)

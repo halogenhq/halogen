@@ -61,7 +61,7 @@ A table of another resource leaves the trash out of its aggregates over this res
 - `table.NewCountTextColumn`, `NewExistsTextColumn`, `NewSumTextColumn` and `NewAvgTextColumn`.
 - A sort by a count, which orders the rows by the count that they show.
 
-A [relationship column](../tables/relationship-columns.md) over several records, such as each customer's order numbers, leaves out those in the trash, in the list and in its export, and a [search](../tables/search.md#search-a-related-records-column) through the relationship looks outside the trash too. Over a `belongs_to` both read the record without the trash condition, so an order whose customer is in the trash still shows the customer's name and is found by it.
+A [relationship column](../../tables/relationship-columns.md) over several records, such as each customer's order numbers, leaves out those in the trash, in the list and in its export, and a [search](../../tables/search.md#search-a-related-records-column) through the relationship looks outside the trash too. Over a `belongs_to` both read the record without the trash condition, so an order whose customer is in the trash still shows the customer's name and is found by it.
 
 ## Keep write history
 

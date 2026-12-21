@@ -191,7 +191,7 @@ Fields take pointers into the model's probe, and [Forms](../forms/index.md) cove
 
 ## Tables
 
-Columns take pointers into the probe too, and [Tables, queries and filters](../tables/index.md) covers each column and option.
+Columns take pointers into the probe too, and [Tables, queries and filters](../../tables/index.md) covers each column and option.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -222,7 +222,7 @@ Columns take pointers into the probe too, and [Tables, queries and filters](../t
 
 ## Filters
 
-Filters are typed by the field that they filter, and [Filter basics](../tables/filter-basics.md) covers what every kind shares.
+Filters are typed by the field that they filter, and [Filter basics](../../tables/filters.md) covers what every kind shares.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -329,7 +329,7 @@ These capabilities rest on Halogen's contract, its boot checks or its SPA bounda
 | [Stale-save protection](../resources/stale-saves.md) | A save of a record changed since it opened shows a merge instead of overwriting |
 | [Smoke tests](../testing/smoke-tests.md) and schema snapshots | `halogentest.AssertResourceSmoke` walks a resource through every page and write as allowed and denied users |
 | The [tenant isolation kit](../testing/tenancy.md) | `halogentest.AssertTenantIsolation` checks that no request reaches another tenant's records |
-| [Saved views](../tables/saved-views.md), the [activity log](../resources/activity-log.md), [discussions](../realtime/discussions.md), [collaborative rich text](../realtime/collaborative-editing.md) | Built in, each over a store that `halogen:install` writes |
+| [Saved views](../../tables/saved-views.md), the [activity log](../resources/activity-log.md), [discussions](../realtime/discussions.md), [collaborative rich text](../realtime/collaborative-editing.md) | Built in, each over a store that `halogen:install` writes |
 | The [MCP server](../integrations/mcp-server.md) and the [HTTP API](../integrations/http-api.md) | The same resources, under the same policies, for AI clients, scripts and other services |
 
 ## See also

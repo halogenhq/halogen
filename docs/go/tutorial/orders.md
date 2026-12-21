@@ -3,7 +3,7 @@ title: Connect customers, products and orders
 description: Link orders to customers and products, load the sales seed and give the team a tab for each order status.
 type: tutorial
 related:
-  - tables/tabs
+  - tables/saved-views
   - forms/validation
   - tutorial/actions
 prerequisites:
@@ -87,7 +87,7 @@ In `Panel`, replace `panel.Resources(Contacts())` with this registration. Keep t
 
 ::include[../../../go/examples/shop/docs/tutorial/admin/chapters_test.go#tutorial/orders/9]{meta='title="admin/panel.go"'}
 
-Run `go test ./admin` and open **Orders**. The most recent orders appear first. **Pending** and **Processing** have counts. Select a [status tab](../tables/tabs.md) and inspect the query string.
+Run `go test ./admin` and open **Orders**. The most recent orders appear first. **Pending** and **Processing** have counts. Select a [status tab](../../tables/saved-views.md#tabs) and inspect the query string.
 
 Return to **All**, search for `10320` and note the customer's name. Search for that name, then open Edit and try the customer search. In **Customers**, sort by **Orders** to see who orders most often.
 

@@ -82,7 +82,7 @@ An [expression](expressions.md) over a translatable field, such as `form.Field(&
 
 ::include[../../../go/examples/shop/admin/products.go#forms/translatable-fields/column]{meta='title="admin/products.go"'}
 
-The table's schema carries `locales`, and the list shows the **Content language** switcher above its toolbar. A switch reloads the rows from the server, and the list keeps the locale in its query as `?locale=vi`. The browser remembers it for each user with the rest of the list's query, and a [saved view](../tables/saved-views.md) keeps it.
+The table's schema carries `locales`, and the list shows the **Content language** switcher above its toolbar. A switch reloads the rows from the server, and the list keeps the locale in its query as `?locale=vi`. The browser remembers it for each user with the rest of the list's query, and a [saved view](../../tables/saved-views.md) keeps it.
 
 Each row carries the locale's text, which the panel's translation driver reads from the record, through the model's accessor and with its fallback. When the shown locale has no value and the driver fell back to another, the row says so under `$locales`, as `{"summary": "en"}`, and the cell shows that locale beside the value. A product without any value shows the column's placeholder.
 
@@ -170,6 +170,6 @@ A test sends the whole map as the field's value, and reads the column back. `hal
 
 - How-to: [Validate input](validation.md)
 - Explanation: [Form state](form-state.md)
-- Reference: [TextColumn](../tables/text-column.md)
+- Reference: [TextColumn](../../tables/text-column.md)
 - How-to: [Translate a panel](../panels/languages.md)
 - Testing: [Test forms](../testing/forms.md)

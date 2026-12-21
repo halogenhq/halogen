@@ -126,13 +126,13 @@ List both display names in the module, so that the renderer resolves the cell an
 
 ## Add a filter
 
-A [custom filter](../tables/filter-basics.md) keeps the products between two stock levels. The slider receives `StockSliderProps` with an upper limit of 100. Its `Value` is a `StockBounds` input with both thumbs' positions, and `query_with` keeps the products whose stock lies between them.
+A [custom filter](../../tables/filters.md) keeps the products between two stock levels. The slider receives `StockSliderProps` with an upper limit of 100. Its `Value` is a `StockBounds` input with both thumbs' positions, and `query_with` keeps the products whose stock lies between them.
 
 ::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/11]{meta='title="src/admin/resources/products.rs"'}
 
 The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The closure takes a `Builder<Product>`, the user and the decoded `&StockBounds`, and counts both ends. `indicators_with` gives the user a removable indicator of the range, and without it the indicator shows the filter's label.
 
-Input that doesn't decode, such as `filter[stock][min]=ten`, drops the stock condition and its indicator from the list. As with a [QueryFilter](../tables/query-filter.md#schema), a custom filter without `query_with` would keep every record, so the panel refuses to boot:
+Input that doesn't decode, such as `filter[stock][min]=ten`, drops the stock condition and its indicator from the list. As with a [QueryFilter](../../tables/filters.md#schema), a custom filter without `query_with` would keep every record, so the panel refuses to boot:
 
 ```text
 ProductResource's `stock` filter keeps every record: give it its query with `query_with`
@@ -181,7 +181,7 @@ The edit page's version covers the value, so that a save from a page that anothe
 |---|---|---|
 | `CustomField::related` | The field's name, the component's props and the related value | A field of the component that loads, checks and saves through the value. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
 | `CheckboxList::related` | The field's name and a related value whose `OPTIONS` is `true` | A [checkbox list](../forms/checkbox-list.md#checkboxlistrelated) of the options that `options` gives for each record and user, which loads, checks and saves through the value. `RelatedValue::Value` is a list, such as `Vec<String>`. |
-| `TextColumn::related` | The column's name and the related value | A [lazy](../tables/relationship-columns.md#lazy) column that fills a page's cells with one `load` |
+| `TextColumn::related` | The column's name and the related value | A [lazy](../../tables/relationship-columns.md#lazy) column that fills a page's cells with one `load` |
 | `CustomColumn::related` | The column's name, the component's props and the related value | A lazy column of the component, as a media collection's thumbnails, that fills a page's cells with one `load`. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
 | `TextEntry::related::<R>` | The form field's name | An entry of the value that the View page loads through the field, for a user who sees the field |
 | `CustomEntry::related::<R, _>` | The form field's name and the component's props | An entry of the component, as a media collection's thumbnails, that shows the value that the View page loads through the field, for a user who sees the field. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
@@ -251,5 +251,5 @@ ProductResource's store writes the record alone, not the related value of its `r
 - How-to: [Draw custom components](../../shared/custom-components.md)
 - How-to: [Integrate custom elements](custom-elements.md)
 - Reference: [Asset modules](asset-modules.md)
-- Reference: [QueryFilter](../tables/query-filter.md)
+- Reference: [QueryFilter](../../tables/filters.md#query-filter)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)

@@ -4,7 +4,7 @@ description: Display CSS colors as labeled swatches, with copying and wrapping f
 type: reference
 related:
   - infolists/entry-basics
-  - tables/color-column
+  - tables/icon-column
   - forms/color-picker
   - testing/resources
 prerequisites:

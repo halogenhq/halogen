@@ -5,7 +5,7 @@ type: tutorial
 related:
   - forms/text-input
   - forms/file-upload
-  - tables/filter-basics
+  - tables/filters
   - tutorial/roles
 prerequisites:
   - tutorial/set-up
@@ -35,7 +35,7 @@ Replace the generated functions. Each takes `context.Context`, and the table def
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#tutorial/products/3]{meta='title="database/migrations/create_products_table.go"'}
 
-For the extension migration, import `go.laravel.com/db` beside `context`. PostgreSQL folds accents with `unaccent` when the list [searches](../tables/search.md), and the migration checks the dialect before it runs the statement. Your database user needs permission to install the extension when it's absent.
+For the extension migration, import `go.laravel.com/db` beside `context`. PostgreSQL folds accents with `unaccent` when the list [searches](../../tables/search.md), and the migration checks the dialect before it runs the statement. Your database user needs permission to install the extension when it's absent.
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#tutorial/products/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 

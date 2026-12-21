@@ -120,7 +120,7 @@ A report without input fields takes `struct{}` as its data and no `Form`. `LowSt
 
 The widget keeps the products resource's scope and shows the columns of its table that `Columns` names, and `RecordActions` adds its row actions. It shows to the users whom `policies.ViewAnyProducts` lets list products, here the same users who open the page. On a page with wider access, a user whom the resource denies still sees the rest of the page. A panel without a resource of the model shows the widget to nobody.
 
-`Table` shows the rows of a [table source](../tables/custom-data.md) in the same place, whose sorts, searches and filters the boot check verifies. The widget keeps its state in the query string under its name, as `low-stock[page]=2`, and the source table under `table`, as `table[sort]`. A visit of either table reloads it alone, keeping the form's input.
+`Table` shows the rows of a [table source](../../tables/custom-data.md) in the same place, whose sorts, searches and filters the boot check verifies. The widget keeps its state in the query string under its name, as `low-stock[page]=2`, and the source table under `table`, as `table[sort]`. A visit of either table reloads it alone, keeping the form's input.
 
 ## Add actions and widgets to the header
 

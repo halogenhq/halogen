@@ -50,7 +50,7 @@ Each path below is relative to the module. Application code imports these packag
 | `navigation` | Groups, items, the navigation builder and [menu items](../panels/user-menu.md) |
 | `richcontent` | [Rich-text](../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
 | `savedviews` | `New`, which keeps the users' saved views of the lists in a table |
-| `table` | [Columns, filters and list controls](../tables/index.md) |
+| `table` | [Columns, filters and list controls](../../tables/index.md) |
 | `tenancy` | [Store membership](../tenancy/set-up.md), `Key`, `URL` and `BillingProvider[T]` |
 | `widgets` | [Stats and charts](../../widgets/index.md), the widget context and the resource pages a widget shows on |
 

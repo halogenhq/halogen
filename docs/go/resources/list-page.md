@@ -4,8 +4,8 @@ description: Customize a resource's list with header actions, widgets, tabs, an 
 type: how-to
 related:
   - tables
-  - tables/tabs
-  - tables/empty-state
+  - tables/saved-views
+  - tables/layout
   - resources/widgets
   - resources/authorization
 prerequisites:
@@ -13,7 +13,7 @@ prerequisites:
 filament: ListRecords
 ---
 
-Start with the team's most frequent tasks on the [orders list](create-a-resource.md). Give packers tabs for order status and let admins cancel overdue orders from the header. The resource's [table](../tables/index.md) supplies the records, search, filters and pagination.
+Start with the team's most frequent tasks on the [orders list](create-a-resource.md). Give packers tabs for order status and let admins cancel overdue orders from the header. The resource's [table](../../tables/index.md) supplies the records, search, filters and pagination.
 
 ## Offer header actions
 
@@ -45,7 +45,7 @@ Use `Table.Tabs` to offer three views of the same list. **All** keeps every acce
 
 ::include[../../../go/examples/shop/docs/resources/list-page/tabs/orders.go#resources/list-page/3]{meta='title="admin/orders.go"'}
 
-`NewTab` labels each tab from its name unless `Label` sets another. The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts, and [lenses](lenses.md) for a view with columns or an order of its own.
+`NewTab` labels each tab from its name unless `Label` sets another. The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../../tables/saved-views.md#tabs) to add the counts, and [lenses](lenses.md) for a view with columns or an order of its own.
 
 ## Explain an empty list
 
@@ -53,7 +53,7 @@ In the orders table, give a store awaiting its first sale a message that explain
 
 ::include[../../../go/examples/shop/docs/resources/list-page/emptystate/orders.go#resources/list-page/4]
 
-To offer an action there, call [`EmptyStateAction`](../tables/empty-state.md) with the type of one of the resource's `IndexHeaderActions`. When a search or filter excludes every row, users see a separate message with reset controls.
+To offer an action there, call [`EmptyStateAction`](../../tables/layout.md#empty-state) with the type of one of the resource's `IndexHeaderActions`. When a search or filter excludes every row, users see a separate message with reset controls.
 
 ## Set heading and width
 
@@ -61,7 +61,7 @@ The page heading defaults to the navigation label, and `PageHeadingFunc` sets an
 
 ::include[../../../go/examples/shop/docs/resources/list-page/width/orders.go#resources/list-page/5]{meta='title="admin/orders.go"'}
 
-The page places tabs after header widgets and the toolbar above the rows. Selecting rows brings up a count and bulk actions in the toolbar. Pagination follows the records. The [table layout](../tables/layout.md) switches to cards based on container width.
+The page places tabs after header widgets and the toolbar above the rows. Selecting rows brings up a count and bulk actions in the toolbar. Pagination follows the records. The [table layout](../../tables/layout.md) switches to cards based on container width.
 
 ## Add actions, columns and filters to every resource [#add-actions-and-columns-to-every-resource]
 
@@ -102,9 +102,9 @@ An action added to one resource's own lists, rather than through `ResourcesFunc`
 
 `NewPanelFilter` takes the filter's name, its key in `?filter[tagged][]=`, and a function of the resource's slug, the chosen values and the user, `nil` for a guest. The function returns a `*db.Query` that selects one column, and the panel keeps the records whose primary key that column holds: `products.id in (select product_id from product_tag where tag_id in (…))`.
 
-The filter is a select. `SearchResultsFunc` finds the options as the user types, from the table's filter-options endpoint, and `OptionLabelsFunc` labels the chosen values for the chips above the list. A value that `OptionLabelsFunc` leaves out never reaches the query, and a filter that keeps no value leaves the list whole. For a short, fixed list, give `Options` instead, as `form.Option("2", "Gift idea")`. `Multiple`, `Placeholder` and `AlwaysVisible` work as on a table's own [select filter](../tables/select-filter.md#selectfilterquery).
+The filter is a select. `SearchResultsFunc` finds the options as the user types, from the table's filter-options endpoint, and `OptionLabelsFunc` labels the chosen values for the chips above the list. A value that `OptionLabelsFunc` leaves out never reaches the query, and a filter that keeps no value leaves the list whole. For a short, fixed list, give `Options` instead, as `form.Option("2", "Gift idea")`. `Multiple`, `Placeholder` and `AlwaysVisible` work as on a table's own [select filter](../../tables/filters.md#selectfilterquery).
 
-From there the filter works as one of the resource's own: in the filters form and its chips, in the URL, in [saved views](../tables/saved-views.md), in the `filter` of the [HTTP API](../integrations/http-api.md#read-lists-and-records) and of the [MCP server](../integrations/mcp-server.md), and in an export of the filtered list. A resource's [lenses](lenses.md) take it too, and a guest's list under [guest access](../users-and-access/guest-access.md) passes `nil` as the user. It runs in the panel whose `ResourcesFunc` adds it, so a resource that two panels list has the filter in that panel alone. The resource's `ViewAny` still decides who reads the list.
+From there the filter works as one of the resource's own: in the filters form and its chips, in the URL, in [saved views](../../tables/saved-views.md), in the `filter` of the [HTTP API](../integrations/http-api.md#read-lists-and-records) and of the [MCP server](../integrations/mcp-server.md), and in an export of the filtered list. A resource's [lenses](lenses.md) take it too, and a guest's list under [guest access](../users-and-access/guest-access.md) passes `nil` as the user. It runs in the panel whose `ResourcesFunc` adds it, so a resource that two panels list has the filter in that panel alone. The resource's `ViewAny` still decides who reads the list.
 
 The panel refuses to boot a filter without a name or without options, one that sets both `Options` and `SearchResultsFunc`, and one whose `SearchResultsFunc` and `OptionLabelsFunc` don't come together. It also refuses a filter on a resource over a [record store](record-stores.md), since the store lists its records itself:
 
@@ -118,7 +118,7 @@ Check the tabs and both empty states as a user with list access. Test a denied v
 
 ## See also
 
-- How-to: [Save and share views](../tables/saved-views.md)
+- How-to: [Save and share views](../../tables/saved-views.md)
 - How-to: [Authorize a resource](authorization.md)
 - Reference: [Plugin registration and lifecycle](../plugins/reference.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

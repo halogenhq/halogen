@@ -5,7 +5,7 @@ type: tutorial
 related:
   - forms/toggle-buttons
   - forms/tree-selects
-  - tables/select-filter
+  - tables/filters
   - resources/simple-resources
   - tutorial/roles
 prerequisites:
@@ -37,7 +37,7 @@ Every product belongs to a category. Give the SKU and slug separate unique const
 
 ::include[../../../rust/examples/shop/database/migrations/0001_01_01_000005_create_products_table.rs#tutorial/products/3]{meta='title="database/migrations/0001_01_01_000005_create_products_table.rs"'}
 
-For PostgreSQL, run `laravel make:migration create_unaccent_extension`. The [list search](../tables/search.md) uses `unaccent` to match accented names. Check that the migration account can install the extension if it's missing. This migration skips the statement on other drivers.
+For PostgreSQL, run `laravel make:migration create_unaccent_extension`. The [list search](../../tables/search.md) uses `unaccent` to match accented names. Check that the migration account can install the extension if it's missing. This migration skips the statement on other drivers.
 
 ::include[../../../rust/examples/shop/docs/tutorial/src/products.rs#tutorial/products/4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
 
@@ -78,8 +78,8 @@ Create `ProductResource`. Import the `HasOptions` trait so you can call `Product
 | Builder | Where the pairs go | What to check |
 |---|---|---|
 | [`ToggleButtons`](../forms/toggle-buttons.md) | `options` | The editor offers all three statuses and starts on **Draft** for a create. |
-| [`TextColumn`](../tables/text-column.md) | `labels` | Each badge shows the label for the saved value. |
-| [`SelectFilter`](../tables/select-filter.md) | `options` | Choosing **Active** limits the list to products with that value. |
+| [`TextColumn`](../../tables/text-column.md) | `labels` | Each badge shows the label for the saved value. |
+| [`SelectFilter`](../../tables/filters.md#select-filter) | `options` | Choosing **Active** limits the list to products with that value. |
 
 Both resources use `crate::admin::Department`. You'll declare it when you register them together.
 

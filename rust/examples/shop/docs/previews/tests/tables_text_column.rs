@@ -1,4 +1,4 @@
-//! The preview scenes of docs/rust/tables/text-column.
+//! The scenes of docs/tables/text-column.md apart from formatting.
 
 mod common;
 mod preview;
@@ -10,7 +10,13 @@ use common::{Scene, list_scene, run};
 use preview::preview;
 
 fn main() -> ExitCode {
-    run(|region| region.starts_with("tables/text-column/"), scenes())
+    run(
+        |region| {
+            region.starts_with("tables/text-column/")
+                && !region.starts_with("tables/text-column/text-formatting-")
+        },
+        scenes(),
+    )
 }
 
 fn scenes() -> Vec<(&'static str, Scene)> {

@@ -1,4 +1,6 @@
-//! The samples of docs/rust/tables/saved-views.md.
+//! The samples of docs/tables/saved-views.md.
+
+pub mod tabs;
 
 pub mod store_views {
     //#region tables/saved-views/2

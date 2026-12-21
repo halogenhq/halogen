@@ -3,7 +3,6 @@ title: Offer another view of a resource
 description: Give a resource a second list with its own table, query and URL, behind the policy and the scope that the resource already has.
 type: how-to
 related:
-  - tables/tabs
   - tables/saved-views
   - resources/scoping
   - testing/resources
@@ -24,7 +23,7 @@ The **Low stock** lens lists the active products below 10 units, with their SKU,
 | Setter | Takes | Does |
 |---|---|---|
 | `NewLens[M]` | `string` | Names the lens, which gives its path segment and its label, **Low stock** for `low-stock` |
-| `Table` | `func(p *M) *table.Table` | Builds the columns, filters, [tabs](../tables/tabs.md), groups, default sort and everything else that the resource's `Table` takes but `Reorderable` |
+| `Table` | `func(p *M) *table.Table` | Builds the columns, filters, [tabs](../../tables/saved-views.md#tabs), groups, default sort and everything else that the resource's `Table` takes but `Reorderable` |
 | `QueryFunc` | `func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]` | Keeps some of the records. The rows, tab counts, summaries, selections and exports all start from it |
 | `Label` | Words, or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog) | Replaces the label that the name gives |
 | `Icon` | `schema.Icon` | Puts an icon before the label in the sub-navigation |
@@ -43,14 +42,14 @@ A [nested resource](nested-resources.md) has no lenses, since its list is a page
 
 `/admin/products/lenses/low-stock` is the lens's address. A resource with lenses shows a sub-navigation on its list: the list first, then each lens in the order that `Lenses` takes them. In a [cluster](../panels/clusters.md), the lenses follow the resource in the cluster's sub-navigation.
 
-The lens's label is the page's heading, under a breadcrumb back to the list. A lens has the list's header actions and none of its [widgets](widgets.md). Its URL keeps the search, sort, filters and page, as the list's does, and each lens keeps its own [saved views](../tables/saved-views.md), column layout and remembered query.
+The lens's label is the page's heading, under a breadcrumb back to the list. A lens has the list's header actions and none of its [widgets](widgets.md). Its URL keeps the search, sort, filters and page, as the list's does, and each lens keeps its own [saved views](../../tables/saved-views.md), column layout and remembered query.
 
 ## Choose between a lens, a tab and a saved view
 
 | The team needs | Use |
 |---|---|
-| The same columns over a part of the records | A [tab](../tables/tabs.md) |
-| A search, sort and filters that a user names and shares | A [saved view](../tables/saved-views.md) |
+| The same columns over a part of the records | A [tab](../../tables/saved-views.md#tabs) |
+| A search, sort and filters that a user names and shares | A [saved view](../../tables/saved-views.md) |
 | Other columns, filters or another order for one task | A lens |
 | An item of its own in the sidebar, with its own scope | A [clone of the resource](labels-and-urls.md#register-a-configured-resource) |
 
@@ -85,7 +84,7 @@ The other helpers of a list take the lens's path too, such as `halogentest.CallB
 
 ## See also
 
-- How-to: [Add tabs to a list](../tables/tabs.md)
+- How-to: [Add tabs to a list](../../tables/saved-views.md#tabs)
 - How-to: [Scope the records a user sees](scoping.md)
 - Reference: [Resource definition](definition.md#page-content-and-access)
 - Testing: [Test resource pages and writes](../testing/resources.md)

@@ -4,7 +4,7 @@ description: Display images from URLs or storage disks, with text alternatives, 
 type: reference
 related:
   - infolists/entry-basics
-  - tables/image-column
+  - tables/icon-column
   - forms/file-upload
   - deployment/files
   - testing/resources

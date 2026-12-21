@@ -5,7 +5,6 @@ type: reference
 related:
   - getting-started/compatibility
   - tables/search
-  - tables/sort
   - resources/stale-saves
   - concepts/performance
 prerequisites:
@@ -47,11 +46,11 @@ Laravel Rust keeps the statements that a connection prepared, and runs them agai
 
 ### SQLite
 
-Laravel Rust's driver turns on write-ahead logging for a writable file database, unless the URL's `journal_mode` sets another mode, so reads go on during a write. A [full-text search](../tables/search.md#fulltext) reads an FTS5 table named `{table}_fts`, with the model's column names, whose `rowid` is the record's key. Give it the `unicode61` tokenizer with `remove_diacritics 2`, so a search matches across accents, and keep it in step with the table on each write.
+Laravel Rust's driver turns on write-ahead logging for a writable file database, unless the URL's `journal_mode` sets another mode, so reads go on during a write. A [full-text search](../../tables/search.md#fulltext) reads an FTS5 table named `{table}_fts`, with the model's column names, whose `rowid` is the record's key. Give it the `unicode61` tokenizer with `remove_diacritics 2`, so a search matches across accents, and keep it in step with the table on each write.
 
 ## Search
 
-A table searches with `SearchMode::Contains` unless you [choose another mode](../tables/search.md#choose-a-search-mode), whatever its row count. A substring search reads `%` and `_` in the term as literal characters. For identifiers, `TextColumn::without_search_folding` keeps case and accents, and the term still matches part of a value.
+A table searches with `SearchMode::Contains` unless you [choose another mode](../../tables/search.md#choose-a-search-mode), whatever its row count. A substring search reads `%` and `_` in the term as literal characters. For identifiers, `TextColumn::without_search_folding` keeps case and accents, and the term still matches part of a value.
 
 | Engine | Default substring match | With `without_search_folding()` |
 |---|---|---|
@@ -113,6 +112,6 @@ To run Shop's and The Forge's tests on another engine, build them with its featu
 ## See also
 
 - How-to: [Develop and check a contribution](contributing.md)
-- How-to: [Search a table](../tables/search.md)
+- How-to: [Search a table](../../tables/search.md)
 - Reference: [Query strings and saved-view state](../../shared/query.md)
 - Explanation: [Where a panel spends its time](../concepts/performance.md)

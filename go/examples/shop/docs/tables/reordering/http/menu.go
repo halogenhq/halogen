@@ -1,5 +1,5 @@
 // Package http holds the store's menu of the page "Let users reorder records"
-// (docs/go/tables/reordering.md).
+// (docs/tables/reordering.md).
 package http
 
 //#region tables/reordering/5

@@ -4,8 +4,8 @@ description: Customize a resource's list with header actions, widgets, tabs, an 
 type: how-to
 related:
   - tables
-  - tables/tabs
-  - tables/empty-state
+  - tables/saved-views
+  - tables/layout
   - resources/widgets
   - resources/authorization
 prerequisites:
@@ -13,7 +13,7 @@ prerequisites:
 filament: ListRecords
 ---
 
-Start with the team's most frequent tasks on the [orders list](create-a-resource.md). Give packers tabs for order status and let admins cancel overdue orders from the header. The resource's [table](../tables/index.md) supplies the records, search, filters and pagination.
+Start with the team's most frequent tasks on the [orders list](create-a-resource.md). Give packers tabs for order status and let admins cancel overdue orders from the header. The resource's [table](../../tables/index.md) supplies the records, search, filters and pagination.
 
 ## Offer header actions
 
@@ -41,7 +41,7 @@ Use `Table::tabs` to offer three views of the same list. **All** keeps every acc
 
 ::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/3]{meta='title="src/admin/resources/orders.rs" preview="An Orders list with All, Pending and Shipped tabs above three order numbers."'}
 
-The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts, and [lenses](lenses.md) for a view with columns or an order of its own.
+The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../../tables/saved-views.md#tabs) to add the counts, and [lenses](lenses.md) for a view with columns or an order of its own.
 
 ## Explain an empty list
 
@@ -57,7 +57,7 @@ The page heading defaults to the navigation label. A top-level list omits the br
 
 ::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/5]{meta='title="src/admin/resources/orders.rs"'}
 
-The page places tabs after header widgets and the toolbar above the rows. Selecting rows brings up a count and bulk actions in the toolbar. Pagination follows the records. The [table layout](../tables/layout.md) switches to cards based on container width.
+The page places tabs after header widgets and the toolbar above the rows. Selecting rows brings up a count and bulk actions in the toolbar. Pagination follows the records. The [table layout](../../tables/layout.md) switches to cards based on container width.
 
 ## Add actions, columns and filters to every resource [#add-actions-and-columns-to-every-resource]
 
@@ -95,7 +95,7 @@ A plugin keeps rows of its own about the resource's records, such as the roles o
 
 The filter is a select, after the resource's own filters, as `SelectFilter::query` declares one. It takes `label`, `placeholder`, `multiple`, `always_visible`, fixed `options`, or `search_results_with` with `option_labels_with` for options that the server finds. A value reaches `keys` only when it is one of the options or has a label, and a filter that keeps no value leaves the list as it is.
 
-It works as one of the resource's own filters: in the filters form and its chips, in the URL's `filter[tagged][]`, in [saved views](../tables/saved-views.md), in the `filter` of the [HTTP API](../integrations/http-api.md) and the [MCP server](../integrations/mcp-server.md), and in the export of a filtered list. A resource's [lenses](lenses.md) take it too. A guest's list, under [guest access](../users-and-access/guest-access.md), passes `None` as the user.
+It works as one of the resource's own filters: in the filters form and its chips, in the URL's `filter[tagged][]`, in [saved views](../../tables/saved-views.md), in the `filter` of the [HTTP API](../integrations/http-api.md) and the [MCP server](../integrations/mcp-server.md), and in the export of a filtered list. A resource's [lenses](lenses.md) take it too. A guest's list, under [guest access](../users-and-access/guest-access.md), passes `None` as the user.
 
 The boot rejects a filter whose name one of the resource's own filters, one of its lenses' or another addition uses, and one without options. A [record store](record-stores.md) lists its records itself, so the boot refuses a filter on its resource with ``whose store lists its records itself: a filter that the panel adds narrows a model's query``.
 
@@ -105,7 +105,7 @@ Check the tabs and both empty states as a user with list access. Test a denied v
 
 ## See also
 
-- How-to: [Save and share views](../tables/saved-views.md)
+- How-to: [Save and share views](../../tables/saved-views.md)
 - How-to: [Authorize a resource](authorization.md)
 - Reference: [Plugin registration and lifecycle](../plugins/reference.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

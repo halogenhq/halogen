@@ -49,7 +49,7 @@ Each storage flag writes the store's value in the panel's package and its table'
 | Flag | Also writes |
 |---|---|
 | `--notifications` | The users' [database notifications](../notifications/database.md) |
-| `--saved-views` | The lists' [saved views](../tables/saved-views.md) |
+| `--saved-views` | The lists' [saved views](../../tables/saved-views.md) |
 | `--activity-log` | The [activity log](../resources/activity-log.md) |
 | `--discussions` | The [discussions](../realtime/discussions.md) of records and pages |
 | `--collaboration` | The drafts of the [collaborative fields](../realtime/collaborative-editing.md) |

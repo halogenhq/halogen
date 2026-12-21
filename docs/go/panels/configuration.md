@@ -189,7 +189,7 @@ Every model-backed resource in a tenant panel declares [ownership](../tenancy/ow
 | `ActivityLog`, `ActivityLogPage` | Off | [Activity storage](../resources/activity-log.md) and the Activity page's ability |
 | `ActivityLogRetention` | Forever | Age beyond which `halogen:prune` removes entries |
 | `Discussions`, `DiscussionMail` | Off | [Discussion storage](../realtime/discussions.md) and its mail |
-| `SavedViews` | Off | [Remembered list views](../tables/saved-views.md) |
+| `SavedViews` | Off | [Remembered list views](../../tables/saved-views.md) |
 | `CollaborationDrafts` | Off | [Collaborative state](../realtime/collaborative-editing.md) |
 | `CollaborationDraftRetention` | 30 days | Draft retention |
 | `Broadcasting` | Off | [Write broadcasts](../realtime/set-up.md) |

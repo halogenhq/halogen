@@ -4,7 +4,7 @@ description: Display a record's number as a bar toward a maximum from another fi
 type: reference
 related:
   - infolists/entry-basics
-  - tables/progress-column
+  - tables/icon-column
   - widgets/stats
   - testing/resources
 prerequisites:
@@ -145,5 +145,5 @@ Check the stored value, which the bar and its text show, with `AssertInfolistEnt
 
 - How-to: [Add a View page](../resources/view-page.md)
 - Reference: [Entry basics](entry-basics.md)
-- Reference: [ProgressColumn](../tables/progress-column.md)
+- Reference: [ProgressColumn](../../tables/icon-column.md#progress-column)
 - Testing: [Test resource pages and writes](../testing/resources.md)

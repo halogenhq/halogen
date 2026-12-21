@@ -1,4 +1,4 @@
-//! The samples of docs/rust/tables/reordering.md.
+//! The samples of docs/tables/reordering.md.
 
 pub mod make_table_reorderable {
     //#region tables/reordering/1

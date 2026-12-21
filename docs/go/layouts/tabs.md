@@ -6,7 +6,7 @@ related:
   - layouts/wizard
   - layouts/section-and-fieldset
   - layouts/compose
-  - tables/tabs
+  - tables/saved-views
 prerequisites:
   - forms
 filament: Tabs

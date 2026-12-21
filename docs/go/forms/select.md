@@ -183,7 +183,7 @@ The callback's `V` must be a type that the column takes, which the panel checks 
 
 Four constructors offer the codes of a standard: `form.NewTimeZoneSelect`, `NewCountrySelect`, `NewCurrencySelect` and `NewLanguageSelect`. Each writes the code and shows its name in the viewer's language, and the search finds a code by that name. The names come from the browser, which shows a code that it has no name for as it is. A save takes only the codes of the standard, spelled as it spells them, so `vn` is a field error where `VN` is a country.
 
-The field holds text, or a list of text to choose several, and any other stops the boot. So does a second source of options beside the codes. A column or an entry shows the same names with its [name formatters](../tables/text-formatting.md#country_name).
+The field holds text, or a list of text to choose several, and any other stops the boot. So does a second source of options beside the codes. A column or an entry shows the same names with its [name formatters](../../tables/text-column.md#country_name).
 
 ### Time zones [#time_zone]
 

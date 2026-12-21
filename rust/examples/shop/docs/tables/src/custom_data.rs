@@ -1,4 +1,6 @@
-//! The samples of docs/rust/tables/custom-data.md.
+//! The samples of docs/tables/custom-data.md.
+
+pub mod client_side;
 
 pub mod describe_each_row {
     //#region tables/custom-data/1
@@ -93,7 +95,7 @@ pub mod implement_source_page {
                         .suffix(" days"),
                 ))
                 .default_sort(ShippingRate::price, SortDirection::Asc)
-                .paginated([10, 25]);
+                .paginated([2, 10, 25]);
             Some(PageTable::source(CarrierRates, table))
         }
     }
