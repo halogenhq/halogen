@@ -138,8 +138,8 @@ pub use page::{
     NestedResource, Page, PageOptions, PageStore, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage,
 };
 pub use panel::{
-    AbilitySubject, AnyPanel, AuthorizeWith, ByName, Colors, Font, HalogenServiceProvider, IntoAbility, NamedAbility,
-    Panel, PanelAbility, PolicyAbility, ThemeColor, Unnamed, any_user, panel, user_name,
+    AbilitySubject, AnyPanel, AuthorizeWith, ByName, Colors, EnvironmentIndicator, Font, HalogenServiceProvider,
+    IntoAbility, NamedAbility, Panel, PanelAbility, PolicyAbility, ThemeColor, Unnamed, any_user, panel, user_name,
 };
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use panel_user::PanelUser;

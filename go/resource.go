@@ -1478,7 +1478,7 @@ func (r *resource) tableQuery(req *web.Request) schema.TableQuery {
 
 // The key ends the sort, so that a page holds the same records each time.
 func (r *resource) listRecords(req *web.Request, query schema.TableQuery) (recordList, error) {
-	return r.records.listRecords(req, r, query)
+	return newTrace(r, "index").query(req, func(req *web.Request) (recordList, error) { return r.records.listRecords(req, r, query) })
 }
 
 func (tableRecords) listRecords(req *web.Request, r *resource, query schema.TableQuery) (recordList, error) {

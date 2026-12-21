@@ -1,15 +1,13 @@
-import { afterWrites, CHART_LABELS_HOOK, chartColor, formatNumber, trim, type Chart } from '@halogenhq/core';
+import { CHART_LABELS_HOOK, chartColor, formatNumber, trim, type Chart } from '@halogenhq/core';
 import { formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
-import { router } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { disclosureToggle, fieldSurface } from '@/components/fields/control-state';
+import { disclosureToggle } from '@/components/fields/control-state';
 import { BrowserSuspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { WidgetEmptyStateView } from '@/components/widgets/stats-overview';
-import { cn } from '@/lib/cn';
+import { WidgetSelect } from '@/components/widgets/widget-select';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -90,31 +88,15 @@ function Body({ data, heading, colorsGroups }: { data: Chart; heading?: string |
 function Filter({ data, name, prop, heading }: Props) {
     const t = useTranslator();
     const filter = data.filter!;
-    const [picked, setPicked] = useState<string | null>(null);
-    const items = filter.options.map((option) => ({ value: option.value, label: option.label }));
-    const pick = async (value: string | null) => {
-        if (!value || value === filter.value) return;
-        setPicked(value);
-        await afterWrites();
-        router.reload({ only: [prop], data: { [name]: { filter: value } }, onFinish: () => setPicked(null) });
-    };
     return (
-        <Select items={items} value={picked ?? filter.value} onValueChange={pick}>
-            <SelectTrigger
-                aria-label={trim(t('widgets.chart.filter', { heading: heading ?? '' }))}
-                size="sm"
-                className={cn('w-auto min-w-36', fieldSurface)}
-            >
-                <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-                {items.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                    </SelectItem>
-                ))}
-            </SelectContent>
-        </Select>
+        <WidgetSelect
+            label={trim(t('widgets.chart.filter', { heading: heading ?? '' }))}
+            reload={{ name, prop }}
+            queryKey="filter"
+            value={filter.value}
+            items={filter.options.map((option) => ({ value: option.value, label: option.label }))}
+            className="min-w-36"
+        />
     );
 }
 

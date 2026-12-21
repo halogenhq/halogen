@@ -41,6 +41,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | theme contract | The versioned set of design tokens a packaged theme may set and CSS hooks it may select | theme API, theme schema |
 | icon set | An `IconSet` with drawings of custom icons named under its ID and assignments to icon aliases. It needs no component, script or markup | icon pack, icon library, icon theme |
 | icon alias | A place where the panel draws an icon chosen by the panel or an icon set | icon key, icon slot |
+| environment indicator | The badge and the line along the top of the window that name the application's environment | environment banner, ribbon |
 | form defaults | The panel's choices for trimming, picker seconds and live validation that fields can override | form config, field defaults |
 
 ### What the builders declare

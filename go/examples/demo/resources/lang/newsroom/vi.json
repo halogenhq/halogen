@@ -479,6 +479,7 @@
     "activity.title": "Hoạt động",
     "login.held_off": "Đăng nhập của bạn đã bị tạm chặn",
     "login.held_off_body": "Có quá nhiều lần nhập sai mật khẩu từ :ip. Nếu đó không phải bạn, hãy đổi mật khẩu.",
+    "environment.demo": "Demo",
     "menu.reset_demo": "Đặt lại bản demo",
     "menu.reset_demo_description": "Mọi thay đổi và tệp tải lên của khách truy cập bị xóa, dữ liệu mẫu được khôi phục, và mọi người đăng nhập lại.",
     "uploads.too_large": "Tệp quá lớn để lưu",

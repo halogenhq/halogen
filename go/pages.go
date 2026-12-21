@@ -62,7 +62,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 	}
 	query := pg.panel.accounts.GuestQuery(r, resource.tableQuery(r), table)
 	lazyLoaded := optional.Value(table.LazyLoaded)
-	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
+	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, query) })
 	// The list's states hold its toolbar's too, which run on no record.
 	headerStates, err := pg.recordLessStates(r, placeIndexHeader, placeToolbar)
 	if err != nil {
@@ -214,8 +214,8 @@ type indexRows struct {
 	bulkActions   schema.BulkActionNames
 }
 
-func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQuery) (indexRows, error) {
-	listing, err := trace.query(r, func(r *web.Request) (recordList, error) { return pg.resource.listRecords(r, query) })
+func (pg *resourcePages) rows(r *web.Request, query schema.TableQuery) (indexRows, error) {
+	listing, err := pg.resource.listRecords(r, query)
 	if err != nil {
 		return indexRows{}, err
 	}
@@ -582,11 +582,9 @@ func (pg *resourcePages) store(r *web.Request) *web.Response {
 		return precognitionResponse(err)
 	}
 	var record any
-	err = trace.write(r, func(r *web.Request) error {
-		return pg.transaction(r, func(r *web.Request) error {
-			record, err = writes.store(r, sent)
-			return err
-		})
+	err = pg.transaction(r, func(r *web.Request) error {
+		record, err = writes.store(r, sent)
+		return err
 	})
 	if err != nil {
 		return pg.failed(r, err)
@@ -842,9 +840,7 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	sent.replaced = pg.editWrite()
 	ctx, attached := upload.WithAttached(r.Context())
 	r = r.WithContext(ctx)
-	err = trace.write(r, func(r *web.Request) error {
-		return pg.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
-	})
+	err = pg.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
 	if conflict, ok := errors.AsType[*conflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()

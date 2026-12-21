@@ -1,0 +1,182 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A stat covers the range that the viewer picks: an editor opens the dashboard, whose new subscribers count the last 30 days against the 30 before them and offer 7, 30 or 90 days and the month so far, then reloads the overview alone with each range in the widget's query key, as the picker does, and gets the stat over that range, compared over as many days before it, or over the same days of the month before. A range that the stat doesn't offer covers its default.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "widget:audience-overview": {
+                        "stats": {
+                            "$contains": [
+                                {
+                                    "label": "Người đăng ký mới",
+                                    "value": "$any",
+                                    "comparison": { "change": "$any", "days": 30 },
+                                    "range": "30d",
+                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "audience-overview[range]": "7d" },
+                "inertia": true,
+                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "widget:audience-overview": {
+                        "stats": {
+                            "$contains": [
+                                {
+                                    "label": "Người đăng ký mới",
+                                    "value": "$any",
+                                    "comparison": { "change": "$any", "days": 7 },
+                                    "range": "7d",
+                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "audience-overview[range]": "30d" },
+                "inertia": true,
+                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "widget:audience-overview": {
+                        "stats": {
+                            "$contains": [
+                                {
+                                    "label": "Người đăng ký mới",
+                                    "value": "$any",
+                                    "comparison": { "change": "$any", "days": 30 },
+                                    "range": "30d",
+                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "audience-overview[range]": "90d" },
+                "inertia": true,
+                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "widget:audience-overview": {
+                        "stats": {
+                            "$contains": [
+                                {
+                                    "label": "Người đăng ký mới",
+                                    "value": "$any",
+                                    "comparison": { "change": "$any", "days": 90 },
+                                    "range": "90d",
+                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "audience-overview[range]": "mtd" },
+                "inertia": true,
+                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "widget:audience-overview": {
+                        "stats": {
+                            "$contains": [
+                                {
+                                    "label": "Người đăng ký mới",
+                                    "value": "$any",
+                                    "comparison": { "change": "$any", "days": "$any" },
+                                    "range": "mtd",
+                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "audience-overview[range]": "ytd" },
+                "inertia": true,
+                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "widget:audience-overview": {
+                        "stats": {
+                            "$contains": [
+                                {
+                                    "label": "Người đăng ký mới",
+                                    "value": "$any",
+                                    "comparison": { "change": "$any", "days": 30 },
+                                    "range": "30d",
+                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -139,7 +139,7 @@ func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation
 			}
 			return aggregated{groups: values, format: format}, nil
 		case asked.date != "" && asked.days > 0:
-			value, comparison, err := rows.Compared(r, a, asked.days, func(from, to time.Time) rows.Source {
+			value, comparison, err := rows.Compared(r, a, schema.StatRangeDays(asked.days), func(from, to time.Time) rows.Source {
 				return matching.Where(asked.date, ">=", from).Where(asked.date, "<", to)
 			})
 			return aggregated{value: value, comparison: comparison, format: format}, err

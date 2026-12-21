@@ -140,7 +140,7 @@ Import these names directly from `halogen`.
 | Build pages                         | `PanelPage`, `Page`, `PageStore`, `RecordPage`, `PageOptions`, `PageTable`, `Dashboard`, `Cluster`                                                                        |
 | Link pages and records              | `NestedResource`, `ResourcePage`, `RecordLessPage`, `RedirectPage`, `SubNavigation`, `SubNavigationPage`                                                                  |
 | Build navigation                    | `NavigationBuilder`, `NavigationGroup`, `NavigationItem`, `NavigationParent`, `MenuItem`, `Badge`, `Sidebar`                                                              |
-| Set appearance                      | `Icon`, `IconAlias`, `IconSet`, `Color`, `Colors`, `Font`, `Theme`, `ThemeColor`, `ThemeMode`, `Density`, `Width`, `ScreenSize`                                           |
+| Set appearance                      | `Icon`, `IconAlias`, `IconSet`, `Color`, `Colors`, `Font`, `Theme`, `ThemeColor`, `ThemeMode`, `Density`, `Width`, `ScreenSize`, `EnvironmentIndicator`                   |
 | Place controls and assign shortcuts | `UserMenuPosition`, `SubNavigationPosition`, `NotificationsPosition`, `DatabaseNotificationsPosition`, `Key`, `KeyBinding`                                                |
 | Send notifications                  | `Notification`, `NotificationAction`, `Status`, `Database`, `DatabaseNotificationPage`, `NotifiableKey`                                                                   |
 | Share views and discussions         | `NewSavedView`, `SavedViewChanges`, `DiscussionChannel`, `DiscussionReason`                                                                                               |

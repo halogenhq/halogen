@@ -255,6 +255,8 @@ func (r *resource) defaultTransfers(place actionPlace) []bind.ActionItem {
 
 // A resource that exports asks the grants about its export whether its policy sets Export or not.
 func (r *resource) authorizeExport(ctx context.Context) error {
+	ctx, span := newTrace(r, "export").span(ctx, "authorize")
+	defer span.End()
 	if err := r.authorizeViewAny(ctx); err != nil {
 		return err
 	}

@@ -20,6 +20,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/httpapi"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
@@ -328,22 +329,11 @@ func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 	}
 	shown := listed.rows
 	if e.exposure().Represent != nil {
-		// A record that the user may list but not view is left out of the page.
-		var viewed []any
-		for _, record := range listed.records {
-			err := e.authorizeView(r, record)
-			if web.StatusOf(err) == http.StatusForbidden || web.StatusOf(err) == http.StatusNotFound {
-				continue
-			}
-			if err != nil {
-				return nil, err
-			}
-			viewed = append(viewed, record)
-		}
-		represented, err := e.represented(r, viewed, true)
+		represented, err := e.representedRows(r, listed.records)
 		if err != nil {
 			return nil, err
 		}
+		represented = slices.DeleteFunc(represented, func(row schema.ResourceRecord) bool { return row == nil })
 		shown = append(represented, shown[min(len(listed.records), len(shown)):]...)
 	}
 	for i, row := range shown {
@@ -352,6 +342,34 @@ func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 	listed.page.Page["data"], err = json.Marshal(shown)
 
 	return listed.page, err
+}
+
+// representedRows is what the host builds from each of the listed records, nil for one that the user may list but not
+// view.
+func (e exposed) representedRows(r *web.Request, records []any) ([]schema.ResourceRecord, error) {
+	rows := make([]schema.ResourceRecord, len(records))
+	var viewed []any
+	var places []int
+	for i, record := range records {
+		err := e.authorizeView(r, record)
+		switch web.StatusOf(err) {
+		case http.StatusForbidden, http.StatusNotFound:
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		viewed, places = append(viewed, record), append(places, i)
+	}
+	represented, err := e.represented(r, viewed, true)
+	if err != nil {
+		return nil, err
+	}
+	for i, place := range places {
+		rows[place] = represented[i]
+	}
+
+	return rows, nil
 }
 
 func remarshal(value, into any) error {
@@ -364,7 +382,7 @@ func remarshal(value, into any) error {
 }
 
 // exposedRecord is a record as a program reads it, with the version that its edit page carries and the entity tag over
-// it.
+// it, which a resource without its version check has none of.
 type exposedRecord struct {
 	key        string
 	attributes schema.ResourceRecord
@@ -409,9 +427,14 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	if err != nil {
 		return exposedRecord{}, err
 	}
-	etag, err := httpapi.ETag(routeKey, version)
+	var etag string
+	if !e.resource.withoutVersionCheck {
+		if etag, err = httpapi.ETag(routeKey, version); err != nil {
+			return exposedRecord{}, err
+		}
+	}
 
-	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), version: version, etag: etag, record: record, shown: view.Resource}, err
+	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), version: version, etag: etag, record: record, shown: view.Resource}, nil
 }
 
 // represented is what the host builds from each of records, which the user may view. It holds the record whole, so what
@@ -536,8 +559,9 @@ func uncreatable(requires []string) string {
 	return fmt.Sprintf("A record can't be created here: it requires %s, which only the panel's pages fill.", strings.Join(requires, ", "))
 }
 
-// create writes a record of body through the create page's path, and answers it.
-func (e exposed) create(r *web.Request, body jsontext.Value) (any, error) {
+// create writes a record of body through the create page's path, and answers it. With check it stops once the input is
+// valid, as errPrecognitionValid.
+func (e exposed) create(r *web.Request, body jsontext.Value, check *validate.Precognition) (any, error) {
 	r = e.within(r)
 	takes, requires, err := e.writeSchema(r, schema.OperationCreate)
 	if err != nil {
@@ -557,7 +581,7 @@ func (e exposed) create(r *web.Request, body jsontext.Value) (any, error) {
 	}
 	var record any
 	err = pg.transaction(r, func(r *web.Request) error {
-		record, err = writes.store(r, write{kind: writeProgram, values: values})
+		record, err = writes.store(r, write{kind: writeProgram, values: values, check: check})
 		return err
 	})
 
@@ -565,8 +589,8 @@ func (e exposed) create(r *web.Request, body jsontext.Value) (any, error) {
 }
 
 // update saves the fields of body alone, as a section of the edit page saves, over version, which the save compares with
-// the record that it locks.
-func (e exposed) update(r *web.Request, record any, body jsontext.Value, version string) error {
+// the record that it locks unless it is empty. With check it stops once the input is valid, as errPrecognitionValid.
+func (e exposed) update(r *web.Request, record any, body jsontext.Value, version string, check *validate.Precognition) error {
 	r = e.within(r)
 	takes, _, err := e.writeSchema(r, schema.OperationEdit)
 	if err != nil {
@@ -583,7 +607,7 @@ func (e exposed) update(r *web.Request, record any, body jsontext.Value, version
 	}
 
 	return pg.transaction(r, func(r *web.Request) error {
-		return writes.update(r, record, write{kind: writeProgram, values: values, version: version})
+		return writes.update(r, record, write{kind: writeProgram, values: values, version: version, check: check})
 	})
 }
 

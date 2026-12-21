@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { comparisonChange, formatBucket, isChartEmpty, isPartialBucket } from './chart';
+import {
+    comparisonChange,
+    comparisonMessage,
+    formatBucket,
+    isChartEmpty,
+    isPartialBucket,
+    statRangeMessage,
+} from './chart';
 import type { Chart } from './contract.gen';
 
 const chart = (overrides: Partial<Chart>): Chart => ({ type: 'bar', labels: [], datasets: [], ...overrides });
@@ -69,5 +76,27 @@ describe('comparisonChange', () => {
             direction: 'flat',
         });
         expect(comparisonChange({ change: null, days: 30 })).toBeNull();
+    });
+});
+
+describe('statRangeMessage', () => {
+    it('reads the last days, the month so far and the year so far', () => {
+        expect(statRangeMessage('7d')).toEqual({ key: 'widgets.stats.ranges.days', replacements: { count: 7 } });
+        expect(statRangeMessage('mtd')).toEqual({ key: 'widgets.stats.ranges.month_to_date', replacements: {} });
+        expect(statRangeMessage('ytd')).toEqual({ key: 'widgets.stats.ranges.year_to_date', replacements: {} });
+        expect(statRangeMessage('07d')).toBeNull();
+    });
+});
+
+describe('comparisonMessage', () => {
+    it('compares with as many days before, or with the same stretch of the month or the year before', () => {
+        const comparison = { change: 0.12, days: 21 };
+        expect(comparisonMessage(comparison)).toEqual({ key: 'widgets.stats.compared', replacements: { count: 21 } });
+        expect(comparisonMessage(comparison, '7d')).toEqual({
+            key: 'widgets.stats.compared',
+            replacements: { count: 21 },
+        });
+        expect(comparisonMessage(comparison, 'mtd')).toEqual({ key: 'widgets.stats.compared_month', replacements: {} });
+        expect(comparisonMessage(comparison, 'ytd')).toEqual({ key: 'widgets.stats.compared_year', replacements: {} });
     });
 });

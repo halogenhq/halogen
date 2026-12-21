@@ -43,7 +43,8 @@ func (r *Resource[M, U]) AfterReorder(hook func(ctx context.Context, records []*
 
 // It writes nothing when the scope holds other records than the keys, as when one was added since the list loaded.
 func (r *resource) reorder(req *web.Request) (bool, error) {
-	if err := r.asks(req, "reorder", r.policy.reorder, nil); err != nil {
+	trace := newTrace(r, "reorder")
+	if err := trace.authorize(req, func(req *web.Request) error { return r.asks(req, "reorder", r.policy.reorder, nil) }); err != nil {
 		return false, err
 	}
 	readOnly, err := r.isTableReadOnly(req)
@@ -67,7 +68,7 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 	keys := input.Keys
 	changed := false
 	err = db.Transaction(req, func(ctx context.Context) error {
-		found, err := r.scoped(ctx).WhereIn(r.resolved.routeKey, keys).LockForUpdate().Get(ctx)
+		found, count, err := r.reordered(ctx, trace, keys)
 		if err != nil {
 			return err
 		}
@@ -76,10 +77,6 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 			return auth.DenyAsNotFound()
 		}
 		// Every record of the scope takes a place, so that no two share one.
-		count, err := r.scoped(ctx).Count(ctx)
-		if err != nil {
-			return err
-		}
 		if count != len(keys) {
 			changed = true
 			return nil
@@ -106,7 +103,7 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 			}
 		}
 		for index, record := range ordered {
-			if err := r.place(ctx, record, order.Position(index, len(keys))); err != nil {
+			if err := r.place(ctx, trace, record, order.Position(index, len(keys))); err != nil {
 				return err
 			}
 		}
@@ -119,8 +116,21 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 	return changed, err
 }
 
+// reordered locks the records of keys and counts those of the scope.
+func (r *resource) reordered(ctx context.Context, trace trace, keys []string) ([]any, int, error) {
+	ctx, span := trace.span(ctx, "query")
+	defer span.End()
+	found, err := r.scoped(ctx).WhereIn(r.resolved.routeKey, keys).LockForUpdate().Get(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	count, err := r.scoped(ctx).Count(ctx)
+
+	return found, count, err
+}
+
 // No model hooks run, as the order is the list's and not an edit of the record.
-func (r *resource) place(ctx context.Context, record any, position int64) error {
+func (r *resource) place(ctx context.Context, trace trace, record any, position int64) error {
 	order := r.resolved.list.Reorder
 	current := reflect.ValueOf(record).Elem().FieldByIndex(order.Index)
 	held := current
@@ -134,7 +144,10 @@ func (r *resource) place(ctx context.Context, record any, position int64) error 
 	if err != nil {
 		return err
 	}
-	if _, err := r.model.Query().Where(r.resolved.keyColumn, "=", key).Update(ctx, db.Values{order.Column: position}); err != nil {
+	writing, span := trace.span(ctx, "write")
+	_, err = r.model.Query().Where(r.resolved.keyColumn, "=", key).Update(writing, db.Values{order.Column: position})
+	span.End()
+	if err != nil {
 		return err
 	}
 	old, err := json.Marshal(current.Interface())

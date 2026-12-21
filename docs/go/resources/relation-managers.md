@@ -19,10 +19,10 @@ To manage orders on a customer's Edit page, register [resources](index.md) for c
 Generate the manager from the `Orders` field of `models.Customer`.
 
 ```shell
-laravel make:halogen-relation-manager Customer Orders
+laravel make:halogen-relation-manager Customer Orders --generate
 ```
 
-The command writes `admin/customer_orders.go`, whose `CustomerOrders` returns the manager, and tells you to list it with `RelationManagers` on the customer resource. `--dir` names another panel package. It takes a `has_many` or a `belongs_to_many` field, and warns when the related model has no name or title column to show its records by. Write a has-one manager with `panels.NewHasOneRelationManager`.
+The command writes `admin/customer_orders.go`, whose `CustomerOrders` returns the manager, and tells you to list it with `RelationManagers` on the customer resource. `--generate` fills the form, the table and the filters in [from the orders' table](create-a-resource.md#read-what-it-wrote), and without it the form is empty. `--dir` names another panel package. It takes a `has_many` or a `belongs_to_many` field, and warns when the related model has no name or title column to show its records by. Write a has-one manager with `panels.NewHasOneRelationManager`.
 
 ## Declare and register the manager
 

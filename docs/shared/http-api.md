@@ -146,7 +146,7 @@ Send creates and updates as JSON objects with `Content-Type: application/json`. 
 
 A strong `ETag` identifies both the route key and the version. Treat it as opaque and keep its quotes. On a read, send it in `If-None-Match`. A match returns `304` with no body. This comparison accepts weak tags too.
 
-Send `If-Match` on `PATCH`, `DELETE` and actions that require a version. A resource that disables version checks requires no tag. A weak tag such as `W/"tag1"` never matches in `If-Match`.
+Send `If-Match` on `PATCH`, `DELETE` and actions that require a version. A resource that disables version checks sends no tag and requires none. A weak tag such as `W/"tag1"` never matches in `If-Match`.
 
 | `If-Match`         | Result                                                                                                                                                                                  |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

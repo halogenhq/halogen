@@ -2,6 +2,7 @@ import { MAX_WIDTHS } from '@halogenhq/core';
 import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
+import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import { RenderHook } from '@/components/render-hook';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
@@ -34,14 +35,17 @@ function Shell({ title, description, children }: Props) {
                     MAX_WIDTHS[panel.simplePageMaxContentWidth ?? 'sm'],
                 )}
             >
-                {panel.brandLogo ? (
-                    <BrandLogo panel={panel} />
-                ) : (
-                    <div className="flex items-center gap-2.5 text-label font-semibold">
-                        <BrandMonogram panel={panel} />
-                        {panel.brandName}
-                    </div>
-                )}
+                <div className="flex w-full items-center justify-between gap-2">
+                    {panel.brandLogo ? (
+                        <BrandLogo panel={panel} />
+                    ) : (
+                        <div className="flex items-center gap-2.5 text-label font-semibold">
+                            <BrandMonogram panel={panel} />
+                            {panel.brandName}
+                        </div>
+                    )}
+                    <EnvironmentBadge />
+                </div>
                 <Card data-halogen-card="" data-halogen-auth-card="" className="auth-card w-full">
                     <CardHeader>
                         <CardTitle>
@@ -52,6 +56,7 @@ function Shell({ title, description, children }: Props) {
                     <CardContent>{children}</CardContent>
                 </Card>
             </div>
+            <EnvironmentLine />
             <RenderHook hook="bodyEnd" />
         </main>
     );

@@ -47,6 +47,7 @@ This theme gives the active navigation item more weight and displays the text of
 | `data-halogen-density` | Density scope on a layout or table | `comfortable` or `compact` | |
 | `data-halogen-sidebar` | Sidebar docked beside the page or open over it | Empty | `expanded`, `collapsed` |
 | `data-halogen-topbar` | Bar above the page | Empty | |
+| `data-halogen-environment` | Mark of the application's environment: the line along the top of the window, or the badge that names it | `line` or `badge` | |
 | `data-halogen-navigation` | Navigation in the sidebar or topbar | Empty | |
 | `data-halogen-navigation-group` | Group of navigation items | Empty | `expanded`, `collapsed` in the sidebar |
 | `data-halogen-navigation-item` | Navigation item at any level | Empty | `active`, `inactive` |
@@ -74,7 +75,7 @@ This theme gives the active navigation item more weight and displays the text of
 |---|---|---|
 | `data-halogen-button` | Action trigger or panel button | `solid`, `outline`, `link`, `icon` or `badge` |
 | `data-halogen-badge` | Column or entry badge, status badge or tab count | Empty |
-| `data-halogen-color` | Color on the same element as a button, badge or toast hook | `primary`, `gray`, `success`, `warning`, `danger`, `info` or `custom:<name>` |
+| `data-halogen-color` | Color on the same element as a button, badge, toast or environment line hook | `primary`, `gray`, `success`, `warning`, `danger`, `info` or `custom:<name>` |
 
 Select an action's view with `data-halogen-button`. The action can specify its view or take the default for its location. A row action normally appears as a `link`, while a page header uses `solid` or `outline` buttons.
 

@@ -210,6 +210,25 @@
                 }
             ]
         },
+        "EnvironmentIndicator": {
+            "description": "The mark of the environment that the application runs in, which tells its pages from another's.",
+            "properties": {
+                "color": {
+                    "$ref": "./schema.schema.json#/$defs/Color",
+                    "description": "The color of the badge and of the line along the top of the window."
+                },
+                "label": {
+                    "description": "The environment's name, such as `Staging`.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "color",
+                "label"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
         "ErrorNotification": {
             "description": "The wording of the toast of a failed request.",
             "properties": {
@@ -474,6 +493,10 @@
                 "density": {
                     "$ref": "#/$defs/Density",
                     "description": "How much room the controls, rows and sections take: `comfortable` unless the panel sets\n`compact`."
+                },
+                "environment": {
+                    "$ref": "#/$defs/EnvironmentIndicator",
+                    "description": "The environment that the application runs in, when the panel marks it: the renderer draws its label\nas a badge and its color along the top of the window, on every page."
                 },
                 "errorNotifications": {
                     "additionalProperties": {

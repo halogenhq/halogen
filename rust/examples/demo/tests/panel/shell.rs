@@ -17,6 +17,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+use crate::dev_mcp::in_production;
 use crate::support::{draft, forge, script_nonce, staff};
 
 /// The `class` of the page's `<html>` element.
@@ -552,4 +553,12 @@ async fn the_dashboards_navigation_item_shows_the_forges_anvil(app: Application)
         .assert_halogen()
         .equals("panel.icons", json!({ "dashboardNavigationItem": "anvil" }));
     Ok(())
+}
+
+#[laravel::test(app = in_production)]
+async fn the_public_deployment_says_that_it_is_the_demo(app: Application) {
+    app.get("/admin/login")
+        .await
+        .assert_halogen()
+        .equals("panel.environment", json!({ "label": "Demo", "color": "info" }));
 }

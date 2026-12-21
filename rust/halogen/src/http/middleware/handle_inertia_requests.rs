@@ -174,6 +174,10 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             .with("timezone", i18n::timezone_name())
             .with("formattingLocale", i18n::formatting_locale())
             .with("sidebar", self.0.navigation.shell.sidebar.to_schema(is_collapsed));
+        let environment_indicator = self.0.layout.environment_indicator.as_ref();
+        if let Some(indicator) = environment_indicator.and_then(|of| of(&laravel::config().app.env)) {
+            panel = panel.with("environment", indicator.to_schema());
+        }
         if has_badges {
             panel = panel.with("hasNavigationBadges", true);
         }

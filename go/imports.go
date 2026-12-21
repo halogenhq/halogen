@@ -463,7 +463,9 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 	var written bool
 	var reason string
 	locked := cache.Lock("halogen.imports.record:"+hex.EncodeToString(identity[:]), importRowLock).BlockRun(ctx, importRowLock, func(ctx context.Context) error {
-		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(1).Get(ctx)
+		reading, span := newTrace(r, "import").span(ctx, "query")
+		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(1).Get(reading)
+		span.End()
 		if err != nil {
 			return err
 		}
@@ -499,14 +501,11 @@ func (r *resource) writeImported(ctx context.Context, p *panel, importer *bind.I
 	}
 	imported := write{kind: writeImport, values: input}
 	save := func(ctx context.Context) error {
-		if record == nil {
-			if err := r.authorizeCreate(ctx); err != nil {
-				return err
-			}
-			_, err := r.store(ctx, imported)
+		if err := r.authorizeImported(ctx, record); err != nil {
 			return err
 		}
-		if err := r.authorize(ctx, schema.RecordAbilityUpdate, record); err != nil {
+		if record == nil {
+			_, err := r.store(ctx, imported)
 			return err
 		}
 		return r.update(ctx, record, imported)
@@ -533,6 +532,16 @@ func (r *resource) writeImported(ctx context.Context, p *panel, importer *bind.I
 	}
 
 	return false, "", err
+}
+
+func (r *resource) authorizeImported(ctx context.Context, record any) error {
+	ctx, span := newTrace(r, "import").span(ctx, "authorize")
+	defer span.End()
+	if record == nil {
+		return r.authorizeCreate(ctx)
+	}
+
+	return r.authorize(ctx, schema.RecordAbilityUpdate, record)
 }
 
 // The import finds its record by the value as the field stores it, such as an address lowercased.

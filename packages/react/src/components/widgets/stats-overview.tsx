@@ -4,10 +4,11 @@ import {
     formatNumber,
     type Stat,
     type StatComparison,
+    type StatRange,
     type StatsOverview,
     type WidgetEmptyState,
 } from '@halogenhq/core';
-import { comparisonChange } from '@halogenhq/core/chart';
+import { comparisonChange, comparisonMessage, statRangeMessage } from '@halogenhq/core/chart';
 import { formatValue, replaceValues } from '@halogenhq/core/formatted-value';
 import { progressBar } from '@halogenhq/core/progress';
 import { Link } from '@inertiajs/react';
@@ -18,27 +19,37 @@ import { EmptyState } from '@/components/patterns/empty-state';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Suspense } from '@/components/suspense';
+import type { WidgetReload } from '@/components/widgets/widget-select';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 
-// An overview without figures shows its empty state, or nothing.
-export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
+const WidgetSelect = lazyExport(chunks.widgetSelect, 'WidgetSelect');
+
+// An overview without figures shows its empty state, or nothing. A stat's range travels under the widget's name, as
+// `audience-overview[range]=7d`, so a screen's overview, which reloads nothing, offers no picker.
+export function StatsOverviewWidget({ data, name, prop }: { data: StatsOverview; name?: string; prop?: string }) {
     if (data.stats.length === 0) {
         return data.emptyState ? <WidgetEmptyStateView state={data.emptyState} framed /> : null;
     }
+    const reload = name && prop ? { name, prop } : undefined;
     return (
         <div className="tile-grid">
             {data.stats.map((stat, index) => (
-                <StatCard key={index} stat={stat} />
+                <StatCard key={index} stat={stat} reload={reload} />
             ))}
         </div>
     );
 }
 
-// Every tile has the same rows, whatever it shows: the label, the value with its sparkline at the row's end, the bar
-// toward its target, then the comparison and the description, so that a row of tiles lines up.
-function StatCard({ stat }: { stat: Stat }) {
+// Every tile has the same rows, whatever it shows: the label, with the range picker at its end, the value with its
+// sparkline at the row's end, the bar toward its target, then the comparison and the description, so that a row of
+// tiles lines up. A tile that links and picks a range stretches its label's link over itself, under the picker, since
+// a link holds no control.
+function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const timeZone = useTimeZone();
@@ -62,12 +73,34 @@ function StatCard({ stat }: { stat: Stat }) {
     // A compared figure's line follows its comparison, so that it never rises in green over a fall.
     const change = stat.comparison ? comparisonChange(stat.comparison, { locale }) : null;
     const lineColor = stat.chartColor ?? (change ? (TREND_COLORS[change.direction] ?? 'gray') : stat.color);
+    const picker = reload && stat.ranges && stat.range && (
+        <Suspense fallback={<span className="-my-1 ms-auto h-7 w-28" />}>
+            <WidgetSelect
+                label={t('widgets.stats.range', { label: stat.label })}
+                reload={reload}
+                queryKey="range"
+                value={stat.range}
+                items={stat.ranges.map((range) => {
+                    const message = statRangeMessage(range);
+                    return { value: range, label: message ? t(message.key, message.replacements) : range };
+                })}
+                className="relative z-raised -my-1 ms-auto text-foreground"
+            />
+        </Suspense>
+    );
     const content = (
         <CardContent className="flex flex-col gap-1">
             <dl className="flex flex-col gap-1">
                 <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
                     {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4" />}
-                    {stat.label}
+                    {stat.url && picker ? (
+                        <Link href={stat.url} className="outline-none after:absolute after:inset-0">
+                            {stat.label}
+                        </Link>
+                    ) : (
+                        stat.label
+                    )}
+                    {picker}
                 </dt>
                 {/* The sparkline takes the room the figure leaves, and moves under a long figure in a narrow tile. */}
                 <dd className="flex flex-wrap items-end justify-between gap-x-3">
@@ -94,7 +127,7 @@ function StatCard({ stat }: { stat: Stat }) {
                         />
                     </dd>
                 )}
-                {stat.comparison && <Comparison comparison={stat.comparison} />}
+                {stat.comparison && <Comparison comparison={stat.comparison} range={stat.range} />}
             </dl>
             {description && (
                 <p
@@ -109,9 +142,17 @@ function StatCard({ stat }: { stat: Stat }) {
             )}
         </CardContent>
     );
-    if (!stat.url)
+    if (!stat.url || picker)
         return (
-            <Card size="sm" data-halogen-card="" data-halogen-stat="">
+            <Card
+                size="sm"
+                data-halogen-card=""
+                data-halogen-stat=""
+                className={cn(
+                    stat.url &&
+                        'relative transition-colors has-[a:hover]:bg-muted/50 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
+                )}
+            >
                 {content}
             </Card>
         );
@@ -134,10 +175,11 @@ function StatCard({ stat }: { stat: Stat }) {
 
 const TREND_COLORS = { up: 'success', down: 'danger', flat: null } as const;
 
-function Comparison({ comparison }: { comparison: StatComparison }) {
+function Comparison({ comparison, range }: { comparison: StatComparison; range?: StatRange }) {
     const t = useTranslator();
     const change = comparisonChange(comparison, { locale: useFormattingLocale() });
     if (!change) return null;
+    const message = comparisonMessage(comparison, range);
     const icon = { up: TrendingUpIcon, down: TrendingDownIcon, flat: null } as const;
     const tone = TREND_COLORS[change.direction];
     const TrendIcon = icon[change.direction];
@@ -146,7 +188,7 @@ function Comparison({ comparison }: { comparison: StatComparison }) {
             className={cn('flex items-center gap-1 text-sm', tone ? colorClass(tone, 'text') : 'text-muted-foreground')}
         >
             {TrendIcon && <TrendIcon aria-hidden className="size-4" />}
-            {t('widgets.stats.compared', { change: change.text, count: comparison.days })}
+            {t(message.key, { ...message.replacements, change: change.text })}
         </dd>
     );
 }

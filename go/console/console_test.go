@@ -1,9 +1,11 @@
 package console
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -150,7 +152,7 @@ type User struct {
 	for _, column := range []string{"email", "password", "remember_token", "notes", "location"} {
 		columns[column] = db.ColumnInfo{Name: column, Type: "varchar(255)"}
 	}
-	out := generateFrom(read, read["User"], columns, map[string]bool{"email": true})
+	out := generate(read, read["User"], tableInfo{columns: columns, unique: map[string]bool{"email": true}}, "p", "")
 
 	if want := []string{"form.NewTextInput(&p.Email).Email().MaxLength(255).Required().Unique()"}; !reflect.DeepEqual(out.fields, want) {
 		t.Errorf("the form's fields are %v, not %v", out.fields, want)
@@ -186,50 +188,226 @@ func TestTheActionStubRendersGo(t *testing.T) {
 	}
 }
 
-func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
-	read := map[string]modelStruct{
-		"Author": {fields: []modelField{
-			{name: "Posts", column: "posts", goType: "Post", relation: "has_many"},
-			{name: "Tags", column: "tags", goType: "Tag", relation: "belongs_to_many"},
-			{name: "Editor", column: "editor", goType: "Author", relation: "belongs_to"},
-		}},
-		"Post": {fields: []modelField{{name: "ID", column: "id"}, {name: "Headline", column: "title"}}},
-		"Tag":  {fields: []modelField{{name: "ID", column: "id"}}},
+// Ship stands for an application whose package has each kind of column that the generator chooses a field for.
+const ship = `package models
+
+type Status string
+
+const (
+	StatusDraft     Status = "draft"
+	StatusInTransit Status = "in_transit"
+)
+
+func (s Status) Label() string { return string(s) }
+
+type Size string
+
+const (
+	SizeSmall Size = "s"
+	sizeNone  Size = ""
+)
+
+type Flag string
+
+const (
+	FlagA Flag = "a"
+	FlagB Flag = "b"
+	FlagC Flag = "c"
+	FlagD Flag = "d"
+	FlagE Flag = "e"
+	FlagF Flag = "f"
+	FlagG Flag = "g"
+)
+
+func (f Flag) Label() i18n.Label { return words.Label(string(f)) }
+
+type Shade string
+
+type Port struct {
+	ID   int64
+	Name string
+}
+
+type ShipPort struct {
+	ID int64
+}
+
+type Crew struct {
+	ID     int64
+	ShipID int64
+	Rank   int32
+	Size   *Size
+}
+
+type Ship struct {
+	ID        string
+	PortID    int64
+	Status    Status
+	Size      *Size
+	Statuses  db.JSON[[]Status]
+	Flags     *db.JSON[[]Flag]
+	Tags      db.JSON[[]string]
+	Papers    db.JSON[map[string]string]
+	Log       db.JSON[[][2]string]
+	Summary   *db.JSON[map[string]any]
+	Location  *db.JSON[map[string]any]
+	Crates    db.JSON[[]Port]
+	Shades    db.JSON[[]Shade]
+	SailsAt   string
+	Docked    bool
+	Leased    bool ` + "`db:\",default\"`" + `
+	Insured   *bool
+	Length    float64
+	Decks     int32
+	Port      *Port  ` + "`model:\"belongs_to\"`" + `
+	Crew      []Crew ` + "`model:\"has_many\"`" + `
+	Ports     []Port ` + "`model:\"belongs_to_many\"`" + `
+}
+`
+
+func readShip(t *testing.T) map[string]modelStruct {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "ship.go"), []byte(ship), 0o644); err != nil {
+		t.Fatal(err)
 	}
+	read, err := readModels(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return read
+}
+
+// Each column takes a nullable bigint, but the ones that name their type.
+func tableOf(model modelStruct, kinds map[string]string) tableInfo {
+	table := tableInfo{columns: map[string]db.ColumnInfo{}}
+	for _, field := range model.fields {
+		if field.relation == "" {
+			table.columns[field.column] = db.ColumnInfo{Name: field.column, Type: cmp.Or(kinds[field.column], "bigint"), Nullable: strings.HasPrefix(field.goType, "*")}
+		}
+	}
+
+	return table
+}
+
+func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
+	read := readShip(t)
+	out := generate(read, read["Ship"], tableOf(read["Ship"], map[string]string{"sails_at": "time(0) without time zone"}), "p", "")
+
+	if want := []string{
+		`form.NewSelect(&p.PortID).Relationship(&p.Port, "name").Searchable().Required()`,
+		"form.NewSelect(&p.Status).EnumOptions(models.StatusDraft, models.StatusInTransit).Required()",
+		`form.NewSelect(&p.Size).Options(form.Option(string(models.SizeSmall), "Small"))`,
+		"form.NewCheckboxList(&p.Statuses).EnumOptions(models.StatusDraft, models.StatusInTransit)",
+		"form.NewSelect(&p.Flags).Multiple().EnumOptions(\nmodels.FlagA,\nmodels.FlagB,\nmodels.FlagC,\nmodels.FlagD,\nmodels.FlagE,\nmodels.FlagF,\nmodels.FlagG,\n)",
+		"form.NewTagsInput(&p.Tags)",
+		"form.NewKeyValue(&p.Papers)",
+		"form.NewKeyValue(&p.Log)",
+		"form.NewRichEditor(&p.Summary)",
+		"form.NewTimePicker(&p.SailsAt).Required()",
+		"form.NewToggle(&p.Docked).Default(false)",
+		"form.NewToggle(&p.Leased)",
+		"form.NewSelect(&p.Insured).Boolean()",
+		"form.NewTextInput(&p.Length).Required()",
+		"form.NewTextInput(&p.Decks).Required()",
+	}; !slices.Equal(out.fields, want) {
+		t.Errorf("the form's fields are\n%s", strings.Join(out.fields, "\n"))
+	}
+	if want := []string{
+		`table.NewTextColumn(&p.ID).Label("ID").Sortable()`,
+		"table.NewTextColumn(&p.Status).Badge().Sortable().Labels(\ntable.ValueLabel(models.StatusDraft, models.StatusDraft.Label()),\ntable.ValueLabel(models.StatusInTransit, models.StatusInTransit.Label()),\n)",
+		`table.NewTextColumn(&p.Size).Badge().Sortable().Labels(table.ValueLabel(models.SizeSmall, "Small"))`,
+		"table.NewTextColumn(&p.Tags).Badge()",
+		"table.NewTextColumn(&p.SailsAt).Sortable()",
+		"table.NewIconColumn(&p.Docked).Boolean().Sortable()",
+		"table.NewIconColumn(&p.Leased).Boolean().Sortable()",
+		"table.NewIconColumn(&p.Insured).Boolean().Sortable()",
+		"table.NewTextColumn(&p.Length).Numeric(2).Sortable()",
+		"table.NewTextColumn(&p.Decks).Numeric(0).Sortable()",
+	}; !slices.Equal(out.columns, want) {
+		t.Errorf("the table's columns are\n%s", strings.Join(out.columns, "\n"))
+	}
+	if want := []string{
+		`table.NewRelationshipSelectFilter(&p.Port, "name").Searchable()`,
+		"table.NewSelectFilter(&p.Status).EnumOptions(models.StatusDraft, models.StatusInTransit)",
+		`table.NewSelectFilter(&p.Size).Options(form.Option(string(models.SizeSmall), "Small"))`,
+		"table.NewTernaryFilter(&p.Docked)",
+		"table.NewTernaryFilter(&p.Leased)",
+	}; !slices.Equal(out.filters, want) {
+		t.Errorf("the table's filters are\n%s", strings.Join(out.filters, "\n"))
+	}
+	if want := []skippedColumn{
+		{"location", "the generator writes no field for JSON of the type map[string]any, so add one by hand"},
+		{"crates", "the generator writes no field for a list of Port, so add one by hand, such as a Repeater of its fields"},
+		{"shades", "the generator writes no field for JSON of the type []Shade, so add one by hand"},
+	}; !slices.Equal(out.skipped, want) {
+		t.Errorf("the command leaves out %v", out.skipped)
+	}
+}
+
+func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
+	read := readShip(t)
 	for relation, want := range map[string][]string{
-		"Posts": {
-			"func AuthorPosts() *halogen.RelationManager[models.Author, models.Post, models.User]",
-			"return &r.Headline",
+		"Crew": {
+			"func ShipCrew() *halogen.RelationManager[models.Ship, models.Crew, models.User]",
+			"return form.New()",
+			`table.NewTextColumn(&r.ID).Label("ID").Sortable(),`,
 			"RecordActions(action.NewEditAction(), action.NewDeleteAction())",
 		},
-		// A tag has no title to pick it by, so the manager attaches none.
-		"Tags": {
-			`table.NewTextColumn(&r.ID).Label("ID").Sortable()`,
+		// The ShipPort resource's function is ShipPorts.
+		"Ports": {
+			"func ShipPortsManager() *halogen.RelationManager[models.Ship, models.Port, models.User]",
+			"return &r.Name",
+			"HeaderActions(action.NewCreateAction(), action.NewAttachAction())",
 			"RecordActions(action.NewEditAction(), action.NewDetachAction())",
 			"ToolbarActions(action.NewDetachBulkAction())",
 		},
 	} {
-		data, err := relationManagerData(read, "Author", relation)
+		manager, err := newRelationManager(t.Context(), read, "Ship", relation, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		data["Package"], data["Module"] = "admin", "app"
-		source, err := render(t.TempDir(), "relation_manager.go.stub", data)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, line := range want {
-			if !strings.Contains(string(source), line) {
-				t.Errorf("the %s manager doesn't hold %s:\n%s", relation, line, source)
-			}
-		}
-		if relation == "Tags" && strings.Contains(string(source), "NewAttachAction") {
-			t.Errorf("the Tags manager attaches tags it can't show:\n%s", source)
-		}
+		assertRenders(t, manager, want...)
 	}
-	if _, err := relationManagerData(read, "Author", "Editor"); err == nil || !strings.Contains(err.Error(), "isn't a has_many or a belongs_to_many relation") {
+
+	crew, err := newRelationManager(t.Context(), read, "Ship", "Crew", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	crew.body = generate(read, read["Crew"], tableOf(read["Crew"], nil), "r", "ship_id")
+	source := assertRenders(t, crew,
+		"form.NewTextInput(&r.Rank).Required(),",
+		"table.NewTextColumn(&r.Rank).Numeric(0).Sortable(),",
+		").Filters(\n\t\t\t\ttable.NewSelectFilter(&r.Size)",
+	)
+	if strings.Contains(source, "ShipID") {
+		t.Errorf("the manager writes the key that its relation fills in:\n%s", source)
+	}
+
+	// A crew member has no title to pick them by, so a manager of many attaches none.
+	crew.many = true
+	if source := assertRenders(t, crew, "RecordActions(action.NewEditAction(), action.NewDetachAction())"); strings.Contains(source, "NewAttachAction") {
+		t.Errorf("the manager attaches records that it can't show:\n%s", source)
+	}
+	if _, err := newRelationManager(t.Context(), read, "Ship", "Port", false); err == nil || !strings.Contains(err.Error(), "isn't a has_many or a belongs_to_many relation") {
 		t.Errorf("a belongs_to manager is %v", err)
 	}
+}
+
+func assertRenders(t *testing.T, manager *relationManagerStub, wants ...string) string {
+	t.Helper()
+	source, err := render(t.TempDir(), "relation_manager.go.stub", manager.data("app", "admin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range wants {
+		if !strings.Contains(string(source), want) {
+			t.Errorf("the %s manager doesn't hold %s:\n%s", manager.relation, want, source)
+		}
+	}
+
+	return string(source)
 }
 
 func TestTheModulePathComesFromGoMod(t *testing.T) {

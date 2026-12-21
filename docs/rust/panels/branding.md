@@ -1,6 +1,6 @@
 ---
 title: "Brand a panel"
-description: Set the panel’s product identity, fonts, theme modes and density.
+description: Set the panel’s product identity, fonts, theme modes, density and environment badge.
 type: how-to
 related:
   - panels/colors
@@ -12,7 +12,7 @@ prerequisites:
 filament: Panel branding and themes
 ---
 
-Give your [panel](index.md) a recognizable logo on the login page, in the sidebar and on the browser tab. Each `panel()` below isolates a set of appearance options. Apply those calls to your registered builder and keep its renderer. A panel that serves pages needs one to pass the boot check.
+Give your [panel](index.md) a recognizable logo on the login page, in the sidebar and on the browser tab, and mark staging so nobody takes it for production. Each `panel()` below isolates a set of appearance options. Apply those calls to your registered builder and keep its renderer. A panel that serves pages needs one to pass the boot check.
 
 ## Name and identify the panel
 
@@ -58,6 +58,22 @@ The server reads the appearance cookie. On a first visit in System mode, it may 
 ## Set the density
 
 `Density::Comfortable` is the default. `Density::Compact` reduces gaps and the height of controls and rows. Coarse pointers retain targets of at least 44 pixels. Users can also change a table's row density in its column manager.
+
+## Mark the environment
+
+`environment_indicator()` names the application's environment on every page, the login included: a badge in the top bar, and a line of its color along the top of the window. It reads `APP_ENV`:
+
+| Environment | Badge | Color |
+|---|---|---|
+| `staging` | Staging | Amber |
+| `production` | None | None |
+| Any other, such as `local` | Its name, such as Local | Blue |
+
+Choose the labels and colors with `environment_indicator_with`, whose closure gets each environment, production included. Return `None` to show nothing. This panel skips a laptop, marks production in red and leaves the rest at `EnvironmentIndicator::of`, the default:
+
+::include[../../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/environment]{meta='title="src/admin/mod.rs"'}
+
+`EnvironmentIndicator::new` takes text or a [catalog key](languages.md#register-every-used-catalog) and is blue unless `color` sets another [color](colors.md). Guests read the label on the login page, so keep a server's name out of it. A panel without a top bar shows the badge at the end of the breadcrumbs' row.
 
 ## See also
 

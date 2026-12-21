@@ -89,7 +89,12 @@ func sentRun(r *web.Request, action *bind.Action) (actionRun, error) {
 		values, err = validate.Members(values[inputMember(action)])
 	}
 
-	return actionRun{action: action, values: values, version: r.URL.Query().Get("version"), session: upload.SessionOf(r), check: precognitionOf(r)}, err
+	run := actionRun{action: action, values: values, session: upload.SessionOf(r), check: precognitionOf(r)}
+	if requiresVersion(action) {
+		run.version = r.URL.Query().Get("version")
+	}
+
+	return run, err
 }
 
 // prepare validates the run's values into its input.
@@ -320,7 +325,7 @@ func (pg *resourcePages) runOnOne(r *web.Request, run actionRun, hold func(r *we
 		return before.dispatch(r, current, pg.resource.Labels().Slug, key, run.action.Schema.Name, "")
 	}
 	if !run.action.Downloads {
-		err := pg.runTransaction(r, run.action, pg.lockForRun(run.action), func(r *web.Request) error {
+		err := pg.runTransaction(r, run.action, run.version != "" || pg.lockForRun(run.action), func(r *web.Request) error {
 			current, err := pg.current(r, run.action, record, run.version)
 			if err != nil {
 				return err

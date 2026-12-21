@@ -71,7 +71,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Page shape
 
-[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. `WithoutRecordNavigation` leaves out the [previous and next records](view-page.md#move-through-the-list) of the list that a record's page was opened from. A resource that sets neither `Form` nor `Table` has no pages at all: `Representation` builds what its records read as, and it reaches its users through the HTTP API and the MCP server, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
+[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. `WithoutRecordNavigation` leaves out the [previous and next records](view-page.md#move-through-the-list) of the list that a record's page was opened from. A resource that sets neither `Form` nor `Table` has no pages at all: `Representation` builds what its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
 
 ### Record identity
 
@@ -219,10 +219,10 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 ```
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has no form and no table, so no pages: give it a Representation, which its records read as, or a form and a table
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has no form and no table, so no pages: give it a Representation, which its records read as, or a table
 ```
 
-Give the resource its `Table`, or neither a `Form` nor a `Table` and a `Representation`. A resource without pages refuses a setter that builds or words a page:
+Give the resource its `Table`, or neither setter and a `Representation`. A resource without pages refuses a setter that builds or words a page:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has no pages, so nothing for its Infolist to build or word: remove it
