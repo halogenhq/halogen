@@ -84,4 +84,4 @@ go tool pprof -top cpu.pprof
 
 `-memprofile mem.pprof -memprofilerate 1` records every allocation instead, which `go tool pprof -top -sample_index alloc_objects mem.pprof` counts by function.
 
-The `bench` workflow runs it each week on PostgreSQL, and fails when a case's queries, policy calls or response size grew since the last passing report.
+The `bench` workflow runs it each week on PostgreSQL, and its summary lists where a case's queries, policy calls, response size or median grew since the previous report. Only a failed request fails it.

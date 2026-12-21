@@ -269,11 +269,11 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
     go test -tags bench ./bench -run '^$' -bench . -benchtime 10s -timeout 0
 ```
 
-An SQLite URL, such as `sqlite:///tmp/halogen_bench.sqlite`, measures that engine. `BENCH_REUSE=1` keeps the database that an earlier run left, `BENCH_OUT` names the JSON report to write, and `BENCH_BASELINE` an earlier report to compare with. The tables go to standard output. `bench.yml` runs the Go and Rust benchmarks on PostgreSQL each Monday and on demand, against the last passing report.
+An SQLite URL, such as `sqlite:///tmp/halogen_bench.sqlite`, measures that engine. `BENCH_REUSE=1` keeps the database that an earlier run left, `BENCH_OUT` names the JSON report to write, and `BENCH_BASELINE` an earlier report to compare with. The tables go to standard output. `bench.yml` runs the Go and Rust benchmarks on PostgreSQL each Monday and on demand, and its summary sets each report beside the one before it.
 
-Against a baseline, a run fails when a case's queries or policy calls grow, or its payload by more than 5%. It lists the medians more than 30% and 5 ms slower without failing, since latency follows the machine. A run on demand without the comparison makes the next baseline, after a change whose cost is intended.
+A run fails only when a case's request fails. Against a baseline, it lists the cases whose queries or policy calls grew, whose payload grew by more than 5%, and whose median is more than 30% and 5 ms slower.
 
-A query listener sees placeholders without their values. On PostgreSQL each plan is the statement's generic plan, and on SQLite `EXPLAIN QUERY PLAN` with each placeholder bound to `NULL`. Each case's folded block shows the plans of its three slowest queries. On SQLite, a posts search whose page plan scans the posts rather than `posts_fts` fails its case.
+A query listener sees placeholders without their values. On PostgreSQL each plan is the statement's generic plan, and on SQLite `EXPLAIN QUERY PLAN` with each placeholder bound to `NULL`. Each case's folded block shows the plans of its three slowest queries. On SQLite, the summary lists a posts search whose page plan scans the posts rather than `posts_fts`.
 
 Compare runs over the same data, build settings and database state, and measure the network and the browser apart.
 

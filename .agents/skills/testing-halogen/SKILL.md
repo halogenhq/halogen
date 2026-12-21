@@ -1,6 +1,6 @@
 ---
 name: testing-halogen
-description: Tests Halogen in Rust, Go and the browser. Covers where each kind of test goes, the HTTP cases that every implementation answers, builder parity against the frozen corpus, the contract's three suites, the assistant's stream and provider cases and The Forge's script, the programs that the macros accept and reject, renderer conformance, The Forge's feature tests with halogen::testing and halogentest, the assistant's fake provider and its screens, tenants, Precognition, uploads, queued work and its fakes, package fixtures, the docs' samples and frozen previews, Playwright scenarios, accessibility and screenshots, and the command that reproduces each CI job. Use when adding or changing a test, a fixture, an HTTP case, a corpus file, a stream or provider case, a parity declaration or a preview scene, when a CI job fails, or when deciding which checks a change needs.
+description: Tests Halogen in Rust, Go and the browser. Covers where each kind of test goes, the HTTP cases that every implementation answers, builder parity against the frozen corpus, the contract's three suites, the assistant's stream and provider cases and The Forge's script, the programs that the macros accept and reject, renderer conformance, The Forge's feature tests with halogen::testing and halogentest, the assistant's fake provider and its screens, tenants, Precognition, uploads, queued work and its fakes, package fixtures, the docs' samples and frozen previews, Playwright scenarios and accessibility, and the command that reproduces each CI job. Use when adding or changing a test, a fixture, an HTTP case, a corpus file, a stream or provider case, a parity declaration or a preview scene, when a CI job fails, or when deciding which checks a change needs.
 ---
 
 # Testing Halogen
@@ -11,7 +11,7 @@ Start from who observes the behaviour. What every implementation owes the user i
 |---|---|
 | The fixtures of `rust/halogen/tests` and what each file covers | [references/package-fixtures.md](references/package-fixtures.md) |
 | The docs' samples, the frozen previews and the preview frame | [references/samples-and-previews.md](references/samples-and-previews.md) |
-| Playwright: projects, sessions, screenshots, layout, accessibility | [references/browser.md](references/browser.md) |
+| Playwright: projects, sessions, layout, accessibility | [references/browser.md](references/browser.md) |
 | Where a feature belongs in The Forge | `halogen-components` |
 | The bundle's build, the copies and the frontend's lints | `halogen-frontend` |
 | `#[laravel::test]`, factories, fakes, `freeze_time` | `testing-laravel-rust-apps` |
@@ -67,11 +67,10 @@ Read `ci.yml` for the exact flags. `rust-test` installs cargo-nextest, and `rust
 
 The other workflows:
 
-- **`full.yml`**: the engines of D41 that `ci.yml` leaves out, PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3 and, for Rust, SQLite, for both Forges, Rust Shop, Go Shop's smoke cases and the Redirects plugin. It adds each framework's latest patch through `laravel.yml`, the browser suite with WebKit, each language's Laravel skeleton with Halogen installed, a resource generated and the other generators' output built and tested, the published crates on their `rust-version` and as `cargo package` verifies them, and `npm audit` and the links on the web. Its `plugin-template` job generates a plugin with each Shop's console, compares the files that both implementations share, checks that `halogenhq/plugin-template` holds what the generators write, and builds and tests both.
+- **`full.yml`**: the engines of D41 that `ci.yml` leaves out, PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3 and, for Rust, SQLite, for both Forges, Rust Shop, Go Shop's smoke cases and the Redirects plugin. It adds each framework's latest patch through `laravel.yml`, the browser suite with WebKit, each language's Laravel skeleton with Halogen installed, a resource generated and the other generators' output built and tested, the published crates on their `rust-version` and as `cargo package` verifies them, and `npm audit`, with a report of the links on the web that fails nothing. Its `plugin` job generates a plugin with each Shop's console, compares the files that both implementations share, and builds and tests both.
 - **`laravel.yml`**, each Monday and by hand: both implementations' tests on the frameworks' `0.x` branches, Rust's without the compile-fail cases, whose wording is the lock file's. No release waits for it, and a red run is the next minor's port. `full.yml` calls it with the latest patch.
-- **`bench.yml`**, each Monday and by hand: each implementation's bench on PostgreSQL, with the same cases and rows. Each report is compared with the previous passing one of its language, and the run fails when queries, policy calls or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. A case added to one implementation's bench goes into the other's under the same name. The Forges' READMEs have the commands that profile a case. Its build suite, by hand alone (`-f suite=build`, and `-f base=<ref>` for a commit to compare on the same runner), measures the Rust Forge's build with `rust/examples/demo/benches/build-cost/measure.sh`: the LLVM lines, the check's and the build's time and memory, and what one more minimal and one more full resource add.
-- **`e2e.yml`** runs the browser suite for `ci.yml`, `full.yml` and `snapshots.yml`, in Playwright's Linux image on arm64.
-- **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ, on the Rust Forge, and `update-snapshots.yml` commits them to the branch as Halogen Bot.
+- **`bench.yml`**, each Monday and by hand: each implementation's bench on PostgreSQL, with the same cases and rows. It is a report: the job's summary has each case's numbers and plans, the cases that plan without an index they count on, and where a case costs more than in the previous report of its language, by the thresholds of `rust/examples/demo/benches/panel/report.rs` and `go/examples/demo/bench/report_test.go`. Only a failed request fails the run. A case added to one implementation's bench goes into the other's under the same name. The Forges' READMEs have the commands that profile a case. Its build suite, by hand alone (`-f suite=build`, and `-f base=<ref>` for a commit to compare on the same runner), measures the Rust Forge's build with `rust/examples/demo/benches/build-cost/measure.sh`: the LLVM lines, the check's and the build's time and memory, and what one more minimal and one more full resource add.
+- **`e2e.yml`** runs the browser suite for `ci.yml` and `full.yml`, in Playwright's Linux image on arm64.
 - **`security.yml`**: zizmor over `.github`, on a change there and each Monday.
 - **`build.yml`**: after a merge to `main` that changes their sources, commits CI's copies as Halogen Bot.
 
@@ -85,7 +84,6 @@ Tests embed the bundle, the stubs, the catalogs, Lucide's drawings, The Forge's 
 |---|---|---|
 | Compile errors in `tests/ui/*.stderr` | `TRYBUILD=overwrite`, on the pinned toolchain and lock file alone | Review the wording, then commit |
 | Rust's `tests/snapshots/<slug>.<role>.json`, Go's `testdata/snapshots/<slug>.<role>.json` | `assert_schema_snapshot` and `AssertSchemaSnapshot`, which rewrite a missing or stale one and fail | Review the diff, rerun, commit |
-| Screenshots | CI, by label | Review each image |
 | The corpus, the HTTP cases, the previews | Nobody: every implementation only reads them | Change the case by hand, from the contract |
 
 ## A change to the wire
@@ -309,4 +307,4 @@ A test and a server's worker thread each have 2 MiB of stack, and a panel's requ
 - A builder state that you add has its corpus case and both parity declarations, or a `known-missing` entry with its phase.
 - A change to the assistant's stream or a provider's wire has its case in `conformance/assistant/`.
 - Stop only the processes you started, and drop the databases you made. Never use port 8000 or the `laravel` database.
-- Label the pull request `e2e` when it changes what the browser suite covers, and `update snapshots` when its look changes on purpose.
+- Label the pull request `e2e` when it changes what the browser suite covers.
