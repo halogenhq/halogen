@@ -27,7 +27,7 @@ Created src/admin/relation_managers/orders.rs.
 Added OrdersRelationManager to CustomerResource in src/admin/resources/customers.rs.
 ```
 
-The command writes the manager's file and adds the manager to its owner's `relation_managers`. It takes a `#[has_many]`, `#[has_one]` or `#[belongs_to_many]` relation. `--generate` fills the form and the table in from the related model's fields, and leaves out the foreign key, which the relation fills.
+The command writes the manager's file and adds the manager to its owner's `relation_managers`. It takes a `#[has_many]`, `#[has_one]`, `#[has_many_through]`, `#[morph_many]`, `#[belongs_to_many]`, `#[morph_to_many]` or `#[morphed_by_many]` relation. `--generate` fills the form and the table in from the related model's fields, and leaves out what the relation fills: the foreign key, or the type and the key of a morph. A relation with a join table gets **Attach** and **Detach** when the related model has a column to show its records by, and a `#[has_many_through]` relation gets no **Create**.
 
 ## Declare and register the manager
 
@@ -47,11 +47,20 @@ On Edit, users create, edit and delete orders in modals. The server fills the cu
 
 | Method | Builder | Default |
 |---|---|---|
-| `header_actions` | `HeaderActions<Self>`, with `CreateAction`, `AttachAction` and `AssociateAction` | Create |
+| `header_actions` | `HeaderActions<Self>`, with `CreateAction`, `AttachAction` and `AssociateAction` | Create, or none over a `#[has_many_through]` relation |
 | `record_actions` | `Actions<Self>` | Edit and Delete |
 | `toolbar_actions` | `BulkActions<Self>` | None |
 
 The header creates, attaches or associates records. It also shows **Export** and **Import** when the manager's `export` and `import` declare them. A row's actions work on one related record, and the toolbar's on the selection. **Delete** follows the related resource's [trash settings](soft-deletes.md).
+
+The relation decides what **Create** writes and how existing records link to the owner:
+
+| Relation | Create | Links |
+|---|---|---|
+| `#[has_many]`, `#[has_one]` | Fills the foreign key | `AssociateAction` and `DissociateAction`, with `foreign_key` |
+| `#[morph_many]` | Fills the morph's type and key | `AssociateAction` and `DissociateAction`, with `morph_to` |
+| `#[belongs_to_many]`, `#[morph_to_many]`, `#[morphed_by_many]` | Attaches the record | `AttachAction` and `DetachAction` |
+| `#[has_many_through]` | Only with a replaced create | None |
 
 ## Attach existing records
 
@@ -63,9 +72,11 @@ Bring `Supplier`, `Supply` and `SupplierPolicy` into the manager's module. The m
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/5]{meta='title="src/admin/relation_managers/products.rs"'}
 
-Attach and detach need a `#[belongs_to_many]` relation and the related resource's `update` on each product. Detach removes the link and leaves the product as it is, and a bulk detach checks each product.
+Attach and detach need a relation with a join table and the related resource's `update` on each product. Detach removes the link and leaves the product as it is, and a bulk detach checks each product.
 
-Give the join table a unique index on its two keys, unless the picker allows duplicates. When two people attach the same product at once, the index keeps one link, and the second person gets a `422` with **The selected record is invalid.**, as for a product that is attached already.
+A `#[morph_to_many]` relation and its inverse, `#[morphed_by_many]`, attach and detach the same way over a polymorphic join table. Their `#[join_row]` holds the morph as a `MorphKey`. Each attach writes the owner's type beside its key, and the manager reads only the join rows of the owner's type, so a link of one model's record never shows under another model's record with the same key.
+
+Give the join table a unique index on its keys, unless the picker allows duplicates. When two people attach the same product at once, the index keeps one link, and the second person gets a `422` with **The selected record is invalid.**, as for a product that is attached already.
 
 | Picker method | Effect |
 |---|---|
@@ -101,6 +112,38 @@ The attribute takes the join row's type from `join_row_form` and makes it the ho
 
 For a has-many relation such as `Customer::orders`, whose orders hold `customer_id`, declare `foreign_key = Order::customer_id` on the attribute and add `AssociateAction`. `DissociateAction` clears the link. Both check the related resource's `update` on the order, and neither compiles without `foreign_key`. Dissociating writes `NULL`, so the boot check refuses `DissociateAction` over a key that isn't an `Option`.
 
+## Associate through a morph
+
+A `#[morph_many]` relation's records point at their owner by a type and a key. The team keeps notes on its suppliers, and a note holds `notable_type` and `notable_id`, which its `#[morph_to]` relation `Note::notable` reads. Both are `Option`s, since a note waits unfiled until someone associates it.
+
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/supplier-notes-models]{meta='title="src/models/note.rs"'}
+
+Name that relation as `morph_to = Note::notable` on the attribute, and add `AssociateAction` and `DissociateAction`. **Associate** offers the notes that aren't the supplier's and writes the supplier's type and key into each note it links. **Dissociate** clears both columns.
+
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/supplier-notes]{meta='title="src/admin/relation_managers/notes.rs"'}
+
+**Create** fills both columns through the relation, with or without `morph_to`. Associate and dissociate check the related resource's `update` on each note, and neither compiles without `morph_to`, which can't stand beside `foreign_key`. Dissociating writes `NULL` to both columns, so the boot check refuses `DissociateAction` over a morph whose columns aren't `Option`s:
+
+```text
+NotesRelationManager can't dissociate a record: the columns `notable_type` and `notable_id` of its `#[morph_to]` relation hold no NULL. Make both `Option`s, or remove `DissociateAction` and `DissociateBulkAction`
+```
+
+When `create_record` or `CreateAction::create_with` replaces the create, the manager associates the returned note, unless it points at the supplier already.
+
+## List records through another relation
+
+`Customer::items` reaches what a customer bought through their orders: `#[has_many_through(Customer::orders, Order::items)]` on a `HasManyThrough<OrderItem>` field. Its manager lists, searches, sorts and views the items and runs their actions, under the order item resource's policy and scope.
+
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/customer-items]{meta='title="src/admin/relation_managers/items.rs"'}
+
+An item belongs to an order, so nothing relates it to the customer directly. The header has no **Create** by default, and `foreign_key` and `morph_to` don't compile on such a manager, nor do `AssociateAction` and `DissociateAction`. A `CreateAction` needs a replaced create that puts the record where the relation reaches it, through `create_record` or `CreateAction::create_with`, or the boot check refuses:
+
+```text
+ItemsRelationManager can't create through `items`, a `#[has_many_through]` relation, which only reads: replace the create with `CreateAction::create_with` or `create_record`, or leave `CreateAction` out of `header_actions`
+```
+
+Rows edit and delete the items themselves, as their own resource does, unless `record_actions` sets others. This manager keeps **View** alone.
+
 ## Run application actions
 
 Import `MarkAsShipped` from `crate::admin::actions` and implement `Action<OrdersRelationManager>` for it. This manager puts it beside **Edit** and **Delete**, and its handler sets the status and the shipment time.
@@ -133,7 +176,7 @@ The badge reads the owner's records itself, outside the related resource's scope
 
 `Table::model_label` and `Table::plural_model_label` in the manager's `table` change the words for one record and several. Give both when the singular comes from a catalog.
 
-The attribute also takes `foreign_key`, `user`, `input`, `version`, `without_version_check`, `without_projection` and `database_transactions`. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replaced writes, with the signatures of a resource's: `rules`, `mutate_before_create`, `before_save`, `form_locked`, `saved_notification`, `create_record` and the rest. These run on the manager's writes.
+The attribute also takes `foreign_key` or `morph_to`, `user`, `input`, `version`, `without_version_check`, `without_projection` and `database_transactions`. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replaced writes, with the signatures of a resource's: `rules`, `mutate_before_create`, `before_save`, `form_locked`, `saved_notification`, `create_record` and the rest. These run on the manager's writes.
 
 A relationship select in the manager's form searches its options and opens the table of `table_select`. The boot check refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
 

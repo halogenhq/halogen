@@ -22,7 +22,9 @@ Generate the manager from the `Orders` field of `models.Customer`.
 laravel make:halogen-relation-manager Customer Orders --generate
 ```
 
-The command writes `admin/customer_orders.go`, whose `CustomerOrders` returns the manager, and tells you to list it with `RelationManagers` on the customer resource. `--generate` fills the form, the table and the filters in [from the orders' table](create-a-resource.md#read-what-it-wrote), and without it the form is empty. `--dir` names another panel package. It takes a `has_many` or a `belongs_to_many` field, and warns when the related model has no name or title column to show its records by. Write a has-one manager with `panels.NewHasOneRelationManager`.
+The command writes `admin/customer_orders.go`, whose `CustomerOrders` returns the manager, and tells you to list it with `RelationManagers` on the customer resource. `--generate` fills the form, the table and the filters in [from the orders' table](create-a-resource.md#read-what-it-wrote), and leaves out what the relation fills: the foreign key, or the type and the key of a morph. Without it the form is empty. `--dir` names another panel package.
+
+The command takes a `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` or `morphed_by_many` field, and warns when the related model has no name or title column to show its records by. A relation with a join table gets **Attach** and **Detach** when the related model has such a column. Write a has-one manager with `panels.NewHasOneRelationManager`.
 
 ## Declare and register the manager
 
@@ -42,11 +44,20 @@ On Edit, users create, edit and delete orders in modals. The server fills the cu
 
 | Setter | Takes | Default |
 |---|---|---|
-| `HeaderActions` | `action.NewCreateAction`, `NewAttachAction`, `NewAssociateAction`, `NewExportAction`, `NewImportAction` | Create |
+| `HeaderActions` | `action.NewCreateAction`, `NewAttachAction`, `NewAssociateAction`, `NewExportAction`, `NewImportAction` | Create, or none over a `has_many_through` relation |
 | `RecordActions` | Your record actions, `action.NewEditAction`, `NewDeleteAction`, `NewViewAction`, `NewDetachAction`, `NewDissociateAction` | Edit and Delete |
 | `ToolbarActions` | Your bulk actions, `action.NewDetachBulkAction`, `NewDissociateBulkAction` | None |
 
 The header creates, attaches or associates records. Until `HeaderActions` replaces it, it also shows **Export** and **Import** when the manager's `Export` and `Import` declare them. A row's actions work on one related record, and the toolbar's on the selection. **Delete** follows the related resource's [trash settings](soft-deletes.md).
+
+The relation decides what **Create** writes and how existing records link to the owner:
+
+| Relation | Create | Links |
+|---|---|---|
+| `has_many`, `has_one` | Fills the foreign key | `action.NewAssociateAction` and `NewDissociateAction` |
+| `morph_many` | Fills the morph's type and key | `action.NewAssociateAction` and `NewDissociateAction` |
+| `belongs_to_many`, `morph_to_many`, `morphed_by_many` | Attaches the record | `action.NewAttachAction` and `NewDetachAction` |
+| `has_many_through` | Only with a create of the manager's own | None |
 
 ## Attach existing records
 
@@ -58,9 +69,11 @@ The manager preloads the choices of **Attach** and searches them by SKU or name,
 
 ::include[../../../go/examples/shop/docs/resources/relation-managers/admin/suppliers.go#resources/relation-managers/5]{meta='title="admin/suppliers.go"'}
 
-Attach and detach need a `belongs_to_many` relation and the related resource's `Update` on each product. Detach removes the link and leaves the product as it is, and a bulk detach checks each product.
+Attach and detach need a relation with a join table and the related resource's `Update` on each product. Detach removes the link and leaves the product as it is, and a bulk detach checks each product.
 
-Give the join table a unique index on its two keys, unless the picker allows duplicates. When two people attach the same product at once, the index keeps one link, and the second person gets a `422` with **The selected record is invalid.**, as for a product that is attached already.
+A `morph_to_many` field and its inverse, `morphed_by_many`, attach and detach the same way over a polymorphic join table, whose type and key columns the tag's `name` prefixes. Each attach writes the owner's morph name into the type column, and the manager reads only the join rows of the owner's type, so a link of one model's record never shows under another model's record with the same key.
+
+Give the join table a unique index on its keys, unless the picker allows duplicates. When two people attach the same product at once, the index keeps one link, and the second person gets a `422` with **The selected record is invalid.**, as for a product that is attached already.
 
 | Picker setter | Effect |
 |---|---|
@@ -85,7 +98,7 @@ Only `AttachAction` and `AssociateAction` have a picker, and only `AttachAction`
 
 `Register` refuses:
 
-- A `JoinRowForm` without **Attach** in the header, or over a relation that isn't `belongs_to_many`.
+- A `JoinRowForm` without **Attach** in the header, or over a relation without a join table.
 - A join column over another struct than the `JoinRowForm`'s, or whose name the product has too.
 - A join column in a resource's own table.
 - A field of the manager's form named `join_row`.
@@ -100,6 +113,36 @@ its JoinRowForm checks lead_time_days with Unique, which a join row can't take: 
 ## Associate through a foreign key
 
 For a `has_many` field such as `Customer.Orders`, whose orders hold `customer_id`, use `action.NewAssociateAction`. Name another column with the tag's `foreign_key`. `action.NewDissociateAction` clears the link. Both check the related resource's `Update` on the order. Dissociating writes `NULL`, so the key needs a pointer field, or `Register` says `it can't dissociate a record: its foreign key customer_id holds no NULL`.
+
+## Associate through a morph
+
+A `morph_many` field's records point at their owner by a type and a key. The team keeps notes on its suppliers: `Supplier.Notes` names `notable`, `Note`'s `morph_to` field, which reads `notable_type` and `notable_id`. Both are pointers, since a note waits unfiled until someone associates it.
+
+::include[../../../go/examples/shop/docs/resources/relation-managers/notes/models/note.go#resources/relation-managers/supplier-notes-models]{meta='title="models/note.go"'}
+
+`action.NewAssociateAction` offers the notes that aren't the supplier's and writes the supplier's morph name and key into each note it links. `action.NewDissociateAction` clears both columns.
+
+::include[../../../go/examples/shop/docs/resources/relation-managers/notes/admin/suppliers.go#resources/relation-managers/supplier-notes]{meta='title="admin/supplier_notes.go"'}
+
+**Create** fills both columns, and so does the manager before its `CreateRecordFunc` or the Create action's `CreateFunc` receives the note. Associate and dissociate check the related resource's `Update` on each note. Dissociating writes `NULL` to both columns, so both fields need pointers, or `Register` fails:
+
+```text
+halogen: the admin panel's suppliers resource: a relation manager: it can't dissociate a record: its columns notable_type and notable_id hold no NULL. Make both of Note's fields pointers, or remove action.NewDissociateAction and action.NewDissociateBulkAction
+```
+
+## List records through another relation
+
+`Customer.Items` reaches what a customer bought through their orders, with the tag `model:"has_many_through,through=orders.items"`. Its manager lists, searches, sorts and views the items and runs their actions, under the order item resource's policy and scope.
+
+::include[../../../go/examples/shop/docs/resources/relation-managers/purchases/items.go#resources/relation-managers/customer-items]{meta='title="admin/customer_items.go"'}
+
+An item belongs to an order, so nothing relates it to the customer directly. The header has no **Create** by default, and `Register` refuses an attach, a detach, an associate and a dissociate on such a manager. `action.NewCreateAction` needs a create of the manager's own that puts the record where the relation reaches it, the manager's `CreateRecordFunc` or the action's `CreateFunc`:
+
+```text
+halogen: the admin panel's customers resource: a relation manager: its create action creates through the items relation, a has_many_through, which only reads: give the action its own create with CreateFunc, or the manager a CreateRecordFunc, or leave the action out of HeaderActions
+```
+
+Rows edit and delete the items themselves, as their own resource does, unless `RecordActions` sets others. This manager keeps **View** alone.
 
 ## Run application actions
 

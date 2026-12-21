@@ -1,0 +1,105 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A section's Comments page lists the readers' comments on the section's posts, which it reads through the posts: an editor finds no Create in Opinion's header, and a create sent to the manager is refused. The editor marks one of Opinion's comments as spam from the page, which then lists it alone as spam, though other sections hold spam too. A comment of another section is missing from the page, so it stays as it was, and a viewer reads the page and moderates nothing.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories/opinion/comments" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Related",
+                "props": {
+                    "relationManager:comments": {
+                        "resource": { "table": { "headerActions": [], "$etc": true }, "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/opinion/relations/comments",
+                "json": { "author_name": "Reader", "body": "A fair take." }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/opinion/relations/comments/11/actions/mark-as-spam",
+                "from": "/admin/forge/categories/opinion/comments",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories/opinion/comments" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/opinion/relations/comments/1/actions/mark-as-spam",
+                "from": "/admin/forge/categories/opinion/comments",
+                "json": {}
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/opinion/relations/comments/12/actions/mark-as-spam",
+                "persona": "viewer",
+                "from": "/admin/forge/categories/opinion/comments",
+                "json": {}
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/opinion/comments",
+                "query": { "comments[filter][status]": "spam" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Related",
+                "props": {
+                    "relationManager:comments": {
+                        "records": { "data": [{ "id": 11, "status": "spam", "$etc": true }], "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "row": "1" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [{ "id": 1, "status": "pending", "$etc": true }], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "row": "12" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [{ "id": 12, "status": "approved", "$etc": true }], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

@@ -94,7 +94,7 @@ laravel make:halogen-resource Product --generate
 
 ## Relation manager generation [#makehalogen-relation-manager]
 
-`make:halogen-relation-manager` takes the owner model and the relation's field, tagged `model:"has_many"` or `model:"belongs_to_many"`. It writes the [relation manager](../resources/relation-managers.md), which shows under the owner resource's Edit page, and prints the `RelationManagers` line for the owner's resource.
+`make:halogen-relation-manager` takes the owner model and the relation's field, tagged `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` or `morphed_by_many`. It writes the [relation manager](../resources/relation-managers.md), which shows under the owner resource's Edit page, and prints the `RelationManagers` line for the owner's resource.
 
 ```shell
 laravel make:halogen-relation-manager Customer Orders --generate

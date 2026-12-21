@@ -16,9 +16,10 @@ import (
 )
 
 // makeRelationManagerCommand is make:halogen-relation-manager, which writes the
-// relation manager of a has_many or a belongs_to_many relation of a model
-// of the application's models package, under its resource's edit page, with
-// the rows' edit and delete, or for a belongs_to_many their attach and
+// relation manager of a has_many, has_many_through, morph_many,
+// belongs_to_many, morph_to_many or morphed_by_many relation of a model of
+// the application's models package, under its resource's edit page, with the
+// rows' edit and delete, or for a relation with a join table their attach and
 // detach. With --generate, its form, its table and its filters come from the
 // related model and its table in the database, as make:halogen-resource
 // writes a resource's, and otherwise it has an empty form and the key's
@@ -102,7 +103,7 @@ func newRelationManager(ctx context.Context, models map[string]modelStruct, owne
 	}
 	field := model.fields[i]
 	if !field.isManaged() {
-		return nil, fmt.Errorf("%s.%s isn't a has_many or a belongs_to_many relation: tag it model:\"has_many\" or model:\"belongs_to_many\"", owner, relation)
+		return nil, fmt.Errorf("%s.%s isn't a relation whose records a manager lists: tag it model:\"has_many\", model:\"has_many_through\", model:\"morph_many\", model:\"belongs_to_many\", model:\"morph_to_many\" or model:\"morphed_by_many\"", owner, relation)
 	}
 	related, ok := models[field.goType]
 	if !ok {
@@ -113,7 +114,7 @@ func newRelationManager(ctx context.Context, models map[string]modelStruct, owne
 		owner:    owner,
 		relation: relation,
 		related:  field.goType,
-		many:     field.relation == "belongs_to_many",
+		many:     field.isJoined(),
 		body:     generated{columns: []string{`table.NewTextColumn(&r.ID).Label("ID").Sortable()`}},
 	}
 	// An Order's Items take the name of the OrderItem resource.
@@ -131,7 +132,7 @@ func newRelationManager(ctx context.Context, models map[string]modelStruct, owne
 		if err != nil {
 			return nil, err
 		}
-		manager.body = generate(models, related, table, "r", field.foreignKey)
+		manager.body = generate(models, related, table, "r", field.filled()...)
 	}
 
 	return manager, nil

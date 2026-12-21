@@ -93,7 +93,7 @@ func TestTheMeetupsViewPageListsItsProgrammeAsTheAgendaPageDoes(t *testing.T) {
 	list := editor.Get(base + "/agenda-items").AssertOK().Prop[[]map[string]any]("records.data")
 	view := editor.Get(base + "?relation=agenda_items").AssertOK()
 	tabs := view.Prop[[]schema.RelationManagerTab]("relationManagers")
-	if len(tabs) != 1 || tabs[0].Name != "agenda_items" || tabs[0].Icon != schema.IconListOrdered {
+	if len(tabs) != 2 || tabs[0].Name != "agenda_items" || tabs[0].Icon != schema.IconListOrdered || tabs[1].Name != "issues" {
 		t.Errorf("the meetup's View page has the tabs %+v", tabs)
 	}
 	manager := halogentest.ReadRelationManager(t, view, "agenda_items")

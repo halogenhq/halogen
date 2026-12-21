@@ -174,6 +174,23 @@ func RelationNamed(model reflect.Type, name string) (Relation, error) {
 	return Relation{}, fmt.Errorf("%s has no %s relationship", model.Name(), name)
 }
 
+// MorphType returns the type column that keeps r's rows to those of a record
+// of owner, the model that declares r: a morph-one or morph-many
+// relationship's column of the related model, or a morph-to-many or
+// morphed-by-many relationship's column of the join table, with the morph
+// name that it holds for that record. It is the zero TypeColumn for any other
+// kind.
+func (r Relation) MorphType(owner reflect.Type) TypeColumn {
+	switch r.Kind {
+	case "morph_one", "morph_many", "morph_to_many":
+		return TypeColumn{Column: r.Morph + "_type", Name: morphName(owner)}
+	case "morphed_by_many":
+		return TypeColumn{Column: r.Morph + "_type", Name: morphName(r.Related)}
+	}
+
+	return TypeColumn{}
+}
+
 // morphName is what a polymorphic relationship's type column holds for a
 // record of the model t, as Laravel Go's model.MorphName gives it: its
 // MorphName method's name, or its type's name in snake case.

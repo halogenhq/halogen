@@ -193,6 +193,8 @@ type Meetup struct {
 	AgendaItems []AgendaItem `json:"agenda_items,omitzero" model:"has_many"`
 	// AgendaItemsExists is whether the meetup has a programme.
 	AgendaItemsExists *bool `json:"agenda_items_exists,omitzero" model:"exists=agenda_items"`
+	// Issues are the newsletter's issues that lead with the meetup.
+	Issues []Issue `json:"issues,omitzero" model:"morph_many,name=lead"`
 }
 
 // AgendaItem is a slot of a meetup's programme, which the meetup form writes

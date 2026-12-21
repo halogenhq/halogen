@@ -23,8 +23,8 @@ import (
 // model of the application's models package, or with --all over each model
 // that has none: with --generate, its form's fields, its table's columns and
 // its filters from the model's fields and its table's columns and unique
-// indexes in the database, with a relation manager of each has_many and
-// belongs_to_many relation, and otherwise an empty form and the key's column.
+// indexes in the database, with a relation manager of each relation whose
+// records it lists, and otherwise an empty form and the key's column.
 // Beside it, it writes the resource's smoke and snapshot tests.
 type makeResourceCommand struct {
 	dir                  string
@@ -50,7 +50,7 @@ func (*makeResourceCommand) Arguments() []laravel.Argument {
 // short, --simple, --view, --record-title-attribute and --all.
 func (m *makeResourceCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
-	generateFlag(flags, &m.generate, "Write the form's fields, the table's columns and its filters from the model and its table in the database, and a relation manager of each has_many and belongs_to_many relation")
+	generateFlag(flags, &m.generate, "Write the form's fields, the table's columns and its filters from the model and its table in the database, and a relation manager of each relation whose records a manager lists")
 	flags.BoolVar(&m.simple, "simple", false, "Make a simple resource, whose list creates and edits the records in modals, with no create or edit page")
 	flags.BoolVar(&m.view, "view", false, "Authorize the View page with a View ability of its own, rather than with Update")
 	flags.BoolVar(&m.all, "all", false, "Create a resource for each model of the models package that has none yet")
@@ -141,7 +141,7 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		if err != nil {
 			return err
 		}
-		body := generate(models, model, table, "p", "")
+		body := generate(models, model, table, "p")
 		// Every table is read before the first file, so a command that stops leaves none behind.
 		var managers []*relationManagerStub
 		for _, field := range model.fields {

@@ -168,10 +168,11 @@ func PostComments() *halogen.RelationManager[models.Post, models.Comment, models
 		}).
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(
-				table.NewTextColumn(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Searchable(), table.NewTextColumn(&c.Body).Label(newsroom.Words.Label("comments.body")).Searchable().Markdown().LineClamp(2).Grow(),
-				table.NewTextColumn(&c.Status).Label(newsroom.Words.Label("comments.status")).Badge().Labels(moderationLabels()...).Colors(moderationColors()...),
+				table.NewTextColumn(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Searchable(),
+				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow(),
+				table.NewTextColumn(&c.Status).Badge().Labels(moderationLabels()...).Colors(moderationColors()...),
 				table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().Sortable(),
-			).Filters(table.NewSelectFilter(&c.Status).Label(newsroom.Words.Label("comments.status")).EnumOptions(moderation...))
+			).Filters(table.NewSelectFilter(&c.Status).EnumOptions(moderation...))
 		}).
 		HeaderActions().RecordActions(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{}), action.NewDeleteAction()).ToolbarActions()
 }
