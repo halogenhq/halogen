@@ -1484,7 +1484,11 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err != nil {
 		return recordList{}, err
 	}
-	columns := slices.DeleteFunc(slices.Clone(r.resolved.indexColumns), func(column string) bool { return slices.Contains(seen.hidden, column) })
+	columns := r.resolved.indexColumns
+	if len(seen.hidden) > 0 {
+		// A hidden column's description leaves with it.
+		columns = slices.DeleteFunc(indexColumns(r.resolved.routeKey, r.resolved.titleColumn, seen.settings), func(column string) bool { return slices.Contains(seen.hidden, column) })
+	}
 	indicators, err := r.filterIndicators(req, list, query)
 	if err != nil {
 		return recordList{}, err

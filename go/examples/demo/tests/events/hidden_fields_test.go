@@ -983,3 +983,32 @@ func TestAFormsEntryGoesByTheAbilityOfTheFieldBesideIt(t *testing.T) {
 		}
 	}
 }
+
+func TestAListSendsNoDescriptionOfAHiddenColumn(t *testing.T) {
+	client := feed(t, hiding("described").
+		Table(func(m *models.Meetup) *table.Table {
+			return table.New(
+				table.NewTextColumn(&m.Title),
+				table.NewTextColumn(&m.Capacity).Description(&m.Price).VisibleFor(adminsAlone),
+			)
+		}).
+		API(func(*models.Meetup) *api.Access { return api.NewReadAccess() }))
+	meetup := lineUp(t, client)
+
+	for role, sees := range map[models.Role]bool{models.RoleAdmin: true, models.RoleEditor: false} {
+		pages := tests.As(t, client, role).Get("/feed/described?per_page=50").AssertOK().Prop[[]map[string]any]("records.data")
+		script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role))
+		listed := script.Request(http.MethodGet, "/described?per_page=50", nil).AssertOK().JSON[struct {
+			Data []map[string]any `json:"data"`
+		}]().Data
+		for way, rows := range map[string][]map[string]any{"the list": pages, "the HTTP API": listed} {
+			at := slices.IndexFunc(rows, func(row map[string]any) bool { return row["title"] == meetup.Title })
+			if at < 0 {
+				t.Fatalf("%s lacks the meetup", way)
+			}
+			if _, price := rows[at]["price"]; price != sees {
+				t.Errorf("%s sends the %s the price that describes a column: %v", way, role, price)
+			}
+		}
+	}
+}
