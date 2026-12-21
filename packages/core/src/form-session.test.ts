@@ -601,6 +601,22 @@ describe("a session's save", () => {
         await land(visits[0], page({ record: { name: 'Tess', version: 2 } }));
         expect(form().values).toEqual({ name: 'Tessa', password: '' });
     });
+
+    it('keeps what the user typed while a section saved when the save conflicts, and saves the section again', async () => {
+        const { session } = open({
+            components: post,
+            operation: 'edit',
+            record,
+            endpoint: { method: 'patch', url: '/p/1' },
+        });
+        session.setValue('title', 'Mine');
+        session.saveAlone(['title']);
+        session.setValue('title', 'Mine, and more');
+        session.setValue('excerpt', 'Typed meanwhile');
+        await land(visits[0], page({}, { conflict: { theirs: { title: 'Hello', excerpt: 'Short' }, version: 2 } }));
+        expect(session.getSnapshot().values).toEqual({ title: 'Mine, and more', excerpt: 'Typed meanwhile' });
+        expect(visits[1].data).toEqual({ title: 'Mine, and more', version: 2 });
+    });
 });
 
 describe("a session's record that another user saved", () => {

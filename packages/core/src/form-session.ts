@@ -469,7 +469,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             const merge = mergeConflict({
                 fields,
                 base,
-                mine: submission.keep ? values : mine,
+                mine: values,
                 theirs: conflict.theirs,
             });
             version = conflict.version;
