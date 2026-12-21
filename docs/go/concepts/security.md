@@ -84,7 +84,7 @@ Keep debug output off in production and `APP_KEY` consistent across deployments.
 
 Go checks a field pointer's type. `Register` resolves it against the model and checks related resource registrations. Membership and record state can change while a page is open, so Halogen checks the operation again on submission. As in [Filament 6](https://github.com/filamentphp/filament/blob/6.x/packages/panels/src/Resources/Resource/Concerns/HasAuthorization.php), your policies supply the business rules. Test a denial and check that the record stayed unchanged.
 
-Send security reports through the [private reporting channel](../../shared/security-policy.md).
+Send security reports through the [private reporting channel](../../shared/support-policy.md#security-policy).
 
 ## See also
 

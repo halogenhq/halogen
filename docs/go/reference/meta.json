@@ -2,8 +2,6 @@
   "title": "Server reference",
   "pages": [
     "index",
-    "---Guides---",
-    "contributing",
     "---Reference---",
     "server-api",
     "commands",

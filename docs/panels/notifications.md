@@ -6,7 +6,7 @@ related:
   - panels/realtime
   - panels/languages
   - actions/results
-  - shared/flash-and-errors
+  - shared/routes
 filament: Notification
 api:
   rust: halogen::Notification

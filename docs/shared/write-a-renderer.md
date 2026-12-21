@@ -1,153 +1,90 @@
 ---
-title: "Implement a renderer"
-description: Build a renderer on @halogenhq/core, with its sessions, pages, icons, extensions, CSS hooks, bundle and templates, and pass the conformance suites.
+title: Write a renderer
+description: Connect a frontend to core, package its runtime and test real components against the shared cases.
 type: how-to
 related:
   - shared/renderer-contract
-  - shared/frontend-conformance
   - shared/javascript-core
-  - shared/css-hooks
-prerequisites:
-  - shared/schema
+  - shared/element-contract
 ---
 
-A renderer turns Halogen's contract into an interactive panel. Build its browser package on core, then package its bundle for each language's backend.
+Build a renderer with an Inertia adapter that can draw a page from the [wire contract](schema.md). Start with the [shipped application entry](https://github.com/halogenhq/halogen/blob/main/packages/react/src/app.tsx) and the [bundle requirements](renderer-contract.md).
 
-Before you start, read the [schema](schema.md) and the [renderer requirements](renderer-contract.md). Your language's [renderer guide](../extending/asset-modules.md#renderer-integration) covers the server package, the renderer's declaration and its packaging checks.
+## Resolve a visit
 
-## Establish the package boundary
+1. Map each `PageComponent` to a lazy page import. Type the map against that union so a missing page fails the build. Resolve host names through the registry.
+2. Start `trackVisits`, `followPage` and `followSession` before the first visit. Install `visitOptions`. Connect the flash event to your toast presenter in array order.
+3. Load the catalog and registrations alongside the page. The following helper handles a member page.
 
-Put behavior that needs no framework in `@halogenhq/core`, and let the renderer bind it to its framework's lifecycle and components. Schema types, expressions, form decoding, queries, messages, drawings and the registry take no framework dependency.
+```ts {title="src/prepare.ts"}
+import { keepPageIconNodes, loadCatalog, type SharedProps } from '@halogenhq/core'
+import { loadAssetModules, modulesOf } from '@halogenhq/core/registry'
+import type { PageProps } from '@inertiajs/core'
 
-Keep the framework's controls, the pages' resolution and the drawing in the renderer's package. Import other packages through their public entries, never through another renderer's internal paths.
-
-## Bind the sessions
-
-Core keeps the state that outlives a render in sessions, plain objects of one shape: `subscribe(listener)` returns the function that stops it, and `getSnapshot()` returns the same object until something changes. Bind both to your framework's external store, as React's `useSyncExternalStore` takes them, and call the session's methods from your event handlers. A session that takes options has `setOptions`, which you call after each render.
-
-| Session | Create it | What it runs |
-|---|---|---|
-| `createFormSession` | For each form | Values, validation, live updates, drafts, autosave, conflicts and the save |
-| `createListSession` | For each list | Its visits, the summary that a visit announces and the query that the browser remembers. Call `start()` once the list shows, and the function that it returns when it goes. |
-| `createSelection` | For each list | The selected rows across pages, a range, every matching record but those left out, and the versions that the rows showed |
-| `createAllSummaries` | For each list | The summaries of every record that the list matches, asked for again after another search, filter or tab. Call `start()` once the list shows. |
-| `createFilterLabels` | For each list with filters | The labels of the filters' values: those of the options that the page carries, and those of the records that a filter searching the server has chosen, which it asks the filter's options for. Call `start()` once the filters show. |
-| `createActionRun` | For each page that lists actions | A run, the modal that an action opens first, the action that the address names, an optimistic run with its refusal, and where the focus goes as the modal closes. Pass `run` the trigger, give the modal `finalFocus`, and call `restoreFocus()` once it has closed. |
-| `createActionModal` | For each modal of an action | What the modal shows of its record, read each time it opens while its options say that it `loads` one, with the record's `key`. Call `start()` once the modal is drawn, and the function that it returns when it goes. |
-| `createDatabaseNotifications` | For the notifications' drawer | Its list and the changes that show at once. Call `start()` once the drawer shows, and the function that it returns when it closes. |
-| `createRealtime` | Once for the document | The connection of a panel that broadcasts. It has no snapshot: call `connect(broadcasting)` once the first page has painted. |
-| `createRecordPresence` | For each record's form | Who else has the record open, and the field that each of them is in |
-| `createLiveRecord` | For each record's form | The saves and the deletes of others |
-
-The [feature entries](javascript-core.md#feature-entries) name the entry of each. Import `@halogenhq/core/realtime` dynamically in the layout, so that a panel that doesn't broadcast never loads it.
-
-Mark each record's row or card in a list with `data-record-row`, whose value is its route key, inside the list's `data-halogen-table`. When a run takes an action's trigger away, the action's session gives the focus to the first control of the record that took its place, or to the list's `caption`.
-
-## Resolve every page
-
-Create a typed map of every generated `PageComponent`, each page taking its generated props type. Honor Inertia's once, deferred, optional and partial props as [Page components](pages.md) describes.
-
-Call core's `trackVisits`, `followPage` and [`followSession`](javascript-core.md#an-ended-session) before the first visit, pass its [`visitOptions`](javascript-core.md#the-visits-that-save-the-session) to `createInertiaApp`, and keep the order that [the server expects of requests](renderer-contract.md#requests).
-
-Load the asset modules that each page needs, and the messages at `panel.catalogUrl`, before the page resolves:
-
-```ts {title="app.ts"}
-import { keepPageIconNodes, loadCatalog, type SharedProps } from '@halogenhq/core';
-import { loadAssetModules, modulesOf } from '@halogenhq/core/registry';
-import type { Page, PageProps } from '@inertiajs/core';
-
-async function resolve(name: string, page: Page<SharedProps & PageProps>) {
-    keepPageIconNodes(page.props);
-    const [component] = await Promise.all([
-        pages[name](),
+export async function prepare(page: { component: string, props: SharedProps & PageProps }) {
+    keepPageIconNodes(page.props)
+    await Promise.all([
         loadCatalog(page.props.panel.catalogUrl),
         loadAssetModules(modulesOf(page)),
-    ]);
-    return component;
+    ])
 }
 ```
 
-`modulesOf(page)` picks from `panel.assetModules` each module that lists nothing, and each that lists the page's component, a component that its props name outside the shared `panel`, or the component of a render hook that it shows. `loadAssetModules` imports each module once and links its stylesheets, so a plugin's component paints with the page. It resolves when a module fails too, and records the failure for `describeMissing`.
+Use `keepIconNodes` for flash and standalone JSON data. Resolve `iconNode` before falling back to registered or dynamic icons. Keep the member layout across visits. Give account and consent pages their own layout.
 
-`loadCatalog` loads each URL once, so a visit in the same locale waits for nothing, and one that switches it has its words before the page changes. A catalog's module that fails to load rejects, as a page's own chunk does, and the next page asks for it again. Set the document's `lang` and `dir` from `panel.locale` and `directionOf(translator(props))` as each page shows, since the server writes them on the first page alone.
+## Bind the sessions
 
-For an application's page, read `registeredPage` or the custom element's registration, and keep the panel's persistent layout around it, with its title, breadcrumbs, width and authorized header actions.
+Create each session at the lifetime of the control it manages. Subscribe to changes, pass updated props back and release subscriptions on unmount. Where `start()` returns a cleanup function, call it when the view closes.
 
-## Draw the schema
+| Lifetime | Core helper and responsibility |
+|---|---|
+| Form | `createFormSession` manages values, validation, drafts, live updates, autosave and conflicts. Bind actual inputs and report blur. |
+| List | `createListSession` visits the applied query. `createSelection` tracks keys and versions across pages. `createAllSummaries` follows the matching set. `createFilterLabels` resolves selected labels. |
+| Page and modal | `createActionRun` handles confirmations, linked actions, optimistic updates and focus. `createActionModal` reads record data for each opening. |
+| Notification drawer | `createDatabaseNotifications` loads the list and reflects changes. |
+| Document | `createRealtime` connects after paint. Bind `createRecordPresence` and `createLiveRecord` to the open record. |
 
-Draw every built-in component in each of its states from the frozen corpus. Size a responsive schema value by its container, not by the viewport. Connect each field's label, helper text and errors to its control.
+Dispatch on the schema's `component`. Place children recursively and expose [CSS hooks](design-tokens.md#css-hooks) on the nodes they describe. Pass host controls their typed properties and connect [element events](element-contract.md#events).
 
-Use core's form state and the expressions' semantics, so that a hidden or disabled field is left out the same way in the browser and on the server. Keep the requests' serialization, the version tokens, the optimistic rollback and the validation feedback to the contract. Hold a form with `holdUnsavedForm` while its values aren't saved, so that the page outlives its session.
+## Package the renderer
 
-A missing custom component shows an explanation in its region, and a missing custom page shows the layout's error page. Never leave out a built-in that you don't support without a word.
+Build the entry, pages and shared runtime together. Check that the manifest resolves every import. Include chunks, fonts, the schema version and these generator templates in the server package.
 
-## Draw the icons
+| Template | Substitutions |
+|---|---|
+| `component.field`, `component.column`, `component.entry`, `page.custom` | `name`, `kebab` for names and paths |
+| `extensions.vite.config` | `entry`, `out_dir`, `file_name`, `external`, `build_script`, `watch_script` |
+| `theme.css` | `stylesheet`, `build` |
 
-A response carries the [drawing of each icon](icons.md#drawings) that it names. `keepPageIconNodes(props)` keeps those of a page, its deferred and partial props included. Call `keepIconNodes(value)` with what arrives otherwise, such as the flash of a visit and a broadcast notification. `requestJson` calls it with each answer.
+## Conformance [#frontend-conformance]
 
-Draw an icon's name in this order:
+In Vitest with jsdom, implement `Mount` from `@halogenhq/conformance`. It takes a `Scene` and an `HTMLElement`. Supply the scene's Inertia props, mount production components in the container and return an unmount function. Both steps may be asynchronous. Stub navigation and network boundaries. Restore them after each test.
 
-1. `iconNode(name)` returns the drawing of a name that a response brought, a Lucide icon's or an icon set's `custom:` one. Pass it to the component of your Lucide package that draws a list of nodes, as `lucide-react`'s `Icon` does, under the name that your framework gives each SVG attribute, such as `fillRule` for `fill-rule`.
-2. Any other `custom:` name is an icon of the host's asset module, whose nodes `registeredIcon` returns, without the prefix, in the browser after hydration, since a server-rendered page runs no asset module. One that isn't registered leaves its place empty.
-3. Any other Lucide name comes from the browser alone, such as from a host's component. Load your Lucide package's dynamic icon on the first one, behind a placeholder of the icon's size.
+Register the suites as in the [renderer test](https://github.com/halogenhq/halogen/blob/main/packages/react/src/corpus.test.tsx). Pass the exact Lucide dependency version your renderer pins.
 
-Load that dynamic icon on no built-in page. Its map names the file of every icon, and each icon is then a request of its own.
+```ts {title="src/corpus.test.ts"}
+// @vitest-environment jsdom
+import { runActions, runCorpus, runElements, runList } from '@halogenhq/conformance'
+import pkg from '../package.json' with { type: 'json' }
+import { mount } from './mount'
 
-## Host extensions
-
-Support custom fields, columns, entries, widgets, render hooks and pages. A framework's component gets core's custom-props types. A custom element gets its props as properties before it connects, updates in place, the field's change and blur events and the page's layout events, as the [element contract](element-contract.md) says.
-
-Draw every [render hook's place](../extending/render-hooks.md#places), apply its resource and page filters with core's `placeOf` and `renderHooksAt`, and request its computed props. Load the custom icons and the editor extensions that the registry holds.
-
-A partial reload or a deferred prop can bring a component whose module the page didn't load. When the registry doesn't hold a name, suspend on `moduleLoading(name, panel.assetModules)` behind the component's placeholder, and look the name up again once it settles. Show the missing component's explanation only when `moduleLoading` returns `undefined`.
-
-## Mark the parts with the CSS hooks
-
-Set the frozen [CSS hooks](css-hooks.md) on the parts they name, with the values and the states that their tables list: the shell, the navigation, sections and cards, modals and sheets, buttons and badges, fields, tables, tabs, widgets, empty states, the login card and toasts. A theme written for one renderer restyles another through them alone, so set no `data-halogen-*` attribute that isn't one of them, and keep a component's own state attributes apart from `data-halogen-state`.
-
-## Build the shared runtime
-
-Build `app.js`, `app.css`, `fonts.css`, `manifest.json`, `version.json`, the four [runtime entries](renderer-contract.md#the-import-map) that every renderer shares and your framework's own. Use your bundler's documented multi-entry configuration and keep each entry's exports. The entries and the feature chunks import the same implementation modules.
-
-Write `version.json` from the `VERSION` that `@halogenhq/core` exports, in the build itself, such as with a plugin that emits the file through the bundler's `emitFile`, so that the bundle always declares the schema version of the core it runs. The [schema version](renderer-contract.md#schema-version) section shows the React renderer's plugin.
-
-The server serves the bundle under `/vendor/halogen-{id}/`, and an application's module reaches the runtime through the import map. Split the code with dynamic imports, so that a chart, an editor or an extension doesn't make the shell load every feature.
-
-To let a panel render its pages on the server, build [`ssr.js`](renderer-contract.md#render-on-the-server) from the same components in a second build, with every package inlined.
-
-Import core's preset, tokens and fonts. Keep the request's CSP nonce on the styles and scripts created at run time. Export the panel's stylesheet from the npm package, for the application's theme to import.
-
-## Provide the generator templates
-
-Keep the six [generator templates](renderer-contract.md#generator-templates) in a `stubs` directory of the renderer's frontend package, the one source that each backend's package copies. Fill each template in the package's tests as the generators fill it, and type-check the result with your framework's compiler, so that a template that doesn't compile fails in the renderer's own tests rather than in an application's build. The React renderer's `src/stubs.test.ts` writes its component and page templates beside a props type, and its Vite template with the import map's specifiers, and checks them with TypeScript's compiler.
-
-The Vite template builds the application's asset module in library mode into a directory of its own, with `build.manifest: 'manifest.json'` and the default chunk names, as the [asset module contract](asset-module-contract.md#vite-builds) describes.
-
-## Supply the conformance adapter
-
-`@halogenhq/conformance`, published on npm at the version of `@halogenhq/core`, takes a mount function:
-
-```ts {title="src/conformance.test.ts"}
-import { runActions, runCorpus, runElements, runList } from '@halogenhq/conformance';
-import pkg from '../package.json' with { type: 'json' };
-import { mount } from './conformance-mount';
-
-runCorpus({ mount, lucide: pkg.dependencies['lucide-react'] });
-runElements({ mount });
-runList({ mount });
-runActions({ mount });
+runCorpus({ mount, lucide: pkg.dependencies['lucide-react'] })
+runElements({ mount })
+runList({ mount })
+runActions({ mount })
 ```
 
-Use your renderer's own Lucide dependency key: `runCorpus` fails when it isn't the contract's Lucide release. `mount(scene, container)` draws the scene and returns, or resolves to, the function that unmounts it. The adapter draws through the real renderer rather than replacing its controls with test markup. `runList` and `runActions` read the visits that your list and your actions ask Inertia's router for, which core's sessions send. The [frontend testing guide](frontend-conformance.md) covers the suites' setup and what each failure means.
+```sh
+npx vitest run src/corpus.test.ts
+```
 
-## Verify the complete panel
+| Suite | What to verify |
+|---|---|
+| `runCorpus` | Each supported schema version renders with the pinned icon set. Components follow their container. Keep expectations independent of the renderer. |
+| `runElements` | Fields keep their external labels, filters send changes, layouts project children and custom pages update the header. |
+| `runList` | Sorting, debounced search, filters, tabs and pagination visit the right props. Check both selected keys and matching records with exclusions. |
+| `runActions` | Confirm runs once. Cancel restores focus. Reopening a modal refreshes its record data. A link opens the same modal without executing the action. |
 
-Pass the corpus, element, list and action suites, the template checks, each backend's packaging check and The Forge's browser scenarios for your renderer, under projects of its own. Check loading, an authorization denial, validation, a stale save, keyboard operation and both themes, beyond the static schema.
+For a plugin, call `runPluginElements` from `@halogenhq/conformance/plugin` with `load` to register its module and `cases` describing input and expected output. The [element cases](https://github.com/halogenhq/halogen/blob/main/packages/react/src/plugin-elements.test.ts) run without a panel. Give each case a `name`, `kind`, `component` and `props`. Use `expect` for visible output, `label` and `input` for controls, `children` for layout slots and `layout` for page events. Check the emitted `detail`, console output and accessibility results.
 
-## See also
-
-- **Reference** [Element hosting](element-contract.md)
-- **Reference** [CSS hooks](css-hooks.md)
-- **Reference** [Core JavaScript exports](javascript-core.md)
-- **Reference** [Design tokens](design-tokens.md)
-- **Testing** [Frontend conformance](frontend-conformance.md)
+Finish in a running panel. Exercise partial visits, failed saves, keyboard focus, themes and the [accessibility checks](renderer-contract.md#accessibility) with your host components.

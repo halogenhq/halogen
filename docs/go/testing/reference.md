@@ -127,7 +127,7 @@ A discussion's helpers take the path of the record's page, such as `/admin/order
 
 ## The query string, the panel and the tenant
 
-The query string, the panel and the tenant are parts of the path that a request goes to: `/admin/orders?search=8700&sort=-placed_at`, another panel's `/warehouse/rates`, or `/shops/audio/orders` under the store whose route key is `audio`. [Query strings and saved-view state](../../shared/query.md) lists a table's parameters. These helpers carry what a path doesn't.
+The query string, the panel and the tenant are parts of the path that a request goes to: `/admin/orders?search=8700&sort=-placed_at`, another panel's `/warehouse/rates`, or `/shops/audio/orders` under the store whose route key is `audio`. [Query strings and saved-view state](../../shared/records.md#query) lists a table's parameters. These helpers carry what a path doesn't.
 
 | Helper | Does |
 |---|---|

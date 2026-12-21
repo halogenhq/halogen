@@ -56,4 +56,4 @@ The [`halogentest` package](https://pkg.go.dev/halogenhq.dev/halogen/halogentest
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - How-to: [Write an action](../../actions/index.md#write-an-action)
-- Testing: [Test frontend contracts and accessibility](../../shared/frontend-conformance.md)
+- Testing: [Test frontend contracts and accessibility](../../shared/write-a-renderer.md#frontend-conformance)

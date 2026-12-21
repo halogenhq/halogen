@@ -102,7 +102,7 @@ For a theme, `assert_theme_conforms::<T, R>()` checks that its files load under 
 
 For an [icon set](../../panels/branding.md#icon-sets), `assert_icon_set_conforms::<S>()` checks the rules that the panel's boot checks: an ID in kebab case, each name under it, each drawing of SVG's basic shapes with their geometry and paint attributes, and a drawing for each custom icon that the set gives a place. It also asks for a custom icon of the set's own for every `IconAlias`, which a published set gives, and names each place that keeps the renderer's icon.
 
-Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
+Use [frontend conformance tests](../../shared/write-a-renderer.md#frontend-conformance) for rendering, custom elements and accessibility.
 
 ## See also
 

@@ -89,5 +89,5 @@ For blocked images, inspect `img-src` reports and allow the intended origin. Giv
 ## See also
 
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
-- Reference: [Asset modules, manifests and loading](../../shared/asset-module-contract.md)
+- Reference: [Asset modules, manifests and loading](../../shared/element-contract.md#asset-module-contract)
 - How-to: [Draw custom fields, columns, entries and hook content](../../extending/custom-components.md#draw)

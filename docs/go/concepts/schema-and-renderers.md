@@ -17,7 +17,7 @@ Builders take pointers to the fields of a Laravel Go model and produce schema va
 
 ::include[../../../go/examples/shop/docs/concepts/schema-and-renderers/admin/products.go#concepts/schema-and-renderers/1]{meta='title="admin/products.go"'}
 
-The browser receives field names, labels and options such as `maxLength`. A field's name is its column's, so `category_id` stays snake_case whatever the Go field is called. Labels from a catalog are resolved in the request's locale before serialization. An icon travels as its name and its [drawing](../../shared/icons.md#drawings), so the browser needs no request to show it.
+The browser receives field names, labels and options such as `maxLength`. A field's name is its column's, so `category_id` stays snake_case whatever the Go field is called. Labels from a catalog are resolved in the request's locale before serialization. An icon travels as its name and its [drawing](../../shared/catalog.md#drawings), so the browser needs no request to show it.
 
 Functions, policies and hooks remain server code. Their answers can enter page props; their code doesn't. Expressions passed to `VisibleWhen` are data that both the browser and the server evaluate.
 

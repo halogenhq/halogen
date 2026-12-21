@@ -22,7 +22,7 @@ Separate references keep each fact beside its owner: wire behavior in the neutra
 
 ## Guides
 
-- [Develop and check a contribution](contributing.md): workspace layout, commands and generated sources.
+- [Develop and check a contribution](../../shared/contributing.md#develop): workspace layout, commands and generated sources.
 
 ## Reference
 

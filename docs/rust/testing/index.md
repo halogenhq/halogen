@@ -55,5 +55,5 @@ Look up the request builders, page assertions and fake helpers in the [test kit 
 ## See also
 
 - **Explanation** [The life of a write](../concepts/writes.md)
-- **How-to** [Test frontend contracts and accessibility](../../shared/frontend-conformance.md)
+- **How-to** [Test frontend contracts and accessibility](../../shared/write-a-renderer.md#frontend-conformance)
 - **Reference** [Server events](../reference/events.md)
