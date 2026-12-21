@@ -378,8 +378,8 @@ The contract:
 - **Framework-free components on Custom Elements,** Filament's `JsField` counterpart on the platform's standard: a field, column, entry, widget, render hook or page written as a custom element, in a module typed `CustomElements`, runs on every renderer, which hosts it with properties in and a `halogen-change` event out, in its light DOM. It goes through the plugin boot check and the conformance suite like a renderer's component, and the generators write it with `--element`. A custom page of either kind declares its header actions in Rust with P8's typed page actions, under the same authorization as a schema page's. Each backend keeps one type per kind; the module decides the technology.
 - **The theme contract** is Tailwind 4 with core's preset, D45's tokens and the frozen `data-halogen-*` hooks (P44 T44.5). A host theme targets nothing else, never `data-slot` or a renderer's classes.
 - **Conformance:** every renderer renders the schema corpus and hosts the suite's custom elements through `@halogenhq/conformance`, runs the demo's E2E scenarios as its own Playwright project, with selectors by role, label and text only and axe, and passes `halogen::testing::assert_renderer_conforms::<R>()`.
-- **A gate** in `npm run check` keeps framework names and imports out of the neutral library code and the contract's data: `contract/`, `conformance/`'s data and the runners that read it, `packages/core`, `packages/conformance`, the crates `halogen`, `halogen-schema` and `halogen-macros`, and the Go module's library packages apart from `go/react`. Application code and renderer bindings sit outside it by name: `rust/examples/**`, `go/examples/**`, the browser suite's configuration and specs, and each renderer's packages, `packages/<renderer>`, `rust/halogen-<renderer>` and `go/<renderer>`.
-- **Complete renderers only.** The contract is proved by core's tests, which run with no framework installed, by a fixture renderer in each backend's own tests, by the gate, and by the Vue and Svelte renderers of P71, each complete and held to the same suites as React's. No renderer ships half-built.
+- **A boundary** keeps framework names and imports out of the neutral library code and the contract's data: `contract/`, `conformance/`'s data and the runners that read it, `packages/core`, `packages/conformance`, the crates `halogen`, `halogen-schema` and `halogen-macros`, and the Go module's library packages apart from `go/react`. Application code and renderer bindings sit outside it by name: `rust/examples/**`, `go/examples/**`, the browser suite's configuration and specs, and each renderer's packages, `packages/<renderer>`, `rust/halogen-<renderer>` and `go/<renderer>`. Authors keep the names out; `npm run check` proves that core and the conformance package depend on no UI framework.
+- **Complete renderers only.** The contract is proved by core's tests, which run with no framework installed, by a fixture renderer in each backend's own tests, by that dependency check, and by the Vue and Svelte renderers of P71, each complete and held to the same suites as React's. No renderer ships half-built.
 
 Why: Inertia, which Halogen stands on, is a framework-free core with an adapter per framework, and laravel-rust documents Inertia with React, Vue and Svelte (`LR/docs/documentation.md:28`). Refine shares its logic and a UI test suite across its UI packages the same way (`@refinedev/core`, `@refinedev/ui-tests`). Filament's `JsField` shows that plugin authors want one component for every framework; Custom Elements give it a platform contract that every framework renders and produces, where `JsField`'s `mount` function is Filament's own. Making the split later would move package paths and change the plugin contract after the schema's v1 freeze and after waves K–U had written their frontend code against the old paths, so it runs before them, alone, as wave J3, right after P58.
 
@@ -739,9 +739,9 @@ Amends:
 On 2026-12-14 the maintainer decided how CI is gated, and on 2026-12-17 asked for what doesn't earn its time to go. The workflows in `.github/workflows` hold it:
 - **One check.** `ci.yml`'s `ci` job needs every other job and fails when one fails or is cancelled (re-actors/alls-green); a job that a pull request's areas leave out is an allowed skip. No path filter skips the workflow, since a skipped workflow leaves its required check pending: a `changes` job compares the pull request with its merge base (dorny/paths-filter) and each heavy job runs under `if:` on its areas. A change to CI runs every job, and closing a pull request cancels its run.
 - **The short round** is `ci.yml`'s own jobs. A pull request runs the areas it changes: the frontend's checks and the copies that every backend job tests with (`npm run copies`); Rust's formatting, lints, dependency rules and tests, with the compile-fail cases on the pinned toolchain alone; Go's formatting, lints, vulnerabilities and tests, with The Forge on PostgreSQL and SQLite and Shop's suite once; the docs' links offline and their pages. A push to `main` or to a release branch runs every job. Runs on `main` go one at a time, each to its end, with the newest push next, and nobody cancels one.
-- **The full round** adds `full.yml` to them on the same commit, each night on `main`, on each push to a release branch and by hand, so a night tests what a release waits for. `full.yml` holds only what the short round leaves out: both Forges, Rust Shop, Go Shop's smoke cases and Redirects on the other supported engines (D41), each framework's latest patch, the browser suite with WebKit, the crates' MSRV and packages, each edition's first install in a new application and the plugin it generates, and the docs' links on the web. One leg per framework release, with no product of engines and frameworks.
-- **The browser suite runs on PostgreSQL,** in both editions, sharded in Playwright's image on arm64: in the full round, and on a pull request only when it carries the `e2e` label. The feature tests hold the other engines. Both Forges share the screenshots' baselines, and WebKit's are taken of the Rust Forge alone. The `update snapshots` label retakes the ones that changed in the same image, and Halogen Bot commits them to the pull request's branch, so no baseline comes from a developer's machine.
-- **Each week:** Laravel's next minor, on both `0.x` branches (`laravel.yml`), in a run that fails when Halogen does and that no release waits for (P75 T75.1); and the bench, each edition on PostgreSQL, compared by queries, policy calls and sizes with its previous passing report. A shared runner measures those well and times badly, so a time fails nothing, and a profile is taken by hand.
+- **The full round** adds `full.yml` to them on the same commit, each night on `main`, on each push to a release branch and by hand, so a night tests what a release waits for. `full.yml` holds only what the short round leaves out: both Forges, Rust Shop, Go Shop's smoke cases and Redirects on the other supported engines (D41), each framework's latest patch, the browser suite with WebKit, the crates' MSRV and packages, each edition's first install in a new application and the plugin it generates, and a report of the docs' links on the web. One leg per framework release, with no product of engines and frameworks.
+- **The browser suite runs on PostgreSQL,** in both editions, sharded in Playwright's image on arm64: in the full round, and on a pull request only when it carries the `e2e` label. The feature tests hold the other engines.
+- **Each week:** Laravel's next minor, on both `0.x` branches (`laravel.yml`), in a run that fails when Halogen does and that no release waits for (P75 T75.1); and the bench, each edition on PostgreSQL, a report in the job's summary that compares queries, policy calls, sizes and times with its previous passing report and fails only when a request does. A profile is taken by hand.
 - **Build output.** `build.yml` commits the copies as Halogen Bot after each merge that changes their sources. `deploy.yml` deploys The Forge once a day, since each deploy puts the visitors' data back to the seed.
 - **Caches** are for the jobs that each push runs, and one job writes each, on `main` alone.
 
@@ -936,6 +936,37 @@ Amends:
 - **D74:** the trace and the bundle are measured, with no budget.
 - **P38 T38.4:** size-limit and its gate are gone.
 
+### D88: CI gates correctness and behaviour, never style, wording, pixels or numbers
+
+On 2026-12-21 the maintainer asked for every strict gate that D87 left to go: "còn strict gì nữa không, dọn hết luôn". CI fails on what breaks a user or a contract: a request, a behaviour, a type, a vulnerability, or a lint that catches a bug. It never fails on style, wording, pixels or a number that Filament, Refine, React-Admin, shadcn/ui, Inertia and the Laravel frameworks don't gate. A gate that still tells something runs as a report.
+
+Removed:
+- **Screenshots:** `visual.spec.ts`, its 158 baselines and `visual.css`, WebKit's shots on a pull request, `snapshots.yml`, `update-snapshots.yml` and the `update snapshots` label.
+- **Target sizes in the browser suite:** the 44 px checks on a coarse pointer and the walk that measured every control. axe's WCAG 2.2 AA run, with its `target-size` rule, stays, and so does the tooltip's 24 px test, whose hit area axe can't measure.
+- **Exact widths:** the post form's 320 px aside, the posts list's 240 px column and its 896 px filters modal. The tests keep what they show of the layout.
+- **The export's statement timeout** test.
+- **The docs test's style checks:** the rejected words, which stay in `writing-halogen-docs` as guidance, the headings' order across languages, the phase on each known-missing entry, the outline, the coverage map's rows and the frozen samples' phases. Page parity, `meta.json`, front matter, includes and links stay.
+- **The neutrality check's word search.** Its `npm ls` half, which proves that core and the conformance package depend on no UI framework, stays, and D57's boundary of names stays a rule for authors.
+- **Lints on style:** `react/jsx-no-literals`, the token patterns of `better-tailwindcss/no-restricted-classes` and `playwright/no-raw-locators`. `i18next/no-literal-string` and the `data-selected:` pattern, which finds a selector that never matches, stay.
+- **`ui:check`,** which compared the vendored primitives with shadcn's live registry over the network.
+- **The comparison of `halogenhq/plugin-template`** with what the generators write. The two generators' output is still compared with each other, built and tested.
+
+Reports:
+- **The weekly bench** fails only when a request fails. Its comparison with the last passing report and its query plans are in the job's summary.
+- **The links on the web,** in the full round, are a report in the job's summary. The offline check of the docs' links stays a gate.
+
+Loosened:
+- **Query counts** hold that a page's queries don't grow with its rows, as Filament's `RecordTest` does, in place of an exact list or number. The policy's calls once per record stay exact.
+
+Why: each of these failed runs on changes that broke nothing a user sees: a baseline a pixel off, a word, a heading's order, a registry's new release, a site down for a night, a query added on purpose. The projects that Halogen measures itself against gate none of them.
+
+Amends:
+- **D45:** the layout walk and axe verify the design system, with no screenshots and no target checks, and `components/ui/**` stays as shadcn writes it with no check against its registry.
+- **D57:** the gate is the dependency check; the framework names are a rule for authors.
+- **D63:** the docs test checks page parity, `meta.json`, front matter, includes and links.
+- **D73:** no baselines and no `update snapshots` label; the bench and the web's links report.
+- **P36 T36.12:** accessibility per renderer, with no baselines.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
@@ -988,7 +1019,7 @@ On 2026-12-08 the maintainer found the panel's UI, UX and responsive behaviour n
 It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), whose colours stay and whose brief and specimens go: its type, radius, spacing and layout values were never tokens, and the code drifted from them.
 
 **The layers.**
-- **Primitives:** shadcn's `ui-sdk-nova` components on UI SDK (D54), exactly as the pinned shadcn CLI writes them. `components/ui/**` is never edited; `shadcn add --diff` reports no change, in `npm run check`.
+- **Primitives:** shadcn's `ui-sdk-nova` components on UI SDK (D54), exactly as the pinned shadcn CLI writes them. `components/ui/**` is never edited.
 - **Tokens:** shadcn's token names, with Halogen's additions for type roles, spacing and layout, layers, density, motion, the semantic colours and the surfaces, in `packages/core/css`. Halogen's components use no arbitrary values.
 - **Patterns:** one of each, its look in core's CSS and its behaviour in the renderer: page header, section, toolbar with priority-plus overflow, filter trigger with chips, selection bar, empty state, banner, description list, sticky action bar, status badge, and one colour map.
 - **Page templates:** list, form, View, dashboard, auth, error and custom pages, each made of the patterns.
@@ -1007,7 +1038,7 @@ It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), w
 - **Lists:** cards on a phone, by priority (title, description, badge, meta); a one-row toolbar; filters behind a trigger that opens a popover, or a bottom sheet on a phone, with chips for the active ones, and the inline and aside layouts as opt-ins; bulk actions in a selection bar only while records are selected.
 - **Overlays:** a modal is a centred dialog from `sm` and a bottom sheet below.
 
-**Verification:** screenshots at 390, 768, 1024, 1280, 1440 and 1920 px in both themes, of every page kind, overlay and state, and layout assertions on every page: no overflow, no overlapping controls, no clipped text, touch targets of at least 44 px on touch and 24 px with a mouse, and aligned form rows.
+**Verification:** layout assertions on every page at 390, 768, 1024, 1280, 1440 and 1920 px: no overflow, no overlapping controls, no clipped text and aligned form rows; and axe's WCAG 2.2 AA rules in both themes.
 
 ### D64: The panel keeps its look and gets a detail polish
 
