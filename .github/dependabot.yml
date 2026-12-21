@@ -18,7 +18,6 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
-    versioning-strategy: increase-if-necessary
     # The lock file holds laravel-rust's minimum, which every pull request tests; full.yml tests its latest (D20). Its
     # Inertia crate moves with it.
     ignore:
