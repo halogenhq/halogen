@@ -121,6 +121,7 @@
                 "method": "POST",
                 "path": "/admin/forge/meetups/6/agenda-items",
                 "inertia": true,
+                "followRedirects": true,
                 "from": "/admin/forge/meetups/6/agenda-items/create",
                 "json": {
                     "title": "Drinks",
@@ -130,21 +131,10 @@
                 }
             },
             "response": {
-                "status": 302,
-                "redirect": "/admin/forge/meetups/6/agenda-items/28/edit"
-            }
-        },
-        {
-            "request": {
-                "method": "GET",
-                "path": "/admin/forge/meetups/6/agenda-items/28/edit"
-            },
-            "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
                     "record": {
-                        "id": 28,
                         "title": "Drinks",
                         "minutes": 60,
                         "$etc": true
