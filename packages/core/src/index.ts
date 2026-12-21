@@ -149,6 +149,7 @@ export {
 } from './toast';
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
 export { UNDO_ACTION, undoUrl, forgetUndo } from './undo';
+export { previewRestore, restorableFields, restoreWrite } from './activity-restore';
 export { endSession, followSession, holdUnsavedForm } from './session-ended';
 export { MAX_WIDTHS, fieldWidth } from './width';
 export {
