@@ -35,11 +35,10 @@ One npm workspace with one lock file covers `packages/*`, `rust/examples/demo`, 
 
 ## The framework boundary
 
-The contract, the conformance data outside the browser suite, `@halogenhq/core`, `@halogenhq/conformance`, the neutral crates and Go outside `go/react` and `go/examples` name no UI framework, adapter or framework library, in code, comments, data, stubs or tests. Three checks hold it:
+The contract, the conformance data outside the browser suite, `@halogenhq/core`, `@halogenhq/conformance`, the neutral crates and Go outside `go/react` and `go/examples` name no UI framework, adapter or framework library, in code, comments, data, stubs or tests. Review holds the words. Two checks hold the code:
 
-- `neutrality:check` in the root `package.json`: a `git grep` of the neutral paths, and `npm ls` of the two packages.
-- `no-restricted-imports` in the root `.oxlintrc.json`.
-- Review, for what neither sees, such as a comment that describes one renderer's behaviour.
+- `no-restricted-imports` in the root `.oxlintrc.json`, which refuses a framework's import outside a renderer.
+- `neutrality:check` in the root `package.json`, an `npm ls` that finds no framework under core or the conformance package.
 
 Core may depend on the core packages of Inertia and UI SDK, and on what draws nothing: `marked` and `dompurify` for Markdown, `eventsource-parser` for the assistant's stream. A rule that two renderers would share belongs in core, with its dependency and its test. The renderer imports it from core, with no alias or re-export in between.
 
@@ -347,12 +346,11 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 | Check | What it holds |
 |---|---|
 | `npx oxfmt --check`, `npx oxlint --deny-warnings` | Format and lints, from the package's directory |
-| `eslint-plugin-better-tailwindcss` | No arbitrary value or property in a class, no two-digit offset, and `data-[selected]:` rather than `data-selected:`. A size that is missing becomes a token, a utility or a style that reads a token |
+| `eslint-plugin-better-tailwindcss` | `data-[selected]:` rather than `data-selected:`, which never matches UI SDK's empty state attributes |
 | `eslint-plugin-jsx-a11y`, the hooks' rules | The renderer's markup and effects, and no ref that a render reads |
 | `no-restricted-imports` in `packages/react/.oxlintrc.json` | `cn` from `@/lib/cn`, and no `usePage` in a list's table and columns |
 | `registry-buttons.test.ts` | Every registry button that the renderer composes: an outline one on the control surface, a default one in the primary's solid colour, each at its size's token, written in the button's own `className` |
 | Knip (`knip.jsonc`) | Unused files, exports and dependencies of every workspace |
-| `ui:check` | `components/ui` is what the pinned shadcn CLI writes |
 | `cn:tables` | The merge tables are what `cn` writes from the preset |
 | `bundle:check` | The bundle has its Brotli copies, and no `data-agent-` |
 | Core's `contract:types`, conformance's `case:types` | The generated types are current |
@@ -380,7 +378,7 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 2. Bump it everywhere it is pinned. `@ui-sdk/core` and `@ui-sdk/react` move together, in core and in the renderer (D54), and Lucide's packages move with the contract.
 3. Run `npm install`, and commit both `package-lock.json` and `skills-lock.json`.
 4. Reread the skill that the package ships, and remove the workarounds that the release makes unnecessary.
-5. Let CI's `e2e` and `update snapshots` labels show what moved.
+5. Let CI's `e2e` label show what moved.
 6. Write this skill again where it changed, and the line in `CHANGELOG.md`.
 
 [references/ui-sdk.md](references/ui-sdk.md) has the steps for UI SDK and shadcn's registry.

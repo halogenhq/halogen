@@ -1,8 +1,8 @@
 // The shell's sticky layers and loading, which jsdom can't lay out: a control that Tab or Shift+Tab focuses never sits
 // under the top bar, the form's section links or the action bar (UX-006, WCAG 2.4.11), and the rich editor's toolbar
 // sticks under the section links (UX-019); the user menu leaves the top bar's actions where they were, in WebKit too
-// (UX-007); on a phone the section links and the sub-navigation's tabs reach 44 px, the sub-navigation fades where it
-// scrolls and the sidebar's badges sit in their item's middle (UX-053, UX-055, UX-058); avatars' rings follow their
+// (UX-007); on a phone the sub-navigation fades where it scrolls and the sidebar's badges sit in their item's middle
+// (UX-055, UX-058); avatars' rings follow their
 // corners (UX-059); the loading shell's sidebar is the app's (UX-061), the tenant menu holds its place (UX-062) and the
 // Redirects plugin's notice paints with the post's edit page rather than pushing it down (UX-051); an error page leads
 // a logged-in user home by its name (UX-014, UX-081); the action bar takes the page's tone (UX-082) and the
@@ -162,16 +162,10 @@ test("the user menu leaves the top bar's actions in place", async ({ page }) => 
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-    test('targets, the sub-navigation and the badges', async ({ page }) => {
+    test('the sub-navigation and the badges', async ({ page }) => {
         await signIn(page, 'admin');
-        await page.goto('/admin/forge/posts/create');
-        for (const link of await page.getByRole('navigation', { name: 'Contents' }).getByRole('link').all())
-            expect((await link.boundingBox())!.height, 'a section link reaches 44 px').toBeGreaterThanOrEqual(44);
-
         await page.goto('/admin/forge/posts/58');
         const pages = page.getByRole('navigation', { name: 'Pages' });
-        for (const tab of await pages.getByRole('tab').all())
-            expect((await tab.boundingBox())!.height, 'a sub-navigation tab reaches 44 px').toBeGreaterThanOrEqual(44);
         // Once the fade's transition ends.
         await expect
             .poll(

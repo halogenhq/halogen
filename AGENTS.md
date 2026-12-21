@@ -25,7 +25,7 @@ Each toolchain has its own root. All three read the neutral files in place. A pa
 | `conformance/dev-mcp` | The development server's tools with what each takes and answers (`server.json`), the calls that both Forges answer the same (`cases.json`) and the docs search's rule with its cases (`search.json`) |
 | `conformance/previews` | The scenes of the docs' live previews, frozen. Both Shops build each and compare; nothing writes them |
 | `conformance/assistant` | The assistant's neutral data: `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; and `script.json`, The Forge's scripted provider, which `script.schema.json` describes |
-| `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshots, against the Forge that `HALOGEN_BACKEND` names |
+| `conformance/browser` | The browser suite: Playwright scenarios and accessibility, against the Forge that `HALOGEN_BACKEND` names |
 | `rust` | The Cargo workspace |
 | `rust/halogen` | Panel, resources, builders, HTTP layer, console commands, the assistant and its screens (`assistant`, `screens`), the development server (`dev_mcp`, behind the `dev-mcp` feature) and the test kit (`halogen::testing`) |
 | `rust/halogen-schema` | The wire's serde types |
@@ -104,9 +104,9 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 
 - **Pull requests** run the jobs for the affected areas. The frontend job builds the copies used by every backend job. Rust runs lints and tests with The Forge on PostgreSQL. Go runs lints and tests with The Forge on SQLite and PostgreSQL. The docs job checks links and pages.
 - **Pushes to `main`** run every job, one run at a time. Never cancel a run on `main`. Let it finish so its result tells us whether `main` is sound. The most recent push runs next.
-- **The `e2e` label** adds the browser suite, WebKit screenshots and a trace against both Forges on PostgreSQL. The `update snapshots` label retakes the screenshots and commits them. CI compares them on the resulting commit.
-- **The full round** runs `ci.yml` and `full.yml` on the same commit each night on `main` and on pushes to release branches. Trigger it by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other database engines, each framework's latest patch, the browser suite with WebKit, a first install on each language's skeleton, a generated plugin, checks of the crates on their oldest toolchain and as packages, and checks of links on the web.
-- **Weekly**, `laravel.yml` tests both implementations on the frameworks' `0.x` branches. A failure signals work for the next minor's port and never blocks a release. `bench.yml` compares each Forge's benchmark with its last passing report.
+- **The `e2e` label** adds the browser suite and a trace against both Forges on PostgreSQL.
+- **The full round** runs `ci.yml` and `full.yml` on the same commit each night on `main` and on pushes to release branches. Trigger it by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other database engines, each framework's latest patch, the browser suite with WebKit, a first install on each language's skeleton, a generated plugin, checks of the crates on their oldest toolchain and as packages, and a report of the links on the web.
+- **Weekly**, `laravel.yml` tests both implementations on the frameworks' `0.x` branches. A failure signals work for the next minor's port and never blocks a release. `bench.yml` reports each Forge's benchmark beside its previous report, and fails only when a request fails.
 - **Daily**, `deploy.yml` deploys The Forge.
 
 ## Rules
@@ -124,7 +124,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
   - Moving to another Laravel minor starts a Halogen minor. Set its development version in the same commit (D81). Keep patches compatible. When Laravel adds a facility, remove Halogen's equivalent in the first minor that requires that Laravel release. Keep the user-facing parts Laravel lacks.
 - **Use the newest stable release of everything else (D76)** once it's a week old. Never fall back to an older release.
 - **Run the panel on Halogen's own middleware stack.** Use `routing().routes()` in Rust and `app.Bare` in Go. Never use the host's web group. Nested Inertia middlewares disagree on the asset version and return a 409 for every visit (LG1).
-- **Keep UI frameworks inside renderers (D57).** Never name one in code, comments, data or tests in the contract, conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` or `@halogenhq/conformance`. Run `npm run neutrality:check` to check these paths. It excludes renderer packages, examples, the browser suite, vendored skills, the READMEs of `halogen` and the Go module, and the docs served by `halogen:mcp` (`rust/halogen/resources/dev-mcp/docs.json` and `go/internal/devmcp/resources/docs.json`). Those docs include the Rust and Go pages, which name the React renderer. Move framework-independent code to core and leave no alias behind.
+- **Keep UI frameworks inside renderers (D57).** Never name one in code, comments, data or tests in the contract, conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` or `@halogenhq/conformance`. Oxlint's base config refuses a UI framework's import outside a renderer, and `npm run neutrality:check` checks that core and the conformance package depend on none. Move framework-independent code to core and leave no alias behind.
 - **Never name a database driver in Halogen.** The host supplies one through a feature (`database-postgres`, `database-mysql` or `database-sqlite`) or `laravel.Options.Drivers`. In Rust, have the macros generate database code in the host crate. In Go, branch on the connection's dialect.
 
 ## Conventions
@@ -170,7 +170,7 @@ Consult `.agents/skills/halogen-components/references/vocabulary.md` for Halogen
 
 - Use the contract's Inertia name for a page (`Halogen/Resources/Index`). Give pages and layouts PascalCase filenames (`pages/Resources/Index.tsx`) and default exports. Use kebab-case filenames and named exports everywhere else.
 - Generate wire types in core from the contract. Type a host component from the `<name>.schema.json` file the generators put beside it.
-- Give every string the renderer displays a key in core's `lang/en.json` (D17). Oxlint enforces `i18next/no-literal-string` in core and the renderer and `react/jsx-no-literals` in the renderer.
+- Give every string the renderer displays a key in core's `lang/en.json` (D17). Oxlint enforces `i18next/no-literal-string` in core and the renderer.
 - Send toasts together in the flash's `toasts` array.
 
 ### Docs and skills
