@@ -6,7 +6,7 @@ related:
   - infolists/entry-basics
   - tables/text-column
   - resources/view-page
-  - panels/time-zones
+  - panels/languages
   - testing/resources
 prerequisites:
   - infolists
@@ -97,7 +97,7 @@ Use [entry options](entry-basics.md) for labels, grid position, access, links an
 
 ## Text
 
-Pass the entries to `entries.New`. Each formatter changes how the value looks and leaves the record's value as it is. A prefix and a suffix take words or a [catalog label](../panels/languages.md#label-your-own-fields-from-a-catalog).
+Pass the entries to `entries.New`. Each formatter changes how the value looks and leaves the record's value as it is. A prefix and a suffix take words or a [catalog label](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Prefix
 
@@ -169,7 +169,7 @@ A monospaced SKU makes its characters easier to compare. The theme supplies the 
 
 ### Icon
 
-Pass an [icon](../panels/icons.md) to `Icon`. A map pin marks the shipping country. For an icon that your asset module provides, use `schema.CustomIcon`.
+Pass an [icon](../../panels/branding.md#icons) to `Icon`. A map pin marks the shipping country. For an icon that your asset module provides, use `schema.CustomIcon`.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/11]{meta='title="admin/orders.go"'}
 
@@ -229,7 +229,7 @@ Pass `table.ValueLabel` pairs of a value and its words to `Labels`, or of a valu
 
 ## Dates and times
 
-The request's locale writes dates and times. A timestamp shows in the viewer's [time zone](../panels/time-zones.md), which decides its day and its time. A `date.Date` and a time of day name no instant, so they show what the field holds in every zone. A timestamp without a date setter shows its date and time.
+The request's locale writes dates and times. A timestamp shows in the viewer's [time zone](../../panels/languages.md#time-zones), which decides its day and its time. A `date.Date` and a time of day name no instant, so they show what the field holds in every zone. A timestamp without a date setter shows its date and time.
 
 ### Calendar date [#date]
 

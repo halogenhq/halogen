@@ -4,8 +4,8 @@ description: Build typed resource URLs across panels, open action modals, and pr
 type: how-to
 related:
   - resources/labels-and-urls
-  - notifications/reference
-  - panels/multiple-panels
+  - panels/notifications
+  - panels
   - resources/record-pages
 prerequisites:
   - resources
@@ -60,6 +60,6 @@ Only prefill values you can expose in a URL. The server still validates input an
 
 ## See also
 
-- Reference: [Notification options](../notifications/reference.md)
+- Reference: [Notification options](../../panels/notifications.md#options)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

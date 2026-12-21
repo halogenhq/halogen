@@ -1,6 +1,5 @@
-// Package admin holds the orders resource that counts its pending orders
-// beside its item, of the page "Organize the navigation"
-// (docs/go/panels/navigation.md).
+// Package admin holds the orders resource that counts its pending orders beside
+// its item for docs/panels/navigation.md.
 package admin
 
 //#region panels/navigation/3

@@ -84,10 +84,10 @@ import (
 	sectionandfieldset "shop/docs/layouts/section-and-fieldset/admin"
 	layouttabs "shop/docs/layouts/tabs/admin"
 	wizard "shop/docs/layouts/wizard/admin"
-	broadcast "shop/docs/notifications/broadcast/admin"
-	databasenotifications "shop/docs/notifications/database/admin"
-	cancelled "shop/docs/notifications/database/notifications"
-	notificationoptions "shop/docs/notifications/reference/notifications"
+	broadcast "shop/docs/panels/notifications/broadcast/admin"
+	databasenotifications "shop/docs/panels/notifications/database/admin"
+	cancelled "shop/docs/panels/notifications/database/notifications"
+	notificationoptions "shop/docs/panels/notifications/reference/notifications"
 	definition "shop/docs/resources/definition/admin"
 	editpage "shop/docs/resources/edit-page/admin"
 	resources "shop/docs/resources/index/admin"
@@ -571,21 +571,21 @@ func overview(stat func() *widgets.Stat) func() any {
 
 // The Rust scene draws it as its one toast.
 var toastScenes = map[string]func() *halogen.Notification{
-	"notifications/broadcast/3":  broadcast.LowStockNotification,
-	"notifications/broadcast/5":  broadcast.SoldOutNotification,
-	"notifications/database/5":   databasenotifications.LowStockNotification,
-	"notifications/database/7":   databasenotifications.SoldOutNotification,
-	"notifications/database/9":   cancelled.CancelledNotification,
-	"notifications/reference/1":  notificationoptions.SavedNotification,
-	"notifications/reference/2":  notificationoptions.ShippedNotification,
-	"notifications/reference/3":  notificationoptions.OutOfStockNotification,
-	"notifications/reference/4":  notificationoptions.ShippingFailedNotification,
-	"notifications/reference/5":  notificationoptions.StockNotification,
-	"notifications/reference/6":  notificationoptions.GiftNotification,
-	"notifications/reference/7":  notificationoptions.ShippingNotification,
-	"notifications/reference/8":  notificationoptions.ColoredShippingNotification,
-	"notifications/reference/9":  notificationoptions.OrderNotification,
-	"notifications/reference/12": notificationoptions.PriceListNotification,
+	"panels/notifications/broadcast-3":  broadcast.LowStockNotification,
+	"panels/notifications/broadcast-5":  broadcast.SoldOutNotification,
+	"panels/notifications/database-5":   databasenotifications.LowStockNotification,
+	"panels/notifications/database-7":   databasenotifications.SoldOutNotification,
+	"panels/notifications/database-9":   cancelled.CancelledNotification,
+	"panels/notifications/reference-1":  notificationoptions.SavedNotification,
+	"panels/notifications/reference-2":  notificationoptions.ShippedNotification,
+	"panels/notifications/reference-3":  notificationoptions.OutOfStockNotification,
+	"panels/notifications/reference-4":  notificationoptions.ShippingFailedNotification,
+	"panels/notifications/reference-5":  notificationoptions.StockNotification,
+	"panels/notifications/reference-6":  notificationoptions.GiftNotification,
+	"panels/notifications/reference-7":  notificationoptions.ShippingNotification,
+	"panels/notifications/reference-8":  notificationoptions.ColoredShippingNotification,
+	"panels/notifications/reference-9":  notificationoptions.OrderNotification,
+	"panels/notifications/reference-12": notificationoptions.PriceListNotification,
 }
 
 // The test registers it alone in Shop's panel, to serve its page on Shop's seed.

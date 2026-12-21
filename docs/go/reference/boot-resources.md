@@ -108,7 +108,7 @@ Give a dashboard with a slug a `Title`, words or a catalog's label, which its pa
 
 ### A custom page without a title
 
-A custom page's title is its definition's `Title(ctx)` method, which runs on each request in the request's locale, so the boot has no title to check. Return the page's words from `Title`, or set them for one panel with `NewCustomPage(page).Title(...)`, which takes words or a catalog's label. [Integrate a custom page](../pages/custom-pages.md) declares one.
+A custom page's title is its definition's `Title(ctx)` method, which runs on each request in the request's locale, so the boot has no title to check. Return the page's words from `Title`, or set them for one panel with `NewCustomPage(page).Title(...)`, which takes words or a catalog's label. [Integrate a custom page](../../panels/pages.md#custom-pages) declares one.
 
 ### A custom page's component
 
@@ -220,7 +220,7 @@ halogen: the admin panel's orders resource: its form: the form's component 1: a 
 
 ## Pages, record pages and dashboards
 
-A schema page's and a record page's form binds the page's data type, a struct in place of a model's row, so it has no table of its own. Its relationship selects read through the related models' resources. [Build a page from fields, tables and widgets](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
+A schema page's and a record page's form binds the page's data type, a struct in place of a model's row, so it has no table of its own. Its relationship selects read through the related models' resources. [Build a page from fields, tables and widgets](../../panels/pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
 
 ### A unique rule without its column
 

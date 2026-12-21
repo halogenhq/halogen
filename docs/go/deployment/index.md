@@ -26,7 +26,7 @@ The renderer's Go package embeds its bundle, and a plugin's module its asset mod
 - [Check a release with halogen:doctor](doctor.md)
 - [Run workers, scheduling and pruning](workers.md)
 - [Store uploads and generated files](files.md)
-- [Run realtime in production](realtime.md)
+- [Run realtime in production](../../panels/realtime.md#production)
 - [Diagnose and tune performance](performance.md)
 - [Render pages on the server](server-rendering.md)
 - [Trace requests and audit security](observability.md)

@@ -77,7 +77,7 @@ A phone order can start with the time the team takes the call. `DefaultFunc` can
 
 ## Time
 
-An instant shows in the [request's time zone](../panels/time-zones.md) and travels back in UTC as RFC 3339. For a wall time on a `time.Time` column, use `WithoutTimezone`. It keeps the clock reading that the user sees, sends it without an offset and stores those components in UTC.
+An instant shows in the [request's time zone](../../panels/languages.md#time-zones) and travels back in UTC as RFC 3339. For a wall time on a `time.Time` column, use `WithoutTimezone`. It keeps the clock reading that the user sees, sends it without an offset and stores those components in UTC.
 
 ### Calendar days [#without_time]
 

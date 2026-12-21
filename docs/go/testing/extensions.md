@@ -85,7 +85,7 @@ The check covers the renderer's ID, its schema version, the bundle's files, the 
 
 For a theme, [`halogentest.AssertThemeConforms(t, theme, renderer)`](../extending/themes.md#check-the-theme) checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../shared/themes.md#the-contracts-version) that the theme targets. Contrast is checked in each mode and density, outside media queries.
 
-For an [icon set](../panels/icons.md#icon-sets), [`halogentest.AssertIconSetConforms(t, set)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertIconSetConforms) checks the rules that the panel's `Register` checks: an ID in kebab case, each name under it, each drawing of SVG's basic shapes with their geometry and paint attributes, and a drawing for each custom icon that the set gives an alias. It also asks for a custom icon of the set's own for every `IconAlias`, which a published set gives, and names each alias that keeps the renderer's icon.
+For an [icon set](../../panels/branding.md#icon-sets), [`halogentest.AssertIconSetConforms(t, set)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertIconSetConforms) checks the rules that the panel's `Register` checks: an ID in kebab case, each name under it, each drawing of SVG's basic shapes with their geometry and paint attributes, and a drawing for each custom icon that the set gives an alias. It also asks for a custom icon of the set's own for every `IconAlias`, which a published set gives, and names each alias that keeps the renderer's icon.
 
 Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
 

@@ -10,7 +10,6 @@ use app::{admin, models};
 pub mod built_in_actions;
 pub mod bulk_actions;
 pub mod confirmation;
-pub mod key_bindings;
 pub mod modals;
 pub mod optimistic;
 pub mod placing_actions;

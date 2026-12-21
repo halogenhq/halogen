@@ -5,7 +5,7 @@ type: reference
 related:
   - tables/text-column
   - tables/column-basics
-  - panels/time-zones
+  - panels/languages
   - testing/tables
 prerequisites:
   - tables
@@ -298,7 +298,7 @@ Use [table assertions](../testing/tables.md) for the raw decimal strings and tim
 
 ## See also
 
-- How-to: [Time zones and formatting](../panels/time-zones.md)
+- How-to: [Time zones and formatting](../../panels/languages.md#time-zones)
 - Reference: [Relationship and aggregate columns](relationship-columns.md)
 - Explanation: [The schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Test tables](../testing/tables.md)

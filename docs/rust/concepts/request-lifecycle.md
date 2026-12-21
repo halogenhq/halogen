@@ -6,7 +6,7 @@ related:
   - concepts/authorization
   - concepts/writes
   - concepts/schema-and-renderers
-  - panels/middleware
+  - panels
 ---
 
 A request to `/admin/orders/10263/edit` has to establish who is asking, which order is reachable and whether editing is permitted. That sequence explains the difference between a login redirect, a missing record and a policy denial.
@@ -59,7 +59,7 @@ Scoping before policy checks avoids revealing whether an unreachable key exists.
 
 ## See also
 
-- How-to: [Add panel middleware](../panels/middleware.md)
+- How-to: [Add panel middleware](../../panels/index.md#middleware)
 - Explanation: [Policies and record scopes](authorization.md)
 - Reference: [Routes and query strings](../reference/routes.md)
 - Testing: [Test resources](../testing/resources.md)

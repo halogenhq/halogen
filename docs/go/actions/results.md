@@ -3,8 +3,7 @@ title: Return an action's result
 description: Return action toasts, notification buttons, redirects, downloads, partial-work reports and data for API clients.
 type: how-to
 related:
-  - notifications/toasts
-  - notifications/database
+  - panels/notifications
   - actions/undo
   - actions/reference
 prerequisites:
@@ -33,7 +32,7 @@ Pass a `halogen.Notification` to `action.Notify` when a title alone doesn't expl
 
 ::include[../../../go/examples/shop/docs/actions/results/admin/cancel_order.go#actions/results/1]{meta='title="admin/cancel_order.go"'}
 
-[Notification options](../notifications/reference.md) cover the styling, duration, body and buttons. An action's result uses the same notification builder as the other deliveries.
+[Notification options](../../panels/notifications.md#options) cover the styling, duration, body and buttons. An action's result uses the same notification builder as the other deliveries.
 
 ## Run an action from a toast
 

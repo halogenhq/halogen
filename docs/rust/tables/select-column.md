@@ -71,7 +71,7 @@ Use `SelectColumn::options` to choose the wording and order of the options. Here
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/select_column.rs#tables/select-column/4]{meta='preview="A Status column of selects with the sample’s own labels: On its way, Packing and Waiting for payment."'}
 
-Pass `(value, label)` pairs in display order. Each call replaces the previous set. A label can be text or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) that Halogen resolves in the request's locale.
+Pass `(value, label)` pairs in display order. Each call replaces the previous set. A label can be text or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog) that Halogen resolves in the request's locale.
 
 Each value must serialize to a string or number. Halogen converts numbers to text and checks that the column can decode each value. A duplicate or invalid value causes a panic at boot.
 
@@ -133,7 +133,7 @@ ProductResource's SelectColumn `category_id` chooses a related record, so the fo
 
 ### Empty value text [#placeholder]
 
-An empty select shows a dash by default. Pass text or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) to `placeholder` to change it. On a nullable column, choosing the empty option clears the value.
+An empty select shows a dash by default. Pass text or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog) to `placeholder` to change it. On a nullable column, choosing the empty option clears the value.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.placeholder)
 

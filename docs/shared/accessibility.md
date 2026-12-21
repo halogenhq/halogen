@@ -21,7 +21,7 @@ Images need meaningful alternative text or an explicit decorative declaration. I
 
 ## Keyboard and focus
 
-The shell exposes **Skip to content**. Dialogs contain focus while open and return it to the trigger when closed. Menus, tabs, selects and reorderable lists provide their documented keyboard interactions. The [shortcut reference](keyboard-shortcuts.md) lists panel-specific keys and their contexts.
+The shell exposes **Skip to content**. Dialogs contain focus while open and return it to the trigger when closed. Menus, tabs, selects and reorderable lists provide their documented keyboard interactions. The [shortcut reference](../panels/command-palette.md#keyboard-shortcuts) lists panel-specific keys and their contexts.
 
 After a page visit, route focus moves to useful content. After failed validation, focus reaches the first invalid control. Sticky headers and action bars leave focused controls visible through the shared scroll offsets.
 

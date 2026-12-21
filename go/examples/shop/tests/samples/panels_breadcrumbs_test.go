@@ -8,7 +8,7 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
-	breadcrumbs "shop/docs/panels/breadcrumbs/admin"
+	breadcrumbs "shop/docs/panels/navigation/breadcrumbs/admin"
 	"shop/tests"
 )
 

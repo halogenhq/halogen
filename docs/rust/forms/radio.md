@@ -59,7 +59,7 @@ error[E0277]: a boolean component can't show a column of type `OrderStatus`
 
 ## Options and values
 
-A radio's options come from `options` and `enum_options`, which each add to the list, or from `boolean` alone. An option's label is what the user reads, words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Its value is what the column decodes. The server refuses a value outside the options.
+A radio's options come from `options` and `enum_options`, which each add to the list, or from `boolean` alone. An option's label is what the user reads, words or a [catalog's key](../../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Its value is what the column decodes. The server refuses a value outside the options.
 
 A radio that names no source of options has no value that a save could choose, so the panel fails to boot. An `options` call over an empty list boots, and a save then chooses no value.
 

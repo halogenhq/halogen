@@ -80,7 +80,7 @@ Each option's value must decode as the column's type, or as its items' type on a
 | [Leading icon](#prefix_icon) | `prefix_icon` | `Icon` | Puts an icon before the control. |
 | [Trailing icon](#suffix_icon) | `suffix_icon` | `Icon` | Puts an icon after the control. |
 
-A `Label` is words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. [Field basics](field-basics.md) covers the options that every field shares, and [Relationship selects](relationship-select.md) the choices of related records.
+A `Label` is words or a [catalog's key](../../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. [Field basics](field-basics.md) covers the options that every field shares, and [Relationship selects](relationship-select.md) the choices of related records.
 
 ## Options and values
 

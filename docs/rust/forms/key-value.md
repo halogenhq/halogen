@@ -48,7 +48,7 @@ error[E0277]: a key-value field can't edit a column of type `Option<String>`
 
 ## Labels
 
-Column labels say what each half of a row holds. Placeholders give examples until the user types. Each takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+Column labels say what each half of a row holds. Placeholders give examples until the user types. Each takes words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Key column label [#key_label]
 

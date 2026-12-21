@@ -5,7 +5,7 @@ type: how-to
 related:
   - actions/write-an-action
   - actions/bulk-actions
-  - actions/key-bindings
+  - panels/command-palette
   - actions/built-in-actions
 prerequisites:
   - actions
@@ -78,7 +78,7 @@ Implement `PageAction<ShopDashboard>` for `ArchiveSoldOut`. The handler finds ac
 
 ::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/3]{meta='title="src/admin/dashboard.rs"'}
 
-Use `header_actions` on a dashboard, schema page or [custom page](../../shared/custom-pages.md). The endpoint checks both page admission and action authorization. `count_badge_with` reads a badge for the current user, which loads after the page. Denied actions disappear unless you choose a tooltip or notification.
+Use `header_actions` on a dashboard, schema page or [custom page](../../panels/pages.md#draw-a-custom-page). The endpoint checks both page admission and action authorization. `count_badge_with` reads a badge for the current user, which loads after the page. Denied actions disappear unless you choose a tooltip or notification.
 
 To collect maintenance tasks, define `ReorderLowStock` as another action on `ShopDashboard` and bring both types into scope. This alternative header opens an outlined **Catalog** menu with a **Stock** section.
 
@@ -92,7 +92,7 @@ For a change to the signed-in account, implement `PanelAction<User>`. `ChangeMyN
 
 ::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/5]{meta='title="src/admin/actions/change_my_name.rs"'}
 
-Pass `MenuItem::action::<ChangeMyName>()` to the panel's [user menu](../panels/user-menu.md) through `user_menu_items`. The action has its own input and receives no resource record or upload scope.
+Pass `MenuItem::action::<ChangeMyName>()` to the panel's [user menu](../../panels/navigation.md#user-menu) through `user_menu_items`. The action has its own input and receives no resource record or upload scope.
 
 ## Show other actions in each panel
 

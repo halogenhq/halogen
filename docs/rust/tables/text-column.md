@@ -134,7 +134,7 @@ A sort orders text alphabetically, upper and lower case together, as the databas
 
 ## Text
 
-A column's fixed texts, its prefix, suffix, placeholder and tooltip, take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
+A column's fixed texts, its prefix, suffix, placeholder and tooltip, take words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
 
 ### Content locale [#translatable]
 
@@ -244,7 +244,7 @@ A column takes the table's small text. `TextSize::ExtraSmall`, from `halogen::ta
 
 ### Icon
 
-`icon` takes an [icon](../panels/icons.md), here a map pin before the shipping country. `Icon::custom` names one that an icon set or your asset module draws.
+`icon` takes an [icon](../../panels/branding.md#icons), here a map pin before the shipping country. `Icon::custom` names one that an icon set or your asset module draws.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/21]{meta='preview="A Shipping country column with a map pin before United States, United Kingdom and France."'}
 
@@ -278,7 +278,7 @@ A column takes the table's small text. `TextSize::ExtraSmall`, from `halogen::ta
 
 ### Fallback color [#color]
 
-`color` colors each value that maps to no color of its own. The panel's [palette](../panels/colors.md) gives the shade, here `Color::Info` from `halogen::Color` for the customers' countries.
+`color` colors each value that maps to no color of its own. The panel's [palette](../../panels/branding.md#colors) gives the shade, here `Color::Info` from `halogen::Color` for the customers' countries.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/25]{meta='preview="A Country column with United States and United Kingdom in teal badges."'}
 

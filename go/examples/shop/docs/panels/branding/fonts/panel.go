@@ -1,5 +1,5 @@
-// Package admin holds the panel with fonts of its own of the page "Brand a
-// panel" (docs/go/panels/branding.md).
+// Package admin holds the panel with fonts of its own for
+// docs/panels/branding.md.
 package admin
 
 //#region panels/branding/2

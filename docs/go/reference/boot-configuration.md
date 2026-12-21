@@ -468,7 +468,7 @@ Set the variable that the message names, such as `STOCK_ALERTS_THRESHOLD=10`. A 
 halogen: the admin panel: the panel's locale "es" has no messages: add them with Translations("es", ...)
 ```
 
-Halogen embeds English and Vietnamese. For another [panel language](../panels/languages.md), supply interface messages with `Translations("es", data)`. The same check applies to languages in the user menu.
+Halogen embeds English and Vietnamese. For another [panel language](../../panels/languages.md), supply interface messages with `Translations("es", data)`. The same check applies to languages in the user menu.
 
 ### Translations of keys Halogen doesn't have
 
@@ -607,6 +607,6 @@ The order can't go wrong in Go: `halogen.NewPanel` takes the ID as its first arg
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
-- How-to: [Group resources in a cluster](../panels/clusters.md)
+- How-to: [Group resources in a cluster](../../panels/navigation.md#clusters)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)

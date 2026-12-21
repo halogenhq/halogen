@@ -63,7 +63,7 @@ The **Plugins** table has a row for each of the panel's plugins, in the order th
 
 A plugin sets nothing for its version. [Module version](../plugins/reference.md#version) describes how the doctor finds it, and the schema version beside it.
 
-A panel with theme presets also has a **Themes** table, in the order that it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets. A panel with [icon sets](../panels/icons.md#icon-sets) has an **Icon sets** table, with each set's ID, such as `phosphor-icons`.
+A panel with theme presets also has a **Themes** table, in the order that it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets. A panel with [icon sets](../../panels/branding.md#icon-sets) has an **Icon sets** table, with each set's ID, such as `phosphor-icons`.
 
 ## Check the plugins for advisories
 
@@ -232,13 +232,13 @@ Fix the setting or create the missing table, then run the doctor again with the 
 | `WithoutHistoryEncryption` | Remove the opt-out and serve the panel over HTTPS. |
 | `AllowPublicFilesDisk` | [Keep the files disk private](files.md#keep-the-files-disk-private) and remove the opt-out. |
 | `bootstrap/ssr` without this build's pages, with `INERTIA_SSR` on | Run [`halogen:ssr`](server-rendering.md#run-it-with-each-release), then restart its Node process. |
-| No notifications table | Run the [database notifications](../notifications/database.md) migration. |
+| No notifications table | Run the [database notifications](../../panels/notifications.md#database) migration. |
 | No personal access tokens or OAuth server tables | Run the migrations that `halogen:install --ai` writes for [AI access](../integrations/access.md). |
 | Personal access tokens without a panel, which every panel refuses | Give each token that should keep working to its panel, as the [0.5 upgrade guide](../upgrade/0-5.md#token-panel) shows. The others' users create new ones. The doctor counts the tokens that are neither revoked nor expired. |
 | No saved views table | Run the [saved views](../tables/saved-views.md) migration. |
 | No activity log table | Run the [activity log](../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
-| No discussion messages table | Run the [discussions](../realtime/discussions.md) migration. |
-| No collaborative drafts table | Run the [collaborative editing](../realtime/collaborative-editing.md) migration, which `halogen:install --collaboration` writes. |
+| No discussion messages table | Run the [discussions](../../panels/collaboration.md#discussions) migration. |
+| No collaborative drafts table | Run the [collaborative editing](../../panels/collaboration.md#collaborative-editing) migration, which `halogen:install --collaboration` writes. |
 | No conversations or screens table | Run the [assistant](../integrations/assistant.md)'s migrations, which `halogen:install --assistant` writes. |
 | No `imported_rows` or workflow table | Run the migrations of [the imports' tables](#the-imports-tables). |
 
