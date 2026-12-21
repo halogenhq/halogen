@@ -30,7 +30,7 @@ Pass `RecordSubNavigation` a `panels.NewSubNavigation`, and list `StockPage()` a
 | `Relation(manager)` | View access to the record, the manager's `VisibleFunc` and the related resource's `ViewAny` |
 | `Resource(nested)` | View access to the record and the [nested resource](nested-resources.md)'s `ViewAny` |
 
-The sub-navigation leaves out the items that the user is denied. A direct visit checks [authorization](../concepts/authorization.md) too, and a denial is a `403`. The compiler checks that each record page and relation manager is over the resource's model: a page of a product can't be listed under a customer.
+The sub-navigation leaves out the items that the user is denied. A direct visit checks [authorization](../../users-and-access/authorization.md#policies-and-scopes) too, and a denial is a `403`. The compiler checks that each record page and relation manager is over the resource's model: a page of a product can't be listed under a customer.
 
 ## Add a record form [#add-a-record-page]
 

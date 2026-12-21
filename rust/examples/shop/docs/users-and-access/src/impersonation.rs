@@ -1,4 +1,4 @@
-//! The samples of docs/rust/users-and-access/impersonation.md.
+//! The samples of docs/users-and-access/impersonation.md.
 
 pub mod declare_who_can_act {
     //#region users-and-access/impersonation/1

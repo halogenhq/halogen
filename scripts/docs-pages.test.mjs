@@ -221,13 +221,8 @@ test('every folder lists its pages in its meta.json', () => {
         }
     }
     for (const section of sections) {
-        const shared = new Set(meta(join(docs, section)).pages.filter((item) => !isSeparator(item)));
-        for (const slug of slugs) {
-            const local = join(docs, slug, section);
-            if (!isFile(join(local, 'meta.json'))) continue;
-            for (const item of meta(local).pages) {
-                if (shared.has(item)) problems.push(`${at(local)}/meta.json: ${item} is already in docs/${section}`);
-            }
+        for (const slug of slugs.filter((slug) => existsSync(join(docs, slug, section)))) {
+            problems.push(`docs/${slug}/${section}: the section is in docs/${section}; delete one of them`);
         }
     }
     assert.deepEqual(problems, []);

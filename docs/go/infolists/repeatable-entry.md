@@ -6,7 +6,7 @@ related:
   - infolists/entry-basics
   - forms/repeater
   - resources/relation-managers
-  - resources/scoping
+  - users-and-access/authorization
   - testing/resources
 prerequisites:
   - infolists
@@ -45,7 +45,7 @@ Each order is a row of a table, under four headings in the order of the four ent
 
 `entries.NewRelationshipRepeatableEntry` takes a pointer to a relationship's field of the probe, such as `&c.Orders`, and names the entry after the relationship. A relationship of another kind than has-many or belongs-to-many fails the boot.
 
-The View page loads the relationship with the record, in one query. When the panel has a resource of the related model, that resource's [scope](../resources/scoping.md) keeps the records that it reaches. A user whom its `ViewAny` denies gets no records, so the placeholder shows.
+The View page loads the relationship with the record, in one query. When the panel has a resource of the related model, that resource's [scope](../../users-and-access/authorization.md#scoping) keeps the records that it reaches. A user whom its `ViewAny` denies gets no records, so the placeholder shows.
 
 Each child entry reads the item's own columns, or computes from the item. An item loads no relationship of its own, so a relationship entry among the children fails the boot:
 

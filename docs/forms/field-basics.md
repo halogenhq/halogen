@@ -6,7 +6,7 @@ related:
   - forms/setters
   - forms/expressions
   - forms/validation
-  - forms/field-authorization
+  - users-and-access/authorization
 ---
 
 A field binds a control to a value and tells the panel how to present it and when to accept input.
@@ -187,7 +187,7 @@ Use :rust[`Hidden::fill_on_create`]:go[`NewHidden` with `FillOnCreateFunc`] to a
 ::include[../../go/examples/shop/docs/forms/field-basics/hidden/admin/orders.go#forms/field-basics/hidden-1]{meta='title="admin/orders.go"'}
 
 :::warning
-An ordinary :rust[`Hidden::new`]:go[`form.NewHidden`] value travels through the browser. Users can change it. Use [field authorization](../rust/forms/field-authorization.md) to control access.
+An ordinary :rust[`Hidden::new`]:go[`form.NewHidden`] value travels through the browser. Users can change it. Use [field authorization](../users-and-access/authorization.md) to control access.
 :::
 
 <details>

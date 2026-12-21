@@ -9,7 +9,6 @@ use app::{admin, models, policies};
 
 pub mod drafts_and_autosave;
 pub mod expressions;
-pub mod field_authorization;
 pub mod field_basics;
 pub mod index;
 pub mod translatable_fields;

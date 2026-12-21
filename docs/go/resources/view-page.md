@@ -5,7 +5,7 @@ type: how-to
 related:
   - infolists
   - resources/record-pages
-  - resources/authorization
+  - users-and-access/authorization
   - testing/resources
 prerequisites:
   - resources
@@ -34,7 +34,7 @@ Name it as the `View` of the resource's `halogen.Policy`. This version has no in
 
 ::include[../../../go/examples/shop/docs/resources/view-page/reading/orders.go#resources/view-page/3]{meta='title="admin/orders.go"'}
 
-A resource refuses to boot with a policy that leaves out `ViewAny`, `Create`, `Update` or `Delete`, while `View` may be left out. `make:halogen-resource --view` writes the resource with a `View` ability of its own. A list's row opens the edit page when the user may update the record, and else the View page when they may [read it](../concepts/authorization.md).
+A resource refuses to boot with a policy that leaves out `ViewAny`, `Create`, `Update` or `Delete`, while `View` may be left out. `make:halogen-resource --view` writes the resource with a `View` ability of its own. A list's row opens the edit page when the user may update the record, and else the View page when they may [read it](../../users-and-access/authorization.md#policies-and-scopes).
 
 ## Place record operations in the header
 

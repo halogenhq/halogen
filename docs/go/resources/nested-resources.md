@@ -92,5 +92,5 @@ Index the parent's foreign key that every child query filters on, here `order_it
 
 - How-to: [Add pages under a record](record-pages.md)
 - How-to: [Manage related records](relation-managers.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test resource pages and writes](../testing/resources.md)

@@ -4,7 +4,7 @@ description: Generate a resource from a Go model and its table, review its field
 type: how-to
 related:
   - resources/definition
-  - resources/authorization
+  - users-and-access/authorization
   - testing/smoke-tests
   - extending/generators
 prerequisites:
@@ -39,7 +39,7 @@ The command parses the files of the `models` package for the struct, its fields 
 Without `--generate`, you get an empty form and a list with the ID column, and the command reads no table. With it, the command fills the form, the list and its filters in, and writes a [relation manager](relation-managers.md) from the related model's table for each field that lists records: `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
 
 :::warning
-A generated policy lets every panel user list, create, edit and delete records. [Restrict those abilities](authorization.md) before you deploy.
+A generated policy lets every panel user list, create, edit and delete records. [Restrict those abilities](../../users-and-access/authorization.md) before you deploy.
 :::
 
 ## Review the declaration [#read-what-it-wrote]

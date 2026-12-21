@@ -23,7 +23,7 @@ The ending of a setter tells you what to pass. Look for the same pattern on fiel
 
 ## Choose a condition
 
-Use an operation when a value is required only on Create. Use an [expression](expressions.md) when another field decides. When access depends on the signed-in user, choose an [ability](../rust/forms/field-authorization.md).
+Use an operation when a value is required only on Create. Use an [expression](expressions.md) when another field decides. When access depends on the signed-in user, choose an [ability](../users-and-access/authorization.md).
 
 Each builder offers the forms that make sense for that option. For example, [Select](select.md) can take fixed choices or load choices from other fields.
 

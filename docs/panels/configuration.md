@@ -7,14 +7,14 @@ related:
   - panels/navigation
   - panels/branding
   - users-and-access/login
-  - tenancy/set-up
+  - users-and-access/tenancy
 filament: Panel
 api:
   rust: halogen::Panel
   go: halogenhq.dev/halogen.Panel
 ---
 
-Choose an [admission policy](../rust/users-and-access/panel-access.md) and renderer.
+Choose an [admission policy](../users-and-access/index.md) and renderer.
 
 ::include[../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/1]{meta='title="src/admin/mod.rs"'}
 
@@ -70,17 +70,17 @@ Choose an [admission policy](../rust/users-and-access/panel-access.md) and rende
 | Signup | `registration`, `registration_route_slug`, `profile` | `Registration`, `RegistrationRouteSlug`, `Profile` | Registers signup and profile pages. |
 | Email | `email_verification`, `email_change_verification` | `EmailVerification`, `EmailChangeVerification` | Verifies initial and replacement addresses. |
 | Passwords | `password_confirmation`, `without_revealable_passwords` | `PasswordConfirmation`, `WithoutRevealablePasswords` | Sets confirmation lifetime or hides reveal controls. |
-| [Factors](../rust/users-and-access/mfa.md) | `multi_factor_authentication`, `multi_factor_authentication_provider` | `MultiFactorAuthentication`, `MultiFactorAuthenticationProvider` | Registers factors and providers. |
+| [Factors](../users-and-access/mfa.md) | `multi_factor_authentication`, `multi_factor_authentication_provider` | `MultiFactorAuthentication`, `MultiFactorAuthenticationProvider` | Registers factors and providers. |
 | Access | `social_login`, `impersonation`, `guest_access` | `SocialLogin`, `Impersonation`, `GuestAccess` | Allows provider login, impersonation or guest reads. |
 
 ## Tenants
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| [Routing](../rust/tenancy/set-up.md) | `tenant`, `tenant_slug_attribute`, `tenant_route_prefix`, `tenant_domain` | `Tenant`, `TenantSlugAttribute`, `TenantRoutePrefix`, `TenantDomain` | Chooses model, key, prefix and host. |
+| [Routing](../users-and-access/tenancy.md) | `tenant`, `tenant_slug_attribute`, `tenant_route_prefix`, `tenant_domain` | `Tenant`, `TenantSlugAttribute`, `TenantRoutePrefix`, `TenantDomain` | Chooses model, key, prefix and host. |
 | Menu | `tenant_menu_items`, `without_tenant_switcher`, `without_tenant_menu` | `TenantMenuItems`, `WithoutTenantSwitcher`, `WithoutTenantMenu` | Adds items or hides controls. |
 | Pages | `tenant_registration`, `tenant_profile` | `TenantRegistration`, `TenantProfile` | Creates and edits tenants. |
-| [Billing](../rust/tenancy/billing.md) | `tenant_billing_provider`, `tenant_billing_route_slug`, `requires_tenant_subscription` | `TenantBillingProvider`, `TenantBillingRouteSlug`, `RequiresTenantSubscription` | Gates access by subscription. |
+| [Billing](../users-and-access/tenant-pages.md) | `tenant_billing_provider`, `tenant_billing_route_slug`, `requires_tenant_subscription` | `TenantBillingProvider`, `TenantBillingRouteSlug`, `RequiresTenantSubscription` | Gates access by subscription. |
 
 ## Navigation and appearance
 

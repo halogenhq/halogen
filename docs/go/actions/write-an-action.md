@@ -9,11 +9,11 @@ related:
   - testing/actions
 prerequisites:
   - actions
-  - concepts/authorization
+  - users-and-access/authorization
 filament: Action
 ---
 
-Add a **Cancel order** action that asks the user to confirm, checks the [order policy](../concepts/authorization.md), changes the status and reports success. Start with a registered orders resource and the [policy functions](https://laravel.com/go/docs/0.x/authorization#writing-policies) that it names.
+Add a **Cancel order** action that asks the user to confirm, checks the [order policy](../../users-and-access/authorization.md#policies-and-scopes), changes the status and reports success. Start with a registered orders resource and the [policy functions](https://laravel.com/go/docs/0.x/authorization#writing-policies) that it names.
 
 ## Generate the action
 

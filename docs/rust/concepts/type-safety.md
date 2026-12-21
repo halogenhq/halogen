@@ -5,7 +5,7 @@ type: explanation
 related:
   - reference/boot-errors
   - testing/smoke-tests
-  - concepts/authorization
+  - users-and-access/authorization
   - deployment/doctor
 prerequisites:
   - concepts

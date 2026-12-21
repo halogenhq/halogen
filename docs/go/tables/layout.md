@@ -80,5 +80,5 @@ A read-only user gets no selection, no reorder controls and no table actions. Th
 - How-to: [Search a table](search.md)
 - How-to: [Design the empty state](empty-state.md)
 - Reference: [TextColumn](text-column.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

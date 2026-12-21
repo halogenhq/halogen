@@ -13,7 +13,7 @@ import (
 	"halogenhq.dev/halogen/react"
 
 	"shop/database/factories"
-	scoping "shop/docs/resources/scoping/admin"
+	scoping "shop/docs/users-and-access/authorization/scoping/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

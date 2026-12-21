@@ -61,7 +61,7 @@ Pass this `listeners.All` to `laravel.Options.Listeners`. When a save takes the 
 
 ::include[../../../go/examples/shop/docs/reference/events/listeners/products.go#reference/events/1]{meta='title="listeners/products.go"'}
 
-`laravel.ListenAtDispatch` runs the function as the event dispatches, inside the write's transaction, where its error rolls the write back. `laravel.Listen` waits for the [transaction to commit](https://laravel.com/go/docs/0.x/events#database-transactions). A listener's error once the record is saved is reported, and the write answers as saved. In a tenant's request, [`tenancy.Key`](../tenancy/set-up.md#read-the-selected-store) and `tenancy.ID` read the tenant from the context.
+`laravel.ListenAtDispatch` runs the function as the event dispatches, inside the write's transaction, where its error rolls the write back. `laravel.Listen` waits for the [transaction to commit](https://laravel.com/go/docs/0.x/events#database-transactions). A listener's error once the record is saved is reported, and the write answers as saved. In a tenant's request, [`tenancy.Key`](../../users-and-access/tenancy.md#read-the-selected-store) and `tenancy.ID` read the tenant from the context.
 
 ## Security events
 
@@ -103,14 +103,14 @@ These types live in `halogenhq.dev/halogen/accounts`, beside the account feature
 | Event | When it fires | Other fields |
 |---|---|---|
 | `Registered` | Registration creates an account | `IP` |
-| `EmailChangeRequested` | A member asks for an [address change](../users-and-access/email-change.md) | None |
+| `EmailChangeRequested` | A member asks for an [address change](../../users-and-access/profile.md#email-change) | None |
 | `EmailChanged` | The requested address is verified | `IP` |
 | `EmailChangeReverted` | The previous address's link cancels or reverses a change | `IP` |
-| `ImpersonationStarted` | A member starts [acting as another user](../users-and-access/impersonation.md) | `Impersonated`, `IP` |
+| `ImpersonationStarted` | A member starts [acting as another user](../../users-and-access/impersonation.md) | `Impersonated`, `IP` |
 | `ImpersonationStopped` | A member returns to their own account | `Impersonated` |
-| `PasswordConfirmed` | A [password confirmation](../users-and-access/password-confirmation.md) succeeds | `IP` |
+| `PasswordConfirmed` | A [password confirmation](../../users-and-access/profile.md#password-confirmation) succeeds | `IP` |
 | `PasswordConfirmationFailed` | A password confirmation is refused | `IP` |
-| `AccountDeleted` | A member [deletes their own account](../users-and-access/profile.md#delete-the-account), inside the deletion's transaction | `IP` |
+| `AccountDeleted` | A member [deletes their own account](../../users-and-access/profile.md#delete-the-account), inside the deletion's transaction | `IP` |
 
 ## Realtime events
 

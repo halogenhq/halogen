@@ -5,7 +5,7 @@ type: how-to
 related:
   - infolists
   - resources/record-pages
-  - resources/authorization
+  - users-and-access/authorization
   - testing/resources
 prerequisites:
   - resources
@@ -34,7 +34,7 @@ The resource takes the policy as it is, with no argument about `view`. This vers
 
 ::include[../../../rust/examples/shop/docs/resources/src/view_page.rs#resources/view-page/3]{meta='title="src/admin/resources/orders.rs" preview="The View page of order 10263, showing its number, with an Edit button in its header."'}
 
-`make:halogen-resource --view` writes the policy's `view` with the resource. A list's row opens the edit page when the user may update the record, and else the View page when they may [read it](../concepts/authorization.md).
+`make:halogen-resource --view` writes the policy's `view` with the resource. A list's row opens the edit page when the user may update the record, and else the View page when they may [read it](../../users-and-access/authorization.md#policies-and-scopes).
 
 ## Place record operations in the header
 

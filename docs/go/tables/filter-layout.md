@@ -98,5 +98,5 @@ The browser loads calendars, searchable choices, query builders, custom forms an
 - Reference: [DateFilter](date-filter.md)
 - How-to: [Search a table](search.md)
 - How-to: [Save and share views](saved-views.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

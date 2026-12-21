@@ -73,5 +73,5 @@ The list page's `query.tab` prop names the open tab, and `tabCounts` holds each 
 - How-to: [Keep large tables fast](large-tables.md)
 - How-to: [Save and share views](saved-views.md)
 - Reference: [QueryFilter](query-filter.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

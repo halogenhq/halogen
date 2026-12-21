@@ -10,7 +10,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Create two stores and a member of the first. Check a record the member can reach, then try one owned by the second store. Use a [tenant panel](../tenancy/index.md) for these tests. Shop's default admin panel has no tenant.
+Create two stores and a member of the first. Check a record the member can reach, then try one owned by the second store. Use a [tenant panel](../../users-and-access/tenancy.md) for these tests. Shop's default admin panel has no tenant.
 
 ## Send requests under a tenant
 

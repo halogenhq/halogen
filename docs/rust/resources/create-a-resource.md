@@ -4,7 +4,7 @@ description: Generate a resource from a model’s columns and table, review its 
 type: how-to
 related:
   - resources/definition
-  - resources/authorization
+  - users-and-access/authorization
   - testing/smoke-tests
   - extending/generators
 prerequisites:
@@ -37,7 +37,7 @@ The command finds the model through the modules and re-exports of `src/lib.rs`, 
 Without `--generate`, you get an empty form and an empty table, and the command reads no table. With it, the command fills the form, the list and its filters in, and writes the resource's tests and a [relation manager](relation-managers.md) for each relation that lists records: `#[has_many]`, `#[has_many_through]`, `#[morph_many]`, `#[belongs_to_many]`, `#[morph_to_many]` and `#[morphed_by_many]`.
 
 :::warning
-A generated policy lets every panel user list, create, edit and delete records. [Restrict those abilities](authorization.md) before you deploy.
+A generated policy lets every panel user list, create, edit and delete records. [Restrict those abilities](../../users-and-access/authorization.md) before you deploy.
 :::
 
 ## Review the declaration [#read-what-it-wrote]

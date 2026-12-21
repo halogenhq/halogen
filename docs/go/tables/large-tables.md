@@ -26,7 +26,7 @@ Read each query's plan too, as [where a panel spends its time](../concepts/perfo
 | An exact count | Every match, in the index alone when one holds the filtered columns | A [count that stops early](#stop-the-count-early) |
 | A sort by a related record's column | The key of every match with its related value, which it then sorts | An index on the filtered columns, then the [foreign key and the key](#sorts-by-a-related-record), or a copy of the value in the list's own table, with an index |
 | A summary of every match | The summed value of every match | An index on the filtered columns, then the summed one |
-| A count of records that a [parent's tenant](../tenancy/ownership.md) owns | The parent of every match | The tenant's key on the records themselves |
+| A count of records that a [parent's tenant](../../users-and-access/tenancy.md#ownership) owns | The parent of every match | The tenant's key on the records themselves |
 | A page far into the list | Every row before it | [Keyset pages](#page-by-keyset) |
 
 MySQL and MariaDB pay the most for them. Their secondary indexes lead to a record by its key, one lookup at a time, so give InnoDB a buffer pool that holds the tables you list.

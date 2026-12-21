@@ -5,7 +5,7 @@ type: how-to
 related:
   - tables/tabs
   - tables/saved-views
-  - resources/scoping
+  - users-and-access/authorization
   - testing/resources
 prerequisites:
   - resources
@@ -52,7 +52,7 @@ The lens's label is the page's heading, under a breadcrumb back to the list. A l
 
 ## Keep the resource's access
 
-Whoever passes the policy's `view_any` opens the resource's lenses. A lens's query starts from the records that the resource's [scope](scoping.md) and the tenant let the user reach, so a lens never shows more of them. Each row's links and actions ask the policy about its record. [Guests](../users-and-access/guest-access.md) who may read the list don't reach its lenses.
+Whoever passes the policy's `view_any` opens the resource's lenses. A lens's query starts from the records that the resource's [scope](../../users-and-access/authorization.md#scoping) and the tenant let the user reach, so a lens never shows more of them. Each row's links and actions ask the policy about its record. [Guests](../../users-and-access/authorization.md#guest-access) who may read the list don't reach its lenses.
 
 A column that `visible_for` hides in the resource's `table` stays out of its lenses too, with the filters, the groups and the `export` columns over it. A lens that declares the column itself decides for itself, so give it the same `visible_for`.
 
@@ -80,6 +80,6 @@ The lens's own filters, sorts and groups apply to the request, and a name that i
 ## See also
 
 - How-to: [Add tabs to a list](../tables/tabs.md)
-- How-to: [Scope the records a user sees](scoping.md)
+- How-to: [Scope the records a user sees](../../users-and-access/authorization.md#scoping)
 - Reference: [Resource definition](definition.md#page-content-and-access)
 - Testing: [Test resource pages and writes](../testing/resources.md)

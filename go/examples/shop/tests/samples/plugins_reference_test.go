@@ -24,7 +24,7 @@ import (
 	"shop/docs/plugins/reference/statuslink"
 	supplier "shop/docs/plugins/reference/supplier"
 	widgets "shop/docs/plugins/reference/widgets"
-	tenants "shop/docs/tenancy/set-up/admin"
+	tenants "shop/docs/users-and-access/tenancy/set-up/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

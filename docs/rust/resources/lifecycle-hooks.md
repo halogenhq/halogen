@@ -12,7 +12,7 @@ prerequisites:
 filament: Lifecycle hooks
 ---
 
-A [policy](authorization.md) decides who may write. During [the resource write](../concepts/writes.md), the hooks of the resource's `impl halogen::ResourceHooks` check the record, supply trusted values and run follow-up work. Each hook is a method of the trait with a default, so a misspelt name or a wrong signature fails to compile.
+A [policy](../../users-and-access/authorization.md) decides who may write. During [the resource write](../concepts/writes.md), the hooks of the resource's `impl halogen::ResourceHooks` check the record, supply trusted values and run follow-up work. Each hook is a method of the trait with a default, so a misspelt name or a wrong signature fails to compile.
 
 ## Refuse a validated write
 

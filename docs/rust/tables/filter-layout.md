@@ -87,5 +87,5 @@ The list reserves space while controls load and disables popup triggers until th
 
 - Reference: [Column basics](column-basics.md)
 - How-to: [Search a table](search.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)
