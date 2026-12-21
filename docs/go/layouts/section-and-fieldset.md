@@ -137,7 +137,7 @@ These forms of a customer hold the same email and phone fields. Choose the treat
 
 In a form, `Section.HeaderActions` takes the form's actions. The controls beside the heading act on the form's state, and each checks access and handles its own input.
 
-On a View page, the section takes the resource's record actions, and each record decides which the user sees. See [infolist header actions](../infolists/entry-basics.md#sectionheader_actions).
+On a View page, the section takes the resource's record actions, and each record decides which the user sees. See [infolist header actions](../../infolists/entry-basics.md#offer-a-link-or-action).
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.HeaderActions).
 
@@ -193,7 +193,7 @@ With `Section.InlineLabel`, each field puts its label beside the input at 24rem 
 
 Use `HiddenOn` for an operation, `VisibleWhen` or `HiddenWhen` for an expression and `VisibleFor` for an ability. The children inherit these conditions, and the server neither validates nor writes a field that they hide. The layout disappears when no child shows.
 
-In an infolist, combine `VisibleFor` with `VisibleFunc`, a function over the record. When either hides the layout, the server leaves out its entries' values and its header's actions too. See [entry visibility](../infolists/entry-basics.md#sectionvisible_with).
+In an infolist, combine `VisibleFor` with `VisibleFunc`, a function over the record. When either hides the layout, the server leaves out its entries' values and its header's actions too. See [entry visibility](../../infolists/entry-basics.md#restrict-a-group-of-values).
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.VisibleFor).
 

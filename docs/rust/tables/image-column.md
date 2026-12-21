@@ -6,7 +6,7 @@ related:
   - tables/column-basics
   - forms/file-upload
   - deployment/files
-  - infolists/image-entry
+  - infolists/icon-entry
   - testing/tables
 prerequisites:
   - tables

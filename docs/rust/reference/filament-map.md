@@ -258,7 +258,7 @@ For a [filter](../tables/filter-basics.md) on a stored value, start with its col
 
 ## Infolists
 
-Build a read-only [infolist](../infolists/index.md) in the resource's `infolist` hook. The server omits hidden entry values from the page.
+Build a read-only [infolist](../../infolists/index.md) in the resource's `infolist` hook. The server omits hidden entry values from the page.
 
 | Filament 6                                      | Halogen for Rust                                                                           |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------ |

@@ -408,5 +408,5 @@ This [test](../testing/forms.md) submits **Home** and **Office** as primary addr
 - How-to: [React to input on the server](live-fields.md)
 - How-to: [Manage related records](../resources/relation-managers.md)
 - How-to: [Nest a resource under its parent](../resources/nested-resources.md)
-- Reference: [RepeatableEntry](../infolists/repeatable-entry.md)
+- Reference: [RepeatableEntry](../../infolists/repeatable-entry.md)
 - Explanation: [The life of a write](../concepts/writes.md)

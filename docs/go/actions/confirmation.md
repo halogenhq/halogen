@@ -24,7 +24,7 @@ Without a description, the medium modal asks **Are you sure you would like to do
 
 ## Show the record before the user confirms
 
-[`Content`](https://pkg.go.dev/halogenhq.dev/halogen/action#Definition.Content) shows a read-only [infolist](../infolists/index.md) above the buttons, so the team checks the total, destination and notes without leaving the list. List `ReviewOrder{}` in place of `CancelOrder{}`. Embedding `CancelOrder` keeps its policy check and handler:
+[`Content`](https://pkg.go.dev/halogenhq.dev/halogen/action#Definition.Content) shows a read-only [infolist](../../infolists/index.md) above the buttons, so the team checks the total, destination and notes without leaving the list. List `ReviewOrder{}` in place of `CancelOrder{}`. Embedding `CancelOrder` keeps its policy check and handler:
 
 ::include[../../../go/examples/shop/docs/actions/confirmation/admin/details.go#actions/confirmation/2]{meta='title="admin/details.go"'}
 

@@ -137,7 +137,7 @@ Use this section in the customer form's `components` tuple. `Section::aside` put
 
 In a form, `Section::header_actions` takes `Actions<M>`. The controls beside the heading act on the form's state. Each action checks access and handles its own input.
 
-For a View page, pass `InfolistActions<M>`. Use `add::<A>()` for a resource action or `add_url` for a `UrlAction<M>`. The record determines which actions the user can see. See [infolist header actions](../infolists/entry-basics.md#sectionheader_actions).
+For a View page, pass `InfolistActions<M>`. Use `add::<A>()` for a resource action or `add_url` for a `UrlAction<M>`. The record determines which actions the user can see. See [infolist header actions](../../infolists/entry-basics.md#offer-a-link-or-action).
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.header_actions).
 
@@ -193,7 +193,7 @@ With `Section::inline_label`, each contact field puts its label beside the input
 
 Use `hidden_on` for an operation, `visible_when` or `hidden_when` for an expression and `visible_for` for an ability. Children inherit these conditions. The server skips hidden or denied fields when validating and writing. The layout disappears when no children remain visible.
 
-In an infolist, combine `visible_for` with a `visible_with` closure over the record. If either check hides the layout, the server omits its entry values and header actions too. See [entry visibility](../infolists/entry-basics.md#sectionvisible_with).
+In an infolist, combine `visible_for` with a `visible_with` closure over the record. If either check hides the layout, the server omits its entry values and header actions too. See [entry visibility](../../infolists/entry-basics.md#restrict-a-group-of-values).
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_for).
 

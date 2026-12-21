@@ -126,7 +126,7 @@ A computed column runs once for each record, so a value that a service holds wou
 
 The column is lazy. The rows show first, and one request to the carrier fills the cells. An order whose number the map lacks shows the column's placeholder, **Not with the carrier**. An error from the function fails the request, as any of a page's does, so return an empty map when the list should show without the carrier's answers. `Sortable`, `Searchable`, `SortableBy` or `SearchableBy` on the column fails the boot, and it stays empty in relation managers and table widgets.
 
-The View page shows the same value with [`entries.NewLoadedTextEntry`](../infolists/text-entry.md#textentryloaded), which takes the same function.
+The View page shows the same value with [`entries.NewLoadedTextEntry`](../../infolists/text-entry.md#load-a-delivery-status), which takes the same function.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#NewLoadedTextColumn)
 

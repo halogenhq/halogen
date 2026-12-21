@@ -136,7 +136,7 @@ The column loads lazily. Staff see the rows first, then each order's tracking st
 
 An error from `deliveries` fails the request for values. To show placeholders when the carrier is unavailable, handle the error in `deliveries` and return an empty map.
 
-Loaded columns offer neither sorting nor search. Relation managers and table widgets leave their values empty. On a View page, [`TextEntry::loaded`](../infolists/text-entry.md#textentryloaded) can reuse `deliveries`.
+Loaded columns offer neither sorting nor search. Relation managers and table widgets leave their values empty. On a View page, [`TextEntry::loaded`](../../infolists/text-entry.md#load-a-delivery-status) can reuse `deliveries`.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.loaded)
 

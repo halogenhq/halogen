@@ -25,7 +25,7 @@ The default medium-width dialog asks **Are you sure you would like to do this?**
 
 ## Show the record before the user confirms
 
-For a decision that depends on the order, give `content` a read-only [infolist](../infolists/index.md). This version displays the total in USD, destination country and notes above **Cancel the order**.
+For a decision that depends on the order, give `content` a read-only [infolist](../../infolists/index.md). This version displays the total in USD, destination country and notes above **Cancel the order**.
 
 ::include[../../../rust/examples/shop/docs/actions/src/confirmation.rs#actions/confirmation/2]{meta='title="src/admin/actions/cancel_order.rs"'}
 

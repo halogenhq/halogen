@@ -20,7 +20,7 @@ In `OrderResource::form`, show a warning when the user sets **Shipping country**
 
 ::include[../../../rust/examples/shop/docs/layouts/src/content.rs#layouts/content/1]{meta='title="src/admin/resources/orders.rs" preview="An order form with a shipping-address warning for United States deliveries and a muted reminder that the total includes shipping."'}
 
-**Binds to:** No column. The [expression](../forms/expressions.md) reads `Order::shipping_country` from the form. Use an [entry](../infolists/index.md) to show an attribute of the record.
+**Binds to:** No column. The [expression](../forms/expressions.md) reads `Order::shipping_country` from the form. Use an [entry](../../infolists/index.md) to show an attribute of the record.
 
 **Compiles only on:** Components of the enclosing form's model. Its actions and expressions use that model too.
 

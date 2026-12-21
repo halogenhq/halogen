@@ -32,7 +32,7 @@ In `CustomerResource`, the table shows the customer's name, country and order co
 
 [Register the resource](create-a-resource.md) to give it routes. The model's route key identifies each record. Shop uses an ID for a customer, a slug for a product and a number for an order.
 
-List uses `table`. Create and Edit share `form`. View displays that form read-only unless you supply an [infolist](../infolists/index.md).
+List uses `table`. Create and Edit share `form`. View displays that form read-only unless you supply an [infolist](../../infolists/index.md).
 
 ## Why it works this way
 

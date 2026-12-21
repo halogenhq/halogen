@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "TextEntry"
-// (docs/go/infolists/text-entry.md) that a panel's package holds.
+// (docs/infolists/text-entry.md) that a panel's package holds.
 package admin
 
 //#region infolists/text-entry/1

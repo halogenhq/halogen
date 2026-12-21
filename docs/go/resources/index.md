@@ -24,7 +24,7 @@ Start with a model and the operations its policy allows. For data that lives out
 
 [Register the resource](create-a-resource.md) in the panel's `Resources` call to give it routes. Open `/admin/customers`, search for a name and select **Edit**. The URL identifies the customer by ID, and the heading shows the name that `RecordTitleAttribute` points to. Other models use another route key, such as a product's slug or an order's number.
 
-Create and Edit share `Form`. View shows that form read-only unless you give the resource an [`Infolist`](../infolists/index.md). The list uses `Table`. Each page sends the attributes that its components read, with the record's key and title.
+Create and Edit share `Form`. View shows that form read-only unless you give the resource an [`Infolist`](../../infolists/index.md). The list uses `Table`. Each page sends the attributes that its components read, with the record's key and title.
 
 ## Why it works this way
 
