@@ -24,7 +24,7 @@ Run Go commands inside the relevant module and npm at the repository root. Start
 | `conformance/contract`, `conformance/vectors` | The contract's presence cases, and the expression and field-state cases that each evaluator agrees on |
 | `conformance/http` | HTTP cases that each language's Forge answers the same, and Shop's smoke cases in `smoke/` |
 | `conformance/previews` | The frozen scene of each previewed docs sample, by region, which both implementations compare their samples with |
-| `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshot checks against a running Forge |
+| `conformance/browser` | The browser suite: Playwright scenarios and accessibility checks against a running Forge |
 | `go` | The module `halogenhq.dev/halogen`. Its root package, `halogen`, holds the generic glue: the panel with its stack, routes, login and tenants, the resource and the store resource, which the panel reads through the sealed `PanelResource`, where actions are placed and how they run, toasts, events, the interfaces of the optional stores, and the panel's root view in `views/` |
 | `go/form`, `go/table`, `go/entries` | The builders of a resource's form, table and infolist |
 | `go/action`, `go/widgets` | The actions as types, with the built-in View, Edit and Delete, groups and URL and client actions, and the widgets of dashboards and resource pages. Like the builders, they never import the root package |
@@ -162,7 +162,7 @@ Format with `gofmt`, start the doc comment of every exported name with that name
 
 ## Open the pull request
 
-Keep the branch focused. The required `ci` check collects results for affected areas and the pull request merges when it passes. Use `e2e` for browser coverage against both Forges and `update snapshots` to retake baselines for an intentional change.
+Keep the branch focused. The required `ci` check collects results for affected areas and the pull request merges when it passes. Use `e2e` for browser coverage against both Forges.
 
 ## Release workflow
 
