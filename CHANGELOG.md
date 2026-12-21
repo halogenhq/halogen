@@ -10,7 +10,7 @@ Upgrade to 0.5 in [Rust](https://halogenhq.dev/rust/docs/0.x/upgrade/0-5) and, f
 
 A chat beside every page answers from the records that each user may read. It calls the panel's tools as that user, under each resource's AI access and policies, and every create, update, delete or action waits on a card until the user approves it. It answers with screens of tables, figures and charts, which users save, share and pin to the sidebar. It runs on Anthropic, OpenAI or any Chat Completions endpoint, within per-user rate limits and daily token budgets. [Add the in-panel assistant](https://halogenhq.dev/rust/docs/0.x/integrations/assistant).
 
-### Halogen for Go
+### Halogen for Laravel Go
 
 The module `halogenhq.dev/halogen` has its first release, tagged `go/v0.5.0` on the commit of `v0.5.0`, and requires `go.laravel.com` v0.4.0. It shares the product design, the wire contract and the conformance cases with the crates, and expresses them in Go's idiom: builders over field pointers, `ctx` first in callbacks, and problems that `Register` returns. [Install Halogen for Go](https://halogenhq.dev/go/docs/0.x/getting-started/installation).
 
