@@ -241,6 +241,41 @@ pub mod period_comparisons {
     }
 }
 
+pub mod ranges {
+    use crate::models::{Customer, User};
+    use halogen::widgets::{Context, Stat, StatRange, StatsOverviewWidget, Widget};
+    #[derive(Widget)]
+    struct W;
+    impl Widget for W {
+        type User = User;
+        type Filters = ();
+        type Content = StatsOverviewWidget;
+        async fn content(
+            context: &Context<'_, Self>,
+        ) -> laravel::Result<StatsOverviewWidget> {
+            Ok(StatsOverviewWidget::new([
+                //#region widgets/stats/ranges
+                Stat::of(context.scope::<Customer>(Customer::query()))
+                    .label("New customers")
+                    .compare_previous(Customer::created_at, 30)
+                    .ranges(
+                        context,
+                        [
+                            StatRange::days(7),
+                            StatRange::days(30),
+                            StatRange::days(90),
+                            StatRange::MonthToDate,
+                            StatRange::YearToDate,
+                        ],
+                    )
+                    .count()
+                    .await?,
+                //#endregion widgets/stats/ranges
+            ]))
+        }
+    }
+}
+
 pub mod money {
     use halogen::widgets::Stat;
     pub fn stat() -> Stat {

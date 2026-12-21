@@ -4,12 +4,12 @@ use halogen::i18n::Catalog;
 use halogen_tags::spatie_tags::{HasTags, Tag};
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, MorphMany, create, factory, model};
 use laravel::time::{Dates, Timestamp, ToSpan, Unit};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::models::{AgendaItem, Records, User, Venue};
+use crate::models::{AgendaItem, Issue, Records, User, Venue};
 
 /// What happens at a meetup, with the color and icon of its button in the form, named from the staff's catalog.
 #[derive(
@@ -177,6 +177,9 @@ pub struct Meetup {
     /// The programme, in order, which the meetup form writes.
     #[has_many]
     pub agenda_items: HasMany<AgendaItem>,
+    /// The newsletter's issues that lead with the meetup.
+    #[morph_many(Issue::lead)]
+    pub issues: MorphMany<Issue>,
 }
 
 /// The community team organises meetups; everyone reads them. The agenda is the editors' (see

@@ -237,7 +237,7 @@ const Body = memo(function Body({ widget, prop, data }: { widget: Widget; prop: 
         case 'StatsOverviewWidget':
             return (
                 <Suspense fallback={<Loading widget={widget} />}>
-                    <StatsOverviewWidget data={data as StatsOverview} />
+                    <StatsOverviewWidget data={data as StatsOverview} name={widget.name} prop={prop} />
                 </Suspense>
             );
         case 'ChartWidget':

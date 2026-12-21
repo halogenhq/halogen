@@ -3,17 +3,17 @@ use std::marker::PhantomData;
 use laravel::db::{AssertSqlSafe, Builder, Decode, Driver, Expr, Row, col};
 use laravel::model::Model;
 use laravel::numeric::Decimal;
-use laravel::time::{Timestamp, ToSpan, Weekday, civil, tz::TimeZone};
+use laravel::time::{Timestamp, ToSpan, Weekday, ZonedDateTime, civil, tz::TimeZone};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::Stat;
+use super::{Context, Stat, Widget};
 use crate::HasOptions;
 use crate::form::to_wire;
 use crate::i18n::Label;
 use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text};
 use crate::resource::{BoxFuture, Labels};
-use crate::schema::{Interval, StatComparison};
+use crate::schema::{Interval, StatComparison, StatRange};
 
 /// A column type that a [`Stat`], a [`Trend`] or a [`Partition`] can add up, average, or take the
 /// smallest or largest value of: an integer, a float or a `Decimal`, or an `Option` of one.
@@ -633,14 +633,15 @@ async fn groups<T: Decode + Send + 'static>(
         .collect())
 }
 
-/// The aggregates of a query's rows that a [`Stat`] shows, which [`Stat::of`] starts: its label and
-/// comparison, then the aggregate as the terminal call, which runs it:
+/// The aggregates of a query's rows that a [`Stat`] shows, which [`Stat::of`] starts: its label,
+/// comparison and ranges, then the aggregate as the terminal call, which runs it:
 /// `Stat::of(Order::query()).label("Revenue").sum(Order::total).await?`.
 #[must_use = "a stat runs at its terminal call: `count`, `sum`, `avg`, `min` or `max`"]
 pub struct StatAggregate<M: HasQuery> {
     query: M::Query,
     label: Option<String>,
     comparison: Option<Comparison<M>>,
+    ranges: Option<Ranges>,
 }
 
 impl<M: HasQuery> std::fmt::Debug for StatAggregate<M> {
@@ -654,8 +655,13 @@ impl<M: HasQuery> std::fmt::Debug for StatAggregate<M> {
 
 struct Comparison<M: HasQuery> {
     date: &'static str,
-    days: u32,
+    range: StatRange,
     copy: fn(&M::Query) -> M::Query,
+}
+
+struct Ranges {
+    offered: Vec<StatRange>,
+    picked: Option<StatRange>,
 }
 
 impl Stat {
@@ -667,6 +673,7 @@ impl Stat {
             query,
             label: None,
             comparison: None,
+            ranges: None,
         }
     }
 }
@@ -690,9 +697,41 @@ impl<M: Aggregates> StatAggregate<M> {
     {
         self.comparison = Some(Comparison {
             date: date.name(),
-            days: days.max(1),
+            range: StatRange::days(days.max(1)),
             copy: Clone::clone,
         });
+        self
+    }
+
+    /// Lets the viewer pick the range that the stat covers from `ranges`, in the order of its
+    /// picker, which reloads the widget with `{widget}[range]=7d`. The comparison of
+    /// [`compare_previous`](Self::compare_previous) follows the pick, and its days are the range
+    /// until the viewer picks one, so they are one of `ranges`. The stats of one overview that offer
+    /// ranges share the pick.
+    ///
+    /// ```ignore
+    /// Stat::of(Subscriber::query())
+    ///     .compare_previous(Subscriber::created_at, 30)
+    ///     .ranges(context, [StatRange::days(7), StatRange::days(30), StatRange::MonthToDate])
+    ///     .count()
+    ///     .await?
+    /// ```
+    pub fn ranges<W: Widget + ?Sized>(
+        mut self,
+        context: &Context<'_, W>,
+        ranges: impl IntoIterator<Item = StatRange>,
+    ) -> Self {
+        let mut offered = Vec::new();
+        for range in ranges {
+            if !offered.contains(&range) {
+                offered.push(range);
+            }
+        }
+        let picked = context
+            .query_value("range")
+            .and_then(|range| range.parse().ok())
+            .filter(|range| offered.contains(range));
+        self.ranges = Some(Ranges { offered, picked });
         self
     }
 
@@ -755,51 +794,118 @@ impl<M: Aggregates> StatAggregate<M> {
             query,
             label: set,
             comparison,
+            ranges,
         } = self;
         let label = set.unwrap_or(label);
         Box::pin(async move {
-            let Some(Comparison { date, days, copy }) = comparison else {
+            let Some(Comparison { date, range, copy }) = comparison else {
+                if ranges.is_some() {
+                    return Err(laravel::Error::msg(format!(
+                        "the `{label}` stat offers ranges of the date that `compare_previous` names: give it one"
+                    )));
+                }
                 let value = M::aggregate(query, aggregate, None).await?;
                 return Ok(stat(label, zero_for_no_sum(aggregate, value)));
             };
-            let (value, comparison) = compared(aggregate, date, days, move |within| {
+            let (range, offered) = match ranges {
+                None => (range, Vec::new()),
+                Some(Ranges { offered, .. }) if !offered.contains(&range) => {
+                    return Err(laravel::Error::msg(format!(
+                        "the `{label}` stat covers {range} until the user picks a range, which isn't one of its \
+                         `ranges`: add it to them"
+                    )));
+                }
+                Some(Ranges { offered, picked }) => (picked.unwrap_or(range), offered),
+            };
+            let (value, comparison) = compared(aggregate, date, range, move |within| {
                 M::aggregate(copy(&query), aggregate, Some(within))
             })
             .await?;
-            Ok(stat(label, value).comparison(comparison))
+            let stat = stat(label, value).comparison(comparison);
+            Ok(if offered.is_empty() {
+                stat
+            } else {
+                stat.ranged(range, offered)
+            })
         })
     }
 }
 
-// The value of `aggregate` over the rows whose `date` falls within the last `days`, and how it compares with its value
-// over the `days` before them, as `run` reads each.
+// The value of `aggregate` over the rows whose `date` falls within `range`, and how it compares with its value over the
+// span before it, as `run` reads each.
 pub(crate) async fn compared(
     aggregate: Aggregate,
     date: &'static str,
-    days: u32,
+    range: StatRange,
     run: impl Fn(Within) -> BoxFuture<'static, Value>,
 ) -> laravel::Result<(Value, StatComparison)> {
-    let now = laravel::now().timestamp();
-    let start = now.checked_sub((i64::from(days) * 24).hours())?;
-    let before = start.checked_sub((i64::from(days) * 24).hours())?;
+    let periods = Periods::of(range, &laravel::now())?;
     let previous = run(Within {
         date,
-        from: before,
-        to: start,
+        from: periods.previous.0,
+        to: periods.previous.1,
     })
     .await?;
     let value = run(Within {
         date,
-        from: start,
-        to: now,
+        from: periods.current.0,
+        to: periods.current.1,
     })
     .await?;
     let value = zero_for_no_sum(aggregate, value);
     let comparison = StatComparison {
         change: change(&value, &zero_for_no_sum(aggregate, previous)),
-        days,
+        days: periods.days,
     };
     Ok((value, comparison))
+}
+
+// What a stat's range covers up to now, in UTC, and the span that it compares with: the days before its last days, or
+// the same stretch of the month or the year before, which ends on the same day of it, or on its last day when that is
+// earlier, as March 31's ends on February 28.
+struct Periods {
+    current: (Timestamp, Timestamp),
+    previous: (Timestamp, Timestamp),
+    days: u32,
+}
+
+impl Periods {
+    fn of(range: StatRange, now: &ZonedDateTime) -> laravel::Result<Self> {
+        let end = now.timestamp();
+        Ok(match range {
+            StatRange::Days(days) => {
+                let window = (i64::from(days.get()) * 24).hours();
+                let start = end.checked_sub(window)?;
+                Self {
+                    current: (start, end),
+                    previous: (start.checked_sub(window)?, start),
+                    days: days.get(),
+                }
+            }
+            StatRange::MonthToDate => {
+                let start = now.first_of_month()?.start_of_day()?;
+                Self {
+                    current: (start.timestamp(), end),
+                    previous: (
+                        start.checked_sub(1.month())?.timestamp(),
+                        now.checked_sub(1.month())?.timestamp(),
+                    ),
+                    days: now.day().unsigned_abs().into(),
+                }
+            }
+            StatRange::YearToDate => {
+                let start = now.first_of_year()?.start_of_day()?;
+                Self {
+                    current: (start.timestamp(), end),
+                    previous: (
+                        start.checked_sub(1.year())?.timestamp(),
+                        now.checked_sub(1.year())?.timestamp(),
+                    ),
+                    days: now.day_of_year().unsigned_abs().into(),
+                }
+            }
+        })
+    }
 }
 
 fn stat(label: String, value: Value) -> Stat {
@@ -1602,7 +1708,32 @@ mod tests {
     #[test]
     fn a_comparison_spans_at_least_a_day() {
         let stat = Stat::of(GiftCards(json!(1))).compare_previous(SOLD_AT, 0);
-        assert_eq!(stat.comparison.map(|comparison| comparison.days), Some(1));
+        assert_eq!(
+            stat.comparison.map(|comparison| comparison.range),
+            Some(StatRange::days(1))
+        );
+    }
+
+    // `conformance/vectors/stat-ranges.json` holds the spans that every language's stats compare alike.
+    #[test]
+    fn a_range_compares_with_the_span_before_it() {
+        let vectors: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../conformance/vectors/stat-ranges.json"))
+                .expect("the range vectors are JSON");
+        let cases = vectors["cases"].as_array().expect("the range cases");
+        assert!(!cases.is_empty());
+        for case in cases {
+            let text = |key: &str| case[key].as_str().expect("the moment and the range are text");
+            let now = text("now")
+                .parse::<Timestamp>()
+                .unwrap()
+                .to_zoned_datetime(TimeZone::UTC);
+            let periods = Periods::of(text("range").parse().unwrap(), &now).unwrap();
+            let span = |(from, to): (Timestamp, Timestamp)| json!([from.to_string(), to.to_string()]);
+            assert_eq!(span(periods.previous), case["previous"], "{case}");
+            assert_eq!(span(periods.current), case["current"], "{case}");
+            assert_eq!(json!(periods.days), case["days"], "{case}");
+        }
     }
 
     #[test]

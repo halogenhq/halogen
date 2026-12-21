@@ -1,6 +1,10 @@
 package schema
 
-import "encoding/json/jsontext"
+import (
+	"encoding/json/jsontext"
+	"strconv"
+	"strings"
+)
 
 // Chart is the data of a `ChartWidget`: a value of each dataset per label, or for a scatter or
 // bubble chart, each dataset's points. A pie, doughnut or polar area chart shows its first dataset,
@@ -168,6 +172,12 @@ type Stat struct {
 	Numeric *NumberFormat `json:"numeric,omitzero"`
 	// Progress is the target that the value fills a bar toward.
 	Progress *StatProgress `json:"progress,omitzero"`
+	// Range is the range that the value and its comparison cover, one of `ranges`: the one that the
+	// viewer picked, which the query string carries as `{widget}[range]=value`, or the stat's default.
+	// The stats of one overview that offer ranges share the widget's key.
+	Range StatRange `json:"range,omitzero"`
+	// Ranges is the ranges that the viewer picks from to reload the widget, in order.
+	Ranges []StatRange `json:"ranges,omitzero"`
 	// URL is the page that the stat leads to, such as the list of the records it counts.
 	URL *string `json:"url,omitzero"`
 	// Value is a number, or under `numeric` the text of an exact one, as a sum of a decimal column
@@ -230,8 +240,47 @@ type StatComparison struct {
 	// Change is the change as a fraction of the previous value, as `0.12` for 12% more, or null when
 	// the previous value was zero or none.
 	Change *float64 `json:"change"`
-	// Days is how many days each of the two periods spans.
+	// Days is how many days each of the two periods spans, or under a `range` of `mtd` or `ytd`, the
+	// days of the month or the year so far, today's included.
 	Days int64 `json:"days"`
+}
+
+// StatRange is a range that a stat covers, up to the current moment, in UTC: `{n}d` for the last
+// `n` days, as `30d`, which StatRangeDays gives, `mtd` for the month so far and `ytd` for the year
+// so far.
+type StatRange string
+
+// The values of StatRange that aren't days.
+const (
+	// The month so far, from its first day.
+	StatRangeMonthToDate StatRange = "mtd"
+	// The year so far, from its first day.
+	StatRangeYearToDate StatRange = "ytd"
+)
+
+// StatRangeDays returns the range of the last days days, one or more, as
+// "30d".
+func StatRangeDays(days int) StatRange {
+	return StatRange(strconv.Itoa(days) + "d")
+}
+
+// Days returns the days of a range of days, and false for any other range,
+// or text that isn't a range.
+func (r StatRange) Days() (int, bool) {
+	digits, ok := strings.CutSuffix(string(r), "d")
+	if !ok || digits == "" || digits[0] == '0' || strings.Trim(digits, "0123456789") != "" {
+		return 0, false
+	}
+	days, err := strconv.Atoi(digits)
+
+	return days, err == nil
+}
+
+// IsValid reports whether r is a range that the contract describes.
+func (r StatRange) IsValid() bool {
+	_, days := r.Days()
+
+	return days || r == StatRangeMonthToDate || r == StatRangeYearToDate
 }
 
 // StatsOverview is the data of a `StatsOverviewWidget`.

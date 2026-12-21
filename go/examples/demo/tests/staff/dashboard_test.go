@@ -97,6 +97,66 @@ func TestTheDashboardListsItsWidgetsAndSendsTheOverviewWithThePage(t *testing.T)
 	}
 }
 
+// The new subscribers cover the range that the editor picks: the readers
+// added at fixed moments count in the ranges that hold them, over the seed's.
+func TestTheNewSubscribersCoverTheRangeThatTheEditorPicks(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	publication := tests.Forge(t, ctx)
+	editor := tests.As(t, client, models.RoleEditor)
+	client.TravelTo(time.Date(2026, time.December, 21, 10, 30, 0, 0, time.UTC))
+	newSubscribers := func(picked string) schema.Stat {
+		t.Helper()
+		stat := halogentest.StatsOverviewData[widgets.AudienceOverview](t, editor.Get("/admin/forge?audience-overview[range]="+picked).AssertOK()).Stats[0]
+		if want := []schema.StatRange{"7d", "30d", "90d", "mtd"}; !slices.Equal(stat.Ranges, want) {
+			t.Errorf("the new subscribers offer %v", stat.Ranges)
+		}
+		return stat
+	}
+	picks := []string{"", "7d", "90d", "mtd", "ytd"}
+	before := map[string]float64{}
+	for _, picked := range picks {
+		before[picked] = statValue(t, newSubscribers(picked))
+	}
+	for i, joined := range []string{"2026-12-18T09:00:00Z", "2026-12-02T09:00:00Z", "2026-11-25T09:00:00Z", "2026-11-10T09:00:00Z", "2026-10-01T09:00:00Z"} {
+		at, err := time.Parse(time.RFC3339, joined)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader := models.Subscriber{
+			PublicationID: publication.ID, Email: "range.reader." + strconv.Itoa(i) + "@example.net", FirstName: "Range",
+			Status: models.SubscriberStatusSubscribed, Interests: db.NewJSON([]string{}), CreatedAt: at,
+		}
+		if err := model.Create(ctx, &reader); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The last 30 days until the editor picks a range, and that default for
+	// a range that the stat doesn't offer; the month so far counts its 21
+	// days.
+	for _, c := range []struct {
+		picked string
+		covers schema.StatRange
+		added  float64
+		days   int64
+	}{
+		{"", "30d", 3, 30},
+		{"7d", "7d", 1, 7},
+		{"90d", "90d", 5, 90},
+		{"mtd", "mtd", 2, 21},
+		{"ytd", "30d", 3, 30},
+	} {
+		stat := newSubscribers(c.picked)
+		if stat.Range != c.covers || stat.Comparison == nil || stat.Comparison.Days != c.days {
+			t.Errorf("a pick of %q covers %q and compares with %+v", c.picked, stat.Range, stat.Comparison)
+		}
+		if added := statValue(t, stat) - before[c.picked]; added != c.added {
+			t.Errorf("a pick of %q counts %v more readers, not %v", c.picked, added, c.added)
+		}
+	}
+}
+
 // The editor reads the dashboard in Vietnamese: the days from and to, and the
 // widgets' headings.
 func TestTheDashboardReadsInTheStaffMembersLanguage(t *testing.T) {

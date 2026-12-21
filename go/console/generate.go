@@ -83,8 +83,9 @@ func readTable(ctx context.Context, table string) (tableInfo, error) {
 	return read, nil
 }
 
-// The relation that a manager shows fills foreignKey in, so its form and its list leave the column out.
-func generate(models map[string]modelStruct, model modelStruct, table tableInfo, p probe, foreignKey string) generated {
+// The relation that a manager shows fills its filled columns in, its foreign key or its morph's type and
+// key, so its form and its list leave them out.
+func generate(models map[string]modelStruct, model modelStruct, table tableInfo, p probe, filled ...string) generated {
 	relations := map[string]modelField{}
 	for _, field := range model.fields {
 		if field.relation == "belongs_to" {
@@ -95,7 +96,7 @@ func generate(models map[string]modelStruct, model modelStruct, table tableInfo,
 	var out generated
 	for _, field := range model.fields {
 		info, ok := table.columns[field.column]
-		if field.relation != "" || !ok || field.column == foreignKey {
+		if field.relation != "" || !ok || slices.Contains(filled, field.column) {
 			continue
 		}
 		if field.column == "password" {

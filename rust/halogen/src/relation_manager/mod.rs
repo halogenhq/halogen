@@ -538,9 +538,11 @@ impl<R: ModelResource> RelationGroup<R> {
 pub enum ManagerAction {
     /// Creates a related record in a modal of the manager's form, with the owner's key filled in.
     Create,
-    /// Links existing records to the owner, through a `#[belongs_to_many]` relation's join table.
+    /// Links existing records to the owner, through the join table of a `#[belongs_to_many]`,
+    /// `#[morph_to_many]` or `#[morphed_by_many]` relation.
     Attach,
-    /// Links existing records to the owner, by setting their foreign key.
+    /// Links existing records to the owner, by setting their foreign key, or the type and the key of
+    /// their `#[morph_to]` relation.
     Associate,
 }
 
@@ -781,34 +783,36 @@ pub trait ManagerHeaderAction {
 
 /// Creates a related record from a relation manager's header, in a modal of the manager's form, with
 /// the owner's key filled in, for the users whom the related policy's `create` allows. A record
-/// created through a `#[belongs_to_many]` relation is attached to the owner.
+/// created through a relation with a join table is attached to the owner. A `#[has_many_through]`
+/// relation only reads, so its manager takes this action with a replaced create alone.
 #[derive(Debug)]
 pub struct CreateAction;
 
-/// Attaches existing records to the owner from a relation manager's header, through its
-/// `#[belongs_to_many]` relation's join table, for the users whom the related policy's `update`
-/// allows on each record. A modal picks them among the related resource's records that the owner has
-/// none of yet, searched by the manager's `record_title_attribute` unless
-/// [`ManagerModal::search_columns`] says otherwise.
+/// Attaches existing records to the owner from a relation manager's header, through the join table of
+/// its `#[belongs_to_many]`, `#[morph_to_many]` or `#[morphed_by_many]` relation, for the users whom
+/// the related policy's `update` allows on each record. A modal picks them among the related
+/// resource's records that the owner has none of yet, searched by the manager's
+/// `record_title_attribute` unless [`ManagerModal::search_columns`] says otherwise.
 #[derive(Debug)]
 pub struct AttachAction;
 
 /// Associates existing records with the owner from a relation manager's header, by setting their
-/// foreign key, which the manager names as `foreign_key = Post::user_id`, for the users whom the
-/// related policy's `update` allows on each record. A modal picks them among the related resource's
-/// records that the owner has none of yet, as [`AttachAction`]'s does.
+/// foreign key, which the manager names as `foreign_key = Post::user_id`, or the type and the key of
+/// their `#[morph_to]` relation, which it names as `morph_to = Comment::commentable`, for the users
+/// whom the related policy's `update` allows on each record. A modal picks them among the related
+/// resource's records that the owner has none of yet, as [`AttachAction`]'s does.
 #[derive(Debug)]
 pub struct AssociateAction;
 
 /// Detaches a record from the owner, in a relation manager's rows, after the user confirms, by
-/// deleting its row of the `#[belongs_to_many]` relation's join table, for the users whom the related
+/// deleting its row of the relation's join table, for the users whom the related
 /// policy's `update` allows. The record itself stays.
 #[derive(Debug)]
 pub struct DetachAction;
 
 /// Dissociates a record from the owner, in a relation manager's rows, after the user confirms, by
-/// clearing its foreign key, which must be nullable, for the users whom the related policy's `update`
-/// allows. The record itself stays.
+/// clearing its foreign key, or the type and the key of its `#[morph_to]` relation, which must be
+/// nullable, for the users whom the related policy's `update` allows. The record itself stays.
 #[derive(Debug)]
 pub struct DissociateAction;
 

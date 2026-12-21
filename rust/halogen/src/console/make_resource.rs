@@ -4,7 +4,7 @@ use std::path::Path;
 use laravel::console::{Console, command};
 use laravel::str::Str;
 
-use super::make_relation_manager;
+use super::make_relation_manager::{self, LISTED};
 use super::model::{self, Crate, Found, Kind, Model, PROSE, Table};
 use super::project::{Flags, Note, PANEL, Project, report};
 use super::stub::Uses;
@@ -148,7 +148,7 @@ fn managed_models(base: &Path, models: &[String], path: Option<&Path>) -> BTreeS
         .filter_map(|name| model::find(base, &krate, &name.studly(), path).ok())
         .flat_map(|found| found.model.fields)
         .filter_map(|field| field.relation)
-        .filter(|relation| matches!(relation.kind.as_str(), "has_many" | "belongs_to_many"))
+        .filter(|relation| LISTED.contains(&relation.kind.as_str()))
         .filter_map(|relation| relation.related)
         .filter(|related| krate.find(related).is_some_and(|declared| declared.is_model))
         .collect()
@@ -218,9 +218,8 @@ pub(crate) fn make_all(base: &Path, options: &Options) -> Result<Vec<Note>, Stri
 }
 
 /// Writes `src/admin/resources/<plural>.rs` for `model` under the project at `base`, and registers it.
-/// With `generate`, it also writes a relation manager for each of the model's `#[has_many]` and
-/// `#[belongs_to_many]` relations, and `tests/<plural>_resource.rs`, the resource's smoke and snapshot
-/// tests.
+/// With `generate`, it also writes a relation manager for each of the model's relations that list
+/// their records, and `tests/<plural>_resource.rs`, the resource's smoke and snapshot tests.
 pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<Note>, String> {
     let Options {
         generate,
@@ -347,8 +346,8 @@ impl Project<'_> {
         Ok(relations)
     }
 
-    /// The model's `#[has_many]` and `#[belongs_to_many]` relations to models of the crate, which a
-    /// relation manager of the resource manages, other than those whose manager's file exists, unless
+    /// The model's relations to models of the crate that list their records, which a relation manager
+    /// of the resource manages, other than those whose manager's file exists, unless
     /// `force` overwrites it.
     fn managed_relations(&self, krate: &Crate, model: &Model, force: bool, notes: &mut Vec<Note>) -> Vec<String> {
         let mut managed = Vec::new();
@@ -357,7 +356,7 @@ impl Project<'_> {
                 continue;
             };
             let related = relation.related.as_deref().unwrap_or_default();
-            if !matches!(relation.kind.as_str(), "has_many" | "belongs_to_many")
+            if !LISTED.contains(&relation.kind.as_str())
                 || !krate.find(related).is_some_and(|declared| declared.is_model)
             {
                 continue;
