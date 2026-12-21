@@ -11,7 +11,7 @@ use super::query::ModelQuery;
 use super::search::filtered;
 use crate::macro_support::validate_filters;
 use crate::resource::{BoxFuture, TableQuery};
-use crate::schema::{Interval, StatComparison};
+use crate::schema::{Interval, StatComparison, StatRange};
 use crate::table::TableSpec;
 use crate::trace::Trace;
 use crate::widgets::{
@@ -259,7 +259,7 @@ async fn run(engine: &dyn ResourceEngine, matching: ModelQuery, named: Named) ->
             comparison: None,
         },
         NamedSplit::Recent { date, days } => {
-            let (value, comparison) = compared(aggregate, date, days, |within| {
+            let (value, comparison) = compared(aggregate, date, StatRange::days(days), |within| {
                 model.aggregate(matching.clone(), aggregate, Some(within))
             })
             .await?;

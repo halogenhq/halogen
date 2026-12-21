@@ -1,0 +1,14 @@
+{
+    "description": "What a stat's range covers up to a moment, in UTC, and the span that its comparison reads: the days before its last days, or the same stretch of the month or the year before, which ends on the same day of it, or on the last day of a shorter month. Each case gives the moment, the range, both spans from their first moment to the moment after their last, and the days that the comparison carries: a range's days, or the days of the month or the year so far.",
+    "cases": [
+        { "now": "2026-12-21T10:30:00Z", "range": "1d", "previous": ["2026-12-19T10:30:00Z", "2026-12-20T10:30:00Z"], "current": ["2026-12-20T10:30:00Z", "2026-12-21T10:30:00Z"], "days": 1 },
+        { "now": "2026-12-21T10:30:00Z", "range": "7d", "previous": ["2026-12-07T10:30:00Z", "2026-12-14T10:30:00Z"], "current": ["2026-12-14T10:30:00Z", "2026-12-21T10:30:00Z"], "days": 7 },
+        { "now": "2026-12-21T10:30:00Z", "range": "30d", "previous": ["2026-10-22T10:30:00Z", "2026-11-21T10:30:00Z"], "current": ["2026-11-21T10:30:00Z", "2026-12-21T10:30:00Z"], "days": 30 },
+        { "now": "2026-12-21T10:30:00Z", "range": "90d", "previous": ["2026-06-24T10:30:00Z", "2026-09-22T10:30:00Z"], "current": ["2026-09-22T10:30:00Z", "2026-12-21T10:30:00Z"], "days": 90 },
+        { "now": "2026-12-21T10:30:00Z", "range": "mtd", "previous": ["2026-11-01T00:00:00Z", "2026-11-21T10:30:00Z"], "current": ["2026-12-01T00:00:00Z", "2026-12-21T10:30:00Z"], "days": 21 },
+        { "now": "2027-03-31T08:00:00Z", "range": "mtd", "previous": ["2027-02-01T00:00:00Z", "2027-02-28T08:00:00Z"], "current": ["2027-03-01T00:00:00Z", "2027-03-31T08:00:00Z"], "days": 31 },
+        { "now": "2027-01-15T00:00:00Z", "range": "mtd", "previous": ["2026-12-01T00:00:00Z", "2026-12-15T00:00:00Z"], "current": ["2027-01-01T00:00:00Z", "2027-01-15T00:00:00Z"], "days": 15 },
+        { "now": "2026-12-21T10:30:00Z", "range": "ytd", "previous": ["2025-01-01T00:00:00Z", "2025-12-21T10:30:00Z"], "current": ["2026-01-01T00:00:00Z", "2026-12-21T10:30:00Z"], "days": 355 },
+        { "now": "2028-02-29T12:00:00Z", "range": "ytd", "previous": ["2027-01-01T00:00:00Z", "2027-02-28T12:00:00Z"], "current": ["2028-01-01T00:00:00Z", "2028-02-29T12:00:00Z"], "days": 60 }
+    ]
+}

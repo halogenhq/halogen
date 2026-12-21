@@ -1,7 +1,7 @@
-//! The dashboards (T11.1–T11.3, T11.5–T11.7): the editor-in-chief's morning, and the community
+//! The dashboards (T11.1–T11.3, T11.5–T11.8): the editor-in-chief's morning, and the community
 //! team's Audience. Their widgets are authorized before they compute anything and load after the
-//! page, or once a chart scrolls into view, but for the overview, which comes with it; the chart of
-//! new subscribers is cached, the pending comments poll and approve as the queue does, the posts by
+//! page, or once a chart scrolls into view, but for the overview, which comes with it, whose new
+//! subscribers cover the range that the editor picks; the chart of new subscribers is cached, the pending comments poll and approve as the queue does, the posts by
 //! section are one grouped query, and the filters, the section among them, are validated before any
 //! widget reads them.
 
@@ -127,6 +127,62 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
         };
         assert_eq!(deferred.contains_key(*name), !chart, "{name}");
     }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_new_subscribers_cover_the_range_that_the_editor_picks(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-12-21T10:30:00Z".parse::<Timestamp>()?);
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    for joined in [
+        "2026-12-18T09:00:00Z",
+        "2026-12-02T09:00:00Z",
+        "2026-11-25T09:00:00Z",
+        "2026-11-10T09:00:00Z",
+        "2026-10-01T09:00:00Z",
+    ] {
+        create!(Subscriber::factory() { created_at: joined.parse::<Timestamp>()? })
+            .recycle(&forge)
+            .await?;
+    }
+    let new_subscribers = async |query: &str| {
+        let page = app
+            .get(format!("/admin/forge?{query}"))
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_ok()
+            .assert_halogen();
+        let stat = page.widget_data::<AudienceOverview>().await.stats.remove(0);
+        let comparison = stat.comparison.expect("the new subscribers compare");
+        let range = stat.range.expect("the new subscribers cover a range").to_string();
+        assert_eq!(
+            stat.ranges.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            ["7d", "30d", "90d", "mtd"]
+        );
+        (range, stat.value, comparison.change, comparison.days)
+    };
+
+    // The last 30 days until the editor picks a range, against the 30 before them.
+    assert_eq!(new_subscribers("").await, ("30d".into(), json!(3), Some(2.0), 30));
+    assert_eq!(
+        new_subscribers("audience-overview[range]=7d").await,
+        ("7d".into(), json!(1), None, 7)
+    );
+    assert_eq!(
+        new_subscribers("audience-overview[range]=90d").await,
+        ("90d".into(), json!(5), None, 90)
+    );
+    // The month so far, against the same days of November.
+    assert_eq!(
+        new_subscribers("audience-overview[range]=mtd").await,
+        ("mtd".into(), json!(2), Some(1.0), 21)
+    );
+    // A range that the stat doesn't offer covers its default.
+    assert_eq!(
+        new_subscribers("audience-overview[range]=ytd").await,
+        ("30d".into(), json!(3), Some(2.0), 30)
+    );
     Ok(())
 }
 

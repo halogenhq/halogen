@@ -97,6 +97,26 @@ func NewCustomers(ctx context.Context, c *widgets.Context[models.User, struct{}]
 
 //#endregion widgets/stats/8
 
+//#region widgets/stats/ranges
+
+// NewCustomersByRange counts the customers of the range that the user picks,
+// the last 30 days until they pick another, against the span before it.
+func NewCustomersByRange(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
+	return widgets.NewStatAggregate(c.Scope(model.Query[models.Customer]())).
+		ComparePrevious(func(customer *models.Customer) *time.Time { return &customer.CreatedAt }, 30).
+		Ranges(c,
+			schema.StatRangeDays(7),
+			schema.StatRangeDays(30),
+			schema.StatRangeDays(90),
+			schema.StatRangeMonthToDate,
+			schema.StatRangeYearToDate,
+		).
+		Label("New customers").
+		Count(ctx)
+}
+
+//#endregion widgets/stats/ranges
+
 //#region widgets/stats/9
 
 // ShippingThisMonth is what shipping cost this month.

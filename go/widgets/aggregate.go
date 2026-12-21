@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -66,20 +67,22 @@ func fieldOf[M, V any](field func(m *M) *V) (bind.Field, error) {
 }
 
 // StatAggregate is the aggregates of a query's rows that a stat shows,
-// which NewStatAggregate starts: its label and its comparison, then the
-// aggregate as the terminal call, which runs it:
+// which NewStatAggregate starts: its label, its comparison and its ranges,
+// then the aggregate as the terminal call, which runs it:
 //
 //	widgets.NewStatAggregate(held).Label("Seats reserved").Sum(ctx, func(m *models.Meetup) *int32 { return &m.ReservedSeats })
 type StatAggregate[M any] struct {
 	query   *model.Builder[M]
 	label   i18n.Label
 	compare *comparison
+	ranges  []schema.StatRange
+	picked  schema.StatRange
 	problem error
 }
 
 type comparison struct {
-	date string
-	days int
+	date   string
+	period schema.StatRange
 }
 
 // NewStatAggregate returns the aggregates of query's rows, such as those of
@@ -110,7 +113,34 @@ func (s *StatAggregate[M]) ComparePrevious[T Moment](date func(m *M) *T, days in
 		s.problem = fmt.Errorf("a stat compares the last %d days with the days before them: give ComparePrevious one day or more", days)
 		return s
 	}
-	s.compare = &comparison{date: column, days: max(days, 1)}
+	s.compare = &comparison{date: column, period: schema.StatRangeDays(max(days, 1))}
+
+	return s
+}
+
+// Ranges lets the user pick the range that the stat covers from ranges, in
+// the order of its picker, which reloads the widget with
+// {widget}[range]=7d. The comparison of ComparePrevious follows the pick,
+// and its days are the range until the user picks one, so they are one of
+// ranges. The stats of one overview that offer ranges share the pick.
+//
+//	widgets.NewStatAggregate(subscribers).ComparePrevious(created, 30).
+//		Ranges(c, schema.StatRangeDays(7), schema.StatRangeDays(30), schema.StatRangeMonthToDate).
+//		Count(ctx)
+func (s *StatAggregate[M]) Ranges[U, F any](c *Context[U, F], ranges ...schema.StatRange) *StatAggregate[M] {
+	s.ranges = nil
+	for _, period := range ranges {
+		if !period.IsValid() {
+			s.problem = fmt.Errorf("%q isn't a range: give Ranges schema.StatRangeDays of one day or more, schema.StatRangeMonthToDate or schema.StatRangeYearToDate", period)
+			return s
+		}
+		if !slices.Contains(s.ranges, period) {
+			s.ranges = append(s.ranges, period)
+		}
+	}
+	if picked := schema.StatRange(c.run.Query.Get("range")); slices.Contains(s.ranges, picked) {
+		s.picked = picked
+	}
 
 	return s
 }
@@ -153,20 +183,34 @@ func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error)
 		return nil, fmt.Errorf("the %s stat: %w", label, problem)
 	}
 	if s.compare == nil {
+		if s.ranges != nil {
+			return nil, fmt.Errorf("the %s stat offers ranges of the date that ComparePrevious names: give it one", label)
+		}
 		value, _, err := rows.Value(ctx, a.Aggregate, s.query)
 		if err != nil {
 			return nil, err
 		}
 		return &Stat{stat: schema.Stat{Label: label, Value: value}}, nil
 	}
-	value, comparison, err := rows.Compared(ctx, a.Aggregate, s.compare.days, func(from, to time.Time) rows.Source {
+	period := s.compare.period
+	if s.ranges != nil {
+		if !slices.Contains(s.ranges, period) {
+			return nil, fmt.Errorf("the %s stat covers %s until the user picks a range, which isn't one of its Ranges: add it to them", label, period)
+		}
+		period = cmp.Or(s.picked, period)
+	}
+	value, comparison, err := rows.Compared(ctx, a.Aggregate, period, func(from, to time.Time) rows.Source {
 		return s.query.WhereGe(s.compare.date, from).WhereLt(s.compare.date, to)
 	})
 	if err != nil {
 		return nil, err
 	}
+	stat := schema.Stat{Label: label, Value: value, Comparison: comparison}
+	if s.ranges != nil {
+		stat.Range, stat.Ranges = period, slices.Clone(s.ranges)
+	}
 
-	return &Stat{stat: schema.Stat{Label: label, Value: value, Comparison: comparison}}, nil
+	return &Stat{stat: stat}, nil
 }
 
 // TrendValue is a bucket of a trend: its first moment, in UTC, its
