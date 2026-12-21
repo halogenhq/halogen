@@ -378,7 +378,7 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 2. Bump it everywhere it is pinned. `@ui-sdk/core` and `@ui-sdk/react` move together, in core and in the renderer (D54), and Lucide's packages move with the contract.
 3. Run `npm install`, and commit both `package-lock.json` and `skills-lock.json`.
 4. Reread the skill that the package ships, and remove the workarounds that the release makes unnecessary.
-5. Let CI's `e2e` and `update snapshots` labels show what moved.
+5. Let CI's `e2e` label show what moved.
 6. Write this skill again where it changed, and the line in `CHANGELOG.md`.
 
 [references/ui-sdk.md](references/ui-sdk.md) has the steps for UI SDK and shadcn's registry.

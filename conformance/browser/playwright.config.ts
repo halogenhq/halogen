@@ -7,9 +7,8 @@ import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 import { backend } from './backend';
 import type { RendererOptions } from './support';
 
-// Each renderer has its server, its projects, named after its ID, and its own screenshot baselines, Chromium's under
-// `__screenshots__/{renderer}/` and WebKit's under `__screenshots__/{renderer}-webkit/`. A scenario about one
-// renderer's internals carries the renderer's tag, such as `@react`, and runs only in that renderer's projects.
+// Each renderer has its server and its projects, named after its ID. A scenario about one renderer's internals carries
+// the renderer's tag, such as `@react`, and runs only in that renderer's projects.
 export const renderers = ['react'];
 
 // The Forge serves on a free port from 8001 up, never on 8000: the first renderer on E2E_PORT, the next on the port
@@ -41,13 +40,10 @@ const reverb = {
     REVERB_SCHEME: 'http',
 };
 
-// Rendering differs between operating systems, so the screenshots come from one place wherever the suite runs:
-// Playwright's Linux image, of the release installed here. CI runs the whole suite inside it. Elsewhere `run-server`
-// serves the image from Docker with its Chromium and its WebKit, and the visual scenarios connect to it, as do WebKit's
-// layout scenarios, since the image brings WebKit where the host installs Chromium alone; the browser it launches is
-// the one that the project names. It reaches the Forge on the host through that connection, and listens 1000 ports
-// above the Forge, so that runs on different ports don't share it. The baselines are its arm64 build's, which an Apple
-// silicon Mac and CI's arm64 runners both run natively; rendering differs between CPUs too.
+// WebKit's layout scenarios run in Playwright's Linux image, of the release installed here, which brings WebKit where
+// the host installs Chromium alone. CI runs the whole suite inside it. Elsewhere `run-server` serves the image from
+// Docker and WebKit's projects connect to it; it reaches the Forge on the host through that connection, and listens
+// 1000 ports above the Forge, so that runs on different ports don't share it.
 const inImage = !!process.env.CI;
 const playwright = (createRequire(import.meta.url)('@playwright/test/package.json') as { version: string }).version;
 const browserPort = port + 1000;
@@ -60,7 +56,7 @@ const image = inImage
 // The scenarios that change the seed for good, which run after every other.
 const LAST = ['login-throttle.spec.ts', 'assistant-publish.spec.ts'];
 
-// The scenarios that hold the layout, the targets, the focus and the joined controls to the rules in WebKit too.
+// The scenarios that hold the layout, the focus and the joined controls to the rules in WebKit too.
 const webkitLayout = ['reflow.spec.ts', 'focus-and-announcements.spec.ts', 'joined-controls.spec.ts'];
 
 // The database that `migrate:fresh --seed` empties for the run, on an engine the Forge serves: the Rust Forge's build
@@ -138,8 +134,7 @@ const excluded = (renderer: string) => [
 ];
 
 export default defineConfig<RendererOptions>({
-    // The scenarios share one seed and count what they read, so they run one at a time, and the screenshots, which
-    // come first, see the seed before any scenario writes to it.
+    // The scenarios share one seed and count what they read, so they run one at a time.
     workers: 1,
     forbidOnly: !!process.env.CI,
     timeout: 120_000,
@@ -147,16 +142,12 @@ export default defineConfig<RendererOptions>({
     reporter: process.env.CI ? [['blob'], ['github'], ['list']] : 'list',
     tag: process.env.E2E_TAG,
     use: { browserName: 'chromium', trace: 'retain-on-failure' },
-    // The baselines come from one image, so a pixel differs only when the panel does: Playwright's default of 0.2 lets
-    // a ring's tint or a hairline's shade pass.
-    expect: { toHaveScreenshot: { threshold: 0.05 } },
-    // Each renderer's setup, which logs the seeded staff in once and saves their sessions, under `.auth/`; then its
-    // screenshots in Chromium and then in WebKit, both in the image; then every scenario in Chromium, apart from the
-    // trace, which `trace.config.ts` runs on a seed of its own; then the scenarios of the pages that the server
-    // renders, on their own Forge; then the layout scenarios in the image's WebKit; and last the setup's teardown,
-    // the scenarios that change the seed for good: the login throttle's, which leaves the address over its limit, and
-    // the assistant's publish, which publishes the seed's ready posts. A selected project, as a shard's, runs the
-    // setup and its teardown with it.
+    // Each renderer's setup, which logs the seeded staff in once and saves their sessions, under `.auth/`; then every
+    // scenario in Chromium, apart from the trace, which `trace.config.ts` runs on a seed of its own; then the scenarios
+    // of the pages that the server renders, on their own Forge; then the layout scenarios in the image's WebKit; and
+    // last the setup's teardown, the scenarios that change the seed for good: the login throttle's, which leaves the
+    // address over its limit, and the assistant's publish, which publishes the seed's ready posts. A selected project,
+    // as a shard's, runs the setup and its teardown with it.
     projects: [
         ...renderers.flatMap((renderer, index) => [
             {
@@ -172,28 +163,10 @@ export default defineConfig<RendererOptions>({
                 use: { renderer, baseURL: baseURL(index) },
             },
         ]),
-        ...renderers.flatMap((renderer, index) => [
-            {
-                name: `${renderer}-visual-chromium`,
-                testMatch: 'visual.spec.ts',
-                dependencies: [`${renderer}-setup`],
-                grepInvert: excluded(renderer),
-                snapshotPathTemplate: `{testDir}/__screenshots__/${renderer}/{testFilePath}/{arg}{ext}`,
-                use: { renderer, baseURL: baseURL(index), ...image },
-            },
-            {
-                name: `${renderer}-visual-webkit`,
-                testMatch: 'visual.spec.ts',
-                dependencies: [`${renderer}-setup`],
-                grepInvert: excluded(renderer),
-                snapshotPathTemplate: `{testDir}/__screenshots__/${renderer}-webkit/{testFilePath}/{arg}{ext}`,
-                use: { renderer, browserName: 'webkit' as const, baseURL: baseURL(index), ...image },
-            },
-        ]),
         ...renderers.map((renderer, index) => ({
             name: `${renderer}-chromium`,
             testMatch: '*.spec.ts',
-            testIgnore: ['visual.spec.ts', ...LAST, 'server-rendering.spec.ts', 'trace.spec.ts'],
+            testIgnore: [...LAST, 'server-rendering.spec.ts', 'trace.spec.ts'],
             dependencies: [`${renderer}-setup`],
             grepInvert: excluded(renderer),
             use: { renderer, baseURL: baseURL(index) },

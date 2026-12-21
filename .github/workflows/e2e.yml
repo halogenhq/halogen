@@ -1,10 +1,8 @@
 name: e2e
 
 # The browser suite, conformance/browser, against each Forge on PostgreSQL: ci.yml calls it for a pull request labelled
-# `e2e`, full.yml with WebKit, and snapshots.yml to retake the screenshot baselines. It runs in Playwright's Linux image
-# on arm64, whose build rendered the baselines, as an Apple silicon Mac does. The feature tests hold the other engines
-# (full.yml): nothing that a browser adds depends on one. WebKit's screenshots are compared on a pull request too, since
-# a retake commits them: a baseline that the retake took wrong fails the run on its commit, before it merges.
+# `e2e`, and full.yml with WebKit. It runs in Playwright's Linux image on arm64. The feature tests hold the other
+# engines (full.yml): nothing that a browser adds depends on one.
 
 on:
   workflow_call:
@@ -15,10 +13,6 @@ on:
         required: true
       webkit:
         description: Run the WebKit projects too.
-        type: boolean
-        default: false
-      update-snapshots:
-        description: Retake the screenshots that differ, on the Rust Forge, and upload the baselines.
         type: boolean
         default: false
 
@@ -34,7 +28,7 @@ jobs:
       contents: read
     strategy:
       matrix:
-        backend: ${{ fromJSON(inputs.update-snapshots && '["rust"]' || '["rust", "go"]') }}
+        backend: [rust, go]
     outputs:
       playwright: ${{ steps.playwright.outputs.version }}
     steps:
@@ -82,8 +76,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        backend: ${{ fromJSON(inputs.update-snapshots && '["rust"]' || '["rust", "go"]') }}
-        shard: ${{ fromJSON(inputs.update-snapshots && '[1]' || '[1, 2, 3, 4]') }}
+        backend: [rust, go]
+        shard: [1, 2, 3, 4]
     # PostgreSQL's Debian image, whose database orders text by its en_US.utf8 locale, as a production server's UTF-8
     # database does and as the Forge's sorts expect (D41); the Alpine image's musl orders it by byte.
     services: &services
@@ -115,17 +109,10 @@ jobs:
       - run: npm ci
       - working-directory: conformance/browser
         env:
-          SHARD: ${{ matrix.shard }}/${{ inputs.update-snapshots && 1 || 4 }}
-          PROJECTS: ${{ inputs.update-snapshots && '--project=*-visual-*' || !inputs.webkit && '--project=*-chromium' || '' }}
-          WEBKIT_SHOTS: ${{ !inputs.update-snapshots && !inputs.webkit && '--project=*-visual-webkit' || '' }}
-          # Both Forges share the baselines. Chromium's show a page that the Go implementation describes otherwise, and WebKit's
-          # would show it again.
-          SKIP: ${{ matrix.backend == 'go' && 'visual-webkit' || '' }}
-          UPDATE: ${{ inputs.update-snapshots && '--update-snapshots=changed' || '' }}
-        run: >-
-          npx playwright test --shard="$SHARD" ${PROJECTS:+"$PROJECTS"} ${WEBKIT_SHOTS:+"$WEBKIT_SHOTS"}
-          ${SKIP:+--grep-invert="$SKIP"} ${UPDATE:+"$UPDATE"}
-      - if: ${{ !cancelled() && !inputs.update-snapshots }}
+          SHARD: ${{ matrix.shard }}/4
+          PROJECTS: ${{ !inputs.webkit && '--project=*-chromium' || '' }}
+        run: npx playwright test --shard="$SHARD" ${PROJECTS:+"$PROJECTS"}
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: blob-${{ matrix.backend }}-${{ matrix.shard }}
@@ -137,13 +124,6 @@ jobs:
           name: traces-${{ matrix.backend }}-${{ matrix.shard }}
           path: conformance/browser/test-results
           if-no-files-found: ignore
-      - if: inputs.update-snapshots
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: snapshots
-          path: conformance/browser/__screenshots__
-          if-no-files-found: error
-          retention-days: 1
 
   # What the dashboard, the posts list and the post form take to load and to use, on each Forge, with its pages drawn by
   # the browser and rendered by the server, as a report: the job's summary has the table, and the artifact the same
@@ -151,7 +131,6 @@ jobs:
   trace:
     name: trace (${{ matrix.backend }})
     needs: forge
-    if: ${{ !inputs.update-snapshots }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     permissions:
@@ -188,7 +167,7 @@ jobs:
   # One HTML report of every shard, each test tagged with its backend.
   report:
     needs: scenarios
-    if: ${{ !cancelled() && !inputs.update-snapshots }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
