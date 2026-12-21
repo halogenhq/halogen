@@ -13,7 +13,9 @@ import (
 // FakeAuthenticator is an authenticator with one passkey, such as a
 // laptop's fingerprint reader, which answers the ceremonies of a panel's
 // accounts.PasskeyAuthentication as the browser does. Its user always
-// verifies themselves, and it signs for APP_URL, as the panel asks:
+// verifies themselves, and it signs for APP_URL, as the panel asks. It
+// keeps the user handle that it made its passkey for, which its assertions
+// return, so that the passkey signs its user in from the login page too:
 //
 //	// A browser of a user who confirmed their password, as a change of a factor asks.
 //	browser := halogentest.WithPasswordConfirmed(client.ActingAs(&user), &user).Client
@@ -27,7 +29,10 @@ import (
 //	browser.PostJSON("/admin/multi-factor-authentication/challenge", map[string]string{
 //		"provider": "passkey", "code": laptop.Get(t, client.Context(), options, 1),
 //	})
-type FakeAuthenticator struct{ id []byte }
+type FakeAuthenticator struct {
+	id         []byte
+	userHandle []byte
+}
 
 // NewFakeAuthenticator returns an authenticator whose passkey has a fixed
 // key and the credential ID halogen-fake-authenticator.
@@ -46,10 +51,12 @@ func NewFakeAuthenticatorWithID(id []byte) *FakeAuthenticator {
 // passkeys/create answers.
 func (f *FakeAuthenticator) Create(t testing.TB, ctx context.Context, options jsontext.Value) string {
 	t.Helper()
-	credential, err := f.at(t, ctx).Create(options)
+	device := f.at(t, ctx)
+	credential, err := device.Create(options)
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.userHandle = device.UserHandle
 
 	return credential
 }
@@ -73,6 +80,7 @@ func (f *FakeAuthenticator) at(t testing.TB, ctx context.Context) *authenticator
 	if err != nil {
 		t.Fatal(err)
 	}
+	device.UserHandle = f.userHandle
 
 	return device
 }

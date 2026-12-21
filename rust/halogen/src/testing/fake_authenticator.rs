@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -14,7 +15,8 @@ use webauthn_rs::prelude::Url;
 /// panel's [`PasskeyAuthentication`](crate::auth::PasskeyAuthentication) as the browser's
 /// `navigator.credentials` does: it makes its credential with WebAuthn's `none` attestation and signs
 /// its assertions once the user verified themselves, for the relying party of `APP_URL`, as the panel
-/// is.
+/// is. It keeps the user handle that it made its passkey for, which its assertions return, so that the
+/// passkey signs its user in from the login page too. Its clones share the passkey.
 ///
 /// ```ignore
 /// let laptop = FakeAuthenticator::new();
@@ -35,6 +37,7 @@ use webauthn_rs::prelude::Url;
 pub struct FakeAuthenticator {
     key: SigningKey,
     id: Vec<u8>,
+    user_handle: Arc<Mutex<Option<String>>>,
 }
 
 impl fmt::Debug for FakeAuthenticator {
@@ -65,6 +68,7 @@ impl FakeAuthenticator {
         Self {
             key: SigningKey::from_slice(&[7; 32]).expect("a P-256 scalar"),
             id: id.to_vec(),
+            user_handle: Arc::default(),
         }
     }
 
@@ -97,6 +101,9 @@ impl FakeAuthenticator {
             serde_cbor_2::to_vec(&public_key).expect("the key's CBOR"),
         ]
         .concat();
+        if let Some(handle) = options.pointer("/publicKey/user/id").and_then(Value::as_str) {
+            *self.user_handle.lock().unwrap_or_else(PoisonError::into_inner) = Some(handle.to_owned());
+        }
         let attestation = Cbor::Map(BTreeMap::from([
             (Cbor::Text("fmt".into()), Cbor::Text("none".into())),
             (Cbor::Text("attStmt".into()), Cbor::Map(BTreeMap::new())),
@@ -128,6 +135,7 @@ impl FakeAuthenticator {
         let client_data = party.client_data("webauthn.get", options);
         let signed = [authenticator_data.as_slice(), Sha256::digest(&client_data).as_slice()].concat();
         let signature: Signature = self.key.sign(&signed);
+        let user_handle = self.user_handle.lock().unwrap_or_else(PoisonError::into_inner).clone();
         json!({
             "id": URL_SAFE_NO_PAD.encode(&self.id),
             "rawId": URL_SAFE_NO_PAD.encode(&self.id),
@@ -136,7 +144,7 @@ impl FakeAuthenticator {
                 "authenticatorData": URL_SAFE_NO_PAD.encode(&authenticator_data),
                 "clientDataJSON": URL_SAFE_NO_PAD.encode(&client_data),
                 "signature": URL_SAFE_NO_PAD.encode(signature.to_der().as_bytes()),
-                "userHandle": null,
+                "userHandle": user_handle,
             },
         })
         .to_string()

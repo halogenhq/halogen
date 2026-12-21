@@ -116,7 +116,7 @@ subtle = "2.6.1"
 # The CRC32 that ends a personal access token, which secret scanners check offline.
 crc32fast = "1.5.6"
 # Passkeys (WebAuthn): the ceremonies' state lives in the cache between their two requests.
-webauthn-rs = { version = "0.6.2", default-features = false, features = ["danger-allow-state-serialisation"], optional = true }
+webauthn-rs = { version = "0.6.2", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation"], optional = true }
 # A passkey's user handle, which the authenticator keeps for the user.
 uuid = { version = "1.29.3", features = ["v5"], optional = true }
 # Read a login as a database's collation matches it, for the key that its throttle counts: compatibility forms

@@ -3,9 +3,11 @@ package accountflows
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"net/url"
 	"reflect"
@@ -24,12 +26,15 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/dialect"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
 const (
 	registrationState = "halogen.passkey.registration"
 	assertionState    = "halogen.passkey.authentication"
+	loginState        = "halogen.passkey.login"
 	// WebAuthn recommends five minutes.
 	ceremonyExpiry = 5 * time.Minute
 )
@@ -171,6 +176,100 @@ func (m *MultiFactor) finishAssertion(ctx context.Context, challenge accountsess
 	})
 }
 
+// StartPasskeyLogin starts the passkey sign-in of the browser whose session
+// is session on the panel: it returns the options that the browser passes to
+// navigator.credentials.get, which let the device offer any passkey of the
+// application, in the login field's autofill too.
+func (m *MultiFactor) StartPasskeyLogin(ctx context.Context, panel, session string) (jsontext.Value, error) {
+	party, err := newRelyingParty(config.From(ctx).App.URL)
+	if err != nil {
+		return nil, err
+	}
+	options, state, err := party.BeginDiscoverableMediatedLogin(protocol.MediationConditional)
+	if err != nil {
+		return nil, err
+	}
+
+	return startCeremony(ctx, names.CacheKey(loginState, panel, session), options, state)
+}
+
+// FinishPasskeyLogin finishes the session's passkey sign-in with assertion,
+// the JSON of the browser's credential: the user whose passkey answered,
+// with its counter and last use saved. It returns nil when the ceremony
+// expired or ran in another session, the assertion doesn't verify, or no user
+// holds the passkey.
+func (m *MultiFactor) FinishPasskeyLogin(ctx context.Context, panel, session, assertion string) (auth.Authenticatable, error) {
+	state, found, err := takeCeremony(ctx, names.CacheKey(loginState, panel, session))
+	if err != nil || !found {
+		return nil, err
+	}
+	parsed, err := protocol.ParseCredentialRequestResponseBytes([]byte(assertion))
+	if err != nil {
+		return nil, nil
+	}
+	party, err := newRelyingParty(config.From(ctx).App.URL)
+	if err != nil {
+		return nil, err
+	}
+	var user auth.Authenticatable
+	var failed error
+	holderOf := func(rawID, handle []byte) (webauthn.User, error) {
+		user, failed = m.passkeyHolder(ctx, rawID)
+		if user == nil {
+			return nil, errNoPasskeyHolder
+		}
+		holder, err := newHolder(user, m.passkeys(user))
+		if err != nil || !bytes.Equal(holder.handle[:], handle) {
+			failed = err
+			return nil, errNoPasskeyHolder
+		}
+
+		return holder, nil
+	}
+	_, used, err := party.ValidatePasskeyLogin(holderOf, state, parsed)
+	if failed != nil {
+		return nil, failed
+	}
+	if err != nil || used.Authenticator.CloneWarning {
+		return nil, nil
+	}
+	saved, err := m.changePasskeys(ctx, user, func(passkeys []accounts.Passkey) ([]accounts.Passkey, bool, error) {
+		at := slices.IndexFunc(passkeys, func(passkey accounts.Passkey) bool { return passkey.ID == hex.EncodeToString(used.ID) })
+		if at < 0 {
+			return nil, false, nil
+		}
+		stored, err := json.Marshal(used)
+		if err != nil {
+			return nil, false, err
+		}
+		passkeys[at].Credential = stored
+		passkeys[at].LastUsedAt = new(date.Now(ctx))
+
+		return passkeys, true, nil
+	})
+	if err != nil || !saved {
+		return nil, err
+	}
+
+	return user, nil
+}
+
+var errNoPasskeyHolder = errors.New("no user holds the passkey")
+
+// The user whose passkeys hold the credential rawID, found in their JSON column.
+func (m *MultiFactor) passkeyHolder(ctx context.Context, rawID []byte) (auth.Authenticatable, error) {
+	condition, arg := dialect.ArrayHolds(db.From(ctx).Dialect(), passkeysColumn, "id", hex.EncodeToString(rawID))
+	found, err := m.users.Rows().WhereRaw(condition, arg).First(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return found.(auth.Authenticatable), nil
+}
+
 func (m *MultiFactor) passkeys(user auth.Authenticatable) []accounts.Passkey {
 	if m.settings.Passkeys {
 		v := reflect.ValueOf(user).Elem().FieldByIndex(m.fields[passkeysColumn]).Interface().(*db.JSON[[]accounts.Passkey])
@@ -268,8 +367,9 @@ func newRelyingParty(appURL string) (relyingParty, error) {
 		RPID: id, RPDisplayName: id, RPOrigins: []string{root.Scheme + "://" + root.Host},
 		AttestationPreference: protocol.PreferNoAttestation,
 		AuthenticatorSelection: protocol.AuthenticatorSelection{
-			ResidentKey:        protocol.ResidentKeyRequirementDiscouraged,
-			RequireResidentKey: protocol.ResidentKeyNotRequired(),
+			// The authenticator keeps the passkey, so that it signs its user in from the login page.
+			ResidentKey:        protocol.ResidentKeyRequirementRequired,
+			RequireResidentKey: protocol.ResidentKeyRequired(),
 			UserVerification:   protocol.VerificationRequired,
 		},
 	})
