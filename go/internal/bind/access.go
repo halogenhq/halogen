@@ -163,6 +163,12 @@ func itemsKey(column, block string) string {
 	return column + "." + block
 }
 
+// Items is the access to the fields of the items of the list column, or of
+// its blocks of the type block.
+func (a Access) Items(column, block string) Access {
+	return a.items[itemsKey(column, block)]
+}
+
 func (a Access) isRestricted() bool {
 	return len(a.hidden) > 0 || len(a.readOnly) > 0 || len(a.items) > 0
 }

@@ -837,7 +837,7 @@ mod tests {
     use super::*;
     use crate::entries::tests::{ready, record};
     use crate::entries::{Alignment, EntryRelation, Infolist};
-    use crate::form::{Form, Operation, TextInput};
+    use crate::form::{FieldAccess, Form, Operation, TextInput};
     use crate::model_column::fixtures::{Comment, Post, Tag, User};
 
     fn schema<V, S>(entry: &TextEntry<Post, V, S>) -> Value {
@@ -1024,7 +1024,7 @@ mod tests {
         };
         let states = form
             .spec
-            .entry_states(Operation::Edit, &record(&Post), &attributes)
+            .entry_states(Operation::Edit, &record(&Post), &attributes, &FieldAccess::default())
             .unwrap();
         assert_eq!(
             Value::Object(states.values),
@@ -1033,7 +1033,7 @@ mod tests {
         assert_eq!(states.urls, [("greeting".to_owned(), "/hello".to_owned())].into());
         let shown = form
             .spec
-            .entry_states(Operation::Create, &record(&Post), &Map::new())
+            .entry_states(Operation::Create, &record(&Post), &Map::new(), &FieldAccess::default())
             .unwrap();
         assert_eq!(shown.values["hidden"], json!(1));
         assert_eq!(

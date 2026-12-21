@@ -69,7 +69,10 @@ pub(crate) async fn destroy<U: PanelUser>(
     let in_toolbar = toolbar.iter().any(|declared| declared == unlink);
     let records = if in_toolbar {
         let run = actions.run_bulk_action(&user, unlink, &keys, BTreeMap::new(), RunInput::default());
-        gathered(run).await?.to_schema()
+        // The related records' titles are their own resource's, which may keep them from the API.
+        let mut outcome = gathered(run).await?;
+        outcome.without_titles();
+        outcome.to_schema()
     } else {
         let run = async {
             let mut outcome = BulkOutcome::new(&keys);

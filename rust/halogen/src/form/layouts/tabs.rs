@@ -323,7 +323,9 @@ impl<C: LayoutChildSpec + ?Sized> TabSpec<C> {
 
 impl TabSpec<dyn FormComponentSpec> {
     fn restrictions(&self) -> Vec<Restriction<'_>> {
-        let own = self.shown.restriction(children_fields(&self.components));
+        let own = self
+            .shown
+            .restriction(children_fields(&self.components), children_entries(&self.components));
         own.into_iter().chain(children_restrictions(&self.components)).collect()
     }
 
@@ -388,7 +390,7 @@ impl FormComponentSpec for TabsSpec<dyn FormComponentSpec> {
     }
 
     fn restrictions(&self) -> Vec<Restriction<'_>> {
-        let own = self.shown.restriction(self.fields());
+        let own = self.shown.restriction(self.fields(), self.entries());
         own.into_iter()
             .chain(self.tabs.iter().flat_map(TabSpec::restrictions))
             .collect()

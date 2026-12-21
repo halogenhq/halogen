@@ -58,9 +58,12 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                     (Value::Object(record), entries, ::core::option::Option::Some(access), lazy_sections)
                 }
                 _ => {
-                    let entries = resource.form.entry_states(operation, read.record(), &attributes)?;
+                    let access = ::halogen::macro_support::form_access(resource, &resource.form, user).await?;
+                    let entries = resource.form.entry_states(operation, read.record(), &attributes, &access)?;
                     let mut record = resource.edit_form().page_record(read.record()).await?;
-                    #mutate_before_fill
+                    if let Value::Object(values) = &mut record {
+                        fill_form(values, model, user).await?;
+                    }
                     (record, entries, ::core::option::Option::None, ::std::vec::Vec::new())
                 }
             };
@@ -124,7 +127,13 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 .cloned()
                 .unwrap_or_default();
             let ::core::option::Option::Some(infolist) = resource.infolist.as_ref() else {
-                let entries = resource.form.entry_states(::halogen::form::Operation::View, read.record(), &attributes)?;
+                let access = resource.form.guest_access().await?;
+                let entries = resource.form.entry_states(
+                    ::halogen::form::Operation::View,
+                    read.record(),
+                    &attributes,
+                    &access,
+                )?;
                 let mut record = resource.edit_form().page_record(read.record()).await?;
                 if let Value::Object(record) = &mut record {
                     record.extend(entries.values);
@@ -171,6 +180,16 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 lazy_sections: infolist.lazy_sections(&access),
                 infolist: ::core::option::Option::Some(access),
             })
+        }
+
+        /// Changes `values`, the form's values of the record, as the resource's `mutate_before_fill` does.
+        async fn fill_form(
+            values: &mut Map<::std::string::String, Value>,
+            record: &ResourceModel,
+            user: &#user,
+        ) -> ::laravel::Result<()> {
+            #mutate_before_fill
+            ::core::result::Result::Ok(())
         }
 
         /// Why the record's form is locked, which the resource's `form_locked` says, if it is.

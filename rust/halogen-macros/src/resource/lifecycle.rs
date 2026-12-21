@@ -22,7 +22,8 @@ pub(super) struct Lifecycle {
     pub(super) replaced_create: Option<TokenStream>,
     pub(super) replaced_save: Option<TokenStream>,
     pub(super) replaced_delete: Option<TokenStream>,
-    pub(super) mutate_before_fill: Option<TokenStream>,
+    pub(super) mutate_before_fill: TokenStream,
+    pub(super) has_fill: bool,
 }
 
 impl Lifecycle {
@@ -71,16 +72,17 @@ impl Lifecycle {
         let replaced_create = replaced("create_record", quote!(data, user));
         let replaced_save = replaced("save_record", quote!(::core::clone::Clone::clone(&*record), data, user));
         let replaced_delete = replaced("delete_record", quote!(record, user));
-        let mutate_before_fill = hook("mutate_before_fill", quote!(&mut data, model, user));
-        let mutate_before_fill = (!mutate_before_fill.is_empty()).then(|| {
+        let mutate_before_fill = hook("mutate_before_fill", quote!(&mut data, record, user));
+        let has_fill = !mutate_before_fill.is_empty();
+        let mutate_before_fill = if has_fill {
             quote! {
-                if let Value::Object(values) = &mut record {
-                    let mut data = ::halogen::macro_support::form_data::<ResourceModel>(::core::mem::take(values));
-                    #mutate_before_fill
-                    *values = ::halogen::macro_support::form_values(data);
-                }
+                let mut data = ::halogen::macro_support::form_data::<ResourceModel>(::core::mem::take(values));
+                #mutate_before_fill
+                *values = ::halogen::macro_support::form_values(data);
             }
-        });
+        } else {
+            quote!(let _ = (values, record, user);)
+        };
         Self {
             input,
             extra_input_columns,
@@ -98,6 +100,7 @@ impl Lifecycle {
             replaced_save,
             replaced_delete,
             mutate_before_fill,
+            has_fill,
         }
     }
 }

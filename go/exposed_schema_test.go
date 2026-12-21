@@ -172,3 +172,25 @@ func TestAWritesChoicesReadInTheRequestsLocale(t *testing.T) {
 		t.Errorf("the write takes %q in vi", got)
 	}
 }
+
+func TestAnItemsFieldIsDescribedToThoseWhoSeeItAlone(t *testing.T) {
+	deny := &bind.Ability{Allows: func(context.Context) (bool, error) { return false, nil }}
+	speakers := bind.Input{Field: bind.Field{Column: "speakers"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: []bind.Input{
+		{Field: bind.Field{Column: "name", Type: reflect.TypeFor[string]()}},
+		{Field: bind.Field{Column: "email", Type: reflect.TypeFor[string]()}, VisibleFor: deny},
+	}}}}}
+	access, err := bind.ResolveAccess(t.Context(), []bind.Input{speakers})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, seen := range []struct {
+		access bind.Access
+		email  bool
+	}{{bind.Access{}, true}, {access, false}} {
+		item, _ := fieldSchema(speakers, nil, seen.access)["items"].(map[string]any)
+		fields, _ := item["properties"].(map[string]any)
+		if _, email := fields["email"]; email != seen.email || fields["name"] == nil {
+			t.Errorf("a speaker is described as %v", fields)
+		}
+	}
+}

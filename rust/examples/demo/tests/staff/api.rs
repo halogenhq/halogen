@@ -1,8 +1,8 @@
-//! A script that takes a staff member off the drafts that they review. The Forge opens none of its staff's managers to
-//! its API, so the resource is this test's.
+//! A script that takes a staff member off the drafts that they review, or off a beat. The Forge opens none of its staff's
+//! managers to its API, so the resource is this test's.
 
-use app::admin::relation_managers::ReviewsRelationManager;
-use app::models::{Post, Role, User, UserPolicy};
+use app::admin::relation_managers::{BeatsRelationManager, ReviewsRelationManager};
+use app::models::{Category, Post, Role, User, UserPolicy};
 use halogen::ai::Scope;
 use halogen::api::ApiAccess;
 use halogen::form::{Form, TextInput};
@@ -13,7 +13,7 @@ use laravel::broadcast;
 use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::testing::prelude::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::support::{draft, forge, staff};
 
@@ -28,11 +28,13 @@ impl halogen::ResourceHooks for ReviewerResource {
     }
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-        managers.add::<ReviewsRelationManager>()
+        managers.add::<ReviewsRelationManager>().add::<BeatsRelationManager>()
     }
 
     fn api() -> ApiAccess<Self> {
-        ApiAccess::read().relation_manager::<ReviewsRelationManager>()
+        ApiAccess::read()
+            .relation_manager::<ReviewsRelationManager>()
+            .relation_manager::<BeatsRelationManager>()
     }
 }
 
@@ -78,5 +80,33 @@ async fn the_drafts_that_a_script_releases_are_told_in_one_event(app: Applicatio
     let told = broadcasts.broadcast_named("RecordsChanged");
     let keys: Vec<_> = told.iter().map(|sent| sent.payload["keys"].clone()).collect();
     assert_eq!(keys, [json!(reviewed)]);
+    Ok(())
+}
+
+/// The sections' own resource may keep their titles from the API.
+#[laravel::test(app = with_reviewers)]
+async fn a_script_that_takes_beats_away_reads_no_title_of_theirs(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let correspondent = staff(Role::Author).await?;
+    let section = Category::factory().recycle(&forge).create().await?;
+    correspondent.categories().attach(&section).await?;
+
+    let answer = app
+        .halogen()
+        .tenant(&forge)
+        .api(&admin)
+        .scopes([Scope::Read, Scope::Write])
+        .request(
+            Method::DELETE,
+            &format!("/reviewers/{}/relationships/categories", correspondent.id),
+        )
+        .json(json!({ "keys": [section.slug] }))
+        .await;
+    answer.assert_ok();
+
+    let records = answer.json()["records"].clone();
+    assert_eq!(records[0]["outcome"], "succeeded", "{records}");
+    assert_eq!(records[0]["title"], Value::Null, "{records}");
     Ok(())
 }

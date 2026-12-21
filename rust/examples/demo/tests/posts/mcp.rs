@@ -2,6 +2,7 @@
 //! publishes a post once she confirms it. A change since she read it blocks the publish even after
 //! confirmation. Without the version she read, the agent never asks her to confirm.
 
+use app::admin::resources::PostResource;
 use app::models::{Post, PostPolicy, Role, Stage, Tag, User};
 use halogen::ai::{AiAccess, Scope, Tool};
 use halogen::form::{Form, Select, TextInput};
@@ -212,7 +213,10 @@ async fn an_editor_s_agent_tags_a_post_and_takes_a_tag_off_once_she_confirms_it(
     let asked = mcp.tool(Tool::RunAction, untag).await;
     assert_eq!(asked.assert_input_required(), "Detach “Rust”?");
     assert_eq!(tagged(&post).await?, [rust.id], "nothing runs before she answers");
-    mcp.accept(&asked).await.assert_ok();
+    let untagged = mcp.accept(&asked).await;
+    untagged.assert_ok();
+    // The tags' own resource may keep their titles from an agent.
+    assert_eq!(untagged.structured()["outcomes"][0]["title"], Value::Null);
     assert!(tagged(&post).await?.is_empty());
     assert_eq!(
         Tag::query().filter(Tag::id.eq(rust.id)).count().await?,
@@ -380,6 +384,35 @@ async fn an_admin_s_agent_reads_the_desk_by_stage_and_sums_no_fee(app: Applicati
     mcp.tool(Tool::ListRecords, json!({ "resource": "posts", "group": "fee" }))
         .await
         .assert_tool_error("invalid");
+    Ok(())
+}
+
+/// A credential for the posts alone learns of no other resource, and one that only reads, of no action.
+#[laravel::test]
+async fn a_description_names_what_the_credential_reaches_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let described = async |mcp: TestMcp<'_, User, _>| {
+        let described = mcp.tool(Tool::DescribeResources, json!({ "resource": "posts" })).await;
+        described.assert_ok();
+        described.structured()["resources"][0].clone()
+    };
+    let related = |posts: &Value| {
+        let fields = posts["fields"].as_array().into_iter().flatten();
+        let mut related: Vec<String> = fields
+            .filter_map(|field| field["relatedResource"].as_str().map(str::to_owned))
+            .collect();
+        related.sort();
+        related.dedup();
+        related
+    };
+
+    let posts = described(app.halogen().tenant(&forge).mcp(&editor)).await;
+    assert!(related(&posts).contains(&"categories".to_owned()), "{posts}");
+    assert_eq!(posts["actions"], json!([]));
+
+    let posts = described(app.halogen().tenant(&forge).mcp(&editor).only::<PostResource>()).await;
+    assert!(!related(&posts).contains(&"categories".to_owned()), "{posts}");
     Ok(())
 }
 

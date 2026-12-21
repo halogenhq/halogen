@@ -222,6 +222,13 @@ pub struct InfolistAccess {
 }
 
 impl InfolistAccess {
+    pub(crate) fn hiding(hidden: Unseen) -> Self {
+        Self {
+            hidden,
+            ..Self::default()
+        }
+    }
+
     /// Whether the page leaves out the entry named `entry`, with its value.
     pub fn is_hidden(&self, entry: &str) -> bool {
         self.hidden.hides(entry)
