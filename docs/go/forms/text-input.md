@@ -151,7 +151,7 @@ Each check spends one of the user's five tries a minute, which the panel's passw
 
 The JSON Schema of the data keeps a `form.Secret` `writeOnly` wherever the data holds one. That covers a pointer, a nested struct, a slice of structs and a map such as `map[string]form.Secret`, since the schema follows the types. A store that finds its secrets by the schema misses none.
 
-A `form.Secret` belongs to the data of a schema page, an action's modal or a page store. It marshals as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in a [`crypt.Encrypted`](https://laravel.com/go/docs/0.x/encryption#encrypting-model-columns) column of Laravel Go. The database stores that column encrypted, it refuses to encode as JSON, and the log redacts it. It takes no field, so a page's store or an action's handler writes it from a `form.Secret`, as [the settings' store](../pages/schema-pages.md#read-and-save-through-a-store) does.
+A `form.Secret` belongs to the data of a schema page, an action's modal or a page store. It marshals as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in a [`crypt.Encrypted`](https://laravel.com/go/docs/0.x/encryption#encrypting-model-columns) column of Laravel Go. The database stores that column encrypted, it refuses to encode as JSON, and the log redacts it. It takes no field, so a page's store or an action's handler writes it from a `form.Secret`, as [the settings' store](../../panels/pages.md#read-and-save-through-a-store) does.
 
 A table's rows are what its list, the HTTP API and the MCP server read. The row of a [record store](../resources/record-stores.md) or of a page's [table source](../tables/custom-data.md) holds no `form.Secret`, and the boot refuses one with a problem that names its field:
 
@@ -247,7 +247,7 @@ An empty number input sends `null`. A number column that isn't a pointer is ther
 
 ## Look
 
-Affixes and icons decorate the box and stay out of the submitted value. The text of an affix takes words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
+Affixes and icons decorate the box and stay out of the submitted value. The text of an affix takes words or a label of one of your [catalogs](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Leading text [#prefix]
 

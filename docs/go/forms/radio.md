@@ -47,7 +47,7 @@ filament: Radio
 
 ## Options and values
 
-A radio's options come from `Options` and `EnumOptions`, which each add to the list, or from `Boolean` alone. An option's label is what the user reads, words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Its value is the text that the column decodes. The server refuses a value outside the options.
+A radio's options come from `Options` and `EnumOptions`, which each add to the list, or from `Boolean` alone. An option's label is what the user reads, words or a [catalog's label](../../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Its value is the text that the column decodes. The server refuses a value outside the options.
 
 A radio that names no source of options has no value that a save could choose, so the boot stops. An `EnumOptions` call with no values boots, and a save then chooses no value.
 

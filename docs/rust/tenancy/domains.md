@@ -4,7 +4,7 @@ description: Route each tenant through a host pattern, share the intended sessio
 type: how-to
 related:
   - tenancy
-  - panels/multiple-panels
+  - panels
   - tenancy/tenant-pages
   - testing/tenancy
   - deployment/deployment
@@ -62,5 +62,5 @@ Test the account host, an authorized store, denied membership and absolute links
 ## See also
 
 - **Explanation** [Tenant boundaries](index.md)
-- **How-to** [Run several panels](../panels/multiple-panels.md)
+- **How-to** [Run several panels](../../panels/index.md#multiple-panels)
 - **Testing** [Test tenant isolation](../testing/tenancy.md)

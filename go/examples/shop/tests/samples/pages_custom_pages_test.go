@@ -15,8 +15,8 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
-	"shop/docs/pages/custom-pages/admin"
-	query "shop/docs/pages/custom-pages/query"
+	"shop/docs/panels/pages/custom-pages/admin"
+	query "shop/docs/panels/pages/custom-pages/query"
 	"shop/models"
 	"shop/tests"
 )

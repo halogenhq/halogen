@@ -1,4 +1,4 @@
-//#region panels/multiple-panels/1
+//#region panels/index/multiple-panels-1
 use halogen::{Panel, PanelId, ResourcePage};
 use halogen_react::React;
 use laravel::auth::policy;
@@ -36,4 +36,4 @@ pub fn panel() -> Panel<User, Warehouse> {
         .resource::<OrderResource>()
         .resource::<CustomerResource>()
 }
-//#endregion panels/multiple-panels/1
+//#endregion panels/index/multiple-panels-1

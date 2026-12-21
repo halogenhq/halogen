@@ -61,7 +61,7 @@ Build a role report from `Panel::abilities`. It lists every named ability that t
 |---|---|
 | The panel | Its access rule, `activity_log_page`, its second factor providers' actions' `authorize`, the `visible_for` of its navigation items, user menu items, render hooks, widgets and assistant, with the assistant's `share_screens_for`, and its own actions' `authorize` |
 | A resource | The policy's methods that its pages call, its export, import and reorder, and the optional methods that the policy declares, such as `share_views` and `revoke_ai_access`. Then its record pages' `policy` and own `authorize_submit`, each action's own `authorize`, the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with an `_for` setter, except a table's `read_only_for`, and its relation managers' export and import, by the names of their records' policy |
-| A page | A [schema page](../pages/schema-pages.md)'s policy method and its own `authorize_submit`, a [custom page](../pages/custom-pages.md)'s and a dashboard's `authorize`, a custom page's handlers' `authorize`, and its actions' and fields' abilities |
+| A page | A [schema page](../../panels/pages.md#schema-pages)'s policy method and its own `authorize_submit`, a [custom page](../../panels/pages.md#custom-pages)'s and a dashboard's `authorize`, a custom page's handlers' `authorize`, and its actions' and fields' abilities |
 
 An ability's name is `Owner::method`, declared once, with the ability:
 

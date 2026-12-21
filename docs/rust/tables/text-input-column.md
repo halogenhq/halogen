@@ -97,7 +97,7 @@ Use `step` on the product stock column to increment or decrement by ten. Supply 
 
 ## Look
 
-The texts around a value take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+The texts around a value take words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Empty value text [#placeholder]
 

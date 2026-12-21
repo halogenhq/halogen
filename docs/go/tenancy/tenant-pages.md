@@ -4,8 +4,8 @@ description: Let members switch stores, register a tenant and edit its profile t
 type: how-to
 related:
   - tenancy
-  - pages/schema-pages
-  - panels/user-menu
+  - panels/pages
+  - panels/navigation
   - extending/render-hooks
   - testing/tenancy
 prerequisites:
@@ -23,11 +23,11 @@ Add links and commands to the tenant menu with `TenantMenuItems`:
 
 The menu shows the selected store's name, from its `TenantName`, and its image, from its `TenantAvatarURL`, or its initials. Opening it loads the user's other stores, and with ten or more a search field narrows them. Switching stores targets the equivalent page, and from a record page it opens the resource's list.
 
-`TenantMenuItems` takes links, `navigation.NewMenuItem`, and actions, `navigation.NewActionMenuItem`, which run for the user under the selected tenant as [a user menu's actions](../panels/user-menu.md) do. A literal URL gains no tenant segment. `WithoutTenantSwitcher` hides the other stores and keeps the menu's items, and `WithoutTenantMenu` hides the whole menu. [Render hooks](../extending/render-hooks.md) place content around it, at `schema.RenderHookTenantMenuBefore` and `RenderHookTenantMenuAfter`.
+`TenantMenuItems` takes links, `navigation.NewMenuItem`, and actions, `navigation.NewActionMenuItem`, which run for the user under the selected tenant as [a user menu's actions](../../panels/navigation.md#user-menu) do. A literal URL gains no tenant segment. `WithoutTenantSwitcher` hides the other stores and keeps the menu's items, and `WithoutTenantMenu` hides the whole menu. [Render hooks](../extending/render-hooks.md) place content around it, at `schema.RenderHookTenantMenuBefore` and `RenderHookTenantMenuAfter`.
 
 ## Register a store
 
-Generate a [schema page](../pages/schema-pages.md) for store registration:
+Generate a [schema page](../../panels/pages.md#schema-pages) for store registration:
 
 ```shell
 laravel make:halogen-page RegisterStore --tenant-registration
@@ -68,6 +68,6 @@ A member's account details and the store's details stay separate workflows. A me
 ## See also
 
 - Explanation: [Tenant boundaries](index.md)
-- How-to: [Build schema pages](../pages/schema-pages.md)
+- How-to: [Build schema pages](../../panels/pages.md#schema-pages)
 - How-to: [Require a tenant subscription](billing.md)
 - Testing: [Test tenant isolation](../testing/tenancy.md)

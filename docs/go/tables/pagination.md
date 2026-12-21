@@ -62,7 +62,7 @@ Sort and group by columns that are never null, in the default sort's levels too.
 
 A selection spans the loaded pages. Changing the search, a filter, the sort, a group or the tab starts the list over. The URL keeps the starting cursor, so a reload resumes there, and an [editable cell](editable-cells.md#what-the-user-sees) reloads its own row after a save.
 
-A list that [polls](../realtime/live-data.md#poll-data-that-changes-outside-the-panel) does so while it shows its first page alone, and holds back once it appends another. A relation manager and a table widget offer **Previous** and **Next** in place of the scroll. A resource's list needs its first rows with the page, so infinite scrolling with `LazyLoaded` fails the boot.
+A list that [polls](../../panels/realtime.md#live-data) does so while it shows its first page alone, and holds back once it appends another. A relation manager and a table widget offer **Previous** and **Next** in place of the scroll. A resource's list needs its first rows with the page, so infinite scrolling with `LazyLoaded` fails the boot.
 
 ## Show every record on one page
 

@@ -61,6 +61,6 @@ A scope limits which records a user can reach. The policy decides what they can 
 
 ## See also
 
-- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
+- How-to: [Build a page from fields, tables and widgets](../../panels/pages.md#schema-pages)
 - Explanation: [What the compiler and boot check catch](../concepts/type-safety.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

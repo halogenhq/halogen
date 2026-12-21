@@ -3,8 +3,7 @@ title: Return an action's result
 description: Return action toasts, notification buttons, redirects, downloads, partial-work reports and data for API clients.
 type: how-to
 related:
-  - notifications/toasts
-  - notifications/database
+  - panels/notifications
   - actions/undo
   - actions/reference
 prerequisites:
@@ -33,7 +32,7 @@ A result describes the outcome. Returning a danger toast alone doesn't roll back
 
 ::include[../../../rust/examples/shop/docs/actions/src/results.rs#actions/results/1]{meta='title="src/admin/actions/cancel_order.rs"'}
 
-The example allows the action. Use your cancellation policy in `authorize`. The same [notification options](../notifications/reference.md) control the body, duration and buttons across delivery methods.
+The example allows the action. Use your cancellation policy in `authorize`. The same [notification options](../../panels/notifications.md#options) control the body, duration and buttons across delivery methods.
 
 ## Run an action from a toast
 

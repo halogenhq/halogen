@@ -87,7 +87,7 @@ Use uploads on resource Create and Edit forms, schema pages and record pages. Re
 
 A [repeater](repeater.md) or [builder](builder.md) uses the item's field path. For example, all items in a list can share `variants.photo`. The target's policy or action authorization still applies.
 
-A save accepts matching tokens and paths the record already holds in that field. Other values return `422`. A save with file fields runs in a transaction, whatever the panel's [`database_transactions`](../panels/configuration.md) sets, and copies the uploads to their destination inside it. Once it commits, Halogen removes the uploads and the files the record dropped. Once it rolls back, Halogen removes the copies, and the uploads wait for the user to save again. When the commit's answer is lost, every file stays. A listener that fails after the commit leaves the save and its files in place, and the user reads that it saved.
+A save accepts matching tokens and paths the record already holds in that field. Other values return `422`. A save with file fields runs in a transaction, whatever the panel's [`database_transactions`](../../panels/configuration.md) sets, and copies the uploads to their destination inside it. Once it commits, Halogen removes the uploads and the files the record dropped. Once it rolls back, Halogen removes the copies, and the uploads wait for the user to save again. When the commit's answer is lost, every file stays. A listener that fails after the commit leaves the save and its files in place, and the user reads that it saved.
 
 ## Storage
 

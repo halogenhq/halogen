@@ -47,7 +47,7 @@ The query string carries the choice: `filter[shipped_at]=1` or `true` for yes, a
 | [Default value](#default) | `Default` | `bool` | Opens the list on one answer. |
 | [Query condition](#ternaryfilterquery) | `table.NewQueryTernaryFilter`, then `QueryFunc` | A name, then `func(ctx context.Context, query *model.Builder[M], user *U, value bool) *model.Builder[M]` | Decides each answer in a function. |
 
-A label is a `string` or an `i18n.Label` of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), read in the request's locale.
+A label is a `string` or an `i18n.Label` of one of your [catalogs](../../panels/languages.md#label-your-own-fields-from-a-catalog), read in the request's locale.
 
 ## Choices
 

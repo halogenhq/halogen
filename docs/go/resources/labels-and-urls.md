@@ -4,9 +4,7 @@ description: Set a resource's labels, slug, sidebar item and badge, record title
 type: how-to
 related:
   - panels/navigation
-  - panels/clusters
   - resources/linking
-  - panels/breadcrumbs
   - panels/languages
 prerequisites:
   - resources
@@ -23,7 +21,7 @@ Shop lists its users as **Team** at `/admin/team`. Each user is a team member, t
 
 The model labels word the page headings, buttons, palette commands and messages. `ModelLabel` names one record, `PluralModelLabel` several and `NavigationLabel` the sidebar's item. Each label that you leave out comes from the model's type name, whatever the others say: `ModelLabel("team member")` alone keeps the plural **users** and the item **Users**, so the team sets all three.
 
-Each setter takes words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in each request's locale. A catalog's singular needs its plural, and a catalog's plural needs its navigation label, or the panel refuses to boot:
+Each setter takes words or a [catalog's label](../../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in each request's locale. A catalog's singular needs its plural, and a catalog's plural needs its navigation label, or the panel refuses to boot:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's team resource: its model label from a catalog derives no plural: give PluralModelLabel too
@@ -48,7 +46,7 @@ The resource's setters place its item in the sidebar.
 |---|---|
 | `NavigationIcon`, `NavigationActiveIcon` | The icon at rest, and while one of the resource's pages is open |
 | `NavigationGroup` | The group of the panel that the item sits in, matched by its label's key with the panel's `NavigationGroups` |
-| `NavigationSort` | Its position: items with a sort come first, lowest first, and the rest keep [the panel's order](../panels/navigation.md#declare-navigation-groups) |
+| `NavigationSort` | Its position: items with a sort come first, lowest first, and the rest keep [the panel's order](../../panels/navigation.md#declare-navigation-groups) |
 | `NavigationParentItem` | The resource that it sits under, in the same group |
 | `WithoutNavigation` | No item, with the routes kept |
 
@@ -56,7 +54,7 @@ Shop puts categories under products in the Catalog group. `NavigationParentItem`
 
 ::include[../../../go/examples/shop/docs/resources/labels-and-urls/admin/categories.go#resources/labels-and-urls/3]{meta='title="admin/categories.go"'}
 
-The [navigation](../panels/navigation.md) shows the item to a user whose policy allows `ViewAny`. Hiding the item leaves its routes in place, and the policy still authorizes them.
+The [navigation](../../panels/navigation.md) shows the item to a user whose policy allows `ViewAny`. Hiding the item leaves its routes in place, and the policy still authorizes them.
 
 ## Count work on the item [#show-a-badge-on-the-item]
 
@@ -89,7 +87,7 @@ Each function returns a `schema.PageHeading`, and each field that it sets replac
 | `Title` | The browser title, and the heading unless `Heading` is set |
 | `Heading` | The visible heading |
 | `Subheading` | A line below the heading |
-| `Breadcrumb` | The [last breadcrumb](../panels/breadcrumbs.md) |
+| `Breadcrumb` | The [last breadcrumb](../../panels/navigation.md#breadcrumbs) |
 
 A field left `nil` keeps its default, and the zero `PageHeading` keeps them all. `PageHeadingFunc` words the list and the create page, which load no record, and takes the page as a `halogen.RecordLessPage`: `RecordLessPageIndex` or `RecordLessPageCreate`. `RecordHeadingFunc` words the edit and View pages, and takes the page's operation, `schema.OperationEdit` or `schema.OperationView`, with the record. A resource may set both. Each takes the request's context first and the user, and runs on every visit. A relation manager has no page of its own, and neither setter.
 
@@ -162,11 +160,11 @@ Below a record, `create`, `edit`, `action-modal`, `expansion`, `record-view`, `c
 
 ## Join a cluster [#put-the-resource-in-a-cluster]
 
-`Cluster` puts the resource in the [cluster](../panels/clusters.md), whose path, breadcrumb and sub-navigation it takes. A copy from `Clone` takes the cluster's prefix too, unless it sets its own `Cluster`. A nested resource lives under its parent record, so the boot refuses one that joins a cluster: let its parent join instead.
+`Cluster` puts the resource in the [cluster](../../panels/navigation.md#clusters), whose path, breadcrumb and sub-navigation it takes. A copy from `Clone` takes the cluster's prefix too, unless it sets its own `Cluster`. A nested resource lives under its parent record, so the boot refuses one that joins a cluster: let its parent join instead.
 
 ## See also
 
-- How-to: [Organize the navigation](../panels/navigation.md)
+- How-to: [Organize the navigation](../../panels/navigation.md)
 - Reference: [Route registration and typed URLs](../reference/routes.md)
 - Reference: [Resource, relationship and tenancy boot errors](../reference/boot-resources.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

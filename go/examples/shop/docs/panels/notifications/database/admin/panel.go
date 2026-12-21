@@ -1,0 +1,27 @@
+// Package admin holds the panel and the stock alerts for
+// docs/panels/notifications.md.
+package admin
+
+//#region panels/notifications/database-3
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/databasenotifications"
+	"halogenhq.dev/halogen/react"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// Notifications is the team's notifications, kept in the notifications
+// table, which every panel of the application takes the same.
+var Notifications = databasenotifications.New("notifications")
+
+// Panel returns the shop's panel, whose bell holds each member's
+// notifications.
+func Panel() *halogen.Panel[models.User] {
+	return halogen.NewPanel("admin", policies.ViewPanel).
+		Renderer(react.New()).
+		DatabaseNotifications(Notifications)
+}
+
+//#endregion panels/notifications/database-3

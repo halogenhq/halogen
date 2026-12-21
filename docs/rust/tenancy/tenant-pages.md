@@ -4,8 +4,8 @@ description: Let members switch stores, register a tenant and edit its profile t
 type: how-to
 related:
   - tenancy
-  - pages/schema-pages
-  - panels/user-menu
+  - panels/pages
+  - panels/navigation
   - extending/render-hooks
   - testing/tenancy
 prerequisites:
@@ -23,7 +23,7 @@ To add **Storefront** to the tenant menu, import `Icon` and `MenuItem`. The pane
 
 The menu shows the selected store's name, label and logo or initials. Opening it loads the user's stores. With ten or more, users can search the list. Switching stores targets the equivalent page where possible. From a record page it opens the resource list.
 
-Use `MenuItem::action::<A>()` for a [user menu action](../panels/user-menu.md#add-links-and-actions) under the selected tenant. Call `without_tenant_switcher()` to keep menu items but hide other stores. Call `without_tenant_menu()` to hide the whole menu. [Render hooks](../extending/render-hooks.md) can place content around it.
+Use `MenuItem::action::<A>()` for a [user menu action](../../panels/navigation.md#user-menu) under the selected tenant. Call `without_tenant_switcher()` to keep menu items but hide other stores. Call `without_tenant_menu()` to hide the whole menu. [Render hooks](../extending/render-hooks.md) can place content around it.
 
 ## Register a store
 
@@ -70,6 +70,6 @@ Shop's store policies reserve both operations for admins. Editing a personal pro
 ## See also
 
 - **Explanation** [Tenant boundaries](index.md)
-- **How-to** [Build schema pages](../pages/schema-pages.md)
+- **How-to** [Build schema pages](../../panels/pages.md#schema-pages)
 - **How-to** [Require subscriptions](billing.md)
 - **Testing** [Test tenant isolation](../testing/tenancy.md)

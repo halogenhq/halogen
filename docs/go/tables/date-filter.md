@@ -5,7 +5,7 @@ type: reference
 related:
   - tables/filter-basics
   - tables/query-builder
-  - panels/time-zones
+  - panels/languages
   - testing/tables
 prerequisites:
   - tables
@@ -55,7 +55,7 @@ filter[placed_at]=..2026-11-30
 
 ## Where a day begins
 
-On a `time.Time` column, a day runs from midnight to its last microsecond in the request's time zone, the one that the panel's `Timezone` or `TimezoneFunc` chose, so the range holds the whole of its last day. Two users in different zones can see the same order on different days. A `date.Date` column compares its days as they are stored, with no zone. [Configure time zones and formatting](../panels/time-zones.md) covers how the panel picks the zone.
+On a `time.Time` column, a day runs from midnight to its last microsecond in the request's time zone, the one that the panel's `Timezone` or `TimezoneFunc` chose, so the range holds the whole of its last day. Two users in different zones can see the same order on different days. A `date.Date` column compares its days as they are stored, with no zone. [Configure time zones and formatting](../../panels/languages.md#time-zones) covers how the panel picks the zone.
 
 ## Time precision
 
@@ -88,5 +88,5 @@ Open the list with `filter[placed_at]=from..until`, read its table with `halogen
 - How-to: [Add tabs to a list](tabs.md)
 - Reference: [QueryFilter](query-filter.md)
 - Reference: [TernaryFilter](ternary-filter.md)
-- How-to: [Configure time zones and formatting](../panels/time-zones.md)
+- How-to: [Configure time zones and formatting](../../panels/languages.md#time-zones)
 - Testing: [Test tables](../testing/tables.md)

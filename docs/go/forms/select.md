@@ -79,7 +79,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Leading icon](#prefix_icon) | `PrefixIcon` | `schema.Icon` | Puts an icon before the control. |
 | [Trailing icon](#suffix_icon) | `SuffixIcon` | `schema.Icon` | Puts an icon after the control. |
 
-An `i18n.Label` is a [key of your own catalog](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. [Field basics](field-basics.md) covers the setters that every field shares, and [Relationship selects](relationship-select.md) the choices of related records: `Relationship` chooses a related record by its key, and `form.NewBelongsToManySelect` the records of a many-to-many relationship.
+An `i18n.Label` is a [key of your own catalog](../../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. [Field basics](field-basics.md) covers the setters that every field shares, and [Relationship selects](relationship-select.md) the choices of related records: `Relationship` chooses a related record by its key, and `form.NewBelongsToManySelect` the records of a many-to-many relationship.
 
 ## Options and values
 

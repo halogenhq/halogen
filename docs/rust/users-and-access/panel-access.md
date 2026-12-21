@@ -6,7 +6,7 @@ related:
   - users-and-access/policies
   - concepts/authorization
   - deployment/doctor
-  - panels/multiple-panels
+  - panels
   - testing/authorization
 prerequisites:
   - concepts/authorization

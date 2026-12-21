@@ -52,7 +52,7 @@ Halogen records the panel's own work as it dispatches its [write events](../refe
 - A create and a delete each write an entry. An update writes one only when its data changes.
 - [Files of a deleted record](../forms/file-upload.md#without_deleting_files_with_record) that their disk kept write an entry that names them, **Files weren't deleted**, once the delete commits.
 - The run of an action on a record has the action's name as its event. A bulk run writes one entry per record, and the entries share a batch.
-- A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's path and without a record.
+- A save of a [schema page](../../panels/pages.md#schema-pages), such as the store's settings, writes an entry with the fields that it changed, under the page's path and without a record.
 - A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update. Its entry holds the form's columns and the page's own fields that changed. A save that changes nothing writes none.
 - A [restore](#restore-an-earlier-value) is its record's update too, and its entry's event is `values_restored`, **Restored earlier values**.
 
@@ -196,7 +196,7 @@ On a member's record, pass the member to `ActivityURL` in a [URL action](../acti
 
 ## Record background work
 
-Halogen records only what the panel dispatches, so the application's own writes and its jobs leave no entry. A job writes its own with the store's `Record`. The queued `RequestProductIndex` job calls `ActivityLog.Record` with a `halogen.Activity`, which records an indexing request for the product without field changes. The entry reads **Index requested**, the event's name in words, unless [`Translations`](../panels/languages.md#reword-english-messages) words it for the reader's language under `activity.event.index_requested`.
+Halogen records only what the panel dispatches, so the application's own writes and its jobs leave no entry. A job writes its own with the store's `Record`. The queued `RequestProductIndex` job calls `ActivityLog.Record` with a `halogen.Activity`, which records an indexing request for the product without field changes. The entry reads **Index requested**, the event's name in words, unless [`Translations`](../../panels/languages.md#reword-english-messages) words it for the reader's language under `activity.event.index_requested`.
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/admin/request_product_index.go#resources/activity-log/7]{meta='title="admin/request_product_index.go"'}
 

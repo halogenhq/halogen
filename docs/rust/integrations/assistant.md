@@ -48,7 +48,7 @@ With a provider, the top bar shows the assistant's button. The button, `Cmd+J` o
 
 | Window | The panel |
 |---|---|
-| From the [sidebar's breakpoint](../panels/layout.md#set-how-the-sidebar-collapses) up | Docks beside the page, which takes the rest of the width, and stays open from page to page |
+| From the [sidebar's breakpoint](../../panels/branding.md#layout) up | Docks beside the page, which takes the rest of the width, and stays open from page to page |
 | From 640 pixels to the sidebar's breakpoint | Lies over the page as a sheet at its end edge, at most half the window wide, and leaves the page usable beside it |
 | Below 640 pixels | Covers the whole window, with its header and composer clear of a phone's notch and home indicator |
 
@@ -113,7 +113,7 @@ A shared form also offers `suggest-edits`. Each suggested value is checked as th
 
 ## Set its limits
 
-The defaults hold each user to 10 messages a minute and 1,000,000 tokens a day, in the panel's [time zone](../panels/time-zones.md#set-the-panels-time-zone), and keep a conversation for 90 days after its last message:
+The defaults hold each user to 10 messages a minute and 1,000,000 tokens a day, in the panel's [time zone](../../panels/languages.md#time-zones), and keep a conversation for 90 days after its last message:
 
 ::include[../../../rust/examples/shop/docs/integrations/src/assistant.rs#integrations/assistant/limits]{meta='title="src/admin/mod.rs"'}
 

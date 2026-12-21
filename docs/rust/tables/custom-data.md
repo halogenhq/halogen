@@ -3,7 +3,7 @@ title: Build a table over another data source
 description: Present typed rows from another service through a TableSource on a schema page.
 type: how-to
 related:
-  - pages/schema-pages
+  - panels/pages
   - resources/record-stores
   - tables/pagination
   - testing/tables
@@ -12,7 +12,7 @@ prerequisites:
 filament: Custom data
 ---
 
-Show a carrier's shipping rates on a [schema page](../pages/schema-pages.md), cheapest first. The carrier supplies the rows, and a `TableSource` sorts them and returns the page that the [table](index.md) asks for each time the team changes the sort or the page.
+Show a carrier's shipping rates on a [schema page](../../panels/pages.md#schema-pages), cheapest first. The carrier supplies the rows, and a `TableSource` sorts them and returns the page that the [table](index.md) asks for each time the team changes the sort or the page.
 
 ## Describe each row
 

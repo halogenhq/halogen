@@ -85,7 +85,7 @@ On the optional phone column, `schema.InputModeTel` asks for a telephone keyboar
 
 ## Look
 
-The texts around a value take words or a [catalog label](../panels/languages.md#label-your-own-fields-from-a-catalog).
+The texts around a value take words or a [catalog label](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Empty value text [#placeholder]
 

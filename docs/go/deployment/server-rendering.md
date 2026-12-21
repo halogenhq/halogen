@@ -4,7 +4,7 @@ description: Give a page's first document its rows and fields, from a Node proce
 type: how-to
 related:
   - deployment/deployment
-  - panels/layout
+  - panels/branding
   - deployment/doctor
 prerequisites:
   - concepts/schema-and-renderers
@@ -129,7 +129,7 @@ Name the SSR build's output `app.js` with Vite's `output.entryFileNames`, and ru
 
 Some of a panel comes as it does without `SSR`:
 
-- The login and the other account pages, the error page and your [custom pages](../pages/custom-pages.md), each after its shell.
+- The login and the other account pages, the error page and your [custom pages](../../panels/pages.md#custom-pages), each after its shell.
 - Components of your own or of a plugin, whether from an asset module or a custom element, with the rich, Markdown and code editors. A placeholder keeps their room.
 - The drawing of a chart, on the canvas that the server's page holds beside the chart's legend and its table of values. Chart.js draws it.
 - Whatever loads after the page in any case, such as a deferred widget's data.

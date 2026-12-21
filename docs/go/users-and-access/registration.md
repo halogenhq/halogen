@@ -31,7 +31,7 @@ The form holds the login field, the panel's `LoginField`, and the application's 
 halogen: registration: add the login field email to the registration form
 ```
 
-A guest's form has no record of its own, so `UniqueIn` names the column that the address must be new in, `models.User`'s `email`, as on [any schema page](../pages/schema-pages.md#choose-related-records-and-check-unique-values). Its error shows under the field with the others. `DehydrateStateFunc` turns the address into the one that the field validates and writes, so the check and the account see the same lowercase address.
+A guest's form has no record of its own, so `UniqueIn` names the column that the address must be new in, `models.User`'s `email`, as on [any schema page](../../panels/pages.md#choose-related-records-and-check-unique-values). Its error shows under the field with the others. `DehydrateStateFunc` turns the address into the one that the field validates and writes, so the check and the account see the same lowercase address.
 
 The function receives the validated fields and the password, which it hashes with `hash.Make` before it creates the user. Keep a unique index on the column as well as the rule, so that two requests at once can't claim one address. Return a `*web.InputError` for a field error that only the function can tell. A failed submission keeps every input but the passwords.
 

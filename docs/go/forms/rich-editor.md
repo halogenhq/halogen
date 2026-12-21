@@ -252,7 +252,7 @@ The browser's half is a list of TipTap extensions. Register their lazy loader un
 
 ## Writing together
 
-[Collaborative editing](../realtime/collaborative-editing.md) shares one draft for each record and field. The team still saves the resource to publish the content, through the usual validation and version check.
+[Collaborative editing](../../panels/collaboration.md#collaborative-editing) shares one draft for each record and field. The team still saves the resource to publish the content, through the usual validation and version check.
 
 ### Shared editing [#collaborative]
 
@@ -288,5 +288,5 @@ This [test](../testing/forms.md) updates a product as an admin from what its Edi
 
 - How-to: [Validate input](validation.md)
 - Reference: [Validation rules](validation-rules.md)
-- How-to: [Write rich text together](../realtime/collaborative-editing.md)
+- How-to: [Write rich text together](../../panels/collaboration.md#collaborative-editing)
 - Testing: [Test forms](../testing/forms.md)

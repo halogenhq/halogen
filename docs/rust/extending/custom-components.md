@@ -6,7 +6,7 @@ related:
   - extending/asset-modules
   - extending/custom-elements
   - extending/themes
-  - pages/custom-pages
+  - panels/pages
   - testing/extensions
 prerequisites:
   - concepts/schema-and-renderers
@@ -68,7 +68,7 @@ npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --un
 
 ## Give the component words
 
-The panel draws a field's label, helper text and error. Words that the component shows itself, such as a button's caption, belong in its props as a [`Label`](https://docs.rs/halogen/latest/halogen/i18n/struct.Label.html): a variant of your [`#[derive(halogen::Catalog)]`](../panels/languages.md#label-your-own-fields-from-a-catalog) enum, or words, which read the same in every locale. The panel serializes the props each time it builds a request's schema, and a label serializes as its text in that request's locale. The component's schema describes it as a `string`.
+The panel draws a field's label, helper text and error. Words that the component shows itself, such as a button's caption, belong in its props as a [`Label`](https://docs.rs/halogen/latest/halogen/i18n/struct.Label.html): a variant of your [`#[derive(halogen::Catalog)]`](../../panels/languages.md#label-your-own-fields-from-a-catalog) enum, or words, which read the same in every locale. The panel serializes the props each time it builds a request's schema, and a label serializes as its text in that request's locale. The component's schema describes it as a `string`.
 
 A message keeps its `:name` placeholders, such as `:count of :max units`, for the component to fill from what it shows. Register the catalog with `Panel::catalog` on each panel that shows the component: its boot check refuses a locale of the panel that lacks one of the catalog's keys. A plugin registers its own from `register`, and needs `en` alone, as [Build a plugin](../plugins/build.md#give-the-elements-words-in-each-locale) shows.
 
