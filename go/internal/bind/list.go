@@ -290,9 +290,7 @@ func (p *Probe) RelatedColumnOf(relation Relation, column string) (RelatedColumn
 		related.Key, related.ForeignKey = relation.OwnerKey, relation.ForeignKey
 	case "has_one", "has_many", "morph_one", "morph_many":
 		related.Key, related.ForeignKey = relation.ForeignKey, relation.LocalKey
-		if relation.Morph != "" {
-			related.RelatedMorph = TypeColumn{Column: relation.Morph + "_type", Name: morphName(p.Type())}
-		}
+		related.RelatedMorph = relation.MorphType(p.Type())
 	case "belongs_to_many", "morph_to_many", "morphed_by_many":
 		key, err := KeyColumn(relation.Related)
 		if err != nil {
@@ -304,12 +302,7 @@ func (p *Probe) RelatedColumnOf(relation Relation, column string) (RelatedColumn
 		}
 		related.Key, related.ForeignKey = key, own
 		related.Join = JoinTable{Table: relation.JoinTable, Parent: relation.ParentColumn, Related: relation.RelatedColumn}
-		switch relation.Kind {
-		case "morph_to_many":
-			related.JoinMorph = TypeColumn{Column: relation.Morph + "_type", Name: morphName(p.Type())}
-		case "morphed_by_many":
-			related.JoinMorph = TypeColumn{Column: relation.Morph + "_type", Name: morphName(relation.Related)}
-		}
+		related.JoinMorph = relation.MorphType(p.Type())
 	case "has_one_through", "has_many_through":
 		return p.throughColumn(relation, related)
 	case "morph_to":
@@ -343,12 +336,7 @@ func (p *Probe) throughColumn(relation Relation, related RelatedColumn) (Related
 	intermediate := TableOf(first.Related)
 	related.Key, related.ForeignKey = second.ForeignKey, first.LocalKey
 	related.Join = JoinTable{Table: intermediate, Parent: first.ForeignKey, Related: second.LocalKey}
-	if first.Morph != "" {
-		related.JoinMorph = TypeColumn{Column: first.Morph + "_type", Name: morphName(p.Type())}
-	}
-	if second.Morph != "" {
-		related.RelatedMorph = TypeColumn{Column: second.Morph + "_type", Name: morphName(first.Related)}
-	}
+	related.JoinMorph, related.RelatedMorph = first.MorphType(p.Type()), second.MorphType(first.Related)
 
 	return related, nil
 }

@@ -36,8 +36,19 @@ pub(super) async fn make_relation_manager(
     report(console, made)
 }
 
-/// The relations a manager manages: through a foreign key on the related records, or a join table.
-const MANAGED: [&str; 3] = ["has_many", "has_one", "belongs_to_many"];
+/// The relations whose records a manager lists: through a foreign key, a morph's type and key, another
+/// model's records, or a join table.
+pub(super) const LISTED: [&str; 6] = [
+    "has_many",
+    "has_many_through",
+    "morph_many",
+    "belongs_to_many",
+    "morph_to_many",
+    "morphed_by_many",
+];
+
+/// The relations that link their records through a join table, which a manager attaches and detaches.
+const JOINED: [&str; 3] = ["belongs_to_many", "morph_to_many", "morphed_by_many"];
 
 /// The model that `model`'s `relation` relates to, whose table `--generate` reads.
 pub(crate) fn related_model(base: &Path, model: &str, relation: &str, path: Option<&Path>) -> Option<String> {
@@ -73,9 +84,12 @@ pub(crate) fn make(
     let declared = field
         .relation
         .as_ref()
-        .filter(|declared| MANAGED.contains(&declared.kind.as_str()))
+        .filter(|declared| declared.kind == "has_one" || LISTED.contains(&declared.kind.as_str()))
         .ok_or_else(|| {
-            format!("`{owner}::{relation}` isn't a `#[has_many]`, `#[has_one]` or `#[belongs_to_many]` relation.")
+            format!(
+                "`{owner}::{relation}` isn't a `#[has_many]`, `#[has_one]`, `#[has_many_through]`, `#[morph_many]`, \
+                 `#[belongs_to_many]`, `#[morph_to_many]` or `#[morphed_by_many]` relation."
+            )
         })?;
     let related_name = declared
         .related
@@ -93,14 +107,18 @@ pub(crate) fn make(
     } else {
         Vec::new()
     };
-    let many = declared.kind == "belongs_to_many";
-    // The relation fills the foreign key in, so the form leaves it out.
-    let foreign_key = (!many).then(|| {
-        declared
-            .foreign_key
-            .clone()
-            .unwrap_or_else(|| format!("{}_id", owner.snake()))
-    });
+    let many = JOINED.contains(&declared.kind.as_str());
+    // The relation fills in what relates a record to the owner, so the form leaves it out.
+    let filled: Vec<String> = match (declared.kind.as_str(), &declared.morph_to) {
+        ("morph_many", Some(morph)) => vec![format!("{morph}_type"), format!("{morph}_id")],
+        ("has_many" | "has_one", _) => vec![
+            declared
+                .foreign_key
+                .clone()
+                .unwrap_or_else(|| format!("{}_id", owner.snake())),
+        ],
+        _ => Vec::new(),
+    };
     let code = RelationManager {
         owner: &owner,
         owner_module: &owner_found.module,
@@ -108,7 +126,7 @@ pub(crate) fn make(
         relation: &relation,
         related: &related.model,
         many,
-        foreign_key: foreign_key.as_deref(),
+        filled: &filled,
         generate: flags.generate,
         relations: &relations,
         table: tables.and_then(|tables| tables.get(&related.model.name)),
@@ -308,12 +326,99 @@ mod tests {
         assert!(manager.contains("use crate::models::{Post, Tag};"));
     }
 
+    /// The blog, whose posts lead issues by a morph, share labels with other records, and whose writers
+    /// reach their posts' issues through them.
+    fn newsletter() -> Scratch {
+        let project = blog();
+        project.write(
+            "src/models/mod.rs",
+            "mod issue;\nmod post;\nmod tag;\nmod user;\n\npub use issue::Issue;\npub use post::Post;\npub use \
+             tag::Tag;\npub use user::User;\n",
+        );
+        project.write(
+            "src/models/issue.rs",
+            "#[model]\npub struct Issue {\n    pub id: i64,\n    pub subject: String,\n    pub lead_type: \
+             Option<MorphType<Leadable>>,\n    pub lead_id: Option<i64>,\n\n    #[morph_to]\n    pub lead: \
+             MorphTo<Option<Leadable>>,\n}\n",
+        );
+        project.write(
+            "src/models/post.rs",
+            "#[model]\npub struct Post {\n    pub id: i64,\n    pub user_id: i64,\n    pub title: String,\n\n    \
+             #[morph_many(Issue::lead)]\n    pub issues: MorphMany<Issue>,\n    \
+             #[morph_to_many(Labelling::labelable)]\n    pub labels: MorphToMany<Tag, Labelling>,\n}\n",
+        );
+        project.write(
+            "src/models/user.rs",
+            "#[model]\npub struct User {\n    pub id: i64,\n    pub name: String,\n\n    #[has_many]\n    pub posts: \
+             HasMany<Post>,\n    #[has_many_through(User::posts, Post::issues)]\n    pub issues: \
+             HasManyThrough<Issue>,\n}\n",
+        );
+        project
+    }
+
+    #[test]
+    fn a_morph_many_manager_leaves_the_morphs_type_and_key_to_the_relation() {
+        let project = newsletter();
+
+        make(&project.0, "Post", "issues", &Flags::with(true, false), None).unwrap();
+
+        let manager = project.read("src/admin/relation_managers/issues.rs");
+        assert!(
+            manager.contains(
+                "#[halogen::relation_manager(relationship = Post::issues, record_title_attribute = Issue::subject)]"
+            ),
+            "{manager}"
+        );
+        assert!(
+            manager.contains("TextInput::new(Issue::subject).required()"),
+            "{manager}"
+        );
+        assert!(
+            !manager.contains("Issue::lead_type") && !manager.contains("Issue::lead_id"),
+            "the relation fills the morph in: {manager}"
+        );
+        assert!(!manager.contains("AttachAction"), "{manager}");
+    }
+
+    #[test]
+    fn a_has_many_through_manager_keeps_the_header_that_creates_nothing() {
+        let project = newsletter();
+
+        make(&project.0, "User", "issues", &Flags::with(true, false), None).unwrap();
+
+        let manager = project.read("src/admin/relation_managers/issues.rs");
+        assert!(manager.contains("relationship = User::issues"), "{manager}");
+        assert!(!manager.contains("fn header_actions"), "{manager}");
+    }
+
+    #[test]
+    fn a_morph_to_many_manager_attaches_and_detaches() {
+        let project = newsletter();
+
+        make(&project.0, "Post", "labels", &Flags::with(true, false), None).unwrap();
+
+        let manager = project.read("src/admin/relation_managers/labels.rs");
+        assert!(
+            manager.contains("relationship = Post::labels, record_title_attribute = Tag::name"),
+            "{manager}"
+        );
+        assert!(
+            manager.contains("actions.add::<CreateAction>().add::<AttachAction>()"),
+            "{manager}"
+        );
+        assert!(
+            manager.contains("actions.add::<EditAction>().add::<DetachAction>()"),
+            "{manager}"
+        );
+    }
+
     #[test]
     fn a_field_that_isnt_a_managed_relation_is_an_error() {
         let project = blog();
         assert_eq!(
             make(&project.0, "User", "name", &Flags::with(false, false), None).unwrap_err(),
-            "`User::name` isn't a `#[has_many]`, `#[has_one]` or `#[belongs_to_many]` relation."
+            "`User::name` isn't a `#[has_many]`, `#[has_one]`, `#[has_many_through]`, `#[morph_many]`, \
+             `#[belongs_to_many]`, `#[morph_to_many]` or `#[morphed_by_many]` relation."
         );
         assert_eq!(
             make(&project.0, "User", "comments", &Flags::with(false, false), None).unwrap_err(),

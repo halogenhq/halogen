@@ -15,7 +15,7 @@ import (
 // CreateAction is a relation manager's header action that creates a related
 // record in a modal of the manager's form, with the owner's key filled in,
 // for the users whom the related resource's policy lets create one. A
-// record created through a belongs_to_many relation is attached to the
+// record created through a relation with a join table is attached to the
 // owner.
 type CreateAction struct {
 	builtin[*CreateAction]
@@ -40,9 +40,10 @@ func NewCreateAction() *CreateAction {
 // related resource's own create keeps its insert. write receives the
 // record that the modal's valid values fill, as MutateBeforeCreate changes
 // them, with the tenant's key and a has_one or has_many relation's foreign
-// key set, between the manager's create hooks and in its transaction. The
-// record that it returns is the one that the manager relates to the owner,
-// attaching it through a belongs_to_many relation.
+// key set, or a morph_many relation's type and key, between the manager's
+// create hooks and in its transaction. The record that it returns is the one
+// that the manager relates to the owner, attaching it through a relation
+// with a join table.
 func (a *CreateAction) CreateFunc[M any](write func(ctx context.Context, record *M) (*M, error)) *CreateAction {
 	a.writes = reflect.TypeOf(write)
 	a.create = func(ctx context.Context, record any) (any, error) {
@@ -115,10 +116,10 @@ func (p *picker[T]) QueryFunc[R any, U auth.Authenticatable](narrow func(ctx con
 }
 
 // AttachAction is a relation manager's header action that attaches existing
-// records to the owner through its belongs_to_many relation's join table,
-// for the users whom the related resource's policy lets update each of
-// them. Its modal picks them among the related resource's records that the
-// owner has none of yet.
+// records to the owner through its belongs_to_many, morph_to_many or
+// morphed_by_many relation's join table, for the users whom the related
+// resource's policy lets update each of them. Its modal picks them among the
+// related resource's records that the owner has none of yet.
 type AttachAction struct {
 	builtin[*AttachAction]
 	picker[*AttachAction]
@@ -149,9 +150,10 @@ func (a *AttachAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 
 // AssociateAction is a relation manager's header action that associates
 // existing records with the owner by setting their foreign key, the
-// has_many relation's, for the users whom the related resource's policy
-// lets update each of them. Its modal picks them among the related
-// resource's records that the owner has none of yet.
+// has_many relation's, or a morph_many relation's type and key, for the
+// users whom the related resource's policy lets update each of them. Its
+// modal picks them among the related resource's records that the owner has
+// none of yet.
 type AssociateAction struct {
 	builtin[*AssociateAction]
 	picker[*AssociateAction]
@@ -213,8 +215,9 @@ func (a *DetachBulkAction) bindAction(bind.ActionTarget) (bind.ActionItem, error
 
 // DissociateAction is a relation manager's row action that dissociates a
 // record from the owner, once the user confirms, by clearing its foreign
-// key, which must hold NULL, for the users whom the related resource's
-// policy lets update it. The record itself stays.
+// key, or a morph_many relation's type and key, which must hold NULL, for
+// the users whom the related resource's policy lets update it. The record
+// itself stays.
 type DissociateAction struct {
 	builtin[*DissociateAction]
 }
