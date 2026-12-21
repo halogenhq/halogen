@@ -4,7 +4,7 @@ T80.0 of [P80](p80-docs.md), under D89. Each row is one source page, written onc
 
 ## How to read it
 
-- **Page** is the new path, `<section>/<page>` in `docs/<section>/<page>.mdx`. `index` is the section's landing, at the section's URL.
+- **Page** is the new path, `<section>/<page>` in `docs/<section>/<page>.md`. `index` is the section's landing, at the section's URL.
 - **Type** is Diátaxis's. **Words** is the budget of prose words in one language's rendering, tables included and samples aside, under D89: a reference page at most 1,200 and 500 at the median, a how-to 800, an explanation 1,200, a tutorial chapter 1,500 and an upgrade guide 2,000.
 - **Absorbs** lists the old pages that the page replaces. A slug names `docs/rust/<slug>.md` and `docs/go/<slug>.md`, and `shared/<page>` names `docs/shared/<page>.md`. (Rust) marks a page that only Rust has. The first is the primary. Each other one gets the H2 that follows its arrow, so a component or task keeps a heading that search scores. "Opening" folds a page into the text before the first H2.
 - **Language** is blank where the page has language blocks only where Rust and Go differ. `whole` names the parts that keep a whole block per language, the procedures that differ end to end: an installation, a test setup, a deployment or a package's integration. `none` is the shared area, which names no language.
