@@ -8,8 +8,8 @@ import { cn } from '@/lib/cn';
 
 // On UI SDK's OTP input: one native input under the slots, which takes a typed, pasted or autofilled code whole. With
 // `submitOnCompletion` the form submits after the store holds the whole code. The slots take the look of shadcn's
-// `input-otp`, whose registry file isn't in `components/ui`, because adding it to the set that `ui:check` compares
-// flips the CLI's `"use client"` on the files after it.
+// `input-otp`, whose registry file isn't in `components/ui`: the CLI's batched `add` flips `"use client"` on the files
+// after it.
 export function OneTimeCodeInputField(props: FieldProps<OneTimeCodeInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, readOnly, length, submitOnCompletion, autofocus } = component;

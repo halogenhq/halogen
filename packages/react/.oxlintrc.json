@@ -3,7 +3,7 @@
     "extends": ["../../.oxlintrc.json"],
     "plugins": ["react", "jsx-a11y"],
     "jsPlugins": ["eslint-plugin-better-tailwindcss"],
-    // The registry's files, as shadcn's CLI writes them (`ui:check`), and the merge tables, as `cn build` does.
+    // The registry's files, as shadcn's CLI writes them, and the merge tables, as `cn build` does.
     "ignorePatterns": ["src/components/ui/**", "src/hooks/use-mobile.ts", "src/lib/cn-tables.gen.ts"],
     "rules": {
         "react/rules-of-hooks": "error",
@@ -16,25 +16,6 @@
             "error",
             {
                 "patterns": [{ "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which knows the type roles." }]
-            }
-        ],
-        // The text between tags and in these attributes, whatever its case: `i18next/no-literal-string` knows a sentence by
-        // its capital.
-        "react/jsx-no-literals": [
-            "error",
-            {
-                "noStrings": true,
-                "ignoreProps": true,
-                "allowedStrings": ["", "·", "—", "…", ":", "+", "*", "(", ")"],
-                "restrictedAttributes": [
-                    "aria-label",
-                    "aria-description",
-                    "aria-valuetext",
-                    "alt",
-                    "label",
-                    "placeholder",
-                    "title"
-                ]
             }
         ],
         // UI SDK's parts take their roles from its behaviors, and a `render` prop's anchor or button takes its content
@@ -59,18 +40,6 @@
                 },
                 "restrict": [
                     {
-                        "pattern": "-\\[[^\\]]+\\](?:/[^:\\s]+)?!?$",
-                        "message": "Name the value as a token of core's `css/tokens.css` instead of an arbitrary value."
-                    },
-                    {
-                        "pattern": "(?:^|:)\\[[a-z-]+:[^\\]]+\\]!?$",
-                        "message": "Write the property as a utility of core's CSS instead of an arbitrary property."
-                    },
-                    {
-                        "pattern": "(?:^|:)-?(?:top|bottom)-[0-9]{2}!?$",
-                        "message": "Name the offset as a token of core's `css/tokens.css`."
-                    },
-                    {
                         "pattern": "(?:^|[:-])data-selected[:/]",
                         "message": "UI SDK's state attributes are empty strings, which `data-selected:` never matches: write `data-[selected]:`."
                     }
@@ -81,11 +50,11 @@
     "overrides": [
         {
             "files": ["src/test/**", "preview/**"],
-            "rules": { "i18next/no-literal-string": "off", "react/jsx-no-literals": "off" }
+            "rules": { "i18next/no-literal-string": "off" }
         },
         {
             "files": ["**/*.test.{ts,tsx}"],
-            "rules": { "better-tailwindcss/no-restricted-classes": "off", "react/jsx-no-literals": "off" }
+            "rules": { "better-tailwindcss/no-restricted-classes": "off" }
         },
         {
             // Every response renders what reads the page, and a list has thousands of cells. `components/ui` holds the

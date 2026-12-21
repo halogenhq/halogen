@@ -2,7 +2,7 @@
 // Redirects plugin and the browser suite. The root's `npm run check` runs it.
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    // The registry's primitives are shadcn's files as its CLI writes them (`ui:check`), exports and all. Core's main
+    // The registry's primitives are shadcn's files as its CLI writes them, exports and all. Core's main
     // entry exports every wire type that the contract generates, which hosts read whether the renderer does or not. The
     // conformance suites' case types and The Forge's props types are generated whole from their schemas.
     "ignoreIssues": {
