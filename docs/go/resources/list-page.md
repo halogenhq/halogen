@@ -120,5 +120,5 @@ Check the tabs and both empty states as a user with list access. Test a denied v
 
 - How-to: [Save and share views](../tables/saved-views.md)
 - How-to: [Authorize a resource](../../users-and-access/authorization.md)
-- Reference: [Plugin registration and lifecycle](../plugins/reference.md)
+- Reference: [Plugin registration and lifecycle](../../extending/build-a-plugin.md#registration)
 - Testing: [Test resource pages and writes](../testing/resources.md)

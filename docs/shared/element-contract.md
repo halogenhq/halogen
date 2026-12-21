@@ -3,7 +3,7 @@ title: "Custom element properties, events and lifecycle"
 description: The properties, events, connection order, slots and styling that every renderer gives a custom element of each kind.
 type: reference
 related:
-  - shared/custom-elements
+  - extending/custom-elements
   - shared/renderer-contract
   - shared/frontend-conformance
 ---
@@ -52,9 +52,9 @@ The choice covers the plugin as a whole. Once it has a module for the panel's re
 
 A field's, a column's and an entry's `value` is `null` for a record that holds none. A field's control takes `controlId` rather than the component's `id`, `describedBy` rather than `ariaDescribedBy`, and a page takes `pageTitle` rather than `title`, since `id` and `title` are the element's own platform properties.
 
-A field's `options` is a `FieldOptions`, which asks the field's options route as a select does. `options.search(text)` resolves to a page of the options whose labels match `text`. `options.labels(values)` resolves to the options of the values that the field holds outside that page, and to `[]` for no values, without a request. Each option is a `SelectOption` with its `value` and `label`. Both answer for a field that [offers options](../rust/extending/custom-components.md#offer-options-to-search), such as a plugin's tags, and reject for one that doesn't. The object stays the same while the field's route and its path in the form do.
+A field's `options` is a `FieldOptions`, which asks the field's options route as a select does. `options.search(text)` resolves to a page of the options whose labels match `text`. `options.labels(values)` resolves to the options of the values that the field holds outside that page, and to `[]` for no values, without a request. Each option is a `SelectOption` with its `value` and `label`. Both answer for a field that [offers options](../extending/custom-components.md#offer-options-to-search), such as a plugin's tags, and reject for one that doesn't. The object stays the same while the field's route and its path in the form do.
 
-A field's `upload` is a `FieldUpload`, which sends a file to the panel's upload route for the field. `upload(file, { signal, onProgress })` resolves to the token that the field's value holds in the file's place, once the route has checked the file against the field's rules, which `component.upload` gives the picker too. It answers for a field that [takes files](../rust/extending/custom-components.md#take-files), such as a plugin's media. It rejects for one that doesn't, and for a file that breaks a rule, whose message `uploadError` from `@halogenhq/core/upload` reads. The form's save waits for the uploads that are on their way.
+A field's `upload` is a `FieldUpload`, which sends a file to the panel's upload route for the field. `upload(file, { signal, onProgress })` resolves to the token that the field's value holds in the file's place, once the route has checked the file against the field's rules, which `component.upload` gives the picker too. It answers for a field that [takes files](../extending/custom-components.md#take-files), such as a plugin's media. It rejects for one that doesn't, and for a file that breaks a rule, whose message `uploadError` from `@halogenhq/core/upload` reads. The form's save waits for the uploads that are on their way.
 
 A filter's `value` is the filter's in the list's query string: a string, a list of strings, or an object of its fields, and `undefined` while the filter is off. Its control takes its name from the label whose id is `labelId`, through `aria-labelledby`.
 
@@ -121,7 +121,7 @@ Style with the panel's tokens and the utilities that the theme compiles. A shado
 
 ## See also
 
-- How-to: [Build a custom element](custom-elements.md)
+- How-to: [Build a custom element](../extending/custom-elements.md#build)
 - Reference: [Asset module contract](asset-module-contract.md)
 - Reference: [Renderer contract](renderer-contract.md)
 - Testing: [Frontend conformance](frontend-conformance.md)

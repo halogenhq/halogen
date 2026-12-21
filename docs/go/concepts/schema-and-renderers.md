@@ -4,7 +4,7 @@ description: Understand what the server declares, what crosses the wire and when
 type: explanation
 related:
   - shared/schema
-  - extending/renderer-integration
+  - extending/asset-modules
   - concepts/type-safety
   - getting-started/compatibility
 ---
@@ -47,7 +47,7 @@ Record projection follows what the page declares. A list's row holds its route k
 
 The panel names its renderer with `Renderer(react.New())`, and registers it. The `halogenhq.dev/halogen/react` package embeds the built assets of `@halogenhq/react` with `//go:embed`, so a deployed panel serves them from its binary, under `/vendor/halogen-react/`. Ordinary Go resource changes need neither a Node server nor a frontend build.
 
-Frontend work is appropriate for a custom component, custom page, custom element, theme or asset module. Its build belongs to your extension, which the panel loads with `AssetModules` and `Theme`. The server still declares props and checks access. The shared guides cover the browser half, starting with [Draw custom fields, columns, entries and hook content](../../shared/custom-components.md).
+Frontend work is appropriate for a custom component, custom page, custom element, theme or asset module. Its build belongs to your extension, which the panel loads with `AssetModules` and `Theme`. The server still declares props and checks access. The shared guides cover the browser half, starting with [Draw custom fields, columns, entries and hook content](../../extending/custom-components.md#draw).
 
 CI copies the renderer bundle from `packages/react/dist/panel` to `go/react/dist`. It also copies Lucide's drawings and both [interface catalogs](../../panels/languages.md) into the backend package. English and Vietnamese come from `packages/core/lang`. The server merges any application overrides before the browser loads the messages.
 

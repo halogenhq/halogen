@@ -21,7 +21,7 @@ In `OrderResource::table`, the order number is searchable and shows the shipping
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders: numbers with their shipping country, status badges, totals in dollars, placed dates and notes cut short."'}
 
-**Binds to:** a stored column, one of the [relationship, aggregate, computed and loaded values](relationship-columns.md), or a plugin's [related value](../extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value) through `TextColumn::related`.
+**Binds to:** a stored column, one of the [relationship, aggregate, computed and loaded values](relationship-columns.md), or a plugin's [related value](../../extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value) through `TextColumn::related`.
 
 **Compiles only on:** the value types that each option takes. Search takes text, and `translatable` a JSON map of locales. [Formatting](text-formatting.md) checks the numeric, date or list bound of its options, nullable values included.
 

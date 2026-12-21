@@ -40,7 +40,7 @@ A form's `Component` can come from an application or a plugin. Call `isBuiltin(c
 | `BreadcrumbItem` | `title` and an optional `href` |
 | `WithOnceProps<P, K>` | The page's props `P`, with the once props that `K` names present and not null |
 
-For a [custom component](custom-components.md), give the props type generated from its `.schema.json` as `P`. The schema around it keeps its wire type. Generate `V` from the value's definition under `$defs` with json-schema-to-typescript's `--unreachableDefinitions`.
+For a [custom component](../extending/custom-components.md#draw), give the props type generated from its `.schema.json` as `P`. The schema around it keeps its wire type. Generate `V` from the value's definition under `$defs` with json-schema-to-typescript's `--unreachableDefinitions`.
 
 A field, column or entry receives `V | null` as its value, and a field's `onChange` takes the same type. Without `V`, a field takes any form value, and a column or entry receives `unknown`.
 
@@ -342,7 +342,7 @@ The package marks its CSS files alone as side effects, so a bundler can drop the
 
 ## See also
 
-- How-to · [Draw custom components](custom-components.md)
+- How-to · [Draw custom components](../extending/custom-components.md#draw)
 - How-to · [Implement a renderer](write-a-renderer.md)
 - Reference · [React exports](javascript-react.md)
 - Reference · [Element contract](element-contract.md)

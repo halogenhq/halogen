@@ -6,7 +6,7 @@ related:
   - deployment/index
   - concepts/type-safety
   - concepts/writes
-  - plugins/install
+  - extending/plugins
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -61,9 +61,9 @@ The **Plugins** table has a row for each of the panel's plugins, in the order th
 | Asset modules | Each module that the plugin adds, as its namespace and file or its URL, with the renderer it's written for, or `custom elements` for one that every renderer hosts |
 | Settings | `checked` for a plugin whose `CheckSettings` checks its value at boot, and `none` for one without |
 
-A plugin sets nothing for its version. [Module version](../plugins/reference.md#version) describes how the doctor finds it, and the schema version beside it.
+A plugin sets nothing for its version. [Module version](../../extending/build-a-plugin.md#registration) describes how the doctor finds it, and the schema version beside it.
 
-A panel with theme presets also has a **Themes** table, in the order that it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets. A panel with [icon sets](../../panels/branding.md#icon-sets) has an **Icon sets** table, with each set's ID, such as `phosphor-icons`.
+A panel with theme presets also has a **Themes** table, in the order that it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** the version of the [theme contract](../../extending/themes.md#the-theme-contract) that it targets. A panel with [icon sets](../../panels/branding.md#icon-sets) has an **Icon sets** table, with each set's ID, such as `phosphor-icons`.
 
 ## Check the plugins for advisories
 
@@ -274,6 +274,6 @@ The doctor doesn't compare column types, read full-text or trigram indexes, or i
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - How-to: [Run workers, scheduling and pruning](workers.md)
-- How-to: [Install and configure a plugin](../plugins/install.md)
+- How-to: [Install and configure a plugin](../../extending/plugins.md#install)
 - Reference: [Production checklist](checklist.md)
 - Explanation: [Testing a panel](../testing/index.md)

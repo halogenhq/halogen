@@ -4,7 +4,7 @@ description: Understand what the server declares, what crosses the wire and when
 type: explanation
 related:
   - shared/schema
-  - extending/renderer-integration
+  - extending/asset-modules
   - users-and-access/authorization
   - getting-started/compatibility
 ---
@@ -51,7 +51,7 @@ On a partial reload, leaving a prop out can preserve its earlier value. Sending 
 
 Select `halogen_react::React` with `.renderer::<halogen_react::React>()`. The crate embeds the bundle built by `@halogenhq/react`. Your deployed binary can serve the panel. Editing an ordinary Rust resource needs no Node server or frontend build.
 
-Build browser assets when you provide a custom component, custom page, custom element, theme or asset module. Keep the prop declaration and access checks on the server. The [renderer integration guide](../extending/renderer-integration.md) covers registration.
+Build browser assets when you provide a custom component, custom page, custom element, theme or asset module. Keep the prop declaration and access checks on the server. The [renderer integration guide](../../extending/asset-modules.md#renderer-integration) covers registration.
 
 CI copies the renderer bundle from `packages/react/dist/panel` to `rust/halogen-react/dist`. It also copies Lucide's drawings and both [interface catalogs](../../panels/languages.md) into the backend package. English and Vietnamese come from `packages/core/lang`. The server merges any application overrides before the browser loads the messages.
 
@@ -69,7 +69,7 @@ This separation also lets a server test inspect exactly which fields reached the
 
 ## See also
 
-- **How-to** [Build an asset module](../extending/asset-modules.md)
+- **How-to** [Build an asset module](../../extending/asset-modules.md)
 - **How-to** [Control field access](../../users-and-access/authorization.md#field-authorization)
 - **Reference** [The schema](../../shared/schema.md)
 - **Testing** [Compare role snapshots](../testing/authorization.md#keep-each-roles-view-in-a-snapshot)

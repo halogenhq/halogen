@@ -97,7 +97,7 @@ The test checks the number's state, the shipment time's entry and the visible `E
 
 - `EntryName::relationship(Order::customer, Customer::name)` for a relationship's entry.
 - `EntryName::computed("margin")` for the entry that `TextEntry::computed("margin", ..)` declares on a product.
-- `EntryName::related_value("reorder_below")` for the entry of a [related value](../extending/custom-components.md#keep-a-related-value-in-your-own-tables), named after the form's field.
+- `EntryName::related_value("reorder_below")` for the entry of a [related value](../../extending/custom-components.md#keep-a-related-value-in-your-own-tables), named after the form's field.
 
 `assert_infolist_entry_hidden` also passes for an entry absent from the user's schema. Check access to the record in a separate request.
 

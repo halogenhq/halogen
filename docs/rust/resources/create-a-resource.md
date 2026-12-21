@@ -158,6 +158,6 @@ Add a field that accepts the column's type. For Shop's stock levels, use a [slid
 ## See also
 
 - Reference: [Console commands](../reference/commands.md#makehalogen-resource)
-- How-to: [Customize the generators](../extending/generators.md)
+- How-to: [Customize the generators](../../extending/generators.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

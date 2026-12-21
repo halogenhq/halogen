@@ -28,7 +28,7 @@ The messages below start at `halogen:`, as `Panel.Check` and `halogentest.Assert
 halogen: the admin panel has no renderer: set one with Renderer
 ```
 
-Pass the panel the renderer's value, as Shop's `Renderer(react.New())` does with `halogenhq.dev/halogen/react`. [Package and register a renderer](../extending/renderer-integration.md) covers another renderer.
+Pass the panel the renderer's value, as Shop's `Renderer(react.New())` does with `halogenhq.dev/halogen/react`. [Package and register a renderer](../../extending/asset-modules.md#renderer-integration) covers another renderer.
 
 ### A renderer ID that cannot name its assets
 
@@ -120,7 +120,7 @@ Build the module or compile the theme before the application starts, and deploy 
 halogen: the admin panel: the asset module /build/halogen-extensions/extensions.js has a manifest.json beside it with no entry whose file is extensions.js: build it with the renderer's extensions.vite.config, which writes the module's own manifest beside it
 ```
 
-The `manifest.json` beside the module belongs to another build that shares its directory, such as the application's own. Build the module into a directory of its own with the renderer's template, as [asset modules](../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails with the same advice and says so, as does a manifest that lacks a chunk the entry loads or lists a chunk file that isn't there.
+The `manifest.json` beside the module belongs to another build that shares its directory, such as the application's own. Build the module into a directory of its own with the renderer's template, as [asset modules](../../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails with the same advice and says so, as does a manifest that lacks a chunk the entry loads or lists a chunk file that isn't there.
 
 ### A stylesheet on an origin the policy refuses
 
@@ -252,7 +252,7 @@ The parent shows in the cluster's sub-navigation rather than the sidebar, so the
 halogen: the catalog/products resource joins the admin panel's cluster "Catalog" and the navigation group "Sales": a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead
 ```
 
-A page or a dashboard reports the same. Move the group to the cluster's own `NavigationGroup`, or remove the member's. A [`halogen.Placement`](../plugins/reference.md#placement) passes its group only outside a cluster, so a plugin that files its values with one never reports this, while a value that sets its own `NavigationGroup` does.
+A page or a dashboard reports the same. Move the group to the cluster's own `NavigationGroup`, or remove the member's. A [`halogen.Placement`](../../extending/build-a-plugin.md#placement) passes its group only outside a cluster, so a plugin that files its values with one never reports this, while a value that sets its own `NavigationGroup` does.
 
 ### A cluster's member with an active icon
 
@@ -544,7 +544,7 @@ Give each plugin type its own `ID`. Adding one plugin twice fails with `the revi
 halogen: the admin panel: the reviews plugin: it sets GuestAccess, which only the host may set, since it weakens the panel's security: drop it from the plugin, and let its docs ask the host to call GuestAccess where the host wants it
 ```
 
-Remove the call from the plugin's `Register`. The application makes it on its own panel if it wants the setting. [Settings that only the host sets](../plugins/reference.md#settings-that-only-the-host-sets) lists them.
+Remove the call from the plugin's `Register`. The application makes it on its own panel if it wants the setting. [Settings that only the host sets](../../extending/build-a-plugin.md#settings-that-only-the-host-sets) lists them.
 
 ### A plugin module without a schema declaration
 

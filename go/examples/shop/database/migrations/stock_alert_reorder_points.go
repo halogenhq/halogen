@@ -1,6 +1,6 @@
 package migrations
 
-//#region plugins/build/reorder-points-table
+//#region extending/build-a-plugin/reorder-points-table
 import (
 	"context"
 
@@ -21,4 +21,4 @@ var stockAlertReorderPoints = db.Migration{
 	},
 }
 
-//#endregion plugins/build/reorder-points-table
+//#endregion extending/build-a-plugin/reorder-points-table

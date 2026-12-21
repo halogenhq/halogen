@@ -6,7 +6,7 @@ related:
   - deployment/index
   - concepts/type-safety
   - concepts/writes
-  - plugins/install
+  - extending/plugins
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -37,9 +37,9 @@ The **Plugins** table has a row for each plugin of the panel, in the order the p
 | Asset modules | Each module that the plugin adds, as its namespace and file or its URL, with the renderer it's written for, or `custom elements` for a module that every renderer hosts |
 | Config section | `set` when the application's configuration holds the plugin's section, `none` for a plugin without settings, and `default` for a panel that registered it without the configuration |
 
-`make:halogen-plugin --crate` sets `VERSION` from the crate's manifest, and an application's own plugin leaves it out. [Plugin versions](../plugins/reference.md#version) describes `VERSION` and `SCHEMA`.
+`make:halogen-plugin --crate` sets `VERSION` from the crate's manifest, and an application's own plugin leaves it out. [Plugin versions](../../extending/build-a-plugin.md#registration) describes `VERSION` and `SCHEMA`.
 
-A panel with theme crates has a **Themes** table too, in the order it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** is the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets.
+A panel with theme crates has a **Themes** table too, in the order it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** is the version of the [theme contract](../../extending/themes.md#the-theme-contract) that it targets.
 
 ## Check the plugins for advisories
 
@@ -252,6 +252,6 @@ The doctor doesn't compare column types, read full-text or trigram indexes, or i
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - How-to: [Run workers, scheduling and pruning](workers.md)
-- How-to: [Install and configure a plugin](../plugins/install.md)
+- How-to: [Install and configure a plugin](../../extending/plugins.md#install)
 - Reference: [Production checklist](checklist.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

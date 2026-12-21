@@ -4,9 +4,9 @@ description: The components, patterns, primitives, hooks and toasts that the Rea
 type: reference
 related:
   - shared/javascript-core
-  - shared/custom-components
+  - extending/custom-components
   - panels/pages
-  - shared/themes
+  - extending/themes
 ---
 
 Use `@halogenhq/react` to build components that run inside a Halogen page. They draw the same parts that the panel draws.
@@ -105,7 +105,7 @@ A pattern draws one part of a page. Each is the component that the panel's own p
 | `StatusBadge` | Status text on its color's tint, with an optional icon |
 | [`ResponsiveDialog`, `ResponsiveDialogContent`](#dialogs-and-sheets) | A centered dialog, or a bottom sheet below the `sm` breakpoint |
 
-A [custom column](custom-components.md#draw-a-column-or-entry) draws its cell alone, since the table supplies the header. This one shows the stock as a status.
+A [custom column](../extending/custom-components.md#draw-a-column-or-entry) draws its cell alone, since the table supplies the header. This one shows the stock as a status.
 
 ```tsx {title="resources/js/halogen/components/stock-level.tsx"}
 import type { CustomColumnProps } from '@halogenhq/core';
@@ -199,13 +199,13 @@ In a translated application, put the message in your catalog. For a server write
 
 ## Styles
 
-Import `@halogenhq/react/app.css` [in your theme](themes.md#import-the-renderer-stylesheet) so its utilities read the panel's [design tokens](design-tokens.md). The panel loads [`@halogenhq/core/fonts.css`](javascript-core.md#css-and-catalog-entries) beside the theme.
+Import `@halogenhq/react/app.css` [in your theme](../extending/themes.md#compile-a-custom-theme) so its utilities read the panel's [design tokens](design-tokens.md). The panel loads [`@halogenhq/core/fonts.css`](javascript-core.md#css-and-catalog-entries) beside the theme.
 
 Compose the patterns rather than their classes. A pattern's class names and markup belong to the renderer and change with it. [CSS hooks](css-hooks.md) are the selectors that stay.
 
 ## See also
 
-- How-to · [Draw custom components](custom-components.md)
+- How-to · [Draw custom components](../extending/custom-components.md#draw)
 - Reference · [CSS hooks](css-hooks.md)
 - Reference · [Design tokens](design-tokens.md)
 - Testing · [Test frontend contracts and accessibility](frontend-conformance.md)

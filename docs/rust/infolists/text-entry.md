@@ -21,7 +21,7 @@ This `Infolist<Order>` builder sits in the order resource. The order number head
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s number as a heading over its status badge, customer, total in dollars, how long ago it was placed and its notes."'}
 
-**Binds to:** a scalar or list column of the model, a column of a related record, an aggregate of related records, the serializable result of `TextEntry::computed`, the values that `TextEntry::loaded` reads, and a [related value](../extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value) that a form field keeps in rows of its own, through `TextEntry::related::<R>`.
+**Binds to:** a scalar or list column of the model, a column of a related record, an aggregate of related records, the serializable result of `TextEntry::computed`, the values that `TextEntry::loaded` reads, and a [related value](../../extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value) that a form field keeps in rows of its own, through `TextEntry::related::<R>`.
 
 **Compiles only on:** the value types that each formatter takes.
 

@@ -4,7 +4,7 @@ description: Wire contracts, browser extensions, client protocols and project po
 type: explanation
 related:
   - shared/schema
-  - shared/custom-components
+  - extending/custom-components
   - shared/frontend-conformance
   - shared/support-policy
 prerequisites:
@@ -36,7 +36,7 @@ A resource schema carries `v: 1`, and any renderer draws it, whichever language 
 - [Renderer requirements](renderer-contract.md)
 - [Custom element properties, events and lifecycle](element-contract.md)
 - [Asset modules, manifests and loading](asset-module-contract.md)
-- [Render hook places](render-hook-places.md)
+- [Render hook places](../extending/render-hooks.md#places)
 - [@halogenhq/core](javascript-core.md)
 - [@halogenhq/react](javascript-react.md)
 - [CSS hooks](css-hooks.md)
@@ -46,10 +46,10 @@ A resource schema carries `v: 1`, and any renderer draws it, whichever language 
 
 ## Frontend guides
 
-- [Draw custom fields, columns, entries and hook content](custom-components.md)
-- [Build a custom element](custom-elements.md)
+- [Draw custom fields, columns, entries and hook content](../extending/custom-components.md#draw)
+- [Build a custom element](../extending/custom-elements.md#build)
 - [Draw a custom page](../panels/pages.md#draw-a-custom-page)
-- [Build and style a theme](themes.md)
+- [Build and style a theme](../extending/themes.md#style)
 - [Implement a renderer](write-a-renderer.md)
 - [Test frontend contracts and accessibility](frontend-conformance.md)
 

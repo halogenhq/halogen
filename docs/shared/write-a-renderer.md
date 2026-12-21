@@ -13,7 +13,7 @@ prerequisites:
 
 A renderer turns Halogen's contract into an interactive panel. Build its browser package on core, then package its bundle for each language's backend.
 
-Before you start, read the [schema](schema.md) and the [renderer requirements](renderer-contract.md). Your language's [renderer guide](../rust/extending/renderer-integration.md) covers the server package, the renderer's declaration and its packaging checks.
+Before you start, read the [schema](schema.md) and the [renderer requirements](renderer-contract.md). Your language's [renderer guide](../extending/asset-modules.md#renderer-integration) covers the server package, the renderer's declaration and its packaging checks.
 
 ## Establish the package boundary
 
@@ -97,7 +97,7 @@ Load that dynamic icon on no built-in page. Its map names the file of every icon
 
 Support custom fields, columns, entries, widgets, render hooks and pages. A framework's component gets core's custom-props types. A custom element gets its props as properties before it connects, updates in place, the field's change and blur events and the page's layout events, as the [element contract](element-contract.md) says.
 
-Draw every [render hook's place](render-hook-places.md), apply its resource and page filters with core's `placeOf` and `renderHooksAt`, and request its computed props. Load the custom icons and the editor extensions that the registry holds.
+Draw every [render hook's place](../extending/render-hooks.md#places), apply its resource and page filters with core's `placeOf` and `renderHooksAt`, and request its computed props. Load the custom icons and the editor extensions that the registry holds.
 
 A partial reload or a deferred prop can bring a component whose module the page didn't load. When the registry doesn't hold a name, suspend on `moduleLoading(name, panel.assetModules)` behind the component's placeholder, and look the name up again once it settles. Show the missing component's explanation only when `moduleLoading` returns `undefined`.
 

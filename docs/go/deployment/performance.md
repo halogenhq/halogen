@@ -71,7 +71,7 @@ Keep authenticated pages out of shared proxy caches. Content-hashed chunks and f
 
 The renderer's scripts and stylesheets arrive compressed with Brotli at its highest level, which its build ran once, so the server sends them without compressing. A browser that doesn't accept Brotli gets them with gzip, compressed on the request. The panel compresses each locale's messages with gzip once.
 
-The panel serves the files that it loads from your `public` directory too: the [compiled theme](../extending/themes.md#compile-a-custom-theme), the stylesheets, and an [asset module](../extending/asset-modules.md#loading-and-versions) with the chunks of its build. It compresses each with gzip for the first browser that asks and keeps the result, and the browser keeps the file at its content hash for a year. With `APP_DEBUG` it reads and compresses the file on each request. A web server that answers from `public` before the application has to compress and cache those files itself.
+The panel serves the files that it loads from your `public` directory too: the [compiled theme](../../extending/themes.md#compile-a-custom-theme), the stylesheets, and an [asset module](../../extending/asset-modules.md#loading-and-versions) with the chunks of its build. It compresses each with gzip for the first browser that asks and keeps the result, and the browser keeps the file at its content hash for a year. With `APP_DEBUG` it reads and compresses the file on each request. A web server that answers from `public` before the application has to compress and cache those files itself.
 
 All of them carry `Vary: Accept-Encoding`, so a CDN in front of the panel can hold each encoding. Let it pass `Accept-Encoding` through.
 

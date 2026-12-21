@@ -9,7 +9,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
-	banner "shop/docs/plugins/publish/banner"
+	banner "shop/docs/extending/publish-a-plugin/banner"
 	"shop/models"
 	"shop/tests"
 )

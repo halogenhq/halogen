@@ -3,7 +3,7 @@ title: "Accessibility behavior and responsibilities"
 description: Renderer guarantees and application responsibilities for keyboard access, labels, focus, announcements, contrast and responsive layouts.
 type: explanation
 related:
-  - shared/custom-components
+  - extending/custom-components
   - shared/element-contract
   - shared/frontend-conformance
   - shared/design-tokens
@@ -53,7 +53,7 @@ Composing the panel's exported primitives retains tested keyboard and ARIA behav
 
 ## See also
 
-- How-to: [Build a custom field](custom-components.md)
+- How-to: [Build a custom field](../extending/custom-components.md#draw)
 - Reference: [Element properties](element-contract.md)
-- How-to: [Style a theme](themes.md)
+- How-to: [Style a theme](../extending/themes.md#style)
 - Testing: [Frontend conformance](frontend-conformance.md)

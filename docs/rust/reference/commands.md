@@ -25,7 +25,7 @@ Run a command with `laravel <command>` while you develop, and with your applicat
 
 ## The flags every generator shares
 
-`halogen:install`, `halogen:stubs` and the `make:halogen-*` generators need the `generators` feature, which is on by default. A generator finds your modules through the declarations and re-exports of `src/lib.rs`, sorts what it inserts and formats with your rustfmt settings. [Custom templates](../extending/generators.md) change the files it writes.
+`halogen:install`, `halogen:stubs` and the `make:halogen-*` generators need the `generators` feature, which is on by default. A generator finds your modules through the declarations and re-exports of `src/lib.rs`, sorts what it inserts and formats with your rustfmt settings. [Custom templates](../../extending/generators.md) change the files it writes.
 
 Every `make:halogen-*` command takes these flags:
 
@@ -143,7 +143,7 @@ laravel make:halogen-page StoreSettings --form
 | `--form` | A schema page whose form `mount` fills and `submit` saves, with a test of the save |
 | `--read-only` | A schema page whose entries show what `mount` reads |
 | `--custom` | A [custom page](../../panels/pages.md#custom-pages), which a component of your asset module renders with typed props |
-| `--element` | With `--custom`, the page's component as a [custom element](../extending/custom-elements.md), which every renderer hosts |
+| `--element` | With `--custom`, the page's component as a [custom element](../../extending/custom-elements.md), which every renderer hosts |
 | `--profile` | The signed-in user's [profile](../../users-and-access/profile.md), which leads the user menu |
 | `--registration` | The panel's [sign-up page](../../users-and-access/registration.md) for guests |
 | `--tenant-registration` | The page that [registers a tenant](../../users-and-access/tenant-pages.md), with the user as its member |
@@ -201,7 +201,7 @@ laravel make:halogen-component StockGauge --column
 | `--entry` | An infolist entry |
 | `--element` | The component as a custom element in `public/halogen/components/`, which `public/halogen/elements.js` registers, with no build step |
 | `--widget` | With `--element`, a widget's content |
-| `--hook` | With `--element`, a [render hook's](../extending/render-hooks.md) component |
+| `--hook` | With `--element`, a [render hook's](../../extending/render-hooks.md) component |
 
 ## Action generation [#makehalogen-action]
 
@@ -265,7 +265,7 @@ laravel make:halogen-plugin Reviews
 | `--repository <URL>` | With `--crate`, the repository's URL, which the crate's manifest names |
 | `--migration` | With `--crate`, a migration of the plugin's own table, which the plugin registers, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB |
 
-[Build a plugin](../plugins/build.md) walks through the generated plugin, and [Package and publish a plugin](../plugins/publish.md) tests the crate outside your application.
+[Build a plugin](../../extending/build-a-plugin.md) walks through the generated plugin, and [Package and publish a plugin](../../extending/publish-a-plugin.md) tests the crate outside your application.
 
 ## Generator templates [#halogenstubs]
 
@@ -363,7 +363,7 @@ laravel halogen:up
 
 ## See also
 
-- **How-to** [Customize the generators](../extending/generators.md)
+- **How-to** [Customize the generators](../../extending/generators.md)
 - **How-to** [Deploy a panel](../deployment/deployment.md)
 - **How-to** [Check a release with halogen:doctor](../deployment/doctor.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)

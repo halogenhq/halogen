@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/extending/themes.md.
+//! The test samples of docs/extending/themes.md.
 
 mod check_theme {
     mod acme_halogen_soft_theme {

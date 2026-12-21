@@ -36,7 +36,7 @@ The same file defines `SyncSupplierCatalog` as a `ResourceAction<ProductResource
 
 ## Draw it with your own component
 
-For a setup guide, define `CatalogEmpty` as a [render hook component](../extending/render-hooks.md). Its `CatalogEmptyProps` serializes the Rust field `guide_url` as `guideUrl`.
+For a setup guide, define `CatalogEmpty` as a [render hook component](../../extending/render-hooks.md). Its `CatalogEmptyProps` serializes the Rust field `guide_url` as `guideUrl`.
 
 ::include[../../../rust/examples/shop/docs/tables/src/empty_state.rs#tables/empty-state/3]{meta='title="src/admin/components/catalog_empty.rs"'}
 

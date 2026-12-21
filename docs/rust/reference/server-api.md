@@ -48,7 +48,7 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 | [`global_search`](../resources/global-search.md)        | Providers and results for panel searches                                                      |
 | [`widgets`](../../widgets/index.md)                        | `Widget`, stats, charts, trends, partitions and table widgets                                 |
 | [`cluster`](../../panels/navigation.md#clusters)                      | `Cluster` and its metadata, `ClusterInfo`                                                     |
-| [`custom`](../extending/index.md)                       | Custom components, pages and handlers                                                         |
+| [`custom`](../../extending/index.md)                       | Custom components, pages and handlers                                                         |
 | [`i18n`](../../panels/languages.md)                        | `Catalog`, `Label` and request locale and time zone helpers                                   |
 | [`auth`](../../users-and-access/index.md)                  | Account pages, verification, social login, second factors and impersonation                   |
 | [`tenancy`](../../users-and-access/tenancy.md)                        | Tenant membership, keys and URLs                                                              |

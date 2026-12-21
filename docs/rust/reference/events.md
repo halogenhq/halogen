@@ -129,4 +129,4 @@ Install the event fake before the request, and match the payload with `assert_wr
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
 - How-to: [Keep an activity log](../resources/activity-log.md)
 - Explanation: [The life of a write](../concepts/writes.md)
-- Reference: [Plugin registration and lifecycle](../plugins/reference.md#write-events)
+- Reference: [Plugin registration and lifecycle](../../extending/build-a-plugin.md#write-events)
