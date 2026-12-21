@@ -21,7 +21,7 @@ Some props follow the page. The tabs' badge counts arrive after it, all from one
 
 A [lazy list](../tables/large-tables.md#show-the-list-before-its-records) draws its page first, then fetches its records in a partial reload. Measure that reload for the list's queries. In The Forge's subscribers list, it reads a page of 50 records and their count in two queries, beside the four that open a moderator's request, and sends 2.1 kB.
 
-The browser keeps the schema and the navigation across visits. The server still answers the navigation's checks on each visit, so that a role that changed shows at once, and sends the navigation again only when what it holds differs. The navigation lists the user's pinned [screens](../integrations/screens.md) too, one query of their table. A relationship filter's options depend on the user, so they travel in a prop of their own beside them.
+The browser keeps the schema and the navigation across visits. The server still answers the navigation's checks on each visit, so that a role that changed shows at once, and sends the navigation again only when what it holds differs. The navigation lists the user's pinned [screens](../../integrations/screens.md) too, one query of their table. A relationship filter's options depend on the user, so they travel in a prop of their own beside them.
 
 A list loads whole models, since policies, hooks and computed columns take the record. What reaches the browser is a separate [projection](schema-and-renderers.md#schema-and-request-values) of the shown columns. Move a large document or a binary value that no list needs onto a related model.
 

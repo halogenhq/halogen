@@ -55,7 +55,7 @@ To change the row menu's **Delete** alone, pass `Self::erase` to `DeleteAction::
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/replacing_writes.rs#resources/replacing-writes/3]{meta='title="src/admin/resources/customers.rs"'}
 
-The callbacks take the same arguments as the resource's replacements. A record's Delete runs the first Delete by its name: the rows', then the edit and View pages' headers'. The headers' **Delete** therefore erases too, as do the deletes of the [HTTP API](../integrations/http-api.md) and the [MCP server](../integrations/mcp-server.md). The bulk Delete and the import rows keep the resource's write.
+The callbacks take the same arguments as the resource's replacements. A record's Delete runs the first Delete by its name: the rows', then the edit and View pages' headers'. The headers' **Delete** therefore erases too, as do the deletes of the [HTTP API](../../integrations/http-api.md) and the [MCP server](../../integrations/mcp-server.md). The bulk Delete and the import rows keep the resource's write.
 
 `create_with` replaces a relation manager's create, which attaches the returned record to its owner. `save_with` replaces the save of a manager's or a simple resource's edit modal, and the boot check refuses it on an Edit action that opens a page. A manager replaces its own writes with the same hooks of `RelationManagerHooks`.
 

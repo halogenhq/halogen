@@ -45,7 +45,7 @@ Stop it with `Ctrl+C` when it waits for client input. Configure the agent to sta
 }
 ```
 
-The build tag includes development tools and embedded documentation. Omit it from production builds. The [panel MCP server](../integrations/mcp-server.md) has its own registration and access rules.
+The build tag includes development tools and embedded documentation. Omit it from production builds. The [panel MCP server](../../integrations/mcp-server.md) has its own registration and access rules.
 
 ## Let the agent read the documentation
 

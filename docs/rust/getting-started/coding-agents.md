@@ -111,5 +111,5 @@ The standard output belongs to the protocol. Set `LOG_CHANNEL` to `stderr` in `.
 
 - Reference: [Console commands](../reference/commands.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
-- How-to: [Serve an MCP server](../integrations/mcp-server.md)
+- How-to: [Serve an MCP server](../../integrations/mcp-server.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

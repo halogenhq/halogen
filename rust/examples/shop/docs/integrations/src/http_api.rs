@@ -1,4 +1,4 @@
-//! The samples of docs/rust/integrations/http-api.md.
+//! The samples of docs/integrations/http-api.md.
 
 pub mod orders {
     use halogen::action::{Actions, BulkActions};

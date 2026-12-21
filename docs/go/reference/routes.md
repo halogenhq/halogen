@@ -61,7 +61,7 @@ Authentication and challenge flows use the panel's outer path. Their page regist
 
 ## The panel's own routes
 
-The panel reserves its built-in segments. A resource or page claiming a reserved one fails the boot check. The [MCP server](../integrations/mcp-server.md#enable-the-server) answers at `{path}/mcp` and the [HTTP API](../integrations/http-api.md#enable-the-api) at `{path}/api`, both outside the browser's session, and the API reserves `actions`, `runs` and `search` under it. The [shared route catalogue](../../shared/routes.md) defines methods, responses and query grammar.
+The panel reserves its built-in segments. A resource or page claiming a reserved one fails the boot check. The [MCP server](../../integrations/mcp-server.md#enable-the-server) answers at `{path}/mcp` and the [HTTP API](../../integrations/http-api.md#enable-the-api) at `{path}/api`, both outside the browser's session, and the API reserves `actions`, `runs` and `search` under it. The [shared route catalogue](../../shared/routes.md) defines methods, responses and query grammar.
 
 ## Pages, dashboards and clusters
 

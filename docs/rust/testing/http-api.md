@@ -11,11 +11,11 @@ prerequisites:
   - testing/set-up
 ---
 
-Check that the warehouse can edit the order it read and can't overwrite a later change. [Set up the tests](set-up.md) and [open each operation](../integrations/http-api.md#open-a-resources-operations) in the resource's `api`. The test client uses the same grants and version checks as a script.
+Check that the warehouse can edit the order it read and can't overwrite a later change. [Set up the tests](set-up.md) and [open each operation](../../integrations/http-api.md#open-a-resources-operations) in the resource's `api`. The test client uses the same grants and version checks as a script.
 
 ## Call the HTTP API
 
-Shop's `with_api` serves [the example panel](../integrations/http-api.md#enable-the-api) on the seeded database. If the application's panel already serves the API, import its resource and use `#[laravel::test]` without the panel override.
+Shop's `with_api` serves [the example panel](../../integrations/http-api.md#enable-the-api) on the seeded database. If the application's panel already serves the API, import its resource and use `#[laravel::test]` without the panel override.
 
 `app.halogen().api(&staff)` acts as the staff member. The first request creates a personal access token with `Scope::Read` across all resources. Each request sends that token as a bearer credential. Set `scopes` before the first request to grant both `Scope::Read` and `Scope::Write` for the correction.
 
@@ -87,7 +87,7 @@ Use the [API client](#call-the-http-api) for requests and [`AssertsApi`](#assert
 
 ## See also
 
-- [HTTP API requests and responses](../../shared/http-api.md) lists response bodies and status codes.
+- [HTTP API requests and responses](../../integrations/http-api.md#requests-and-responses) lists response bodies and status codes.
 - [Test actions](actions.md) covers queue and batch assertions.
 - [The test kit reference](reference.md) lists panel requests and assertions.
 - [The life of a write](../concepts/writes.md) explains the checks behind a save.

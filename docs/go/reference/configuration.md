@@ -4,8 +4,8 @@ description: Find the environment variables and Go settings that control panel r
 type: reference
 related:
   - deployment/checklist
-  - integrations/providers
-  - integrations/enterprise
+  - integrations/assistant
+  - integrations/oauth
   - plugins/build
 prerequisites:
   - panels/configuration
@@ -50,7 +50,7 @@ If the panel reads an unexpected value, check the resolved settings in `config.F
 
 ### Assistant provider
 
-With the default [assistant](../integrations/assistant.md) configuration, leaving `AI_PROVIDER` empty keeps the assistant off. An API key alone can't enable it.
+With the default [assistant](../../integrations/assistant.md) configuration, leaving `AI_PROVIDER` empty keeps the assistant off. An API key alone can't enable it.
 
 | `AI_PROVIDER` | Required | Optional | Default model |
 |---|---|---|---|
@@ -58,11 +58,11 @@ With the default [assistant](../integrations/assistant.md) configuration, leavin
 | `openai` | `OPENAI_API_KEY` | `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
 | `ollama` | `OLLAMA_MODEL` | `OLLAMA_URL`, `OLLAMA_API_KEY` | Supply the model name. |
 
-`OLLAMA_URL` defaults to `http://localhost:11434/v1`. [Run the doctor](../deployment/doctor.md) to find an unknown provider or a missing required value. To override the environment, [choose a provider](../integrations/providers.md) with `Assistant.Provider` for the panel or `ProviderFunc` for each user.
+`OLLAMA_URL` defaults to `http://localhost:11434/v1`. [Run the doctor](../deployment/doctor.md) to find an unknown provider or a missing required value. To override the environment, [choose a provider](../../integrations/assistant.md#providers) with `Assistant.Provider` for the panel or `ProviderFunc` for each user.
 
 ### Enterprise identity provider
 
-Leave `HALOGEN_MCP_IDP_ISSUER` empty to disable [enterprise authorization](../integrations/enterprise.md). A panel that serves OAuth checks the provider settings at registration.
+Leave `HALOGEN_MCP_IDP_ISSUER` empty to disable [enterprise authorization](../../integrations/oauth.md#enterprise). A panel that serves OAuth checks the provider settings at registration.
 
 | Variable | Meaning |
 |---|---|

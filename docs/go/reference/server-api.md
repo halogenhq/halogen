@@ -33,9 +33,9 @@ Each path below is relative to the module. Application code imports these packag
 | `accounts` | [Account flows](../../users-and-access/index.md): login, registration, password reset, email verification and change, impersonation, social login and second factors |
 | `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results, the resource abilities that a panel-wide action checks, and `Changed` with `NewChange`, which report what a run on one record changed beyond its form |
 | `activitylog` | `New`, which keeps the [activity log](../resources/activity-log.md) in a table: it writes the entries and reads them for the timelines and the Activity page |
-| `ai` | What each resource [opens to AI](../integrations/resource-access.md), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
-| `api` | [The panel's HTTP API](../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
-| `assistant` | [The in-panel assistant](../integrations/assistant.md), which `assistant.New` configures, its [providers](../integrations/providers.md), and `NewConversations` and `NewScreens`, which keep its conversations and [saved screens](../integrations/screens.md) in tables |
+| `ai` | What each resource [opens to AI](../../integrations/resource-access.md), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../../integrations/access.md), and the [OAuth server](../../integrations/oauth.md), through which AI clients and scripts act as a user |
+| `api` | [The panel's HTTP API](../../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
+| `assistant` | [The in-panel assistant](../../integrations/assistant.md), which `assistant.New` configures, its [providers](../../integrations/assistant.md), and `NewConversations` and `NewScreens`, which keep its conversations and [saved screens](../../integrations/screens.md) in tables |
 | `collaboration` | `New`, which keeps the drafts of the collaborative rich editors in a table, with its `Document` and `Draft` types |
 | `databasenotifications` | `New`, which keeps the notifications of the [notification drawer](../../panels/notifications.md) in a table |
 | `discussions` | `New`, which keeps the messages of the record and page discussions in a table and finds their recipients, with `ContextRef`, `Message` and `StoredMessage`, and `NewChannel`, the notification channel that delivers their mentions and replies |
@@ -46,7 +46,7 @@ Each path below is relative to the module. Application code imports these packag
 | `halogentest/conformance` | The runners of the [HTTP cases](../testing/reference.md#http-conformance-cases) and the other suites that test Halogen itself |
 | `i18n` | [Catalogs and labels](../../panels/languages.md), `Words`, which a setter of shown words takes, and the request's locale and [time zone](../../panels/languages.md#time-zones) |
 | `imports`, `imports/xlsx` | [Import](../resources/imports.md) columns, mapping and validation, `IsRun`, which tells an import's workflow run, and `WorkbookReader`, which `Panel.WorkbookImports` takes and `imports/xlsx` implements |
-| `mcp` | [The panel's MCP server](../integrations/mcp-server.md), which `mcp.New` configures |
+| `mcp` | [The panel's MCP server](../../integrations/mcp-server.md), which `mcp.New` configures |
 | `navigation` | Groups, items, the navigation builder and [menu items](../../panels/navigation.md#user-menu) |
 | `richcontent` | [Rich-text](../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
 | `savedviews` | `New`, which keeps the users' saved views of the lists in a table |

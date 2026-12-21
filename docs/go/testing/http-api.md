@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Call the [HTTP API](../integrations/http-api.md) in a test with the grants and the version checks that a script has. [Set up your tests](set-up.md), and [open each operation](../integrations/http-api.md#open-a-resources-operations) that the test calls in its resource's `API` function.
+Call the [HTTP API](../../integrations/http-api.md) in a test with the grants and the version checks that a script has. [Set up your tests](set-up.md), and [open each operation](../../integrations/http-api.md#open-a-resources-operations) that the test calls in its resource's `API` function.
 
 ## Call the HTTP API
 
@@ -21,7 +21,7 @@ The test makes an order with a number of its own, reads it and sends its `ETag` 
 
 ::include[../../../go/examples/shop/docs/testing/http-api/tests/api_test.go#testing/http-api/1]{meta='title="tests/api_test.go"'}
 
-`withAPI` serves the panel of [Serve an HTTP API](../integrations/http-api.md#enable-the-api) in place of Shop's. In a panel with tenants, the root names the tenant, as `/admin/north-shop/api`. `Only("orders")` narrows the token to some resources, `OnlyTenants(&northShop)` limits it to some tenants, and `Token(text)` sends a token that the test made itself. `WithHeader` returns a copy of the client that sends a header with each request and shares its token.
+`withAPI` serves the panel of [Serve an HTTP API](../../integrations/http-api.md#enable-the-api) in place of Shop's. In a panel with tenants, the root names the tenant, as `/admin/north-shop/api`. `Only("orders")` narrows the token to some resources, `OnlyTenants(&northShop)` limits it to some tenants, and `Token(text)` sends a token that the test made itself. `WithHeader` returns a copy of the client that sends a header with each request and shares its token.
 
 | Method | Request |
 |---|---|
@@ -75,12 +75,12 @@ Check that `WithoutFields` leaves its field out even for an admin, and that a so
 
 ## Helpers
 
-`NewAPI` is the [client](#call-the-http-api), and the [problem assertions](#assert-preconditions-and-problems) read its answers. To test a token's expiry or its revocation, create it with `halogentest.CreateAccessToken`, as [Give clients scoped access](../integrations/access.md#test-token-authentication) shows, and send it with `Token`. The [test kit's reference](reference.md) and the package's [documentation](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) list every helper.
+`NewAPI` is the [client](#call-the-http-api), and the [problem assertions](#assert-preconditions-and-problems) read its answers. To test a token's expiry or its revocation, create it with `halogentest.CreateAccessToken`, as [Give clients scoped access](../../integrations/access.md#let-users-create-tokens) shows, and send it with `Token`. The [test kit's reference](reference.md) and the package's [documentation](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) list every helper.
 
 ## See also
 
-- How-to: [Serve an HTTP API](../integrations/http-api.md)
-- Reference: [HTTP API requests and responses](../../shared/http-api.md)
+- How-to: [Serve an HTTP API](../../integrations/http-api.md)
+- Reference: [HTTP API requests and responses](../../integrations/http-api.md#requests-and-responses)
 - Testing: [Test the MCP server](mcp.md)
 - Testing: [Test actions](actions.md)
 - Explanation: [The life of a write](../concepts/writes.md)

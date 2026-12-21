@@ -64,7 +64,7 @@ Use the panel and the actor or login to connect events. Configure [proxy trust](
 
 The panel checks a login's credentials apart from Laravel's guard, so it dispatches Laravel's own events from `laravel::auth::events` as well, each once: `AttemptingLogin` and `LoginFailed` for a login, `LoginThrottled` beside `Lockout`, and `Registered` for a new account. A listener of the application's for them hears the panel's logins too.
 
-For [AI access](../integrations/access.md), token creation and revocation events identify tokens without their plain text. Client authorization, revocation and scope changes identify the client. `AiGrantRefused` records the reason without retaining the assertion.
+For [AI access](../../integrations/access.md), token creation and revocation events identify tokens without their plain text. Client authorization, revocation and scope changes identify the client. `AiGrantRefused` records the reason without retaining the assertion.
 
 ## Act on an event
 

@@ -66,7 +66,7 @@ A lens's query shapes a list and protects nothing. A product with 40 units isn't
 
 ## Read a lens from a client
 
-The [HTTP API](../integrations/http-api.md) and the [MCP server](../integrations/mcp-server.md) read a lens by its name, in the `read` parameter that also names a tab:
+The [HTTP API](../../integrations/http-api.md) and the [MCP server](../../integrations/mcp-server.md) read a lens by its name, in the `read` parameter that also names a tab:
 
 ```shell
 curl 'https://shop.example.com/admin/api/products?read=low-stock' \

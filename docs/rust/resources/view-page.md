@@ -58,7 +58,7 @@ A user who opens a record from a list goes on to the next one from its page. **P
 
 The pages follow the list as it was: its tab, search, filters, sort and group, or its [lens](lenses.md). The record's URL carries them in `list`, so a reload, the history and a shared link keep the same order, and a save stays in the list. A page that was opened from elsewhere, such as from global search or a notification, shows neither button.
 
-- The list's own query finds the neighbours, for the user who looks: the [scope](scoping.md), the tenant and `view_any` apply as they do on the list. A shared link shows its reader their own records alone.
+- The list's own query finds the neighbours, for the user who looks: the [scope](../../users-and-access/authorization.md), the tenant and `view_any` apply as they do on the list. A shared link shows its reader their own records alone.
 - The policy answers for each neighbour. The View page skips a record whose `view` refuses the user, and the edit page one whose `update` does, and either stops after 100 refusals in a row.
 - A record that leaves the list, as an approved order leaves **Pending**, keeps its neighbours and loses its place.
 - The place and the total stop at the table's `count_limit`, and at 10,000 without one. Past it, the page shows the place alone, then neither.

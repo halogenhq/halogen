@@ -68,10 +68,10 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 | [`collaboration`](../../panels/collaboration.md#collaborative-editing)                  | Collaborative documents and drafts                                                                         |
 | [`discussions`](../../panels/collaboration.md#discussions)                              | Threads on pages and records                                                                               |
 | [`rich_content`](../forms/rich-editor.md)                                | Rendering, custom blocks, mentions and merge tags                                                          |
-| [`api`](../integrations/http-api.md)                                     | HTTP server settings and resource exposure                                                                 |
-| [`ai`](../integrations/resource-access.md)                               | AI access, [MCP tools](../integrations/mcp-server.md), [credentials and grants](../integrations/access.md) |
-| [`assistant`](../integrations/assistant.md)                              | Assistant settings and [providers](../integrations/providers.md)                                           |
-| [`screens`](../integrations/screens.md)                                  | Saved screens, sharing and pins                                                                            |
+| [`api`](../../integrations/http-api.md)                                     | HTTP server settings and resource exposure                                                                 |
+| [`ai`](../../integrations/resource-access.md)                               | AI access, [MCP tools](../../integrations/mcp-server.md), [credentials and grants](../../integrations/access.md) |
+| [`assistant`](../../integrations/assistant.md)                              | Assistant settings and [providers](../../integrations/assistant.md#providers)                                           |
+| [`screens`](../../integrations/screens.md)                                  | Saved screens, sharing and pins                                                                            |
 | [`testing`](../testing/reference.md)                                     | Clients, assertions and fakes                                                                              |
 
 Use `halogen::json` for JSON maps and values. Leave `halogen::macro_support` to generated code. Its items fall outside the public API's compatibility guarantees.

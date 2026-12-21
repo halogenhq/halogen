@@ -86,9 +86,9 @@ One prune runs at a time. `halogen:prune` holds a lock in the application's defa
 | [Activity log entries](../resources/activity-log.md) | Past the panel's `activity_log_retention`, when it's set. Otherwise they stay. |
 | Discussion messages | Once their record is deleted. |
 | [Collaborative drafts](../../panels/collaboration.md#collaborative-editing) | Past the panel's `collaboration_draft_retention` without an edit, 30 days by default. |
-| Conversations with the [assistant](../integrations/assistant.md) | Past `Assistant::retention` since their last message, 90 days by default. |
-| The tokens that each of the assistant's steps spent, which the [daily budget](../integrations/assistant.md#set-its-limits) sums | Older than two days, since a day's budget reads its own day's tokens alone. |
-| [Personal access tokens](../integrations/access.md) and the [OAuth server](../integrations/oauth.md)'s codes and tokens | More than a day after they expired or were revoked. |
+| Conversations with the [assistant](../../integrations/assistant.md) | Past `Assistant::retention` since their last message, 90 days by default. |
+| The tokens that each of the assistant's steps spent, which the [daily budget](../../integrations/assistant.md#set-its-limits) sums | Older than two days, since a day's budget reads its own day's tokens alone. |
+| [Personal access tokens](../../integrations/access.md) and the [OAuth server](../../integrations/oauth.md)'s codes and tokens | More than a day after they expired or were revoked. |
 
 Each panel prunes the export and import files that it wrote, past its own retention, and leaves another panel's on a shared disk alone. The files of a panel that you removed from the application go with the other panels' pruning. The command prints what it deleted. An error while listing or deleting goes to the error log, the rest is still deleted, and the command then exits with `1`. When an import's receipts can't be deleted, the panel's export and import files stay until the next run. A failed prune never fails a user's request.
 

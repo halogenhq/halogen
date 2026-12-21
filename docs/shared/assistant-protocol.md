@@ -4,19 +4,19 @@ description: The assistant's routes, its stream of sixteen chunks, a stored mess
 type: reference
 related:
   - shared/routes
-  - shared/ai-tools
+  - integrations/mcp-server
   - shared/pages
   - panels/command-palette
 ---
 
-The panel's [assistant](../rust/integrations/assistant.md) talks to the browser over a few JSON routes and one stream: the [AI SDK's UI message stream](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol), version 1, as server-sent events. A renderer, or an interface of your own, draws a conversation from these alone. `contract/v1/assistant.schema.json` defines every body and chunk, and `@halogenhq/core` reads them.
+The panel's [assistant](../integrations/assistant.md) talks to the browser over a few JSON routes and one stream: the [AI SDK's UI message stream](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol), version 1, as server-sent events. A renderer, or an interface of your own, draws a conversation from these alone. `contract/v1/assistant.schema.json` defines every body and chunk, and `@halogenhq/core` reads them.
 
 The shared `panel.assistant` prop, an `AssistantPanel`, tells the page whether the user may open the assistant and where it answers:
 
 | Key | Holds |
 |---|---|
 | `conversationsUrl` | `{panel}/assistant/conversations`, under the tenant's path in a panel with tenants |
-| `screensUrl` | The page of the saved [screens](../rust/integrations/screens.md), in a panel that keeps them |
+| `screensUrl` | The page of the saved [screens](../integrations/screens.md), in a panel that keeps them |
 | `canShareScreens` | Whether the user may share a screen with the team. Absent means no. |
 | `description` | The line under an empty conversation's heading |
 | `suggestions` | The questions that an empty conversation offers, six at most |
@@ -47,7 +47,7 @@ A `Conversation` has its `id`, a ULID, its `title`, its `lastMessageAt` and, whi
 
 A message carries the user's words in `text` and what they share in `context`. Each shared item is a reference: a record, a list with its query string, a selection as a bulk action sends it, a form, or a saved screen. The server reads each again as the user when the model asks for it, through `get-shared-context`. A form's `values` travel, since only the browser holds them, without its secrets and files. A screen goes by its ID, and the model can't read its parts.
 
-A write waits for its user as a proposal, as [confirmation](ai-tools.md#confirmation) describes. `ApprovalsWrite` answers every proposal that waits, once each, by its `id`, with `approved` and an optional `reason`, which the model reads and the contract holds to 1,000 characters. A body that leaves a proposal out or names one twice answers `422`, one that names a proposal that doesn't wait answers `404`, and an answer that waits for nothing answers `409`. A message sent while proposals wait declines them all.
+A write waits for its user as a proposal, as [confirmation](../integrations/mcp-server.md#confirmation) describes. `ApprovalsWrite` answers every proposal that waits, once each, by its `id`, with `approved` and an optional `reason`, which the model reads and the contract holds to 1,000 characters. A body that leaves a proposal out or names one twice answers `422`, one that names a proposal that doesn't wait answers `404`, and an answer that waits for nothing answers `409`. A message sent while proposals wait declines them all.
 
 ## Stream
 
@@ -87,7 +87,7 @@ A `Proposal` is what the user approves, in the panel's own words. Its records an
 | `destructive` | Whether it can't be undone |
 | `expiresAt` | When it lapses, in RFC 3339 |
 
-What the model reads of a call stays on the server, and `GET {conversation}/calls/{call}` gives it. `tool-output-available` carries what the user reads: `ToolSummary` for the panel's tools, `ScreenOutput` for `show-screen` and `EditSuggestions` for `suggest-edits`. A `ToolSummary` has its `summary` line, up to ten `records`, and, for an action that ran, the `notification` whose actions offer its **Undo**. [The assistant's tools](ai-tools.md#the-assistants-tools) gives what `show-screen`, `suggest-edits` and `get-shared-context` take and give.
+What the model reads of a call stays on the server, and `GET {conversation}/calls/{call}` gives it. `tool-output-available` carries what the user reads: `ToolSummary` for the panel's tools, `ScreenOutput` for `show-screen` and `EditSuggestions` for `suggest-edits`. A `ToolSummary` has its `summary` line, up to ten `records`, and, for an action that ran, the `notification` whose actions offer its **Undo**. [The assistant's tools](../integrations/mcp-server.md#the-assistants-tools) gives what `show-screen`, `suggest-edits` and `get-shared-context` take and give.
 
 ## Stored message
 
@@ -115,7 +115,7 @@ A step sends the model the last 40 messages of the conversation. The answers bef
 
 ## See also
 
-- How-to: [Add the in-panel assistant](../rust/integrations/assistant.md)
-- Reference: [AI tools, results and confirmation](ai-tools.md)
+- How-to: [Add the in-panel assistant](../integrations/assistant.md)
+- Reference: [AI tools, results and confirmation](../integrations/mcp-server.md#ai-tools)
 - Reference: [HTTP routes](routes.md)
-- How-to: [Save and share the assistant's screens](../rust/integrations/screens.md)
+- How-to: [Save and share the assistant's screens](../integrations/screens.md)

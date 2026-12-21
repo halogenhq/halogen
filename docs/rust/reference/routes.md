@@ -62,7 +62,7 @@ Login and the second-factor challenge sit on the panel's outer path, at the slug
 
 ## The panel's own routes
 
-The boot check refuses a resource or a page that claims one of the panel's own segments. The [MCP server](../integrations/mcp-server.md#enable-the-server) and the [HTTP API](../integrations/http-api.md#enable-the-api) add client routes outside the browser's session.
+The boot check refuses a resource or a page that claims one of the panel's own segments. The [MCP server](../../integrations/mcp-server.md#enable-the-server) and the [HTTP API](../../integrations/http-api.md#enable-the-api) add client routes outside the browser's session.
 
 ## Pages, dashboards and clusters
 

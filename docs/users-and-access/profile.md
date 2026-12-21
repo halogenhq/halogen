@@ -34,7 +34,7 @@ Generate the page with :rust[`cargo run -- make:halogen-page Profile --profile`]
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/email-change/admin/profile.go#users-and-access/profile/2]{meta='title="admin/profile.go"'}
 
-The panel puts the profile first in the user menu. To manage [tokens and connected clients](../rust/integrations/access.md), add :rust[`AiAccess`]:go[`form.NewAIAccess`] to the form.
+The panel puts the profile first in the user menu. To manage [tokens and connected clients](../integrations/access.md), add :rust[`AiAccess`]:go[`form.NewAIAccess`] to the form.
 
 :::warning
 If you write a replacement address directly, clear `email_verified_at` in the same write. Otherwise the account retains verification for an address the user hasn't verified.

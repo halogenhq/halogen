@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-`halogen::events` tells your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model dispatches Laravel Rust's model events instead. The events of tokens and AI clients are on [Give clients scoped access](../integrations/access.md#follow-token-and-client-events).
+`halogen::events` tells your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model dispatches Laravel Rust's model events instead. The events of tokens and AI clients are on [Give clients scoped access](../../integrations/access.md#follow-token-and-client-events).
 
 ## Write events
 
@@ -50,7 +50,7 @@ A [form action](../forms/form-actions.md) dispatches `ActionRan` on the edit pag
 
 An action's `handle` reports what it wrote beyond the record's columns, such as a plugin's own table, with `halogen::action::changed(ActionChange::new(name, label, old, new))`. `ActionChange { name, label, old, new }` holds the label in the run's locale, and `secret()` reads `[redacted]` in place of each value that isn't `null`. The [activity log](../resources/activity-log.md#record-an-actions-own-changes) keeps each one as a `FieldChange` with its `label`, after the form's fields. An undo puts back `changes` alone.
 
-`Origin::current()` reads the request's or the job's context, and is `Origin::Panel` without one. Calls to the [MCP server](../integrations/mcp-server.md) and the [HTTP API](../integrations/http-api.md) carry `Mcp { client, token }` and `Api { client, token }`: the name of the OAuth client or of the access token, and the credential's ID, never its secret. A write that the user approved in the [assistant](../integrations/assistant.md) carries `Assistant { conversation }`, the ID of the conversation. `Origin` is `#[non_exhaustive]`, so a `match` on it ends with a wildcard arm.
+`Origin::current()` reads the request's or the job's context, and is `Origin::Panel` without one. Calls to the [MCP server](../../integrations/mcp-server.md) and the [HTTP API](../../integrations/http-api.md) carry `Mcp { client, token }` and `Api { client, token }`: the name of the OAuth client or of the access token, and the credential's ID, never its secret. A write that the user approved in the [assistant](../../integrations/assistant.md) carries `Assistant { conversation }`, the ID of the conversation. `Origin` is `#[non_exhaustive]`, so a `match` on it ends with a wildcard arm.
 
 Queued work keeps the actor, the panel and the origin of the request that queued it. `halogen::tenancy::key` and `halogen::tenancy::id` read its tenant.
 

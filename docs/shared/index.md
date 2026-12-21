@@ -57,10 +57,10 @@ A resource schema carries `v: 1`, and any renderer draws it, whichever language 
 
 ## Client protocols
 
-- [AI tools, results and confirmation](ai-tools.md), what MCP clients and the assistant call
-- [HTTP API requests and responses](http-api.md), what scripts send and read
+- [AI tools, results and confirmation](../integrations/mcp-server.md#ai-tools), what MCP clients and the assistant call
+- [HTTP API requests and responses](../integrations/http-api.md#requests-and-responses), what scripts send and read
 - [Assistant protocol](assistant-protocol.md), the assistant's routes and its stream
-- [Connect an MCP client](connect-clients.md)
+- [Connect an MCP client](../integrations/mcp-server.md#connect-clients)
 
 ## Project
 
@@ -73,6 +73,6 @@ A resource schema carries `v: 1`, and any renderer draws it, whichever language 
 ## See also
 
 - Explanation: [How a panel handles a request](../rust/concepts/request-lifecycle.md)
-- Explanation: [One panel, three interfaces](../rust/concepts/three-doors.md)
+- Explanation: [One panel, three interfaces](../integrations/index.md#three-doors)
 - Reference: [@halogenhq/core](javascript-core.md)
 - Reference: [Release and support policy](support-policy.md)

@@ -57,7 +57,7 @@ The policy needs `ViewAny`, and then only the abilities that its pages and actio
 - the policy, navigation, labels and widgets
 - the [write hooks](lifecycle-hooks.md), from `MutateBeforeFill` to `AfterDelete`, with `FormLockedFunc`
 - the redirects and the toasts of a create and a save
-- `AI` and `API`, which open the resource to [AI clients](../integrations/mcp-server.md) and to [scripts](../integrations/http-api.md)
+- `AI` and `API`, which open the resource to [AI clients](../../integrations/mcp-server.md) and to [scripts](../../integrations/http-api.md)
 
 `AI` opens the records' reads by default, and `API` opens nothing until it says so. The list's toolbar holds only the bulk actions that you give it.
 

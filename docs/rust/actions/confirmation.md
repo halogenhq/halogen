@@ -43,7 +43,7 @@ Combine `requires_password_confirmation` with the decision prompt for `RefundOrd
 
 The handler records a refund by replacing the notes and marking the order cancelled. It doesn't call a payment provider. Connect your payment workflow before you use that success message for an actual refund.
 
-The server checks authorization before [identity confirmation](../../users-and-access/profile.md#password-confirmation). A browser without a recent confirmation goes through the panel's confirmation flow before rate limiting or validation. A queued run carries the completed check into its jobs. [MCP confirmation](../integrations/mcp-server.md#confirm-destructive-runs) covers runs from a client.
+The server checks authorization before [identity confirmation](../../users-and-access/profile.md#password-confirmation). A browser without a recent confirmation goes through the panel's confirmation flow before rate limiting or validation. A queued run carries the completed check into its jobs. [MCP confirmation](../../integrations/mcp-server.md#confirmation) covers runs from a client.
 
 ## Show what a denied user may not do
 

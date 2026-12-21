@@ -45,7 +45,7 @@ The handler records the refund in the order's notes and cancels it. It calls no 
 - A successful [password confirmation](../../users-and-access/profile.md#password-confirmation) lasts three hours unless the panel's `PasswordConfirmation` sets another duration.
 - When a confirmation is due, the browser follows a redirect to confirm with an enabled second factor or the password. A JSON request receives `423`.
 - The user submits the refund again after confirming. The first submission doesn't run on its own, and each submission passes `Authorize` for that order again.
-- An AI client can't enter a password, so over MCP the refund answers `password_confirmation_required` and runs in the panel alone. [MCP confirmation](../integrations/mcp-server.md#confirm-destructive-runs) covers the runs that a client confirms.
+- An AI client can't enter a password, so over MCP the refund answers `password_confirmation_required` and runs in the panel alone. [MCP confirmation](../../integrations/mcp-server.md#confirmation) covers the runs that a client confirms.
 
 ## Show what a denied user may not do
 

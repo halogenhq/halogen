@@ -347,7 +347,7 @@ These Filament features have no direct setting or generator in a Rust panel.
 | Recover from a write                           | Offer [undo](../actions/undo.md) in a toast or let the user merge a [stale save](../resources/stale-saves.md).                                                                                                      |
 | Check access as different users                | Use [`assert_resource_smoke`](../testing/smoke-tests.md) for pages and writes, `assert_schema_snapshot` for the visible schema and [`assert_tenant_isolation`](../testing/tenancy.md) for tenant boundaries.        |
 | Share work                                     | Register stores for [saved views](../tables/saved-views.md), [activity](../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions) and [collaborative editing](../../panels/collaboration.md#collaborative-editing). |
-| Let programs use resources                     | The [MCP server](../integrations/mcp-server.md), [HTTP API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) apply resource policies to the acting user.                                  |
+| Let programs use resources                     | The [MCP server](../../integrations/mcp-server.md), [HTTP API](../../integrations/http-api.md) and [assistant](../../integrations/assistant.md) apply resource policies to the acting user.                                  |
 
 ## See also
 

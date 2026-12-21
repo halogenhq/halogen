@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Halogen's events tell your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model package dispatches Laravel Go's model events instead. The events of tokens and AI clients live in package `ai`, as [Follow token and client events](../integrations/access.md#follow-token-and-client-events) shows.
+Halogen's events tell your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model package dispatches Laravel Go's model events instead. The events of tokens and AI clients live in package `ai`, as [Follow token and client events](../../integrations/access.md#follow-token-and-client-events) shows.
 
 ## Write events
 
@@ -55,7 +55,7 @@ A change gives the field's name in `Field` and its JSON in `Old` and `New`, both
 
 An action reports what it changes outside the form, such as the roles that it gives a user in another package's table, with [`action.Changed`](../resources/activity-log.md#record-an-actions-own-changes). Each `ActionChange` gives its `Name`, its `Label` in the run's locale, and its JSON in `Old` and `New`. A secret's values read `[redacted]`, unless they are `null`. An undo puts back the fields of `Changes` alone. The activity log stores each `ActionChange` as a `FieldChange` whose `Label` it sets, after the form's changes, and a form field's `Label` stays empty.
 
-The zero `Origin` is the panel's own pages. A call to the [MCP server](../integrations/mcp-server.md) or to the [HTTP API](../integrations/http-api.md) sets its `Kind` to `schema.ActivityOriginKindMCP` or `schema.ActivityOriginKindAPI`. `Client` is the name of the access token or of the OAuth client, and `Token` the token's ID, never its secret. A write that the user approved in the [assistant](../integrations/assistant.md) sets `Kind` to `schema.ActivityOriginKindAssistant`, with the ID of the conversation in `Conversation` and no client. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
+The zero `Origin` is the panel's own pages. A call to the [MCP server](../../integrations/mcp-server.md) or to the [HTTP API](../../integrations/http-api.md) sets its `Kind` to `schema.ActivityOriginKindMCP` or `schema.ActivityOriginKindAPI`. `Client` is the name of the access token or of the OAuth client, and `Token` the token's ID, never its secret. A write that the user approved in the [assistant](../../integrations/assistant.md) sets `Kind` to `schema.ActivityOriginKindAssistant`, with the ID of the conversation in `Conversation` and no client. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
 
 Pass this `listeners.All` to `laravel.Options.Listeners`. When a save takes the stock to zero, the listener takes the product off the home page in the same transaction.
 

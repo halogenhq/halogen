@@ -157,7 +157,7 @@ Use `TextColumn::related("reorder_below", ReorderPoints)` for the [lazy column](
 
 ### What the server does with the point
 
-Field access, conditions and validation apply before `save`. Hidden values stay out of pages, the [HTTP API](../integrations/http-api.md) and [MCP](../integrations/mcp-server.md). The related write follows the product write in the same transaction. Failure rolls both back.
+Field access, conditions and validation apply before `save`. Hidden values stay out of pages, the [HTTP API](../../integrations/http-api.md) and [MCP](../../integrations/mcp-server.md). The related write follows the product write in the same transaction. Failure rolls both back.
 
 The [edit version](../resources/stale-saves.md) covers the point. A stale save writes nothing and returns the stored point in `theirs`. The [activity log](../resources/activity-log.md) records changes. Boot rejects a name shared with a column or relation, an import column for this field and problems the related value reports.
 

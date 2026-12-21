@@ -64,7 +64,7 @@ The account events belong to the [accounts package](https://pkg.go.dev/halogenhq
 
 Beside them, the panel dispatches Laravel's own events of package [`auth`](https://pkg.go.dev/go.laravel.com/auth), once each, so a listener of the application's hears the panel's logins as it hears its own pages'. A login attempt dispatches `auth.AttemptingLogin`, then `auth.LoggedIn` or `auth.LoginFailed`, and one over the throttle `auth.LoginThrottled` alone. A sign-up dispatches `auth.Registered`, then `auth.LoggedIn`. An impersonation dispatches none of them, since nobody logged in.
 
-For [AI access](../integrations/access.md#follow-token-and-client-events), the events of a token's creation and revocation name it by its ID, and those of a client's consent, wider scopes and revocation name the client. `ai.GrantRefused`, logged at Warn, gives the reason of an identity provider's refused grant without its assertion.
+For [AI access](../../integrations/access.md#follow-token-and-client-events), the events of a token's creation and revocation name it by its ID, and those of a client's consent, wider scopes and revocation name the client. `ai.GrantRefused`, logged at Warn, gives the reason of an identity provider's refused grant without its assertion.
 
 ## Act on an event
 

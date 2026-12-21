@@ -26,9 +26,9 @@ Apply the same rules in your own routes and jobs. A direct model query has no pa
 
 ## Personal access tokens and tenants
 
-The [MCP server](../integrations/mcp-server.md) and [HTTP API](../integrations/http-api.md) authenticate a bearer credential independently of the browser session. A request also needs panel access, an operation the resource exposes, a matching grant and the user's permission. MCP rejects a browser origin outside its allowed origins.
+The [MCP server](../../integrations/mcp-server.md) and [HTTP API](../../integrations/http-api.md) authenticate a bearer credential independently of the browser session. A request also needs panel access, an operation the resource exposes, a matching grant and the user's permission. MCP rejects a browser origin outside its allowed origins.
 
-A [personal access token](../integrations/access.md#token-panel) belongs to the issuing panel. The `panel` column holds its path, such as `/admin`, prefixed by its domain when configured, as in `staff.example.com/admin`. Two panels can share a user and a token table.
+A [personal access token](../../integrations/access.md#token-panel) belongs to the issuing panel. The `panel` column holds its path, such as `/admin`, prefixed by its domain when configured, as in `staff.example.com/admin`. Two panels can share a user and a token table.
 
 - The account page lists and revokes tokens by user and panel. Trying to revoke another panel's token returns `404`.
 - Authentication looks up the token by ID, verifies the secret and checks the stored panel. Another panel's token gets the same `401` as an unknown token.
@@ -54,11 +54,11 @@ Use [private storage](../deployment/files.md) and authorize downloads. Boot reje
 
 ### The assistant and its provider
 
-The [assistant](../integrations/assistant.md) acts as the signed-in user and is unavailable during impersonation. Choose a [provider](../integrations/providers.md) with `AI_PROVIDER`, `Assistant::provider` or `Assistant::provider_with`. Review what the user shares and what tools return to that provider. Shop's `ResourceHooks::ai` for orders uses `without_fields([Order::notes])` to exclude notes, including from shared form values.
+The [assistant](../../integrations/assistant.md) acts as the signed-in user and is unavailable during impersonation. Choose a [provider](../../integrations/assistant.md#providers) with `AI_PROVIDER`, `Assistant::provider` or `Assistant::provider_with`. Review what the user shares and what tools return to that provider. Shop's `ResourceHooks::ai` for orders uses `without_fields([Order::notes])` to exclude notes, including from shared form values.
 
-Text in a record can suggest a change. It grants no permission. The assistant must [propose each write](../integrations/assistant.md#approve-its-writes). The server freezes the arguments, records and applicable versions, including the selection for a bulk action. Approval runs the call once, subject to fresh policy and version checks. If another request has already resumed that round, a competing approval gets `409`. A proposal expires after an hour.
+Text in a record can suggest a change. It grants no permission. The assistant must [propose each write](../../integrations/assistant.md#approve-its-writes). The server freezes the arguments, records and applicable versions, including the selection for a bulk action. Approval runs the call once, subject to fresh policy and version checks. If another request has already resumed that round, a competing approval gets `409`. A proposal expires after an hour.
 
-Conversations belong to their owner. The panel's domain and path, plus the tenant key where applicable, separate conversations and [saved screens](../integrations/screens.md). Pruning `/admin` leaves a panel at `/admin/desk` alone. The application key encrypts conversation titles and messages, and each saved screen's title and queries. A shared screen runs its queries with the viewer's permissions.
+Conversations belong to their owner. The panel's domain and path, plus the tenant key where applicable, separate conversations and [saved screens](../../integrations/screens.md). Pruning `/admin` leaves a panel at `/admin/desk` alone. The application key encrypts conversation titles and messages, and each saved screen's title and queries. A shared screen runs its queries with the viewer's permissions.
 
 Halogen redacts known API keys from provider errors. The debug output for provider settings omits gateway credentials in the URL's user information, query and fragment. If your provider keeps its own key hidden from Halogen, redact it before returning errors.
 
@@ -74,7 +74,7 @@ Halogen sanitizes rich editor content. Sanitize Markdown that your own code rend
 
 The largest default page size is 100 records. A selection holds up to 1,000 unless you change `Table::max_selectable_records`. Check indexes and request costs before raising either limit. A submitted version detects stale edits. Use transactions and database constraints for rules that span simultaneous writes.
 
-The [assistant limits](../integrations/assistant.md#set-its-limits) default to 10 messages per user per panel each minute and 1,000,000 tokens per user each day. A run defaults to 10 steps, with up to eight calls per step and 20 in total. The five-minute clock starts at the run or its approval.
+The [assistant limits](../../integrations/assistant.md#set-its-limits) default to 10 messages per user per panel each minute and 1,000,000 tokens per user each day. A run defaults to 10 steps, with up to eight calls per step and 20 in total. The five-minute clock starts at the run or its approval.
 
 Disable debug output in production. Keep `APP_KEY` stable across servers and deployments, protect worker credentials, revoke leaked tokens and monitor [security events](../reference/events.md#security-events).
 

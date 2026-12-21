@@ -72,7 +72,7 @@ Inside a [write transaction](../concepts/writes.md#transaction-boundaries), an e
 
 The log also keeps the [security events](../reference/events.md#security-events) that have an actor: logins, logouts, password resets, refused authorizations, export downloads, and the starts and ends of imports. Their changes hold details in place of fields: the IP address, the request's method and path, the file, or the rows, which an import's end splits into written and refused. Halogen writes them outside any write's transaction, once it commits. A failed login has no actor and leaves no entry.
 
-The [origin](../reference/events.md#write-events) says how the actor made the change. A call of an AI client through the [MCP server](../integrations/mcp-server.md) reads “Olivia Martin via Claude”, and a script's through the [HTTP API](../integrations/http-api.md) “Olivia Martin via the API”. The stored origin names the access token by its ID, and the browser receives the client's name alone.
+The [origin](../reference/events.md#write-events) says how the actor made the change. A call of an AI client through the [MCP server](../../integrations/mcp-server.md) reads “Olivia Martin via Claude”, and a script's through the [HTTP API](../../integrations/http-api.md) “Olivia Martin via the API”. The stored origin names the access token by its ID, and the browser receives the client's name alone.
 
 ### Leave a resource or a page out
 

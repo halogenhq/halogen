@@ -21,7 +21,7 @@ Run a command with `laravel <command>` or `go run . <command>` while you develop
 | Write the files that render pages on the server | [`halogen:ssr`](#halogenssr) |
 | Hold traffic during a release | [The load balancer](#halogendown), with no command |
 | Inspect an application from a coding agent | [`halogen:mcp`](#halogenmcp) |
-| Export the HTTP API's description | [`halogen:openapi`](../integrations/http-api.md#export-the-api-description), with `--panel` and `--output` |
+| Export the HTTP API's description | [`halogen:openapi`](../../integrations/http-api.md#export-the-api-description), with `--panel` and `--output` |
 
 ## The flags every generator shares
 
@@ -54,8 +54,8 @@ Each storage flag writes the store's value in the panel's package and its table'
 | `--discussions` | The [discussions](../../panels/collaboration.md#discussions) of records and pages |
 | `--collaboration` | The drafts of the [collaborative fields](../../panels/collaboration.md#collaborative-editing) |
 | `--imports` | The migration of the `imported_rows` table of the [imports](../resources/imports.md), and the line that adds the workflow tables with `workflow.CreateTables` |
-| `--ai` | The users' [personal access tokens](../integrations/access.md) and the [OAuth server](../integrations/oauth.md), with the MCP server that AI clients reach through them |
-| `--assistant` | The [assistant](../integrations/assistant.md)'s conversations and saved [screens](../integrations/screens.md), with the setter that turns the assistant on |
+| `--ai` | The users' [personal access tokens](../../integrations/access.md) and the [OAuth server](../../integrations/oauth.md), with the MCP server that AI clients reach through them |
+| `--assistant` | The [assistant](../../integrations/assistant.md)'s conversations and saved [screens](../../integrations/screens.md), with the setter that turns the assistant on |
 | `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`, and prints the command that starts the development server |
 
 ## User creation [#makehalogen-user]

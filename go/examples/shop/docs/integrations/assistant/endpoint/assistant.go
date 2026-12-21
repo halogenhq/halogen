@@ -1,7 +1,7 @@
-// Package endpoint holds the assistant on a compatible endpoint, for "Choose the assistant's provider".
+// Package endpoint holds the assistant on a compatible endpoint, for "Assistant".
 package endpoint
 
-//#region integrations/providers/compatible-endpoint
+//#region integrations/assistant/providers-compatible-endpoint
 import "halogenhq.dev/halogen/assistant"
 
 // Assistant answers on Groq's endpoint, under the key that the app keeps for it.
@@ -13,4 +13,4 @@ func Assistant(groqKey string) *assistant.Assistant {
 	)
 }
 
-//#endregion integrations/providers/compatible-endpoint
+//#endregion integrations/assistant/providers-compatible-endpoint

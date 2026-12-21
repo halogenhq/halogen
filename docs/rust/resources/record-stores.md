@@ -59,7 +59,7 @@ Export both types from `crate::stores`. `#[halogen::resource(store = ProductPhot
 - `header_widgets` and `footer_widgets`, whose [`table_query`](widgets.md) is the list's search and filters
 - the [write hooks](lifecycle-hooks.md), from `mutate_before_fill` to `after_delete`, with `form_locked`
 - the redirects and the toasts of a create and a save
-- `ai` and `api`, which open the resource to [AI clients](../integrations/mcp-server.md) and to [scripts](../integrations/http-api.md)
+- `ai` and `api`, which open the resource to [AI clients](../../integrations/mcp-server.md) and to [scripts](../../integrations/http-api.md)
 
 A write hook takes no extra input, and `page_heading` and `record_heading` no configuration. A redirect names its page by the record, as `ResourcePage::View(photo)`. `ai` opens the records' reads by default, and `api` opens nothing until it says so.
 
@@ -103,6 +103,6 @@ In the integration test, bring `app::stores` into the crate's root for the `crat
 
 - How-to: [Handle concurrent edits](stale-saves.md)
 - How-to: [Keep an activity log](activity-log.md)
-- How-to: [Serve an MCP server](../integrations/mcp-server.md)
+- How-to: [Serve an MCP server](../../integrations/mcp-server.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

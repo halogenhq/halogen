@@ -233,13 +233,13 @@ Fix the setting or create the missing table, then run the doctor again with the 
 | `AllowPublicFilesDisk` | [Keep the files disk private](files.md#keep-the-files-disk-private) and remove the opt-out. |
 | `bootstrap/ssr` without this build's pages, with `INERTIA_SSR` on | Run [`halogen:ssr`](server-rendering.md#run-it-with-each-release), then restart its Node process. |
 | No notifications table | Run the [database notifications](../../panels/notifications.md#database) migration. |
-| No personal access tokens or OAuth server tables | Run the migrations that `halogen:install --ai` writes for [AI access](../integrations/access.md). |
+| No personal access tokens or OAuth server tables | Run the migrations that `halogen:install --ai` writes for [AI access](../../integrations/access.md). |
 | Personal access tokens without a panel, which every panel refuses | Give each token that should keep working to its panel, as the [0.5 upgrade guide](../upgrade/0-5.md#token-panel) shows. The others' users create new ones. The doctor counts the tokens that are neither revoked nor expired. |
 | No saved views table | Run the [saved views](../tables/saved-views.md) migration. |
 | No activity log table | Run the [activity log](../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
 | No discussion messages table | Run the [discussions](../../panels/collaboration.md#discussions) migration. |
 | No collaborative drafts table | Run the [collaborative editing](../../panels/collaboration.md#collaborative-editing) migration, which `halogen:install --collaboration` writes. |
-| No conversations or screens table | Run the [assistant](../integrations/assistant.md)'s migrations, which `halogen:install --assistant` writes. |
+| No conversations or screens table | Run the [assistant](../../integrations/assistant.md)'s migrations, which `halogen:install --assistant` writes. |
 | No `imported_rows` or workflow table | Run the migrations of [the imports' tables](#the-imports-tables). |
 
 ```text

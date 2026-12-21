@@ -6,12 +6,11 @@ related:
   - testing/index
   - integrations/mcp-server
   - concepts/writes
-  - shared/ai-tools
 prerequisites:
   - testing/set-up
 ---
 
-Call the [MCP server](../integrations/mcp-server.md) as a user's AI client does, through the panel's middleware, with the same grants, policies and confirmations. [Set up your tests](set-up.md) and the [token store](../integrations/access.md) first. Then compare the tools that a user discovers with the operations that they can complete.
+Call the [MCP server](../../integrations/mcp-server.md) as a user's AI client does, through the panel's middleware, with the same grants, policies and confirmations. [Set up your tests](set-up.md) and the [token store](../../integrations/access.md) first. Then compare the tools that a user discovers with the operations that they can complete.
 
 ## Create an access token
 
@@ -21,7 +20,7 @@ Call the [MCP server](../integrations/mcp-server.md) as a user's AI client does,
 
 The token's creation dispatches `AccessTokenCreated`, as the account page's does, and `assert_security_event` checks its actor on the event fake. The client then checks that staff discover the read tools and no write, calls `ListRecords`, and checks the resource's name in the structured result.
 
-`access_token` skips the account page's password confirmation, so [test that page's own request](../integrations/access.md#test-token-authentication) apart. `token` takes an OAuth access token too.
+`access_token` skips the account page's password confirmation, so [test that page's own request](../../integrations/access.md#let-users-create-tokens) apart. `token` takes an OAuth access token too.
 
 ## Call the tools
 
@@ -64,7 +63,7 @@ After the call, and its confirmation where the action asks for one, `assert_task
 
 ## See also
 
-- Reference: [AI tools, results and confirmation](../../shared/ai-tools.md)
+- Reference: [AI tools, results and confirmation](../../integrations/mcp-server.md#ai-tools)
 - Testing: [Test authorization](authorization.md)
 - Reference: [Testing helpers and assertions](reference.md)
 - Explanation: [The life of a write](../concepts/writes.md)

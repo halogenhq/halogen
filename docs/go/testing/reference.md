@@ -328,7 +328,7 @@ A queued action's run is one batch of jobs, whether it runs a record's action, a
 
 ## A screen's rules
 
-`halogentest.ResolveScreen` resolves a screen of the assistant's `show-screen` as the tool does for a user, in the panel and under the tenant that it names, with no conversation and no provider. A test of what a [screen](../integrations/screens.md) refuses or shows reads its answer.
+`halogentest.ResolveScreen` resolves a screen of the assistant's `show-screen` as the tool does for a user, in the panel and under the tenant that it names, with no conversation and no provider. A test of what a [screen](../../integrations/screens.md) refuses or shows reads its answer.
 
 | Function | On | Gives and asserts |
 |---|---|---|
@@ -352,7 +352,7 @@ Two more stand in for the parties whose keys sign what the panel verifies.
 
 | Stand-in | Builds with | Gives |
 |---|---|---|
-| [`FakeIdentityProvider`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider), an organization's identity provider for [enterprise-managed authorization](../integrations/enterprise.md), with an ES256 key that it generates | [`NewFakeIdentityProvider(t, issuer, kid)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#NewFakeIdentityProvider) | [`JWKSet()`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider.JWKSet), which Laravel Go's HTTP fake serves at the address that the panel trusts, and [`IDJAG(t, claims)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider.IDJAG), an ID-JAG signed with its key, whose `iss` is the issuer unless `claims` give one |
+| [`FakeIdentityProvider`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider), an organization's identity provider for [enterprise-managed authorization](../../integrations/oauth.md#enterprise), with an ES256 key that it generates | [`NewFakeIdentityProvider(t, issuer, kid)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#NewFakeIdentityProvider) | [`JWKSet()`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider.JWKSet), which Laravel Go's HTTP fake serves at the address that the panel trusts, and [`IDJAG(t, claims)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider.IDJAG), an ID-JAG signed with its key, whose `iss` is the issuer unless `claims` give one |
 | [`FakeAuthenticator`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeAuthenticator), a device with one passkey that signs for `APP_URL`, as the panel asks | [`NewFakeAuthenticator()`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#NewFakeAuthenticator), or [`NewFakeAuthenticatorWithID(id)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#NewFakeAuthenticatorWithID) for a second device | [`Create(t, ctx, options)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeAuthenticator.Create), the credential for a registration's options, and [`Get(t, ctx, options, counter)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeAuthenticator.Get), the assertion for a challenge's or a passkey login's, with a counter that grows with each use |
 
 ## Account helpers
