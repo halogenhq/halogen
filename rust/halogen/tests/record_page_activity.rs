@@ -200,6 +200,7 @@ impl Log {
             batch_size: None,
             tenant: entry.tenant.clone(),
             changes: entry.changes.clone(),
+            restored_from: entry.restored_from.clone(),
             created_at: "2026-12-17T09:00:00Z".to_owned(),
         }
     }
@@ -252,6 +253,13 @@ impl ActivityLogStore<User> for Log {
             entries.retain(|entry| entry.id < *before);
         }
         Ok(entries)
+    }
+
+    async fn find(_panel: &str, ids: &[String]) -> laravel::Result<Vec<StoredActivity<User>>> {
+        Ok(Self::newest(|_| true)
+            .into_iter()
+            .filter(|entry| ids.contains(&entry.id))
+            .collect())
     }
 
     async fn actors(_panel: &str) -> laravel::Result<Vec<User>> {

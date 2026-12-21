@@ -5118,6 +5118,10 @@ export interface ActivityChange {
      * The value before the write, `null` for a create.
      */
     old: unknown;
+    /**
+     * Whether Restore puts the field's old value back for the viewer: the resource is `restorable`, the viewer may write the field, and the log kept its old value, which it keeps of no secret, relationship or file.
+     */
+    restorable?: boolean;
 }
 /**
  * An entry of the activity log, as a viewer sees it.
@@ -5143,8 +5147,8 @@ export interface ActivityEntry {
      */
     createdAt: string;
     /**
-     * The event: `created`, `updated` or `deleted`, an action's wire name, `page_saved`, or a security
-     * event's, such as `logged_in`.
+     * The event: `created`, `updated` or `deleted`, `values_restored` for a restore, an action's wire
+     * name, `page_saved`, or a security event's, such as `logged_in`.
      */
     event: string;
     /**
@@ -5180,6 +5184,14 @@ export interface ActivityEntry {
      * What one record of the resource is called, such as "post", or the title of the page.
      */
     resourceLabel?: string;
+    /**
+     * Where Restore previews the entry's restorable changes, `GET` with `field` for one of them, and puts their old values back, `POST` with an `ActivityRestoreWrite`: present when the viewer may restore one of them.
+     */
+    restoreUrl?: string;
+    /**
+     * The entry whose old values this one put back, while the log keeps it.
+     */
+    restoredFrom?: ActivityRestoredFrom;
 }
 /**
  * Where an entry of the activity log comes from, when it isn't the panel's own pages.
@@ -5202,6 +5214,22 @@ export interface ActivityOrigin {
     kind: ActivityOriginKind;
 }
 /**
+ * The entry whose old values a restore put back.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActivityRestoredFrom".
+ */
+export interface ActivityRestoredFrom {
+    /**
+     * When it happened, in RFC 3339.
+     */
+    createdAt: string;
+    /**
+     * The entry's ID, a ULID.
+     */
+    id: string;
+}
+/**
  * A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart
  * from it.
  *
@@ -5213,6 +5241,40 @@ export interface ActivityPage {
      * The page's entries, newest first.
      */
     data: ActivityEntry[];
+}
+/**
+ * What Restore would write on the record as it stands, which `GET {restoreUrl}` answers as a write's preview tells it: each field whose value it changes, with its value now as `old` and the value it puts back as `new`, and the record's version, which the restore sends back.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActivityRestorePreview".
+ */
+export interface ActivityRestorePreview {
+    /**
+     * The fields that the restore changes, in the form's order: none when the record holds their old values already.
+     */
+    changes: ActivityChange[];
+    /**
+     * The record's version as the preview read it: none for a resource that checks no versions.
+     */
+    version?: RecordVersion;
+}
+/**
+ * The JSON body of a restore, `POST {restoreUrl}`: the fields whose old values it puts back, and the version that its preview read.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActivityRestoreWrite".
+ */
+export interface ActivityRestoreWrite {
+    /**
+     * The fields, as the entry's changes name them, such as `title` or a locale's `summary.vi`.
+     *
+     * @minItems 1
+     */
+    fields: [string, ...string[]];
+    /**
+     * The version that the preview gave, which a save since refuses.
+     */
+    version?: RecordVersion;
 }
 /**
  * A user's AI access as one page shows it: their tokens and connected clients, with New token on

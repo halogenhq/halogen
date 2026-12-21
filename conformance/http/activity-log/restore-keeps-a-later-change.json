@@ -1,0 +1,143 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor's bad edit garbles a post's headline and teaser, and a later save sets its search title. The editor restores both from the bad edit's entry on the post's timeline: the preview holds the two fields against the post as it stands, the restore writes them at the version that the preview read, keeps the search title, and leaves an entry that names the one it restored from.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6 in practise!!", "excerpt": "Read this now.", "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6 in practise!!", "seo_title": "TypeScript 6: a field guide", "version": 1 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5" },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "hasActivity": true, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5",
+                "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "updated",
+                                    "changes": {
+                                        "$contains": [
+                                            {
+                                                "field": "title",
+                                                "old": "TypeScript 6 in practice",
+                                                "new": "TypeScript 6 in practise!!",
+                                                "restorable": true,
+                                                "$etc": true
+                                            },
+                                            { "field": "excerpt", "new": "Read this now.", "restorable": true, "$etc": true }
+                                        ]
+                                    },
+                                    "restoreUrl": { "$capture": "restore" },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "{restore}", "headers": { "accept": "application/json" } },
+            "response": {
+                "status": 200,
+                "json": {
+                    "changes": [
+                        { "field": "title", "old": "TypeScript 6 in practise!!", "new": "TypeScript 6 in practice", "$etc": true },
+                        { "field": "excerpt", "old": "Read this now.", "new": "$any", "$etc": true }
+                    ],
+                    "version": { "$capture": "read" }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "{restore}",
+                "inertia": true,
+                "from": "/admin/forge/posts/5",
+                "json": { "fields": ["title", "excerpt"], "version": "{read}" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": { "toasts": [{ "status": "success", "title": "Đã khôi phục.", "$etc": true }], "$etc": true },
+                "props": {
+                    "record": {
+                        "id": 5,
+                        "title": "TypeScript 6 in practice",
+                        "seo_title": "TypeScript 6: a field guide",
+                        "version": 3,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5",
+                "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "values_restored",
+                                    "kind": "updated",
+                                    "label": "Đã khôi phục giá trị trước đó",
+                                    "restoredFrom": { "id": "$any", "createdAt": "$any" },
+                                    "changes": {
+                                        "$contains": [
+                                            { "field": "title", "old": "TypeScript 6 in practise!!", "new": "TypeScript 6 in practice", "$etc": true }
+                                        ]
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

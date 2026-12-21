@@ -1,11 +1,12 @@
 ---
 title: Keep an activity log
-description: Record panel writes, action runs, what an action reports that it changed and security events, then show authorized changes in record timelines and a searchable Activity page.
+description: Record panel writes, action runs and security events, show authorized changes in record timelines and an Activity page, and restore earlier values.
 type: how-to
 related:
   - concepts/writes
   - resources/view-page
   - users-and-access/policies
+  - resources/stale-saves
   - concepts/security
 prerequisites:
   - concepts/writes
@@ -21,7 +22,7 @@ Run `laravel halogen:install --activity-log`. It writes the `ActivityEntry` mode
 
 `#[derive(halogen::ActivityLogStore)]` implements `halogen::store::ActivityLogStore` for the model and checks its columns at compile time. `user_id` is nullable and takes the key type of the panel's user, `crate::models::User` unless `#[activity_log(user = Member)]` names another model.
 
-Each entry names its panel and its event. It may carry the slug of a resource or a page, a record's key as text, a bulk run's batch and a tenant's key. The migration indexes the timelines, the actors and the batches. Deleting a user sets its entries' `user_id` to null. `origin` stays null for the panel's own pages, and `changes` holds a list of `FieldChange` values, where an action's reported change carries its `label`.
+Each entry names its panel and its event. It may carry the slug of a resource or a page, a record's key as text, a bulk run's batch and a tenant's key. The migration indexes the timelines, the actors and the batches. Deleting a user sets its entries' `user_id` to null. `origin` stays null for the panel's own pages, and `changes` holds a list of `FieldChange` values, where an action's reported change carries its `label`. `restored_from` holds the ID of the entry whose values a [restore](#restore-an-earlier-value) put back.
 
 ## Register storage and access
 
@@ -38,6 +39,7 @@ Panels at different paths may share the table, and each reads the entries of its
 Halogen records the panel's own work as it dispatches its [write events](../reference/events.md#write-events):
 
 - A create and a delete each write an entry. An update writes one only when its data changes.
+- A [restore](#restore-an-earlier-value) writes an update's entry under the event `values_restored`, which reads **Restored earlier values** and names the entry that it restored from.
 - [Files of a deleted record](../forms/file-upload.md#without_deleting_files_with_record) that their disk kept write an entry that names them, **Files weren't deleted**, once the delete commits.
 - The run of an action on a record has the action's name as its event. A bulk run writes one entry per record, and the entries share a batch.
 - A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's slug and without a record.
@@ -75,7 +77,7 @@ An action's entry holds the form's columns that its run changed. An action that 
 
 `ActionChange::new` takes a name, a label and the values before and after. The label is words or a catalog's key, which the run's locale words as the action runs. `secret()` keeps `[redacted]` in place of each value that isn't `null`, and the entry then shows that the value changed alone.
 
-The record's `ActionRan` carries the reported changes in `action_changes`, beside the form's `changes`. A bulk run gives each record's `BulkActionRan` the changes that its own run reported. The timeline and the Activity page show them after the form's fields, under their labels, to every reader of the entry. An [undo](../actions/undo.md) puts back the form's fields alone.
+The record's `ActionRan` carries the reported changes in `action_changes`, beside the form's `changes`. A bulk run gives each record's `BulkActionRan` the changes that its own run reported. The timeline and the Activity page show them after the form's fields, under their labels, to every reader of the entry. An [undo](../actions/undo.md) and a restore put back the form's fields alone.
 
 `changed` returns an error for a change without a name or a label. It returns one outside a run on one record as well: in a bulk collection action's `handle`, which runs once for every record, in a form action's, and in an action on no record.
 
@@ -105,6 +107,32 @@ The record's [pages](record-pages.md) narrow each read too, on the timeline and 
 - A field that any of the record's pages hides from the reader stays out of every entry, whichever page or form shows it.
 - A field that only a record page has shows only to a reader who may view the record and open that page on it, as the page's policy decides.
 - A deleted record's entries show none of its pages' own fields.
+
+## Restore an earlier value
+
+Add `restorable` to the resource's declaration to let its editors put back values that the log kept. This order resource lets the staff restore an order's notes after a bad edit.
+
+::include[../../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/restorable]{meta='title="src/admin/resources/orders.rs"'}
+
+An entry of an update, of a restore or of an action's run on the record offers **Restore** on the timeline when the reader may restore one of its changes. It restores each of them. When the entry has more than one, a button beside each field restores that field alone. A translatable field's change restores its own locale and leaves the others as they are.
+
+The panel previews the restore against the order as it stands, in the dialog of a [stale save](stale-saves.md#resolve-competing-edits), with each earlier value chosen. The reader may keep a field's current value instead. A field that holds its earlier value already stays out of the preview, and when none is left, a toast says **Nothing to restore: these values are the current ones.**
+
+The restore is the order's update, through the same [write path](../concepts/writes.md) as the Edit page: the policy's `update`, the reader's field access, validation, the hooks and the version check. A field that the entry didn't change keeps its later value. When someone saves the order after the preview, the restore writes nothing, and its toast says that the order changed. A restore that writes leaves an entry of its own, which reads **From the change of** the entry it restored from.
+
+A reader whom the policy denies `update` sees no **Restore**, and both routes answer `403`. The restore refuses a field, with `422` and a message under it, when the log has nothing that it can put back. Each message takes the field's label, and [`Panel::translations`](../panels/languages.md#reword-english-messages) rewords it under its key:
+
+| The field | Key | Message |
+|---|---|---|
+| A password, or a column that the log [redacts](#keep-a-secret-out) | `activity.restore.secret` | `:label is secret, so the log kept no value of it.` |
+| A file upload | `activity.restore.file` | `:label holds files, which a restore doesn't put back.` |
+| A relationship, such as a `belongs_to_many` select or a related repeater | `activity.restore.relation` | `:label links other records, which a restore doesn't put back.` |
+| One that the entry didn't change, or that the edit form doesn't have | `activity.restore.not_kept` | `This entry kept no earlier value of :label.` |
+| One that the reader can't write: hidden or disabled on Edit, or locked by `editable_for` | `activity.restore.forbidden` | `You may not change :label.` |
+
+The routes sit under the record, at `GET` and `POST` `/admin/orders/{order}/activity/{entry}/restore`. The `GET` answers the preview as JSON, its `changes` and the `version` that it read, for every restorable change or for one `field`. The `POST` takes the `fields` and that `version`. A record page can't take the slug `activity`.
+
+`restorable` needs the log's entries and a model's writes. The macro refuses it beside `without_activity_log`, on a resource without pages and on a [record store](record-stores.md)'s resource. The first reads ``` `restorable` puts back values that the activity log kept, which `without_activity_log` leaves out: remove one of them ```.
 
 ## Expose the Activity page
 
@@ -161,7 +189,7 @@ This store has no tenant. Under tenants, `halogen::tenancy::key::<T>()` gives th
 
 ## Prune and verify history
 
-Entries stay until the retention expires them, and `activity_log_retention` panics on a span that isn't positive. [Schedule `halogen:prune`](../deployment/workers.md#schedule-halogenprune) hourly to delete the expired entries with the panel's stale files.
+Entries stay until the retention expires them, and `activity_log_retention` panics on a span that isn't positive. [Schedule `halogen:prune`](../deployment/workers.md#schedule-halogenprune) hourly to delete the expired entries with the panel's stale files. A restore's entry keeps its `restored_from` after the prune deletes the entry it names, and the timeline then shows no **From the change of**.
 
 ::include[../../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/8]{meta='title="src/schedule.rs"'}
 
@@ -171,11 +199,12 @@ Turn the log on in the test's panel. The test submits a shipping country as staf
 
 ::include[../../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/9]{meta='title="tests/orders.rs"'}
 
-`assert_activity_logged` reads the record's stored entries before visibility applies, and checks the event, the origin, the changed field and the actor. `assert_activity_not_logged` checks that a record has none. Test the timeline's and the Activity page's access apart.
+`assert_activity_logged` reads the record's stored entries before visibility applies, and checks the event, the origin, the changed field and the actor. A restore's entry has the event `ActivityEvent::ValuesRestored` and names its source's `id` in `restored_from`. `assert_activity_not_logged` checks that a record has none. Test the timeline's and the Activity page's access apart.
 
 ## See also
 
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
+- How-to: [Merge stale saves](stale-saves.md)
 - Reference: [Server events](../reference/events.md)
 - How-to: [Organize the navigation](../panels/navigation.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

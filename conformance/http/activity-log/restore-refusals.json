@@ -1,0 +1,119 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin renames a colleague and asks to restore, from that entry, what a restore never puts back: a secret, files, linked records and a value that the entry didn't keep. The restore refuses each by its field and writes nothing. On a post, its writer may not restore the reviewer that only an editor chooses.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3",
+                "inertia": true,
+                "from": "/admin/forge/staff/3/edit",
+                "json": { "name": "An Pham Nguyen", "email": "author@example.com" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/staff/3/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3" },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3",
+                "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "updated",
+                                    "changes": { "$contains": [{ "field": "name", "new": "An Pham Nguyen", "restorable": true, "$etc": true }] },
+                                    "restoreUrl": { "$capture": "restore" },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "{restore}", "json": { "fields": ["password", "avatar", "categories", "bio"] } },
+            "response": {
+                "status": 422,
+                "json": {
+                    "errors": {
+                        "password": ["Password is secret, so the log kept no value of it."],
+                        "avatar": ["Avatar holds files, which a restore doesn't put back."],
+                        "categories": ["Beats links other records, which a restore doesn't put back."],
+                        "bio": ["This entry kept no earlier value of Bio."]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "{restore}", "query": { "field": "password" }, "headers": { "accept": "application/json" } },
+            "response": {
+                "status": 422,
+                "json": { "errors": { "password": ["Password is secret, so the log kept no value of it."] }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "persona": "author",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6 at work", "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5", "persona": "author" },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5",
+                "persona": "author",
+                "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": { "$contains": [{ "event": "updated", "restoreUrl": { "$capture": "own" }, "$etc": true }] },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "{own}", "persona": "author", "json": { "fields": ["reviewer_id"], "version": 1 } },
+            "response": {
+                "status": 422,
+                "json": { "errors": { "reviewer_id": ["You may not change Reviewer."] }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 3, "name": "An Pham Nguyen", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

@@ -205,6 +205,8 @@ pub struct ResourceFacts {
     pub has_activity_log: bool,
     /// Whether its records have discussions.
     pub has_discussions: bool,
+    /// Whether Restore puts back the values that its records' timelines kept.
+    pub is_restorable: bool,
     /// Whether the development server describes it.
     pub has_development: bool,
     /// Reads the value that the create page's URL fills in a field, as its column's.

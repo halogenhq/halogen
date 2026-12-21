@@ -1,0 +1,88 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The post's writer saves it while an editor looks at the preview of a restore. The restore at the version that the preview read writes nothing, and its toast says that the post changed.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6 in practise!!", "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5" },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5",
+                "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": { "$contains": [{ "event": "updated", "restoreUrl": { "$capture": "restore" }, "$etc": true }] },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "{restore}", "query": { "field": "title" }, "headers": { "accept": "application/json" } },
+            "response": {
+                "status": 200,
+                "json": {
+                    "changes": [{ "field": "title", "old": "TypeScript 6 in practise!!", "new": "TypeScript 6 in practice", "$etc": true }],
+                    "version": { "$capture": "read" }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "persona": "author",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6, in practice", "version": 1 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "{restore}",
+                "inertia": true,
+                "from": "/admin/forge/posts/5",
+                "json": { "fields": ["title"], "version": "{read}" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "Có người đã thay đổi bài viết từ lúc bạn xem trước, nên chưa có gì được khôi phục.",
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                },
+                "props": { "record": { "id": 5, "title": "TypeScript 6, in practice", "version": 2, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

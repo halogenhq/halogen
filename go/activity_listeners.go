@@ -43,6 +43,9 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		if key != nil {
 			activity.RecordKey = fmt.Sprint(key)
 		}
+		if from, ok := restoredFrom(ctx, activity); ok {
+			activity.Event, activity.RestoredFrom = valuesRestored, from
+		}
 
 		return record(ctx, activity)
 	}

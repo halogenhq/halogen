@@ -136,6 +136,8 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 			Discuss:    policies.DiscussPost,
 		}).
 		Discussions().
+		// An editor puts back a headline or a teaser that a later edit spoiled, from the post's timeline.
+		Restorable().
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
 				// The policy sees a post as it was before the write, so it
