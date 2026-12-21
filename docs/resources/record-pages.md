@@ -51,7 +51,7 @@ The page owns its write. The resource's :rust[`before_save`]:go[`BeforeSave`] an
 
 ::include[../../go/examples/shop/docs/resources/record-pages/shelf/shelf.go#resources/record-pages/2]{meta='title="admin/shelf.go"'}
 
-Register the categories resource so the select can load options. The page's data has no table of its own. Use :rust[`unique_in`]:go[`UniqueIn`] to check the SKU against the product column. The [upload token](../rust/forms/file-upload.md) belongs to this page and field.
+Register the categories resource so the select can load options. The page's data has no table of its own. Use :rust[`unique_in`]:go[`UniqueIn`] to check the SKU against the product column. The [upload token](../forms/file-upload.md) belongs to this page and field.
 
 <details>
 <summary>When a form fails to boot</summary>

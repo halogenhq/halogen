@@ -40,6 +40,6 @@ The assistant needs no client token. It asks the user to approve every write. MC
 
 Shipping changes the order's status and records when it shipped. Keeping that work in the action gives a script and a panel user the same result. A change to the policy reaches both. Form writes also reuse the resource's validation and [write hooks](../rust/concepts/writes.md).
 
-Each interface can still handle a stale edit in its own terms. A person sees a conflict on the form. A tool returns `stale`. A script gets `412` and the current entity tag. Read the changed values before retrying. The [activity log](../rust/resources/activity-log.md) identifies the actor and the origin of a write.
+Each interface can still handle a stale edit in its own terms. A person sees a conflict on the form. A tool returns `stale`. A script gets `412` and the current entity tag. Read the changed values before retrying. The [activity log](../resources/activity-log.md) identifies the actor and the origin of a write.
 
 [Filament's AI guide](https://github.com/filamentphp/filament/blob/6.x/docs/01-introduction/03-ai.md) covers coding agents that help build a panel. Halogen's [development server](../rust/getting-started/coding-agents.md) serves that purpose. Connect to the panel's MCP endpoint to work with records.

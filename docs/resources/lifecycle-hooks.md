@@ -6,7 +6,7 @@ related:
   - resources/pages
   - resources/soft-deletes
   - resources/activity-log
-  - forms/extra-inputs
+  - forms/field-basics
   - forms/drafts-and-autosave
 ---
 
@@ -27,7 +27,7 @@ A lifecycle hook can stop a write when the stored record fails a business rule, 
 | Deletion | `before_delete`, `after_delete` | `BeforeDelete`, `AfterDelete` | Run around deletion, including a move to the trash. |
 | Order | `before_reorder`, `after_reorder` | `BeforeReorder`, `AfterReorder` | Inspect the records around a reorder. |
 | Transactions | `database_transactions` | `DatabaseTransactions`, `WithoutDatabaseTransactions` | Enable transactions on the panel or override the panel setting on a resource. |
-| Autosave | `autosave` | `Autosave` | Set the [delay before an automatic save](../rust/forms/drafts-and-autosave.md). |
+| Autosave | `autosave` | `Autosave` | Set the [delay before an automatic save](../forms/drafts-and-autosave.md). |
 
 ## Keep operation order explicit
 
@@ -51,11 +51,11 @@ Read the submitted status with :rust[`FormData::get`]:go[`FormData.Get`] and set
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/orders.go#resources/lifecycle-hooks/3]{meta='title="admin/orders.go"'}
 
 :::rust
-Declare `input` for [extra input](../rust/forms/extra-inputs.md). Create and save hooks receive it alongside the user. Without extra input the value is `&()`.
+Declare `input` for [extra input](../forms/field-basics.md). Create and save hooks receive it alongside the user. Without extra input the value is `&()`.
 :::
 
 :::go
-Use the fields of `FormData.Record()` with `Get` and `Set`. Use `FormWithExtra` and read [extra input](../rust/forms/extra-inputs.md) with `form.Extra` on the request context. To supply a hidden field at creation, use its `FillOnCreateFunc`.
+Use the fields of `FormData.Record()` with `Get` and `Set`. Use `FormWithExtra` and read [extra input](../forms/field-basics.md) with `form.Extra` on the request context. To supply a hidden field at creation, use its `FillOnCreateFunc`.
 :::
 
 ### Change what the form shows
@@ -105,7 +105,7 @@ Choose the resource hook for every deletion or configure a single Delete action.
 
 ## Concurrent edits [#stale-saves]
 
-The edit form sends the version it read. A mismatch leaves the record unchanged. The form merges independent edits and offers **Keep mine** or **Take theirs** for overlapping changes. An [autosave](../rust/forms/drafts-and-autosave.md) can open the same dialog.
+The edit form sends the version it read. A mismatch leaves the record unchanged. The form merges independent edits and offers **Keep mine** or **Take theirs** for overlapping changes. An [autosave](../forms/drafts-and-autosave.md) can open the same dialog.
 
 ### Add a save counter
 

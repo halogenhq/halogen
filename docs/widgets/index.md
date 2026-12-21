@@ -138,4 +138,4 @@ Place the order status chart above the orders list. A [schema page](../panels/pa
 
 ::include[../../go/examples/shop/docs/widgets/index/resource/orders.go#widgets/index/write-a-widget-9]{meta='title="admin/orders.go"'}
 
-For a custom display, :rust[implement `CustomWidget` on serializable content and set `COMPONENT`.]:go[return `widgets.NewCustom` with a value whose `Component` method names the component.] [Register the component](../rust/extending/custom-components.md) in your asset module. It receives the content as `data`.
+For a custom display, :rust[implement `CustomWidget` on serializable content and set `COMPONENT`.]:go[return `widgets.NewCustom` with a value whose `Component` method names the component.] [Register the component](../extending/custom-components.md) in your asset module. It receives the content as `data`.

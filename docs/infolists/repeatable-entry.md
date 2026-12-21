@@ -81,7 +81,7 @@ error[E0277]: a repeatable entry can't repeat a column of type `Option<String>`
 
 ## Limit how many items View processes
 
-An order above the processing limit fails the View request with HTTP 413. The user never sees a partial order. If the collection can grow indefinitely, use a paginated [relation manager](../rust/resources/relation-managers.md).
+An order above the processing limit fails the View request with HTTP 413. The user never sees a partial order. If the collection can grow indefinitely, use a paginated [relation manager](../resources/relation-managers.md).
 
 ::include[../../rust/examples/shop/docs/infolists/src/repeatable_entry.rs#infolists/repeatable-entry/9]{meta='title="src/admin/resources/orders.rs"'}
 

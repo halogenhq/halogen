@@ -46,7 +46,7 @@ See [Entry basics](entry-basics.md) for shared options.
 | More items | `limit_list`, `expandable_limited_list` | `LimitList`, `ExpandableLimitedList` | Counts or reveals hidden items. |
 | Rich text | `markdown`, `html` | `Markdown`, `HTML` | Renders sanitized HTML. |
 | Images | `file_attachments_disk`, `file_attachments_visibility` | `FileAttachmentsDisk`, `FileAttachmentsVisibility` | Resolves HTML attachments to public or signed URLs. |
-| Translation | `translatable` | `Translatable` | Reads the [content locale](../rust/forms/translatable-fields.md). |
+| Translation | `translatable` | `Translatable` | Reads the [content locale](../forms/translatable-fields.md). |
 
 ## Fit text to the page
 
@@ -205,7 +205,7 @@ Only timestamps shift between [time zones](../panels/languages.md#time-zones). U
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/32]{meta='title="admin/products.go"'}
 
-Attachment options require HTML. Match the [editor’s disk](../rust/forms/rich-editor.md). Except on `public`, signed URLs last 30 minutes by default.
+Attachment options require HTML. Match the [editor’s disk](../forms/rich-editor.md). Except on `public`, signed URLs last 30 minutes by default.
 
 ## Read related records
 
@@ -231,7 +231,7 @@ With no values, the sum is zero and the average is empty. :go[Tag the result fie
 
 ## Load a delivery status
 
-Reuse the [table’s loader](../rust/tables/relationship-columns.md#textcolumnloaded) with one key. Missing keys yield empty values.
+Reuse the [table’s loader](../tables/relationship-columns.md#textcolumnloaded) with one key. Missing keys yield empty values.
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/delivery]{meta='title="src/admin/resources/orders.rs"'}
 

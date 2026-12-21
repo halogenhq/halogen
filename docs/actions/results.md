@@ -6,7 +6,7 @@ related:
   - actions
   - actions/bulk-actions
   - panels/notifications
-  - resources/stale-saves
+  - resources/lifecycle-hooks
   - testing/actions
 prerequisites:
   - actions
@@ -38,7 +38,7 @@ A danger toast alone doesn't roll back a write. Return an error when the transac
 | Data | `data`, `data_value` | `Data`, `DataValue` | Attaches application data or reads its JSON. |
 | Reversal | `undo` | `Undo` | Offers another action by type. |
 
-Build destinations with [resource URLs](../rust/resources/linking.md). Halogen rejects unsafe schemes. Data doesn't appear in the toast. Choose what to expose and propagate any serialization error.
+Build destinations with [resource URLs](../resources/labels-and-urls.md). Halogen rejects unsafe schemes. Data doesn't appear in the toast. Choose what to expose and propagate any serialization error.
 
 ## Run an action from a toast
 
@@ -107,7 +107,7 @@ Offer **Undo** when a record or bulk action changes form fields. Include both st
 
 ::include[../../go/examples/shop/docs/actions/results/undo/ship.go#actions/results/undo-1]{meta='title="admin/ship.go"'}
 
-The offer belongs to the user who ran the action. It works once, until the toast closes or ten minutes pass. An expired or reused offer returns `404`, as does an offer for another user. Halogen checks update access, field rules and the version left by the action. It restores eligible values in one transaction and reports skipped records. Disabling [version checks](../rust/resources/stale-saves.md) with :rust[`without_version_check`]:go[`WithoutVersionCheck`] removes protection against later edits.
+The offer belongs to the user who ran the action. It works once, until the toast closes or ten minutes pass. An expired or reused offer returns `404`, as does an offer for another user. Halogen checks update access, field rules and the version left by the action. It restores eligible values in one transaction and reports skipped records. Disabling [version checks](../resources/lifecycle-hooks.md) with :rust[`without_version_check`]:go[`WithoutVersionCheck`] removes protection against later edits.
 
 ### Reverse related writes
 
@@ -121,7 +121,7 @@ An explicit reversal takes precedence over automatic Undo. Choose a record actio
 
 ### Restore a deleted record
 
-For [soft deletes](../rust/resources/soft-deletes.md), list :rust[`RestoreAction`]:go[`action.NewRestoreAction`] so authorized users can restore a deleted record from the toast. A bulk restore handles the permitted records together.
+For [soft deletes](../resources/soft-deletes.md), list :rust[`RestoreAction`]:go[`action.NewRestoreAction`] so authorized users can restore a deleted record from the toast. A bulk restore handles the permitted records together.
 
 <details>
 <summary>Undo from a relation manager</summary>

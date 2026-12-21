@@ -5,7 +5,7 @@ type: how-to
 related:
   - forms/expressions
   - forms/field-basics
-  - resources/stale-saves
+  - resources/lifecycle-hooks
 ---
 
 Use a draft to recover work when a user goes back in the same tab. Enable autosave when a pause should write changes to the record.
@@ -44,7 +44,7 @@ Autosave runs the update policy, validation, hooks and version check. Correct an
 
 ## Handle a conflict
 
-When someone else saves first, the form merges changes to different fields. If both users changed the same field, choose which value to keep. Review the other changes before saving again. See [stale saves](../rust/resources/stale-saves.md).
+When someone else saves first, the form merges changes to different fields. If both users changed the same field, choose which value to keep. Review the other changes before saving again. See [stale saves](../resources/lifecycle-hooks.md).
 
 <details>
 <summary>Verify that an autosave persisted a product description</summary>

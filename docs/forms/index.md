@@ -38,7 +38,7 @@ Consider a product SKU. You can show it in capitals when the form opens, reject 
 
 ::include[../../go/examples/shop/docs/forms/index/form-state/admin/products.go#forms/index/form-state-1]{meta='title="admin/products.go"'}
 
-For changes that involve several fields, use [resource hooks](../rust/resources/lifecycle-hooks.md). :rust[`mutate_before_fill`]:go[`MutateBeforeFill`] prepares Edit data. :rust[`mutate_before_create` and `mutate_before_save`]:go[`MutateBeforeCreate` and `MutateBeforeSave`] prepare the write.
+For changes that involve several fields, use [resource hooks](../resources/lifecycle-hooks.md). :rust[`mutate_before_fill`]:go[`MutateBeforeFill`] prepares Edit data. :rust[`mutate_before_create` and `mutate_before_save`]:go[`MutateBeforeCreate` and `MutateBeforeSave`] prepare the write.
 
 A display transformation alone doesn't update the database. Pair the two directions when a field displays a different unit from the one the model stores. See [Transform values](expressions.md#transforming-values).
 

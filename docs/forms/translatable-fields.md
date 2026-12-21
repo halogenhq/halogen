@@ -5,7 +5,7 @@ type: how-to
 related:
   - forms/validation
   - forms/expressions
-  - resources/imports
+  - resources/exports
   - resources/exports
 ---
 
@@ -74,7 +74,7 @@ On the View page, mark the corresponding text entry the same way.
 
 ## Exchange translations in a file
 
-An [export](../rust/resources/exports.md) separates the column by locale, for example `summary_en` and `summary_vi`. Missing translations leave empty cells. An [import](../rust/resources/imports.md) gathers the locale columns back into the field's map. Use :rust[`required_mapping`]:go[`RequiredMapping`] to require a file column. A blank cell removes that translation unless you set :rust[`ignore_blank_state`]:go[`IgnoreBlankState`].
+An [export](../resources/exports.md) separates the column by locale, for example `summary_en` and `summary_vi`. Missing translations leave empty cells. An [import](../resources/exports.md) gathers the locale columns back into the field's map. Use :rust[`required_mapping`]:go[`RequiredMapping`] to require a file column. A blank cell removes that translation unless you set :rust[`ignore_blank_state`]:go[`IgnoreBlankState`].
 
 ## Write a driver
 

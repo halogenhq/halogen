@@ -6,7 +6,7 @@ related:
   - resources/pages
   - resources/lifecycle-hooks
   - resources/activity-log
-  - actions/undo
+  - actions/results
   - tables/filters
 filament: TrashedFilter
 ---
@@ -41,7 +41,7 @@ Give the policy separate :rust[`delete`]:go[`Delete`], :rust[`restore`]:go[`Rest
 
 ::include[../../go/examples/shop/policies/policies.go#resources/soft-deletes/2]{meta='title="policies/policies.go"'}
 
-The deletion toast offers [**Restore**](../rust/actions/undo.md#restore-a-deleted-record) when the user can recover the record. Deletion dispatches `RecordDeleted`. Recovery dispatches `RecordUpdated`. A [replacement delete](lifecycle-hooks.md#replacing-writes) takes over the write.
+The deletion toast offers [**Restore**](../actions/results.md#restore-a-deleted-record) when the user can recover the record. Deletion dispatches `RecordDeleted`. Recovery dispatches `RecordUpdated`. A [replacement delete](lifecycle-hooks.md#replacing-writes) takes over the write.
 
 ## TrashedFilter [#trashed-filter]
 

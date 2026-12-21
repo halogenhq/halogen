@@ -45,11 +45,11 @@ A plain confirmation or slide-over defaults to medium width. A dialog with field
 | Footer | `extra_footer_action` | `ExtraFooterAction` | Offers another record action. |
 | Review | `requires_confirmation` | `RequiresConfirmation` | Asks before running without fields. |
 | Identity | `requires_password_confirmation` | `RequiresPasswordConfirmation` | Requires a recent identity check. |
-| Destructive work | `destructive` | `Destructive` | Marks the operation for [MCP clients](../rust/integrations/mcp-server.md#confirm-destructive-runs). |
+| Destructive work | `destructive` | `Destructive` | Marks the operation for [MCP clients](../integrations/mcp-server.md#confirmation). |
 
 ### Choose fields [#know-what-a-modals-fields-can-do]
 
-Use layouts, [expressions](../rust/forms/expressions.md), [live hooks](../rust/forms/live-fields.md) and selects. For [dependent or searched options](../rust/forms/dependent-options.md), use :rust[`options_with` or `search_results_with`]:go[`OptionsFunc` or `SearchResultsFunc`]. The action supplies the choices and checks the submitted value. Precognition validates fields without running the handler or spending an action attempt.
+Use layouts, [expressions](../forms/expressions.md), [live hooks](../forms/expressions.md) and selects. For [dependent or searched options](../forms/expressions.md), use :rust[`options_with` or `search_results_with`]:go[`OptionsFunc` or `SearchResultsFunc`]. The action supplies the choices and checks the submitted value. Precognition validates fields without running the handler or spending an action attempt.
 
 <details>
 <summary>Fields that need a resource form</summary>

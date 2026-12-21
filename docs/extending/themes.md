@@ -39,7 +39,7 @@ Use a preset when the application needs no frontend build. Compile the base when
 
 ## Style the panel [#style]
 
-For softer corners across the panel, change `--radius`. To change one part, select its [CSS hook](../shared/css-hooks.md). Keep literal colours in [design tokens](../shared/design-tokens.md) so a component follows appearance changes.
+For softer corners across the panel, change `--radius`. To change one part, select its [CSS hook](../shared/design-tokens.md). Keep literal colours in [design tokens](../shared/design-tokens.md) so a component follows appearance changes.
 
 ```css {title="ui/src/theme.css"}
 :root {

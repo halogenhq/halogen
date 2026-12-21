@@ -57,7 +57,7 @@ Add the resource to your [panel](../panels/index.md) with :rust[`Panel::resource
 
 ## How the pages fit together
 
-Like Filament, Halogen keeps the form and table on one resource. A change to the form reaches Create, Edit and the read-only View. Give View its own [infolist](../rust/infolists/index.md) when people need different information to read a record.
+Like Filament, Halogen keeps the form and table on one resource. A change to the form reaches Create, Edit and the read-only View. Give View its own [infolist](../infolists/index.md) when people need different information to read a record.
 
 :::rust
 A field takes the model's typed column. The compiler checks whether the field accepts that type.

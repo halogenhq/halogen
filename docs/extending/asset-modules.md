@@ -9,7 +9,7 @@ related:
   - extending/custom-components
   - extending/custom-elements
   - extending/generators
-  - shared/asset-module-contract
+  - shared/element-contract
   - shared/renderer-contract
 ---
 
@@ -57,7 +57,7 @@ Static imports preload with the entry. Dynamic imports load on first use. Debug 
 
 ## Building a module
 
-Run `npm run build:halogen` once or `npm run watch:halogen` during development. Keep `public/build/halogen-extensions` dedicated to this build. Vite empties it before writing. Deploy the whole output directory. Keep the [import map dependencies](../shared/asset-module-contract.md) external so each loader writes to the panel's registry. For a plugin's Tailwind utilities, import `@halogenhq/core/plugin.css` in its CSS entry and ship the compiled stylesheet.
+Run `npm run build:halogen` once or `npm run watch:halogen` during development. Keep `public/build/halogen-extensions` dedicated to this build. Vite empties it before writing. Deploy the whole output directory. Keep the [import map dependencies](../shared/element-contract.md) external so each loader writes to the panel's registry. For a plugin's Tailwind utilities, import `@halogenhq/core/plugin.css` in its CSS entry and ship the compiled stylesheet.
 
 ## Package a renderer [#renderer-integration]
 

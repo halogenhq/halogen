@@ -4,8 +4,8 @@ description: Choose what users see on a record’s View page, in a confirmation 
 type: explanation
 related:
   - infolists/entry-basics
-  - resources/view-page
-  - actions/confirmation
+  - resources/pages
+  - actions/modals
   - testing/resources
 prerequisites:
   - resources
@@ -15,7 +15,7 @@ api:
   go: halogenhq.dev/halogen/entries.Infolist
 ---
 
-An infolist arranges read-only entries for one record. By default, a resource’s [View page](../rust/resources/view-page.md) shows its form read-only. Give the resource an infolist when reading the record calls for a different set of values or a different layout.
+An infolist arranges read-only entries for one record. By default, a resource’s [View page](../resources/pages.md) shows its form read-only. Give the resource an infolist when reading the record calls for a different set of values or a different layout.
 
 ## What belongs on View
 
@@ -27,8 +27,8 @@ In Shop, a catalog editor can find a product by name and correct its spelling. S
 
 Choose the smallest place that gives the user enough context.
 
-- Use View to read the full summary. Group entries with the same [layout components](../rust/layouts/index.md) as a form.
-- For a [confirmation](../rust/actions/confirmation.md), pass an infolist to the record action’s :rust[`content`]:go[`Content`]. The modal shows it above the inputs. Use values on the record itself. Relationship entries and lazy sections need a separate loading step that the modal doesn’t support.
+- Use View to read the full summary. Group entries with the same [layout components](../forms/layout.md) as a form.
+- For a [confirmation](../actions/modals.md), pass an infolist to the record action’s :rust[`content`]:go[`Content`]. The modal shows it above the inputs. Use values on the record itself. Relationship entries and lazy sections need a separate loading step that the modal doesn’t support.
 - To show when an order was created while editing its number, put a [single entry beside the field](entry-basics.md#entries-in-forms).
 
 ## Why entries are separate from fields

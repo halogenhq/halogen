@@ -131,7 +131,7 @@ error[E0277]: `halogen::entries::ImageEntry<app::models::Product, Option<laravel
 
 ### Resolve stored paths
 
-Match the [upload disk](../rust/forms/file-upload.md). The `public` disk defaults to public URLs. Others sign them. Visibility alone selects the default disk. File checks require either setting.
+Match the [upload disk](../forms/file-upload.md). The `public` disk defaults to public URLs. Others sign them. Visibility alone selects the default disk. File checks require either setting.
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/image_entry.rs#infolists/icon-entry/image-entry-5]{meta='title="src/admin/resources/products.rs"'}
 

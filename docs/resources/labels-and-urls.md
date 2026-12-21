@@ -7,7 +7,7 @@ related:
   - resources/pages
   - resources/relation-managers
   - shared/routes
-  - shared/query
+  - shared/records
 filament: Resource
 ---
 
@@ -167,4 +167,4 @@ Use `url` or `url_in` for schema and custom pages. Set explicit identifiers with
 For a schema page or dashboard, call `URL` or `URLIn`. For a custom page use `PageURL` or `PageURLIn`. Set the action name on its definition and implement `Name` on the widget.
 :::
 
-See the [route catalogue](../shared/routes.md) for account pages, assets, health checks, HTTP methods and throttles. In the [query string](../shared/query.md), `page=2` pages a resource list and `table[page]=2` pages an embedded table.
+See the [route catalogue](../shared/routes.md) for account pages, assets, health checks, HTTP methods and throttles. In the [query string](../shared/records.md), `page=2` pages a resource list and `table[page]=2` pages an embedded table.

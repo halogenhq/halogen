@@ -153,7 +153,7 @@ Submit the section's fields and record version. Other edits stay in the form. Va
 
 ## View page
 
-View shows a read-only form unless you supply an [infolist](../rust/infolists/index.md).
+View shows a read-only form unless you supply an [infolist](../infolists/index.md).
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/view-page-1]{meta='title="src/admin/resources/orders.rs" preview="The View page of order 10263 with an Edit button, showing its customer, Shipped status, total, dates, destination, two items and delivery notes."'}
 
@@ -187,7 +187,7 @@ Open View in a modal with :rust[`add_with` and `in_modal`]:go[`NewViewAction` an
 
 Open an order from **Pending**. On View or Edit, choose **Next record** (`J`) or **Previous record** (`K`) in the header. Navigation continues across pages.
 
-The [`list` query parameter](../shared/query.md#links-to-a-lists-records) preserves the tab, search, filters, grouping, sort and [lens](lenses.md) across reloads and shared links. Without it, or on a [record store](record-stores.md), neither button appears.
+The [`list` query parameter](../shared/records.md#links-to-a-lists-records) preserves the tab, search, filters, grouping, sort and [lens](lenses.md) across reloads and shared links. Without it, or on a [record store](record-stores.md), neither button appears.
 
 Halogen loads neighbours after the page opens, using the reader's tenant, scope and :rust[`view_any`]:go[`ViewAny`] permission. View skips records the reader cannot view. Edit skips those they cannot update. Each direction stops after 100 consecutive denials.
 

@@ -7,7 +7,7 @@ related:
   - actions/placing-actions
   - actions/modals
   - actions/results
-  - resources/replacing-writes
+  - resources/lifecycle-hooks
 prerequisites:
   - actions
 filament: Actions
@@ -50,7 +50,7 @@ Use :rust[`halogen::action`]:go[the `action` package] unless qualified below. Th
 | Many-to-many | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | Checks update on related records. |
 | Foreign key | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | Checks update before changing the owner. |
 
-For [soft deletes](../rust/resources/soft-deletes.md), set :rust[`soft_deletes`]:go[`SoftDeletes`] and add the trash filter. In a [relation manager](../rust/resources/relation-managers.md), put creation in the header and changes to existing links on rows or the selection.
+For [soft deletes](../resources/soft-deletes.md), set :rust[`soft_deletes`]:go[`SoftDeletes`] and add the trash filter. In a [relation manager](../resources/relation-managers.md), put creation in the header and changes to existing links on rows or the selection.
 
 Use :rust[`add_with` and `in_modal`]:go[`InModal` on the View action] to open a read-only dialog. Add :rust[`slide_over`]:go[`SlideOver`] to open it from the side.
 
@@ -76,4 +76,4 @@ A successful copy goes through the create hooks and emits `RecordCreated`. Passw
 | Modal save | `EditAction::save_with` | `SaveFunc` | Saves a simple resource or manager edit. |
 | Deletion | `DeleteAction::delete_with` | `DeleteFunc` | Replaces deletion here. |
 
-Checks, hooks and events still run. For an Edit page, set :rust[`save_record`]:go[`SaveRecordFunc`] on the [resource](../rust/resources/replacing-writes.md).
+Checks, hooks and events still run. For an Edit page, set :rust[`save_record`]:go[`SaveRecordFunc`] on the [resource](../resources/lifecycle-hooks.md).

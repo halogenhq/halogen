@@ -7,7 +7,7 @@ related:
   - actions/reference
   - actions/bulk-actions
   - panels/command-palette
-  - resources/linking
+  - resources/labels-and-urls
 prerequisites:
   - actions
 filament: Action
@@ -89,7 +89,7 @@ Nest a group to give **Stock** its own section inside **Catalog**.
 
 ## Place actions in a form
 
-Use :rust[`FormActions::new().add`]:go[`form.NewActions` with `action.NewFormAction`] for a row of [form actions](../rust/forms/form-actions.md). The handler changes unsaved state. The form still needs to be submitted.
+Use :rust[`FormActions::new().add`]:go[`form.NewActions` with `action.NewFormAction`] for a row of [form actions](../forms/field-basics.md). The handler changes unsaved state. The form still needs to be submitted.
 
 ## In the user menu
 
@@ -101,7 +101,7 @@ Add :rust[`MenuItem::action::<ChangeMyName>()` to `user_menu_items`]:go[`navigat
 
 ## Vary the list by panel
 
-:rust[Use `in_panel` with the panel's `PanelId`.]:go[Configure a separate resource value for the warehouse.] Renaming **Edit** doesn't restrict the fields staff can change. [Relation managers](../rust/resources/relation-managers.md) declare their own lists.
+:rust[Use `in_panel` with the panel's `PanelId`.]:go[Configure a separate resource value for the warehouse.] Renaming **Edit** doesn't restrict the fields staff can change. [Relation managers](../resources/relation-managers.md) declare their own lists.
 
 ::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/6]{meta='title="src/admin/resources/orders.rs"'}
 

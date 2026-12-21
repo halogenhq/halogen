@@ -26,7 +26,7 @@ An action lets the team perform a task such as cancelling an order. Choose what 
 | A resource without a record | :rust[`ResourceAction`]:go[`action.Resource`] | List header or toolbar |
 | A page or dashboard | :rust[`PageAction`]:go[`action.Page`] | Page header |
 | The signed-in user | :rust[`PanelAction`]:go[`action.Panel`] | User menu |
-| Unsaved values | :rust[`FormAction`]:go[`action.Form`] | [Form or field](../rust/forms/form-actions.md) |
+| Unsaved values | :rust[`FormAction`]:go[`action.Form`] | [Form or field](../forms/field-basics.md) |
 
 A [URL action](placing-actions.md#url-actions) opens a destination. A client action changes form state in the browser. Neither runs a server handler.
 

@@ -5,8 +5,8 @@ type: reference
 related:
   - infolists
   - infolists/text-entry
-  - layouts/section-and-fieldset
-  - actions/url-actions
+  - forms/sections
+  - actions/placing-actions
   - testing/resources
 prerequisites:
   - resources

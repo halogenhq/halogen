@@ -43,7 +43,7 @@ See [Field basics](field-basics.md) for shared options and [Setter grammar](sett
 
 ## Validate the upload
 
-A browser crop helps users frame an image. Check the resulting file on the server with the image and dimension rules. The request must also fit the server's upload limit. To cap the bytes one user can leave pending across forms, set the panel's :rust[`max_pending_upload_bytes`]:go[`MaxPendingUploadBytes`]. An upload over that limit fails with `422`. See [upload requests and tokens](../shared/uploads.md).
+A browser crop helps users frame an image. Check the resulting file on the server with the image and dimension rules. The request must also fit the server's upload limit. To cap the bytes one user can leave pending across forms, set the panel's :rust[`max_pending_upload_bytes`]:go[`MaxPendingUploadBytes`]. An upload over that limit fails with `422`. See [upload requests and tokens](../shared/routes.md).
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/4]{meta='title="src/admin/resources/products.rs"'}
 
