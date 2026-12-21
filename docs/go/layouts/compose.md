@@ -27,7 +27,7 @@ Pass the children to `Schema` in reading order. Keep the field pointers on the p
 
 `form.NewFlex().From(schema.ContainerSize3XL)` puts the two groups in a row once the container reaches 48rem. The group with `WithoutGrow` takes a 20rem aside, and the main group takes the rest of the row.
 
-Below 48rem the groups stack in declaration order. The [panel's width](../panels/layout.md) caps the space available to the form.
+Below 48rem the groups stack in declaration order. The [panel's width](../../panels/branding.md#layout) caps the space available to the form.
 
 ## Set the form’s columns
 

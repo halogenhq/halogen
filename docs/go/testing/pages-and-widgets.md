@@ -86,7 +86,7 @@ Post to a handler with `PostJSON` at the URL that the page gives its component. 
 
 ## Read a page in several panels
 
-Each panel serves a shared page under its own path, so request it once per panel. Shop's settings are at `/admin/store/settings` in the admin panel and at `/warehouse/rates` in [the warehouse's](../panels/multiple-panels.md#configure-a-shared-page-per-panel). For a panel on a domain of its own, request the full URL, such as `http://warehouse.example.com/rates`. Check the access, the header's actions and the locale in each, since each panel sets its own.
+Each panel serves a shared page under its own path, so request it once per panel. Shop's settings are at `/admin/store/settings` in the admin panel and at `/warehouse/rates` in [the warehouse's](../../panels/index.md#multiple-panels). For a panel on a domain of its own, request the full URL, such as `http://warehouse.example.com/rates`. Check the access, the header's actions and the locale in each, since each panel sets its own.
 
 ## See also
 

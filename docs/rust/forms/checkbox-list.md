@@ -105,7 +105,7 @@ The control draws each group as a group of checkboxes named by its heading, whic
 
 ### Initial value [#default]
 
-`default` sets the values that the Create page starts checked, and a create that leaves the field out writes them. The Edit page shows the stored values. This form starts with `NewArrivals` and `BackInStock` checked. A value that the column can't hold stops the boot.
+`default` sets the values that the Create page starts checked, and a create that leaves the field out writes them. The Edit page shows the stored values. This form starts with `NewArrivals` and `BackInStock` checked. A value that the column can't hold stops the boot, and so does one that no fixed option holds.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/5]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -113,7 +113,7 @@ The control draws each group as a group of checkboxes named by its heading, whic
 
 ### Initial value from the user [#default_with]
 
-`default_with` takes a closure over the user who opens the Create page, and returns the values to check, as `default` takes them. A create that leaves the field out writes them too. A value that the column can't hold is a server error when the page opens.
+`default_with` takes a closure over the user who opens the Create page, and returns the values to check, as `default` takes them. A create that leaves the field out checks them against the options and writes them too. A value that the column can't hold is a server error when the page opens.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.default_with)
 

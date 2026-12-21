@@ -55,7 +55,7 @@ Check the individual column reference for the search, sorting and linking option
 
 ## The header
 
-The header's texts take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+The header's texts take words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Label
 

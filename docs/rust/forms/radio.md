@@ -59,7 +59,7 @@ error[E0277]: a boolean component can't show a column of type `OrderStatus`
 
 ## Options and values
 
-A radio's options come from `options` and `enum_options`, which each add to the list, or from `boolean` alone. An option's label is what the user reads, words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Its value is what the column decodes. The server refuses a value outside the options.
+A radio's options come from `options` and `enum_options`, which each add to the list, or from `boolean` alone. An option's label is what the user reads, words or a [catalog's key](../../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale. Its value is what the column decodes. The server refuses a value outside the options.
 
 A radio that names no source of options has no value that a save could choose, so the panel fails to boot. An `options` call over an empty list boots, and a save then chooses no value.
 
@@ -95,13 +95,13 @@ The panel fails to boot on a value that two options share, in one call or two, a
 
 ### Default [#default]
 
-`default` chooses an option on the Create page, and a create that leaves the field out writes it. The Edit page shows the stored choice. The [usage](#usage) sample starts at `ShippingMethod::Standard`. A value that the column can't take panics as the panel boots.
+`default` chooses an option on the Create page, and a create that leaves the field out writes it. The Edit page shows the stored choice. The [usage](#usage) sample starts at `ShippingMethod::Standard`. A value that the column can't take panics as the panel boots. One that the radio doesn't offer, or that it disables, fails the boot.
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.default)
 
 ### Default for the user [#default_with]
 
-`default_with` takes a closure over the user who opens the Create page, which returns a value of the column, and a create that leaves the field out writes it too. Import `User`. An admin starts with Standard, and the staff who take orders at the counter start with Pickup. A value that the column can't take is a server error when the page opens.
+`default_with` takes a closure over the user who opens the Create page, which returns a value of the column, and a create that leaves the field out writes it too. Import `User`. An admin starts with Standard, and the staff who take orders at the counter start with Pickup. A value that the column can't take is a server error when the page opens. A create checks the value against the options.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/6]{meta='title="src/admin/resources/orders.rs"'}
 

@@ -71,7 +71,7 @@ See [Column basics](column-basics.md) for the width of the whole cell and its la
 
 ### Text alternative [#alt]
 
-Use `ImageColumn::alt` when the photos convey information. In the products column tuple, the same description applies to every photo in each list. A [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language.
+Use `ImageColumn::alt` when the photos convey information. In the products column tuple, the same description applies to every photo in each list. A [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/image_column.rs#tables/image-column/3]
 

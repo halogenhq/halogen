@@ -6,7 +6,7 @@ related:
   - tables/column-basics
   - tables/empty-state
   - tables/saved-views
-  - panels/layout
+  - panels/branding
   - testing/browser-tests
 prerequisites:
   - tables

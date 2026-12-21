@@ -13,7 +13,7 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
-	"shop/docs/pages/schema-pages/admin"
+	"shop/docs/panels/pages/schema-pages/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

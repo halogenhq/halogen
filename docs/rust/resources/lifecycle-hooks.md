@@ -65,7 +65,7 @@ A delete runs `before_delete`, removes or trashes the record, calls `after_delet
 
 ## Errors and transactions
 
-Every hook that can read or write the database is `async` and returns `laravel::Result<()>`. Write it as `async fn`. Inside the write's transaction, an after hook's error rolls back the database changes too. A resource overrides the panel's [`database_transactions`](../panels/configuration.md) with its own argument. A version check, a form lock and relationship syncs run in a transaction either way.
+Every hook that can read or write the database is `async` and returns `laravel::Result<()>`. Write it as `async fn`. Inside the write's transaction, an after hook's error rolls back the database changes too. A resource overrides the panel's [`database_transactions`](../../panels/configuration.md) with its own argument. A version check, a form lock and relationship syncs run in a transaction either way.
 
 Use [event listeners](../reference/events.md) for shared work. A listener that runs at dispatch joins the write's transaction. The others wait for commit.
 

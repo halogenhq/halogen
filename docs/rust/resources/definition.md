@@ -61,7 +61,7 @@ A store resource takes no argument that reads a model's table. The macro refuses
 
 ### Names
 
-The [naming rule](../reference/routes.md) splits the declared name into words: `OrderItem` gives **order item**, **Order Items** and `order-items`, and `OauthClient` gives `oauth-clients`. The label arguments override the singular, the plural and the navigation label with words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+The [naming rule](../reference/routes.md) splits the declared name into words: `OrderItem` gives **order item**, **Order Items** and `order-items`, and `OauthClient` gives `oauth-clients`. The label arguments override the singular, the plural and the navigation label with words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 The macro checks declared slugs and those derived from the model, so a name in another script needs a slug of its own. The boot checks kebab case and collisions, values that only exist at run time included.
 
@@ -87,7 +87,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ### Data exposure
 
-`without_projection` sends whole records to the pages, so read [data exposure](../concepts/security.md) before you set it. `without_activity_log` leaves the resource out of the [activity log](activity-log.md) and its timeline. `discussions` gives each record a [discussion](../realtime/discussions.md) on its View and edit pages, which the panel's `discussions` store keeps.
+`without_projection` sends whole records to the pages, so read [data exposure](../concepts/security.md) before you set it. `without_activity_log` leaves the resource out of the [activity log](activity-log.md) and its timeline. `discussions` gives each record a [discussion](../../panels/collaboration.md#discussions) on its View and edit pages, which the panel's `discussions` store keeps.
 
 ### Search
 
@@ -95,7 +95,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ### Hierarchy and tenancy
 
-`cluster` adds a [cluster's](../panels/clusters.md) prefix and sub-navigation. A [nested resource](nested-resources.md) names its `parent` and its `parent_relationship`, the child's `#[belongs_to]` relation. It can't be simple, trash its records, join a cluster, take a configuration or declare lenses.
+`cluster` adds a [cluster's](../../panels/navigation.md#clusters) prefix and sub-navigation. A [nested resource](nested-resources.md) names its `parent` and its `parent_relationship`, the child's `#[belongs_to]` relation. It can't be simple, trash its records, join a cluster, take a configuration or declare lenses.
 
 `tenant` and `tenant_ownership_relationship` go together, and `without_tenant_scope` shares the records between every tenant: a resource in a [panel with tenants](../../users-and-access/tenancy.md) takes one of the two. `requires_tenant_subscription` overrides the panel's [billing](../../users-and-access/tenant-pages.md#billing) check.
 

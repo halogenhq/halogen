@@ -10,7 +10,7 @@ related:
   - testing/accounts
 ---
 
-Register a [schema page](../rust/pages/schema-pages.md) as the profile to give each signed-in user a place to edit their own details.
+Register a [schema page](../panels/pages.md) as the profile to give each signed-in user a place to edit their own details.
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/3]{meta='title="src/admin/mod.rs"'}
 

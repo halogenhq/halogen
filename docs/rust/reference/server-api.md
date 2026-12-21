@@ -47,9 +47,9 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 | [`relation_manager`](../resources/relation-managers.md) | Related lists and actions for an owner record                                                 |
 | [`global_search`](../resources/global-search.md)        | Providers and results for panel searches                                                      |
 | [`widgets`](../../widgets/index.md)                        | `Widget`, stats, charts, trends, partitions and table widgets                                 |
-| [`cluster`](../panels/clusters.md)                      | `Cluster` and its metadata, `ClusterInfo`                                                     |
+| [`cluster`](../../panels/navigation.md#clusters)                      | `Cluster` and its metadata, `ClusterInfo`                                                     |
 | [`custom`](../extending/index.md)                       | Custom components, pages and handlers                                                         |
-| [`i18n`](../panels/languages.md)                        | `Catalog`, `Label` and request locale and time zone helpers                                   |
+| [`i18n`](../../panels/languages.md)                        | `Catalog`, `Label` and request locale and time zone helpers                                   |
 | [`auth`](../../users-and-access/index.md)                  | Account pages, verification, social login, second factors and impersonation                   |
 | [`tenancy`](../../users-and-access/tenancy.md)                        | Tenant membership, keys and URLs                                                              |
 | [`csp`](../deployment/csp.md)                           | `Directive` for `Panel::content_security_policy`                                              |
@@ -64,9 +64,9 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 | [`events`](events.md)                                                    | Security and write events, `FieldChange` and the `ActionChange` you pass to `action::changed`              |
 | [`activity_log`](../resources/activity-log.md)                           | Activity entries, queries and pages                                                                        |
 | [`export`](../resources/exports.md), [`import`](../resources/imports.md) | Column mappings and file formats                                                                           |
-| [`broadcast`](../realtime/index.md)                                      | Channels and events for live updates                                                                       |
-| [`collaboration`](../realtime/collaborative-editing.md)                  | Collaborative documents and drafts                                                                         |
-| [`discussions`](../realtime/discussions.md)                              | Threads on pages and records                                                                               |
+| [`broadcast`](../../panels/realtime.md)                                      | Channels and events for live updates                                                                       |
+| [`collaboration`](../../panels/collaboration.md#collaborative-editing)                  | Collaborative documents and drafts                                                                         |
+| [`discussions`](../../panels/collaboration.md#discussions)                              | Threads on pages and records                                                                               |
 | [`rich_content`](../forms/rich-editor.md)                                | Rendering, custom blocks, mentions and merge tags                                                          |
 | [`api`](../integrations/http-api.md)                                     | HTTP server settings and resource exposure                                                                 |
 | [`ai`](../integrations/resource-access.md)                               | AI access, [MCP tools](../integrations/mcp-server.md), [credentials and grants](../integrations/access.md) |
@@ -80,7 +80,7 @@ Use `halogen::json` for JSON maps and values. Leave `halogen::macro_support` to 
 
 In a handler, `halogen::panel::<User>().await?` resolves the panel. Call `AnyPanel::records` with the acting user and a resource path relative to the panel. Use `"orders"` for the order resource. If you register items as a nested resource, include the parent key, as in `"orders/10263/items"`.
 
-The returned `UserRecords` applies the resource's [scope](../../users-and-access/authorization.md#scoping) and [policies](../../users-and-access/authorization.md). A tenant-owned resource has no records outside an active tenant.
+The returned `UserRecords` applies the resource's [scope](../../users-and-access/authorization.md) and [policies](../../users-and-access/authorization.md). A tenant-owned resource has no records outside an active tenant.
 
 Shop's courier webhook receives an order number. It runs the shipping action as the staff member who handed over the parcel, so the action checks that member's permission.
 
@@ -160,7 +160,7 @@ Call `Resource::identity` on one registration or iterate over `AnyPanel::resourc
 | `cluster()`, `is_simple()`                            | Cluster membership and whether the resource uses modals for writes                   |
 | `default_registration_slug()`                         | Default configuration's slug, when available                                         |
 
-Use `ErasedRecord::downcast_ref` to borrow the concrete model. A mismatch reports the resource and both types and produces a `500` in a handler. For a model query, use the resource's [`scoped_query`](../../users-and-access/authorization.md#scoping).
+Use `ErasedRecord::downcast_ref` to borrow the concrete model. A mismatch reports the resource and both types and produces a `500` in a handler. For a model query, use the resource's [`scoped_query`](../../users-and-access/authorization.md).
 
 A plugin can use `Panel::resources_with` to select registrations by identity. It receives `ResourceAdditions` for actions, `PanelColumn` values and [`PanelFilter`](../resources/list-page.md#add-a-filter) queries. The `ColumnValues` callback supplies a page of values by route key. To retrieve a registered plugin, call `halogen::plugin::<P>().await?`.
 
@@ -172,20 +172,20 @@ A setter such as `visible_for` accepts a policy method or a `NamedAbility` throu
 
 Use `ResourcePage` for a destination. For [headings](../resources/labels-and-urls.md#word-the-page-headings), `page_heading` takes a `RecordLessPage` for List or Create. On Edit and View, `record_heading` takes the operation and loaded record. Both hooks on `ResourceHooks` also receive the user and configuration.
 
-Implement `PanelPage` alongside a [custom page](../pages/custom-pages.md) or [dashboard](../../widgets/dashboards.md) to declare its user, slug, title, cluster and navigation. The page macro supplies it for schema pages. Register [icon sets](../panels/icons.md#icon-sets) with `Panel::icon_set`.
+Implement `PanelPage` alongside a [custom page](../../panels/pages.md#custom-pages) or [dashboard](../../widgets/dashboards.md) to declare its user, slug, title, cluster and navigation. The page macro supplies it for schema pages. Register [icon sets](../../panels/branding.md#icon-sets) with `Panel::icon_set`.
 
 For a type error on a column, first check `ModelColumn`, `HasRelation`, `HoldsValue`, `IntoModelColumns` or `MorphColumn`. Then check the value bound on the builder.
 
-| Value                    | Root exports                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Text and choices         | `Text`, `TextInputValue`, `Code`, `Searchable`, `EnumColumn`, `TextList`, `TextMap`, `TextPairs`, `LocaleMap` |
-| Numbers and flags        | `Numeric`, `Boolean`, `SliderValue`, `Ternary`, `Position`                                                    |
-| Dates and times          | `DateTime`, `Time`, `TimeOfDay`                                                                               |
-| Files and editor content | `FilePath`, `FileNames`, `RichContent`                                                                        |
+| Value                    | Root exports                                                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Text and choices         | `Text`, `TextInputValue`, `Code`, `StandardCode`, `Searchable`, `EnumColumn`, `TextList`, `TextMap`, `TextPairs`, `LocaleMap` |
+| Numbers and flags        | `Numeric`, `Boolean`, `SliderValue`, `Ternary`, `Position`                                                                    |
+| Dates and times          | `DateTime`, `Time`, `TimeOfDay`                                                                                               |
+| Files and editor content | `FilePath`, `FileNames`, `RichContent`                                                                                        |
 
 ## The stores
 
-For an [external record source](../resources/record-stores.md), implement `halogen::store::RecordStore` and set `store` on the resource. A [schema page with its own storage](../pages/schema-pages.md#read-and-save-through-a-store) uses `halogen::PageStore`.
+For an [external record source](../resources/record-stores.md), implement `halogen::store::RecordStore` and set `store` on the resource. A [schema page with its own storage](../../panels/pages.md#read-and-save-through-a-store) uses `halogen::PageStore`.
 
 For a panel feature, [`halogen:install`](commands.md#halogeninstall) can generate the models and migrations. Place the derive after `#[model(..)]`. Import the derive from `halogen` and the corresponding trait from `halogen::store`. Pass the model as `S`.
 
@@ -215,7 +215,7 @@ Choose the macro by the item you declare. Unqualified derives in this table come
 | Relation manager                             | Place `#[halogen::relation_manager(..)]` on `impl RelationManagerHooks`.                                                                                                   |
 | Schema or record page                        | Place `#[halogen::page(..)]` on `impl Page` or `impl RecordPage`.                                                                                                          |
 | Policy method                                | Use `halogen::ability!(..)` to name the ability.                                                                                                                           |
-| [Cluster](../panels/clusters.md)             | Derive `Cluster` on a unit struct and configure it with `#[cluster(..)]`.                                                                                                  |
+| [Cluster](../../panels/navigation.md#clusters)             | Derive `Cluster` on a unit struct and configure it with `#[cluster(..)]`.                                                                                                  |
 | Action or widget                             | Derive `Action` or `halogen::widgets::Widget` to give the type its wire name.                                                                                              |
 | Action input, filter data or repeater item   | Derive `Input` to use the struct's serde field names.                                                                                                                      |
 | `TableSource` row                            | Derive `Row` and keep `Secret` fields out of the row.                                                                                                                      |
@@ -244,7 +244,7 @@ cargo doc --open -p halogen
 
 ## See also
 
-- **Reference** [Panel configuration](../panels/configuration.md)
+- **Reference** [Panel configuration](../../panels/configuration.md)
 - **Explanation** [How writes work](../concepts/writes.md)
 - **Reference** [Optional features](optional-features.md)
 - **Testing** [Exercise resource pages and writes](../testing/resources.md)

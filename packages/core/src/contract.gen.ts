@@ -7934,6 +7934,10 @@ export type Select = FieldBase & {
      */
     optionsFrom?: OptionsFrom;
     /**
+     * The codes that are the options, such as every country's.
+     */
+    optionsSource?: OptionsSource;
+    /**
      * The side that the list opens on. Without one, it opens below, or above where there is no room
      * below.
      */
@@ -10053,6 +10057,13 @@ export type CardRole = 'title' | 'description' | 'badge' | 'meta' | 'image';
  */
 export type ChartType = 'line' | 'bar' | 'area' | 'pie' | 'doughnut' | 'radar' | 'polarArea' | 'scatter' | 'bubble';
 /**
+ * The standard that a code comes from. The renderer writes the code's name in the viewer's language.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CodeKind".
+ */
+export type CodeKind = 'timeZone' | 'country' | 'currency' | 'language';
+/**
  * A color from the panel's palette, as Filament names them, or one that the panel registers, as
  * `custom:<name>` with a kebab-case name. The renderer maps each one to a theme color that works in
  * light and dark mode.
@@ -11743,6 +11754,28 @@ export interface SelectOption {
     value: string;
 }
 /**
+ * The codes of a standard that a `Select` offers. The renderer names each in the viewer's language
+ * and sorts them by name.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionsSource".
+ */
+export interface OptionsSource {
+    /**
+     * The codes that the select offers. The value may be another that the server takes, such as a
+     * time zone's former name, which the renderer names too.
+     */
+    codes: string[];
+    /**
+     * The standard that the codes come from.
+     */
+    kind: CodeKind;
+    /**
+     * Those of `codes` that show first, in this order.
+     */
+    preferred?: string[];
+}
+/**
  * The related model that a `Select` chooses a record of.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -11998,6 +12031,10 @@ export interface TextFormat {
      * Whether a list shows one item per line, rather than separated by commas.
      */
     list?: boolean;
+    /**
+     * Shows the name of the code that the value holds, such as "Vietnam" for `VN`.
+     */
+    nameOf?: CodeKind;
     /**
      * Shows a number in the viewer's locale, or an amount of money in a currency.
      */

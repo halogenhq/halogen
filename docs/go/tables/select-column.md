@@ -102,7 +102,7 @@ The edit form's field of the same column checks the chosen record, as an edit do
 
 ### Empty value text [#placeholder]
 
-[`Placeholder`](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectColumn.Placeholder) labels the empty choice in place of a dash, in words or as a label of your [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog). Choosing it clears a nullable field.
+[`Placeholder`](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectColumn.Placeholder) labels the empty choice in place of a dash, in words or as a label of your [catalog](../../panels/languages.md#label-your-own-fields-from-a-catalog). Choosing it clears a nullable field.
 
 ### Clearing opt-out [#without_selectable_placeholder]
 

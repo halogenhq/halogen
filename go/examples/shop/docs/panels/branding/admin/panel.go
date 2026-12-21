@@ -1,5 +1,5 @@
-// Package admin holds the panel with its logos and browser metadata of the
-// page "Brand a panel" (docs/go/panels/branding.md).
+// Package admin holds the panel with its logos and browser metadata for
+// docs/panels/branding.md.
 package admin
 
 //#region panels/branding/1

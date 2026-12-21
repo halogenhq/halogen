@@ -53,7 +53,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Labels
 
-Column labels say what each half of a row holds, and hints give examples until the user types. Each takes words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
+Column labels say what each half of a row holds, and hints give examples until the user types. Each takes words or a label of one of your [catalogs](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Key column label [#key_label]
 

@@ -43,7 +43,11 @@ export function directionOf(t: Translator): 'ltr' | 'rtl' {
 // In that language itself, as a language switcher lists it, such as "Tiếng Việt" for `vi`, or the tag where the browser
 // names no such language.
 export function localeName(locale: string): string {
-    const name = new Intl.DisplayNames([locale], { type: 'language' }).of(locale) ?? locale;
+    return capitalized(new Intl.DisplayNames([locale], { type: 'language' }).of(locale) ?? locale, locale);
+}
+
+// `Intl` gives a name as it reads within a sentence, such as the "vietnamien" of French.
+export function capitalized(name: string, locale: string): string {
     return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
 }
 

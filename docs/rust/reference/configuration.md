@@ -25,12 +25,12 @@ Keep credentials in the deployment's environment. Review the [production checkli
 | `APP_DEBUG` | Detailed failure toasts, and the renderer's assets from the crate's `dist/` when it has them. Set it to `false` in production. |
 | `DATABASE_URL` | The connection of the [driver that the application compiles in](databases.md). |
 | `SESSION_DRIVER` | Where sessions live. A cookie holds 4 KB at most, so what a write flashes can be lost, and `halogen:doctor` asks for a server-side store, such as `database`, outside development. |
-| `SESSION_DOMAIN` | The cookie domain of the panel and its [tenant hosts](../../users-and-access/tenant-pages.md#domains), such as `.example.com`. |
+| `SESSION_DOMAIN` | The cookie domain of the panel and its [tenant hosts](../../users-and-access/tenant-pages.md), such as `.example.com`. |
 | `FILESYSTEM_DISK` | The working storage of uploads, imports and exports. `Panel::files_disk` replaces it. |
 | `QUEUE_CONNECTION` | Mail, actions, exports, imports, broadcasts and notifications. With `sync`, jobs run during the request. |
-| `BROADCAST_CONNECTION` | [Broadcast delivery](../realtime/set-up.md). With `log`, live lists poll every 15 seconds. |
+| `BROADCAST_CONNECTION` | [Broadcast delivery](../../panels/realtime.md#set-up). With `log`, live lists poll every 15 seconds. |
 | `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | The browser receives the key, host, port and scheme, and the secret stays on the server. Without a key, live lists poll. |
-| `REVERB_APP_MAX_MESSAGE_SIZE` | The size of a browser message in bytes, 10,000 by default, which also bounds [collaborative updates](../realtime/collaborative-editing.md). |
+| `REVERB_APP_MAX_MESSAGE_SIZE` | The size of a browser message in bytes, 10,000 by default, which also bounds [collaborative updates](../../panels/collaboration.md#collaborative-editing). |
 | `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` | Each pairs with its provider's `_CLIENT_SECRET` for [social login](../../users-and-access/social-login.md). The panel names its own callback, `{panel}/auth/{provider}/callback`. |
 | `TMPDIR` | Temporary workbook files, before a queued export moves them to the files disk. |
 

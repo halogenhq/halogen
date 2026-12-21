@@ -29,7 +29,7 @@ pub use self::store::{
 pub(crate) use self::store::{Conversations, of};
 use crate::PanelUser;
 use crate::action::ActionName;
-use crate::i18n::Label;
+use crate::i18n::{self, Label};
 use crate::panel::AbilityList;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{AssistantPanel, Key, KeyBinding};
@@ -130,7 +130,7 @@ where
 /// The start of the current day of the panel's time zone `zone`, and of the next, which a daily
 /// budget counts between.
 pub(crate) fn budget_day(zone: &str) -> laravel::Result<(laravel::time::Timestamp, laravel::time::Timestamp)> {
-    let zone = laravel::time::tz::TimeZone::get(zone).unwrap_or(laravel::time::tz::TimeZone::UTC);
+    let zone = i18n::time_zone(zone).unwrap_or(laravel::time::tz::TimeZone::UTC);
     let failed = |error: laravel::time::Error| laravel::Error::msg(error.to_string());
     let today = laravel::now().with_time_zone(zone).start_of_day().map_err(failed)?;
     let tomorrow = today.tomorrow().map_err(failed)?.start_of_day().map_err(failed)?;

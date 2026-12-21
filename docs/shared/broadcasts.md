@@ -6,7 +6,7 @@ related:
   - shared/pages
   - shared/records
   - shared/routes
-  - realtime/live-data
+  - panels/realtime
 ---
 
 A broadcast tells a browser which records changed, never what they hold. Each browser that shows one reloads it under its own user's policy, so a value never reaches someone who can't read it.
@@ -65,7 +65,7 @@ A write of a resource that has a navigation badge also sends `halogen.navigation
 
 ### Your application's events [#application-events]
 
-A list, a widget or the navigation's badges can also follow an event of your application's, on a private channel that it names outside `halogen.` and `halogen-`, with `{tenant}` standing for the tenant's segment. The event arrives under your application's name for it, with a payload that the contract doesn't describe. The renderer only reloads the page's live props on it, and a list counts each such event as one change, since it names no record. [Live data](../rust/realtime/live-data.md#follow-your-own-event) declares one.
+A list, a widget or the navigation's badges can also follow an event of your application's, on a private channel that it names outside `halogen.` and `halogen-`, with `{tenant}` standing for the tenant's segment. The event arrives under your application's name for it, with a payload that the contract doesn't describe. The renderer only reloads the page's live props on it, and a list counts each such event as one change, since it names no record. [Live data](../panels/realtime.md#live-data) declares one.
 
 ## Presence
 
@@ -87,7 +87,7 @@ A post or an edit answers with `message`, the message as its author sees it, and
 
 ## See also
 
-- How-to: [Keep lists, records and widgets live](../rust/realtime/live-data.md)
+- How-to: [Keep lists, records and widgets live](../panels/realtime.md#live-data)
 - Explanation: [Declarations, the schema and the renderer](../rust/concepts/schema-and-renderers.md)
 - How-to: [Implement a renderer](write-a-renderer.md)
 - Testing: [Test frontend contracts and accessibility](frontend-conformance.md)

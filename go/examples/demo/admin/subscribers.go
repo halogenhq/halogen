@@ -94,7 +94,7 @@ func Subscribers() *Resource[models.Subscriber] {
 				form.NewTextInput(&s.FirstName).Required().MaxLength(100),
 				form.NewTextInput(&s.LastName).MaxLength(100),
 				form.NewSelect(&s.Status).Options(subscriberStatuses...).Required().Default(models.SubscriberStatusPending),
-				form.NewRadio(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).Options(locales...).Default("en").Inline(),
+				form.NewLanguageSelect(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).Only("en", "vi").Default("en"),
 				form.NewCheckboxList(&s.Interests).Label(newsroom.Words.Label("subscribers.editions")).Options(editions()...).Columns(2).ColumnSpanFull(),
 				form.NewHidden(&s.Source).Default("panel"),
 				form.NewToggle(&in.SendConfirmation).
@@ -119,6 +119,7 @@ func Subscribers() *Resource[models.Subscriber] {
 					}
 					return names
 				}).List().Bulleted().Placeholder(newsroom.Words.Label("subscribers.no_edition")),
+				entries.NewTextEntry(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).LanguageName(),
 				entries.NewTextEntry(&s.Source).Label(newsroom.Words.Label("subscribers.subscribed_from")).Labels(labelsOf(models.SubscriberSources, models.SubscriberSource.Label)...),
 				entries.NewTextEntry(&s.ConfirmedAt).Label(newsroom.Words.Label("subscribers.confirmed")).Since().DateTimeTooltip().Placeholder(newsroom.Words.Label("subscribers.not_yet")),
 			)

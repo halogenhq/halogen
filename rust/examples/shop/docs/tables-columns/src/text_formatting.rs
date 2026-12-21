@@ -219,6 +219,18 @@ pub mod compact {
     }
 }
 
+pub mod country_name {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
+        table.columns((
+            //#region tables/text-formatting/country-name
+            TextColumn::new(Customer::country).country_name(),
+            //#endregion tables/text-formatting/country-name
+        ))
+    }
+}
+
 pub mod list {
     use crate::models::*;
     use halogen::table::*;

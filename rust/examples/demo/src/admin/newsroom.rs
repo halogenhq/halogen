@@ -719,8 +719,6 @@ pub enum Newsroom {
     VenuesPostalCodeAndCity,
     #[key("venues.country")]
     VenuesCountry,
-    #[key("venues.country_help")]
-    VenuesCountryHelp,
     #[key("venues.detail")]
     VenuesDetail,
     #[key("venues.value")]

@@ -54,7 +54,7 @@ The query string carries the choice: `filter[shipped_at]=1` or `true` for yes, a
 | [Default value](#default) | `default` | `bool` | Opens the list on one answer. |
 | [Query condition](#ternaryfilterquery) | `TernaryFilter::query`, then `query_with` | A name, then `Fn(M::Query, &U, bool) -> M::Query` | Decides each answer in a closure. |
 
-A label is words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), read in the request's locale.
+A label is words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog), read in the request's locale.
 
 ## Choices
 

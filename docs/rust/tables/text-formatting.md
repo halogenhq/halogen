@@ -1,18 +1,18 @@
 ---
 title: TextColumn formatting
-description: Format typed text-column values as dates, times, numbers, currencies, lists and sanitized rich text.
+description: Format typed text-column values as dates, times, numbers, currencies, the names of codes, lists and sanitized rich text.
 type: reference
 related:
   - tables/text-column
   - tables/column-basics
-  - panels/time-zones
+  - panels/languages
   - testing/tables
 prerequisites:
   - tables
 filament: TextColumn
 ---
 
-Use [`TextColumn`](text-column.md) to show dates, times, amounts, lists and rich text in a format that suits each value.
+Use [`TextColumn`](text-column.md) to show dates, times, amounts, the names of codes, lists and rich text in a format that suits each value.
 
 ## Usage
 
@@ -27,6 +27,7 @@ Import `Table` and `TextColumn` from `halogen::table` and `Product` from `crate:
 - `time` and `time_style` need a `Timestamp`, `civil::DateTime` or `civil::Time`.
 - The other date setters need a `Timestamp`, `civil::Date` or `civil::DateTime`.
 - Amounts need a number, and separators and rich content need text.
+- The names of codes need text or a list of it.
 - The list layouts need a list, or a [relationship column](relationship-columns.md#textcolumnrelationship) whose relation may relate several records.
 
 A nullable value keeps the options of its type. See the [rejected date example](text-column.md#usage).
@@ -51,6 +52,7 @@ A nullable value keeps the options of its type. See the [rejected date example](
 | [Value divisor](#divide_by) | `divide_by` | `u32` | Divides the number before it shows. |
 | [Formatting locale](#locale) | `locale` | BCP 47 tag | Overrides the number's conventions. |
 | [Compact notation](#compact) | `compact` | None | Shortens large quantities. |
+| [Names of codes](#country_name) | `country_name`, `currency_name`, `language_name`, `time_zone_name` | None | Shows the names of a standard's codes. |
 | [Lines of values](#list) | `list` | None | Puts each item on a line. |
 | [Bullet points](#bulleted) | `bulleted` | None | Adds a bullet to each item. |
 | [Visible item limit](#limit_list) | `limit_list` | `u32` | Shows the first few items and a count. |
@@ -205,6 +207,21 @@ For totals in euros, `money("EUR")` picks the currency and `locale("de-DE")` the
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.compact)
 
+## Names of codes [#country_name]
+
+Over a column that holds the codes of a standard, these formatters show each code's name in the viewer's language. The codes are those that a [select of codes](../forms/select.md#codes-of-a-standard) writes, and a value that the browser has no name for shows as it is. The column still sorts and searches by the code, as an export writes it. They need a column of text or a list of it, such as `Json<Vec<String>>`, or an `Option` of one.
+
+| Method | Reads | Shows in English |
+|---|---|---|
+| `country_name` | An ISO 3166-1 country code, `US` | United States |
+| `currency_name` | An ISO 4217 currency code, `USD` | US Dollar (USD) |
+| `language_name` | A BCP 47 language tag, `es` | Spanish |
+| `time_zone_name` | An IANA time zone, `Asia/Tokyo` | Asia/Tokyo (GMT+9) |
+
+::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/country-name]{meta='preview="A Country column with United States and United Kingdom for the stored codes US and GB."'}
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.country_name)
+
 ## Lists
 
 A list is a column that holds one, such as `Json<Vec<String>>`, a computed column that returns one, or a [relationship column](relationship-columns.md#textcolumnrelationship) over a relation to several records, as `TextColumn::relationship(Product::tags, Tag::name)`, which shows a value of each.
@@ -277,7 +294,7 @@ Use [table assertions](../testing/tables.md) for the raw decimal strings and tim
 
 ## See also
 
-- How-to: [Time zones and formatting](../panels/time-zones.md)
+- How-to: [Time zones and formatting](../../panels/languages.md#time-zones)
 - Reference: [Relationship and aggregate columns](relationship-columns.md)
 - Explanation: [The schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Test tables](../testing/tables.md)

@@ -70,7 +70,7 @@ error[E0277]: `laravel::model::Column<Customer, std::string::String>` isn't a co
 
 ### Choices [#options-1]
 
-`SelectFilter::options` takes `(value, label)` pairs in display order, and a later call replaces them. A label is words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog). This order filter offers two statuses, and labels pending orders **Waiting for payment** and processing orders **Packing**.
+`SelectFilter::options` takes `(value, label)` pairs in display order, and a later call replaces them. A label is words or a [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog). This order filter offers two statuses, and labels pending orders **Waiting for payment** and processing orders **Packing**.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/3]
 

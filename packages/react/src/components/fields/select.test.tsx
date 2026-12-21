@@ -713,3 +713,84 @@ describe("a field's control takes the density's height", () => {
         );
     });
 });
+
+describe('a select of codes', () => {
+    afterEach(() => vi.mocked(usePage).mockRestore());
+
+    const countries = {
+        ...base,
+        searchable: true,
+        optionsSource: { kind: 'country' as const, codes: ['DE', 'AT', 'VN'], preferred: ['VN'] },
+    };
+    const draw = (value: FormDataConvertible, component: Select) =>
+        controlled(value, (props) => <SelectField component={component} optionsUrl={url} {...props} />).onChange;
+    const names = () => screen.getAllByRole('option').map((option) => option.textContent);
+
+    it("names the codes in the panel's language, with the preferred ones first", async () => {
+        vietnamese();
+        const onChange = draw('DE', countries);
+        const input = screen.getByRole<HTMLInputElement>('combobox');
+        expect(input.value).toBe('Đức');
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        await screen.findByRole('option', { name: 'Áo' });
+        expect(names()).toEqual(['Việt Nam', 'Áo', 'Đức']);
+        expect(document.querySelectorAll('[data-slot="combobox-separator"]')).toHaveLength(1);
+        fireEvent.click(screen.getByRole('option', { name: 'Việt Nam' }));
+        expect(onChange).toHaveBeenLastCalledWith('VN');
+    });
+
+    it('finds a country by its code', async () => {
+        draw(null, countries);
+        const input = screen.getByRole('combobox');
+        fireEvent.input(input, { target: { value: 'de' } });
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        await screen.findByRole('option', { name: 'Germany' });
+        expect(names()).toEqual(['Germany']);
+    });
+
+    it('names a value that it leaves out, and keeps it', async () => {
+        const zones = {
+            ...base,
+            required: true,
+            optionsSource: { kind: 'timeZone' as const, codes: ['Asia/Bangkok', 'Asia/Ho_Chi_Minh'] },
+        };
+        for (const searchable of [false, true]) {
+            const onChange = draw('Asia/Saigon', { ...zones, searchable });
+            const select = screen.getByRole<HTMLInputElement>('combobox');
+            expect(searchable ? select.value : select.textContent).toContain('Asia/Saigon (GMT+7)');
+            fireEvent.keyDown(select, { key: 'ArrowDown' });
+            await screen.findByRole('option', { name: 'Asia/Ho Chi Minh (GMT+7)' });
+            expect(names()).toEqual(['Asia/Bangkok (GMT+7)', 'Asia/Ho Chi Minh (GMT+7)']);
+            fireEvent.keyDown(select, { key: 'Escape' });
+            expect(onChange).not.toHaveBeenCalled();
+            cleanup();
+        }
+    });
+
+    it('tells apart two languages of one name, also a value that it leaves out', async () => {
+        const languages = { ...base, optionsSource: { kind: 'language' as const, codes: ['ak', 'tw'] } };
+        draw('tw', languages);
+        const select = screen.getByRole('combobox');
+        expect(select.textContent).toContain('Akan (tw)');
+        fireEvent.keyDown(select, { key: 'ArrowDown' });
+        await screen.findByRole('option', { name: 'Akan (ak)' });
+        expect(names()).toEqual(['Akan (ak)', 'Akan (tw)']);
+        cleanup();
+        draw('tw', { ...languages, optionsSource: { kind: 'language', codes: ['ak', 'en'] } });
+        expect(screen.getByRole('combobox').textContent).toContain('Akan (tw)');
+    });
+
+    it('names each of several languages', () => {
+        const languages = {
+            ...base,
+            multiple: true,
+            optionsSource: { kind: 'language' as const, codes: ['en', 'vi'] },
+        };
+        draw(['vi', 'pt-BR'], languages);
+        expect(screen.getByRole('combobox').textContent).toContain('Vietnamese, Portuguese (Brazil)');
+        cleanup();
+        draw(['vi', 'pt-BR'], { ...languages, searchable: true });
+        expect(screen.getByText('Portuguese (Brazil)')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Remove Vietnamese' })).toBeTruthy();
+    });
+});

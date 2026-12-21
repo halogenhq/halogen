@@ -5,7 +5,7 @@ type: reference
 related:
   - shared/schema
   - shared/renderer-contract
-  - shared/custom-pages
+  - panels/pages
   - shared/flash-and-errors
 ---
 
@@ -403,7 +403,7 @@ Only the nested `props` value is the application's own: its page's `Props` seria
 }
 ```
 
-This fragment shows a custom page's props beside the shared ones. The renderer places the content inside the panel's layout and draws the header actions that the user may see. [Draw a custom page](custom-pages.md) covers the browser's component.
+This fragment shows a custom page's props beside the shared ones. The renderer places the content inside the panel's layout and draws the header actions that the user may see. [Draw a custom page](../panels/pages.md#draw-a-custom-page) covers the browser's component.
 
 ## See also
 

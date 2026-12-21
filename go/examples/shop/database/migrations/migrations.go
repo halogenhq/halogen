@@ -404,7 +404,7 @@ func addCuratedToProductTagTable(ctx context.Context) error {
 	})
 }
 
-//#region notifications/database/2
+//#region panels/notifications/database-2
 
 func createNotificationsTable(ctx context.Context) error {
 	return schema.Create(ctx, "notifications", func(table *schema.Blueprint) {
@@ -420,7 +420,7 @@ func createNotificationsTable(ctx context.Context) error {
 	})
 }
 
-//#endregion notifications/database/2
+//#endregion panels/notifications/database-2
 
 func createSettingsTable(ctx context.Context) error {
 	return schema.Create(ctx, "settings", func(table *schema.Blueprint) {

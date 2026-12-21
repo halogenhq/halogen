@@ -61,7 +61,7 @@ Follow the instructions printed by the command.
 
 The generated workflows run in the plugin's own repository. Inspect the [plugin template](https://github.com/halogenhq/plugin-template) to see them working for Example in Rust and Go. Use the generator for your plugin so the names match.
 
-A theme and an icon set are packages of the same kind. `make:halogen-theme --module` writes a [theme module](../extending/themes.md#write-a-theme-crate), and `make:halogen-icon-set` an [icon set](../panels/icons.md#publish-a-set), each with the same workflows. You publish and list them as this page shows.
+A theme and an icon set are packages of the same kind. `make:halogen-theme --module` writes a [theme module](../extending/themes.md#write-a-theme-crate), and `make:halogen-icon-set` an [icon set](../../panels/branding.md#icon-sets), each with the same workflows. You publish and list them as this page shows.
 
 ## Lay out the module [#lay-out-the-crate]
 

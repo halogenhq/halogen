@@ -129,5 +129,5 @@ An export doesn't page. It reads the keys of its records in the list's order, th
 - Explanation: [Where a panel spends its time](../concepts/performance.md)
 - How-to: [Paginate and count](pagination.md)
 - How-to: [Search a table](search.md)
-- How-to: [Set content widths and navigation layout](../panels/layout.md)
+- How-to: [Set content widths and navigation layout](../../panels/branding.md#layout)
 - Testing: [Test tables](../testing/tables.md)

@@ -30,7 +30,7 @@ Give each server and worker the same [uploads and generated files](files.md). A 
 
 ## Set the production environment
 
-Replace the installer's access rule, which admits users only in the `local` and `testing` environments, with your [panel policy](../../users-and-access/index.md#panel-access). Supply real credentials for the settings below, and set the public URL before the team registers passkeys or receives links by email.
+Replace the installer's access rule, which admits users only in the `local` and `testing` environments, with your [panel policy](../../users-and-access/index.md). Supply real credentials for the settings below, and set the public URL before the team registers passkeys or receives links by email.
 
 ```ini {title=".env"}
 APP_NAME=Shop
@@ -54,8 +54,8 @@ SESSION_DRIVER=database
 | `CACHE_STORE` | Share a store such as `database` or `redis` across servers and console commands. It holds the maintenance marker, the throttles, the upload quotas, the one-time export links and the session locks. |
 | `SESSION_DRIVER` | Use a server-side store such as `database` or `redis`, whose writes the session lock puts in order. The default, `cookie`, keeps the session in the browser, which drops one over 4 KB, and the doctor flags it outside development. |
 | `SESSION_LIFETIME` | Set the minutes after which an [idle session](#run-one-write-of-a-session-at-a-time) ends, 120 unless set. |
-| `SESSION_DOMAIN` | Set a common parent such as `.example.com` for one login across [tenant domains](../../users-and-access/tenant-pages.md#domains). |
-| `BROADCAST_CONNECTION`, `REVERB_*` | Supply the [broadcast service's settings](realtime.md) for live updates. |
+| `SESSION_DOMAIN` | Set a common parent such as `.example.com` for one login across [tenant domains](../../users-and-access/tenant-pages.md). |
+| `BROADCAST_CONNECTION`, `REVERB_*` | Supply the [broadcast service's settings](../../panels/realtime.md#production) for live updates. |
 | Plugin settings | Provide every configuration section that a plugin requires before boot. |
 
 ## Trust the load balancer and the hosts
@@ -146,7 +146,7 @@ Use `/up` for frequent liveness checks. The optional [readiness route](doctor.md
 
 ## Run what the panel needs beside the server
 
-Supervise the [workers and the scheduler](workers.md). Workers deliver mail, actions, exports, imports, notifications and broadcasts. Run the scheduler every minute, with pruning registered. For live updates, provide a [Reverb service](realtime.md) that the browsers reach. For pages rendered on the server, keep the [Node process](server-rendering.md#run-it-with-each-release) running on each host.
+Supervise the [workers and the scheduler](workers.md). Workers deliver mail, actions, exports, imports, notifications and broadcasts. Run the scheduler every minute, with pruning registered. For live updates, provide a [Reverb service](../../panels/realtime.md#production) that the browsers reach. For pages rendered on the server, keep the [Node process](server-rendering.md#run-it-with-each-release) running on each host.
 
 ## Serve panels on their own hosts
 

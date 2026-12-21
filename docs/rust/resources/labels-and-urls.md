@@ -4,9 +4,7 @@ description: Set resource labels, slugs, navigation items and badges, record tit
 type: how-to
 related:
   - panels/navigation
-  - panels/clusters
   - resources/linking
-  - panels/breadcrumbs
   - panels/languages
 prerequisites:
   - resources
@@ -23,7 +21,7 @@ Shop lists its users as **Team** at `/admin/team`. Each user is a team member, t
 
 The model labels word the page headings, buttons, palette commands and messages. `model_label` names one record, `plural_model_label` several and `navigation_label` the sidebar's item. Words derive what you leave out: `model_label = "team member"` alone gives the plural **team members** and the item **Team Members**, and a plural alone gives the item in title case.
 
-A [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) such as `ShopText::TeamMember` reads in each request's locale, and no plural derives from a translation. A catalog's singular needs its plural, and a catalog's plural needs its navigation label, or the resource doesn't compile:
+A [catalog key](../../panels/languages.md#label-your-own-fields-from-a-catalog) such as `ShopText::TeamMember` reads in each request's locale, and no plural derives from a translation. A catalog's singular needs its plural, and a catalog's plural needs its navigation label, or the resource doesn't compile:
 
 ```text
 a model label from a catalog derives no plural: give `plural_model_label` too
@@ -48,7 +46,7 @@ The resource's arguments place its item in the sidebar.
 |---|---|
 | `navigation_icon`, `navigation_active_icon` | The icon at rest, and while one of the resource's pages is open |
 | `navigation_group` | The group of the panel that the item sits in, a value of the panel's group type |
-| `navigation_sort` | Its position: items with a sort come first, lowest first, and the rest keep [the panel's order](../panels/navigation.md#declare-navigation-groups) |
+| `navigation_sort` | Its position: items with a sort come first, lowest first, and the rest keep [the panel's order](../../panels/navigation.md#declare-navigation-groups) |
 | `navigation_parent_item` | The resource that it sits under |
 | `navigation = false` | No item, with the routes kept |
 
@@ -58,7 +56,7 @@ Shop puts categories under products in `Department::Catalog`. The parent opens w
 
 `navigation_group` takes a value of a `HasLabel` enum, never a string literal. `navigation_parent_item` and `navigation_active_icon` shape a sidebar item, so the macro refuses them beside `navigation = false` or a `cluster`, whose sub-navigation neither nests nor changes icons.
 
-The [navigation](../panels/navigation.md) shows the item to a user whose policy allows `view_any`. Hiding the item leaves its routes in place, and the policy still authorizes them.
+The [navigation](../../panels/navigation.md) shows the item to a user whose policy allows `view_any`. Hiding the item leaves its routes in place, and the policy still authorizes them.
 
 ## Count work on the item [#show-a-badge-on-the-item]
 
@@ -91,7 +89,7 @@ Each hook returns a `PageHeading`, and each field that it sets replaces one part
 | `title` | The browser title, and the heading unless `heading` is set |
 | `heading` | The visible heading |
 | `subheading` | A line below the heading |
-| `breadcrumb` | The [last breadcrumb](../panels/breadcrumbs.md) |
+| `breadcrumb` | The [last breadcrumb](../../panels/navigation.md#breadcrumbs) |
 
 A field left `None` keeps its default, and `PageHeading::default()` keeps them all. `page_heading` words the list and the create page, which load no record, and takes the page as a `RecordLessPage`: `Index` or `Create`. `record_heading` words the edit and View pages, and takes the page's `Operation`, `Edit` or `View`, with the record that the page loaded. A resource may write both. Each is `async`, runs on every visit, and takes the user and the registration's configuration, `&()` without one. A relation manager has no page of its own, and `RelationManagerHooks` has neither hook.
 
@@ -163,11 +161,11 @@ Below a record, `create`, `edit`, `action-modal`, `expansion`, `record-view`, `c
 
 ## Join a cluster [#put-the-resource-in-a-cluster]
 
-`cluster = SettingsCluster` puts the resource in the [cluster](../panels/clusters.md), whose path, breadcrumb and sub-navigation it takes. A configured registration takes the cluster's prefix too, or its configuration's own `cluster`. A nested resource lives under its parent record, so the macro refuses a `cluster` or a `configuration` on one.
+`cluster = SettingsCluster` puts the resource in the [cluster](../../panels/navigation.md#clusters), whose path, breadcrumb and sub-navigation it takes. A configured registration takes the cluster's prefix too, or its configuration's own `cluster`. A nested resource lives under its parent record, so the macro refuses a `cluster` or a `configuration` on one.
 
 ## See also
 
-- How-to: [Organize the navigation](../panels/navigation.md)
+- How-to: [Organize the navigation](../../panels/navigation.md)
 - Reference: [Resource definition](definition.md)
 - Reference: [Resource, relationship and tenancy boot errors](../reference/boot-resources.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

@@ -57,7 +57,7 @@ Each function below can replace the `Table` of a resource over the model that it
 
 ## The header
 
-`Label` and `HeaderTooltip` take words, or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog) that reads in the request's locale.
+`Label` and `HeaderTooltip` take words, or a [catalog's label](../../panels/languages.md#label-your-own-fields-from-a-catalog) that reads in the request's locale.
 
 ### Label
 

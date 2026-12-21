@@ -85,7 +85,7 @@ Enter commits the pending text, and so does leaving the field. Escape discards i
 
 ## Look
 
-These options change how the chips look and leave the stored tags alone. The text around a tag takes words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
+These options change how the chips look and leave the stored tags alone. The text around a tag takes words or a label of one of your [catalogs](../../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Text before a tag [#tag_prefix]
 

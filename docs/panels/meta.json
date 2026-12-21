@@ -1,0 +1,17 @@
+{
+  "title": "Panels",
+  "pages": [
+    "index",
+    "---Guides---",
+    "navigation",
+    "command-palette",
+    "branding",
+    "languages",
+    "pages",
+    "notifications",
+    "realtime",
+    "collaboration",
+    "---Reference---",
+    "configuration"
+  ]
+}

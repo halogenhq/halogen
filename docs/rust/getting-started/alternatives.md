@@ -34,7 +34,7 @@ The panel sends the schema and authorized values to the browser through Inertia.
 
 [Halogen for Filament developers](coming-from-filament.md) maps familiar resources, fields, columns and actions to Rust. Budget for the application logic behind a PHP plugin and for TypeScript if you need custom controls.
 
-Core and every official Halogen plugin support English (`en`) and Vietnamese (`vi`). For another language, include the cost of [maintaining your own catalog](../panels/languages.md). Your application supplies its own product and order labels in each language.
+Core and every official Halogen plugin support English (`en`) and Vietnamese (`vi`). For another language, include the cost of [maintaining your own catalog](../../panels/languages.md). Your application supplies its own product and order labels in each language.
 
 ## Other Rust panels
 

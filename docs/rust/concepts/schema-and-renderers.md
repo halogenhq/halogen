@@ -53,7 +53,7 @@ Select `halogen_react::React` with `.renderer::<halogen_react::React>()`. The cr
 
 Build browser assets when you provide a custom component, custom page, custom element, theme or asset module. Keep the prop declaration and access checks on the server. The [renderer integration guide](../extending/renderer-integration.md) covers registration.
 
-CI copies the renderer bundle from `packages/react/dist/panel` to `rust/halogen-react/dist`. It also copies Lucide's drawings and both [interface catalogs](../panels/languages.md) into the backend package. English and Vietnamese come from `packages/core/lang`. The server merges any application overrides before the browser loads the messages.
+CI copies the renderer bundle from `packages/react/dist/panel` to `rust/halogen-react/dist`. It also copies Lucide's drawings and both [interface catalogs](../../panels/languages.md) into the backend package. English and Vietnamese come from `packages/core/lang`. The server merges any application overrides before the browser loads the messages.
 
 ## Reuse and the reason for the boundary
 

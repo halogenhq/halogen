@@ -32,7 +32,7 @@ The URL holds the choice: `?group=status` groups by status, and `?group=-status`
 
 ## Group by day
 
-`table.NewDateGroup` takes a `time.Time` or `date.Date` field, and gives each day a heading in the reader's language. An instant falls on its day in the [request's time zone](../panels/time-zones.md), and a calendar date keeps its own.
+`table.NewDateGroup` takes a `time.Time` or `date.Date` field, and gives each day a heading in the reader's language. An instant falls on its day in the [request's time zone](../../panels/languages.md#time-zones), and a calendar date keeps its own.
 
 `Descending` starts with the latest day, and users can still turn the order around. The query orders by the stored value, so the time of day comes before the list's sort within one day: with **Day placed** descending, the day's last order comes first.
 

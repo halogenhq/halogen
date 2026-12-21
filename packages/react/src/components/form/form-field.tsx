@@ -334,6 +334,7 @@ function SelectControl({
                           optionGroups: [],
                           relationship: undefined,
                           optionsFrom: undefined,
+                          optionsSource: undefined,
                           disabledOptions,
                       }
                     : { ...component, disabledOptions }

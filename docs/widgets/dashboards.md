@@ -86,19 +86,19 @@ Give the reports dashboard a slug and a title, and register it beside the home d
 ::include[../../go/examples/shop/docs/widgets/dashboards/reports/reports.go#widgets/dashboards/3]{meta='title="admin/reports.go"'}
 
 :::rust
-`title` returns a `Label`, words or a [catalog key](../rust/panels/languages.md#label-your-own-fields-from-a-catalog), which the heading and the sidebar item show. `navigation_label` gives the item other words, `navigation_group` returns the label of its group, and `NAVIGATION_PARENT_ITEM` and `NAVIGATION_ACTIVE_ICON` shape it as a [page's item](../rust/panels/navigation.md#nest-an-item-under-another) does.
+`title` returns a `Label`, words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), which the heading and the sidebar item show. `navigation_label` gives the item other words, `navigation_group` returns the label of its group, and `NAVIGATION_PARENT_ITEM` and `NAVIGATION_ACTIVE_ICON` shape it as a [page's item](../panels/navigation.md#nest-an-item-under-another) does.
 
 Without `authorize`, every user of the panel opens the dashboard. A denial removes its sidebar and palette entries and answers `403` on a direct visit. To leave out the sidebar item alone, set `SHOULD_REGISTER_NAVIGATION = false` on the `PanelPage`.
 
-To move Reports into an [Insights cluster](../rust/panels/clusters.md), set `CLUSTER` on its `PanelPage` to `Some(ClusterInfo::of::<InsightsCluster>())` and leave out `navigation_group`. The cluster supplies the group, the sub-navigation and the breadcrumb, and the path becomes `/admin/insights/reports`. The home dashboard can't join a cluster.
+To move Reports into an [Insights cluster](../panels/navigation.md#clusters), set `CLUSTER` on its `PanelPage` to `Some(ClusterInfo::of::<InsightsCluster>())` and leave out `navigation_group`. The cluster supplies the group, the sub-navigation and the breadcrumb, and the path becomes `/admin/insights/reports`. The home dashboard can't join a cluster.
 :::
 
 :::go
-**Reports** opens at `/admin/reports`. `Title` takes words or a [catalog's label](../rust/panels/languages.md#label-your-own-fields-from-a-catalog), which the heading and the sidebar item show. `NavigationLabel`, `NavigationIcon`, `NavigationGroup` and `NavigationSort` shape the sidebar item, and `WithoutNavigation` leaves it out and keeps the routes.
+**Reports** opens at `/admin/reports`. `Title` takes words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog), which the heading and the sidebar item show. `NavigationLabel`, `NavigationIcon`, `NavigationGroup` and `NavigationSort` shape the sidebar item, and `WithoutNavigation` leaves it out and keeps the routes.
 
 Without `VisibleFor`, every user of the panel opens the dashboard. A user who lacks its ability sees neither a sidebar item nor a palette entry, and a direct visit answers `403` with the denial's message. Header actions and filter options check the ability on every request.
 
-To move Reports into an Insights [cluster](../rust/panels/clusters.md), give it the cluster with its `Cluster` and leave out `NavigationGroup`. The cluster supplies the group, the sub-navigation and the breadcrumb, and the path becomes `/admin/insights/reports`. The home dashboard can't join a cluster.
+To move Reports into an Insights [cluster](../panels/navigation.md#clusters), give it the cluster with its `Cluster` and leave out `NavigationGroup`. The cluster supplies the group, the sub-navigation and the breadcrumb, and the path becomes `/admin/insights/reports`. The home dashboard can't join a cluster.
 :::
 
 ## Filter the widgets
@@ -184,7 +184,7 @@ A request to `/admin/reports/actions/{action}` checks the dashboard's and the ac
 :::
 
 :::go
-A request to `/admin/reports/actions/{action}` checks the dashboard's ability and the action's `Authorize`. The boot refuses an action that isn't a page action, an action listed twice, an action without a label and clashing key bindings, as [Bind keys to actions](../rust/actions/key-bindings.md#what-the-boot-check-refuses) describes.
+A request to `/admin/reports/actions/{action}` checks the dashboard's ability and the action's `Authorize`. The boot refuses an action that isn't a page action, an action listed twice, an action without a label and clashing key bindings, as [Bind keys to actions](../panels/command-palette.md#key-bindings) describes.
 :::
 
 ## Choose another home destination
@@ -292,7 +292,7 @@ Use the dashboard's filters type for each widget that reads filters. A widget th
 
 ## See also
 
-- How-to: [Group resources in a cluster](../rust/panels/clusters.md)
+- How-to: [Group resources in a cluster](../panels/navigation.md#clusters)
 - How-to: [Add widgets to resource pages](../rust/resources/widgets.md)
-- How-to: [Build a page from fields, tables and widgets](../rust/pages/schema-pages.md)
+- How-to: [Build a page from fields, tables and widgets](../panels/pages.md#schema-pages)
 - Testing: [Test pages, dashboards and widgets](../rust/testing/pages-and-widgets.md)

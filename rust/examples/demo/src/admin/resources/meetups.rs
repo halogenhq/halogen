@@ -485,6 +485,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .placeholder(Newsroom::MeetupsFree)
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::languages)
+                    .language_name()
                     .list()
                     .limit_list(2)
                     .toggleable_hidden_by_default(),

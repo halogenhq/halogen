@@ -137,7 +137,8 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     await page.getByLabel('Capacity', { exact: true }).fill('60');
     await page.getByLabel('Street', { exact: true }).fill('12 Hang Bac');
     await page.getByLabel('City', { exact: true }).fill('Hanoi');
-    await page.getByLabel('Country', { exact: true }).fill('VN');
+    await page.getByRole('combobox', { name: 'Country', exact: true }).click();
+    await page.getByRole('option', { name: 'Vietnam', exact: true }).click();
     const latitude = page.getByRole('spinbutton', { name: 'Latitude' });
     const longitude = page.getByRole('spinbutton', { name: 'Longitude' });
     // The map opens at the center of the typed props, so a click on its middle places the venue there (B16).

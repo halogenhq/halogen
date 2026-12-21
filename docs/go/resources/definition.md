@@ -60,7 +60,7 @@ A setter that takes nothing, such as `Simple`, turns its feature on, and one who
 
 ### Names
 
-The naming rule splits the model's type name into words: `OrderItem` gives **order item**, **Order Items** and `order-items`, and `OAuthClient` gives `o-auth-clients`. `ModelLabel`, `PluralModelLabel` and `NavigationLabel` take `i18n.Words`, plain words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog). Each label that you leave out comes from the type name.
+The naming rule splits the model's type name into words: `OrderItem` gives **order item**, **Order Items** and `order-items`, and `OAuthClient` gives `o-auth-clients`. `ModelLabel`, `PluralModelLabel` and `NavigationLabel` take `i18n.Words`, plain words or a [catalog's label](../../panels/languages.md#label-your-own-fields-from-a-catalog). Each label that you leave out comes from the type name.
 
 `Slug` takes any string. The boot checks every slug, derived or set, for kebab case, and refuses two resources with one slug.
 
@@ -86,7 +86,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Data exposure
 
-`WithoutProjection` sends whole records to the pages, so read [data exposure](../concepts/security.md) before you set it. `WithoutActivityLog` leaves the resource out of the [activity log](activity-log.md) and its timeline. `Discussions` gives each record a [discussion](../realtime/discussions.md) on its View and edit pages, which the panel's `Discussions` store keeps.
+`WithoutProjection` sends whole records to the pages, so read [data exposure](../concepts/security.md) before you set it. `WithoutActivityLog` leaves the resource out of the [activity log](activity-log.md) and its timeline. `Discussions` gives each record a [discussion](../../panels/collaboration.md#discussions) on its View and edit pages, which the panel's `Discussions` store keeps.
 
 ### Search
 
@@ -94,7 +94,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Hierarchy and tenancy
 
-`Cluster` adds a [cluster's](../panels/clusters.md) prefix and sub-navigation. [`ParentResource`](nested-resources.md) takes the parent resource and a function that returns the child's belongs-to field. A nested resource can't be simple, trash its records, join a cluster or take lenses.
+`Cluster` adds a [cluster's](../../panels/navigation.md#clusters) prefix and sub-navigation. [`ParentResource`](nested-resources.md) takes the parent resource and a function that returns the child's belongs-to field. A nested resource can't be simple, trash its records, join a cluster or take lenses.
 
 `TenantOwnershipRelationship` names what holds a record's tenant, and `WithoutTenantScope` shares the records between every tenant: a resource in a [panel with tenants](../../users-and-access/tenancy.md) takes one of the two. `RequiresTenantSubscription` and `WithoutTenantSubscription` override the panel's [billing](../../users-and-access/tenant-pages.md#billing) check.
 

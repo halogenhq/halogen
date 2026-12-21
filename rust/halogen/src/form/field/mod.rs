@@ -454,7 +454,7 @@ impl Field {
         let description = self.helper_text.as_ref().and_then(Text::plain_text);
         let attaches = self.upload.as_ref().and_then(Upload::content).is_some();
         let attachments = attaches.then_some("Images can't be attached here: attach them in the panel.");
-        let description = [description.as_deref(), attachments]
+        let description = [description.as_deref(), self.rules.code_description(), attachments]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();
@@ -573,7 +573,20 @@ impl Field {
         self.trims && !self.password && self.trim.unwrap_or_else(|| FormDefaults::current().is_trimmed())
     }
 
+    // An empty text chooses nothing, unless an option has it for its value. Only a nullable column holds the `null` that
+    // it reads as.
+    fn is_empty_choice(&self, value: &Value) -> bool {
+        value.as_str() == Some("")
+            && (self.rules.offers_no_empty_text()
+                || self.relationship().is_some()
+                || self.options_from().is_some()
+                || self.search_options().is_some())
+    }
+
     fn clean(&self, value: Value) -> Value {
+        if self.is_empty_choice(&value) {
+            return Value::Null;
+        }
         let trim = self.is_trimmed();
         if !trim && self.strip_characters.is_empty() {
             return value;

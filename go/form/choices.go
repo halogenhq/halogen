@@ -2,6 +2,7 @@ package form
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -90,29 +91,82 @@ func (c *choices) check(column string, t reflect.Type, keyed map[string]map[stri
 	return problems
 }
 
-func (c *choices) rule() validation.Rule {
+// defaultProblem reports a fixed default, the JSON start, that chooses something other than values, which no create could
+// save.
+func defaultProblem(column string, start jsontext.Value, values []string) error {
+	if start == nil || start.Kind() == 'n' {
+		return nil
+	}
+	items := []jsontext.Value{start}
+	if start.Kind() == '[' {
+		if err := json.Unmarshal(start, &items); err != nil {
+			return err
+		}
+	}
+	for _, item := range items {
+		text := item.String()
+		if item.Kind() == '"' {
+			if err := json.Unmarshal(item, &text); err != nil {
+				return err
+			}
+		}
+		if !slices.Contains(values, text) {
+			return fmt.Errorf("the %s field starts with %q, which is none of the options that it can choose: add the option, or start with another", column, text)
+		}
+	}
+
+	return nil
+}
+
+func (c *choices) allowed() []string {
 	disabled := c.disabledValues()
 
-	return in(slices.DeleteFunc(c.values(), func(value string) bool { return slices.Contains(disabled, value) })...)
+	return slices.DeleteFunc(c.values(), func(value string) bool { return slices.Contains(disabled, value) })
 }
 
 // Laravel Go's rule.In refuses an empty list, which Laravel's in rule passes.
 func in(values ...string) validation.Rule {
-	return listIn{in: rule.In(values...)}
+	return listIn{in: rule.In(values...), empty: slices.Contains(values, "")}
 }
 
 type listIn struct {
 	in validation.Rule
+	// empty is whether an empty text is one of the values, which In refuses whatever they are.
+	empty bool
 }
 
-// Validate passes an empty list, and checks any other value with In.
+// Validate passes no choice, which is null or an empty list, and checks any
+// other value with In.
 func (l listIn) Validate(ctx context.Context, field validation.Field) error {
 	value := reflect.ValueOf(field.Value)
-	if (value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.Len() == 0 {
+	if !value.IsValid() || (value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.Len() == 0 {
+		return nil
+	}
+	if l.empty && field.Value == "" {
 		return nil
 	}
 
 	return l.in.Validate(ctx, field)
+}
+
+// Implicit runs the rule on a text of spaces, which Laravel skips as blank.
+func (listIn) Implicit() bool {
+	return true
+}
+
+// An empty text chooses nothing, unless an option has it for its value: the field reads it as null, which only a
+// nullable column holds.
+func withoutEmptyChoice(input *bind.Input, column reflect.Type, options []string) {
+	if bind.IsList(column) || slices.Contains(options, "") {
+		return
+	}
+	input.NeedsValue = !isNullable(column)
+	input.Clean = func(_ context.Context, value any) any {
+		if value == "" {
+			return nil
+		}
+		return value
+	}
 }
 
 func holds(t reflect.Type, value string) bool {

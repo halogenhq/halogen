@@ -6,9 +6,10 @@ import {
     shownFields,
     type Translator,
 } from '@halogenhq/core';
+import { codeName } from '@halogenhq/core/codes';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { MergeDialog } from '@/components/form/merge-dialog';
-import { useTranslator } from '@/lib/i18n';
+import { useLanguage, useTranslator } from '@/lib/i18n';
 
 type Props = {
     conflicts: FieldConflict[];
@@ -23,6 +24,7 @@ type Props = {
 // Render it only while there are conflicts, so that each set of them starts with this form's values chosen.
 export function ConflictDialog({ conflicts, onResolve, onDismiss, saves = true }: Props) {
     const t = useTranslator();
+    const language = useLanguage();
     return (
         <MergeDialog
             id="conflict"
@@ -31,8 +33,8 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss, saves = true }
             fields={conflicts.map(({ field, mine, theirs }) => ({
                 name: field.name,
                 label: field.label,
-                current: display(field, mine, t),
-                other: display(field, theirs, t),
+                current: display(field, mine, language, t),
+                other: display(field, theirs, language, t),
             }))}
             sides={{
                 current: t('forms.conflict.mine'),
@@ -47,7 +49,7 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss, saves = true }
     );
 }
 
-function display(field: FormField, value: FormDataConvertible, t: Translator): string {
+function display(field: FormField, value: FormDataConvertible, language: string, t: Translator): string {
     if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) {
         return t('values.empty');
     }
@@ -55,11 +57,14 @@ function display(field: FormField, value: FormDataConvertible, t: Translator): s
     if (isRelatedRecord(field) && isObject(value)) {
         return shownFields(field.children)
             .filter((own) => value[own.name] !== undefined)
-            .map((own) => `${own.label}: ${display(own, value[own.name] as FormDataConvertible, t)}`)
+            .map((own) => `${own.label}: ${display(own, value[own.name] as FormDataConvertible, language, t)}`)
             .join(', ');
     }
     const options = 'options' in field ? (field.options ?? []) : [];
-    const label = (value: unknown) => options.find((option) => option.value === String(value))?.label ?? String(value);
+    const source = 'optionsSource' in field ? field.optionsSource : undefined;
+    const label = (value: unknown) =>
+        options.find((option) => option.value === String(value))?.label ??
+        (source ? codeName(source.kind, String(value), language, source.codes) : String(value));
     if (Array.isArray(value)) return value.map(label).join(', ');
     if (typeof value === 'object') return JSON.stringify(value);
     return label(value);

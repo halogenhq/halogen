@@ -1,6 +1,5 @@
-// Package admin holds the panel whose palette opens with Cmd+K or a slash, of
-// the page "Configure the command palette"
-// (docs/go/panels/command-palette.md).
+// Package admin holds the panel whose palette opens with Cmd+K or a slash for
+// docs/panels/command-palette.md.
 package admin
 
 //#region panels/command-palette/1

@@ -3,7 +3,7 @@ title: "Icon names and drawings"
 description: Lucide and custom icon values, the drawings that travel with them, icon sets, icons that the browser registers and the panel's icon aliases.
 type: reference
 related:
-  - panels/icons
+  - panels/branding
   - shared/schema
   - shared/asset-module-contract
   - shared/accessibility
@@ -75,7 +75,7 @@ An element of a drawing is an `IconElement`: a tag and an object of its attribut
 
 An element draws over Lucide's defaults: no fill, and a stroke of the text's color 2 wide with round caps and joins. Its own attributes override them, so a filled shape sets `"fill": "currentColor", "stroke": "none"`, and a thinner line sets `"stroke-width": "1.5"`. Attributes keep their SVG names on the wire, such as `fill-rule`.
 
-Every drawing of Lucide's release keeps to these rules. An icon set's drawings reach every user's browser from a package, so the panel refuses at boot a set with any other tag or attribute, such as a `script`, an `image`, an `on*` handler, an `href` or a `style`. [The rules of a set](../rust/panels/icons.md#the-rules-of-a-set) lists the rest of what the boot checks.
+Every drawing of Lucide's release keeps to these rules. An icon set's drawings reach every user's browser from a package, so the panel refuses at boot a set with any other tag or attribute, such as a `script`, an `image`, an `on*` handler, an `href` or a `style`. [The rules of a set](../panels/branding.md#icon-sets) lists the rest of what the boot checks.
 
 ## Icon sets
 
@@ -85,7 +85,7 @@ An icon set is a package of drawings, with the icon that it gives each [panel al
 - A response that names one of its icons carries the icon's drawing in the `iconNodes` beside it.
 - `panel.icons` holds the icon of each alias that the panel's sets and its own icons give, the panel's own over its sets'.
 
-[Icon sets](../rust/panels/icons.md#icon-sets) covers adding, writing and publishing one.
+[Icon sets](../panels/branding.md#icon-sets) covers adding, writing and publishing one.
 
 ## Custom nodes
 
@@ -119,7 +119,7 @@ The renderer draws a registered node in the surrounding text's color once the pa
 | `exportAction`, `importAction` | Exports and imports |
 | `restoreAction`, `forceDeleteAction` | Trash operations |
 
-An alias that `panel.icons` leaves out shows the renderer's own icon for that place. [Panel icons](../rust/panels/icons.md#interface-aliases) covers the declarations.
+An alias that `panel.icons` leaves out shows the renderer's own icon for that place. [Panel icons](../panels/branding.md#icons) covers the declarations.
 
 ## Icons in your components
 
@@ -151,7 +151,7 @@ An icon beside a visible label is decoration. An action shown by its icon alone 
 
 ## See also
 
-- **Reference** [Panel icons](../rust/panels/icons.md)
+- **Reference** [Panel icons](../panels/branding.md#icons)
 - **Explanation** [Declarations and renderers](../rust/concepts/schema-and-renderers.md)
 - **How-to** [Implement a renderer](write-a-renderer.md)
 - **Testing** [Frontend conformance](frontend-conformance.md)

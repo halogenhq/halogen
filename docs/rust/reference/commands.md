@@ -56,11 +56,11 @@ Each storage flag adds a model and its migration and prints the call that gives 
 
 | Flag | Also writes |
 |---|---|
-| `--notifications` | The users' [database notifications](../notifications/database.md) |
+| `--notifications` | The users' [database notifications](../../panels/notifications.md#database) |
 | `--saved-views` | The lists' [saved views](../tables/saved-views.md) |
 | `--activity-log` | The [activity log](../resources/activity-log.md) |
-| `--discussions` | The [discussions](../realtime/discussions.md) of records and pages |
-| `--collaboration` | The drafts of the [collaborative fields](../realtime/collaborative-editing.md) |
+| `--discussions` | The [discussions](../../panels/collaboration.md#discussions) of records and pages |
+| `--collaboration` | The drafts of the [collaborative fields](../../panels/collaboration.md#collaborative-editing) |
 | `--imports` | The `imported_rows` table of the [imports](../resources/imports.md), and the workflow tables unless a migration declares `workflow::tables!`. It warns when the queue's batch tables or the database notifications are missing. |
 | `--ai` | The users' [personal access tokens](../integrations/access.md) and the [OAuth server's](../integrations/oauth.md) clients, consents, codes, tokens and identities |
 | `--assistant` | The [assistant](../integrations/assistant.md)'s conversations and saved [screens](../integrations/screens.md), and prints the code that turns the assistant on |
@@ -139,10 +139,10 @@ laravel make:halogen-page StoreSettings --form
 
 | Flag | Writes |
 |---|---|
-| None | A [schema page](../pages/schema-pages.md) |
+| None | A [schema page](../../panels/pages.md#schema-pages) |
 | `--form` | A schema page whose form `mount` fills and `submit` saves, with a test of the save |
 | `--read-only` | A schema page whose entries show what `mount` reads |
-| `--custom` | A [custom page](../pages/custom-pages.md), which a component of your asset module renders with typed props |
+| `--custom` | A [custom page](../../panels/pages.md#custom-pages), which a component of your asset module renders with typed props |
 | `--element` | With `--custom`, the page's component as a [custom element](../extending/custom-elements.md), which every renderer hosts |
 | `--profile` | The signed-in user's [profile](../../users-and-access/profile.md), which leads the user menu |
 | `--registration` | The panel's [sign-up page](../../users-and-access/registration.md) for guests |
@@ -164,7 +164,7 @@ The panel admits whom `AdminPolicy::view_panel` admits until you give it a rule 
 
 ## Cluster generation [#makehalogen-cluster]
 
-`make:halogen-cluster` writes a [cluster](../panels/clusters.md) type in `src/admin/clusters/`, which needs no registration. A resource or a page that names the cluster shares its navigation item and URL prefix.
+`make:halogen-cluster` writes a [cluster](../../panels/navigation.md#clusters) type in `src/admin/clusters/`, which needs no registration. A resource or a page that names the cluster shares its navigation item and URL prefix.
 
 ```shell
 laravel make:halogen-cluster Catalog
@@ -235,7 +235,7 @@ laravel make:halogen-theme
 
 ## Icon set generation [#makehalogen-icon-set]
 
-`make:halogen-icon-set` writes the repository of an [icon set](../panels/icons.md#icon-sets) under `packages/`, with its crate in `rust/` and no frontend. A trailing `Icons` in the name is dropped, so `Phosphor` and `PhosphorIcons` both write `packages/halogen-phosphor-icons`, whose set has the ID `phosphor-icons`.
+`make:halogen-icon-set` writes the repository of an [icon set](../../panels/branding.md#icon-sets) under `packages/`, with its crate in `rust/` and no frontend. A trailing `Icons` in the name is dropped, so `Phosphor` and `PhosphorIcons` both write `packages/halogen-phosphor-icons`, whose set has the ID `phosphor-icons`.
 
 ```shell
 laravel make:halogen-icon-set Phosphor --repository https://github.com/acme/halogen-phosphor-icons

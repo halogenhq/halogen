@@ -74,7 +74,7 @@ The checks cover framework independence, unused code, generated types, formattin
 
 ## Leave the build output to CI
 
-Edit both [interface catalogs](../panels/languages.md) when you change a message. English defines the keys and fallback text. Vietnamese uses `.other` for every count. The coverage test in `rust/examples/demo/tests/panel/i18n.rs` compares the two source files. Official plugins also supply both languages. Boot checks cover every language in a registered catalog, even one the panel never offers.
+Edit both [interface catalogs](../../panels/languages.md) when you change a message. English defines the keys and fallback text. Vietnamese uses `.other` for every count. The coverage test in `rust/examples/demo/tests/panel/i18n.rs` compares the two source files. Official plugins also supply both languages. Boot checks cover every language in a registered catalog, even one the panel never offers.
 
 Keep the magazine's publication wording and column names in `rust/examples/demo/resources/lang/overrides`. CI copies those files to the Go Forge along with the newsroom, portal and records catalogs.
 
