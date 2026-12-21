@@ -214,7 +214,8 @@ export function ActivityChanges({
     return (
         <dl className={cn('grid gap-2 text-sm', className)}>
             {changes.map((change) => (
-                <div key={change.field} className="min-w-0">
+                // The gap keeps a value clear of the restore button above it, as WCAG 2.5.8 asks of a small target.
+                <div key={change.field} className={cn('min-w-0', onRestore && 'grid gap-1')}>
                     <dt className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
                         {change.label}
                         {onRestore && change.restorable && (
