@@ -12,6 +12,42 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
+// TestARangeComparesWithTheSpanBeforeIt runs every case of
+// conformance/vectors/stat-ranges.json, which every language passes.
+func TestARangeComparesWithTheSpanBeforeIt(t *testing.T) {
+	file, err := os.ReadFile("../../../conformance/vectors/stat-ranges.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Cases []struct {
+			Now      time.Time        `json:"now"`
+			Range    schema.StatRange `json:"range"`
+			Previous [2]time.Time     `json:"previous"`
+			Current  [2]time.Time     `json:"current"`
+			Days     int              `json:"days"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if len(vectors.Cases) == 0 {
+		t.Fatal("no range cases")
+	}
+	for _, c := range vectors.Cases {
+		spans, err := Spans(c.Range, c.Now)
+		if err != nil {
+			t.Fatalf("%s at %s: %v", c.Range, c.Now, err)
+		}
+		if !spans.Previous[0].Equal(c.Previous[0]) || !spans.Previous[1].Equal(c.Previous[1]) || !spans.Current[0].Equal(c.Current[0]) || !spans.Current[1].Equal(c.Current[1]) || spans.Days != c.Days {
+			t.Errorf("%s at %s covers %v after %v over %d days, want %v after %v over %d", c.Range, c.Now, spans.Current, spans.Previous, spans.Days, c.Current, c.Previous, c.Days)
+		}
+	}
+	if _, err := Spans("07d", time.Now()); err == nil {
+		t.Error("07d reads as a range")
+	}
+}
+
 // TestADecimalAverageRoundsATieAwayFromZero runs every case of
 // conformance/vectors/averages.json, which every language passes.
 func TestADecimalAverageRoundsATieAwayFromZero(t *testing.T) {

@@ -1,6 +1,7 @@
 // `@halogenhq/core/chart`: how a chart widget reads its buckets and comparisons. Only a renderer's widgets import it, so
 // it is an entry of its own, which the panel's shell leaves out.
-import type { Chart, Interval, StatComparison } from './contract.gen';
+import type { Chart, Interval, StatComparison, StatRange } from './contract.gen';
+import type { MessageKey, Replacements } from './i18n';
 
 export function isChartEmpty(chart: Chart): boolean {
     const points = chart.type === 'scatter' || chart.type === 'bubble';
@@ -59,4 +60,31 @@ export function comparisonChange(
     }).format(comparison.change);
     const direction = comparison.change > 0 ? 'up' : comparison.change < 0 ? 'down' : 'flat';
     return { text, direction };
+}
+
+// A stat's range as the contract writes it: the last days, as `30d`, the month so far, `mtd`, or the year so far, `ytd`.
+function rangeOf(range: StatRange): { days: number } | 'month' | 'year' | null {
+    if (range === 'mtd') return 'month';
+    if (range === 'ytd') return 'year';
+    const days = /^([1-9]\d*)d$/.exec(range);
+    return days ? { days: Number(days[1]) } : null;
+}
+
+type Message = { key: MessageKey; replacements: Replacements };
+
+// What a stat's range reads as in its picker. Null for text that isn't a range.
+export function statRangeMessage(range: StatRange): Message | null {
+    const of = rangeOf(range);
+    if (of === 'month') return { key: 'widgets.stats.ranges.month_to_date', replacements: {} };
+    if (of === 'year') return { key: 'widgets.stats.ranges.year_to_date', replacements: {} };
+    return of && { key: 'widgets.stats.ranges.days', replacements: { count: of.days } };
+}
+
+// How a stat's comparison reads: against as many days before its own, or under a range of the month or the year so far,
+// against the same stretch of the month or the year before.
+export function comparisonMessage(comparison: StatComparison, range?: StatRange): Message {
+    const of = range ? rangeOf(range) : null;
+    if (of === 'month') return { key: 'widgets.stats.compared_month', replacements: {} };
+    if (of === 'year') return { key: 'widgets.stats.compared_year', replacements: {} };
+    return { key: 'widgets.stats.compared', replacements: { count: comparison.days } };
 }

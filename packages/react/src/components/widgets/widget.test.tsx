@@ -2,7 +2,7 @@
 import { chartColor } from '@halogenhq/core';
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
@@ -279,6 +279,74 @@ describe('StatsOverviewWidget', () => {
         for (const tile of document.querySelectorAll('[data-halogen-stat]')) {
             expect(tile.querySelector('svg:not(dd svg, dt svg)')).toBeNull();
         }
+    });
+
+    it('reloads its own prop with the range that the user picks, once the save in flight has finished', async () => {
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+        const stat = {
+            label: 'New subscribers',
+            value: 38,
+            comparison: { change: 0.12, days: 30 },
+            range: '30d',
+            ranges: ['7d', '30d', '90d', 'mtd'] as [string, ...string[]],
+        };
+        render(
+            <StatsOverviewWidget data={{ stats: [stat] }} name="audience-overview" prop="widget:audience-overview" />,
+        );
+        const picker = await screen.findByRole('combobox', { name: 'Range of New subscribers' });
+        expect(picker.textContent).toBe('Last 30 days');
+        expect(screen.getByText('+12% vs the previous 30 days')).toBeTruthy();
+        fire('start', 'patch');
+        fireEvent.keyDown(picker, { key: 'ArrowDown' });
+        expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+            'Last 7 days',
+            'Last 30 days',
+            'Last 90 days',
+            'Month to date',
+        ]);
+        fireEvent.click(screen.getByRole('option', { name: 'Month to date' }));
+        await act(async () => {});
+        expect(reload).not.toHaveBeenCalled();
+
+        fire('finish', 'patch');
+        await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+        expect(reload.mock.calls[0][0]).toMatchObject({
+            only: ['widget:audience-overview'],
+            data: { 'audience-overview': { range: 'mtd' } },
+        });
+    });
+
+    it("compares the month or the year so far with the same stretch of the one before, and a screen's figure offers no picker", () => {
+        const ranged = (range: string, label: string) => ({
+            label,
+            value: 12,
+            comparison: { change: 0.5, days: 21 },
+            range,
+            ranges: ['30d', 'mtd', 'ytd'] as [string, ...string[]],
+        });
+        render(<StatsOverviewWidget data={{ stats: [ranged('mtd', 'This month'), ranged('ytd', 'This year')] }} />);
+        expect(screen.getByText('+50% vs the same period last month')).toBeTruthy();
+        expect(screen.getByText('+50% vs the same period last year')).toBeTruthy();
+        expect(screen.queryByRole('combobox')).toBeNull();
+    });
+
+    it('stretches the link of a figure that picks a range over its tile, with the picker outside the link', async () => {
+        const stat = {
+            label: 'New subscribers',
+            value: 38,
+            url: '/admin/forge/subscribers',
+            comparison: { change: null, days: 7 },
+            range: '7d',
+            ranges: ['7d', '30d'] as [string, ...string[]],
+        };
+        render(
+            <StatsOverviewWidget data={{ stats: [stat] }} name="audience-overview" prop="widget:audience-overview" />,
+        );
+        const link = screen.getByRole('link', { name: 'New subscribers' });
+        expect(link.getAttribute('href')).toBe('/admin/forge/subscribers');
+        const picker = await screen.findByRole('combobox', { name: 'Range of New subscribers' });
+        expect(link.contains(picker)).toBe(false);
+        expect(link.closest('[data-halogen-stat]')?.className.split(' ')).toContain('relative');
     });
 
     it('shows its empty state when it has no figures, with the empty-state pattern and no heading of its own', () => {
