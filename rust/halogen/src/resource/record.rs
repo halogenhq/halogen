@@ -3,6 +3,8 @@ use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
+use serde_json::{Map, Value};
+
 /// A record of a resource's model with its type erased, as the panel hands records between a
 /// resource's capabilities, which read it back as their model with
 /// [`downcast_ref`](Self::downcast_ref): borrowed for a call, or owned, as a relation manager's owner
@@ -14,6 +16,8 @@ pub struct ErasedRecord<'a> {
     record: Held<'a>,
     type_name: &'static str,
     resource: Cow<'a, str>,
+    // The values of the View page's sparkline entries, which queries of their own read beside the record.
+    trends: Option<Arc<Map<String, Value>>>,
 }
 
 enum Held<'a> {
@@ -28,6 +32,7 @@ impl<'a> ErasedRecord<'a> {
             record: Held::Borrowed(record),
             type_name: type_name::<M>(),
             resource: Cow::Borrowed(resource),
+            trends: None,
         }
     }
 
@@ -37,6 +42,7 @@ impl<'a> ErasedRecord<'a> {
             record: Held::Owned(Box::new(record)),
             type_name: type_name::<M>(),
             resource: Cow::Owned(resource.into()),
+            trends: None,
         }
     }
 
@@ -61,6 +67,7 @@ impl<'a> ErasedRecord<'a> {
             record: Held::Borrowed(self.as_any()),
             type_name: self.type_name,
             resource: Cow::Borrowed(&self.resource),
+            trends: self.trends.clone(),
         }
     }
 
@@ -86,6 +93,7 @@ impl<'a> ErasedRecord<'a> {
             record,
             type_name: held,
             resource,
+            ..
         } = self;
         match record {
             Held::Owned(record) => (**record)
@@ -109,6 +117,7 @@ impl<'a> ErasedRecord<'a> {
             record,
             type_name: held,
             resource,
+            ..
         } = self;
         match record {
             Held::Owned(record) => record
@@ -135,12 +144,24 @@ impl<'a> ErasedRecord<'a> {
         std::ptr::from_ref(self.as_any()).cast::<()>().addr()
     }
 
+    pub(crate) fn with_trends(mut self, trends: Map<String, Value>) -> Self {
+        self.trends = (!trends.is_empty()).then(|| Arc::new(trends));
+        self
+    }
+
+    // The values of the sparkline entry `name`, or `null` where the user may not list the records that it draws.
+    pub(crate) fn trend(&self, name: &str) -> Value {
+        let value = self.trends.as_ref().and_then(|trends| trends.get(name));
+        value.cloned().unwrap_or(Value::Null)
+    }
+
     // The same record, as a record of the resource whose slug is `resource`.
     pub(crate) fn of_resource<'b>(&'b self, resource: &'b str) -> ErasedRecord<'b> {
         ErasedRecord {
             record: Held::Borrowed(self.as_any()),
             type_name: self.type_name,
             resource: Cow::Borrowed(resource),
+            trends: self.trends.clone(),
         }
     }
 

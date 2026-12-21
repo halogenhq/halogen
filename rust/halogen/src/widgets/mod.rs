@@ -26,7 +26,8 @@ pub use aggregate::{
     PartitionLabels, PartitionValue, StatAggregate, Summable, Trend, TrendRow, TrendValue, Within,
 };
 pub(crate) use aggregate::{
-    OTHER, arranged, compared, decimal_average, grouped, last_buckets, other, ranked, zero_for_no_sum,
+    OTHER, TrendTable, Trends, arranged, compared, decimal_average, grouped, last_buckets, other, ranked,
+    zero_for_no_sum,
 };
 pub use chart::{ChartFilter, ChartWidget, Dataset};
 pub use halogen_macros::Widget;

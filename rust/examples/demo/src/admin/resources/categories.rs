@@ -1,13 +1,14 @@
 use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditAction, UrlAction, ViewAction};
 use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
-use halogen::table::{ColorColumn, SortDirection, Table, TextColumn};
+use halogen::table::{ColorColumn, SortDirection, SparklineColumn, Table, TextColumn};
+use halogen::widgets::Interval;
 use halogen::{Icon, ResourcePage, SubNavigation};
 
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::relation_managers::SectionCommentsRelationManager;
 use crate::admin::resources::PostResource;
-use crate::models::{Category, CategoryPolicy, Publication};
+use crate::models::{Category, CategoryPolicy, Post, Publication};
 
 /// The magazine's sections, in a tree. A section is a few fields, so the list creates and edits
 /// them in its modal, with no page of their own. Sections file the posts, so the newsroom finds
@@ -72,7 +73,8 @@ impl halogen::ResourceHooks for CategoryResource {
 
     /// The section's accent shows as its swatch, and a designer copies it into the website's theme.
     /// The magazine has a handful of sections, so the list shows them all on one page, and the
-    /// browser sorts and searches them without asking the server. The list keeps the order of the
+    /// browser sorts and searches them without asking the server. An editor sees which sections went
+    /// quiet in the last twelve weeks. The list keeps the order of the
     /// website's menu, which the editors change by dragging a section's row.
     fn table(table: Table<Category>) -> Table<Category> {
         table
@@ -85,6 +87,10 @@ impl halogen::ResourceHooks for CategoryResource {
                 TextColumn::count(Category::posts)
                     .label(Newsroom::CategoryPosts)
                     .sortable(),
+                SparklineColumn::trend(Category::posts, Post::published_at)
+                    .per(Interval::Week)
+                    .last(12)
+                    .label(Newsroom::CategoryPostsPerWeek),
             ))
             .client_side()
             .default_sort(Category::position, SortDirection::Asc)

@@ -311,6 +311,8 @@ fn checked() -> Vec<Checked> {
         SelectTable,
         Sidebar,
         Slider,
+        SparklineColumn,
+        SparklineEntry,
         Stat,
         StatComparison,
         StatProgress,

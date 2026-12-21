@@ -464,6 +464,7 @@
     "values.false": "Không",
     "values.empty": "Trống",
     "values.progress": ":value trên :max",
+    "values.sparkline": "Thấp nhất :min, cao nhất :max, gần nhất :last",
 
     "resources.pages.create.title": "Tạo :label",
     "resources.pages.create.breadcrumb": "Tạo",

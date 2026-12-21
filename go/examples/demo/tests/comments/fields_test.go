@@ -183,7 +183,7 @@ func TestAReadOnlyTableRefusesItsReorder(t *testing.T) {
 	tests.As(t, client, models.RoleEditor).WithoutRedirects().Get("/fixture/categories").AssertOK().AssertProp("resource.table.reorderable", true)
 }
 
-// The View page's infolist shows the count of its meetups.
+// The View page's infolist shows the count of its meetups, and draws this year's.
 type venue struct {
 	model.Model
 
@@ -196,18 +196,20 @@ type venue struct {
 type meetup struct {
 	model.Model
 
-	ID      int64  `json:"id"`
-	VenueID *int64 `json:"venue_id"`
-	Title   string `json:"title"`
-	Online  bool   `json:"online"`
+	ID       int64     `json:"id"`
+	VenueID  *int64    `json:"venue_id"`
+	Title    string    `json:"title"`
+	Online   bool      `json:"online"`
+	StartsAt time.Time `json:"starts_at"`
 }
 
-func TestACountEntryCountsTheRelatedResourcesRecordsForItsUser(t *testing.T) {
+func TestACountAndASparklineEntryReadTheRelatedResourcesRecordsForItsUser(t *testing.T) {
 	venues := panels.NewResource[venue]().
 		Policy(open[venue]()).
 		Table(func(v *venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) }).
 		Infolist(func(v *venue) *entries.Infolist {
-			return entries.New(entries.NewTextEntry(&v.Name), entries.NewCountTextEntry(&v.Meetups).Label("Meetups booked"))
+			return entries.New(entries.NewTextEntry(&v.Name), entries.NewCountTextEntry(&v.Meetups).Label("Meetups booked"),
+				entries.NewSparklineEntry(&v.Meetups, "starts_at").Per(schema.IntervalYear).Last(1))
 		})
 	// The meetups that authors may list are none, and the others list those
 	// held on site.
@@ -231,10 +233,18 @@ func TestACountEntryCountsTheRelatedResourcesRecordsForItsUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	year := time.Date(time.Now().UTC().Year(), time.January, 1, 0, 0, 0, 0, time.UTC)
+	thisYear, err := model.Query[meetup]().WhereEq("venue_id", busiest.ID).WhereEq("online", false).
+		WhereGe("starts_at", year).WhereLt("starts_at", year.AddDate(1, 0, 0)).Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	page := "/fixture/venues/" + strconv.FormatInt(busiest.ID, 10)
 
-	tests.As(t, client, models.RoleEditor).WithoutRedirects().Get(page).AssertOK().AssertProp("record.meetups_count", float64(onSite))
-	tests.As(t, client, models.RoleAuthor).WithoutRedirects().Get(page).AssertOK().AssertProp("record.meetups_count", nil)
+	tests.As(t, client, models.RoleEditor).WithoutRedirects().Get(page).AssertOK().AssertProp("record.meetups_count", float64(onSite)).
+		AssertProp("record.meetups_trend_starts_at", []any{float64(thisYear)})
+	tests.As(t, client, models.RoleAuthor).WithoutRedirects().Get(page).AssertOK().AssertProp("record.meetups_count", nil).
+		AssertProp("record.meetups_trend_starts_at", nil)
 }
 
 func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T) {

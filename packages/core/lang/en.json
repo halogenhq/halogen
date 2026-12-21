@@ -478,6 +478,7 @@
     "values.false": "No",
     "values.empty": "Empty",
     "values.progress": ":value of :max",
+    "values.sparkline": "Lowest :min, highest :max, last :last",
 
     "resources.pages.create.title": "Create :label",
     "resources.pages.create.breadcrumb": "Create",

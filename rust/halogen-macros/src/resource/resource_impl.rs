@@ -185,7 +185,10 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                     if let ::core::option::Option::Some(infolist) = infolist {
                         load_entry_relations(::core::slice::from_mut(&mut model), infolist, ::core::option::Option::None, user, related).await?;
                     }
-                    let record = ::halogen::ErasedRecord::owned(resource.slug(), model);
+                    let mut record = ::halogen::ErasedRecord::owned(resource.slug(), model);
+                    if let ::core::option::Option::Some(infolist) = infolist {
+                        record = infolist.with_trends_of(record, ::core::option::Option::None, user, related).await?;
+                    }
                     let read = ::halogen::macro_support::ReadRecord::with_decisions(record, decisions);
                     match user {
                         ::core::option::Option::Some(user) => {
@@ -216,7 +219,14 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                             load_entry_relations(&mut models, infolist, ::core::option::Option::None, user, related).await?;
                     }
                     let records = models.into_iter().map(|model| ::halogen::ErasedRecord::owned(resource.slug(), model));
-                    ::core::result::Result::Ok((records.collect(), is_complete))
+                    let mut records: ::std::vec::Vec<_> = records.collect();
+                    if let ::core::option::Option::Some(infolist) = infolist {
+                        let (trended, is_loaded) =
+                            infolist.with_trends(records, ::core::option::Option::None, user, related).await?;
+                        records = trended;
+                        is_complete &= is_loaded;
+                    }
+                    ::core::result::Result::Ok((records, is_complete))
                 })
             }
 
@@ -265,6 +275,7 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                         return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                     };
                     let record = ::halogen::ErasedRecord::new(resource.slug(), &model);
+                    let record = infolist.with_trends_of(record, ::core::option::Option::Some(section), user, related).await?;
                     let access = infolist.access_to(user, &record).await?;
                     infolist.lazy_entry_states(section, &record, &attributes, &access).await
                 })

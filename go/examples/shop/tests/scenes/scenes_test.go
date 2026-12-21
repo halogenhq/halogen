@@ -453,6 +453,7 @@ var scenes = map[string]func() resource{
 	"tables/icon-column/progress-column-5":            productTable(progresscolumn.StockColorsTable),
 	"tables/icon-column/progress-column-7":            productTable(progresscolumn.RunningLowTable),
 	"tables/icon-column/progress-column-8":            customerTable(progresscolumn.LoyaltyTable),
+	"tables/icon-column/sparkline-column-1":           customerTable(progresscolumn.OrdersPerMonthTable),
 	"tables/filters/query-filter-4":                   orderTable(queryfilter.OrdersTable),
 	"tables/layout/empty-state-1":                     func() resource { return emptystate.Products() },
 	"tables/search/sort-1":                            orderTable(sorts.OrdersTable),
@@ -489,6 +490,7 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/key-value-entry-4": productInfolist(iconentry.DetailedSpecificationsInfolist),
 	"infolists/icon-entry/progress-entry-1":  productInfolist(iconentry.StockInfolist),
 	"infolists/icon-entry/progress-entry-5":  productInfolist(iconentry.StockColorsInfolist),
+	"infolists/icon-entry/sparkline-entry-1": customerInfolist(iconentry.OrdersPerMonthInfolist),
 
 	"tables/editable-cells/1": func() resource {
 		return products().Form(editablecells.ProductForm).Table(editablecells.ProductsTable)

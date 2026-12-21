@@ -470,6 +470,8 @@ type Table struct {
 	Counts map[string]string
 	// Aggregates are the calculations loaded with the list, including counts.
 	Aggregates []Aggregate
+	// Trends are what the list's sparkline columns draw of related records.
+	Trends []Trend
 	// Related are the columns of the record that a belongs-to relationship
 	// relates to each record, by their names, which the list loads, and
 	// sorts by when they are sortable.
@@ -762,6 +764,7 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	}
 	narrowed.Aggregates = slices.DeleteFunc(slices.Clone(t.Aggregates), func(aggregate Aggregate) bool { return out(aggregate.Field.Column) })
 	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
+	narrowed.Trends = slices.DeleteFunc(slices.Clone(t.Trends), func(trend Trend) bool { return out(trend.Field.Column) })
 	narrowed.JoinRows = slices.DeleteFunc(slices.Clone(t.JoinRows), func(column JoinRowColumn) bool { return out(column.Field.Column) })
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
 	narrowed.HideMaximums(out)
@@ -1028,6 +1031,19 @@ type Aggregate struct {
 	Fn, Column string
 	Relation   Relation
 	Field      Field
+}
+
+// Trend describes what a sparkline draws of a relationship's records: an
+// aggregate of them per bucket of their date column, up to the current one.
+type Trend struct {
+	Field     Field
+	Relation  Relation
+	Date      string
+	Aggregate rows.Aggregate
+	Calendar  rows.Calendar
+	Last      int
+	// Related is the model of the relationship's records.
+	Related rows.Model
 }
 
 // Computed is a column whose value State computes from each record, a

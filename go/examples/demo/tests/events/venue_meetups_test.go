@@ -38,7 +38,7 @@ func TestAVenuesPageComesWithItsMeetupsAndBooksAnotherThere(t *testing.T) {
 	}
 }
 
-func TestAVenuesPageCountsItsMeetups(t *testing.T) {
+func TestAVenuesPageCountsItsMeetupsAndDrawsThemPerMonth(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	loft := room(t, client, "The busy loft", 40)
@@ -48,5 +48,6 @@ func TestAVenuesPageCountsItsMeetups(t *testing.T) {
 		}
 	}
 	moderator := tests.As(t, client, models.RoleModerator)
-	moderator.Get("/admin/forge/venues/"+strconv.FormatInt(loft.ID, 10)).AssertOK().AssertProp("record.meetups_count", float64(2))
+	moderator.Get("/admin/forge/venues/"+strconv.FormatInt(loft.ID, 10)).AssertOK().AssertProp("record.meetups_count", float64(2)).
+		AssertProp("record.meetups_trend_starts_at", []any{0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 2.})
 }

@@ -409,11 +409,14 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
 }
 
 #[laravel::test]
-async fn the_view_page_counts_the_meetups_booked_there_with_the_record(app: Application) -> laravel::Result<()> {
+async fn the_view_page_counts_the_meetups_booked_there_and_draws_them_per_month(
+    app: Application,
+) -> laravel::Result<()> {
     let forge = forge().await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
-    create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
-    create!(Meetup::factory() { title: "Go night", venue: &loft }).await?;
+    for title in ["Rust night", "Go night"] {
+        create!(Meetup::factory() { title, venue: &loft, starts_at: laravel::now().timestamp() }).await?;
+    }
     let counted = Queries::matching(|sql| {
         sql.contains("from meetups") && sql.contains("count(") && sql.contains("group by meetups.venue_id")
     });
@@ -426,7 +429,11 @@ async fn the_view_page_counts_the_meetups_booked_there_with_the_record(app: Appl
         .assert_halogen()
         .equals("resource.infolist.components.8.name", "meetups_count")
         .equals("resource.infolist.components.8.label", "Meetups booked")
-        .equals("record.meetups_count", 2);
+        .equals("record.meetups_count", 2)
+        .equals(
+            "record.meetups_trend_starts_at",
+            json!([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]),
+        );
     assert_eq!(counted.count(), 1, "one grouped query counts the bookings by venue");
     Ok(())
 }

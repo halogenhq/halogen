@@ -17,6 +17,13 @@ pub(super) fn entry_relation(entry: &EntryRelation) -> TokenStream {
         );
     }
     match &entry.value {
+        Some(RelationValue::Trend(RelatedColumn { model, column })) => quote_spanned!(span=>
+            ::halogen::entries::EntryRelation::aggregate(
+                ResourceModel::#relation,
+                ::halogen::table::RelationValue::Trend(::laravel::model::Column::name(&#model::#column)),
+                #key,
+            )
+        ),
         Some(RelationValue::Column(RelatedColumn { model, column })) => quote_spanned!(span=>
             ::halogen::entries::EntryRelation::column(
                 ResourceModel::#relation,
@@ -47,7 +54,7 @@ impl<'a> Aggregate<'a> {
     pub(super) fn of(value: &'a RelationValue, span: Span) -> Option<Self> {
         let name = |RelatedColumn { model, column }: &RelatedColumn| quote_spanned!(span=> ::laravel::model::Column::name(&#model::#column));
         let (method, column, value) = match value {
-            RelationValue::Column(_) => return None,
+            RelationValue::Column(_) | RelationValue::Trend(_) => return None,
             RelationValue::Count => (quote!(with_count), None, quote!(Count)),
             RelationValue::Exists => (quote!(with_exists), None, quote!(Exists)),
             RelationValue::Sum(related) => {
@@ -152,26 +159,34 @@ pub(super) struct Relations {
     pub(super) columns: Vec<TokenStream>,
 }
 
+// A trend has a key alone, since the list reads it apart from the rows' query.
 // The value comes from the relation field, so a model's `serde(rename_all)` doesn't change its key.
 pub(super) fn relations(shown: &[RelationColumn], exported: &[RelationColumn]) -> Relations {
     let exported = exported
         .iter()
         .filter(|column| shown.iter().all(|shown| shown.key() != column.key()));
-    let (keys, columns) = shown
+    let (keys, columns): (_, Vec<_>) = shown
         .iter()
         .map(|column| relation_column(column, &TokenStream::new()))
         .chain(exported.map(|column| relation_column(column, &quote!(.only_exported()))))
         .unzip();
-    Relations { keys, columns }
+    Relations {
+        keys,
+        columns: columns.into_iter().flatten().collect(),
+    }
 }
 
-fn relation_column(column: &RelationColumn, place: &TokenStream) -> (TokenStream, TokenStream) {
+fn relation_column(column: &RelationColumn, place: &TokenStream) -> (TokenStream, Option<TokenStream>) {
     let span = column.span();
     let relation = &column.relation;
     let name = relation_name(relation);
     let key = LitStr::new(&column.key(), span);
     let title = |RelatedColumn { model, column }: &RelatedColumn| quote_spanned!(span=> ::laravel::model::Column::name(&#model::#column));
     let (value, column) = match &column.value {
+        RelationValue::Trend(related) => {
+            let date = title(related);
+            (quote!(Trend(#date)), None)
+        }
         RelationValue::Column(related @ RelatedColumn { model, column }) => {
             let title = title(related);
             let fact = column_fact(&quote!(#model), column, &title);
@@ -182,7 +197,7 @@ fn relation_column(column: &RelationColumn, place: &TokenStream) -> (TokenStream
             )));
             (
                 quote!(Column(#title)),
-                quote_spanned!(span=> column(
+                Some(quote_spanned!(span=> column(
                     #key,
                     #name,
                     ResourceModel::#relation,
@@ -190,41 +205,45 @@ fn relation_column(column: &RelationColumn, place: &TokenStream) -> (TokenStream
                     #related.alone(),
                     #related.relates_one(),
                     |record: &ResourceModel| ::halogen::json::to_value(record.#relation.try_loaded()),
-                )),
+                ))),
             )
         }
         RelationValue::Count => (
             quote!(Count),
-            quote_spanned!(span=> count(#key, #name, ResourceModel::#relation, |record: &ResourceModel| {
-                ::core::result::Result::Ok(Value::from(record.#relation.count()))
-            })),
+            Some(
+                quote_spanned!(span=> count(#key, #name, ResourceModel::#relation, |record: &ResourceModel| {
+                    ::core::result::Result::Ok(Value::from(record.#relation.count()))
+                })),
+            ),
         ),
         RelationValue::Exists => (
             quote!(Exists),
-            quote_spanned!(span=> exists(#key, #name, ResourceModel::#relation, |record: &ResourceModel| {
-                ::core::result::Result::Ok(Value::from(record.#relation.exists()))
-            })),
+            Some(
+                quote_spanned!(span=> exists(#key, #name, ResourceModel::#relation, |record: &ResourceModel| {
+                    ::core::result::Result::Ok(Value::from(record.#relation.exists()))
+                })),
+            ),
         ),
         RelationValue::Sum(related @ RelatedColumn { model, column }) => {
             let title = title(related);
             (
                 quote!(Sum(#title)),
-                quote_spanned!(span=>
+                Some(quote_spanned!(span=>
                     sum(#key, #name, ResourceModel::#relation, #model::#column, |record: &ResourceModel| {
                         ::halogen::json::to_value(record.#relation.sum(#model::#column))
                     })
-                ),
+                )),
             )
         }
         RelationValue::Avg(related @ RelatedColumn { model, column }) => {
             let title = title(related);
             (
                 quote!(Avg(#title)),
-                quote_spanned!(span=>
+                Some(quote_spanned!(span=>
                     avg(#key, #name, ResourceModel::#relation, #model::#column, |record: &ResourceModel| {
                         ::halogen::json::to_value(record.#relation.avg(#model::#column))
                     })
-                ),
+                )),
             )
         }
     };
@@ -232,6 +251,6 @@ fn relation_column(column: &RelationColumn, place: &TokenStream) -> (TokenStream
         quote_spanned!(span=>
             ::halogen::table::RelationKey::new(ResourceModel::#relation, ::halogen::table::RelationValue::#value, #key)
         ),
-        quote_spanned!(span=> RelationColumn::#column #place),
+        column.map(|column| quote_spanned!(span=> RelationColumn::#column #place)),
     )
 }

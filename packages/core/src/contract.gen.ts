@@ -7255,7 +7255,10 @@ export type BuiltinColumn =
       } & TextInputColumn)
     | ({
           component: 'ProgressColumn';
-      } & ProgressColumn);
+      } & ProgressColumn)
+    | ({
+          component: 'SparklineColumn';
+      } & SparklineColumn);
 /**
  * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
  * timestamp as a date. A list shows its items, separated by commas or one per line.
@@ -7615,6 +7618,28 @@ export type ProgressColumn = ColumnBase & {
     thresholds?: ProgressThreshold[];
 };
 /**
+ * A column that draws the record's values, an array of numbers in the order of time, such as a section's posts
+ * per week, as a line without axes. Its text alternative gives the lowest, the highest and the last value. `null` and an empty array show the placeholder.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SparklineColumn".
+ */
+export type SparklineColumn = ColumnBase & {
+    /**
+     * The color of the line, `primary` unless set.
+     */
+    color?: Color;
+    /**
+     * Whether the values are ones that the server loads apart from the record, which the cell shows a
+     * placeholder for until the page's `lazyStates` holds them.
+     */
+    lazy?: boolean;
+    /**
+     * The text shown for a record without values.
+     */
+    placeholder?: string;
+};
+/**
  * A component that Halogen ships, with typed props. It converts into the open `Component` that a
  * `Form` carries, and the renderer tells built-ins apart by their `component`.
  *
@@ -7771,7 +7796,10 @@ export type BuiltinComponent =
       } & OneTimeCodeInput)
     | ({
           component: 'ProgressEntry';
-      } & ProgressEntry);
+      } & ProgressEntry)
+    | ({
+          component: 'SparklineEntry';
+      } & SparklineEntry);
 /**
  * A single-line input of text or a number. A number input's value is a JSON number, or `null` for
  * an empty input.
@@ -9921,6 +9949,18 @@ export type ProgressEntry = EntryBase & {
      * wins.
      */
     thresholds?: ProgressThreshold[];
+};
+/**
+ * An entry that draws the record's values, an array of numbers, as a `SparklineColumn` does.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SparklineEntry".
+ */
+export type SparklineEntry = EntryBase & {
+    /**
+     * The color of the line, `primary` unless set.
+     */
+    color?: Color;
 };
 /**
  * A filter that Halogen ships, with typed props. The renderer tells built-ins apart by their

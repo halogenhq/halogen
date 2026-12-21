@@ -17,8 +17,9 @@ use crate::form::field::FieldAbility;
 use crate::form::{IntoComponents, Shown, positions, tuples};
 use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
+use crate::panel_user::PanelUser;
 use crate::resource::unseen::Unseen;
-use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn, Related};
 use crate::schema::{self, Operation, Responsive, Visibility};
 
 /// A component of an `Infolist<M>`: an entry, or a layout that holds entries.
@@ -620,6 +621,64 @@ impl InfolistSpec {
         let aggregate = Some((TypeId::of::<R>(), value));
         self.all_entries()
             .any(|shown| shown.lazy == section && shown.entry.aggregate() == aggregate)
+    }
+
+    /// `records` with the values of the sparkline entries that the View page receives with a record, or
+    /// with `section` when it is the key of a lazy section, over the related records that the resources
+    /// in `related` let `user` reach, and whether the user may view the records of each. One query
+    /// reads an entry's values for all of `records`.
+    ///
+    /// # Errors
+    ///
+    /// When a policy or a query fails.
+    pub async fn with_trends<'r, U: PanelUser>(
+        &self,
+        records: Vec<ErasedRecord<'r>>,
+        section: Option<&str>,
+        user: Option<&U>,
+        related: Related<'_, U>,
+    ) -> laravel::Result<(Vec<ErasedRecord<'r>>, bool)> {
+        let mut found = vec![Map::new(); records.len()];
+        let mut is_loaded = true;
+        for shown in self.all_entries().filter(|shown| shown.lazy == section) {
+            let Some(trend) = shown.entry.trend() else {
+                continue;
+            };
+            let resource = related.iter().find(|(relation, _)| *relation == trend.relation());
+            let authorization = resource.map(|(_, resource)| resource.authorization());
+            let values = match authorization {
+                Some(authorization) if !authorization.can_view_any(user).await? => {
+                    is_loaded = false;
+                    continue;
+                }
+                Some(authorization) => trend.values(&records, |query| authorization.scope(user, query)).await?,
+                None => trend.values(&records, |query| query).await?,
+            };
+            for (found, values) in found.iter_mut().zip(values) {
+                found.insert(shown.entry.base().name().to_owned(), values);
+            }
+        }
+        let records = records.into_iter().zip(found);
+        Ok((
+            records.map(|(record, trends)| record.with_trends(trends)).collect(),
+            is_loaded,
+        ))
+    }
+
+    /// `record` as [`with_trends`](Self::with_trends) gives it.
+    ///
+    /// # Errors
+    ///
+    /// As [`with_trends`](Self::with_trends).
+    pub async fn with_trends_of<'r, U: PanelUser>(
+        &self,
+        record: ErasedRecord<'r>,
+        section: Option<&str>,
+        user: Option<&U>,
+        related: Related<'_, U>,
+    ) -> laravel::Result<ErasedRecord<'r>> {
+        let (mut records, _) = self.with_trends(vec![record], section, user, related).await?;
+        Ok(records.remove(0))
     }
 
     /// Lists in `list` the `visible_for` of the infolist's layouts, entries and URL actions.

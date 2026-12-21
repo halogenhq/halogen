@@ -314,7 +314,11 @@ func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.En
 		return states, err
 	}
 	for _, entry := range shown {
-		value, err := entry.State(ctx, record, attributes)
+		state := entry.State
+		if entry.Trend != nil {
+			state = trendState(*entry.Trend)
+		}
+		value, err := state(ctx, record, attributes)
 		if err != nil {
 			return states, err
 		}

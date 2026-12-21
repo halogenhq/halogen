@@ -6,7 +6,7 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{CellStates, Loader, related_loader};
+use super::{CellStates, Loader, keyed_loader, related_loader};
 use crate::action::ActionName;
 use crate::form::fields::rich_editor::sanitize_html;
 use crate::form::{self, List, RelatedValue};
@@ -333,21 +333,7 @@ impl<M, V> TextColumn<M, V, Loaded> {
     {
         let mut column = Self::of(Column::computed(name), None);
         column.spec.builtin.lazy = true;
-        column.spec.loader = Some(Box::new(move |records: &[ErasedRecord<'_>]| {
-            let keys: Vec<K> = records.iter().map(|record| key(record.typed())).collect();
-            let loading = load(keys.clone());
-            Box::pin(async move {
-                let values = loading.await?;
-                Ok(keys
-                    .iter()
-                    .map(|key| {
-                        values
-                            .get(key)
-                            .map_or(Value::Null, |value| serde_json::to_value(value).unwrap_or(Value::Null))
-                    })
-                    .collect())
-            })
-        }));
+        column.spec.loader = Some(keyed_loader(key, load));
         column
     }
 }

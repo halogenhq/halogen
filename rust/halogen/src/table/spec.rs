@@ -22,6 +22,7 @@ use crate::i18n::Label;
 use crate::resource::engine::viewer::ErasedUser;
 use crate::resource::{BoxFuture, DeclarationId, ErasedRecord, Labels, RecordFn, RecordOptions};
 use crate::schema::{self, Color, ColumnLayout, Icon};
+use crate::sparkline::RelatedTrend;
 
 /// What the panel reads of a column of a table.
 pub trait ColumnSpec: Send + Sync + 'static {
@@ -85,6 +86,12 @@ pub trait ColumnSpec: Send + Sync + 'static {
     /// The values of a column that one call reads for all of `records`, in their order, as a
     /// [`loaded`](TextColumn::loaded) column and a related value's do; none for any other column.
     fn load(&self, _records: &[ErasedRecord<'_>]) -> Option<BoxFuture<'static, Vec<Value>>> {
+        None
+    }
+
+    /// The trend of related records that a sparkline column draws, which the list reads for all of its
+    /// rows at once; none for any other column.
+    fn trend(&self) -> Option<&RelatedTrend> {
         None
     }
 }

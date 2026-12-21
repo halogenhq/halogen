@@ -91,7 +91,10 @@ impl Column {
 
     pub(crate) fn relation(source: RelationSource) -> Self {
         let name = match source.value() {
-            RelationValue::Column(name) | RelationValue::Sum(name) | RelationValue::Avg(name) => name,
+            RelationValue::Column(name)
+            | RelationValue::Sum(name)
+            | RelationValue::Avg(name)
+            | RelationValue::Trend(name) => name,
             RelationValue::Count => "count",
             RelationValue::Exists => "exists",
         };
@@ -217,6 +220,11 @@ impl Column {
     /// Whether the column shows what it computes from the record, rather than one of its attributes.
     pub fn is_computed(&self) -> bool {
         matches!(self.source, Source::Computed)
+    }
+
+    /// Whether the column shows a trend of related records, which the list reads apart from the rows.
+    pub(crate) fn is_trend(&self) -> bool {
+        matches!(self.source, Source::Relation(source) if matches!(source.value(), RelationValue::Trend(_)))
     }
 
     /// The `TypeId` of the join row whose column the column shows, for a column of a relation

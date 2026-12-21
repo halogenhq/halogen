@@ -188,6 +188,11 @@
             "types": "./dist/progress.d.ts",
             "import": "./dist/progress.js"
         },
+        "./sparkline": {
+            "@halogenhq/source": "./src/sparkline.ts",
+            "types": "./dist/sparkline.d.ts",
+            "import": "./dist/sparkline.js"
+        },
         "./page-cards": {
             "@halogenhq/source": "./src/page-cards.ts",
             "types": "./dist/page-cards.d.ts",

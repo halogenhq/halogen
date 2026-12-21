@@ -1,6 +1,6 @@
 use halogen::action::{self, EditAction};
 use halogen::custom::{CustomColumn, CustomEntry, CustomField};
-use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
+use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, SparklineEntry, TextEntry};
 use halogen::form::{
     Autocapitalize, Autocomplete, Fieldset, FileUpload, FileVisibility, Form, FormActions, FusedGroup, KeyValue,
     PanelLayout, Select, TextInput, ToggleButtons,
@@ -10,7 +10,7 @@ use halogen::schema::Alignment;
 use halogen::table::{
     CollapsiblePanel, ContainerSize, FontWeight, ImageColumn, Responsive, Split, Stack, Sum, Table, TextColumn,
 };
-use halogen::widgets::{WidgetPage, Widgets};
+use halogen::widgets::{Interval, WidgetPage, Widgets};
 use halogen::{HasIcon, HasOptions, Icon, ability};
 
 use crate::admin::actions::{LocateOnMap, ScheduleMeetup, meetups_nearby};
@@ -158,6 +158,12 @@ impl halogen::ResourceHooks for VenueResource {
             TextEntry::count(Venue::meetups)
                 .label(Newsroom::VenuesMeetupsBooked)
                 .numeric(0)
+                .column_span(1),
+            // The months when it is busy, which an organizer plans around.
+            SparklineEntry::trend(Venue::meetups, Meetup::starts_at)
+                .per(Interval::Month)
+                .last(12)
+                .label(Newsroom::VenuesMeetupsPerMonth)
                 .column_span(1),
             RepeatableEntry::relationship(Venue::meetups)
                 .label(Newsroom::VenuesMeetups)

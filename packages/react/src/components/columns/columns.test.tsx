@@ -5,6 +5,7 @@ import {
     type IconColumn,
     type ImageColumn,
     type ProgressColumn,
+    type SparklineColumn,
     type ResourceRecord,
     type TextColumn,
 } from '@halogenhq/core';
@@ -289,6 +290,29 @@ describe('ImageColumnCell', () => {
         expect([first.style.marginInlineStart, second.style.marginInlineStart]).toEqual(['0px', '-12px']);
         expect(second.style.boxShadow).toBe('0 0 0 3px var(--color-background)');
         expect(photos.querySelector('.flex-wrap')).not.toBeNull();
+    });
+});
+
+describe('SparklineColumnCell', () => {
+    const views: SparklineColumn & { component: 'SparklineColumn' } = { ...base, component: 'SparklineColumn' };
+    const cell = (value: unknown, record: ResourceRecord = {}, column: Partial<SparklineColumn> = {}) =>
+        render(<ColumnCell column={{ ...views, ...column }} value={value} record={record} />).container;
+
+    it('draws a line of the values, read as the lowest, the highest and the last', () => {
+        cell([2, 1200, 5]);
+        const line = screen.getByRole('img', { name: 'Lowest 2, highest 1,200, last 5' });
+        expect(line.querySelector('polyline')?.getAttribute('points')?.split(' ')).toHaveLength(3);
+    });
+
+    it('draws a single value as a level line', () => {
+        cell([4]);
+        const points = screen.getByRole('img').querySelector('polyline')?.getAttribute('points')?.split(' ') ?? [];
+        expect(points.map((point) => point.split(',')[1])).toEqual(['29', '29']);
+    });
+
+    it('shows the placeholder without values', () => {
+        expect(cell([], {}, { placeholder: 'No views' }).textContent).toBe('No views');
+        expect(screen.queryByRole('img')).toBeNull();
     });
 });
 

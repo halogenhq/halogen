@@ -16,6 +16,7 @@ mod key_value_entry;
 mod progress_entry;
 pub(crate) mod relation;
 mod repeatable_entry;
+mod sparkline_entry;
 mod spec;
 mod text_entry;
 
@@ -30,6 +31,7 @@ pub use progress_entry::ProgressEntry;
 pub use relation::EntryRelation;
 pub(crate) use relation::EntryRelationSpec;
 pub use repeatable_entry::{EntryItems, MAX_ITEMS_FOR_PROCESSING, RepeatableEntry, TableColumn};
+pub use sparkline_entry::SparklineEntry;
 pub(crate) use spec::{
     EntryBase, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states, translate_states,
 };

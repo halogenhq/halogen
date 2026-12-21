@@ -86,6 +86,7 @@ mod section;
 mod select;
 mod select_column;
 mod slider;
+mod sparkline;
 mod table;
 mod tabs;
 mod tags_input;
@@ -158,6 +159,7 @@ pub use select::{
 };
 pub use select_column::SelectColumn;
 pub use slider::Slider;
+pub use sparkline::{SparklineColumn, SparklineEntry};
 pub use table::{ColumnGroup, ColumnLayout, EmptyStateComponent, RECORD_COLOR, RecordClick, VerticalAlignment};
 pub use tabs::{Tab, Tabs};
 pub use tags_input::{SplitKey, TagsInput};
@@ -298,6 +300,8 @@ pub enum BuiltinComponent {
     OneTimeCodeInput(OneTimeCodeInput),
     /// A [`ProgressEntry`].
     ProgressEntry(ProgressEntry),
+    /// A [`SparklineEntry`].
+    SparklineEntry(SparklineEntry),
 }
 
 impl From<BuiltinComponent> for Component {
@@ -339,6 +343,8 @@ pub enum BuiltinColumn {
     TextInputColumn(TextInputColumn),
     /// A [`ProgressColumn`].
     ProgressColumn(ProgressColumn),
+    /// A [`SparklineColumn`].
+    SparklineColumn(SparklineColumn),
 }
 
 impl From<BuiltinColumn> for Column {

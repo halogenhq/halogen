@@ -43,6 +43,9 @@ type Entry struct {
 	// Aggregate, when set, is the aggregate of related records that it
 	// shows, which the page computes with the record.
 	Aggregate *Aggregate
+	// Trend, when set, is what a sparkline draws of related records, which
+	// the page computes with the record in place of State.
+	Trend *Trend
 	// Maximum, when set, is what fills a progress entry's bar on record.
 	Maximum *Maximum
 	// Items are the entries of each item of the list that it repeats, which
@@ -76,7 +79,7 @@ func TranslatableEntries(entries []Entry) []string {
 // IsComputed reports whether a function computes the entry's state, whatever
 // column has its name.
 func (e Entry) IsComputed() bool {
-	return e.Type == nil && len(e.Relations) == 0 && e.Aggregate == nil
+	return e.Type == nil && len(e.Relations) == 0 && e.Aggregate == nil && e.Trend == nil
 }
 
 // IsHiddenOn reports whether the page of operation leaves the entry out.

@@ -1,6 +1,6 @@
 ---
-title: IconColumn, ImageColumn, ColorColumn and ProgressColumn
-description: Show values as icons, images, color swatches or progress bars.
+title: IconColumn, ImageColumn, ColorColumn, ProgressColumn and SparklineColumn
+description: Show values as icons, images, color swatches, progress bars or sparklines.
 type: reference
 related:
   - tables/column-basics
@@ -225,3 +225,41 @@ The highest threshold reached wins. With no custom colors, the bar starts in the
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-9]
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-9]{meta='title="admin/customers.go"'}
+
+## SparklineColumn [#sparkline-column]
+
+Draw how a record’s related records come in, or any list of numbers, as a line without axes. Screen readers hear the lowest, the highest and the last value.
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/sparkline_column.rs#tables/icon-column/sparkline-column-1]{meta='title="src/admin/resources/customers.rs" preview="Customers beside a line of their orders per month: several peaks for Ethan Carter, and one at the end for Poppy Turner."'}
+
+::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/sparklines.go#tables/icon-column/sparkline-column-1]{meta='title="admin/customers.go"'}
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Source | `SparklineColumn::trend`, `SparklineColumn::loaded` | `NewSparklineColumn`, `NewLoadedSparklineColumn` | Bucket related records by a date, or load the numbers by key. |
+| Value | `count`, `sum`, `avg`, `min`, `max` | `Count`, `Sum`, `Avg`, `Min`, `Max` | Compute each bucket. A count is the default. |
+| Buckets | `per`, `last` | `Per`, `Last` | Set the interval and how many buckets to draw, the current one included. The default is the last 30 days. |
+| Color | `color` | `Color` | Replace the primary color. |
+| Missing value | `placeholder` | `Placeholder` | Show text for a record without numbers. |
+
+### Draw related records over time
+
+One query reads the values of every record on the page. Buckets follow UTC, a week starts on Monday and a bucket without records is 0. Records in the trash stay out. The list can't sort or search the column, and an export leaves it out.
+
+A table takes one trend of a relationship by a date, since the column is named after both, as `orders_trend_placed_at`.
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/sparkline_column.rs#tables/icon-column/sparkline-column-2]
+
+::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/sparklines.go#tables/icon-column/sparkline-column-2]{meta='title="admin/customers.go"'}
+
+:::go
+The relationship is a `has_many`, a `morph_many` or one through a join table. Another kind fails the boot.
+:::
+
+### Load the numbers from a service
+
+The loader takes the page’s keys and returns the numbers of each, in the order of time, as [`TextColumn` loads a value](relationship-columns.md#textcolumnloaded). The cells show a placeholder until the numbers arrive.
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/sparkline_column.rs#tables/icon-column/sparkline-column-3]
+
+::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/sparklines.go#tables/icon-column/sparkline-column-3]{meta='title="admin/products.go"'}

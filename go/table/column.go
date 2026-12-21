@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/safeurl"
+	"halogenhq.dev/halogen/internal/sparkline"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -37,6 +38,7 @@ type column[C any] struct {
 	// that the column shows.
 	joinRow   reflect.Type
 	joinField func() (row, field any)
+	trend     *sparkline.Trend
 
 	label    string
 	labelKey *i18n.Label
@@ -97,6 +99,8 @@ const (
 	kindComputed
 	// A column of the join row that links it to a relation manager's owner.
 	kindJoinRow
+	// What a sparkline draws of the records that a relationship relates to it.
+	kindTrend
 )
 
 // As Laravel Go's model tags name them.
@@ -399,6 +403,7 @@ type source struct {
 	field     bind.Field
 	related   *bind.RelatedColumn
 	aggregate *bind.Aggregate
+	trend     *bind.Trend
 	computed  *bind.Computed
 	joinRow   *bind.JoinRowColumn
 	sortBy    []string
@@ -414,6 +419,8 @@ func (c *column[C]) source(probe *bind.Probe) (source, error) {
 		return c.computedSource(probe)
 	case kindJoinRow:
 		return c.joinRowSource()
+	case kindTrend:
+		return c.trendSource(probe)
 	}
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {

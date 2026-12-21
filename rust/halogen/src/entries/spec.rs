@@ -12,6 +12,7 @@ use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Alignment, ColumnSpan, Operation, Responsive, Visibility};
+use crate::sparkline::RelatedTrend;
 use crate::url::is_safe_url;
 
 /// What the engine reads of an entry: a component that shows a value of the record. The page
@@ -109,6 +110,12 @@ pub trait EntrySpec: Send + Sync + 'static {
     /// The aggregate of a relation's records that the entry shows, which the View page's query
     /// computes with the record: the relation method, by its type, and what it computes.
     fn aggregate(&self) -> Option<(TypeId, RelationValue)> {
+        None
+    }
+
+    /// The trend of related records that a sparkline entry draws, which the View page reads beside the
+    /// record; none for any other entry.
+    fn trend(&self) -> Option<&RelatedTrend> {
         None
     }
 }

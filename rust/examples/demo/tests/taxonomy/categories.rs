@@ -4,15 +4,17 @@
 //! that holds every section on one page, which the browser sorts and searches. The editors keep them.
 
 use app::admin::resources::CategoryResource;
-use app::models::{Category, Role, User};
+use app::models::{Category, Post, Role, User};
 use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::macro_support::ResourceCapabilities;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
+use serde_json::{Value, json};
 
-use crate::support::{forge, staff};
+use crate::support::{Queries, forge, staff};
 
 const LIST: &str = "/admin/forge/categories";
 
@@ -461,5 +463,41 @@ async fn the_policys_view_lets_every_reader_open_a_section(app: Application) -> 
         .await
         .assert_halogen()
         .equals("can.news", ["view", "update", "delete"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn one_query_draws_each_sections_posts_per_week(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let busy = create!(Category::factory() { slug: "busy" }).recycle(&forge).await?;
+    for weeks in [0, 0, 2, 40] {
+        let published_at = laravel::now().minus(weeks.weeks()).timestamp();
+        create!(Post::factory().published() { category: &busy, published_at })
+            .recycle(&forge)
+            .await?;
+    }
+    let emptied = create!(Category::factory() { slug: "emptied" }).recycle(&forge).await?;
+    create!(Post::factory().published() { category: &emptied, published_at: laravel::now().timestamp() })
+        .recycle(&forge)
+        .await?
+        .delete()
+        .await?;
+    let trends = Queries::matching(|sql| sql.contains("from posts") && sql.contains("published_at >="));
+
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .index::<CategoryResource>()
+        .acting_as_past_challenge(&staff(Role::Editor).await?)
+        .await
+        .assert_halogen();
+    let drawn = |slug: &str| {
+        let rows = page.prop("records.data").and_then(Value::as_array).expect("the rows");
+        let row = rows.iter().find(|row| row["slug"] == slug).expect("the section");
+        row["posts_trend_published_at"].clone()
+    };
+    assert_eq!(drawn("busy"), json!([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2]));
+    assert_eq!(drawn("emptied"), json!([0; 12]), "a post in the trash isn't drawn");
+    assert_eq!(trends.count(), 1);
     Ok(())
 }

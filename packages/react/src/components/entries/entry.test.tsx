@@ -63,6 +63,19 @@ describe('EntryView', () => {
         expect(read()).toBe('6 of 100');
     });
 
+    it('draws a line of the record’s values, or its placeholder without any', () => {
+        const views: EntryComponent = {
+            component: 'SparklineEntry',
+            name: 'views',
+            label: 'Views',
+            placeholder: 'None',
+        };
+        const { container, rerender } = render(<EntryView component={views} value={[3, 1, 2]} />);
+        expect(screen.getByRole('img', { name: 'Lowest 1, highest 3, last 2' })).toBeTruthy();
+        rerender(<EntryView component={views} value={null} />);
+        expect(container.textContent).toContain('None');
+    });
+
     it('shows its placeholder, or a dash, without a value', () => {
         expect(shown(undefined, { ...entry, placeholder: 'Not saved yet' })).toBe('Not saved yet');
         cleanup();

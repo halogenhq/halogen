@@ -417,6 +417,21 @@ impl RowsOf<'_> {
             page.rows.push(row);
             keys.push(key);
         }
+        for column in table.shown_columns() {
+            let Some(trend) = column.trend() else {
+                continue;
+            };
+            let untrashed = engine.viewer().untrashed(trend.related()).await?;
+            let records: Vec<_> = records.iter(slug).collect();
+            let values = trend
+                .values(&records, |query| query.filter_some(untrashed.clone()))
+                .await?;
+            for (row, values) in page.rows.iter_mut().zip(values) {
+                if let Value::Object(row) = row {
+                    row.insert(column.column().name().to_owned(), values);
+                }
+            }
+        }
         // A loaded column reads its values for all the rows at once.
         if !page.lazy_states.is_empty() {
             let records: Vec<_> = records.iter(slug).collect();

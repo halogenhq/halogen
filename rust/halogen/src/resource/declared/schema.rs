@@ -57,11 +57,12 @@ impl<U: PanelUser> ResourceParts<U> {
     /// `model` that isn't one of `keys`, those that it reads of a row.
     pub fn unread_columns(&self, resource: &str, model: &str, keys: &[&str]) -> Vec<String> {
         let unread = |table: &TableSpec| {
-            // A computed column's value, and a relation manager's join row's, isn't an attribute.
+            // A computed column's value, a trend's, and a relation manager's join row's, isn't an attribute.
             let is_attribute = |name: &str| {
-                !table
-                    .iter_columns()
-                    .any(|column| (column.is_computed() || column.join_row_type().is_some()) && column.name() == name)
+                !table.iter_columns().any(|column| {
+                    let is_apart = column.is_computed() || column.is_trend() || column.join_row_type().is_some();
+                    is_apart && column.name() == name
+                })
             };
             let mut names = index_attributes(&self.declared_schema_of(table));
             names.retain(|name| !keys.contains(&name.as_str()) && is_attribute(name));

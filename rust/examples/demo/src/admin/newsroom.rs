@@ -567,6 +567,8 @@ pub enum Newsroom {
     CategoryAccent,
     #[key("categories.posts")]
     CategoryPosts,
+    #[key("categories.posts_per_week")]
+    CategoryPostsPerWeek,
     #[key("media.file_name")]
     FileName,
     #[key("media.file_name_help")]
@@ -735,6 +737,8 @@ pub enum Newsroom {
     VenuesNoPhotos,
     #[key("venues.meetups_booked")]
     VenuesMeetupsBooked,
+    #[key("venues.meetups_per_month")]
+    VenuesMeetupsPerMonth,
     #[key("venues.meetups")]
     VenuesMeetups,
     #[key("venues.no_meetups")]

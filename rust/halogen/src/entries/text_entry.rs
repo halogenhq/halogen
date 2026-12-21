@@ -65,7 +65,34 @@ struct TextEntrySpec {
 }
 
 /// Reads the value of the record whose key the entry's state holds.
-type Loader = Arc<dyn Fn(Value) -> BoxFuture<'static, Value> + Send + Sync>;
+pub(super) type Loader = Arc<dyn Fn(Value) -> BoxFuture<'static, Value> + Send + Sync>;
+
+/// The state of an entry that a [`Loader`] resolves: the record's key.
+pub(super) fn key_state<M: 'static, K: Serialize>(key: impl Fn(&M) -> K + Send + Sync + 'static) -> RecordFn<Value> {
+    RecordFn::new(move |record: &M| serde_json::to_value(key(record)).unwrap_or(Value::Null))
+}
+
+pub(super) fn keyed_loader<K, V, L, Fut>(load: L) -> Loader
+where
+    V: Serialize + Send + 'static,
+    K: DeserializeOwned + Eq + Hash + Clone + Send + Sync + 'static,
+    L: Fn(Vec<K>) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = laravel::Result<HashMap<K, V>>> + Send + 'static,
+{
+    let load = Arc::new(load);
+    Arc::new(move |key: Value| {
+        let load = Arc::clone(&load);
+        Box::pin(async move {
+            let Ok(key) = serde_json::from_value::<K>(key) else {
+                return Ok(Value::Null);
+            };
+            let values = load(vec![key.clone()]).await?;
+            Ok(values
+                .get(&key)
+                .map_or(Value::Null, |value| serde_json::to_value(value).unwrap_or(Value::Null)))
+        })
+    })
+}
 
 impl<M, V, S> std::fmt::Debug for TextEntry<M, V, S> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -138,21 +165,8 @@ impl<M: 'static, V> TextEntry<M, V, Loaded> {
         L: Fn(Vec<K>) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<HashMap<K, V>>> + Send + 'static,
     {
-        let state = RecordFn::new(move |record: &M| serde_json::to_value(key(record)).unwrap_or(Value::Null));
-        let mut entry = Self::of(EntryBase::computed(name, state), None);
-        let load = Arc::new(load);
-        entry.spec.loader = Some(Arc::new(move |key: Value| {
-            let load = Arc::clone(&load);
-            Box::pin(async move {
-                let Ok(key) = serde_json::from_value::<K>(key) else {
-                    return Ok(Value::Null);
-                };
-                let values = load(vec![key.clone()]).await?;
-                Ok(values
-                    .get(&key)
-                    .map_or(Value::Null, |value| serde_json::to_value(value).unwrap_or(Value::Null)))
-            })
-        }));
+        let mut entry = Self::of(EntryBase::computed(name, key_state(key)), None);
+        entry.spec.loader = Some(keyed_loader(load));
         entry
     }
 }

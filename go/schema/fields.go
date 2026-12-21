@@ -567,6 +567,21 @@ type ProgressThreshold struct {
 	From int64 `json:"from"`
 }
 
+// SparklineColumn is a column that draws the record's values, an array of numbers in the order of time,
+// such as a section's posts per week, as a line without axes. Its text alternative gives the lowest, the
+// highest and the last value. `null` and an empty array show the placeholder.
+type SparklineColumn struct {
+	ColumnBase
+
+	// Color is the color of the line, `primary` unless set.
+	Color Color `json:"color,omitzero"`
+	// Lazy is whether the values are ones that the server loads apart from the record, which the cell
+	// shows a placeholder for until the page's `lazyStates` holds them.
+	Lazy *bool `json:"lazy,omitzero"`
+	// Placeholder is the text shown for a record without values.
+	Placeholder *string `json:"placeholder,omitzero"`
+}
+
 // Radio is a choice of one option among radio buttons, all shown at once.
 type Radio struct {
 	FieldBase

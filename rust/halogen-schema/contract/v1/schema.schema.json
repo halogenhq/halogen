@@ -945,6 +945,27 @@
                         }
                     ],
                     "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `SparklineColumn`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "SparklineColumn"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/SparklineColumn"
+                        }
+                    ],
+                    "unevaluatedProperties": false
                 }
             ]
         },
@@ -958,7 +979,8 @@
                 "CheckboxColumn",
                 "SelectColumn",
                 "TextInputColumn",
-                "ProgressColumn"
+                "ProgressColumn",
+                "SparklineColumn"
             ]
         },
         "BuiltinComponent": {
@@ -2013,6 +2035,27 @@
                         }
                     ],
                     "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `SparklineEntry`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "SparklineEntry"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/SparklineEntry"
+                        }
+                    ],
+                    "unevaluatedProperties": false
                 }
             ]
         },
@@ -2067,7 +2110,8 @@
                 "ColorEntry",
                 "CodeEntry",
                 "OneTimeCodeInput",
-                "ProgressEntry"
+                "ProgressEntry",
+                "SparklineEntry"
             ]
         },
         "BuiltinFilter": {
@@ -9218,6 +9262,50 @@
                 {
                     "const": ";",
                     "description": "A semicolon."
+                }
+            ]
+        },
+        "SparklineColumn": {
+            "description": "A column that draws the record's values, an array of numbers in the order of time, such as a section's posts\nper week, as a line without axes. Its text alternative gives the lowest, the highest and the last value. `null` and an empty array show the placeholder.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/ColumnBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "color": {
+                            "$ref": "#/$defs/Color",
+                            "description": "The color of the line, `primary` unless set."
+                        },
+                        "lazy": {
+                            "description": "Whether the values are ones that the server loads apart from the record, which the cell shows a\nplaceholder for until the page's `lazyStates` holds them.",
+                            "type": "boolean"
+                        },
+                        "placeholder": {
+                            "description": "The text shown for a record without values.",
+                            "type": "string"
+                        }
+                    }
+                }
+            ]
+        },
+        "SparklineEntry": {
+            "description": "An entry that draws the record's values, an array of numbers, as a `SparklineColumn` does.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/EntryBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "color": {
+                            "$ref": "#/$defs/Color",
+                            "description": "The color of the line, `primary` unless set."
+                        }
+                    }
                 }
             ]
         },

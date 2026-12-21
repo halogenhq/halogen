@@ -4,7 +4,7 @@
 
 use crate::{Built, support};
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
 use halogen::action::{
@@ -14,7 +14,7 @@ use halogen::action::{
 };
 use halogen::entries::{
     CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, InfolistActions, KeyValueEntry,
-    ProgressEntry, RepeatableEntry, TableColumn, TextEntry,
+    ProgressEntry, RepeatableEntry, SparklineEntry, TableColumn, TextEntry,
 };
 use halogen::form::FormState;
 use halogen::form::{
@@ -40,8 +40,8 @@ use halogen::table::{
     Average, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, ColumnManagerLayout, Count, CustomSummary,
     DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn,
     ProgressColumn, QueryBuilder, QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey, RelationValue,
-    SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn,
-    TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
+    SelectColumn, SelectConstraint, SelectFilter, SparklineColumn, Split, Stack, Sum, Table, TableDensity,
+    TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -52,8 +52,9 @@ use halogen::{
     HasRelation, Icon, ModelResource, PanelPage, RecordAbility, ResourcePage, RowPatch, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
-use laravel::db::Json;
+use laravel::db::{self, Json};
 use laravel::hash::PasswordHash;
+use laravel::model::model;
 use laravel::time::{Timestamp, Weekday, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -133,6 +134,7 @@ support::model!(Staff {
     website: Option<String>,
     password: PasswordHash,
     avatar: Option<String>,
+    created_at: Timestamp,
 });
 
 support::model!(Comment { id: i64, body: String });
@@ -226,6 +228,16 @@ impl Authenticatable for Editor {
 }
 
 fn author(_: &Post) {}
+
+/// What a post's sparkline draws, which the corpus never reads.
+#[model]
+struct Remark {
+    id: i64,
+}
+
+fn comments(_: &Post) -> db::Builder<Remark> {
+    Remark::query()
+}
 
 fn agenda(_: &Meetup) {}
 
@@ -1828,6 +1840,27 @@ fn progress_entry() -> Vec<Built> {
     )]
 }
 
+fn sparkline_entry() -> Vec<Built> {
+    let trend = RelationValue::Trend("created_at");
+    vec![Built::infolist(
+        Infolist::with_relations([EntryRelation::aggregate(comments, trend, "comments_trend_created_at")])
+            .components((
+                SparklineEntry::trend(comments, Staff::created_at)
+                    .per(Interval::Week)
+                    .last(4)
+                    .label("Comments per week"),
+                SparklineEntry::loaded("views", |_: &Post| 0_i64, daily_views)
+                    .color(Color::Info)
+                    .placeholder("Not measured"),
+            ))
+            .to_schema(),
+    )]
+}
+
+async fn daily_views(_: Vec<i64>) -> laravel::Result<HashMap<i64, Vec<f64>>> {
+    Ok(HashMap::new())
+}
+
 fn image_entry() -> Vec<Built> {
     vec![Built::infolist(
         Infolist::<Post>::new()
@@ -2104,6 +2137,24 @@ fn progress_column() -> Vec<Built> {
                     .color(Color::Info)
                     .placeholder("Not measured"),
                 ProgressColumn::new(Post::fee).max_value(2000.0).lower_is_better(),
+            ))
+            .to_schema(),
+    )]
+}
+
+fn sparkline_column() -> Vec<Built> {
+    let trend = RelationValue::Trend("created_at");
+    vec![Built::table(
+        Table::<Post>::with_relation_keys([RelationKey::new(comments, trend, "comments_trend_created_at")])
+            .columns((
+                TextColumn::new(Post::title),
+                SparklineColumn::trend(comments, Staff::created_at)
+                    .per(Interval::Week)
+                    .last(4)
+                    .label("Comments per week")
+                    .color(Color::Info)
+                    .placeholder("No comments"),
+                SparklineColumn::loaded("views", |_: &Post| 0_i64, daily_views),
             ))
             .to_schema(),
     )]
@@ -3377,6 +3428,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("icon-entry", icon_entry),
         ("image-entry", image_entry),
         ("progress-entry", progress_entry),
+        ("sparkline-entry", sparkline_entry),
         ("key-value-entry", key_value_entry),
         ("repeatable-entry", repeatable_entry),
         ("infolist-layouts", infolist_layouts),
@@ -3386,6 +3438,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("icon-column", icon_column),
         ("icon-column-labels", icon_column_labels),
         ("progress-column", progress_column),
+        ("sparkline-column", sparkline_column),
         ("column-details", column_details),
         ("image-column", image_column),
         ("column-presentation", column_presentation),

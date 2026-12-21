@@ -4,13 +4,17 @@ pub(super) mod icon_column;
 pub(crate) mod image_column;
 pub(super) mod progress_column;
 pub(crate) mod select_column;
+pub(super) mod sparkline_column;
 pub(crate) mod text_column;
 pub(super) mod text_input_column;
 pub(super) mod toggle_column;
 
 use std::any::Any;
+use std::collections::HashMap;
+use std::hash::Hash;
 use std::sync::Arc;
 
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::form::{Field, Read, RelatedValue};
@@ -19,6 +23,33 @@ use crate::schema::{self, CellState, Color, Icon, Operation};
 
 // Reads a page's values of a column at once, in the order of its records.
 pub(crate) type Loader = Box<dyn Fn(&[ErasedRecord<'_>]) -> BoxFuture<'static, Vec<Value>> + Send + Sync>;
+
+// `load` takes the keys that `key` gives the records and answers a map from each to its value.
+pub(crate) fn keyed_loader<M, K, V, F, L, Fut>(key: F, load: L) -> Loader
+where
+    M: 'static,
+    V: Serialize + Send + 'static,
+    K: Eq + Hash + Clone + Send + Sync + 'static,
+    F: Fn(&M) -> K + Send + Sync + 'static,
+    L: Fn(Vec<K>) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = laravel::Result<HashMap<K, V>>> + Send + 'static,
+{
+    Box::new(move |records: &[ErasedRecord<'_>]| {
+        let keys: Vec<K> = records.iter().map(|record| key(record.typed())).collect();
+        let loading = load(keys.clone());
+        Box::pin(async move {
+            let values = loading.await?;
+            Ok(keys
+                .iter()
+                .map(|key| {
+                    values
+                        .get(key)
+                        .map_or(Value::Null, |value| serde_json::to_value(value).unwrap_or(Value::Null))
+                })
+                .collect())
+        })
+    })
+}
 
 // The future outlives the page's borrowed records, so it loads from clones of them.
 pub(crate) fn related_loader<M, R>(value: R) -> Loader

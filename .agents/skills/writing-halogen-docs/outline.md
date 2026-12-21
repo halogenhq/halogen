@@ -217,7 +217,7 @@ Shape a scoped list and its controls. Look up columns and filters separately. Ke
 | `text-column` |  | Find every text column option and its formatting reference. |
 | `text-formatting` |  | Format dates, numbers, money, lists, Markdown and HTML. |
 | `relationship-columns` |  | Show related attributes, counts, aggregates and computed values. |
-| `icon-column` |  | Map values, lists and existence checks to icons. |
+| `icon-column` |  | Map values, lists and existence checks to icons, and draw images, colors, progress bars and sparklines. |
 | `progress-column` |  | Show a number as a bar toward a maximum. |
 | `image-column` |  | Show images in a cell. |
 | `color-column` |  | Display colour values as swatches. |
