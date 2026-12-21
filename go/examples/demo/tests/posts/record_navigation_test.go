@@ -84,7 +84,7 @@ func TestPreviousAndNextLeadThroughEachListInItsOrder(t *testing.T) {
 						want.Next = &keys[i+1]
 					}
 					if got := navigationOf(t, as, resource+"/"+key+"/edit", carried); !same(got, want) {
-						t.Errorf("record %s: %s, not %s", key, written(got), written(want))
+						t.Errorf("record %s: %s, not %s", key, encoded(got), encoded(want))
 					}
 				}
 			})
@@ -93,10 +93,10 @@ func TestPreviousAndNextLeadThroughEachListInItsOrder(t *testing.T) {
 }
 
 func same(a, b schema.RecordNavigation) bool {
-	return written(a) == written(b)
+	return encoded(a) == encoded(b)
 }
 
-func written(n schema.RecordNavigation) string {
+func encoded(n schema.RecordNavigation) string {
 	encoded, _ := json.Marshal(n)
 
 	return string(encoded)
