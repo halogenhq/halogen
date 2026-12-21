@@ -169,7 +169,7 @@ A successful hook sends changes as percent-encoded JSON in `halogen-form-state`.
 ## See also
 
 - How-to: [Compose sections, columns and tabs](compose.md)
-- Reference: [Action modals](../actions/modals.md)
+- Reference: [Action modals](../../actions/modals.md)
 - Reference: [Live fields](../forms/live-fields.md)
 - Explanation: [Layout components](index.md)
 - Testing: [Test forms](../testing/forms.md)

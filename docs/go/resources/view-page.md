@@ -42,7 +42,7 @@ The View page offers **Edit** to the users who may update the order. `ViewHeader
 
 ::include[../../../go/examples/shop/docs/resources/view-page/header/orders.go#resources/view-page/4]{meta='title="admin/orders.go"'}
 
-The `packingSlip` helper builds an `action.URLAction` from the order's number, and your application serves and authorizes the print route. A URL action runs nothing on the server, and a record whose URL is empty, or whose scheme is none of `http`, `https`, `mailto` and `tel`, doesn't show it. Halogen checks each [header action](../actions/placing-actions.md) that runs on the record, as [Write an action](../actions/write-an-action.md) describes.
+The `packingSlip` helper builds an `action.URLAction` from the order's number, and your application serves and authorizes the print route. A URL action runs nothing on the server, and a record whose URL is empty, or whose scheme is none of `http`, `https`, `mailto` and `tel`, doesn't show it. Halogen checks each [header action](../../actions/placing-actions.md) that runs on the record, as [Write an action](../../actions/index.md#write-an-action) describes.
 
 ## Read without leaving the list
 

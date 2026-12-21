@@ -51,7 +51,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Browser controls](#client-actions) | `action.NewSetClientAction`, `action.NewCopyClientAction` | Words or a catalog label, and field pointers | Adds an operation that runs in the browser. |
 | [Placement](#actions) | `ColumnSpan`, `ColumnStart`, `ColumnOrder` | Fixed or responsive values | Places the row in its parent grid. |
 
-[Field basics](field-basics.md) covers the field that holds an action, and [Action definitions and results](../actions/reference.md) the trigger's own options, such as `Label`, `Icon`, `Color` and `Tooltip`.
+[Field basics](field-basics.md) covers the field that holds an action, and [Action definitions and results](../../actions/reference.md) the trigger's own options, such as `Label`, `Icon`, `Color` and `Tooltip`.
 
 ## Server action contract [#formaction]
 
@@ -125,5 +125,5 @@ The label gives the action's kebab-case name. `Label`, `Icon`, `Color`, `Tooltip
 
 - How-to: [React to input on the server](live-fields.md)
 - Reference: [TextInput](text-input.md#suffix_action)
-- How-to: [Write an action](../actions/write-an-action.md)
+- How-to: [Write an action](../../actions/index.md#write-an-action)
 - Testing: [Test actions](../testing/actions.md)

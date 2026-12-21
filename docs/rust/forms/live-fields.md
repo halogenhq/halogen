@@ -48,7 +48,7 @@ Inside a [repeater](repeater.md) or a [builder](builder.md), the hook's state is
 
 A [schema page](../../panels/pages.md#schema-pages) with `submit` runs its hooks over its input type. A [relation manager's](../resources/relation-managers.md) form works on the related model, so an items manager can reuse `fill_unit_price`.
 
-An [action](../actions/index.md)'s modal runs its hooks over the action's input. `ShipWithCarrier` asks for a carrier and a tracking number in `ShipInput`, and choosing UPS sets the number to `1Z` for the user to complete.
+An [action](../../actions/index.md)'s modal runs its hooks over the action's input. `ShipWithCarrier` asks for a carrier and a tracking number in `ShipInput`, and choosing UPS sets the number to `1Z` for the user to complete.
 
 ::include[../../../rust/examples/shop/docs/forms/src/live_fields.rs#forms/live-fields/4]{meta='title="src/admin/actions/ship_with_carrier.rs"'}
 

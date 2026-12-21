@@ -51,7 +51,7 @@ Halogen uses Filament's entry names and ties each builder to a Rust value type. 
 ## Guides
 
 - [Add a View page](../resources/view-page.md) for a record summary.
-- [Ask for input in a modal](../actions/modals.md) when the user must also submit a decision.
+- [Ask for input in a modal](../../actions/modals.md) when the user must also submit a decision.
 
 ## Reference
 

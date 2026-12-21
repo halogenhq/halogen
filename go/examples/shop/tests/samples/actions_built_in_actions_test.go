@@ -13,7 +13,7 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
-	builtin "shop/docs/actions/built-in-actions/admin"
+	builtin "shop/docs/actions/reference/builtinactions"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

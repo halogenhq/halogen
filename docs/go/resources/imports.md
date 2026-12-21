@@ -60,7 +60,7 @@ A supplier's price list changes existing products and adds none. This import mat
 
 ## Collect import options
 
-`Options` adds fields to the dialog, under the file's columns. Its function receives a probe of a struct, and each field points at one of its members, as in an [action's modal](../actions/modals.md). After a trade fair, the team gives every customer that the file adds one discount.
+`Options` adds fields to the dialog, under the file's columns. Its function receives a probe of a struct, and each field points at one of its members, as in an [action's modal](../../actions/modals.md). After a trade fair, the team gives every customer that the file adds one discount.
 
 ::include[../../../go/examples/shop/docs/resources/imports/options/customers.go#resources/imports/4]{meta='title="admin/customers.go"'}
 

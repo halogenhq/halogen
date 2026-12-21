@@ -61,7 +61,7 @@ A supplier's price list changes existing products and adds none. This import mat
 
 ## Collect import options
 
-`ImportAction::options` adds fields to the dialog, under the file's columns. Derive `halogen::Input` on a struct, and bind each field to one of its keys, as an [action's modal](../actions/modals.md) does. After a trade fair, the team gives every customer that the file adds one discount.
+`ImportAction::options` adds fields to the dialog, under the file's columns. Derive `halogen::Input` on a struct, and bind each field to one of its keys, as an [action's modal](../../actions/modals.md) does. After a trade fair, the team gives every customer that the file adds one discount.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/imports.rs#resources/imports/4]{meta='title="src/admin/resources/customers.rs"'}
 

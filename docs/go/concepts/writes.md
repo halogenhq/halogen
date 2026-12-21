@@ -43,7 +43,7 @@ The files of a save follow its transaction. Once it commits, Halogen deletes the
 
 A save in a transaction reads the record again with `LockForUpdate`, authorizes it again and checks the form's lock again, since another write may have come first. A version is compared with that row. Without the lock, two saves could read the same version, both pass and overwrite each other.
 
-A rollback covers the database work on its connection. It can't recall an email or reverse a call to a remote API. Put such an effect in a listener that runs after the commit, or in a job that decides how it retries. An action whose user waits for a service's answer [leaves the transaction](../actions/write-an-action.md#call-a-service).
+A rollback covers the database work on its connection. It can't recall an email or reverse a call to a remote API. Put such an effect in a listener that runs after the commit, or in a job that decides how it retries. An action whose user waits for a service's answer [leaves the transaction](../../actions/index.md#call-a-service).
 
 A bulk run has an outcome for each record. One order can ship while the policy refuses another in the same selection, unless the action is `Atomic`.
 

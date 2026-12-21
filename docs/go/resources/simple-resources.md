@@ -55,7 +55,7 @@ To edit a name in a side panel, give the resource's `RecordActions` an `action.N
 
 ::include[../../../go/examples/shop/docs/resources/simple-resources/slide/categories.go#resources/simple-resources/2]{meta='title="admin/categories.go"'}
 
-The [modal's layout](../actions/modals.md#shape-the-modal) leaves authorization and saving unchanged.
+The [modal's layout](../../actions/modals.md#shape-the-modal) leaves authorization and saving unchanged.
 
 ## Control repeated creation
 
@@ -69,6 +69,6 @@ Test both direct URLs and denied submissions, since a hidden button doesn't stop
 
 ## See also
 
-- How-to: [Ask for input in a modal](../actions/modals.md)
+- How-to: [Ask for input in a modal](../../actions/modals.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

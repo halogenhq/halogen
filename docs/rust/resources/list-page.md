@@ -79,9 +79,9 @@ A record without a value shows an empty cell, or the column's `placeholder`. Add
 | `add_column` | `PanelColumn` | The list's `view_any` |
 | `add_filter` | `PanelFilter` | The list's `view_any` |
 
-The policy checks access again when an action runs. An out-of-scope record returns `404`. A policy denial returns `403`. Sensitive actions can [ask for a password](../actions/confirmation.md#ask-for-the-password-first). An action that writes beyond the record's columns, such as a plugin's own table, [reports what it changed](activity-log.md#record-an-actions-own-changes) for the activity log.
+The policy checks access again when an action runs. An out-of-scope record returns `404`. A policy denial returns `403`. Sensitive actions can [ask for a password](../../actions/modals.md#ask-for-the-password-first). An action that writes beyond the record's columns, such as a plugin's own table, [reports what it changed](activity-log.md#record-an-actions-own-changes) for the activity log.
 
-With `database_transactions`, the action locks each record from the check through completion. Bulk runs normally use a transaction per record. An [atomic run](../actions/bulk-actions.md#run-on-all-or-none) uses one for the selection, even when the panel disables transactions. A failure rolls back the selection and marks the other rows unattempted. A skip rolls back its own row. Stores refuse atomic runs before writing.
+With `database_transactions`, the action locks each record from the check through completion. Bulk runs normally use a transaction per record. An [atomic run](../../actions/bulk-actions.md#run-on-all-or-none) uses one for the selection, even when the panel disables transactions. A failure rolls back the selection and marks the other rows unattempted. A skip rolls back its own row. Stores refuse atomic runs before writing.
 
 Boot rejects duplicate names, rate limits and file inputs on these additions. Record and bulk actions can't require restore or force-delete access. Only bulk actions accept `atomic`, `success_notification_title` or `failure_notification_title`.
 

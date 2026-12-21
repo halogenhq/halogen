@@ -1,5 +1,4 @@
-// Package admin holds the actions of the page "Ask for input in a modal"
-// (docs/go/actions/modals.md).
+// Package admin holds the action samples for docs/actions/modals.md.
 package admin
 
 //#region actions/modals/1

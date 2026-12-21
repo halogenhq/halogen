@@ -58,7 +58,7 @@ Halogen records the panel's own work as it dispatches its [write events](../refe
 
 The changes cover the form's fields, and a [secret](#keep-a-secret-out) is stored as `[redacted]`. An action's run adds [what the action reports](#record-an-actions-own-changes) that it changed beyond them.
 
-An [action on no record](../actions/placing-actions.md#run-an-action-on-no-record) writes an entry once its `Handle` succeeds, with the action's name as its event and no changes. Where the action shows decides what the entry is under.
+An [action on no record](../../actions/placing-actions.md#run-an-action-on-no-record) writes an entry once its `Handle` succeeds, with the action's name as its event and no changes. Where the action shows decides what the entry is under.
 
 | Where the action shows | The entry's resource |
 |---|---|
@@ -90,7 +90,7 @@ List the action on the products with `RecordActions(action.NewRecordAction(SetRe
 
 `Changed` adds the change to the run's `ActionRan`, or to the record's `BulkActionRan` on each record of a bulk run, in [`ActionChanges`](../reference/events.md#write-events). The log stores it after the form's changes, under its name and its label. The timeline and the Activity page show it there to every reader of the entry, since no field's `VisibleFor` covers it. Call `Secret` on a change that no reader may see, and its values that aren't `nil` read `[redacted]`, as a secret field's do.
 
-A change belongs to a run on one record: a record action's, a bulk action's on each record, and those that [`ResourcesFunc`](list-page.md#add-actions-and-columns-to-every-resource) adds. Anywhere else, `Changed` returns an error, which fails the run when `Handle` returns it: a bulk action that receives every record at once, an action on no record and a form action. It also refuses a change without a name or a label, and a value that doesn't encode as JSON. A run that fails or rolls back records none of its changes, and an [undo](../actions/undo.md) puts back the form's fields alone.
+A change belongs to a run on one record: a record action's, a bulk action's on each record, and those that [`ResourcesFunc`](list-page.md#add-actions-and-columns-to-every-resource) adds. Anywhere else, `Changed` returns an error, which fails the run when `Handle` returns it: a bulk action that receives every record at once, an action on no record and a form action. It also refuses a change without a name or a label, and a value that doesn't encode as JSON. A run that fails or rolls back records none of its changes, and an [undo](../../actions/results.md#undo) puts back the form's fields alone.
 
 ## Keep a secret out of the log [#keep-a-secret-out]
 
@@ -192,7 +192,7 @@ Add **My changes** with a URL built for the signed-in user, and reuse the page's
 
 Each actor that `ActivityURL` receives adds a user to the filter. `ActivityURLIn` builds the URL in another panel. A filter grants nothing, and a refused visit answers `403`.
 
-On a member's record, pass the member to `ActivityURL` in a [URL action](../actions/url-actions.md).
+On a member's record, pass the member to `ActivityURL` in a [URL action](../../actions/placing-actions.md#url-actions).
 
 ## Record background work
 

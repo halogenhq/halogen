@@ -108,7 +108,7 @@ Use a [one-time code input](../rust/forms/one-time-code-input.md) for enrollment
 
 ## Restore access after device loss
 
-Call this reset from an authorized [record action](../rust/actions/write-an-action.md). Disable any custom providers too.
+Call this reset from an authorized [record action](../actions/index.md). Disable any custom providers too.
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/5]{meta='title="src/admin/actions/reset_second_factors.rs"'}
 

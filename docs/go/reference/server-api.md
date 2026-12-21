@@ -31,7 +31,7 @@ Each path below is relative to the module. Application code imports these packag
 | Package | What to look up |
 |---|---|
 | `accounts` | [Account flows](../../users-and-access/index.md): login, registration, password reset, email verification and change, impersonation, social login and second factors |
-| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results, the resource abilities that a panel-wide action checks, and `Changed` with `NewChange`, which report what a run on one record changed beyond its form |
+| `action` | [Record, bulk, page and form actions](../../actions/index.md), definitions, built-ins, results, the resource abilities that a panel-wide action checks, and `Changed` with `NewChange`, which report what a run on one record changed beyond its form |
 | `activitylog` | `New`, which keeps the [activity log](../resources/activity-log.md) in a table: it writes the entries and reads them for the timelines and the Activity page |
 | `ai` | What each resource [opens to AI](../../integrations/resource-access.md), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../../integrations/access.md), and the [OAuth server](../../integrations/oauth.md), through which AI clients and scripts act as a user |
 | `api` | [The panel's HTTP API](../../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |

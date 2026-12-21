@@ -21,7 +21,7 @@ Find the panel and resource in the [registration error](../concepts/type-safety.
 its list's header actions hold the mark-as-shipped action, which runs on a record, and the page has none: show it in RecordActions, EditHeaderActions or ViewHeaderActions
 ```
 
-Move the action to the row, Edit page or View page so the handler receives an order. For a selection, register a [bulk action](../actions/bulk-actions.md) in `ToolbarActions`.
+Move the action to the row, Edit page or View page so the handler receives an order. For a selection, register a [bulk action](../../actions/bulk-actions.md) in `ToolbarActions`.
 
 ```text
 its record actions hold the sync-orders action, which runs on no record: show it in a page's header actions or in ToolbarActions
@@ -79,6 +79,6 @@ Enable `Impersonation()` on the panel that owns the user resource or remove `acc
 
 ## See also
 
-- Explanation: [Actions](../actions/index.md)
+- Explanation: [Actions](../../actions/index.md)
 - How-to: [Bind keys to actions](../../panels/command-palette.md#key-bindings)
 - How-to: [Test authorization](../testing/authorization.md)

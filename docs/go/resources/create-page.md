@@ -34,7 +34,7 @@ By default, Create opens the new record's Edit page. The panel's `ResourceCreate
 
 At `/admin/customers/create`, Halogen draws the fields from the resource's `Form`. Each section gets a card, and fields between sections share one. The form's `MaxWidth` limits the cards, and the resource's `MaxContentWidth` overrides the panel's page width.
 
-The header starts empty. `CreateHeaderActions` adds [actions that run without a record](../actions/placing-actions.md), such as an `action.NewResourceAction`. The record doesn't exist yet, so the panel refuses at boot a record action placed there, and a `Simple()` resource, which has no Create page, refuses `CreateHeaderActions` itself.
+The header starts empty. `CreateHeaderActions` adds [actions that run without a record](../../actions/placing-actions.md), such as an `action.NewResourceAction`. The record doesn't exist yet, so the panel refuses at boot a record action placed there, and a `Simple()` resource, which has no Create page, refuses `CreateHeaderActions` itself.
 
 **Create** and **Cancel** stay in a bar at the bottom of the window while the form extends below it. `WithoutStickyFormActions` puts them after the last field. Users can submit with `Cmd+S` or `Ctrl+S`.
 

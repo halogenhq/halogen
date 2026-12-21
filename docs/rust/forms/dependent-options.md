@@ -44,7 +44,7 @@ Pass up to four parent keys as a tuple. The async callback takes one tuple in th
 
 On save, Halogen checks the selection against options loaded for the submitted parents. An omitted Edit parent keeps its stored value. If a parent changes, even a retained choice must fit. A mismatch puts an error on the dependent field and stops the write.
 
-Edit can keep an unchanged selection with unchanged parents even if the source drops it. Inside a repeater or builder, each item supplies its own parents. In [an action's modal](../actions/modals.md#know-what-a-modals-fields-can-do), the run makes the same check, and only a user who may run the action loads the options.
+Edit can keep an unchanged selection with unchanged parents even if the source drops it. Inside a repeater or builder, each item supplies its own parents. In [an action's modal](../../actions/modals.md#know-what-a-modals-fields-can-do), the run makes the same check, and only a user who may run the action loads the options.
 
 ## Choose between a dependent select and a live field
 

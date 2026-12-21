@@ -1,5 +1,4 @@
-// Package admin holds the action of the page "Action definitions and results"
-// (docs/go/actions/reference.md).
+// Package admin holds the action samples for docs/actions/reference.md.
 package admin
 
 import (

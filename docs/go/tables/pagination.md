@@ -26,7 +26,7 @@ Without `Paginated`, a list offers 10, 25, 50 and 100. The first size is the def
 
 ## Choose how the list counts
 
-A numbered list counts its matches exactly, beside the first page's records. The exact total lets staff jump to the last page, or select every match within the [selection limit](../actions/bulk-actions.md#how-a-bulk-run-goes). A link to another page carries the list's `total`, so that page reads its records alone. A query that the browser kept leaves it out, and the list counts again on return.
+A numbered list counts its matches exactly, beside the first page's records. The exact total lets staff jump to the last page, or select every match within the [selection limit](../../actions/bulk-actions.md#how-a-bulk-run-goes). A link to another page carries the list's `total`, so that page reads its records alone. A query that the browser kept leaves it out, and the list counts again on return.
 
 The list reads the pages of its second half from the end, which keeps the last pages as fast as the first. It counts again for those, and when the rows contradict the total. An order by a count, a function, a group's labels or a [search's relevance](search.md#fulltext) reads from the start alone.
 

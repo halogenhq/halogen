@@ -3,9 +3,9 @@ title: Ship orders with an action
 description: Add typed shipping operations with order-state authorization, an optimistic row update and per-record bulk outcomes.
 type: tutorial
 related:
-  - actions/write-an-action
+  - actions
   - actions/bulk-actions
-  - actions/optimistic
+  - actions/results
   - testing/actions
 prerequisites:
   - tutorial/orders
@@ -25,7 +25,7 @@ Add `ship` to `OrderPolicy` in the order module. The example shows the whole pol
 
 ::include[../../../rust/examples/shop/docs/tutorial/src/actions.rs#tutorial/actions/1]{meta='title="src/models/order.rs"'}
 
-Both roles may ship a pending or processing order. For any other status the ability returns **Only a pending or processing order ships.** The [action](../actions/write-an-action.md) asks this question again when the user runs it.
+Both roles may ship a pending or processing order. For any other status the ability returns **Only a pending or processing order ships.** The [action](../../actions/index.md#write-an-action) asks this question again when the user runs it.
 
 ## The typed action records the shipment
 
@@ -35,7 +35,7 @@ Declare `pub mod actions;` in `src/admin/mod.rs`. In `src/admin/actions/mod.rs`,
 
 `Input = ()` means the user has nothing to fill in. `authorize` calls `OrderPolicy::ship`. The handler passes the mutable order to `ship`, which writes the status and server time together. For order 10263, success produces **Order #10263 shipped.**
 
-The [optimistic patch](../actions/optimistic.md) changes only the displayed status while the request runs. The response supplies the saved state. A refusal rolls back the preview.
+The [optimistic patch](../../actions/results.md#optimistic) changes only the displayed status while the request runs. The response supplies the saved state. A refusal rolls back the preview.
 
 ## Open orders offer the action
 

@@ -51,7 +51,7 @@ To edit a name in a side panel, configure `EditAction` with `slide_over()` and `
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/simple_resources.rs#resources/simple-resources/2]{meta='title="src/admin/resources/categories.rs"'}
 
-The [modal layout](../actions/modals.md) leaves authorization and saving unchanged.
+The [modal layout](../../actions/modals.md) leaves authorization and saving unchanged.
 
 ## Control repeated creation
 

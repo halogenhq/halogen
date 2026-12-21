@@ -16,7 +16,7 @@ filament: OneTimeCodeInput
 
 ## Usage
 
-Shop asks a member of staff to enter the code that a customer received by phone. The [record action](../actions/write-an-action.md) passes the six digits to the shop's verification service.
+Shop asks a member of staff to enter the code that a customer received by phone. The [record action](../../actions/index.md#write-an-action) passes the six digits to the shop's verification service.
 
 ::include[../../../go/examples/shop/docs/forms/one-time-code-input/admin/confirm_phone.go#forms/one-time-code-input/1]{meta='title="admin/confirm_phone.go"'}
 

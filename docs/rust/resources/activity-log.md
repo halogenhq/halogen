@@ -47,7 +47,7 @@ Halogen records the panel's own work as it dispatches its [write events](../refe
 
 The changes cover the form's fields, then what an action [reported](#record-an-actions-own-changes) that it changed beyond them. A [secret](#keep-a-secret-out) is stored as `[redacted]`.
 
-An [action on no record](../actions/placing-actions.md#run-an-action-on-no-record) writes an entry once its `handle` succeeds, with the action's name as its event and no changes. Where the action shows decides what the entry is under.
+An [action on no record](../../actions/placing-actions.md#run-an-action-on-no-record) writes an entry once its `handle` succeeds, with the action's name as its event and no changes. Where the action shows decides what the entry is under.
 
 | Where the action shows | The entry's resource |
 |---|---|
@@ -77,7 +77,7 @@ An action's entry holds the form's columns that its run changed. An action that 
 
 `ActionChange::new` takes a name, a label and the values before and after. The label is words or a catalog's key, which the run's locale words as the action runs. `secret()` keeps `[redacted]` in place of each value that isn't `null`, and the entry then shows that the value changed alone.
 
-The record's `ActionRan` carries the reported changes in `action_changes`, beside the form's `changes`. A bulk run gives each record's `BulkActionRan` the changes that its own run reported. The timeline and the Activity page show them after the form's fields, under their labels, to every reader of the entry. An [undo](../actions/undo.md) and a restore put back the form's fields alone.
+The record's `ActionRan` carries the reported changes in `action_changes`, beside the form's `changes`. A bulk run gives each record's `BulkActionRan` the changes that its own run reported. The timeline and the Activity page show them after the form's fields, under their labels, to every reader of the entry. An [undo](../../actions/results.md#undo) and a restore put back the form's fields alone.
 
 `changed` returns an error for a change without a name or a label. It returns one outside a run on one record as well: in a bulk collection action's `handle`, which runs once for every record, in a form action's, and in an action on no record.
 
@@ -175,7 +175,7 @@ Add **My changes** with a URL built for the signed-in user, and reuse the page's
 
 Each `actor` of an `ActivityUrl` adds a user to the filter. `url` builds an absolute URL in the request's panel and tenant, and `url_in::<W>()` one in panel `W`. Both fail in a panel without an Activity page. A filter grants nothing, and a refused visit answers `403`.
 
-On a member's record, pass the member to `actor` in a [URL action](../actions/url-actions.md).
+On a member's record, pass the member to `actor` in a [URL action](../../actions/placing-actions.md#url-actions).
 
 ## Record background work
 

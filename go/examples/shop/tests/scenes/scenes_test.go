@@ -35,12 +35,12 @@ import (
 	"halogenhq.dev/halogen/widgets"
 
 	"shop/database/factories"
-	confirmation "shop/docs/actions/confirmation/admin"
+	writeanaction "shop/docs/actions/index/admin"
 	modals "shop/docs/actions/modals/admin"
+	confirmation "shop/docs/actions/modals/confirmation"
 	modalsfixed "shop/docs/actions/modals/fixed"
 	modalsfooter "shop/docs/actions/modals/footer"
 	placingactions "shop/docs/actions/placing-actions/admin"
-	writeanaction "shop/docs/actions/write-an-action/admin"
 	builder "shop/docs/forms/builder/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	checkbox "shop/docs/forms/checkbox/admin"
@@ -240,16 +240,16 @@ var scenes = map[string]func() resource{
 	"forms/date-time-picker/3": customer(datetimepicker.Birthday),
 	"forms/date-time-picker/6": order(datetimepicker.Warehouse),
 
-	"actions/confirmation/1":              orderActions(action.NewRecordAction(confirmation.CancelOrder{})),
-	"actions/confirmation/3":              orderActions(action.NewRecordAction(confirmation.ConfirmCancellation{})),
-	"actions/confirmation/4":              orderActions(action.NewRecordAction(confirmation.RefundOrder{})),
+	"actions/modals/confirmation-1":       orderActions(action.NewRecordAction(confirmation.CancelOrder{})),
+	"actions/modals/confirmation-3":       orderActions(action.NewRecordAction(confirmation.ConfirmCancellation{})),
+	"actions/modals/confirmation-4":       orderActions(action.NewRecordAction(confirmation.RefundOrder{})),
 	"actions/modals/1":                    productActions(action.NewRecordAction(modals.Restock{})),
 	"actions/modals/3":                    orderActions(action.NewRecordAction(modalsfixed.ChangeCustomer{})),
 	"actions/modals/4":                    productActions(action.NewRecordAction(modals.AddPhotos{})),
 	"actions/modals/5":                    customerActions(action.NewRecordAction(modals.TakePhoneOrder{})),
 	"actions/modals/6":                    productActions(modalsfooter.RestockOrActivate()),
 	"actions/placing-actions/2":           orderToolbar(action.NewResourceAction(placingactions.CancelStaleOrders{})),
-	"actions/write-an-action/2":           orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
+	"actions/index/write-an-action-2":     orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
 	"forms/checkbox-list/1":               func() resource { return checkboxlist.Customers() },
 	"forms/checkbox-list/3":               customer(checkboxlist.NewslettersForm),
 	"forms/checkbox-list/4":               customer(checkboxlist.EnumNewslettersForm),

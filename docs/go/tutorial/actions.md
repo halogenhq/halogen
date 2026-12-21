@@ -3,7 +3,7 @@ title: Ship orders with an action
 description: Ship open orders from a row or selection, show the status immediately and report which orders the policy skipped.
 type: tutorial
 related:
-  - actions/write-an-action
+  - actions
   - tutorial/view-page
   - tutorial/tests
 prerequisites:
@@ -20,7 +20,7 @@ Finish [Connect customers, products and orders](orders.md). Keep `OrderList` and
 
 ## A policy decides whether an order can ship
 
-Add a shipping ability to the policy file. It reads the order's current status each time the [action](../actions/write-an-action.md) asks for permission.
+Add a shipping ability to the policy file. It reads the order's current status each time the [action](../../actions/index.md#write-an-action) asks for permission.
 
 ::include[../../../go/examples/shop/policies/policies.go#tutorial/actions/1]{meta='title="policies/policies.go"'}
 

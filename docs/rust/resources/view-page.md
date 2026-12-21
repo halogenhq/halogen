@@ -42,7 +42,7 @@ The View page offers **Edit** to the users who may update the order. A `view_hea
 
 ::include[../../../rust/examples/shop/docs/resources/src/view_page.rs#resources/view-page/4]{meta='title="src/admin/resources/orders.rs" preview="The View page of order 10263 with Packing slip and Edit buttons in its header."'}
 
-The `packing_slip` helper builds a `UrlAction<Order>` from the order's number, and your application serves and authorizes the print route. Halogen checks each [header action](../actions/placing-actions.md) that runs on the record.
+The `packing_slip` helper builds a `UrlAction<Order>` from the order's number, and your application serves and authorizes the print route. Halogen checks each [header action](../../actions/placing-actions.md) that runs on the record.
 
 ## Read without leaving the list
 

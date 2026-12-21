@@ -6,7 +6,7 @@ related:
   - tables/filter-basics
   - tables/grouping
   - tables/summaries
-  - actions/write-an-action
+  - actions
   - testing
 prerequisites:
   - resources
@@ -279,7 +279,7 @@ The color that `ColorFunc` returns wins over the value colors and the fallback c
 
 ### Cell action [#action]
 
-`Action[MarkAsShipped]()` makes the status badge run the row's [`MarkAsShipped`](../actions/write-an-action.md) action, in place of the row's link. The cell finds the action by its type, under the name that its definition's `Name` gives, or else the type's in kebab case, `mark-as-shipped`. Register the action in the resource's `RecordActions`, or the panel fails to boot. A record that doesn't offer the action to the user opens its row as any other cell does, and the action's authorization and enabled state still apply.
+`Action[MarkAsShipped]()` makes the status badge run the row's [`MarkAsShipped`](../../actions/index.md#write-an-action) action, in place of the row's link. The cell finds the action by its type, under the name that its definition's `Name` gives, or else the type's in kebab case, `mark-as-shipped`. Register the action in the resource's `RecordActions`, or the panel fails to boot. A record that doesn't offer the action to the user opens its row as any other cell does, and the action's authorization and enabled state still apply.
 
 ::include[../../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/32]{meta='title="admin/columns.go"'}
 

@@ -77,7 +77,7 @@ implement `halogen::Action<{R}>` for `{Self}`, and add it to the resource's `rec
 
 </details>
 
-Register `MarkAsShipped` on `OrderResource`. For a product operation, [write an action](../actions/write-an-action.md) implementing `halogen::Action<ProductResource>` and add it to that resource's record actions.
+Register `MarkAsShipped` on `OrderResource`. For a product operation, [write an action](../../actions/index.md#write-an-action) implementing `halogen::Action<ProductResource>` and add it to that resource's record actions.
 
 ### A column of another model
 

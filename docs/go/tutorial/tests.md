@@ -4,7 +4,7 @@ description: Exercise five resources, verify shipping and refusal against stored
 type: tutorial
 related:
   - testing/forms
-  - actions/write-an-action
+  - actions
   - tutorial/ship
 prerequisites:
   - tutorial/dashboard

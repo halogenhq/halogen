@@ -58,7 +58,7 @@ The View page leaves the extra fields out. On submit, a mutation hook changes wh
 
 ## Inputs of actions and schema pages
 
-An [action's modal](../actions/modals.md) binds an input struct of its own, the second type argument of its `action.Definition`, and its `Handle` receives the decoded value. A [schema page](../../panels/pages.md#schema-pages) edits a struct `D` that `MountFunc` fills and `SubmitFunc` receives. A [repeater](repeater.md)'s item is a struct too, and its data lives in the column's JSON list.
+An [action's modal](../../actions/modals.md) binds an input struct of its own, the second type argument of its `action.Definition`, and its `Handle` receives the decoded value. A [schema page](../../panels/pages.md#schema-pages) edits a struct `D` that `MountFunc` fills and `SubmitFunc` receives. A [repeater](repeater.md)'s item is a struct too, and its data lives in the column's JSON list.
 
 ## What the record never stores
 

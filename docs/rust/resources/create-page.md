@@ -34,7 +34,7 @@ Call `Table::without_create_another()` to remove that choice from both pages and
 
 At `/admin/customers/create`, Halogen draws the fields from `CustomerResource::form`. Each section gets a card. Fields between sections share one. Set `Form::max_width` for the cards or `max_content_width` on the resource for the page.
 
-The header starts empty. Implement `create_header_actions(actions: Actions<Self>) -> Actions<Self>` to add [actions that run without a record](../actions/placing-actions.md).
+The header starts empty. Implement `create_header_actions(actions: Actions<Self>) -> Actions<Self>` to add [actions that run without a record](../../actions/placing-actions.md).
 
 **Create** and **Cancel** stay in view as the user scrolls. Use `without_sticky_form_actions` to put them after the last field. Users can submit with `Cmd+S` or `Ctrl+S`.
 

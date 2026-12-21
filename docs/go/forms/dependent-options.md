@@ -46,7 +46,7 @@ Give the orders resource this form to let the country and the gift wrap decide h
 
 On save, Halogen checks the selection against the options that it loads for the submitted parents. A parent that an edit leaves out keeps its stored value. When a parent changes, a choice that the user kept must fit too. A mismatch puts an error on the dependent field and stops the write.
 
-Edit keeps an unchanged selection with unchanged parents, even when the source drops it. Inside a repeater or builder, each item supplies its own parents. In [an action's modal](../actions/modals.md#know-what-a-modals-fields-can-do), the run makes the same check, and only a user who may run the action loads the options.
+Edit keeps an unchanged selection with unchanged parents, even when the source drops it. Inside a repeater or builder, each item supplies its own parents. In [an action's modal](../../actions/modals.md#know-what-a-modals-fields-can-do), the run makes the same check, and only a user who may run the action loads the options.
 
 ## Choose between a dependent select and a live field
 

@@ -4,7 +4,7 @@ description: Export matching or selected records with typed columns and options,
 type: how-to
 related:
   - resources/imports
-  - actions/built-in-actions
+  - actions/reference
   - testing/exports-and-imports
   - deployment/workers
 prerequisites:
@@ -47,7 +47,7 @@ Formula-like text gets a leading quote. Keep `without_formula_injection_protecti
 
 ## Collect export options
 
-`ExportAction::options` adds fields to the dialog, under the columns and the kinds of file. Derive `halogen::Input` on a struct, and bind each field to one of its keys, as an [action's modal](../actions/modals.md) does. This price list takes a wholesale customer's discount off each price.
+`ExportAction::options` adds fields to the dialog, under the columns and the kinds of file. Derive `halogen::Input` on a struct, and bind each field to one of its keys, as an [action's modal](../../actions/modals.md) does. This price list takes a wholesale customer's discount off each price.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/9]{meta='title="src/admin/resources/products.rs"'}
 

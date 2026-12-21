@@ -5,7 +5,7 @@ type: reference
 related:
   - concepts/type-safety
   - getting-started/quickstart
-  - actions/write-an-action
+  - actions
   - forms/toggle
 prerequisites:
   - concepts/schema-and-renderers
@@ -82,6 +82,6 @@ Keep the default `products` or choose `Slug("shop-products")`, in lowercase ASCI
 ## See also
 
 - Tutorial: [Build your first resource](../getting-started/quickstart.md)
-- How-to: [Write an action](../actions/write-an-action.md)
+- How-to: [Write an action](../../actions/index.md#write-an-action)
 - Reference: [Resource, relationship and tenancy boot errors](boot-resources.md)
 - Testing: [Test forms](../testing/forms.md)

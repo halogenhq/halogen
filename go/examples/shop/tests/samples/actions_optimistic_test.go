@@ -16,7 +16,7 @@ import (
 	shop "shop/admin"
 	"shop/bootstrap"
 	"shop/database/factories"
-	optimistic "shop/docs/actions/optimistic/admin"
+	optimistic "shop/docs/actions/results/optimistic"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

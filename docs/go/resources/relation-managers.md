@@ -5,7 +5,7 @@ type: how-to
 related:
   - resources/record-pages
   - resources/nested-resources
-  - actions/built-in-actions
+  - actions/reference
   - testing/resources
 prerequisites:
   - resources
@@ -152,11 +152,11 @@ Rows edit and delete the items themselves, as their own resource does, unless `R
 
 The order must be the customer's, and both the action's `Authorize` and the order policy's `Update` must allow the write. The table refreshes after the run.
 
-Bulk actions go in `ToolbarActions` with `action.NewBulkAction`. A [queued action](../actions/queued-actions.md) finds the owner and the manager again in its job.
+Bulk actions go in `ToolbarActions` with `action.NewBulkAction`. A [queued action](../../actions/queued-actions.md) finds the owner and the manager again in its job.
 
 ## Undo from the toast
 
-For [undoable actions](../actions/undo.md), **Undo** restores the changed fields of the related resource's form for the user who ran them, under its edit page's version check. A soft delete offers **Restore** when the policy allows it.
+For [undoable actions](../../actions/results.md#undo), **Undo** restores the changed fields of the related resource's form for the user who ran them, under its edit page's version check. A soft delete offers **Restore** when the policy allows it.
 
 Both links take the related resource's slug. A nested resource needs a parent in the URL, so neither link shows for one. Write events take the related slug too.
 
@@ -184,7 +184,7 @@ Keep infolists, scopes, navigation and global search on the related resource: `R
 
 ## See also
 
-- Reference: [Built-in actions](../actions/built-in-actions.md)
-- How-to: [Let users undo](../actions/undo.md)
+- Reference: [Built-in actions](../../actions/reference.md#built-in-actions)
+- How-to: [Let users undo](../../actions/results.md#undo)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
