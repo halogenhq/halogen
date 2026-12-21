@@ -1,5 +1,5 @@
 error[E0277]: `halogen::entries::ImageEntry<app::models::Product, Option<laravel::db::json::Json<Vec<String>>>>` isn't a component of an `Infolist<app::models::Product>`
- --> tests/compile_fail/infolists/image_entry/usage_2.rs:8:26
+ --> tests/compile_fail/infolists/icon_entry/image_entry_usage_2.rs:8:26
   |
 8 |     infolist.components((ImageEntry::new(Product::images).disk("public"),))
   |              ----------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an infolist holds entries and layouts of them, such as `TextEntry::new(Post::title)`

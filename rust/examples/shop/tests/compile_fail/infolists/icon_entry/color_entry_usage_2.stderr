@@ -1,5 +1,5 @@
 error[E0277]: a color column or entry can't show a column of type `i32`
- --> tests/compile_fail/infolists/color_entry/usage_2.rs:8:26
+ --> tests/compile_fail/infolists/icon_entry/color_entry_usage_2.rs:8:26
   |
 8 |     infolist.components((ColorEntry::new(Product::stock),))
   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column doesn't hold colors as text

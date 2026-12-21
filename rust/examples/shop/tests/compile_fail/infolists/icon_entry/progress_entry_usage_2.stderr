@@ -1,5 +1,5 @@
 error[E0277]: a number modifier or constraint can't apply to a column of type `ProductStatus`
- --> tests/compile_fail/infolists/progress_entry/usage_2.rs:8:26
+ --> tests/compile_fail/infolists/icon_entry/progress_entry_usage_2.rs:8:26
   |
 8 |     infolist.components((ProgressEntry::new(Product::status),))
   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't a number
