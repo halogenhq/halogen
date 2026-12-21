@@ -1,0 +1,66 @@
+{
+    "description": "A resource whose records' pages lead to no previous or next record of the list, WithoutRecordNavigation.",
+    "cases": [
+        {
+            "name": "a list whose records open pages of their own alone",
+            "resource": {
+                "v": 1,
+                "slug": "http-log-entries",
+                "modelLabel": "http log entry",
+                "pluralModelLabel": "http log entries",
+                "navigationLabel": "Http Log Entries",
+                "recordRouteKeyName": "id",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "path",
+                            "label": "Path",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                },
+                "withoutRecordNavigation": true
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "path": "/status"
+                }
+            ],
+            "expect": [
+                {
+                    "text": "/status"
+                }
+            ]
+        }
+    ]
+}

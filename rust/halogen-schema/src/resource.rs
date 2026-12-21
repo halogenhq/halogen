@@ -35,6 +35,10 @@ pub struct Resource {
     /// window, which says whether the form has unsaved changes.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub form_actions_are_sticky: bool,
+    /// Whether a record's pages lead to no previous or next record, so that a link from the list to one
+    /// leaves out the list's query.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_record_navigation: bool,
     /// How many milliseconds the edit page waits after the user's last change before it saves the
     /// form on its own, when the resource autosaves.
     pub autosave: Option<u32>,

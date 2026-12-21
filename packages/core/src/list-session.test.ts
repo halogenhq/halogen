@@ -4,7 +4,7 @@ import { announce } from '@ui-sdk/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Records, Resource, Table, TableQuery } from './contract.gen';
 import type { Translator } from './i18n';
-import { ANNOUNCE_DELAY, createListSession, shownTab, type ListSessionOptions } from './list-session';
+import { ANNOUNCE_DELAY, carriedList, createListSession, shownTab, type ListSessionOptions } from './list-session';
 import { rememberedQuery, rememberQuery } from './remembered-query';
 
 vi.mock('@ui-sdk/core', () => ({ announce: vi.fn() }));
@@ -245,5 +245,41 @@ describe('shownTab', () => {
         expect(shownTab({ ...table, defaultTab: 'drafts' }, query)).toBe('drafts');
         expect(shownTab(table, { ...query, tab: 'trash' })).toBe('trash');
         expect(shownTab({ ...table, tabs: [] }, query)).toBeUndefined();
+    });
+});
+
+describe('carriedList', () => {
+    const resource = tableOf({
+        tabs: [{ name: 'all' }, { name: 'pending' }],
+        filters: [{ name: 'status', default: 'ready' }],
+    });
+
+    it('is what the list shows, without its page', () => {
+        const shown = {
+            ...query,
+            tab: 'pending',
+            search: 'rust',
+            sort: [{ name: 'title', descending: true }],
+            page: 3,
+        };
+        expect([
+            ...new URLSearchParams(carriedList(resource, { ...shown, filters: { status: ['draft', 'ready'] } })),
+        ]).toEqual([
+            ['search', 'rust'],
+            ['sort', '-title'],
+            ['tab', 'pending'],
+            ['filter[status][]', 'draft'],
+            ['filter[status][]', 'ready'],
+        ]);
+        expect(carriedList(resource, shown), 'the user cleared the filter').toContain('filter[]=');
+    });
+
+    it('names the lens, and is empty for a list as it opens', () => {
+        expect(carriedList({ ...tableOf({}), lens: 'stale' }, query)).toBe('lens=stale');
+        expect(carriedList(tableOf({}), query)).toBe('');
+    });
+
+    it('is none of a resource whose records lead to no other', () => {
+        expect(carriedList({ ...resource, withoutRecordNavigation: true }, query)).toBeUndefined();
     });
 });

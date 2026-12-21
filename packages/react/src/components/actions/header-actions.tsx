@@ -1,4 +1,5 @@
 import {
+    listOf,
     listUrl,
     recordUrl,
     type Action,
@@ -11,6 +12,7 @@ import {
 } from '@halogenhq/core';
 import { actionsOf, linkedAction } from '@halogenhq/core/action-run';
 import type { ActionLink } from '@halogenhq/core/action-link';
+import { usePage } from '@inertiajs/react';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { chunks } from '@/components/actions/action-chunks';
@@ -214,6 +216,7 @@ type Props = {
 // The page's address may name an action's modal as a deep link.
 export function HeaderActions({ resource, record, actions, states: given, choice, controls }: Props) {
     const panel = usePanel();
+    const list = listOf(usePage().url);
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const runner = useActionRunner({
@@ -229,6 +232,7 @@ export function HeaderActions({ resource, record, actions, states: given, choice
             resource,
             record,
             recordUrl: recordUrl(base, resource, record),
+            list,
             resourceUrl: base,
             runner,
         },

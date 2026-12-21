@@ -1,6 +1,6 @@
 import { listUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
-import { listsTableOrder, opensDefaultView, RECORD_PROPS, shownTab } from '@halogenhq/core/table';
+import { carriedList, listsTableOrder, opensDefaultView, RECORD_PROPS, shownTab } from '@halogenhq/core/table';
 import { memo, useMemo, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
@@ -115,12 +115,14 @@ export function ListTable({
     const infinite = !!resource.table.infiniteScroll && !embedded;
     const expansion = useRowExpansion({ resource, base: listBase, embedded: !!embedded, renderExpansion });
     const { expands } = expansion;
+    const carried = useMemo(() => (embedded ? undefined : carriedList(resource, query)), [embedded, resource, query]);
     const rules = useRowTarget({
         resource,
         records,
         can,
         recordUrls,
         recordActions,
+        list: carried,
         bulkActions,
         base,
         panelPath: panel.path,
@@ -211,6 +213,7 @@ export function ListTable({
         recordVersions,
         base,
         listBase,
+        carried,
         panelPath: panel.path,
         embedded,
         runner: listRunner,
