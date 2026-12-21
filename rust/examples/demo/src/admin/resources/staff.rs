@@ -83,13 +83,15 @@ pub struct StaffInput {
 }
 
 /// The magazine's staff, the users of the panel. Writers reach only their own record, and a
-/// colleague's profile is the read-only form on the View page.
+/// colleague's profile is the read-only form on the View page. An admin restores a colleague's details
+/// from their timeline, which keeps no password to restore.
 #[halogen::resource(
     model = User,
     policy = UserPolicy,
     without_tenant_scope,
     input = StaffInput,
     slug = "staff",
+    restorable,
     model_label = Newsroom::StaffModel,
     plural_model_label = Newsroom::StaffPlural,
     navigation_label = Newsroom::StaffNavigation,
