@@ -57,7 +57,7 @@ This `OrderResource` uses `OrderPolicy` and identifies orders by number. The for
 
 Only pending and processing orders pass `is_open()`. For other states the hook returns an error with status `409`. Keep the rest of the required Create fields in your full resource.
 
-[Write events](../reference/events.md#write-events) let other application code observe a change. A listener can inspect the actor, resource, primary key and changed fields. This listener imports `RecordUpdated`, Laravel Rust's `Event` and `listener`, and the two models it needs to restore stock.
+[Write events](../../reference/events.md#write-events) let other application code observe a change. A listener can inspect the actor, resource, primary key and changed fields. This listener imports `RecordUpdated`, Laravel Rust's `Event` and `listener`, and the two models it needs to restore stock.
 
 ::include[../../../rust/examples/shop/docs/concepts/tests/samples/writes.rs#concepts/writes/2]{meta='title="src/listeners.rs"'}
 
@@ -79,5 +79,5 @@ Choose where failures belong. If a stock change must succeed with the order, kee
 
 - **How-to** [Run code around a write](../../resources/lifecycle-hooks.md)
 - **How-to** [Replace a write](../../resources/lifecycle-hooks.md#replacing-writes)
-- **Reference** [Events](../reference/events.md)
+- **Reference** [Events](../../reference/events.md)
 - **Testing** [Test events and notifications](../testing/events-and-notifications.md)

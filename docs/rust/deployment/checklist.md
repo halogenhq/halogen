@@ -12,7 +12,7 @@ prerequisites:
   - panels/configuration
 ---
 
-After migrating, run `./halogen-shop halogen:doctor --strict` with the release's [environment](../reference/configuration.md). A finding or an inspection error gives a nonzero exit. The [doctor](doctor.md) checks the application it runs in. Use the checks below to verify what happens beyond that process.
+After migrating, run `./halogen-shop halogen:doctor --strict` with the release's [environment](../../reference/configuration.md). A finding or an inspection error gives a nonzero exit. The [doctor](doctor.md) checks the application it runs in. Use the checks below to verify what happens beyond that process.
 
 ## Access
 

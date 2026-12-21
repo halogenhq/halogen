@@ -5,7 +5,7 @@ type: tutorial
 related:
   - reference/databases
   - deployment/csp
-  - reference/optional-features
+  - reference/configuration
 prerequisites:
   - tutorial/tests
 ---
@@ -28,7 +28,7 @@ laravel halogen:doctor
 
 Each resource has a table of its abilities, with the policy method that decides each one. The orders' policy sets no View, so its `view` and `update` rows both name `OrderPolicy::update`. Below the tables, look for findings about relationships' keys, sortable columns and the files disk.
 
-Weigh each finding against the indexes that your [database engine](../reference/databases.md) has. An index on `status, placed_at` serves a status tab, for example, but doesn't start with the customer's key, so a customer's orders still need their own.
+Weigh each finding against the indexes that your [database engine](../../reference/databases.md) has. An index on `status, placed_at` serves a status tab, for example, but doesn't start with the customer's key, so a customer's orders still need their own.
 
 ## The lists have supporting indexes
 

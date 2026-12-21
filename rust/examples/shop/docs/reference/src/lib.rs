@@ -1,4 +1,4 @@
-//! The samples of docs/rust/reference, which the pages include by region.
+//! The samples of docs/reference, which the pages include by region.
 
 // The samples keep the reader's private items, which nothing calls.
 #![allow(dead_code)]
@@ -9,4 +9,3 @@ use app::models;
 
 pub mod configuration;
 pub mod databases;
-pub mod server_api;

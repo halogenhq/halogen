@@ -39,7 +39,7 @@ A model owns stored data. A resource determines how the panel uses it. Registeri
 
 ## Reference
 
-Use the [shared schema reference](../../shared/schema.md) for wire definitions and [resource definition](../../resources/definition.md) for declaration options. The [panel configuration reference](../reference/configuration.md) owns panel defaults.
+Use the [shared schema reference](../../shared/schema.md) for wire definitions and [resource definition](../../resources/definition.md) for declaration options. The [panel configuration reference](../../reference/configuration.md) owns panel defaults.
 
 ## Why it works this way
 

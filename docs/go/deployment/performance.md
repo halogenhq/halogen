@@ -18,7 +18,7 @@ Run [the doctor](doctor.md) on representative data. Check the resource and actio
 
 ## Index what the lists sort and look up
 
-Cover foreign keys used by counts and relationship filters. Check the default ordering as well as user-selectable sorts. For lists scoped by tenant and parent, put those equality columns ahead of the sort columns, and give every level of the default order its place, with the record's key last. A nullable level needs the [order of its missing values](../reference/databases.md#sorting) too. Compare the plan for an unfiltered list with the filters users choose most often.
+Cover foreign keys used by counts and relationship filters. Check the default ordering as well as user-selectable sorts. For lists scoped by tenant and parent, put those equality columns ahead of the sort columns, and give every level of the default order its place, with the record's key last. A nullable level needs the [order of its missing values](../../reference/databases.md#sorting) too. Compare the plan for an unfiltered list with the filters users choose most often.
 
 ## Count large lists with a limit
 

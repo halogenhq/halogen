@@ -60,5 +60,5 @@ Restart workers on the same build. Verify a queued task and a [file download](..
 ## See also
 
 - [Reference for release and support policy](../../shared/support-policy.md)
-- [Reference for database engines](../reference/databases.md)
+- [Reference for database engines](../../reference/databases.md)
 - [Testing guide for panels](../testing/index.md)

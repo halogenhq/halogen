@@ -39,7 +39,7 @@ It writes the panel module, dashboard, access policy and boot test. Check its ou
 
 Keep `providers.add(admin::panel());` in the builder and remove the temporary `HalogenServiceProvider`. The panel supplies the commands and selects its renderer with `.renderer::<halogen_react::React>()`.
 
-Choose the [installer options](../reference/commands.md) for your application. For storage options, follow the printed instructions to connect the generated model and migration to your panel.
+Choose the [installer options](../../reference/commands.md) for your application. For storage options, follow the printed instructions to connect the generated model and migration to your panel.
 
 | Option | Adds |
 |---|---|
@@ -110,5 +110,5 @@ Follow the module declarations from your library root to the model. A file alone
 
 - **How-to** [Run and develop a panel](development.md)
 - **Explanation** [How a panel handles a request](../concepts/request-lifecycle.md)
-- **Reference** [Console commands](../reference/commands.md)
+- **Reference** [Console commands](../../reference/commands.md)
 - **Testing** [Smoke-test resources](../testing/smoke-tests.md)

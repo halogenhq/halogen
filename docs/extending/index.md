@@ -21,7 +21,7 @@ Start with the part of the panel that needs to change. Shop needs a way to edit 
 | A screen with its own URL | Register a [custom page](../panels/pages.md#custom-pages). |
 | Different colours, spacing or type | Apply a [theme](themes.md). |
 | Browser code for a component or an entire panel | Register an [asset module](asset-modules.md) or [package a renderer](asset-modules.md#renderer-integration). |
-| Different files from the make commands | Override the [generator templates](generators.md). |
+| Different files from the make commands | Override the [generator templates](../reference/commands.md#generators). |
 
 ## Plugins
 

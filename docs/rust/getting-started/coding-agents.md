@@ -93,7 +93,7 @@ Ask the agent to read the guide of the feature and describe the resource first, 
 
 ### The agent suggests a method that doesn't exist
 
-Ask it to find the method with `search-docs`, then compare with the crate's source or its [API reference](https://docs.rs/halogen). The [Filament map](../reference/filament-map.md) translates a Filament name, which changing a PHP method's case doesn't.
+Ask it to find the method with `search-docs`, then compare with the crate's source or its [API reference](https://docs.rs/halogen). The [Filament map](../../reference/filament-map.md) translates a Filament name, which changing a PHP method's case doesn't.
 
 ### The agent sees no tools
 
@@ -109,7 +109,7 @@ The standard output belongs to the protocol. Set `LOG_CHANNEL` to `stderr` in `.
 
 ## See also
 
-- Reference: [Console commands](../reference/commands.md)
+- Reference: [Console commands](../../reference/commands.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
 - How-to: [Serve an MCP server](../../integrations/mcp-server.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

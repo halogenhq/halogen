@@ -5,7 +5,7 @@ type: reference
 related:
   - getting-started/installation
   - reference/databases
-  - reference/optional-features
+  - reference/configuration
   - shared/schema
   - shared/support-policy
 ---
@@ -47,7 +47,7 @@ Before 1.0, security fixes go to the latest minor. From 1.0 they cover the lates
 
 `halogen` enables Laravel's `database` feature. Enable the driver feature in your application before compiling. A connection URL can select only a driver in the binary.
 
-Review [search and ordering by engine](../reference/databases.md). Accent-insensitive search on PostgreSQL requires an extension migration. SQLite folds case differently. Test the matches on the engine you deploy.
+Review [search and ordering by engine](../../reference/databases.md). Accent-insensitive search on PostgreSQL requires an extension migration. SQLite folds case differently. Test the matches on the engine you deploy.
 
 ## Browsers and operating systems
 
@@ -61,7 +61,7 @@ Use a browser with JavaScript enabled. History encryption requires HTTPS or loca
 
 The renderer embeds its bundle, so the application serves the panel without Node. Use Node 26 or later for [server rendering](../deployment/server-rendering.md) and for Halogen's npm packages when building themes or asset modules.
 
-Check [optional capabilities](../reference/optional-features.md) for Cargo features. Configure services separately for storage, notifications, imports, broadcasting and machine interfaces.
+Check [optional capabilities](../../reference/configuration.md#optional-features) for Cargo features. Configure services separately for storage, notifications, imports, broadcasting and machine interfaces.
 
 ## Product and schema versions [#the-schema]
 
@@ -73,6 +73,6 @@ Rust and Go emit `v: 1` for the same declarations. The renderer and plugins must
 
 - How-to: [Install Halogen](installation.md)
 - Reference: [Release and support policy](../../shared/support-policy.md)
-- Reference: [Databases](../reference/databases.md)
+- Reference: [Databases](../../reference/databases.md)
 - Reference: [Plugin registration and lifecycle](../../extending/build-a-plugin.md#registration)
 - Reference: [Production checklist](../deployment/checklist.md)

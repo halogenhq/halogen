@@ -7,7 +7,6 @@
     "render-hooks",
     "themes",
     "asset-modules",
-    "generators",
     "---Plugins---",
     "plugins",
     "build-a-plugin",

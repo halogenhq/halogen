@@ -4,7 +4,7 @@ description: Connect a coding agent to the Go application's local MCP server to 
 type: how-to
 related:
   - reference/commands
-  - reference/optional-features
+  - reference/configuration
   - deployment/doctor
   - testing/smoke-tests
 prerequisites:
@@ -101,6 +101,6 @@ Keep standard output for MCP. Remove `stdout` from log channels and restart with
 
 ## See also
 
-- [Console commands](../reference/commands.md) lists the installer flags.
-- [Optional capabilities](../reference/optional-features.md) explains build tags.
+- [Console commands](../../reference/commands.md) lists the installer flags.
+- [Optional capabilities](../../reference/configuration.md#optional-features) explains build tags.
 - [Smoke-test every resource](../testing/smoke-tests.md) covers page requests.

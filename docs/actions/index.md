@@ -32,7 +32,7 @@ A [URL action](placing-actions.md#url-actions) opens a destination. A client act
 
 ## Write an action
 
-Start with a registered orders resource. [Generate a record action](../rust/reference/commands.md#makehalogen-action) and its test.
+Start with a registered orders resource. [Generate a record action](../reference/commands.md#makehalogen-action) and its test.
 
 :::rust
 ```shell

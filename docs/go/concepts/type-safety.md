@@ -49,7 +49,7 @@ A hook that leaves out the context, or takes another model's record, fails again
 cannot use func(*models.Category) auth.Ability[models.User] {…} (value of type func(*models.Category) "go.laravel.com/auth".Ability[models.User]) as func(record *models.Product) "go.laravel.com/auth".Ability[models.User] value in struct literal
 ```
 
-[Compiler diagnostics](../reference/compile-errors.md) lists the common ones with their fixes.
+[Compiler diagnostics](../../reference/boot-errors.md#compile-errors) lists the common ones with their fixes.
 
 ## What the boot check catches
 
@@ -73,7 +73,7 @@ A pointer to a field of another value reports:
 a field of type string isn't a column of Product: pass a pointer to one of its columns' fields, such as &p.Name
 ```
 
-The [boot report](../reference/boot-errors.md) groups the rest by area. Shop's tests build the application as `laraveltest.New` does, which fails the test with the joined report, so every test runs these checks. This test does nothing else:
+The [boot report](../../reference/boot-errors.md) groups the rest by area. Shop's tests build the application as `laraveltest.New` does, which fails the test with the joined report, so every test runs these checks. This test does nothing else:
 
 ::include[../../../go/examples/shop/docs/concepts/type-safety/tests/panel_test.go#concepts/type-safety/8]{meta='title="tests/panel_test.go"'}
 
@@ -103,7 +103,7 @@ The cost is a check that runs when the application starts rather than in your ed
 
 ## See also
 
-- Reference: [Diagnose a failed boot](../reference/boot-errors.md)
+- Reference: [Diagnose a failed boot](../../reference/boot-errors.md)
 - How-to: [Validate input](../../forms/validation.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
 - Testing: [Test authorization](../testing/authorization.md)

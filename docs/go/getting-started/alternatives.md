@@ -21,7 +21,7 @@ Halogen runs inside your Laravel Go application. A [resource](quickstart.md) con
 |---|---|
 | Model | Bind your price type and load the product's categories through a relationship. |
 | Access | Verify that staff never receive the cost and that a direct price edit fails. |
-| Storage | Search for product names under your [database's search rules](../reference/databases.md#search). |
+| Storage | Search for product names under your [database's search rules](../../reference/databases.md#search). |
 | Browser | Filter the list, visit a product and return to the same rows. |
 | Language | Check field names, validation errors and the confirmation after saving. |
 | Extensions | Add a page through a plugin and identify controls that need their own asset module. |

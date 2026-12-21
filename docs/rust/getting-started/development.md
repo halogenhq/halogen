@@ -46,7 +46,7 @@ Read the application log alongside the failing request. Start with the earliest 
 | Symptom | First place to look |
 |---|---|
 | Rust rejects a setter | The bound on the method and the model column's type |
-| Startup stops | The [panel boot report](../reference/boot-errors.md) |
+| Startup stops | The [panel boot report](../../reference/boot-errors.md) |
 | Login fails for a known user | Environment, verification and panel admission |
 | A record URL gives `404` | Route key, tenant membership and resource scope |
 | Save shows a field error | The submitted value, related key and validation rule |

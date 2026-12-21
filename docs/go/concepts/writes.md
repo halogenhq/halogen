@@ -61,7 +61,7 @@ This resource refuses to delete an order that has left the warehouse:
 
 `BeforeDelete` runs before `model.Delete`, or the function that `DeleteRecordFunc` sets. Its error refuses the delete with its message and its status, `409` here. The create and save hooks read the values of fields that no column stores with [`form.Extra`](../../forms/field-basics.md#extra-inputs).
 
-A write's [event](../reference/events.md#write-events) holds the panel, the resource's slug, the record's key, the actor and the changed fields, each with its old and new value as JSON. `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` let a listener observe every resource at once. This one puts a cancelled order's units back in stock:
+A write's [event](../../reference/events.md#write-events) holds the panel, the resource's slug, the record's key, the actor and the changed fields, each with its old and new value as JSON. `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` let a listener observe every resource at once. This one puts a cancelled order's units back in stock:
 
 ::include[../../../go/examples/shop/docs/concepts/writes/listeners/restock_cancelled_order.go#concepts/writes/2]{meta='title="listeners/restock_cancelled_order.go"'}
 
@@ -85,5 +85,5 @@ Choose where a failure belongs. A stock change that must succeed with the order 
 
 - How-to: [Run code around a write](../../resources/lifecycle-hooks.md)
 - How-to: [Replace a write](../../resources/lifecycle-hooks.md#replacing-writes)
-- Reference: [Events](../reference/events.md)
+- Reference: [Events](../../reference/events.md)
 - Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)

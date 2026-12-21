@@ -35,7 +35,7 @@ APP_NAME=Shop
 DATABASE_URL=postgres://localhost/shop
 ```
 
-Check that `bootstrap/app.go` lists the [driver for your connection](../reference/databases.md). Leave the users table migration unapplied until you've added the role.
+Check that `bootstrap/app.go` lists the [driver for your connection](../../reference/databases.md). Leave the users table migration unapplied until you've added the role.
 
 ## Every user has a role
 

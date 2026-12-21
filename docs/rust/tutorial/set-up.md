@@ -28,7 +28,7 @@ laravel new shop
 cd shop
 ```
 
-Point `.env` at the database you set aside for Shop. These settings use PostgreSQL. For another engine, match the connection and driver feature in [Databases](../reference/databases.md).
+Point `.env` at the database you set aside for Shop. These settings use PostgreSQL. For another engine, match the connection and driver feature in [Databases](../../reference/databases.md).
 
 ```ini {title=".env"}
 APP_NAME=Shop

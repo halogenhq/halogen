@@ -152,6 +152,6 @@ The user gets the painted shell, and the browser draws the page. Nothing on the 
 ## See also
 
 - How-to: [Deploy a panel](deployment.md)
-- Reference: [Console commands](../reference/commands.md)
+- Reference: [Console commands](../../reference/commands.md)
 - Explanation: [Where a panel spends its time](../concepts/performance.md)
 - Reference: [The renderer's bundle](../../shared/renderer-contract.md)

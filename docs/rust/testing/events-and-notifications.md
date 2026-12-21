@@ -31,7 +31,7 @@ Send the staff member's email and a wrong password to the login URL. Even on a t
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/events_and_notifications.rs#testing/events-and-notifications/2]{meta='title="tests/login.rs"'}
 
-`assert_security_event` covers account changes, denied requests, exports and imports too. See the [event payloads](../reference/events.md).
+`assert_security_event` covers account changes, denied requests, exports and imports too. See the [event payloads](../../reference/events.md).
 
 ## Assert a database notification
 
@@ -63,7 +63,7 @@ Use `assert_draft_synced`, from `AssertsCollaboration`, to check that an edit re
 
 ## See also
 
-- **Reference** [Server events](../reference/events.md)
+- **Reference** [Server events](../../reference/events.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
 - **Testing** [Smoke-test every resource](smoke-tests.md)
 - **Reference** [Testing helpers and assertions](reference.md)

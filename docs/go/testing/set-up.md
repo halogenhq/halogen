@@ -59,7 +59,7 @@ A panel with tenants takes the tenant in the path, such as `/shops/{tenant}/orde
 
 ## Start from the generated tests
 
-The [generators](../reference/commands.md) write their tests beside the panel's package, `admin` unless `--dir` names another. Use them as a starting point, then add the roles that your policies deny and the assertions of your own rules. The generated resource and action tests create records with your factories, and the generator warns when it can't find one.
+The [generators](../../reference/commands.md) write their tests beside the panel's package, `admin` unless `--dir` names another. Use them as a starting point, then add the roles that your policies deny and the assertions of your own rules. The generated resource and action tests create records with your factories, and the generator warns when it can't find one.
 
 | Command | Test file and purpose |
 |---|---|

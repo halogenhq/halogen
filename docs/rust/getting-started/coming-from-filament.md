@@ -9,7 +9,7 @@ related:
   - tutorial
 ---
 
-If you reach for Filament's `TextInput::make('name')`, look for `TextInput::new(Product::name)` in a Halogen form. The column tells Rust which model owns the field and which values it accepts. Use the [Filament name map](../reference/filament-map.md) to find a concept, then check the Rust declaration.
+If you reach for Filament's `TextInput::make('name')`, look for `TextInput::new(Product::name)` in a Halogen form. The column tells Rust which model owns the field and which values it accepts. Use the [Filament name map](../../reference/filament-map.md) to find a concept, then check the Rust declaration.
 
 ## Familiar concepts and typed declarations
 
@@ -58,7 +58,7 @@ The JSON contract in `contract/v1` describes the values that every language's se
 
 ## Why it works this way
 
-The compiler has enough information to reject the toggle while you're editing one resource. A [boot check](../reference/boot-errors.md) can see registrations across the whole panel. A request supplies the user and record a policy needs.
+The compiler has enough information to reject the toggle while you're editing one resource. A [boot check](../../reference/boot-errors.md) can see registrations across the whole panel. A request supplies the user and record a policy needs.
 
 These checks come with a Rust build and a separate frontend build for browser extensions. When assessing a Filament workflow, try a complete task. Visit Edit as each role and send the save as the user who can't see the button.
 

@@ -5,7 +5,7 @@ type: reference
 related:
   - getting-started/installation
   - reference/databases
-  - reference/optional-features
+  - reference/configuration
   - shared/schema
   - shared/support-policy
 ---

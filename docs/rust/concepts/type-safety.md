@@ -50,7 +50,7 @@ error[E0407]: method `before_safe` is not a member of trait `halogen::ResourceHo
 
 Rename it `before_save`, which the compiler suggests, with the [hook's signature](../../resources/lifecycle-hooks.md). A hook that the trait doesn't have can't compile, so none sits in the `impl` without ever running.
 
-The macro checks the policy's `view_any`, `create`, `update` and `delete`. A View page with an ability of its own adds `view`, and soft deletes add `restore` and `force_delete`. An action carries its resource's type too, so an order's action on products is a [compiler error](../reference/compile-errors.md).
+The macro checks the policy's `view_any`, `create`, `update` and `delete`. A View page with an ability of its own adds `view`, and soft deletes add `restore` and `force_delete`. An action carries its resource's type too, so an order's action on products is a [compiler error](../../reference/boot-errors.md#compile-errors).
 
 ## What the boot check catches
 
@@ -65,7 +65,7 @@ the panel at `/admin` can't boot:
 
 When the user enters the SKU, keep the field visible and enabled on Create and require a value. When the application supplies it, give a default or fill it on the server. Change the model only when the database allows the omission.
 
-The [boot report](../reference/boot-errors.md) covers labels, reserved paths, cycles of expressions, the renderer's compatibility and tenant ownership too. The installer writes a test that imports Laravel Rust's testing prelude and hands the admin panel to Halogen's assertion.
+The [boot report](../../reference/boot-errors.md) covers labels, reserved paths, cycles of expressions, the renderer's compatibility and tenant ownership too. The installer writes a test that imports Laravel Rust's testing prelude and hands the admin panel to Halogen's assertion.
 
 ::include[../../../rust/examples/shop/tests/panel_boots.rs#concepts/type-safety/8]{meta='title="tests/panel_boots.rs"'}
 
@@ -96,7 +96,7 @@ Keep a test at each level. A boot test proves that the form supplies the SKU. On
 
 ## See also
 
-- **Reference** [Resource boot errors](../reference/boot-errors.md)
+- **Reference** [Resource boot errors](../../reference/boot-errors.md)
 - **How-to** [Validate input](../../forms/validation.md)
 - **How-to** [Inspect deployment configuration](../deployment/doctor.md)
 - **Testing** [Test authorization](../testing/authorization.md)

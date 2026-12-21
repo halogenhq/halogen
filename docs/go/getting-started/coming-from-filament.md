@@ -5,7 +5,7 @@ type: explanation
 related:
   - getting-started/quickstart
   - concepts/type-safety
-  - reference/compile-errors
+  - reference/boot-errors
   - actions
 filament: Resource
 ---
@@ -20,7 +20,7 @@ A [panel](installation.md) is a package in `laravel.Options.Packages`. Its `Reso
 
 The form and table each receive a probe, a value used to identify fields. Halogen reads the product being edited when a user opens its page. During registration the probe gives the builder everything it needs to identify `Name`.
 
-A toggle expects a `*bool`. If you pass `&p.Name` in place of `&p.Featured`, Go reports the [type mismatch](../reference/compile-errors.md#a-component-that-doesnt-fit-the-column). If you pass the name of a different model to the text input, both names can be strings. Halogen catches that mistake at boot when it looks for the pointer on the product probe.
+A toggle expects a `*bool`. If you pass `&p.Name` in place of `&p.Featured`, Go reports the [type mismatch](../../reference/boot-errors.md#compile-errors). If you pass the name of a different model to the text input, both names can be strings. Halogen catches that mistake at boot when it looks for the pointer on the product probe.
 
 | Filament concept | Where to look in Go |
 |---|---|

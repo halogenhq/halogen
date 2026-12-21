@@ -34,7 +34,7 @@ A lifecycle hook can stop a write when the stored record fails a business rule, 
 1. Halogen checks authorization and, for updates, any form lock and submitted version.
 2. It validates the input and runs the mutation hook.
 3. It calls the before hook, writes the model and saves related values.
-4. It calls the after hook. A change dispatches [`RecordUpdated`](../rust/reference/events.md) on an edit.
+4. It calls the after hook. A change dispatches [`RecordUpdated`](../reference/events.md) on an edit.
 
 An error stops the write. Inside a transaction, even an after hook can cause a rollback. Schedule external work with :rust[`db::after_commit`]:go[`db.AfterCommit`] so it runs only if the write succeeds.
 

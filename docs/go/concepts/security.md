@@ -78,7 +78,7 @@ Default page sizes go up to 100 records. A selection holds up to 1,000 unless yo
 
 The [assistant defaults](../../integrations/assistant.md#set-its-limits) allow 10 messages per minute per user and panel and 1,000,000 tokens a day per user. A run defaults to 10 steps, with up to eight calls per step and 20 per run. It has five minutes from its start or approval.
 
-Keep debug output off in production and `APP_KEY` consistent across deployments. Restrict access to workers and logs. Monitor [security events](../reference/events.md#security-events) and revoke exposed tokens.
+Keep debug output off in production and `APP_KEY` consistent across deployments. Restrict access to workers and logs. Monitor [security events](../../reference/events.md#security-events) and revoke exposed tokens.
 
 ## Why it works this way
 
@@ -91,4 +91,4 @@ Send security reports through the [private reporting channel](../../shared/suppo
 - [Test authorization](../testing/authorization.md) in your application.
 - [Configure Content Security Policy](../deployment/csp.md) for browser assets.
 - [Review the deployment checklist](../deployment/checklist.md) before going live.
-- [Look up configuration and environment settings](../reference/configuration.md).
+- [Look up configuration and environment settings](../../reference/configuration.md).
