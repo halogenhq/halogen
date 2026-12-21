@@ -54,7 +54,7 @@ At 100,000 rows, inspect the [whole default order](../tables/search.md#index-the
 ## Resolve panel findings
 
 - Replace :rust[`any_user`, ]`sync` queues and cookie sessions in production. Review [history encryption](security.md) and [private storage](workers.md#keep-the-files-disk-private) if either check was disabled.
-- Migrate the stores you enabled, including notifications, saved views, the activity log, discussions, assistant data and access tokens. Check [tokens missing a panel](../rust/upgrade/0-5.md#token-panel) before issuing replacements.
+- Migrate the stores you enabled, including notifications, saved views, the activity log, discussions, assistant data and access tokens. Check [tokens missing a panel](../upgrade/0-5.md#token-panel) before issuing replacements.
 - Check [import receipts and workflow tables](workers.md#give-imports-their-tables) on their respective connections.
 - If the pages in `bootstrap/ssr` don't match the release, run `halogen:ssr` and restart Node.
 - Review resources that send whole records. Keep [projection](security.md) enabled unless every returned attribute is safe to disclose.

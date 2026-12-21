@@ -49,7 +49,7 @@ See [Commands](commands.md) for flags and registration.
 | Publish stubs | `halogen:stubs` |
 | `filament:check-translations` | Catalog check at boot |
 | `filament:optimize`, `filament:optimize-clear` | Renderer assets ship in the binary |
-| `filament:upgrade` | Follow the [upgrade guide](../rust/upgrade/0-5.md) |
+| `filament:upgrade` | Follow the [upgrade guide](../upgrade/0-5.md) |
 
 ## Panels
 

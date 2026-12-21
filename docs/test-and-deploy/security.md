@@ -30,7 +30,7 @@ Keep [pending uploads and generated files](workers.md#keep-the-files-disk-privat
 
 ## Access tokens and tenants
 
-A [personal access token](../integrations/access.md) belongs to a panel. Panels sharing a user table still check the panel ID. A credential from another panel returns `401`. A token with an empty `panel` also fails. [Assign it to the correct panel or replace it](../rust/upgrade/0-5.md#token-panel).
+A [personal access token](../integrations/access.md) belongs to a panel. Panels sharing a user table still check the panel ID. A credential from another panel returns `401`. A token with an empty `panel` also fails. [Assign it to the correct panel or replace it](../upgrade/0-5.md#token-panel).
 
 A token can cover tenants the owner joins later. Restrict the grant with :rust[`Grant::only_tenants`]:go[`ai.Grant.OnlyTenants`] for a single store. The grant identifies a tenant by model and key. Reusing a slug doesn't transfer access.
 

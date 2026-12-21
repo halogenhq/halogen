@@ -3,16 +3,16 @@ title: Upgrade guides
 description: Choose a guide from your deployed version, update the panel and renderer together, and verify the result before admitting traffic.
 type: how-to
 related:
-  - getting-started/compatibility
-  - testing/smoke-tests
-  - deployment/checklist
+  - getting-started/installation
+  - test-and-deploy/set-up-tests
+  - test-and-deploy/deployment
   - shared/support-policy
 ---
 
 Before 1.0, each minor release can change public APIs. Record the deployed revision, commit your dependency files and back up the database.
 
 :::go
-Halogen 0.5.0 is the first tagged release for Laravel Go. For a first [installation](../rust/getting-started/installation.md), skip these guides. For a development build, run `go list -m halogenhq.dev/halogen go.laravel.com`. Match the commit at the end of the pseudo-version to the changelog. The 0.3 and 0.4 lines refer to source revisions.
+Halogen 0.5.0 is the first tagged release for Laravel Go. For a first [installation](../getting-started/installation.md), skip these guides. For a development build, run `go list -m halogenhq.dev/halogen go.laravel.com`. Match the commit at the end of the pseudo-version to the changelog. The 0.3 and 0.4 lines refer to source revisions.
 :::
 
 ## Choose a starting point
@@ -28,7 +28,7 @@ For an intermediate commit, apply only the changes since that commit. Older guid
 
 1. Match :rust[`halogen` and `halogen-react`]:go[the Halogen module] with compatible plugins. Keep :rust[your database driver feature]:go[`laravel.Options.Drivers`]. Match any `@halogenhq/core` and `@halogenhq/react` dependencies to the release. Refresh lock files and rebuild assets and the binary.
 2. Review generated files. :rust[Fix compiler errors and enable `contract-checks` in test dependencies.]:go[Run `go mod tidy`, `go build ./...` and `go vet ./...`. Review `go.mod` and `go.sum`.]
-3. Apply migrations to a test database. Resolve boot errors. Run [smoke tests](../rust/testing/smoke-tests.md) and check each role's snapshots, allowed and denied writes, actions and custom components.
+3. Apply migrations to a test database. Resolve boot errors. Run [smoke tests](../test-and-deploy/set-up-tests.md) and check each role's snapshots, allowed and denied writes, actions and custom components.
 
 ## Deploy
 
