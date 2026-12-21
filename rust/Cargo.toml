@@ -7,6 +7,7 @@ edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 repository = "https://github.com/halogenhq/halogen-health"
+homepage = "https://halogenhq.dev/plugins/health"
 keywords = ["halogen", "halogen-plugin"]
 categories = ["web-programming"]
 # What the crate publishes: its sources and its catalog. `cargo package --list` shows them.
