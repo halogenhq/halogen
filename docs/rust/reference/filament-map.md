@@ -170,7 +170,7 @@ Put `#[halogen::resource(model = Order, policy = OrderPolicy)]` on `impl halogen
 
 ## Forms
 
-Bind each [field](../forms/index.md) to the column it edits. For a related record, supply the column that identifies it and the one the user sees.
+Bind each [field](../../forms/index.md) to the column it edits. For a related record, supply the column that identifies it and the one the user sees.
 
 | Filament 6                                                                     | Field or layout                                                                                                                                      |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |

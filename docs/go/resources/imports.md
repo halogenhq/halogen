@@ -12,7 +12,7 @@ prerequisites:
 filament: Import action
 ---
 
-Import a CSV file, or an Excel workbook in a panel that reads them, through the resource's [form](../forms/index.md). Each row goes through the same [write checks](../concepts/writes.md) as a submission in the panel.
+Import a CSV file, or an Excel workbook in a panel that reads them, through the resource's [form](../../forms/index.md). Each row goes through the same [write checks](../concepts/writes.md) as a submission in the panel.
 
 ## Declare mapped columns
 
@@ -64,7 +64,7 @@ A supplier's price list changes existing products and adds none. This import mat
 
 ::include[../../../go/examples/shop/docs/resources/imports/options/customers.go#resources/imports/4]{meta='title="admin/customers.go"'}
 
-`FillOnCreateFunc` writes what its function reads of the options when a row creates a record. It can also fill the form's [extra input](../forms/extra-inputs.md), which the write's hooks read, such as whether to send a welcome email: declare the import with `ImportWithExtra`, which hands its function the probe of that input. `CastOptionsFunc` reads the options as it converts a cell, such as the order that a partner writes its dates in.
+`FillOnCreateFunc` writes what its function reads of the options when a row creates a record. It can also fill the form's [extra input](../../forms/field-basics.md#extra-inputs), which the write's hooks read, such as whether to send a welcome email: declare the import with `ImportWithExtra`, which hands its function the probe of that input. `CastOptionsFunc` reads the options as it converts a cell, such as the order that a partner writes its dates in.
 
 The fields' rules, conditions and abilities apply as in a modal. The request sends the values as `options`, a JSON object as text beside the file, and an invalid one is a `422` under its field's name, such as `options.discount`, before any row is written. Each job reads the valid options, and a run that is tried again keeps them.
 

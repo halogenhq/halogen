@@ -147,7 +147,7 @@ A create option form, from `create_option_form_with`, saves through the related 
 OrderResource's form edits the `customer` relation's record and writes its foreign key `customer_id` too, which would relate another record: keep the layout or the field
 ```
 
-A [layout over a related record](../layouts/section-and-fieldset.md#groupbelongs_to) is the one field of its form that relates the record. Remove the select or the hidden field of the foreign key, or choose an existing record with that select and drop the layout. Two layouts over one relation fail too:
+A [layout over a related record](../../forms/sections.md#edit-one-related-record) is the one field of its form that relates the record. Remove the select or the hidden field of the foreign key, or choose an existing record with that select and drop the layout. Two layouts over one relation fail too:
 
 ```text
 OrderResource's form edits the `customer` relation's record in two layouts: put its fields in one

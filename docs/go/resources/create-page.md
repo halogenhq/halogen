@@ -12,7 +12,7 @@ prerequisites:
 filament: CreateRecord
 ---
 
-After a customer save, send the user back to the list or let them enter another customer. Start with a [registered resource](create-a-resource.md) and its [form](../forms/index.md). [How a panel handles a request](../concepts/request-lifecycle.md#writes-and-partial-visits) follows a create through its checks, and [Form values and their lifecycle](../forms/form-state.md) follows the values it writes.
+After a customer save, send the user back to the list or let them enter another customer. Start with a [registered resource](create-a-resource.md) and its [form](../../forms/index.md). [How a panel handles a request](../concepts/request-lifecycle.md#writes-and-partial-visits) follows a create through its checks, and [Form values and their lifecycle](../../forms/index.md#form-state) follows the values it writes.
 
 ## Choose the destination
 
@@ -54,5 +54,5 @@ Test a denied request, invalid input and the redirect with `tests.New` and the c
 
 - How-to: [Customize the Edit page](edit-page.md)
 - How-to: [Run code around a write](lifecycle-hooks.md)
-- How-to: [Transform values on the way in and out](../forms/transforming-values.md)
+- How-to: [Transform values on the way in and out](../../forms/expressions.md#transforming-values)
 - Testing: [Test resource pages and writes](../testing/resources.md)

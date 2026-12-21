@@ -5,7 +5,7 @@ type: reference
 related:
   - tables/filter-basics
   - tables/ternary-filter
-  - forms/extra-inputs
+  - forms/field-basics
   - testing/tables
 prerequisites:
   - tables

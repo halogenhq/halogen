@@ -59,7 +59,7 @@ Check the panel registration and generated tests. Use this declaration in the re
 
 ::include[../../../rust/examples/shop/docs/getting-started/src/quickstart.rs#getting-started/quickstart/6]{meta='title="src/admin/resources/products.rs"'}
 
-Open **Products**. The table shows the SKU under the name, prices in USD and whole units in stock. Try sorting each column. The form's [text inputs](../forms/text-input.md) enforce the numeric minimums. The [text columns](../tables/text-column.md) format the saved values for the list.
+Open **Products**. The table shows the SKU under the name, prices in USD and whole units in stock. Try sorting each column. The form's [text inputs](../../forms/text-input.md) enforce the numeric minimums. The [text columns](../tables/text-column.md) format the saved values for the list.
 
 ## Invalid and denied operations are visible
 

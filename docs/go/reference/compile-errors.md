@@ -35,7 +35,7 @@ Giving `form.NewToggle` a product's name fails to compile:
 cannot use &p.Name (value of type *string) as *bool value in argument to form.NewToggle
 ```
 
-Use `form.NewTextInput(&p.Name)` for the name. In Shop's product form, the [toggle](../forms/toggle.md) edits a boolean flag.
+Use `form.NewTextInput(&p.Name)` for the name. In Shop's product form, the [toggle](../../forms/toggle.md) edits a boolean flag.
 
 ::include[../../../go/examples/shop/admin/products.go#reference/compile-errors/2]{meta='title="admin/products.go"'}
 

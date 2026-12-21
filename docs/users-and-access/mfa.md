@@ -104,7 +104,7 @@ Implement `accounts.MultiFactorAuthenticationProvider`. Supply `ID`, `Label`, `I
 
 Scope challenge state to the user, panel and session. Report a sent code with :rust[`Prepared::CodeSent`]:go[`CodeSent`] so the user can request another.
 
-Use a [one-time code input](../rust/forms/one-time-code-input.md) for enrollment. In :rust[`authorize`]:go[`Authorize`], allow setup only while the factor is off. Verify the code in :rust[`handle`]:go[`Handle`] before saving it.
+Use a [one-time code input](../forms/text-input.md) for enrollment. In :rust[`authorize`]:go[`Authorize`], allow setup only while the factor is off. Verify the code in :rust[`handle`]:go[`Handle`] before saving it.
 
 ## Restore access after device loss
 

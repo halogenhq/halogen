@@ -3,8 +3,8 @@ title: Manage products and categories
 description: Build Shop's catalog and use one product status enum for the editor, list badges and filters.
 type: tutorial
 related:
-  - forms/toggle-buttons
-  - forms/tree-selects
+  - forms/checkbox-list
+  - forms/relationship-select
   - tables/select-filter
   - resources/simple-resources
   - tutorial/roles
@@ -77,7 +77,7 @@ Create `ProductResource`. Import the `HasOptions` trait so you can call `Product
 
 | Builder | Where the pairs go | What to check |
 |---|---|---|
-| [`ToggleButtons`](../forms/toggle-buttons.md) | `options` | The editor offers all three statuses and starts on **Draft** for a create. |
+| [`ToggleButtons`](../../forms/checkbox-list.md#toggle-buttons) | `options` | The editor offers all three statuses and starts on **Draft** for a create. |
 | [`TextColumn`](../tables/text-column.md) | `labels` | Each badge shows the label for the saved value. |
 | [`SelectFilter`](../tables/select-filter.md) | `options` | Choosing **Active** limits the list to products with that value. |
 
@@ -87,7 +87,7 @@ Both resources use `crate::admin::Department`. You'll declare it when you regist
 
 The slug follows the name until you edit it. The server checks its pattern, SKU uniqueness and the minimum price. The mask guides price entry and the list formats the amount in USD.
 
-The [category tree](../forms/tree-selects.md) follows `Category::parent_id` and writes `Product::category_id`. The **Media** section stores up to eight images on the public disk. Choose photos you want shoppers to see.
+The [category tree](../../forms/relationship-select.md#tree-selects) follows `Category::parent_id` and writes `Product::category_id`. The **Media** section stores up to eight images on the public disk. Choose photos you want shoppers to see.
 
 ## Categories edit in modals under the catalog
 

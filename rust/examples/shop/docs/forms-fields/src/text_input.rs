@@ -1,4 +1,7 @@
-//! The samples of docs/rust/forms/text-input.md.
+//! The samples of docs/forms/text-input.md.
+
+pub mod one_time_code_input;
+pub mod textarea;
 
 pub mod usage {
     //#region forms/text-input/1

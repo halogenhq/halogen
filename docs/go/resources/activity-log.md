@@ -50,7 +50,7 @@ Panels at different paths may share the table, and each reads the entries of its
 Halogen records the panel's own work as it dispatches its [write events](../reference/events.md#write-events):
 
 - A create and a delete each write an entry. An update writes one only when its data changes.
-- [Files of a deleted record](../forms/file-upload.md#without_deleting_files_with_record) that their disk kept write an entry that names them, **Files weren't deleted**, once the delete commits.
+- [Files of a deleted record](../../forms/file-upload.md#keep-or-remove-stored-files) that their disk kept write an entry that names them, **Files weren't deleted**, once the delete commits.
 - The run of an action on a record has the action's name as its event. A bulk run writes one entry per record, and the entries share a batch.
 - A save of a [schema page](../../panels/pages.md#schema-pages), such as the store's settings, writes an entry with the fields that it changed, under the page's path and without a record.
 - A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update. Its entry holds the form's columns and the page's own fields that changed. A save that changes nothing writes none.
@@ -99,7 +99,7 @@ The log stores what each changed field held, so a secret in a plain text field i
 | To keep out | Do |
 |---|---|
 | The value of a model's column | Leave it out of the model's JSON with `json:"-"`, as a `crypt.Encrypted` column is. The log stores `[redacted]`. |
-| The value of a schema page's or a record page's field | Bind it to a [`form.Secret`](../forms/text-input.md#secret), or make it a `Password()` input. A repeater with one in its items is redacted whole. |
+| The value of a schema page's or a record page's field | Bind it to a [`form.Secret`](../../forms/text-input.md#secret), or make it a `Password()` input. A repeater with one in its items is redacted whole. |
 | A value that an action reports | Call the change's `Secret`. |
 | Everything about a resource or a schema page | Call its `WithoutActivityLog`. |
 

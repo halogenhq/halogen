@@ -5,7 +5,7 @@ type: how-to
 related:
   - concepts/writes
   - resources/replacing-writes
-  - forms/transforming-values
+  - forms/expressions
   - resources/definition
 prerequisites:
   - concepts/writes
@@ -34,7 +34,7 @@ The refusal stops the delete and shows a danger toast. A bulk delete skips that 
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/2]{meta='title="src/admin/resources/products.rs"'}
 
-A rollback undoes the database's changes alone. `db::after_commit` holds any other work until the delete commits, and drops it when the delete rolls back. Files need no hook: those that a [file field](../forms/file-upload.md#without_deleting_files_with_record) stored go with their record.
+A rollback undoes the database's changes alone. `db::after_commit` holds any other work until the delete commits, and drops it when the delete rolls back. Files need no hook: those that a [file field](../../forms/file-upload.md#keep-or-remove-stored-files) stored go with their record.
 
 ## Change validated values [#change-the-forms-values-before-theyre-written]
 

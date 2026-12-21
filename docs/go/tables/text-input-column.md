@@ -16,7 +16,7 @@ filament: TextInputColumn
 
 ## Usage
 
-In the products resource, a [`TextInput`](../forms/text-input.md) edits the stock on the form and a `TextInputColumn` edits it in the cell. The form rejects a negative count. The column gives the input `8rem` and shows the same **units** suffix.
+In the products resource, a [`TextInput`](../../forms/text-input.md) edits the stock on the form and a `TextInputColumn` edits it in the cell. The form rejects a negative count. The column gives the input `8rem` and shows the same **units** suffix.
 
 ::include[../../../go/examples/shop/docs/tables/text-input-column/admin/products.go#tables/text-input-column/1]{meta='title="admin/products.go"'}
 
@@ -176,6 +176,6 @@ With the stock cell on the registered products resource, the test sends `-3` thr
 ## See also
 
 - How-to: [Edit records in the table](editable-cells.md)
-- Reference: [TextInput](../forms/text-input.md)
+- Reference: [TextInput](../../forms/text-input.md)
 - How-to: [Lay out a table on every screen](layout.md)
 - Testing: [Test tables](../testing/tables.md)

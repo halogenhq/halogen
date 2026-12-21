@@ -12,7 +12,7 @@ prerequisites:
 filament: Import action
 ---
 
-Import a CSV file or a workbook through the resource's [form](../forms/index.md). Each row goes through the same [write checks](../concepts/writes.md) as a submission in the panel.
+Import a CSV file or a workbook through the resource's [form](../../forms/index.md). Each row goes through the same [write checks](../concepts/writes.md) as a submission in the panel.
 
 ## Declare mapped columns
 
@@ -65,7 +65,7 @@ A supplier's price list changes existing products and adds none. This import mat
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/imports.rs#resources/imports/4]{meta='title="src/admin/resources/customers.rs"'}
 
-`fill_on_create_with` writes what its closure reads of the options when a row creates a record. Its column can also be a key of the form's [extra input](../forms/extra-inputs.md), which the write's hooks receive, such as whether to send a welcome email. `cast_with_options` reads the options as it converts a cell, such as the order that a partner writes its dates in.
+`fill_on_create_with` writes what its closure reads of the options when a row creates a record. Its column can also be a key of the form's [extra input](../../forms/field-basics.md#extra-inputs), which the write's hooks receive, such as whether to send a welcome email. `cast_with_options` reads the options as it converts a cell, such as the order that a partner writes its dates in.
 
 The fields' rules, conditions and abilities apply as in a modal. The request sends the values as `options`, a JSON object as text beside the file, and an invalid one is a `422` under its field's name, such as `options.discount`, before any row is written. Each job reads the valid options, and a run that is tried again keeps them.
 

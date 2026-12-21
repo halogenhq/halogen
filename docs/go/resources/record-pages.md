@@ -45,7 +45,7 @@ The sub-navigation leaves out the items that the user is denied. A direct visit 
 | `VisibleFor(func(*M) auth.Ability)` | Who opens the page, beside the record's View access |
 | `HeadingFunc(ctx, user, record, data)` | The heading, the title by default |
 
-Without `SubmitFunc`, the page shows its form read-only and its save route answers `404`. A save that `SubmitFor` denies leaves the form read-only under the denial's reason. A save carries the record's version for [conflict resolution](stale-saves.md), and [live validation](../forms/validation.md#validate-a-field-as-the-user-leaves-it) sends a Precognition request that writes nothing.
+Without `SubmitFunc`, the page shows its form read-only and its save route answers `404`. A save that `SubmitFor` denies leaves the form read-only under the denial's reason. A save carries the record's version for [conflict resolution](stale-saves.md), and [live validation](../../forms/validation.md#validate-a-field-as-the-user-leaves-it) sends a Precognition request that writes nothing.
 
 The title gives the slug by the naming rule, `stock` for `Stock`, and the navigation label. `Slug`, `NavigationLabel`, `NavigationIcon`, `MaxContentWidth` and `SubmitLabel` set others. The resource owns the page's registration and its navigation. A record page has no table, widgets, header actions, subheading or badge, which `RecordPage` has no setter for. Its form sends no state, so the panel refuses to boot when the form holds a field's `AfterStateUpdated`, a step's `AfterValidation` or a server form action, as [the resource boot errors](../reference/boot-resources.md#a-record-pages-form-that-sends-no-state) show.
 
@@ -71,11 +71,11 @@ For a second task on a product, list `ShelfPage()` with `Page`. Its `Shelf` data
 
 ::include[../../../go/examples/shop/docs/resources/record-pages/shelf/shelf.go#resources/record-pages/2]{meta='title="admin/shelf.go"'}
 
-The [relationship select](../forms/relationship-select.md) asks `GET /admin/products/{product}/shelf/fields/category_id/options`. A search sends `?search=` and [dependent options](../forms/dependent-options.md) send `?parent=`. The categories' resource gives the scope and checks `ViewAny`, and the user picks an offered category or keeps the current one. The page shows the current category's name to a user whom that `ViewAny` admits.
+The [relationship select](../../forms/relationship-select.md) asks `GET /admin/products/{product}/shelf/fields/category_id/options`. A search sends `?search=` and [dependent options](../../forms/expressions.md#dependent-options) send `?parent=`. The categories' resource gives the scope and checks `ViewAny`, and the user picks an offered category or keeps the current one. The page shows the current category's name to a user whom that `ViewAny` admits.
 
-The options route checks the page's `VisibleFor` and its `SubmitFor`, so a user who may only read the page gets a `403`. A hidden or locked field is a `403` too, and an unknown field a `404`. The SKU's [`UniqueIn`](../forms/validation-rules.md#database-checks) names the products' column, ignores this product and keeps to the tenant's products when a resource that tenants own keeps them.
+The options route checks the page's `VisibleFor` and its `SubmitFor`, so a user who may only read the page gets a `403`. A hidden or locked field is a `403` too, and an unknown field a `404`. The SKU's [`UniqueIn`](../../forms/validation.md#database-checks) names the products' column, ignores this product and keeps to the tenant's products when a resource that tenants own keeps them.
 
-The [upload](../forms/file-upload.md) goes to `POST /admin/uploads` with the page's path, such as `products/aria-headphones/shelf`, in `page`. The upload's token belongs to that page and field, and a save keeps the file in `manuals` on the public disk.
+The [upload](../../forms/file-upload.md) goes to `POST /admin/uploads` with the page's path, such as `products/aria-headphones/shelf`, in `page`. The upload's token belongs to that page and field, and a save keeps the file in `manuals` on the public disk.
 
 The panel refuses to boot when the page's form holds a `Unique` or a `UniqueWhere`, which need a table, or a select's option form, as [the boot errors of pages](../reference/boot-resources.md#a-unique-rule-without-its-column) show. A page's data has no table, so a uniqueness rule takes `UniqueIn`. The boot doesn't check a record page's selects against the panel's resources: without a categories resource, or for a user whom its `ViewAny` denies, the options route answers `403`. Register the related model's resource with the page.
 
@@ -111,5 +111,5 @@ Test a record out of scope apart from one in scope whose page's `VisibleFor` den
 - How-to: [Link to pages and actions](linking.md)
 - How-to: [Build a page from fields, tables and widgets](../../panels/pages.md#schema-pages)
 - How-to: [Keep an activity log](activity-log.md)
-- Reference: [Validation rules](../forms/validation-rules.md)
+- Reference: [Validation rules](../../forms/validation.md#validation-rules)
 - Testing: [Test resource pages and writes](../testing/resources.md)

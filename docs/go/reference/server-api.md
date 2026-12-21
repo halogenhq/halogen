@@ -41,14 +41,14 @@ Each path below is relative to the module. Application code imports these packag
 | `discussions` | `New`, which keeps the messages of the record and page discussions in a table and finds their recipients, with `ContextRef`, `Message` and `StoredMessage`, and `NewChannel`, the notification channel that delivers their mentions and replies |
 | `entries` | [Infolists](../../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | [Export](../resources/exports.md) columns, the CSV format and the Excel workbook |
-| `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, [`Secret`](../forms/text-input.md#secret) and `FormData`, the record and input that the write hooks receive |
+| `form` | [Fields](../../forms/index.md), layouts, expressions, validation rules, [`Secret`](../../forms/text-input.md#secret) and `FormData`, the record and input that the write hooks receive |
 | `halogentest` | [Feature test helpers](../testing/index.md): the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms`, `AssertIconSetConforms` and the clients of the [MCP server](../testing/mcp.md) and the [HTTP API](../testing/http-api.md) |
 | `halogentest/conformance` | The runners of the [HTTP cases](../testing/reference.md#http-conformance-cases) and the other suites that test Halogen itself |
 | `i18n` | [Catalogs and labels](../../panels/languages.md), `Words`, which a setter of shown words takes, and the request's locale and [time zone](../../panels/languages.md#time-zones) |
 | `imports`, `imports/xlsx` | [Import](../resources/imports.md) columns, mapping and validation, `IsRun`, which tells an import's workflow run, and `WorkbookReader`, which `Panel.WorkbookImports` takes and `imports/xlsx` implements |
 | `mcp` | [The panel's MCP server](../../integrations/mcp-server.md), which `mcp.New` configures |
 | `navigation` | Groups, items, the navigation builder and [menu items](../../panels/navigation.md#user-menu) |
-| `richcontent` | [Rich-text](../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
+| `richcontent` | [Rich-text](../../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
 | `savedviews` | `New`, which keeps the users' saved views of the lists in a table |
 | `table` | [Columns, filters and list controls](../tables/index.md) |
 | `tenancy` | [Store membership](../../users-and-access/tenancy.md#set-up), `Key`, `URL` and `BillingProvider[T]` |

@@ -48,7 +48,7 @@ The [renderer](../concepts/schema-and-renderers.md) draws each resource from the
 
 ## Reference
 
-Look up [form field options](../forms/field-basics.md) and [text columns](../tables/text-column.md) for the declarations above. The [resource API](https://pkg.go.dev/halogenhq.dev/halogen#Resource) lists the setters of `Resource[M, U]`, and [the resource boot errors](../reference/boot-resources.md) list the problems that stop a panel from booting. Use [resource tests](../testing/resources.md) to check what each user can see and save.
+Look up [form field options](../../forms/field-basics.md) and [text columns](../tables/text-column.md) for the declarations above. The [resource API](https://pkg.go.dev/halogenhq.dev/halogen#Resource) lists the setters of `Resource[M, U]`, and [the resource boot errors](../reference/boot-resources.md) list the problems that stop a panel from booting. Use [resource tests](../testing/resources.md) to check what each user can see and save.
 
 ## See also
 

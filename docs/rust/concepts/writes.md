@@ -24,7 +24,7 @@ Halogen decodes those values using the model column types. It applies validation
 | Prepare typed data | `mutate_before_create` or `mutate_before_save` |
 | Check the operation | `before_create` or `before_save` |
 | Write the record | Model setters or your `create_record` or `save_record` replacement |
-| Write related data | Many-to-many synchronization, has-many writes and the record of a [layout over a relation](../layouts/section-and-fieldset.md#groupbelongs_to), which comes before the form's record when that one belongs to it |
+| Write related data | Many-to-many synchronization, has-many writes and the record of a [layout over a relation](../../forms/sections.md#edit-one-related-record), which comes before the form's record when that one belongs to it |
 | Run your own follow-up | `after_create` or `after_save`, over the saved record |
 | Dispatch the change | `RecordCreated` or, for a change, `RecordUpdated` |
 | Finish the request | A redirect and feedback |
@@ -33,9 +33,9 @@ An error stops the remaining stages. Whether an earlier database change survives
 
 ## Transaction boundaries
 
-The panel can wrap writes in database transactions. A resource can choose its own setting. Some operations require a transaction regardless of the default. A has-many repeater and a layout over a related record need the changes of both records to succeed together, and a form with a [file upload](../forms/file-upload.md) needs its stored files to end as the record does.
+The panel can wrap writes in database transactions. A resource can choose its own setting. Some operations require a transaction regardless of the default. A has-many repeater and a layout over a related record need the changes of both records to succeed together, and a form with a [file upload](../../forms/file-upload.md) needs its stored files to end as the record does.
 
-The files follow the transaction's outcome. Once it commits, Halogen deletes the uploads the save took and the files the record dropped. Once it rolls back, Halogen deletes the copies it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them. A delete for good takes [the record's files](../forms/file-upload.md#without_deleting_files_with_record) with it once it commits.
+The files follow the transaction's outcome. Once it commits, Halogen deletes the uploads the save took and the files the record dropped. Once it rolls back, Halogen deletes the copies it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them. A delete for good takes [the record's files](../../forms/file-upload.md#keep-or-remove-stored-files) with it once it commits.
 
 A versioned save compares the submitted version with a locked row. Without the lock, two requests could read the same version, both pass the comparison and overwrite each other. Checks that depend on a form lock also need a consistent record.
 

@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Repeater"
-// (docs/go/forms/repeater.md).
+// (docs/forms/repeater.md).
 package admin
 
 //#region forms/repeater/1

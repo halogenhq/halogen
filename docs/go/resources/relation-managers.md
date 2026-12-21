@@ -178,7 +178,7 @@ The badge reads the owner's records itself, outside the related resource's scope
 
 The manager holds its own rules, mutations, write hooks, form lock, toasts and replaced writes, with the signatures of a resource's: `RulesFunc`, `MutateBeforeCreate`, `BeforeSave`, `FormLockedFunc`, `SavedNotificationFunc`, `CreateRecordFunc` and the rest. These run on the manager's writes, and the related resource's own hooks don't.
 
-A relationship select in the manager's form searches its options and opens the table of `TableSelect`. `Register` refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
+A relationship select in the manager's form searches its options and opens the table of `TableSelect`. `Register` refuses the [option forms](../../forms/relationship-select.md#manage-records-in-a-modal) there, which the related resource's own form can have.
 
 Keep infolists, scopes, navigation and global search on the related resource: `RelationManager` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children. `halogen.NewResourceRelationManager` lists a nested resource as a manager too, with the nested list's table, actions and policy: [List the records in a relation manager](nested-resources.md#list-the-records-in-a-relation-manager).
 

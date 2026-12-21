@@ -87,7 +87,7 @@ A user may read a customer without permission to see their phone number. Apply t
 | Form lock | `form_locked` | `FormLockedFunc` | Supplies a reason to prevent saves. |
 | Read-only table | `read_only_for` | `ReadOnlyFor` | When the check succeeds, removes selection and actions and refuses action requests. |
 
-Staff can see an order's status even if only admins can set it. A field denied by either ability skips validation and assignment, including a Create default. :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`] can keep a value hidden by an [expression](../rust/forms/expressions.md). It can't override an ability.
+Staff can see an order's status even if only admins can set it. A field denied by either ability skips validation and assignment, including a Create default. :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`] can keep a value hidden by an [expression](../forms/expressions.md). It can't override an ability.
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/field-authorization-1]{meta='title="src/admin/resources/orders.rs"'}
 

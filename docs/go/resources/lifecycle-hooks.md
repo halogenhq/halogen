@@ -5,7 +5,7 @@ type: how-to
 related:
   - concepts/writes
   - resources/replacing-writes
-  - forms/transforming-values
+  - forms/expressions
   - resources/definition
 prerequisites:
   - concepts/writes
@@ -34,7 +34,7 @@ The refusal stops the delete and shows its message in a danger toast. A bulk del
 
 ::include[../../../go/examples/shop/docs/resources/lifecycle-hooks/admin/products.go#resources/lifecycle-hooks/2]{meta='title="admin/products.go"'}
 
-A rollback undoes the database's changes alone. `db.AfterCommit` holds any other work until the delete commits, and drops it when the delete rolls back. Files need no hook: those that a [file field](../forms/file-upload.md#without_deleting_files_with_record) stored go with their record.
+A rollback undoes the database's changes alone. `db.AfterCommit` holds any other work until the delete commits, and drops it when the delete rolls back. Files need no hook: those that a [file field](../../forms/file-upload.md#keep-or-remove-stored-files) stored go with their record.
 
 ## Change validated values [#change-the-forms-values-before-theyre-written]
 
@@ -44,7 +44,7 @@ A rollback undoes the database's changes alone. `db.AfterCommit` holds any other
 
 `data.Get` takes a pointer to a field of `data.Record()`, and returns its value and whether the form has it: whether the request sent it or a hook set it. The helper sets a shipment time only for a shipped order whose request sent an empty time.
 
-`data.Set` changes a value that the write takes. Validation has already run, so supply trusted values. Only the columns of the form's fields reach the record, and the panel supplies the tenant's key. A pointer to anything but a field of the record or of the [extra input](../forms/extra-inputs.md) fails the write.
+`data.Set` changes a value that the write takes. Validation has already run, so supply trusted values. Only the columns of the form's fields reach the record, and the panel supplies the tenant's key. A pointer to anything but a field of the record or of the [extra input](../../forms/field-basics.md#extra-inputs) fails the write.
 
 ## Change initial form values [#change-what-the-form-shows]
 
@@ -71,7 +71,7 @@ Use [event listeners](../reference/events.md) for shared work. A listener that `
 
 ## Read extra input
 
-The create and save hooks read a resource's extra input with `form.Extra[OrderInput](ctx)`, once `FormWithExtra` declares it. [Add inputs the record doesn't store](../forms/extra-inputs.md) covers the struct, its defaults and what the fill shows.
+The create and save hooks read a resource's extra input with `form.Extra[OrderInput](ctx)`, once `FormWithExtra` declares it. [Add inputs the record doesn't store](../../forms/field-basics.md#extra-inputs) covers the struct, its defaults and what the fill shows.
 
 Import rows give the extra fields their zero values. Scope the queries that you run in a hook to the tenant yourself, with [`tenancy.Key`](../../users-and-access/tenancy.md#read-the-selected-store).
 

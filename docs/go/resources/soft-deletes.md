@@ -42,7 +42,7 @@ Name the timestamp with `SoftDeletes`, a function that returns a pointer to the 
 
 ::include[../../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/soft-deletes/3]{meta='title="admin/customers.go"'}
 
-**Delete** sets the timestamp with no confirmation, since the trash keeps the record. **Restore** clears it, and **Force delete** asks for confirmation before it removes the row and the [files that its fields stored](../forms/file-upload.md#without_deleting_files_with_record), which the trash keeps. A bulk action checks each record and skips the rows in the wrong state. A permanent deletion from a record page returns to the list.
+**Delete** sets the timestamp with no confirmation, since the trash keeps the record. **Restore** clears it, and **Force delete** asks for confirmation before it removes the row and the [files that its fields stored](../../forms/file-upload.md#keep-or-remove-stored-files), which the trash keeps. A bulk action checks each record and skips the rows in the wrong state. A permanent deletion from a record page returns to the list.
 
 The filter offers **Without deleted records**, **With deleted records** and **Only deleted records**. A list without the filter leaves the trash out.
 

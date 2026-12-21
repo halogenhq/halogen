@@ -129,7 +129,7 @@ A column's fixed texts, its prefix, suffix, placeholder and tooltip, take words 
 
 A **Content language** switcher above the list picks the locale, which the list keeps in its query as `?locale=vi`. The panel's translation driver reads each value with its fallback. When it falls back to another locale, the cell shows that locale beside the value. `Sortable` orders by the shown locale's text, and `Searchable` looks in it and in the fallback locale.
 
-The panel fails to boot without content locales or a translation driver, and when the driver doesn't translate the column. [Translate a field's values](../forms/translatable-fields.md#show-a-translatable-column-in-a-list) covers the switcher, the stored map and the filter of missing translations.
+The panel fails to boot without content locales or a translation driver, and when the driver doesn't translate the column. [Translate a field's values](../../forms/translatable-fields.md#show-a-translatable-column-in-a-list) covers the switcher, the stored map and the filter of missing translations.
 
 ### Supporting value [#description]
 
@@ -301,6 +301,6 @@ Compare the raw amount under `records.data`, since the browser formats the curre
 
 - Reference: [TextColumn formatting](text-formatting.md)
 - How-to: [Lay out a table on every screen](layout.md)
-- How-to: [Translate a field's values](../forms/translatable-fields.md)
+- How-to: [Translate a field's values](../../forms/translatable-fields.md)
 - Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)

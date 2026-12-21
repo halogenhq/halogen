@@ -97,6 +97,6 @@ Keep a test at each level. A boot test proves that the form supplies the SKU. On
 ## See also
 
 - **Reference** [Resource boot errors](../reference/boot-errors.md)
-- **How-to** [Validate input](../forms/validation.md)
+- **How-to** [Validate input](../../forms/validation.md)
 - **How-to** [Inspect deployment configuration](../deployment/doctor.md)
 - **Testing** [Test authorization](../testing/authorization.md)

@@ -1,5 +1,5 @@
 // Package tests holds the test of the page "Keep drafts and autosave"
-// (docs/go/forms/drafts-and-autosave.md).
+// (docs/forms/drafts-and-autosave.md).
 package tests
 
 //#region forms/drafts-and-autosave/4

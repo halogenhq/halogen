@@ -1,5 +1,5 @@
 // Package admin holds the sample of the page "RichEditor"
-// (docs/go/forms/rich-editor.md) that inserts a custom block from the
+// (docs/forms/rich-editor.md) that inserts a custom block from the
 // toolbar.
 package admin
 

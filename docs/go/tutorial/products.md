@@ -85,7 +85,7 @@ Build the resource. The form and the table receive a product whose field pointer
 
 ::include[../../../go/examples/shop/docs/tutorial/admin/products.go#tutorial/products/9]{meta='title="admin/products.go"'}
 
-The slug follows the name until you edit it. The database backs the form's checks for a unique slug and SKU. The price input takes amounts from zero up, and the list shows them in USD. The [category tree](../forms/tree-selects.md) arranges the categories by their parents and saves your choice to the product's category. The [upload field](../forms/file-upload.md) keeps up to eight photos on the public disk.
+The slug follows the name until you edit it. The database backs the form's checks for a unique slug and SKU. The price input takes amounts from zero up, and the list shows them in USD. The [category tree](../../forms/relationship-select.md#tree-selects) arranges the categories by their parents and saves your choice to the product's category. The [upload field](../../forms/file-upload.md) keeps up to eight photos on the public disk.
 
 ## Categories edit in modals under the catalog
 

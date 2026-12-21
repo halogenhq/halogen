@@ -19,7 +19,7 @@ prerequisites:
 | `RecordCreated` | A create. Its changes hold each field of the form, each from `null`. |
 | `RecordUpdated` | A save that changes a field, with the fields that it changed. A [record page](../resources/record-pages.md)'s save, with the page's own fields beside the form's. A restore from the trash, and each record that a reorder moves, with its position. A save that changes nothing dispatches none. |
 | `RecordDeleted` | A delete, a move to the trash or a delete for good, with the values before it, each to `null`. |
-| `FilesNotDeleted` | [Files of a deleted record](../forms/file-upload.md#without_deleting_files_with_record) that stay on their disk, since the disk refused to delete them or the database couldn't tell whether another record holds them. Its changes hold the paths, each to `null`. It follows the delete's commit. |
+| `FilesNotDeleted` | [Files of a deleted record](../../forms/file-upload.md#keep-or-remove-stored-files) that stay on their disk, since the disk refused to delete them or the database couldn't tell whether another record holds them. Its changes hold the paths, each to `null`. It follows the delete's commit. |
 | `ActionRan` | A record action's run, with the form's columns that it changed and what the action reported that it changed beyond them. |
 | `BulkActionRan` | A bulk run on one record, with its changes and what the run on that record reported. A record that the run skipped or rolled back dispatches none. |
 | `PageSaved` | A save of a [schema page](../../panels/pages.md#schema-pages) that changes a field from what its `mount` gave, with those fields. A save that changes nothing dispatches none. |
@@ -44,7 +44,7 @@ prerequisites:
 
 An event is a write's last step. It follows the resource's after hook, such as `after_save`, inside the write's transaction when the panel runs one, so a write that its hook refused dispatches none. A run on no record dispatches its event once the action's `handle` succeeds. A refused run, a failed one and a Precognition request dispatch none.
 
-A [form action](../forms/form-actions.md) dispatches `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value that it sets reaches the record with the save. An action that [`Panel::resources_with`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan` with no `changes`, since the panel can't compare what it wrote.
+A [form action](../../forms/field-basics.md#form-actions) dispatches `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value that it sets reaches the record with the save. An action that [`Panel::resources_with`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan` with no `changes`, since the panel can't compare what it wrote.
 
 `change(field)` finds one `FieldChange { field, label, old, new }`, whose `label` is `None`. A secret value reads `[redacted]` unless it is `null`: a `PasswordHash` or `Encrypted` column, or one that the model doesn't serialize. A many-to-many field's values are the related keys, as strings.
 

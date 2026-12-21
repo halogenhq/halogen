@@ -22,7 +22,7 @@ Visit the create page as an admin. Shop's product form has the SKU and category 
 
 The assertions take a field by its name, inside a layout or not. A field in a repeater's items or a builder's blocks goes by its path through the list, as `items.product_id`, and a field of a layout over a related record by the relation's and the field's names, as `customer.email`.
 
-For [validation](../forms/validation.md) without a save, send the write from `browser.WithPrecognition()`. Check the answer with `AssertSuccessfulPrecognition` or `AssertUnprocessable().AssertInvalid("sku")`.
+For [validation](../../forms/validation.md) without a save, send the write from `browser.WithPrecognition()`. Check the answer with `AssertSuccessfulPrecognition` or `AssertUnprocessable().AssertInvalid("sku")`.
 
 ## Check hidden, disabled and read-only fields
 
@@ -52,7 +52,7 @@ The value is Mai's ID as text, and the label her name. The related resource's sc
 
 Add `record` to the query string for the edit page's context, and `parent` or repeated `parent[]` for dependent options. Repeated `values[]` resolves the labels of chosen records. A table's relationship filter loads its options from `GET {resource}/filters/{filter}/options`, by the filter's declared name. A select of an action's modal loads them from `{action's URL}/fields/{field}/options`, by a key of the action's input, under the access that the run needs. A hidden field, or one that the user may not change, answers `403`, and a field without options `404`.
 
-A select with [`TableSelect`](../forms/relationship-select.md#table_select) loads its table from `GET {resource}/fields/{field}/table`, with a list's query string, such as `search` and `sort`. `halogentest.ReadSelectTable` reads the answer: the page's records, and the option of each.
+A select with [`TableSelect`](../../forms/relationship-select.md#manage-records-in-a-modal) loads its table from `GET {resource}/fields/{field}/table`, with a list's query string, such as `search` and `sort`. `halogentest.ReadSelectTable` reads the answer: the page's records, and the option of each.
 
 ## Create and edit the related record in place
 
@@ -75,6 +75,6 @@ A guest's upload answers `401`, a refused one `403`, and an unknown field or a r
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Explanation: [Form values and their lifecycle](../forms/form-state.md)
-- How-to: [Validate input](../forms/validation.md)
+- Explanation: [Form values and their lifecycle](../../forms/index.md#form-state)
+- How-to: [Validate input](../../forms/validation.md)
 - Reference: [Testing helpers and assertions](reference.md)

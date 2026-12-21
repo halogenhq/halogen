@@ -1,4 +1,4 @@
-//! The samples of docs/rust/forms/translatable-fields.md.
+//! The samples of docs/forms/translatable-fields.md.
 
 pub mod required_locales {
     use halogen::form::{Form, TextInput};

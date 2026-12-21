@@ -30,7 +30,7 @@ Run `laravel halogen:install --collaboration` and migrate the draft table. Enabl
 | Shared field | `collaborative` | `Collaborative` | Lets editors work together on a rich text field. |
 | Idle lifetime | `collaboration_draft_retention` | `CollaborationDraftRetention` | Sets how long to retain an inactive draft. |
 
-Boot rejects a collaborative field without a store. Without a socket connection configured, users get the regular [rich editor](../rust/forms/rich-editor.md).
+Boot rejects a collaborative field without a store. Without a socket connection configured, users get the regular [rich editor](../forms/rich-editor.md).
 
 ### Limit who can join
 

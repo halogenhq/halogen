@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/forms/drafts-and-autosave.md.
+//! The test samples of docs/forms/drafts-and-autosave.md.
 
 mod test_autosave {
     //#region forms/drafts-and-autosave/4

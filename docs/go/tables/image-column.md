@@ -90,7 +90,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### File visibility [#visibility]
 
-`Visibility` chooses public URLs with `schema.FileVisibilityPublic`, or signed ones with `schema.FileVisibilityPrivate`, whatever the disk. This declaration asks for public URLs on the `s3` disk. The [file upload field](../forms/file-upload.md) takes the same `schema.FileVisibility`.
+`Visibility` chooses public URLs with `schema.FileVisibilityPublic`, or signed ones with `schema.FileVisibilityPrivate`, whatever the disk. This declaration asks for public URLs on the `s3` disk. The [file upload field](../../forms/file-upload.md) takes the same `schema.FileVisibility`.
 
 ::include[../../../go/examples/shop/docs/tables/image-column/admin/columns.go#tables/image-column/6]{meta='title="admin/products.go"'}
 
@@ -211,6 +211,6 @@ Read an image's URL from the list's `records` prop, which holds the URL that the
 ## See also
 
 - How-to: [Lay out a table on every screen](layout.md)
-- Reference: [FileUpload](../forms/file-upload.md)
+- Reference: [FileUpload](../../forms/file-upload.md)
 - Reference: [ImageEntry](../../infolists/icon-entry.md#image-entry)
 - Testing: [Test tables](../testing/tables.md)

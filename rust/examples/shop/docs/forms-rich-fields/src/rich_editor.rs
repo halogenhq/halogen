@@ -1,4 +1,7 @@
-//! The samples of docs/rust/forms/rich-editor.md.
+//! The samples of docs/forms/rich-editor.md.
+
+pub mod code_editor;
+pub mod markdown_editor;
 
 pub mod usage {
     //#region forms/rich-editor/1

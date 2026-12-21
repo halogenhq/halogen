@@ -1,4 +1,6 @@
-//! The samples of docs/rust/forms/tags-input.md.
+//! The samples of docs/forms/tags-input.md.
+
+pub mod key_value;
 
 pub mod usage {
     //#region forms/tags-input/1

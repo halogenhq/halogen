@@ -1,4 +1,6 @@
-//! The samples of docs/rust/forms/toggle.md.
+//! The samples of docs/forms/toggle.md.
+
+pub mod checkbox;
 
 pub mod usage {
     //#region forms/toggle/1

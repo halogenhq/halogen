@@ -39,7 +39,7 @@ A model owns stored data, and a resource decides how the panel uses it. Adding a
 
 ## Reference
 
-The [shared schema reference](../../shared/schema.md) reads a declaration as the renderer receives it. [Form values and their lifecycle](../forms/form-state.md) follows the values that change while the user edits a record.
+The [shared schema reference](../../shared/schema.md) reads a declaration as the renderer receives it. [Form values and their lifecycle](../../forms/index.md#form-state) follows the values that change while the user edits a record.
 
 ## Why it works this way
 

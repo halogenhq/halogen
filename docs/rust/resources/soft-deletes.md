@@ -36,7 +36,7 @@ Set `soft_deletes = Customer::deleted_at`. Add a **Deleted customers** filter, g
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/3]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a Filters button and each customer’s name over their email."'}
 
-**Delete** sets the timestamp. **Restore** clears it. **Force delete** asks for confirmation before removing the row and the [files that its fields stored](../forms/file-upload.md#without_deleting_files_with_record), which the trash keeps. Bulk actions check each record and skip rows in the wrong state. Permanent deletion from a record page returns to List.
+**Delete** sets the timestamp. **Restore** clears it. **Force delete** asks for confirmation before removing the row and the [files that its fields stored](../../forms/file-upload.md#keep-or-remove-stored-files), which the trash keeps. Bulk actions check each record and skip rows in the wrong state. Permanent deletion from a record page returns to List.
 
 The filter offers **Without deleted records**, **With deleted records** and **Only deleted records**. Omit the filter to keep trash off the list.
 

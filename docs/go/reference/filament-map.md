@@ -155,7 +155,7 @@ A resource is a value of `panels.NewResource[models.Order]()`, whose setters tak
 
 ## Forms
 
-Fields take pointers into the model's probe, and [Forms](../forms/index.md) covers each field and layout.
+Fields take pointers into the model's probe, and [Forms](../../forms/index.md) covers each field and layout.
 
 | Filament 6 | Halogen |
 |---|---|

@@ -5,7 +5,7 @@ type: reference
 related:
   - actions
   - panels/command-palette
-  - forms/form-actions
+  - forms/field-basics
   - concepts/type-safety
 prerequisites:
   - concepts/schema-and-renderers
@@ -67,7 +67,7 @@ Remove the bindings from the toolbar action. Bind the single-order action if the
 its read-only form can't run the form actions generate-sku: only a resource's create and edit forms and the form of a schema page that submits run them
 ```
 
-Move [Generate SKU](../forms/form-actions.md) to the product's Create or Edit form. On a schema page, give the form a submit handler before registering server actions. A record page's form runs none, with a `SubmitFunc` or without, and its message starts with `its form`.
+Move [Generate SKU](../../forms/field-basics.md) to the product's Create or Edit form. On a schema page, give the form a submit handler before registering server actions. A record page's form runs none, with a `SubmitFunc` or without, and its message starts with `its form`.
 
 ### Impersonation without the panel's support
 

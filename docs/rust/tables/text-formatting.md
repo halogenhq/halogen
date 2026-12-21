@@ -87,7 +87,7 @@ For the placement timestamp, `date_time()` shows the day and the time. A nullabl
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/4]{meta='preview="A Placed at column with the times alone: 9:30 AM, 2:12 PM and 8:47 AM."'}
 
-On a `civil::Time` column, such as the `Order::deliver_after` that a [TimePicker](../forms/time-picker.md) fills, `time()` shows the time of day. It has no date and no time zone, so every viewer sees the time that the column holds, in their own locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `time()`, the cell shows the stored `18:30:00`.
+On a `civil::Time` column, such as the `Order::deliver_after` that a [TimePicker](../../forms/date-time-picker.md#time-picker) fills, `time()` shows the time of day. It has no date and no time zone, so every viewer sees the time that the column holds, in their own locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `time()`, the cell shows the stored `18:30:00`.
 
 A `civil::Date` has no time of day, so `time()` doesn't compile on one, and the compiler's note points to [`date()`](#date).
 
@@ -209,7 +209,7 @@ For totals in euros, `money("EUR")` picks the currency and `locale("de-DE")` the
 
 ## Names of codes [#country_name]
 
-Over a column that holds the codes of a standard, these formatters show each code's name in the viewer's language. The codes are those that a [select of codes](../forms/select.md#codes-of-a-standard) writes, and a value that the browser has no name for shows as it is. The column still sorts and searches by the code, as an export writes it. They need a column of text or a list of it, such as `Json<Vec<String>>`, or an `Option` of one.
+Over a column that holds the codes of a standard, these formatters show each code's name in the viewer's language. The codes are those that a [select of codes](../../forms/select.md#codes-of-a-standard) writes, and a value that the browser has no name for shows as it is. The column still sorts and searches by the code, as an export writes it. They need a column of text or a list of it, such as `Json<Vec<String>>`, or an `Option` of one.
 
 | Method | Reads | Shows in English |
 |---|---|---|

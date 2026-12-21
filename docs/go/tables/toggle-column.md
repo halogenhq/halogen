@@ -16,7 +16,7 @@ filament: ToggleColumn
 
 ## Usage
 
-Give the products form a [Toggle](../forms/toggle.md) for `Featured`. Bind the table switch to the same field so an admin can feature a product without opening its edit page.
+Give the products form a [Toggle](../../forms/toggle.md) for `Featured`. Bind the table switch to the same field so an admin can feature a product without opening its edit page.
 
 ::include[../../../go/examples/shop/docs/tables/toggle-column/admin/products.go#tables/toggle-column/1]{meta='title="admin/products.go"'}
 
@@ -93,6 +93,6 @@ Use `halogentest.UpdateColumn` with the record URL and the database column name.
 ## See also
 
 - Reference: [CheckboxColumn](checkbox-column.md)
-- How-to: [Validate input](../forms/validation.md)
+- How-to: [Validate input](../../forms/validation.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - Testing: [Test forms](../testing/forms.md)

@@ -4,7 +4,7 @@ description: Display CSS colors as labelled swatches, with optional clipboard co
 type: reference
 related:
   - tables/column-basics
-  - forms/color-picker
+  - forms/slider
   - infolists/icon-entry
   - testing/tables
 prerequisites:

@@ -46,7 +46,7 @@ The checkbox normally shows the user's choice while the request runs and restore
 
 ::include[../../../go/examples/shop/docs/tables/checkbox-column/admin/products.go#tables/checkbox-column/3]{meta='title="admin/products.go"'}
 
-Both modes check the resource's `Update` ability and the [form field's validation](../forms/validation.md).
+Both modes check the resource's `Update` ability and the [form field's validation](../../forms/validation.md).
 
 ### Disabled cells [#disabled_with]
 
