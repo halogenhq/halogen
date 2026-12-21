@@ -117,7 +117,7 @@ Give the cluster its own count. Each member keeps its badge beside its link.
 
 ## Breadcrumbs
 
-Edit shows the resource label, record title and operation. A cluster adds its title first. Override it with :rust[`breadcrumb`]:go[`Breadcrumb`]. Set the final crumb through :rust[`page_heading` or `record_heading`]:go[`PageHeadingFunc` or `RecordHeadingFunc`] in [page headings](../rust/resources/labels-and-urls.md#word-the-page-headings).
+Edit shows the resource label, record title and operation. A cluster adds its title first. Override it with :rust[`breadcrumb`]:go[`Breadcrumb`]. Set the final crumb through :rust[`page_heading` or `record_heading`]:go[`PageHeadingFunc` or `RecordHeadingFunc`] in [page headings](../resources/labels-and-urls.md#name-individual-records).
 
 Without a top bar the trail moves above the content. To remove all trails, use :rust[`without_breadcrumbs`]:go[`WithoutBreadcrumbs`].
 

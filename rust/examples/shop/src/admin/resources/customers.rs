@@ -29,7 +29,7 @@ use crate::models::{
     record_title_attribute = Customer::name
 )]
 impl halogen::ResourceHooks for CustomerResource {
-    //#region resources/imports/1
+    //#region resources/exports/imports-1
     fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
         action
             .columns([
@@ -49,7 +49,7 @@ impl halogen::ResourceHooks for CustomerResource {
             ])
             .resolve_record(Customer::email)
     }
-    //#endregion resources/imports/1
+    //#endregion resources/exports/imports-1
 
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((

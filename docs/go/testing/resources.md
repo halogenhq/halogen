@@ -69,7 +69,7 @@ Read the page's infolist with `ReadInfolist`, or its read-only form with `ReadFo
 
 ## Test the trash
 
-Delete a product on a resource that has a [TrashedFilter](../tables/trashed-filter.md#testing). Check that the ordinary list leaves it out, that `filter[trashed]=0` finds it in the trash, and that `filter[trashed]=1` shows it beside the active products. Run `restore` and `force-delete` as an admin and as a staff member. Check the deletion time after a restore, and the row's absence after a permanent delete.
+Delete a product on a resource that has a [TrashedFilter](../../resources/soft-deletes.md#trashed-filter). Check that the ordinary list leaves it out, that `filter[trashed]=0` finds it in the trash, and that `filter[trashed]=1` shows it beside the active products. Run `restore` and `force-delete` as an admin and as a staff member. Check the deletion time after a restore, and the row's absence after a permanent delete.
 
 ## Test a relation manager
 

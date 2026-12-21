@@ -1,5 +1,5 @@
 // Package models holds the notes of the page "Relation managers"
-// (docs/go/resources/relation-managers.md), which the team keeps on its
+// (docs/resources/relation-managers.md), which the team keeps on its
 // suppliers.
 package models
 

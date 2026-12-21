@@ -577,7 +577,7 @@ A value above the target fills the bar, and one below zero leaves it empty. The 
 
 ### Target colors
 
-A target's bar is drawn in the stat's :rust[[`color`](#colors).]:go[[`Color`](#colors).] Without one, it is in the primary color, and in the success color once the value reaches the target. :rust[`thresholds`]:go[`Thresholds`] takes :rust[pairs of]:go[`table.ProgressThreshold` values, each] a share of the target, in percent, and the color from that share up, as a [progress column](../rust/tables/progress-column.md#thresholds) does.
+A target's bar is drawn in the stat's :rust[[`color`](#colors).]:go[[`Color`](#colors).] Without one, it is in the primary color, and in the success color once the value reaches the target. :rust[`thresholds`]:go[`Thresholds`] takes :rust[pairs of]:go[`table.ProgressThreshold` values, each] a share of the target, in percent, and the color from that share up, as a [progress column](../tables/icon-column.md#thresholds) does.
 
 :::rust
 `lower_is_better` suits a limit rather than a goal. The bar turns to the warning color from 75% and to the danger color at the limit, here of 100 shelves.

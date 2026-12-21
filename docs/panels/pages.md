@@ -59,7 +59,7 @@ Set the slug, [navigation](navigation.md) and [content width](branding.md#layout
 
 ### Detect conflicting edits
 
-Return a version that changes with each save. Reserve `version` for the form's token. A versioned save checks again inside a transaction. Lock the row there so another writer waits. A mismatch leaves the database untouched and lets the user [resolve conflicting fields](../rust/resources/stale-saves.md).
+Return a version that changes with each save. Reserve `version` for the form's token. A versioned save checks again inside a transaction. Lock the row there so another writer waits. A mismatch leaves the database untouched and lets the user [resolve conflicting fields](../resources/lifecycle-hooks.md).
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/settings-version]{meta='title="src/admin/pages/settings.rs"'}
 

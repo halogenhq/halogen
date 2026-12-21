@@ -14,7 +14,7 @@ import (
 	"shop/admin"
 	"shop/bootstrap"
 	"shop/database/factories"
-	sorting "shop/docs/tables/sort/admin"
+	sorting "shop/docs/tables/search/sort/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

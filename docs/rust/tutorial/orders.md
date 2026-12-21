@@ -4,7 +4,7 @@ description: Create order and item models, connect their relations and add custo
 type: tutorial
 related:
   - forms/relationship-select
-  - tables/tabs
+  - tables/saved-views
   - tables/text-column
   - tutorial/actions
 prerequisites:
@@ -61,7 +61,7 @@ The seed creates sixty customers and 320 orders over six months. Each line point
 
 ## The panel shows customer choices and status tabs
 
-In `OrderResource`, use a [relationship select](../../forms/relationship-select.md) to search customer names and store `Order::customer_id`. Build the [tabs](../tables/tabs.md) from status filters and show counts on the two open statuses.
+In `OrderResource`, use a [relationship select](../../forms/relationship-select.md) to search customer names and store `Order::customer_id`. Build the [tabs](../../tables/saved-views.md#tabs) from status filters and show counts on the two open statuses.
 
 ::include[../../../rust/examples/shop/docs/tutorial/src/orders.rs#tutorial/orders/7]{meta='title="src/admin/resources/orders.rs"'}
 

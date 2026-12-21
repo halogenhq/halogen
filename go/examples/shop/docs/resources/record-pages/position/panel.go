@@ -1,6 +1,6 @@
-// Package admin holds the panel of the page "Add pages under a record"
-// (docs/go/resources/record-pages.md), which puts each record's
-// sub-navigation above its content.
+// Package admin holds the panel of the page "Record pages"
+// (docs/resources/record-pages.md), which puts each record's sub-navigation
+// above its content.
 package admin
 
 //#region resources/record-pages/5

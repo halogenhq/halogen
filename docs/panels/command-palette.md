@@ -32,7 +32,7 @@ Use `WithoutSplitGlobalSearchTerms` to search for the complete phrase. Palette k
 
 ## Find a destination
 
-Enable [global search](../rust/resources/global-search.md) on at least one resource or register a provider to use the search settings. Choose resource columns with :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`] and cap results with :rust[`global_search_results_limit`]:go[`GlobalSearchResultsLimit`]. Type a page label or group name. Press `Enter` to open the selection. The browser remembers up to five recent records per user and tenant. Choose one to return to View or Edit. The help group opens the shortcut sheet.
+Enable [global search](../resources/global-search.md) on at least one resource or register a provider to use the search settings. Choose resource columns with :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`] and cap results with :rust[`global_search_results_limit`]:go[`GlobalSearchResultsLimit`]. Type a page label or group name. Press `Enter` to open the selection. The browser remembers up to five recent records per user and tenant. Choose one to return to View or Edit. The help group opens the shortcut sheet.
 
 **Create** checks the resource policy even for resources hidden from navigation. Nested resources need a parent first. Use :rust[`without_create_page`]:go[`WithoutCreatePage`] to omit creation. A simple resource opens its modal and keeps the current list filters when you're already there.
 
@@ -64,7 +64,7 @@ Press `?` to inspect bindings or disable single-character shortcuts. Bare keys p
 | Assistant | `Cmd+J` or `Ctrl+J` | Opens, focuses or closes the composer. |
 | Composer | `Enter`, `Shift+Enter`, `Escape` | Sends, inserts a line break or returns to the page. |
 | Create or Edit | `Cmd+S` or `Ctrl+S` | Saves the form. |
-| Edit or View | `J`, `K` | Opens the next or the previous record of the list that the page was opened from. A resource that turns off [record navigation](../rust/resources/view-page.md#move-through-the-list) leaves the keys to its actions. |
+| Edit or View | `J`, `K` | Opens the next or the previous record of the list that the page was opened from. A resource that turns off [record navigation](../resources/pages.md#move-through-the-list) leaves the keys to its actions. |
 | Table | Up, Down, Home, End | Moves between rows or to either end. |
 | Row | `Enter`, Space, `x` | Opens the record or toggles selection. Use `x` from a row button. |
 | Reordering | Space or `Enter`, arrows, Home, End, `Escape` | Picks up or drops, moves, jumps to an end or cancels. |

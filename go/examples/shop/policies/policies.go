@@ -65,7 +65,7 @@ func DeleteProduct(*models.Product) auth.Ability[models.User] {
 
 //#endregion tutorial/roles/2
 
-//#region tables/trashed-filter/3
+//#region resources/soft-deletes/trashed-filter-3
 
 // RestoreProduct lets an admin return a product to the catalog.
 func RestoreProduct(*models.Product) auth.Ability[models.User] {
@@ -77,7 +77,7 @@ func ForceDeleteProduct(*models.Product) auth.Ability[models.User] {
 	return keepsCatalog
 }
 
-//#endregion tables/trashed-filter/3
+//#endregion resources/soft-deletes/trashed-filter-3
 
 //#region tutorial/roles/1
 

@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Column basics"
-// (docs/go/tables/column-basics.md).
+// (docs/tables/column-basics.md).
 package admin
 
 //#region tables/column-basics/1

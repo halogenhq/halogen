@@ -4,8 +4,6 @@ description: Follow authorization, validation, hooks, persistence, events and co
 type: explanation
 related:
   - resources/lifecycle-hooks
-  - resources/stale-saves
-  - resources/replacing-writes
   - reference/events
 prerequisites:
   - users-and-access/authorization
@@ -49,7 +47,7 @@ Edit can send `record.version` alongside the values the user sees. Suppose two s
 
 The panel redirects with conflict data in flash. The form can show the stored values so the user can resolve the edit. Inertia reserves its own `409` exchange for asset version changes. Autosave checks the submitted record version too.
 
-A version protects against an accidental overwrite when the client supplies it. The request still needs authorization and the database still needs its constraints. See [concurrent edits](../resources/stale-saves.md) for version choices.
+A version protects against an accidental overwrite when the client supplies it. The request still needs authorization and the database still needs its constraints. See [concurrent edits](../../resources/lifecycle-hooks.md#stale-saves) for version choices.
 
 ## Hooks and write events
 
@@ -79,7 +77,7 @@ Choose where failures belong. If a stock change must succeed with the order, kee
 
 ## See also
 
-- **How-to** [Run code around a write](../resources/lifecycle-hooks.md)
-- **How-to** [Replace a write](../resources/replacing-writes.md)
+- **How-to** [Run code around a write](../../resources/lifecycle-hooks.md)
+- **How-to** [Replace a write](../../resources/lifecycle-hooks.md#replacing-writes)
 - **Reference** [Events](../reference/events.md)
 - **Testing** [Test events and notifications](../testing/events-and-notifications.md)

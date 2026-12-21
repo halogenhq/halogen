@@ -10,7 +10,7 @@ prerequisites:
   - testing/set-up
 ---
 
-With [exports](../resources/exports.md) and [imports](../resources/imports.md) registered, start by checking a single row in a [test application](set-up.md). Send a file request when you also need to exercise the dialog, queue or delivery.
+With [exports](../../resources/exports.md#exports) and [imports](../../resources/exports.md#imports) registered, start by checking a single row in a [test application](set-up.md). Send a file request when you also need to exercise the dialog, queue or delivery.
 
 ## Read an export's rows
 
@@ -20,13 +20,13 @@ Compare the **Pending** tab with an explicit selection. For an exact two-row ass
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/exports_and_imports.rs#testing/exports-and-imports/1]{meta='title="tests/exports.rs"'}
 
-The first call includes the heading row in its count. The second uses `ExportChoice` to select the number column and one shipped order. Select by the stored number. Expect the column's `#` prefix in the returned cell. `ExportChoice::options` takes the input of the [options](../resources/exports.md#collect-export-options) that the dialog asks for.
+The first call includes the heading row in its count. The second uses `ExportChoice` to select the number column and one shipped order. Select by the stored number. Expect the column's `#` prefix in the returned cell. `ExportChoice::options` takes the input of the [options](../../resources/exports.md#collect-export-options) that the dialog asks for.
 
 `export_rows_with` returns CSV cells even for an XLSX choice, including formula protection. Use names such as `customer__name` for relationship columns. Check `404` for a missing export, `403` for denied access and `422` for a disallowed column or an invalid option.
 
 ## Write an import's row
 
-Give `import_row` header and value pairs. Map **Full name** to `Customer::name` with `ImportMapping`. The importer matches the remaining headers against names, labels and guesses without regard to case. `ImportMapping::options` takes the input of the import's [options](../resources/imports.md#collect-import-options).
+Give `import_row` header and value pairs. Map **Full name** to `Customer::name` with `ImportMapping`. The importer matches the remaining headers against names, labels and guesses without regard to case. `ImportMapping::options` takes the input of the import's [options](../../resources/exports.md#collect-import-options).
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/exports_and_imports.rs#testing/exports-and-imports/2]{meta='title="tests/imports.rs"'}
 

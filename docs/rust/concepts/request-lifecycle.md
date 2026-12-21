@@ -61,5 +61,5 @@ Scoping before policy checks avoids revealing whether an unreachable key exists.
 
 - How-to: [Add panel middleware](../../panels/index.md#middleware)
 - Explanation: [Policies and record scopes](../../users-and-access/authorization.md)
-- Reference: [Routes and query strings](../reference/routes.md)
+- Reference: [Routes and query strings](../../resources/labels-and-urls.md)
 - Testing: [Test resources](../testing/resources.md)

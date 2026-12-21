@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Keep large tables fast"
-// (docs/go/tables/large-tables.md).
+// (docs/tables/large-tables.md).
 package admin
 
 import (

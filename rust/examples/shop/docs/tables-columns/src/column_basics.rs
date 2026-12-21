@@ -1,4 +1,4 @@
-//! The samples of docs/rust/tables/column-basics.md.
+//! The samples of docs/tables/column-basics.md.
 
 pub mod usage {
     //#region tables/column-basics/1

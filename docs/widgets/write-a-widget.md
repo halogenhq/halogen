@@ -126,7 +126,7 @@ The heading runs with the page, before deferred content, so keep expensive work 
 ## Declare a stable name
 
 :::rust
-The [naming rule](../rust/reference/routes.md) turns `OrdersToShip` into `orders-to-ship`. The name identifies the prop and URL state such as `orders-to-ship[page]=2`. To retain it when renaming the type, set it explicitly.
+The [naming rule](../resources/labels-and-urls.md#routes) turns `OrdersToShip` into `orders-to-ship`. The name identifies the prop and URL state such as `orders-to-ship[page]=2`. To retain it when renaming the type, set it explicitly.
 :::
 
 :::go
@@ -278,13 +278,13 @@ A resource's `HeaderWidgets` and `FooterWidgets` place the same widget types.
 ::include[../../go/examples/shop/docs/widgets/write-a-widget/resource/orders.go#widgets/write-a-widget/9]{meta='title="admin/orders.go"'}
 
 :::rust
-Without `on`, the widget appears on List, Edit and View. Overlapping header and footer registrations fail boot. See [resource context](../rust/resources/widgets.md) for record keys and list filters.
+Without `on`, the widget appears on List, Edit and View. Overlapping header and footer registrations fail boot. See [resource context](../resources/widgets.md#select-resource-page-kinds) for record keys and list filters.
 
 For custom drawing, implement `CustomWidget` on serializable content. [Register its component](../extending/custom-components.md) in your asset module. It receives the content as `data`.
 :::
 
 :::go
-Without `On`, a resource widget appears on List, Edit and View. Restrict it when its content needs a record's or a table's context. [Add widgets to resource pages](../rust/resources/widgets.md) covers record keys and list filters.
+Without `On`, a resource widget appears on List, Edit and View. Restrict it when its content needs a record's or a table's context. [Add widgets to resource pages](../resources/widgets.md#select-resource-page-kinds) covers record keys and list filters.
 
 For custom drawing, return `widgets.NewCustom(data)` and [register its component](../extending/custom-components.md) in your asset module. The component receives the data as `data`, and `halogentest.CustomWidgetData` checks it against the component's schema.
 :::
@@ -336,6 +336,6 @@ Give different widget types on one page names of their own, with a `Name` method
 :::go
 - How-to: [Build a dashboard](dashboards.md)
 - Reference: [Stats widgets](stats.md)
-- How-to: [Add widgets to resource pages](../rust/resources/widgets.md)
+- How-to: [Add widgets to resource pages](../resources/widgets.md#register-a-list-summary)
 - Testing: [Test pages, dashboards and widgets](../rust/testing/pages-and-widgets.md)
 :::

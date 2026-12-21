@@ -39,7 +39,7 @@ For a field missing only for staff, compare the responses for staff and an admin
 | Drivers, packages and build tags to include | [Optional capabilities](optional-features.md) |
 | Search indexes, text ordering and concurrent saves | [Database compatibility and behavior](databases.md) |
 | What a write or account change dispatches | [Server events](events.md) |
-| Route names and URL helpers | [Route registration and typed URLs](routes.md) |
+| Route names and URL helpers | [Route registration and typed URLs](../../resources/labels-and-urls.md#routes) |
 | The equivalent of a Filament declaration | [Filament map](filament-map.md) |
 
 ## Diagnostics

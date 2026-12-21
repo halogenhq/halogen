@@ -1,4 +1,6 @@
-//! The samples of docs/rust/tables/text-column.md.
+//! The samples of docs/tables/text-column.md.
+
+pub mod text_formatting;
 
 pub mod usage {
     //#region tables/text-column/1

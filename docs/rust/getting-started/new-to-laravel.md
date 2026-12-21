@@ -64,5 +64,5 @@ The trade-off is learning framework conventions alongside panel declarations. Ke
 
 - Tutorial: [Build the Shop](../tutorial/index.md)
 - Explanation: [How Halogen fits together](../concepts/index.md)
-- How-to: [Define and register a resource](../resources/create-a-resource.md)
+- How-to: [Define and register a resource](../../resources/index.md#create-a-resource)
 - Testing: [Test resources](../testing/resources.md)

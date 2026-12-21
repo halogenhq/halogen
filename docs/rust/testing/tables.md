@@ -38,9 +38,9 @@ Use `query` to combine parameters. Check the state the server accepted as well a
 | Pair | Check |
 |---|---|
 | `("tab", "pending")` | The **Pending** tab applies alongside the filters. |
-| `("group", "-status")` | `query.group` gives the direction and `groups` gives the [group spans](../tables/grouping.md). |
+| `("group", "-status")` | `query.group` gives the direction and `groups` gives the [group spans](../../tables/grouping.md). |
 | `("sort", "-status,placed_at")` | `query.sort` keeps supported levels in order, up to five. |
-| `("search_columns[email]", "mai")` | `query.searchColumns` reflects the [column search](../tables/search.md). |
+| `("search_columns[email]", "mai")` | `query.searchColumns` reflects the [column search](../../tables/search.md). |
 
 ## Count the records
 

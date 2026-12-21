@@ -1,4 +1,4 @@
-//! The samples of docs/rust/resources/widgets.md.
+//! The samples of docs/resources/widgets.md.
 
 pub mod register_list_summary {
     //#region resources/widgets/1

@@ -16,7 +16,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	pagination "shop/docs/tables/pagination/admin"
+	pagination "shop/docs/tables/search/pagination/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

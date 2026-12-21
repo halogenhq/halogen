@@ -14,7 +14,7 @@ import (
 
 	"shop/bootstrap"
 	"shop/database/factories"
-	emptystate "shop/docs/tables/empty-state/action"
+	emptystate "shop/docs/tables/layout/empty-state/action"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

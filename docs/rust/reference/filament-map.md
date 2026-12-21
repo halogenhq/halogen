@@ -128,7 +128,7 @@ Choose the tenant model on the panel. Declare [ownership](../../users-and-access
 
 ## Resources
 
-Put `#[halogen::resource(model = Order, policy = OrderPolicy)]` on `impl halogen::ResourceHooks for OrderResource`. The compiler checks each [hook](../resources/lifecycle-hooks.md) against its trait. A [record store](../resources/record-stores.md) implements `StoreHooks` and a [relation manager](../resources/relation-managers.md) implements `RelationManagerHooks`.
+Put `#[halogen::resource(model = Order, policy = OrderPolicy)]` on `impl halogen::ResourceHooks for OrderResource`. The compiler checks each [hook](../../resources/lifecycle-hooks.md) against its trait. A [record store](../../resources/record-stores.md) implements `StoreHooks` and a [relation manager](../../resources/relation-managers.md) implements `RelationManagerHooks`.
 
 | Filament 6                                                                     | Resource declaration                                                                                                                           |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -208,7 +208,7 @@ Bind each [field](../../forms/index.md) to the column it edits. For a related re
 
 ## Tables
 
-A [table](../tables/index.md) declares the columns a user can see and the operations available on them. Shop displays the customer's name through a relationship and groups orders by status.
+A [table](../../tables/index.md) declares the columns a user can see and the operations available on them. Shop displays the customer's name through a relationship and groups orders by status.
 
 | Filament 6                                                          | Columns and presentation                                                                                       |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -242,7 +242,7 @@ A [table](../tables/index.md) declares the columns a user can see and the operat
 
 ## Filters
 
-For a [filter](../tables/filter-basics.md) on a stored value, start with its column. For a condition such as low stock, name the filter and supply the query.
+For a [filter](../../tables/filters.md) on a stored value, start with its column. For a condition such as low stock, name the filter and supply the query.
 
 | Filament 6                                                         | Halogen for Rust                                                                                                              |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -344,9 +344,9 @@ These Filament features have no direct setting or generator in a Rust panel.
 | Choose how to draw a panel                     | `.renderer::<React>()` selects an embedded bundle. [Custom elements](../../extending/custom-elements.md) work across renderers.                                                                                        |
 | Limit the data sent to a page                  | [Projection](../../users-and-access/authorization.md) restricts values to what the user may see.                                                                                                                              |
 | Show a change while a request runs             | [Optimistic actions](../../actions/results.md) use `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` or `.optimistic_with(..)`. A refusal restores the row.                                   |
-| Recover from a write                           | Offer [undo](../../actions/results.md) in a toast or let the user merge a [stale save](../resources/stale-saves.md).                                                                                                      |
+| Recover from a write                           | Offer [undo](../../actions/results.md) in a toast or let the user merge a [stale save](../../resources/lifecycle-hooks.md).                                                                                                      |
 | Check access as different users                | Use [`assert_resource_smoke`](../testing/smoke-tests.md) for pages and writes, `assert_schema_snapshot` for the visible schema and [`assert_tenant_isolation`](../testing/tenancy.md) for tenant boundaries.        |
-| Share work                                     | Register stores for [saved views](../tables/saved-views.md), [activity](../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions) and [collaborative editing](../../panels/collaboration.md#collaborative-editing). |
+| Share work                                     | Register stores for [saved views](../../tables/saved-views.md), [activity](../../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions) and [collaborative editing](../../panels/collaboration.md#collaborative-editing). |
 | Let programs use resources                     | The [MCP server](../../integrations/mcp-server.md), [HTTP API](../../integrations/http-api.md) and [assistant](../../integrations/assistant.md) apply resource policies to the acting user.                                  |
 
 ## See also

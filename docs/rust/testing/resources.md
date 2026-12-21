@@ -85,7 +85,7 @@ Keep the version that you read from Edit. Another write changes the shipping cou
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/resources.rs#testing/resources/6]{meta='title="tests/orders.rs"'}
 
-The other write must change the [record's version](../resources/stale-saves.md). Follow the redirect and check for Japan at `conflict.theirs.shipping_country`. Fetch the order again to check that the stale request left Japan stored. A form read with `submitted()` carries the version that it opened with, so a save of it that another overtook conflicts the same way.
+The other write must change the [record's version](../../resources/lifecycle-hooks.md#stale-saves). Follow the redirect and check for Japan at `conflict.theirs.shipping_country`. Fetch the order again to check that the stale request left Japan stored. A form read with `submitted()` carries the version that it opened with, so a save of it that another overtook conflicts the same way.
 
 ## Test the View page
 
@@ -111,7 +111,7 @@ Start with `relation_manager::<R, M>(key)` on the owner. Test the list, the form
 
 ## Test a nested resource
 
-Call `under::<OrderResource>(&order.number)` before you build a [nested request](../resources/nested-resources.md). The parent applies to pages, writes, actions, inline edits, exports, saved views and uploads. The assertion accepts a bound slug such as `orders/10263/order-items`.
+Call `under::<OrderResource>(&order.number)` before you build a [nested request](../../resources/relation-managers.md#nested-resources). The parent applies to pages, writes, actions, inline edits, exports, saved views and uploads. The assertion accepts a bound slug such as `orders/10263/order-items`.
 
 Visit an item through the wrong order and check for a `404`. To check the parent's count of items, call `reload_only(&["subNavigationBadges"])` on the parent's page.
 

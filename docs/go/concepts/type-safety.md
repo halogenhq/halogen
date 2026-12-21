@@ -37,7 +37,7 @@ A constructor that accepts several types lists them. `form.NewTextarea(&p.Stock)
 int does not satisfy form.Textual (int missing in ~string | *string)
 ```
 
-[Resource hooks](../resources/lifecycle-hooks.md) are methods with typed signatures, so a typo such as `products.BeforeSafe(...)` can't turn into a function that never runs:
+[Resource hooks](../../resources/lifecycle-hooks.md) are methods with typed signatures, so a typo such as `products.BeforeSafe(...)` can't turn into a function that never runs:
 
 ```text
 products.BeforeSafe undefined (type *halogen.Resource[models.Product, models.User] has no field or method BeforeSafe)

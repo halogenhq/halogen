@@ -1,4 +1,4 @@
-//! The samples of docs/rust/resources/activity-log.md.
+//! The samples of docs/resources/activity-log.md.
 
 pub mod define_log_storage {
     //#region resources/activity-log/1
