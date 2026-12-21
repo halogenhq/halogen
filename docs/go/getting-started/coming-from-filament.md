@@ -6,7 +6,7 @@ related:
   - getting-started/quickstart
   - concepts/type-safety
   - reference/compile-errors
-  - actions/write-an-action
+  - actions
 filament: Resource
 ---
 
@@ -67,6 +67,6 @@ Test those decisions at the point where they take effect. Boot the resource with
 ## See also
 
 - Tutorial: [Build your first resource](quickstart.md)
-- How-to: [Write an action](../actions/write-an-action.md)
+- How-to: [Write an action](../../actions/index.md#write-an-action)
 - Testing: [Test forms](../testing/forms.md)
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)

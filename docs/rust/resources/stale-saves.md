@@ -5,7 +5,7 @@ type: how-to
 related:
   - concepts/writes
   - forms/drafts-and-autosave
-  - actions/write-an-action
+  - actions
   - testing/resources
 prerequisites:
   - concepts/writes

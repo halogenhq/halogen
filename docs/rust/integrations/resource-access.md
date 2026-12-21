@@ -63,7 +63,7 @@ A record leaves out what the panel hides from the user:
 
 ## Open an action outside a resource
 
-An action that belongs to no resource is one page's header action, or a [`PanelAction`](../actions/placing-actions.md#in-the-user-menu) that `Panel::action::<A>()` adds. Each interface opens it on its own:
+An action that belongs to no resource is one page's header action, or a [`PanelAction`](../../actions/placing-actions.md#in-the-user-menu) that `Panel::action::<A>()` adds. Each interface opens it on its own:
 
 - `Mcp::action::<A>()` lets MCP clients run it through `run-action` without `resource`, under an `actions` scope over every resource.
 - `Assistant::action::<A>()` lets the assistant propose it, for its user to approve.

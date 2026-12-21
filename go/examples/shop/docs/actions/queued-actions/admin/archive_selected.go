@@ -1,5 +1,4 @@
-// Package admin holds the queued bulk action of the page "Run long actions in
-// the background" (docs/go/actions/queued-actions.md).
+// Package admin holds the action samples for docs/actions/queued-actions.md.
 package admin
 
 //#region actions/queued-actions/1

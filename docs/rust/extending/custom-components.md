@@ -212,7 +212,7 @@ The panel deletes a taken upload once the save commits, and keeps it when the sa
 
 ### Copy and import the value
 
-A [`ReplicateAction`](../actions/built-in-actions.md#copy-a-record)'s copy goes without the value, unless `replicate` writes it, as tags copy their assignments and a media collection copies its files. `replicate` runs in the copy's save, after the copy's row and its related values.
+A [`ReplicateAction`](../../actions/reference.md#copy-a-record)'s copy goes without the value, unless `replicate` writes it, as tags copy their assignments and a media collection copies its files. `replicate` runs in the copy's save, after the copy's row and its related values.
 
 Set `IMPORTS` to `true` for a value that an [import](../resources/imports.md)'s cell can give, such as tags by their names, and name its field in the import with `ImportColumn::related_value("topics")`. `import` reads the cell, blank ones aside when the column ignores them, and the save checks and writes the value as any other. An `InvalidInput` that names the field fails the row with its message.
 

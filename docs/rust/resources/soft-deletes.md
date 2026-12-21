@@ -4,8 +4,8 @@ description: Configure a trash, restore deleted records and authorize permanent 
 type: how-to
 related:
   - tables/trashed-filter
-  - actions/built-in-actions
-  - actions/undo
+  - actions/reference
+  - actions/results
   - users-and-access/policies
 prerequisites:
   - concepts/authorization
@@ -44,7 +44,7 @@ The filter offers **Without deleted records**, **With deleted records** and **On
 
 Users with recovery access get **Restore** in the deletion toast. It stays open until dismissed. Other users get the message alone. Bulk restore from the toast recovers the rows that operation deleted in one transaction.
 
-A [relation manager](relation-managers.md) follows the related resource. If orders use soft deletes, deleting from a customer's Orders tab offers recovery through the orders resource and its policy. See [restore a deleted record](../actions/undo.md#restore-a-deleted-record) for expiry.
+A [relation manager](relation-managers.md) follows the related resource. If orders use soft deletes, deleting from a customer's Orders tab offers recovery through the orders resource and its policy. See [restore a deleted record](../../actions/results.md#restore-a-deleted-record) for expiry.
 
 ## Keep the trash out of related data
 
@@ -71,6 +71,6 @@ Use [action assertions](../testing/actions.md) to check deletion, the toast cont
 ## See also
 
 - Reference: [TrashedFilter](../tables/trashed-filter.md)
-- How-to: [Let users undo](../actions/undo.md)
+- How-to: [Let users undo](../../actions/results.md#undo)
 - How-to: [Manage related records](relation-managers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

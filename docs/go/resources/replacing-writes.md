@@ -5,7 +5,7 @@ type: how-to
 related:
   - concepts/writes
   - resources/lifecycle-hooks
-  - actions/built-in-actions
+  - actions/reference
   - resources/record-stores
 prerequisites:
   - concepts/writes
@@ -69,7 +69,7 @@ Test a replacement that succeeds and one that returns an error, and check the st
 
 ## See also
 
-- Reference: [Built-in actions](../actions/built-in-actions.md)
+- Reference: [Built-in actions](../../actions/reference.md#built-in-actions)
 - How-to: [Run code around a write](lifecycle-hooks.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

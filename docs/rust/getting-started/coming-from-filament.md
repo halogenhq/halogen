@@ -66,5 +66,5 @@ These checks come with a Rust build and a separate frontend build for browser ex
 
 - **Tutorial** [Manage products and categories](../tutorial/products.md)
 - **Explanation** [Types and checks](../concepts/type-safety.md)
-- **How-to** [Write an action](../actions/write-an-action.md)
+- **How-to** [Write an action](../../actions/index.md#write-an-action)
 - **Testing** [Test authorization](../testing/authorization.md)

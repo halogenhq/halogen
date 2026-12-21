@@ -50,7 +50,7 @@ An order's Edit header offers **View** and **Delete** by default. This resource 
 
 ::include[../../../rust/examples/shop/docs/resources/src/edit_page.rs#resources/edit-page/5]{meta='title="src/admin/resources/orders.rs" preview="The Edit page of order 10265 with a Cancel order button and a menu of more actions in its header, above the order’s Number field."'}
 
-The action asks for confirmation. Its `authorize` method accepts pending and processing orders. The handler sets the status to `Cancelled` and returns the order number in the message. See [action placement](../actions/placing-actions.md) for the header's overflow menu.
+The action asks for confirmation. Its `authorize` method accepts pending and processing orders. The handler sets the status to `Cancelled` and returns the order number in the message. See [action placement](../../actions/placing-actions.md) for the header's overflow menu.
 
 ## Lock a record's form [#lock-a-records-form]
 

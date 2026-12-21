@@ -5,7 +5,7 @@ type: reference
 related:
   - resources/soft-deletes
   - tables/filter-basics
-  - actions/built-in-actions
+  - actions/reference
   - testing/resources
 prerequisites:
   - tables

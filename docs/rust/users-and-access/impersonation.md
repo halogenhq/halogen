@@ -3,7 +3,7 @@ title: "Impersonate users"
 description: Authorize staff support sessions, show the acting identity and restore the original user when impersonation ends.
 type: how-to
 related:
-  - actions/built-in-actions
+  - actions/reference
   - users-and-access/policies
   - resources/activity-log
   - testing/accounts

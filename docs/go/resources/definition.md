@@ -149,7 +149,7 @@ An error from a [hook](lifecycle-hooks.md) or a [replaced write](replacing-write
 
 ### Action placement
 
-Each setter takes the place's `action.Item` values, and a list that you set replaces its [default actions](../actions/placing-actions.md).
+Each setter takes the place's `action.Item` values, and a list that you set replaces its [default actions](../../actions/placing-actions.md).
 
 | Setter | Default |
 |---|---|

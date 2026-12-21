@@ -48,7 +48,7 @@ The record holds no value for an extra input on Edit. Supply one in `mutate_befo
 
 ## Inputs of actions and schema pages
 
-An [action](../actions/modals.md) names its struct as `type Input` and receives it in `handle`. A [schema page](../../panels/pages.md#schema-pages) fills its data in `mount` and receives it in `submit`. [Repeater](repeater.md) items derive `halogen::Input` too, and their data lives in the parent's JSON list.
+An [action](../../actions/modals.md) names its struct as `type Input` and receives it in `handle`. A [schema page](../../panels/pages.md#schema-pages) fills its data in `mount` and receives it in `submit`. [Repeater](repeater.md) items derive `halogen::Input` too, and their data lives in the parent's JSON list.
 
 ## What the record never stores
 

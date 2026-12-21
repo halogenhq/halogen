@@ -145,7 +145,7 @@ A colleague who loses their device needs someone else to clear their factors. Th
 
 ::include[../../../go/examples/shop/docs/users-and-access/mfa/reset/reset_second_factors.go#users-and-access/mfa/5]{meta='title="admin/reset_second_factors.go"'}
 
-Call it from a [record action](../actions/write-an-action.md) whose `Authorize` says who may. For a provider of your own, call its `Disable` as well.
+Call it from a [record action](../../actions/index.md#write-an-action) whose `Authorize` says who may. For a provider of your own, call its `Disable` as well.
 
 ## Test a challenge
 

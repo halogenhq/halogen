@@ -1,4 +1,4 @@
-//! The samples of docs/rust/actions/bulk-actions.md.
+//! The samples of docs/actions/bulk-actions.md.
 
 pub mod write_bulk_action {
     //#region actions/bulk-actions/1

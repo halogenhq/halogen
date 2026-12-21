@@ -4,7 +4,7 @@ description: Export matching or selected records with columns and options of you
 type: how-to
 related:
   - resources/imports
-  - actions/built-in-actions
+  - actions/reference
   - testing/exports-and-imports
   - deployment/workers
 prerequisites:
@@ -47,7 +47,7 @@ Formula-like text gets a leading quote. Keep `WithoutFormulaInjectionProtection(
 
 ## Collect export options
 
-`Options` adds fields to the dialog, under the columns and the kinds of file. Its function receives a probe of a struct, and each field points at one of its members, as in an [action's modal](../actions/modals.md). This price list takes a wholesale customer's discount off each price.
+`Options` adds fields to the dialog, under the columns and the kinds of file. Its function receives a probe of a struct, and each field points at one of its members, as in an [action's modal](../../actions/modals.md). This price list takes a wholesale customer's discount off each price.
 
 ::include[../../../go/examples/shop/docs/resources/exports/options/products.go#resources/exports/9]{meta='title="admin/products.go"'}
 

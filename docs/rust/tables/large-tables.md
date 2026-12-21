@@ -17,7 +17,7 @@ A long order history can spend more time counting its matches than reading a pag
 
 ## Know where the time goes
 
-Time the count and the page's records apart. Then add what loads after the rows: the count of each tab with a badge, the [counts of the header's actions](../actions/url-actions.md#open-a-list-from-its-header) and the [summaries](summaries.md) of every match. [Relationship columns](relationship-columns.md) and aggregates read through a subquery or one more query for the page, never a query per row.
+Time the count and the page's records apart. Then add what loads after the rows: the count of each tab with a badge, the [counts of the header's actions](../../actions/placing-actions.md#open-a-list-from-its-header) and the [summaries](summaries.md) of every match. [Relationship columns](relationship-columns.md) and aggregates read through a subquery or one more query for the page, never a query per row.
 
 Read each query's plan too, as [where a panel spends its time](../concepts/performance.md) shows. An index in the list's order lets a page read its own rows alone. These parts read every match, or every row before the page, so they grow with the table:
 

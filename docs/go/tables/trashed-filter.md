@@ -5,7 +5,7 @@ type: reference
 related:
   - tables/filter-basics
   - concepts/authorization
-  - actions/undo
+  - actions/results
   - testing/resources
 prerequisites:
   - tables
@@ -54,7 +54,7 @@ Both policy functions are required. Shop's `keepsCatalog` ability allows admins 
 
 ::include[../../../go/examples/shop/policies/policies.go#tables/trashed-filter/3]{meta='title="policies/policies.go"'}
 
-The filter changes which rows you can find. It grants neither ability. A user who may restore a product can also [restore it from the delete toast](../actions/undo.md#restore-a-deleted-record).
+The filter changes which rows you can find. It grants neither ability. A user who may restore a product can also [restore it from the delete toast](../../actions/results.md#restore-a-deleted-record).
 
 ## Testing
 

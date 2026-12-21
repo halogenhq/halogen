@@ -212,7 +212,7 @@ The panel deletes a taken upload once the save commits, and keeps it when the sa
 
 ### Copy and import the value
 
-A [`ReplicateAction`](../actions/built-in-actions.md#copy-a-record)'s copy goes without the value, unless the value implements `form.RelatedReplicator`, as tags copy their assignments and a media collection copies its files. `Replicate` runs in the copy's save, after the copy's row and its related values.
+A [`ReplicateAction`](../../actions/reference.md#copy-a-record)'s copy goes without the value, unless the value implements `form.RelatedReplicator`, as tags copy their assignments and a media collection copies its files. `Replicate` runs in the copy's save, after the copy's row and its related values.
 
 Implement `form.RelatedImporter` for a value that an [import](../resources/imports.md)'s cell can give, such as tags by their names. `Import` reads the cell, blank ones aside when the column ignores them, and the save checks and writes the value as any other. A `*web.InputError` fails the row with its messages.
 

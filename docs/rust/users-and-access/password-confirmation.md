@@ -3,19 +3,19 @@ title: "Ask for the password again"
 description: Require a password or second factor before cancelling an order and set how long the panel accepts that confirmation.
 type: how-to
 related:
-  - actions/confirmation
+  - actions/modals
   - actions/reference
   - users-and-access/mfa
   - testing/accounts
 prerequisites:
-  - actions/write-an-action
+  - actions
 ---
 
 An admin who cancels an order must have confirmed their identity recently. The panel asks for it on a page of its own, then brings the admin back to the order.
 
 ## Protect the action
 
-`CancelOrder` is a [record action](../actions/write-an-action.md) of the orders with no input. `requires_confirmation()` asks the admin to agree to each cancellation, and `requires_password_confirmation()` checks how long ago the signed-in user last proved who they are:
+`CancelOrder` is a [record action](../../actions/index.md#write-an-action) of the orders with no input. `requires_confirmation()` asks the admin to agree to each cancellation, and `requires_password_confirmation()` checks how long ago the signed-in user last proved who they are:
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/password_confirmation.rs#users-and-access/password-confirmation/1]{meta='title="src/admin/actions/cancel_order.rs"'}
 
@@ -66,6 +66,6 @@ A test of `CancelOrder` itself starts from [`with_password_confirmed(&user)`](..
 ## See also
 
 - **Explanation** [Users and access](index.md)
-- **How-to** [Confirm an action](../actions/confirmation.md)
+- **How-to** [Confirm an action](../../actions/modals.md#confirmation)
 - **Reference** [Security events](../reference/events.md)
 - **Testing** [Test account flows](../testing/accounts.md)

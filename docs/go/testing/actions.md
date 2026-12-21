@@ -10,7 +10,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Choose a [registered action](../actions/index.md) and the page where its user finds it. In your [test application](set-up.md), check whether the page offers the action, run it, and read the order after the request.
+Choose a [registered action](../../actions/index.md) and the page where its user finds it. In your [test application](set-up.md), check whether the page offers the action, run it, and read the order after the request.
 
 ## Run a record action
 
@@ -105,7 +105,7 @@ Send the requests to each panel's path, as its users reach it. The panel's acces
 
 ## See also
 
-- How-to: [Write an action](../actions/write-an-action.md)
-- How-to: [Act on many records](../actions/bulk-actions.md)
+- How-to: [Write an action](../../actions/index.md#write-an-action)
+- How-to: [Act on many records](../../actions/bulk-actions.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - Testing: [Test forms](forms.md)

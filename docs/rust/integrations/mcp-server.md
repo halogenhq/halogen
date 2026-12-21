@@ -59,7 +59,7 @@ A write that you open runs the resource's validation, hooks, transaction and [wr
 
 ## Confirm destructive runs
 
-A delete, an action marked `destructive()` and one that [requires confirmation](../actions/confirmation.md) answer their first call with `input_required`. The client shows its user what will change, with a box to tick.
+A delete, an action marked `destructive()` and one that [requires confirmation](../../actions/modals.md#confirmation) answer their first call with `input_required`. The client shows its user what will change, with a box to tick.
 
 The client then repeats the call within five minutes, with the encrypted state and the user's answer. The server checks the panel, the tenant, the user, the credential, the tool and the arguments again. One acceptance covers one run, and declining or cancelling changes nothing.
 
@@ -71,7 +71,7 @@ A client that supports URL elicitation alone gets a [link](../../shared/query.md
 
 ## Follow queued actions
 
-A [queued action](../actions/queued-actions.md) becomes a task for a client that advertises `io.modelcontextprotocol/tasks`. `tasks/get` gives the user who started it, through the same credential, the share of the jobs that ran and, at the end, each record's outcome. `tasks/cancel` stops the jobs that haven't run. Another client gets the batch's handle, and the panel notifies the user of each record's outcome.
+A [queued action](../../actions/queued-actions.md) becomes a task for a client that advertises `io.modelcontextprotocol/tasks`. `tasks/get` gives the user who started it, through the same credential, the share of the jobs that ran and, at the end, each record's outcome. `tasks/cancel` stops the jobs that haven't run. Another client gets the batch's handle, and the panel notifies the user of each record's outcome.
 
 ## Limit the rate
 

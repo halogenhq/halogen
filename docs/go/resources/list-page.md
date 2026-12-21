@@ -84,7 +84,7 @@ A record without a value shows an empty cell, or the column's `Placeholder`. Add
 | `AddColumn` | `halogen.NewPanelColumn` | The list's `ViewAny` |
 | `AddFilter` | `halogen.NewPanelFilter` | The list's `ViewAny` |
 
-The policy checks access again when an action runs. An out-of-scope record answers `404`, and a policy denial `403`. Sensitive actions can [ask for a password](../actions/confirmation.md#ask-for-the-password-first). Only a bulk action takes `Atomic`, which [writes the whole selection or none of it](../actions/bulk-actions.md#run-on-all-or-none).
+The policy checks access again when an action runs. An out-of-scope record answers `404`, and a policy denial `403`. Sensitive actions can [ask for a password](../../actions/modals.md#ask-for-the-password-first). Only a bulk action takes `Atomic`, which [writes the whole selection or none of it](../../actions/bulk-actions.md#run-on-all-or-none).
 
 The panel refuses to boot when an addition takes a name that the resource's own actions, columns or filters use, a lens's included, or another addition's. It refuses an added action that downloads, patches rows optimistically, starts its modal from a record, shows a record's `Content`, or reads its label, icon, color or badge from a record. It also refuses an added header action that is undoable, requires a version or is queued. Each problem names the resource:
 

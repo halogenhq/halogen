@@ -38,7 +38,7 @@ Import `UseCustomerCountry` from `crate::admin::actions`. Add this shipping inpu
 | [Browser controls](#client-actions) | `FormActions::add_client` | `ClientAction<M>` | Run a local operation. |
 | [Placement](#actions) | `column_span`, `column_start`, `column_order` | Fixed or responsive values | Position the row in the grid. |
 
-See [Field basics](field-basics.md) for the containing field and [Action definitions](../actions/reference.md) for trigger options.
+See [Field basics](field-basics.md) for the containing field and [Action definitions](../../actions/reference.md) for trigger options.
 
 ## Server action contract [#formaction]
 

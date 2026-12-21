@@ -1,4 +1,4 @@
-// Package admin holds the selection examples for "Act on many records".
+// Package admin holds the action samples for docs/actions/bulk-actions.md.
 package admin
 
 //#region actions/bulk-actions/3

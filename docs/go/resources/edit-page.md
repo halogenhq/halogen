@@ -50,7 +50,7 @@ An order's Edit header offers **View** and **Delete** by default. `EditHeaderAct
 
 ::include[../../../go/examples/shop/docs/resources/edit-page/admin/orders.go#resources/edit-page/5]{meta='title="admin/orders.go"'}
 
-The action asks for confirmation. Its `Authorize` accepts pending and processing orders, and its `Handle` sets the status to cancelled and returns the order number in the message. Each header action authorizes itself, and the form's save stays the page's primary operation. A key binding of an action can't take `mod+s`, which saves the form: the panel refuses it at boot. [Place actions on pages](../actions/placing-actions.md) covers the header's overflow menu.
+The action asks for confirmation. Its `Authorize` accepts pending and processing orders, and its `Handle` sets the status to cancelled and returns the order number in the message. Each header action authorizes itself, and the form's save stays the page's primary operation. A key binding of an action can't take `mod+s`, which saves the form: the panel refuses it at boot. [Place actions on pages](../../actions/placing-actions.md) covers the header's overflow menu.
 
 ## Lock a record's form [#lock-a-records-form]
 

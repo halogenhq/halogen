@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Choose a [registered action](../actions/index.md) and the page where the user runs it. In your [test application](set-up.md), check whether the page offers the action, what happens when the user runs it and what reaches storage.
+Choose a [registered action](../../actions/index.md) and the page where the user runs it. In your [test application](set-up.md), check whether the page offers the action, what happens when the user runs it and what reaches storage.
 
 ## Run a record action
 
@@ -98,7 +98,7 @@ Select the panel before building each request. Test the policy, locale and regis
 
 ## See also
 
-- **How-to** [Write an action](../actions/write-an-action.md)
+- **How-to** [Write an action](../../actions/index.md#write-an-action)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
 - **Testing** [Test forms](forms.md)
 - **Reference** [Testing helpers and assertions](reference.md)

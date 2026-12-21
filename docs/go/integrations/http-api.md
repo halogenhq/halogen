@@ -112,7 +112,7 @@ A [versioned action](../resources/stale-saves.md#cover-other-edit-paths) needs `
 
 ## Follow a queued run
 
-A [queued action](../actions/queued-actions.md) answers `202` with its run's URL in `Location`. `GET /admin/api/runs/{id}` answers the run's action, progress and status: `queued`, `finished` or `cancelled`. A run that ended lists each record's outcome in `records`.
+A [queued action](../../actions/queued-actions.md) answers `202` with its run's URL in `Location`. `GET /admin/api/runs/{id}` answers the run's action, progress and status: `queued`, `finished` or `cancelled`. A run that ended lists each record's outcome in `records`.
 
 The run answers its own user, in the panel and tenant where it started, for a day. Anyone else gets a `404`.
 
@@ -163,7 +163,7 @@ halogen: the integrations panel: it has no UI, so no renderer draws it: drop Ren
 `api.New().Action[A]()` opens an action of the panel at `POST /admin/api/actions/{name}`, under that action's own `Authorize` and the `actions` scope:
 
 - A page's header action, which also asks who may open the page.
-- An [`action.Panel`](../actions/reference.md#the-traits), which runs for the user on no record and no page. Add it with the panel's `Actions(action.NewPanelAction(..))`, the one kind of action that a panel without pages can have.
+- An [`action.Panel`](../../actions/reference.md#the-traits), which runs for the user on no record and no page. Add it with the panel's `Actions(action.NewPanelAction(..))`, the one kind of action that a panel without pages can have.
 
 `Register` refuses an action that the API opens unless exactly one page, or the panel, has it. It also refuses an action that the panel adds and none of the API, the MCP server and the [assistant](assistant.md) opens.
 

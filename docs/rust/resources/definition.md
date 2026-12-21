@@ -150,7 +150,7 @@ The attribute reads `form`, `table`, `configured_table`, `lenses`, `infolist`, `
 
 ### Action placement
 
-Each method takes and returns the builder it names, and a placement you write replaces its [default actions](../actions/placing-actions.md). `index_header_actions` takes the registration's configuration after the builder, `&()` without one.
+Each method takes and returns the builder it names, and a placement you write replaces its [default actions](../../actions/placing-actions.md). `index_header_actions` takes the registration's configuration after the builder, `&()` without one.
 
 | Method | Builder | Default |
 |---|---|---|

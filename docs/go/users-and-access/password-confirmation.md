@@ -3,23 +3,23 @@ title: Ask for the password again
 description: Require a password or second factor before cancelling an order and set how long the panel accepts that confirmation.
 type: how-to
 related:
-  - actions/confirmation
-  - actions/write-an-action
+  - actions/modals
+  - actions
   - users-and-access/impersonation
   - testing/accounts
 prerequisites:
-  - actions/write-an-action
+  - actions
 ---
 
 An admin who cancels an order must have confirmed their identity recently. The panel asks for it on a page of its own, then brings the admin back to the order.
 
 ## Protect the action
 
-Add `RequiresPasswordConfirmation` to the [record action](../actions/write-an-action.md). Keep the decision about who can cancel an order in `Authorize`:
+Add `RequiresPasswordConfirmation` to the [record action](../../actions/index.md#write-an-action). Keep the decision about who can cancel an order in `Authorize`:
 
 ::include[../../../go/examples/shop/docs/users-and-access/password-confirmation/admin/cancel_order.go#users-and-access/password-confirmation/1]{meta='title="admin/cancel_order.go"'}
 
-Include `action.NewRecordAction(CancelOrder{})` in the orders resource's `RecordActions`. The two checks serve different purposes. [`RequiresConfirmation`](../actions/confirmation.md) asks the admin to agree to each cancellation. `RequiresPasswordConfirmation` checks how long ago the signed-in user last proved who they are.
+Include `action.NewRecordAction(CancelOrder{})` in the orders resource's `RecordActions`. The two checks serve different purposes. [`RequiresConfirmation`](../../actions/modals.md#confirmation) asks the admin to agree to each cancellation. `RequiresPasswordConfirmation` checks how long ago the signed-in user last proved who they are.
 
 The panel authorizes first. Without a recent confirmation, `Handle` doesn't run: a JSON request gets a `423`, and an Inertia visit goes to `/admin/confirm-password`, outside the tenant's path even when the order belongs to a tenant.
 
@@ -72,6 +72,6 @@ Test the action with the clock frozen. Check the order after the `423` and again
 ## See also
 
 - Explanation: [Users and access](index.md)
-- How-to: [Confirm an action](../actions/confirmation.md)
+- How-to: [Confirm an action](../../actions/modals.md#confirmation)
 - Reference: [Security events](../reference/events.md)
 - Testing: [Test account flows](../testing/accounts.md)

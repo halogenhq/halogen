@@ -35,7 +35,7 @@ Create and Edit share the four inputs. Name, email and country are required. The
 
 Each constructor takes a pointer to a field of the probe and is generic over its type, so the compiler refuses a field of the wrong kind: `form.NewToggle` takes a `*bool`, and `form.NewTextInput` text or a number. What a setter asks of its field is checked when the panel registers, and the application refuses to start with every problem named. `MinValue` on the customer's name, a text field, fails the boot with `the name field is text, which MinValue, MaxValue and Step can't bound: use MinLength and MaxLength`. [Types, boot checks and request checks](../concepts/type-safety.md#what-the-boot-check-catches) lists what each layer catches.
 
-An action's input is a struct of its own, and its `Definition.Schema` returns the modal's fields over a probe of that struct, as [Ask for input in a modal](../actions/modals.md) shows. A schema page binds its form to its data struct, and a dashboard its filters to a struct of their own. Read [Form values and their lifecycle](form-state.md) to see when Halogen fills fields and checks submissions.
+An action's input is a struct of its own, and its `Definition.Schema` returns the modal's fields over a probe of that struct, as [Ask for input in a modal](../../actions/modals.md) shows. A schema page binds its form to its data struct, and a dashboard its filters to a struct of their own. Read [Form values and their lifecycle](form-state.md) to see when Halogen fills fields and checks submissions.
 
 ## Guides
 
@@ -63,5 +63,5 @@ An action's input is a struct of its own, and its `Definition.Schema` returns th
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - How-to: [Compose sections, columns and tabs](../layouts/compose.md)
-- How-to: [Ask for input in a modal](../actions/modals.md)
+- How-to: [Ask for input in a modal](../../actions/modals.md)
 - Testing: [Test forms](../testing/forms.md)

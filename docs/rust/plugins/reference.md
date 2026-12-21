@@ -318,7 +318,7 @@ An event's `changes` hold the form's columns that the write changed. An action t
 
 ## Actions that call a service
 
-A panel may run every action in a transaction, and a plugin can't tell which application does. An action that calls a service, such as a backup's storage or a health check's probe, takes [`without_database_transactions`](../actions/write-an-action.md#call-a-service) in its definition. The transaction would hold a connection and its locks for the length of the call, and a query from a thread or a task of the plugin's own can't join it, and fails. Test the action on a panel with `database_transactions()` and on one without.
+A panel may run every action in a transaction, and a plugin can't tell which application does. An action that calls a service, such as a backup's storage or a health check's probe, takes [`without_database_transactions`](../../actions/index.md#call-a-service) in its definition. The transaction would hold a connection and its locks for the length of the call, and a query from a thread or a task of the plugin's own can't join it, and fails. Test the action on a panel with `database_transactions()` and on one without.
 
 ## What the boot checks
 

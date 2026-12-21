@@ -46,7 +46,7 @@ An infolist lays its entries out in the form's Section, Fieldset, Group, Grid, F
 
 On View, the infolist takes the place of a read-only form. The first response holds the route key, the title and the values of the entries that the user may see. Other attributes of the model stay on the server. A lazy section asks for its values when it enters view. An entry's or a layout's `VisibleFor` removes a denied value before the page is written.
 
-A record action shows an infolist above its fields with `Content(func(p *M) *entries.Infolist { … })`, as [Ask for input in a modal](../actions/modals.md) shows. The modal shows it at once, so it holds no lazy section and no relationship entry. In a form, an entry shows a value without joining validation or the save. Aggregates, repeatable entries and [images](image-entry.md) show on the View page alone.
+A record action shows an infolist above its fields with `Content(func(p *M) *entries.Infolist { … })`, as [Ask for input in a modal](../../actions/modals.md) shows. The modal shows it at once, so it holds no lazy section and no relationship entry. In a form, an entry shows a value without joining validation or the save. Aggregates, repeatable entries and [images](image-entry.md) show on the View page alone.
 
 ## Why it works this way
 
@@ -55,7 +55,7 @@ Halogen uses Filament's entry names and holds each option to the type of the fie
 ## Guides
 
 - [Add a View page](../resources/view-page.md) for a record summary.
-- [Ask for input in a modal](../actions/modals.md) when the user must also submit a decision.
+- [Ask for input in a modal](../../actions/modals.md) when the user must also submit a decision.
 
 ## Reference
 

@@ -233,7 +233,7 @@ its infolist's status entry shows the admin.MarkAsShipped action, which isn't on
 
 ### URL action [#suffix_url_action]
 
-`SuffixURLAction` places a [record link](../actions/url-actions.md) after the value. The storefront preview in [Usage](#usage) has its own `URLFunc`, which takes the request's context and returns an error. The same scheme rules apply. An action without `URLFunc` fails the boot.
+`SuffixURLAction` places a [record link](../../actions/placing-actions.md#url-actions) after the value. The storefront preview in [Usage](#usage) has its own `URLFunc`, which takes the request's context and returns an error. The same scheme rules apply. An action without `URLFunc` fails the boot.
 
 ```text
 the slug entry's suffix action: the preview action has no URL: set it with URLFunc

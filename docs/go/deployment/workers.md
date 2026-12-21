@@ -23,7 +23,7 @@ laravel queue:work
 | Panel work | What the worker runs |
 |---|---|
 | Account mail | Password reset links, verification links, address change links and notices, and email codes. |
-| [Queued actions](../actions/queued-actions.md) | A batch of jobs of 100 records each, or one job for the whole selection of an atomic or collection action, then a job that sends the database notification that sums the run up. |
+| [Queued actions](../../actions/queued-actions.md) | A batch of jobs of 100 records each, or one job for the whole selection of an atomic or collection action, then a job that sends the database notification that sums the run up. |
 | Queued and Excel exports | A job that freezes the keys of the export's records, a batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
 | Imports | A durable workflow that dispatches batches of jobs, each writing a chunk of rows, waits for each batch, then notifies the user. |
 | [Broadcasting](../../panels/realtime.md#production) | The events of committed writes, one for up to 100 records, and the progress of each user's queued runs. |
@@ -97,7 +97,7 @@ The command prints how many files it deleted. An error while listing or deleting
 
 ## See also
 
-- How-to: [Run long actions in the background](../actions/queued-actions.md)
+- How-to: [Run long actions in the background](../../actions/queued-actions.md)
 - How-to: [Check a release with halogen:doctor](doctor.md)
 - Reference: [Production checklist](checklist.md)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)

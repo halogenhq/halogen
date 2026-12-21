@@ -269,7 +269,7 @@ Build a read-only [infolist](../infolists/index.md) in the resource's `infolist`
 
 ## Actions
 
-Shop declares `MarkAsShipped` once and places it on orders. The [action](../actions/index.md) owns its input, authorization and work. The resource chooses where users can run it.
+Shop declares `MarkAsShipped` once and places it on orders. The [action](../../actions/index.md) owns its input, authorization and work. The resource chooses where users can run it.
 
 | Filament 6                                                            | Halogen for Rust                                                                                                                   |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -343,8 +343,8 @@ These Filament features have no direct setting or generator in a Rust panel.
 | Check a deployment                             | The [boot check](boot-errors.md) reports configuration problems together. [`halogen:doctor`](commands.md#halogendoctor) inspects tables, columns and indexes.                                                       |
 | Choose how to draw a panel                     | `.renderer::<React>()` selects an embedded bundle. [Custom elements](../extending/custom-elements.md) work across renderers.                                                                                        |
 | Limit the data sent to a page                  | [Projection](../resources/authorization.md) restricts values to what the user may see.                                                                                                                              |
-| Show a change while a request runs             | [Optimistic actions](../actions/optimistic.md) use `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` or `.optimistic_with(..)`. A refusal restores the row.                                   |
-| Recover from a write                           | Offer [undo](../actions/undo.md) in a toast or let the user merge a [stale save](../resources/stale-saves.md).                                                                                                      |
+| Show a change while a request runs             | [Optimistic actions](../../actions/results.md#optimistic) use `.optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))` or `.optimistic_with(..)`. A refusal restores the row.                                   |
+| Recover from a write                           | Offer [undo](../../actions/results.md#undo) in a toast or let the user merge a [stale save](../resources/stale-saves.md).                                                                                                      |
 | Check access as different users                | Use [`assert_resource_smoke`](../testing/smoke-tests.md) for pages and writes, `assert_schema_snapshot` for the visible schema and [`assert_tenant_isolation`](../testing/tenancy.md) for tenant boundaries.        |
 | Share work                                     | Register stores for [saved views](../tables/saved-views.md), [activity](../resources/activity-log.md), [discussions](../../panels/collaboration.md#discussions) and [collaborative editing](../../panels/collaboration.md#collaborative-editing). |
 | Let programs use resources                     | The [MCP server](../integrations/mcp-server.md), [HTTP API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) apply resource policies to the acting user.                                  |

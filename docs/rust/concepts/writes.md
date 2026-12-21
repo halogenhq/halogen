@@ -39,7 +39,7 @@ The files follow the transaction's outcome. Once it commits, Halogen deletes the
 
 A versioned save compares the submitted version with a locked row. Without the lock, two requests could read the same version, both pass the comparison and overwrite each other. Checks that depend on a form lock also need a consistent record.
 
-A rollback covers database work on that connection. It can't recall an email or reverse a remote API call. Schedule those effects after commit and decide how a job should handle a retry. An action whose user waits for a service's answer [leaves the transaction](../actions/write-an-action.md#call-a-service).
+A rollback covers database work on that connection. It can't recall an email or reverse a remote API call. Schedule those effects after commit and decide how a job should handle a retry. An action whose user waits for a service's answer [leaves the transaction](../../actions/index.md#call-a-service).
 
 Check bulk outcomes per record. A successful change to one order can coexist with a refusal on another order in the same selection.
 

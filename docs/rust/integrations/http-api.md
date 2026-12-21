@@ -109,7 +109,7 @@ The call satisfies `requires_confirmation`. The API refuses a resource action wi
 
 ## Follow a queued run
 
-A [queued action](../actions/queued-actions.md) on a resource or page returns `202`. The panel registers the run route when at least one resource opens an action. Follow `Location` with `GET /admin/api/runs/{id}`. Check `action`, `progress` and `status` (`queued`, `finished` or `cancelled`). Read each outcome in `records` once the run produces them.
+A [queued action](../../actions/queued-actions.md) on a resource or page returns `202`. The panel registers the run route when at least one resource opens an action. Follow `Location` with `GET /admin/api/runs/{id}`. Check `action`, `progress` and `status` (`queued`, `finished` or `cancelled`). Read each outcome in `records` once the run produces them.
 
 Only the user who started the run can follow it, in the same panel and tenant, for one day. Other users get `404`.
 
@@ -170,7 +170,7 @@ it has no UI, so no renderer draws it: drop `.renderer::<R>()`, or drop `without
 Expose an action with `Api::action::<A>()`. Call `POST /admin/api/actions/{action}` with the panel-wide `actions` scope. The action checks the user.
 
 - A page header action also checks the page's `authorize`.
-- A [`PanelAction`](../actions/reference.md#the-traits) runs without a page or record. Register it with `Panel::action::<A>()`. On a panel without pages, this endpoint serves only panel actions.
+- A [`PanelAction`](../../actions/reference.md#the-traits) runs without a page or record. Register it with `Panel::action::<A>()`. On a panel without pages, this endpoint serves only panel actions.
 
 Boot requires each exposed name to resolve to exactly one page or the panel. A registered panel action must open through the API, MCP server or assistant.
 

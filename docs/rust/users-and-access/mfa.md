@@ -140,7 +140,7 @@ A colleague who loses their device needs someone else to clear their factors. Th
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/5]{meta='title="src/admin/actions/reset_second_factors.rs"'}
 
-Call it from a [record action](../actions/write-an-action.md) whose `authorize` says who may. For a provider of your own, call its `disable` as well. During an impersonation, the impersonator's challenge covers the user they act as, and each user's confirmation stays their own.
+Call it from a [record action](../../actions/index.md#write-an-action) whose `authorize` says who may. For a provider of your own, call its `disable` as well. During an impersonation, the impersonator's challenge covers the user they act as, and each user's confirmation stays their own.
 
 ## Test a challenge
 

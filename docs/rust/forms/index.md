@@ -61,5 +61,5 @@ The column type limits which controls and options you can use. For example, a ch
 
 - Explanation: [Typed declarations](../concepts/type-safety.md)
 - How-to: [Compose sections, columns and tabs](../layouts/compose.md)
-- How-to: [Ask for input in a modal](../actions/modals.md)
+- How-to: [Ask for input in a modal](../../actions/modals.md)
 - Testing: [Test forms](../testing/forms.md)

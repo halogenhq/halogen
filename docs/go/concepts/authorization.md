@@ -5,7 +5,7 @@ type: explanation
 related:
   - users-and-access/panel-access
   - forms/field-authorization
-  - actions/write-an-action
+  - actions
   - testing/resources
 prerequisites:
   - concepts/request-lifecycle
@@ -50,7 +50,7 @@ Inside a panel request, `ScopedQuery(ctx)` gives you the resource's scoped query
 
 ## Actions and field access
 
-An [action](../actions/write-an-action.md) checks its own `Authorize` method. Shop's shipping action calls `policies.ShipOrder` for each selected order. A pending order can ship while a delivered order in the same selection stays as it is.
+An [action](../../actions/index.md#write-an-action) checks its own `Authorize` method. Shop's shipping action calls `policies.ShipOrder` for each selected order. A pending order can ship while a delivered order in the same selection stays as it is.
 
 [Field abilities](../forms/field-authorization.md) control the data that reaches the form and what the server accepts back. Here `ContactDetailsPolicy::view_phone`, which `ability.New` declares, checks the user's role, and only admins receive the phone field and its value:
 

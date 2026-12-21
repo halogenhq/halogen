@@ -219,7 +219,7 @@ the `status` entry's suffix action `mark-as-shipped` isn't one of the resource's
 
 ### URL action [#suffix_url_action]
 
-Use `suffix_url_action` to place a [record link](../actions/url-actions.md) after the value. The storefront preview in the first example has its own URL callback. The same scheme restrictions apply. Omitting the callback panics when the entry is built.
+Use `suffix_url_action` to place a [record link](../../actions/placing-actions.md#url-actions) after the value. The storefront preview in the first example has its own URL callback. The same scheme restrictions apply. Omitting the callback panics when the entry is built.
 
 ```text
 the `slug` entry's suffix action `preview` has no URL: give it one with `url_with`
