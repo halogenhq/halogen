@@ -1,6 +1,6 @@
 package factories
 
-//#region tutorial/view-page/3
+//#region getting-started/tutorial-orders/view-page-3
 import (
 	"go.laravel.com/factory"
 
@@ -12,4 +12,4 @@ var OrderItem = factory.New(func(fake *factory.Faker) models.OrderItem {
 	return models.OrderItem{Quantity: 1, UnitPrice: fake.Decimal(5, 500, 2)}
 }).For(Order).For(Product)
 
-//#endregion tutorial/view-page/3
+//#endregion getting-started/tutorial-orders/view-page-3

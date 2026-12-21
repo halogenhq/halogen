@@ -6,7 +6,7 @@ related:
   - users-and-access/login
   - users-and-access/profile
   - users-and-access/mfa
-  - testing/accounts
+  - test-and-deploy/test-actions
 ---
 
 Offer sign-up to colleagues with a work address and require verification before they can open the panel.
@@ -62,7 +62,7 @@ Use :rust[`ends_with`]:go[`EndsWith`] for the work domain and :rust[`accepted`]:
 
 ## Email verification
 
-Configure mail delivery and a [queue worker](../rust/deployment/workers.md). Enable verification even if accounts come from another application page.
+Configure mail delivery and a [queue worker](../test-and-deploy/workers.md). Enable verification even if accounts come from another application page.
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/registration.rs#users-and-access/registration/email-verification-1]{meta='title="src/admin/mod.rs"'}
 

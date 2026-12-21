@@ -6,7 +6,7 @@ related:
   - integrations/access
   - integrations/oauth
   - integrations/resource-access
-  - testing/http-api
+  - test-and-deploy/test-extensions
 prerequisites:
   - integrations
 api:
@@ -147,7 +147,7 @@ Fetch `GET /admin/api/openapi.json` or export OpenAPI 3.1 from the application. 
 laravel halogen:openapi --panel admin --output openapi.json
 ```
 
-Verify the route key with a [read as staff](../rust/testing/http-api.md). :rust[Enable `contract-checks` to validate list, search, action and run responses.]
+Verify the route key with a [read as staff](../test-and-deploy/test-extensions.md#http-api). :rust[Enable `contract-checks` to validate list, search, action and run responses.]
 
 ::include[../../rust/examples/shop/docs/integrations/tests/samples/http_api.rs#integrations/http-api/9]{meta='title="tests/api.rs"'}
 

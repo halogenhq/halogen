@@ -4,6 +4,5 @@
 #![allow(dead_code)]
 
 mod editable_cells;
-mod large_tables;
 mod saved_views;
 mod search;

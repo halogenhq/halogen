@@ -36,7 +36,7 @@ mod announcements {
     }
 }
 
-//#region testing/extensions/3
+//#region test-and-deploy/test-extensions/3
 use halogen::testing::{FixtureUser, plugin_app};
 use halogen::{Panel, any_user};
 use halogen_react::React;
@@ -62,9 +62,9 @@ async fn the_banner_shows_above_the_dashboard(app: Application) {
         .await
         .assert_ok();
 }
-//#endregion testing/extensions/3
+//#endregion test-and-deploy/test-extensions/3
 
-//#region testing/extensions/tests-own-user
+//#region test-and-deploy/test-extensions/tests-own-user
 use announcements::{Announcements, AnnouncementsUser};
 use laravel::auth::Authenticatable;
 use laravel::hash::PasswordHash;
@@ -115,4 +115,4 @@ async fn a_reader_opens_the_dashboard_and_publishes_nothing(app: Application) {
     assert!(!reader.can_publish_announcements());
     app.get("/admin").acting_as(&reader).await.assert_ok();
 }
-//#endregion testing/extensions/tests-own-user
+//#endregion test-and-deploy/test-extensions/tests-own-user

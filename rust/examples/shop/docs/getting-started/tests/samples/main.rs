@@ -1,7 +1,12 @@
-//! The samples of docs/rust/getting-started that run as tests or declare items that
+//! The samples of docs/getting-started that run as tests or declare items that
 //! Laravel Rust discovers, which the pages include by region.
 
 // The samples keep the reader's private items, which no test calls.
 #![allow(dead_code)]
 
-mod quickstart;
+use app::models;
+
+mod how_it_works;
+mod tutorial;
+mod tutorial_orders;
+mod tutorial_ship;

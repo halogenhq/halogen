@@ -1,6 +1,6 @@
 package migrations
 
-//#region deployment/doctor/4
+//#region test-and-deploy/doctor/4
 import (
 	"context"
 
@@ -24,4 +24,4 @@ var indexTheOrderLookups = db.Migration{
 	},
 }
 
-//#endregion deployment/doctor/4
+//#endregion test-and-deploy/doctor/4

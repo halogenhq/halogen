@@ -6,7 +6,7 @@ related:
   - users-and-access/login
   - users-and-access/registration
   - users-and-access/mfa
-  - testing/accounts
+  - test-and-deploy/test-actions
 ---
 
 Let team members sign in with GitHub or Google using the panel's [login page](login.md).

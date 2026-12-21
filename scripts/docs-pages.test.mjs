@@ -16,13 +16,12 @@ import {
     docs,
     includeTarget,
     isInclude,
-    isOneTree,
+    isRendered,
     isSeparator,
     languageOf,
     languageOfFile,
     languages,
     meta,
-    oldTrees,
     pages,
     read,
     render,
@@ -37,7 +36,7 @@ const shop = Object.fromEntries(languages.map(({ slug, shop }) => [slug, join(re
 const at = (file, line) => `${relative(repository, file)}${line ? `:${line}` : ''}`;
 // Where line `line` of a language's rendering of the page at `file` comes from.
 const from = (file, line, language) =>
-    isOneTree(file) && language !== 'shared'
+    isRendered(file) && language !== 'shared'
         ? `${at(file, sourceLine(readFileSync(file, 'utf8'), language, file, line))} (${language})`
         : at(file, line);
 const isFile = (path) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
@@ -151,7 +150,7 @@ const anchors = new Map();
 function anchorsOf(file, language) {
     const key = `${language}:${file}`;
     if (!anchors.has(key)) {
-        const markdown = isOneTree(file) ? read(file, language) : readFileSync(file, 'utf8');
+        const markdown = isRendered(file) ? read(file, language) : readFileSync(file, 'utf8');
         anchors.set(key, new Set(analyze(markdown, file).headings.map(({ id }) => id)));
     }
     return anchors.get(key);
@@ -179,10 +178,7 @@ const isUpgradeGuide = (page) => /^upgrade\/\d/.test(page);
 
 test('every folder lists its pages in its meta.json', () => {
     const problems = [];
-    const sections = readdirSync(docs).filter((entry) => !oldTrees.includes(entry) && isDir(join(docs, entry)));
-    const roots = isFile(join(docs, 'meta.json')) ? [docs] : [];
-    for (const folder of [...roots, ...folders(docs)]) {
-        const isOldRoot = slugs.some((slug) => folder === join(docs, slug));
+    for (const folder of [docs, ...folders(docs)]) {
         if (!isFile(join(folder, 'meta.json'))) {
             problems.push(`${at(folder)}: no meta.json`);
             continue;
@@ -195,9 +191,8 @@ test('every folder lists its pages in its meta.json', () => {
             seen.add(item);
             const exists =
                 isFile(join(folder, `${item}.md`)) ||
-                (isOneTree(join(folder, 'x')) && slugs.some((slug) => isFile(join(folder, `${item}.${slug}.md`)))) ||
-                isFile(join(folder, item, 'meta.json')) ||
-                (isOldRoot && sections.includes(item));
+                (isRendered(join(folder, 'x')) && slugs.some((slug) => isFile(join(folder, `${item}.${slug}.md`)))) ||
+                isFile(join(folder, item, 'meta.json'));
             if (!exists || /[/.[!]/.test(item))
                 problems.push(`${at(folder)}/meta.json: \`${item}\` is no page or folder here`);
         }
@@ -205,24 +200,12 @@ test('every folder lists its pages in its meta.json', () => {
             const name = entry.isDirectory()
                 ? entry.name
                 : entry.name.endsWith('.md') && entry.name.replace(/(\.(rust|go))?\.md$/, '');
-            const isRoot = folder === docs;
-            if (name && !(isRoot && oldTrees.includes(name)) && !listed.includes(name)) {
+            if (name && !(folder === docs && name === 'shared') && !listed.includes(name)) {
                 problems.push(`${at(join(folder, entry.name))}: list \`${name}\` in its meta.json`);
             }
             if (entry.isFile() && variantOf(entry.name) && isFile(join(folder, `${name}.md`))) {
                 problems.push(`${at(join(folder, entry.name))}: ${name}.md is every language's page; keep one of them`);
             }
-        }
-    }
-    if (!isFile(join(docs, 'meta.json'))) {
-        const order = meta(join(docs, 'rust')).pages;
-        for (const section of sections.filter((section) => !order.includes(section))) {
-            problems.push(`docs/rust/meta.json: list the section \`${section}\` in its place`);
-        }
-    }
-    for (const section of sections) {
-        for (const slug of slugs.filter((slug) => existsSync(join(docs, slug, section)))) {
-            problems.push(`docs/${slug}/${section}: the section is in docs/${section}; delete one of them`);
         }
     }
     assert.deepEqual(problems, []);
@@ -249,14 +232,14 @@ test('every page has its front matter', () => {
             problems.push(`${at(file)}: name the Filament concept or drop \`filament\``);
         if ('api' in data) {
             const api = data.api ?? {};
-            if (!isOneTree(file) || typeof api !== 'object' || Object.keys(api).some((key) => !slugs.includes(key))) {
+            if (!isRendered(file) || typeof api !== 'object' || Object.keys(api).some((key) => !slugs.includes(key))) {
                 problems.push(
-                    `${at(file)}: \`api\` maps each language, ${slugs.join(' or ')}, to its item, on a page of the one tree`,
+                    `${at(file)}: \`api\` maps each language, ${slugs.join(' or ')}, to its item`,
                 );
             }
         }
         const entries = [...(data.related ?? []), ...(data.prerequisites ?? [])];
-        const readers = isOneTree(file)
+        const readers = isRendered(file)
             ? slugs.filter((slug) => !variantOf(file) || variantOf(file) === slug)
             : ['rust'];
         for (const entry of entries) {
@@ -280,29 +263,7 @@ test('each language has the pages of Rust, apart from the known missing', () => 
             );
         }
     }
-    const sections = readdirSync(docs).filter((entry) => !oldTrees.includes(entry) && isDir(join(docs, entry)));
-    for (const folder of [join(docs, 'go'), ...folders(join(docs, 'go'))]) {
-        const twin = join(docs, 'rust', relative(join(docs, 'go'), folder));
-        if (!isFile(join(twin, 'meta.json')) || !isFile(join(folder, 'meta.json'))) continue;
-        const keep = (item) =>
-            isFile(join(folder, `${item}.md`)) ||
-            isFile(join(folder, item, 'meta.json')) ||
-            (folder === join(docs, 'go') && sections.includes(item));
-        const expected = [];
-        for (const item of meta(twin).pages) {
-            if (isSeparator(item)) {
-                if (isSeparator(expected.at(-1) ?? '')) expected.pop();
-                expected.push(item);
-            } else if (keep(item)) expected.push(item);
-        }
-        if (isSeparator(expected.at(-1) ?? '')) expected.pop();
-        const title = folder === join(docs, 'go') ? 'Go' : meta(twin).title;
-        const found = meta(folder);
-        if (found.title !== title || JSON.stringify(found.pages) !== JSON.stringify(expected)) {
-            problems.push(`${at(folder)}/meta.json: title it \`${title}\` and list ${JSON.stringify(expected)}`);
-        }
-    }
-    const known = JSON.parse(readFileSync(join(docs, 'go', 'known-missing.json'), 'utf8')).missing;
+    const known = JSON.parse(readFileSync(join(docs, 'known-missing.json'), 'utf8')).missing;
     const listed = new Set();
     for (const { page } of known) {
         if (listed.has(page)) problems.push(`known-missing.json: \`${page}\` twice`);
@@ -351,8 +312,8 @@ test('the language blocks and spans are well formed', () => {
                 );
             }
             if (language !== undefined) {
-                if (!isOneTree(file)) {
-                    problems.push(`${where(node)}: only a page of the one tree, docs/<section>, has language blocks`);
+                if (!isRendered(file)) {
+                    problems.push(`${where(node)}: a shared page has no language blocks`);
                 } else if (variantOf(file)) {
                     problems.push(`${where(node)}: a variant is one language's page; write it without blocks`);
                 } else if (block) {
@@ -538,7 +499,7 @@ test('every preview has its scene', () => {
     const problems = [];
     for (const { file, includes } of written) {
         const path = relative(docs, file).split(sep);
-        const section = oldTrees.includes(path[0]) ? path[1] : path[0];
+        const section = path[0] === 'shared' ? path[1] : path[0];
         for (const include of includes.filter(({ meta }) => meta?.preview !== undefined)) {
             const where = at(file, include.line);
             if (!include.meta.preview.trim()) problems.push(`${where}: describe what the preview shows in \`preview\``);
@@ -556,7 +517,7 @@ test('every preview has its scene', () => {
 
 test('each language’s rendering of a page has its headings', () => {
     const problems = [];
-    for (const { file } of written.filter(({ file }) => isOneTree(file) && !variantOf(file))) {
+    for (const { file } of written.filter(({ file }) => isRendered(file) && !variantOf(file))) {
         const [first, ...others] = slugs.map((language) => ({
             language,
             ids: analyze(read(file, language), file)
@@ -637,7 +598,7 @@ test('a page renders each language’s blocks, spans, includes and links', () =>
         '',
         'Call :rust[`Stat::new`]:go[`widgets.NewStat`] first.',
         ':::rust',
-        'Rust alone, with [routes](../rust/reference/routes.md#names).',
+        'Rust alone, with [routes](../reference/routes.rust.md#names).',
         ':::',
         '',
         ':::go',
@@ -660,7 +621,7 @@ test('a page renders each language’s blocks, spans, includes and links', () =>
             '',
             'Call `Stat::new` first.',
             '',
-            'Rust alone, with [routes](../rust/reference/routes.md#names).',
+            'Rust alone, with [routes](../reference/routes.rust.md#names).',
             '',
             '::include[../../rust/examples/shop/src/a.rs#widgets/stats/1]{meta=\'title="a.rs" preview="Cards."\'}',
             '',
@@ -686,8 +647,8 @@ test('a page renders each language’s blocks, spans, includes and links', () =>
         ].join('\n'),
     );
     assert.equal(
-        render('See [routes](../rust/reference/routes.md).\n', 'go', file),
-        'See [routes](../go/reference/routes.md).\n',
+        render('See [routes](../reference/routes.rust.md).\n', 'go', file),
+        'See [routes](../reference/routes.go.md).\n',
     );
     assert.deepEqual(
         [sourceLine(page, 'rust', file, 7), sourceLine(page, 'rust', file, 9), sourceLine(page, 'go', file, 9)],
@@ -707,11 +668,11 @@ test('anchors follow Fumadocs and custom IDs', () => {
 });
 
 test('includes and regions read as Fumadocs reads them', () => {
-    const file = join(docs, 'rust', 'forms', 'select.md');
+    const file = join(docs, 'forms', 'select.md');
     const page = analyze(
         [
             '---\ntitle: T\ndescription: D\ntype: how-to\n---\n\nIntro\n\n',
-            '::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/2]',
+            '::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/2]',
             '{lang="rust,compile_fail" meta=\'title="src/admin/resources/products.rs" preview="A select."\'}\n\n',
             '```text\nerror[E0277]: no\n```\n',
         ].join(''),
@@ -720,7 +681,7 @@ test('includes and regions read as Fumadocs reads them', () => {
     assert.equal(page.data.type, 'how-to');
     const [include] = page.includes;
     assert.equal(include.line, 9);
-    assert.equal(include.path, '../../../rust/examples/shop/docs/forms-fields/src/select.rs');
+    assert.equal(include.path, '../../rust/examples/shop/docs/forms-fields/src/select.rs');
     assert.equal(include.region, 'forms/select/2');
     assert.equal(include.attributes.lang, 'rust,compile_fail');
     assert.equal(include.meta.preview, 'A select.');

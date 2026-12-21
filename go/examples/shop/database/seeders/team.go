@@ -1,6 +1,6 @@
 package seeders
 
-//#region tutorial/set-up/9
+//#region getting-started/tutorial/set-up-9
 import (
 	"context"
 	"time"
@@ -42,4 +42,4 @@ func team(ctx context.Context) error {
 	return nil
 }
 
-//#endregion tutorial/set-up/9
+//#endregion getting-started/tutorial/set-up-9

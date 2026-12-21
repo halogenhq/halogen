@@ -6,8 +6,8 @@ related:
   - actions/placing-actions
   - actions/modals
   - actions/reference
-  - concepts/writes
-  - testing/actions
+  - getting-started/how-it-works
+  - test-and-deploy/test-actions
 prerequisites:
   - users-and-access/authorization
 filament: Action
@@ -32,7 +32,7 @@ A [URL action](placing-actions.md#url-actions) opens a destination. A client act
 
 ## Write an action
 
-Start with a registered orders resource. [Generate a record action](../rust/reference/commands.md#makehalogen-action) and its test.
+Start with a registered orders resource. [Generate a record action](../reference/commands.md#makehalogen-action) and its test.
 
 :::rust
 ```shell
@@ -96,7 +96,7 @@ Each resource for the same model and user can list the same action. The panel ch
 
 ### Check the result
 
-Shop's [action test](../rust/testing/actions.md) runs shipping as a staff member. It uses the order number as the route key and checks the success toast.
+Shop's [action test](../test-and-deploy/test-actions.md) runs shipping as a staff member. It uses the order number as the route key and checks the success toast.
 
 ::include[../../rust/examples/shop/docs/actions/tests/samples/index.rs#actions/index/write-an-action-5]{meta='title="tests/mark_as_shipped_action.rs"'}
 

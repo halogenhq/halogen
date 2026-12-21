@@ -44,7 +44,7 @@ Choose an [admission policy](../users-and-access/index.md) and renderer.
 | Forms | `form_defaults`, `unsaved_changes_alerts` | `FormDefaults`, `UnsavedChangesAlerts` | Sets defaults and exit warnings. |
 | Session | `session_lock`, `session_lock_wait`, `without_session_lock` | `SessionLock`, `SessionLockWait`, `WithoutSessionLock` | Sets lifetime and wait (10s each) or disables locking. |
 | History | `without_history_encryption` | `WithoutHistoryEncryption` | Stores unencrypted page data. |
-| [CSP](../rust/deployment/csp.md) | `content_security_policy`, `content_security_policy_report_only` | `ContentSecurityPolicy`, `ContentSecurityPolicyReportOnly` | Adds sources or monitors violations. |
+| [CSP](../test-and-deploy/security.md#csp) | `content_security_policy`, `content_security_policy_report_only` | `ContentSecurityPolicy`, `ContentSecurityPolicyReportOnly` | Adds sources or monitors violations. |
 | Reports | `content_security_policy_report_to`, `content_security_policy_report_to_panel` | `ContentSecurityPolicyReportTo`, `ContentSecurityPolicyReportToPanel` | Selects external or panel collection. |
 | Hosting | `ssr`, `readiness_route` | `SSR`, `ReadinessRoute` | Enables server rendering or `GET {path}/ready`. |
 

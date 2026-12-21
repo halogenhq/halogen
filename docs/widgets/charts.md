@@ -6,7 +6,7 @@ related:
   - widgets
   - widgets/stats
   - widgets/dashboards
-  - testing/pages-and-widgets
+  - test-and-deploy/test-resources
 filament: ChartWidget
 api:
   rust: halogen::widgets::ChartWidget

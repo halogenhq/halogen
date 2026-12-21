@@ -5,8 +5,8 @@ type: how-to
 related:
   - resources/pages
   - resources/relation-managers
-  - deployment/workers
-  - testing/exports-and-imports
+  - test-and-deploy/workers
+  - test-and-deploy/test-resources
 ---
 
 Exports read the scoped list, and imports write mapped values through the resource's form.
@@ -139,7 +139,7 @@ Defaults allow 20 MiB and 10,000 rows. Each row can have 200 columns with 32 KiB
 
 ### Process rows durably
 
-Run `laravel halogen:install --imports` and migrate. Configure [queue workers and workflow tables](../rust/deployment/workers.md#give-imports-their-tables) and [database notifications](../panels/notifications.md).
+Run `laravel halogen:install --imports` and migrate. Configure [queue workers and workflow tables](../test-and-deploy/workers.md#give-imports-their-tables) and [database notifications](../panels/notifications.md).
 
 The policy's :rust[`import`]:go[`Import`] falls back to :rust[`create`]:go[`Create`], or :rust[`view_any`]:go[`ViewAny`] for update-only runs. Each successful row commits a receipt with its write. Chunks contain 100 rows by default. Cancellation keeps completed writes. Retry a stopped import from the notification to skip committed rows. Download the failures file to correct rejected rows.
 

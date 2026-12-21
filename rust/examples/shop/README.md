@@ -4,7 +4,7 @@ Shop is the admin panel of an online store. Its team takes and ships orders, imp
 
 Shop exists in both of Halogen's languages, with one domain and one seed. [Go Shop](../../../go/examples/shop/README.md), in `go/examples/shop`, is written with Laravel Go, and the guide's Go samples are regions of its files. Both answer the same smoke cases, from `conformance/http/smoke` at the repository's root.
 
-The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getting-started/index.md). A page is written once and rendered for each language, and the sections that haven't moved to that form keep a page for each language under `docs/rust` and `docs/go`. Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds the framework's feature tests, the HTTP conformance cases, the browser suite's server, the benchmarks and the public demo.
+The guide lives in the repository's top-level [`docs/`](../../../docs/getting-started/index.md). A page is written once and rendered for each language, and the sections that haven't moved to that form keep a page for each language under `docs/rust` and `docs/go`. Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds the framework's feature tests, the HTTP conformance cases, the browser suite's server, the benchmarks and the public demo.
 
 ## The store
 
@@ -30,7 +30,7 @@ The orders list has status tabs, groups by status or by day, filters by the plac
 
 A customer's form writes their discount, newsletters, tags and the addresses they ship to. The customers list finds those who never ordered, and a customer's View page lists their orders. The products list shows each product's photos, price, stock, colours, status and place on the home page, edits the last three in the row, groups by category and filters low stock. A product's form keeps its photos, manual, sale and specifications beside its description, and its structured data in a collapsed section. Products have a View page. A category's form picks its accent colour and its parent.
 
-Customer imports map name, email, phone and country, and find existing customers by email. An import runs its rows as a batch of queued jobs on a workflow, whose tables, with the queue's and the imported rows', make it resumable. [Import records](../../../docs/resources/exports.md#imports) explains the configuration, and [Test exports and imports](../../../docs/rust/testing/exports-and-imports.md) sends the file requests. The policies let staff read the catalog and work with orders and customers; admins keep the catalog and may delete orders and customers.
+Customer imports map name, email, phone and country, and find existing customers by email. An import runs its rows as a batch of queued jobs on a workflow, whose tables, with the queue's and the imported rows', make it resumable. [Import records](../../../docs/resources/exports.md#imports) explains the configuration, and [Test exports and imports](../../../docs/test-and-deploy/test-resources.md#exports-and-imports) sends the file requests. The policies let staff read the catalog and work with orders and customers; admins keep the catalog and may delete orders and customers.
 
 The dashboard compares revenue, orders, customers and the average order with the 30 days before. Its charts show weekly revenue and the orders by status. The Stock alerts plugin places a low-stock count at the sidebar's end and offers admins a CSV download.
 
@@ -50,7 +50,7 @@ cargo run -- migrate:fresh --seed --force
 cargo run -- serve --port 8080
 ```
 
-Open `http://localhost:8080/admin`. Run a queue worker for customer imports as [Run queue workers, the scheduler and pruning](../../../docs/rust/deployment/workers.md) describes.
+Open `http://localhost:8080/admin`. Run a queue worker for customer imports as [Run queue workers, the scheduler and pruning](../../../docs/test-and-deploy/workers.md) describes.
 
 ## Logins
 

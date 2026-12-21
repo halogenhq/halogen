@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/reference/events.md.
+//! The test samples of docs/reference/events.md.
 
 mod write_events {
     //#region reference/events/1

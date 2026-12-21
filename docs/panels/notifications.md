@@ -73,7 +73,7 @@ Use :rust[`send_to_database`]:go[`SendToDatabase`] for immediate storage. Set th
 
 ### Queue delivery
 
-For several recipients, call :rust[`queue_to_database`]:go[`QueueToDatabase`] to use each person's language. The sold-out alert uses Laravel's queue directly with a fixed title. Run a [worker](../rust/deployment/workers.md) to deliver it after commit.
+For several recipients, call :rust[`queue_to_database`]:go[`QueueToDatabase`] to use each person's language. The sold-out alert uses Laravel's queue directly with a fixed title. Run a [worker](../test-and-deploy/workers.md) to deliver it after commit.
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-6]{meta='title="src/admin/stock.rs"'}
 

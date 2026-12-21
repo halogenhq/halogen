@@ -6,7 +6,7 @@ related:
   - actions/placing-actions
   - actions/results
   - actions/queued-actions
-  - testing/actions
+  - test-and-deploy/test-actions
 prerequisites:
   - actions
 filament: BulkAction

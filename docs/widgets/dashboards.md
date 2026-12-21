@@ -7,7 +7,7 @@ related:
   - widgets/stats
   - widgets/charts
   - resources/pages
-  - testing/pages-and-widgets
+  - test-and-deploy/test-resources
 filament: Dashboard
 api:
   rust: halogen::Dashboard

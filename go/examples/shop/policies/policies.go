@@ -5,7 +5,7 @@
 // an order, and restores a customer from the trash or deletes one for good.
 package policies
 
-//#region tutorial/set-up/8
+//#region getting-started/tutorial/set-up-8
 import (
 	"context"
 
@@ -23,7 +23,7 @@ func everyone(context.Context, *models.User) error {
 	return nil
 }
 
-//#endregion tutorial/set-up/8
+//#endregion getting-started/tutorial/set-up-8
 
 // ViewProduct lets the whole team read a product.
 func ViewProduct(*models.Product) auth.Ability[models.User] {
@@ -41,7 +41,7 @@ func ViewProductCost() auth.Ability[models.User] {
 
 //#endregion infolists/entry-basics/9
 
-//#region tutorial/roles/2
+//#region getting-started/tutorial/roles-2
 
 // ViewAnyProducts lets the whole team list the products.
 func ViewAnyProducts() auth.Ability[models.User] {
@@ -63,7 +63,7 @@ func DeleteProduct(*models.Product) auth.Ability[models.User] {
 	return keepsCatalog
 }
 
-//#endregion tutorial/roles/2
+//#endregion getting-started/tutorial/roles-2
 
 //#region resources/soft-deletes/trashed-filter-3
 
@@ -79,7 +79,7 @@ func ForceDeleteProduct(*models.Product) auth.Ability[models.User] {
 
 //#endregion resources/soft-deletes/trashed-filter-3
 
-//#region tutorial/roles/1
+//#region getting-started/tutorial/roles-1
 
 func keepsCatalog(_ context.Context, user *models.User) error {
 	if user.Role == models.RoleAdmin {
@@ -109,7 +109,7 @@ func DeleteCategory(*models.Category) auth.Ability[models.User] {
 	return keepsCatalog
 }
 
-//#endregion tutorial/roles/1
+//#endregion getting-started/tutorial/roles-1
 
 //#region tables/reordering/2
 
@@ -142,7 +142,7 @@ func DeleteTag(*models.Tag) auth.Ability[models.User] {
 
 //#region resources/soft-deletes/2
 
-//#region tutorial/customers/2
+//#region getting-started/tutorial-orders/customers-2
 
 // ViewAnyCustomers lets the whole team list the customers.
 func ViewAnyCustomers() auth.Ability[models.User] {
@@ -170,7 +170,7 @@ func DeleteCustomer(*models.Customer) auth.Ability[models.User] {
 	}
 }
 
-//#endregion tutorial/customers/2
+//#endregion getting-started/tutorial-orders/customers-2
 
 // RestoreCustomer lets an admin take a customer out of the trash.
 func RestoreCustomer(*models.Customer) auth.Ability[models.User] {
@@ -207,7 +207,7 @@ func ShareOrderViews() auth.Ability[models.User] {
 
 //#endregion tables/saved-views/4
 
-//#region tutorial/orders/3
+//#region getting-started/tutorial-orders/3
 
 // ViewAnyOrders lets the whole team list the orders.
 func ViewAnyOrders() auth.Ability[models.User] {
@@ -235,9 +235,9 @@ func DeleteOrder(*models.Order) auth.Ability[models.User] {
 	}
 }
 
-//#endregion tutorial/orders/3
+//#endregion getting-started/tutorial-orders/3
 
-//#region tutorial/actions/1
+//#region getting-started/tutorial-actions/1
 
 // ShipOrder lets the whole team hand an order to the carrier, once it has
 // been paid for or packed.
@@ -251,9 +251,9 @@ func ShipOrder(order *models.Order) auth.Ability[models.User] {
 	}
 }
 
-//#endregion tutorial/actions/1
+//#endregion getting-started/tutorial-actions/1
 
-//#region tutorial/view-page/3
+//#region getting-started/tutorial-orders/view-page-3
 
 // ViewAnyOrderItems lets the whole team list the orders' lines.
 func ViewAnyOrderItems() auth.Ability[models.User] {
@@ -275,7 +275,7 @@ func DeleteOrderItem(*models.OrderItem) auth.Ability[models.User] {
 	return everyone
 }
 
-//#endregion tutorial/view-page/3
+//#endregion getting-started/tutorial-orders/view-page-3
 
 // UpdateSettings lets an admin change the store's settings, which the whole
 // team reads.

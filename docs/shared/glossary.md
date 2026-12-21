@@ -8,7 +8,7 @@ related:
   - shared/records
 ---
 
-A resource describes how people work with records. A table draws a row for each record it shows. A form edits the record through fields. For familiar names from Filament, see the [Filament map](../rust/reference/filament-map.md).
+A resource describes how people work with records. A table draws a row for each record it shows. A form edits the record through fields. For familiar names from Filament, see the [Filament map](../reference/filament-map.md).
 
 ## Panels and pages
 

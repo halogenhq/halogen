@@ -5,8 +5,8 @@ type: how-to
 related:
   - actions/bulk-actions
   - panels/notifications
-  - deployment/workers
-  - testing/actions
+  - test-and-deploy/workers
+  - test-and-deploy/test-actions
 prerequisites:
   - actions
 filament: Action
@@ -48,7 +48,7 @@ A record action runs in one job. So does a resource, page or dashboard action wi
 
 Each job gets one attempt. Give an atomic job enough time for the entire selection. A timeout fails the job and rolls back its open transaction.
 
-Set :rust[`queue("backups")` and `timeout(6.hours())`]:go[`Queue("backups")` and `Timeout(6 * time.Hour)`] for a long backup. Use a duration from one second to one day. :rust[An out-of-range timeout panics.]:go[Zero leaves the default in place. Other out-of-range values fail at boot.] Start a [worker](../rust/deployment/workers.md) for each named queue.
+Set :rust[`queue("backups")` and `timeout(6.hours())`]:go[`Queue("backups")` and `Timeout(6 * time.Hour)`] for a long backup. Use a duration from one second to one day. :rust[An out-of-range timeout panics.]:go[Zero leaves the default in place. Other out-of-range values fail at boot.] Start a [worker](../test-and-deploy/workers.md) for each named queue.
 
 ```shell
 laravel queue:work --queue=backups
@@ -64,7 +64,7 @@ The request checks access and input before dispatch. Each job reloads the user, 
 
 The worker checks each record against the scope and action policy. An order removed from scope while waiting stays untouched. A denial covering the whole job, such as lost tenant membership, stops it.
 
-Queued work dispatches the same [write events](../rust/concepts/writes.md#hooks-and-write-events) as a request. Listen for `ActionRan` on a record, `BulkActionRan` for each successful bulk write, and `ResourceActionRan` or `PageActionRan` for work without a record.
+Queued work dispatches the same [write events](../getting-started/how-it-works.md#hooks-and-write-events) as a request. Listen for `ActionRan` on a record, `BulkActionRan` for each successful bulk write, and `ResourceActionRan` or `PageActionRan` for work without a record.
 
 ## Follow and cancel a run
 
