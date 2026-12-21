@@ -2,11 +2,11 @@
 
 Use this outline to decide where a subject belongs. The bands and sections follow `docs/rust/meta.json`. Each table follows its folder's `meta.json`, which also sets the sidebar groups. A slug names a Markdown file. Read its front matter for the title and page type. Each section opens with `index`.
 
-Rust covers the full outline. Go keeps the same slugs, titles, types and ordered H2 and H3 anchors for the pages it can verify. A blank Go cell means both languages teach the same procedure with their own APIs. A † keeps the headings but gives Go its own steps. `Rust only` excludes a page from both Go and `docs/go/known-missing.json`. That file lists every other missing counterpart with an unfinished phase. Shared has one copy for both sidebars.
+Rust covers the full outline. Go keeps the same slugs, titles, types and ordered H2 and H3 anchors for the pages it can verify. A blank Go cell means both languages teach the same procedure with their own APIs. A † keeps the headings but gives Go its own steps. `Rust only` marks a historic upgrade guide, which Go doesn't have. `docs/go/known-missing.json` lists every other missing counterpart. Shared has one copy for both sidebars.
 
 D60 includes AI access and OAuth, the MCP server, the assistant and the HTTP API in v1 for Rust and Go. Rust covers them in P54, P55, P56 and P59 respectively. P70 brings Go access and the server interfaces in G12 and the assistant in G13. Keep headings for a feature awaiting Go support on its own pages so readers can switch languages on the common pages.
 
-See [the writing guide](SKILL.md) for page templates and checks and [Shop](shop.md) for samples. Shop's `tests/docs_pages.rs` reads the bands, section headings and first two cells of each row. Keep each page in exactly one row.
+See [the writing guide](SKILL.md) for page templates and checks and [Shop](shop.md) for samples. Keep each page in exactly one row.
 
 ## Start
 

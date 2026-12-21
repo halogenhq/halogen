@@ -25,7 +25,7 @@ Run Cargo in `rust/` and npm at the repository root. Start a change to the wire 
 | `conformance/http` | The HTTP cases that both Forges answer, and Shop's `smoke/` cases |
 | `conformance/dev-mcp` | The development server's tools, the calls that both Forges answer, and the cases of its docs search |
 | `conformance/previews` | The frozen scene of each previewed docs sample, by region, which both implementations compare their samples with |
-| `conformance/browser` | Playwright scenarios, accessibility and screenshots |
+| `conformance/browser` | Playwright scenarios and accessibility |
 | `rust/halogen` | Builders, HTTP handlers, middleware, commands, test kit and `Renderer` trait |
 | `rust/halogen-schema` | Rust types for schemas and page props |
 | `rust/halogen-macros` | Resource, page and component macros |
@@ -106,7 +106,6 @@ Generated types and role snapshots go in the same commit as their sources. If a 
 | `npm run contract:types --workspace @halogenhq/core` | `packages/core/src/contract.gen.ts` |
 | `npm run props:types` | The Forge's and Shop's component `.schema.d.ts` files |
 | `assert_schema_snapshot` | Role-specific JSON in the application's `tests/snapshots` |
-| The `update snapshots` label on the pull request | Screenshot baselines for an intended visual change, which CI retakes and commits to the branch |
 
 The corpus, the HTTP cases and the preview scenes are expected data, which no test writes. Derive their values from the contract and the documented rules, and leave released corpus files and checksums as they are.
 
@@ -159,7 +158,7 @@ TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail
 lychee --config lychee.toml --offline 'docs/**/*.md' README.md
 ```
 
-- `docs_pages` checks pages, sidebars, the outline, front matter, both Shops' includes and regions, frozen samples, preview scenes, links, anchors and rejected words.
+- `docs_pages` checks pages, sidebars, front matter, both Shops' includes and regions, quoted errors, preview scenes, links and anchors.
 - Each docs crate, such as `halogen-shop-docs-forms`, compiles its group's variants and runs its test samples against seeded Shop.
 - `halogen-shop-docs-previews` compares each previewed sample with its frozen scene, one target per section, and each scene is a test of its own.
 - `compile_fail` runs the rejected programs and compares their diagnostics with the adjacent `.stderr` files. The override above rewrites those files, so review them and run the test again without it.
@@ -173,7 +172,7 @@ Format Rust at 120 columns. Shop uses 90 columns in `rust/examples/shop/rustfmt.
 
 ## Open the pull request
 
-Submit a focused change with the checks it needs. CI runs the checks of the areas the change touches, and its `ci` check reports them all. The pull request merges once that check passes. The `e2e` label runs the browser suite against both Forges, and the `update snapshots` label retakes the screenshot baselines for an intended visual change.
+Submit a focused change with the checks it needs. CI runs the checks of the areas the change touches, and its `ci` check reports them all. The pull request merges once that check passes. The `e2e` label runs the browser suite against both Forges.
 
 ## Release workflow
 

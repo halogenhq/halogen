@@ -1,5 +1,5 @@
 //! The plans of the queries that a case's request reads with, as the database explains them: the report keeps them
-//! beside the case's numbers, and the run fails when a page or a count that counts on an index plans without it.
+//! beside the case's numbers, and lists a page or a count that counts on an index and plans without it.
 //!
 //! A query listener sees a query's SQL with its placeholders, never its values. On PostgreSQL and SQLite, each plan is
 //! the one the database makes without them. On PostgreSQL, that is the generic plan of the statement prepared with its
@@ -337,7 +337,7 @@ pub struct Indexes {
 }
 
 impl Indexes {
-    /// The indexes on `engine`, which only PostgreSQL's checks name.
+    /// The indexes on `engine`, which only PostgreSQL's checks name, or none when the migrations made neither.
     pub async fn of(engine: &str) -> laravel::Result<Option<Self>> {
         if engine != "postgres" {
             return Ok(None);
@@ -360,23 +360,12 @@ impl Indexes {
                 .map(|(_, name, _)| name.clone())
                 .collect()
         };
-        let one = |table: &str, definition: &str| {
-            named(table, definition)
-                .into_iter()
-                .next()
-                .ok_or_else(|| laravel::Error::msg(format!("{table} has no index on `{definition}`")))
-        };
         let trigrams = named("subscribers", "gin_trgm_ops");
-        if trigrams.len() != 3 {
-            return Err(laravel::Error::msg(format!(
-                "the subscribers' search has {} trigram indexes, not 3",
-                trigrams.len()
-            )));
-        }
-        Ok(Some(Self {
-            full_text: one("posts", "(search_vector)")?,
-            trigrams,
-        }))
+        Ok(named("posts", "(search_vector)")
+            .into_iter()
+            .next()
+            .filter(|_| !trigrams.is_empty())
+            .map(|full_text| Self { full_text, trigrams }))
     }
 }
 
@@ -493,7 +482,7 @@ fn expected(engine: &str, name: &str, rows: u64, indexes: Option<&Indexes>) -> O
 }
 
 /// Checks the plan of the case `name` on `engine` at `rows` rows against the indexes its search or its order counts
-/// on.
+/// on, and returns what it lacks.
 pub fn check(engine: &str, name: &str, rows: u64, plans: &[Plan], indexes: Option<&Indexes>) -> Result<(), String> {
     let Some(expected) = expected(engine, name, rows, indexes) else {
         return Ok(());

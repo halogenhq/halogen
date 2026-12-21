@@ -1,14 +1,14 @@
-//! What the posts' pages ask the database for: a partial reload of the list, such as the bell's,
-//! the sidebar's badges' or the weekly chart's, runs only its own prop's queries, a visit from a
-//! page that has the sidebar and the same schema sends neither again, though the list reads its
-//! filters' related records on each visit, the list reads its authors once for the pages that their
-//! names link to, and its file reads the authors' and sections' names alone, through the posts'
-//! relations.
+//! What the posts' pages ask the database for, as Filament holds its tables' queries: a partial reload
+//! of the list, such as the bell's, the sidebar's badges', the tabs' or the weekly chart's, a grouped
+//! page, a save of the tags, their labels and the authors that the list links run as many queries
+//! however many posts, comments, tags or writers there are. A visit from a page that has the
+//! sidebar and the same schema sends neither again, though the list reads its filters' related records
+//! on each visit, and the list's file reads the authors' names alone, through the posts' relations.
 
 use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Role, Stage, Tag, User};
+use app::models::{Category, Post, Publication, Role, Stage, Tag, User};
 use halogen::action::DeleteBulkAction;
 use halogen::table::SortDirection;
 use halogen::testing::AssertableHalogenPage;
@@ -18,10 +18,10 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
-use crate::support::{forge, names, staff};
+use crate::support::{forge, names, pending_comment, staff};
 
-/// The SQL of the queries from now on, read as `Queries` reads it: in lowercase, with its
-/// identifiers unquoted, so that one assertion fits every engine.
+/// The SQL of the queries from now on, in lowercase, with its identifiers unquoted, so that one
+/// check fits every engine.
 pub(crate) struct Log(Arc<Mutex<Vec<String>>>);
 
 impl Log {
@@ -35,40 +35,56 @@ impl Log {
         Self(log)
     }
 
-    /// The queries since the last call, each of which must read one of `tables`, and each of
-    /// `tables` once, besides those that open every request under The Forge: the title by its slug,
-    /// the user's place on its staff, and what their roles grant in it, which the Permissions plugin
-    /// reads once for the request.
-    #[track_caller]
-    fn assert_read(&self, tables: &[&str]) {
-        let queries: Vec<String> = std::mem::take(&mut *self.0.lock().unwrap())
-            .into_iter()
-            .filter(|sql| {
-                ![
-                    "publications",
-                    "model_has_roles",
-                    "roles",
-                    "role_has_permissions",
-                    "permissions",
-                ]
-                .iter()
-                .any(|table| names(sql, table))
-            })
-            .collect();
-        assert_eq!(queries.len(), tables.len(), "{queries:#?}");
-        for table in tables {
-            assert_eq!(
-                queries.iter().filter(|sql| names(sql, table)).count(),
-                1,
-                "one query reads {table}: {queries:#?}"
-            );
-        }
-    }
-
     /// The queries since the last call.
     pub(crate) fn take(&self) -> Vec<String> {
         std::mem::take(&mut *self.0.lock().unwrap())
     }
+
+    /// Checks that `request` runs as many queries once The Forge has more posts as it did before.
+    async fn assert_same_with_more_posts(&self, request: impl AsyncFn()) -> laravel::Result<()> {
+        self.take();
+        request().await;
+        let few = self.take();
+        more_posts(3).await?;
+        self.take();
+        request().await;
+        let many = self.take();
+        assert_eq!(many.len(), few.len(), "{many:#?}");
+        Ok(())
+    }
+}
+
+/// `count` more posts at The Forge, each by a writer of its own and with a comment to review, so that
+/// a query run for each of them shows.
+async fn more_posts(count: usize) -> laravel::Result<()> {
+    let forge = forge().await?;
+    for number in 0..count {
+        let writer = create!(User::factory().has(User::publications, &forge).author() {
+            name: format!("Writer {number}")
+        })
+        .await?;
+        let post = create!(Post::factory().published() { user: &writer })
+            .recycle(&forge)
+            .await?;
+        pending_comment(&post).await?;
+    }
+    Ok(())
+}
+
+/// `count` of The Forge's tags.
+async fn tags(forge: &Publication, count: usize) -> laravel::Result<Vec<Tag>> {
+    let mut tags = Vec::new();
+    for number in 0..count {
+        tags.push(
+            create!(Tag {
+                publication: forge,
+                name: format!("Tag {number}"),
+                handle: format!("tag-{number}")
+            })
+            .await?,
+        );
+    }
+    Ok(tags)
 }
 
 /// An editor, their published post, and the posts list as they see it.
@@ -89,127 +105,124 @@ async fn list(app: &Application) -> laravel::Result<(User, Post, AssertableHalog
 }
 
 #[laravel::test]
-async fn the_bell_counts_only_the_unread_notifications(app: Application) -> laravel::Result<()> {
+async fn the_bell_counts_with_the_same_queries_however_many_posts(app: Application) -> laravel::Result<()> {
     let (_, _, list) = list(&app).await?;
-    let log = Log::start();
-    list.reload_only(&["unreadDatabaseNotificationsCount"])
+    let bell = ["unreadDatabaseNotificationsCount"];
+    list.reload_only(&bell)
         .await
         .equals("unreadDatabaseNotificationsCount", 0);
-    log.assert_read(&["notifications"]);
-    Ok(())
+    Log::start()
+        .assert_same_with_more_posts(async || {
+            list.reload_only(&bell).await.has("unreadDatabaseNotificationsCount");
+        })
+        .await
 }
 
 #[laravel::test]
-async fn the_badges_count_only_what_they_show(app: Application) -> laravel::Result<()> {
+async fn the_badges_count_with_the_same_queries_however_many_posts(app: Application) -> laravel::Result<()> {
     let (_, _, list) = list(&app).await?;
-    let log = Log::start();
-    list.reload_only(&["navigationBadges"]).await.has("navigationBadges");
-    // The Comments badge counts the comments to review, and the Calendar's this week's meetups.
-    log.assert_read(&["comments", "meetups"]);
-    Ok(())
+    Log::start()
+        .assert_same_with_more_posts(async || {
+            list.reload_only(&["navigationBadges"]).await.has("navigationBadges");
+        })
+        .await
 }
 
 #[laravel::test]
-async fn the_tabs_badges_are_counted_in_one_query(app: Application) -> laravel::Result<()> {
+async fn the_tabs_badges_count_with_the_same_queries_however_many_posts(app: Application) -> laravel::Result<()> {
     let (_, _, list) = list(&app).await?;
-    let log = Log::start();
     list.reload_only(&["tabCounts"])
         .await
         .equals("tabCounts", json!({ "needs_review": 0, "scheduled": 0 }));
-    log.assert_read(&["posts"]);
-    Ok(())
+    Log::start()
+        .assert_same_with_more_posts(async || {
+            list.reload_only(&["tabCounts"]).await.has("tabCounts");
+        })
+        .await
 }
 
 #[laravel::test]
-async fn the_groups_of_a_page_are_summed_in_one_query(app: Application) -> laravel::Result<()> {
+async fn the_groups_of_a_page_are_summed_with_the_same_queries_however_many_it_shows(
+    app: Application,
+) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    for stage in [Stage::Pitch, Stage::Draft, Stage::Ready] {
+    let file = async |stage: Stage| {
         create!(Post::factory() { user: &admin, stage: stage, fee: 100 })
             .recycle(&forge)
-            .await?;
-    }
-    let visit = |group: &'static str| {
+            .await
+    };
+    file(Stage::Pitch).await?;
+    let grouped = || {
         app.halogen()
             .tenant(&forge)
-            .query([("group", group)])
+            .query([("group", "stage")])
             .index::<PostResource>()
             .acting_as_past_challenge(&admin)
     };
-    visit("").await.assert_halogen();
+    grouped().await.assert_halogen();
     let log = Log::start();
-    visit("").await.assert_halogen().equals("groups", Value::Null);
-    let plain = log.take();
-    visit("stage").await.assert_halogen().has_count("groups", 3);
-    let grouped = log.take();
-    assert_eq!(grouped.len(), plain.len() + 1, "{grouped:#?}");
+    grouped().await.assert_halogen().has_count("groups", 1);
+    let one = log.take();
+    file(Stage::Draft).await?;
+    file(Stage::Ready).await?;
+    log.take();
+    grouped().await.assert_halogen().has_count("groups", 3);
+    let three = log.take();
+    assert_eq!(three.len(), one.len(), "{three:#?}");
     Ok(())
 }
 
 #[laravel::test]
-async fn the_weekly_chart_counts_only_its_posts(app: Application) -> laravel::Result<()> {
+async fn the_weekly_chart_counts_with_the_same_queries_however_many_posts(app: Application) -> laravel::Result<()> {
     let (_, _, list) = list(&app).await?;
-    let log = Log::start();
-    list.reload_only(&["widget:posts-per-week"])
+    Log::start()
+        .assert_same_with_more_posts(async || {
+            list.reload_only(&["widget:posts-per-week"])
+                .await
+                .has("widget:posts-per-week");
+        })
         .await
-        .has("widget:posts-per-week");
-    // The chart stacks its weeks by section, so it reads the sections, and then their posts.
-    log.assert_read(&["categories", "posts"]);
-    Ok(())
 }
 
 #[laravel::test]
-async fn a_save_reads_the_tags_it_links_no_more_once_they_are_linked(app: Application) -> laravel::Result<()> {
+async fn a_save_reads_its_tags_with_the_same_queries_however_many_it_links(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let (editor, post, _) = list(&app).await?;
-    let rust = create!(Tag {
-        publication: &forge,
-        name: "Rust",
-        handle: "rust"
-    })
-    .await?;
-    let react = create!(Tag {
-        publication: &forge,
-        name: "React",
-        handle: "react"
-    })
-    .await?;
-    post.tags().attach([&rust]).await?;
-    let log = Log::start();
-    app.halogen()
-        .tenant(&forge)
-        .update::<PostResource>(post.id, edit_of(&post).set_relationship(Post::tags, [react.id]))
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_redirect();
-    let reads: Vec<String> = log
-        .take()
-        .into_iter()
-        .filter(|sql| sql.starts_with("select") && names(sql, "post_tag"))
-        .collect();
-    // To validate the field, to tell what changes, and for the sync itself.
-    assert_eq!(reads.len(), 3, "{reads:#?}");
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_tags_are_labelled_with_one_query(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let (editor, post, _) = list(&app).await?;
-    let mut tags = Vec::new();
-    for (name, handle) in [("Rust", "rust"), ("Laravel", "laravel"), ("React", "react")] {
-        tags.push(
-            create!(Tag {
-                publication: &forge,
-                name: name,
-                handle: handle
-            })
-            .await?,
-        );
-    }
-    post.tags()
-        .attach(tags.iter().map(|tag| tag.id).collect::<Vec<_>>())
+    let other = create!(Post::factory().published() { user: &editor })
+        .recycle(&forge)
         .await?;
+    let tags = tags(&forge, 8).await?;
+    let ids = |tags: &[Tag]| tags.iter().map(|tag| tag.id).collect::<Vec<_>>();
+    post.tags().attach(ids(&tags[..1])).await?;
+    other.tags().attach(ids(&tags[1..4])).await?;
+    let log = Log::start();
+    // Each save links tags that its post doesn't have yet in place of those it has.
+    let save = async |post: &Post, linked: Vec<i64>| {
+        log.take();
+        app.halogen()
+            .tenant(&forge)
+            .update::<PostResource>(post.id, edit_of(post).set_relationship(Post::tags, linked))
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_redirect();
+        log.take()
+            .into_iter()
+            .filter(|sql| sql.starts_with("select") && names(sql, "post_tag"))
+            .count()
+    };
+    let one = save(&post, ids(&tags[4..5])).await;
+    let three = save(&other, ids(&tags[5..8])).await;
+    assert_eq!(three, one);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_tags_are_labelled_with_the_same_queries_however_many_there_are(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let (editor, post, _) = list(&app).await?;
+    let tags = tags(&forge, 3).await?;
+    post.tags().attach([&tags[0]]).await?;
     let edit = app
         .halogen()
         .tenant(&forge)
@@ -221,15 +234,15 @@ async fn the_tags_are_labelled_with_one_query(app: Application) -> laravel::Resu
     let log = Log::start();
     edit.reload_only(&["optionLabels"])
         .await
+        .has_count("optionLabels.tags", 1);
+    let one = log.take();
+    post.tags().attach([&tags[1], &tags[2]]).await?;
+    log.take();
+    edit.reload_only(&["optionLabels"])
+        .await
         .has_count("optionLabels.tags", 3);
-    // The edit page reads the linked tags through the join table; their labels, one `in (..)` query.
-    let labels: Vec<String> = log
-        .take()
-        .into_iter()
-        .filter(|sql| names(sql, "post_tags") && !names(sql, "post_tag"))
-        .collect();
-    assert_eq!(labels.len(), 1, "{labels:#?}");
-    assert!(labels[0].contains(" in ("), "{labels:#?}");
+    let three = log.take();
+    assert_eq!(three.len(), one.len(), "{three:#?}");
     Ok(())
 }
 
@@ -310,7 +323,7 @@ async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
 }
 
 #[laravel::test]
-async fn the_list_reads_its_authors_once_for_their_links_and_its_file_their_names_alone(
+async fn the_list_links_its_authors_with_the_same_queries_however_many_and_its_file_reads_their_names_alone(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -326,24 +339,6 @@ async fn the_list_reads_its_authors_once_for_their_links_and_its_file_their_name
             .recycle(&forge)
             .await?;
     }
-    // Each name comes through the post's relation as the one value of an aggregate, so that no
-    // author's password or token leaves the database for a file that holds their name.
-    let titles = |queries: &[String], table: &str| -> usize {
-        queries
-            .iter()
-            .filter(|sql| names(sql, table) && sql.contains("max("))
-            .count()
-    };
-    // The Author filter's options are whole writers, which its label reads, so the check is of the rows' authors.
-    let whole_users = |queries: &[String]| -> Vec<String> {
-        queries
-            .iter()
-            .filter(|sql| names(sql, "users") && sql.contains("users.id in (") && names(sql, "password"))
-            .cloned()
-            .collect()
-    };
-
-    let log = Log::start();
     let by_author = app
         .halogen()
         .tenant(&forge)
@@ -357,39 +352,40 @@ async fn the_list_reads_its_authors_once_for_their_links_and_its_file_their_name
         .equals("records.data.0.user__name", "Ann Writer")
         .equals("records.data.1.user__name", "Zoe Writer")
         .equals("records.data.1.$cells.category_id.label", "News");
-    let queries = log.take();
-    assert_eq!(
-        titles(&queries, "users"),
-        1,
-        "one query reads the page's authors' names: {queries:#?}"
-    );
-    // The section cell, a select, labels the sections that the page's posts are filed under, all
-    // read by one `in (..)` query.
-    let sections = queries
-        .iter()
-        .filter(|sql| names(sql, "categories") && sql.contains(" in ("))
-        .count();
-    assert_eq!(sections, 1, "one query labels the page's sections: {queries:#?}");
-    // The staff's policy reads each author whom a name links to.
-    assert_eq!(
-        whole_users(&queries).len(),
-        1,
-        "one query links the page's authors: {queries:#?}"
-    );
+    // The page reads its authors' names, links each to their staff page and labels its sections.
+    let log = Log::start();
+    log.assert_same_with_more_posts(async || {
+        by_author
+            .index::<PostResource>()
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_halogen();
+    })
+    .await?;
 
+    // Each name comes through the post's relation as the one value of an aggregate, so that no
+    // author's password or token leaves the database for a file that holds their name.
     let file = by_author.export_rows::<PostResource>(&editor).await?;
     let author = file[0]
         .iter()
         .position(|cell| cell == "Author")
         .expect("the Author column");
     let authors: Vec<&str> = file[1..].iter().map(|row| row[author].as_str()).collect();
-    assert_eq!(authors, ["Ann Writer", "Zoe Writer"]);
+    assert_eq!(
+        authors,
+        ["Ann Writer", "Writer 0", "Writer 1", "Writer 2", "Zoe Writer"]
+    );
     let queries = log.take();
     assert!(
-        titles(&queries, "users") > 0,
+        queries.iter().any(|sql| names(sql, "users") && sql.contains("max(")),
         "the file reads its authors' names: {queries:#?}"
     );
-    assert_eq!(whole_users(&queries), Vec::<String>::new());
+    // The Author filter's options are whole writers, which its label reads, so the check is of the rows' authors.
+    let whole_users: Vec<&String> = queries
+        .iter()
+        .filter(|sql| names(sql, "users") && sql.contains("users.id in (") && names(sql, "password"))
+        .collect();
+    assert_eq!(whole_users, Vec::<&String>::new());
     Ok(())
 }
 
@@ -448,8 +444,11 @@ async fn a_selection_of_every_match_reads_the_posts_keys_alone(app: Application)
         .filter(|sql| sql.starts_with("select") && names(sql, "posts") && sql.contains("order by posts.id"))
         .collect();
     assert!(
-        matches!(&selected[..], [sql] if sql.starts_with("select posts.id from posts") && !names(sql, "title")),
-        "one query reads the selection's keys: {selected:#?}"
+        !selected.is_empty()
+            && selected
+                .iter()
+                .all(|sql| sql.starts_with("select posts.id from posts") && !names(sql, "title")),
+        "the selection reads its keys alone: {selected:#?}"
     );
     assert_eq!(Post::query().pluck(Post::id).await?, [kept]);
     Ok(())

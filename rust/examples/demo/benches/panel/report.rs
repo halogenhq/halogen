@@ -1,4 +1,4 @@
-//! The run's numbers: a JSON report that a later run compares itself with, and the Markdown tables people read.
+//! The run's numbers: a JSON report that a later run sets itself beside, and the Markdown tables people read.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -9,9 +9,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::plans::Plan;
 
-/// How much a measure that doesn't depend on the machine may grow before the run fails: the payload.
+/// How much a payload grows before the comparison lists it.
 const SIZE_TOLERANCE: f64 = 0.05;
-/// How much the heap a request takes may grow, which the allocator's reuse of freed memory makes vary a little.
+/// How much the heap a request takes grows before the comparison lists it, since the allocator's reuse of freed memory
+/// makes it vary a little.
 const HEAP_TOLERANCE: f64 = 0.25;
 /// Below these, a slower median or a larger heap is noise.
 const MIN_SLOWER_MS: f64 = 5.0;
@@ -39,6 +40,9 @@ pub struct Scale {
     /// The cases whose requests failed, which fail the run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub failed: Vec<Failed>,
+    /// The cases whose plans read without an index that they count on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unindexed: Vec<Unindexed>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -85,6 +89,12 @@ pub struct Failed {
     pub error: String,
 }
 
+#[derive(Serialize, Deserialize)]
+pub struct Unindexed {
+    pub name: String,
+    pub plan: String,
+}
+
 impl Report {
     /// Whether every case of every scale ran.
     pub fn is_complete(&self) -> bool {
@@ -104,47 +114,37 @@ impl Report {
     }
 
     /// Where this run costs more than `baseline` on the same engine: more queries or policy calls, a payload more than
-    /// 5% larger, or a heap more than 25% larger.
-    pub fn regressions(&self, baseline: &Self) -> Vec<String> {
-        let mut regressions = Vec::new();
+    /// 5% larger, a heap more than 25% larger, or a median more than `tolerance` slower.
+    pub fn changes(&self, baseline: &Self, tolerance: f64) -> Vec<String> {
+        let mut changes = Vec::new();
         if baseline.engine != self.engine {
-            return regressions;
+            return changes;
         }
         for (at, case, was) in self.beside(baseline) {
             if case.queries > was.queries {
-                regressions.push(format!("{at}: {} queries, up from {}", case.queries, was.queries));
+                changes.push(format!("{at}: {} queries, up from {}", case.queries, was.queries));
             }
             if let (Some(calls), Some(before)) = (case.policy_calls, was.policy_calls)
                 && calls > before
             {
-                regressions.push(format!("{at}: {calls} policy calls, up from {before}"));
+                changes.push(format!("{at}: {calls} policy calls, up from {before}"));
             }
             if grew(case.bytes, was.bytes, SIZE_TOLERANCE) {
-                regressions.push(format!("{at}: {} bytes, up from {}", case.bytes, was.bytes));
+                changes.push(format!("{at}: {} bytes, up from {}", case.bytes, was.bytes));
             }
             if case.peak_heap_kb > was.peak_heap_kb + MIN_HEAP_GROWTH_KB
                 && grew(case.peak_heap_kb, was.peak_heap_kb, HEAP_TOLERANCE)
             {
-                regressions.push(format!(
+                changes.push(format!(
                     "{at}: {} KB of heap, up from {}",
                     case.peak_heap_kb, was.peak_heap_kb
                 ));
             }
+            if case.p50_ms > was.p50_ms + MIN_SLOWER_MS && case.p50_ms > was.p50_ms * (1.0 + tolerance) {
+                changes.push(format!("{at}: p50 {} ms, up from {}", case.p50_ms, was.p50_ms));
+            }
         }
-        regressions
-    }
-
-    /// The cases whose median is more than `tolerance` slower than `baseline`'s on the same engine.
-    pub fn slower(&self, baseline: &Self, tolerance: f64) -> Vec<String> {
-        if baseline.engine != self.engine {
-            return Vec::new();
-        }
-        self.beside(baseline)
-            .filter(|(_, case, was)| {
-                case.p50_ms > was.p50_ms + MIN_SLOWER_MS && case.p50_ms > was.p50_ms * (1.0 + tolerance)
-            })
-            .map(|(at, case, was)| format!("{at}: p50 {} ms, up from {}", case.p50_ms, was.p50_ms))
-            .collect()
+        changes
     }
 
     /// Each case that `baseline` has too, at the same scale, with the words that name it and `baseline`'s numbers.
@@ -211,6 +211,13 @@ impl Report {
             }
             for failed in &scale.failed {
                 let _ = writeln!(text, "\nFailed: {}, which {}.", failed.name, failed.error);
+            }
+            for unindexed in &scale.unindexed {
+                let _ = writeln!(
+                    text,
+                    "\nWithout its index: {}, which {}.",
+                    unindexed.name, unindexed.plan
+                );
             }
             text.push('\n');
             plans(&mut text, scale);

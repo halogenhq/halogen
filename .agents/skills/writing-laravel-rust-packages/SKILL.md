@@ -25,7 +25,7 @@ Resolve framework questions against `rust/Cargo.lock`. The workspace asks for `l
 
 - Use the library path `laravel`, including in expansions that call `laravel::embed!`. Leave the framework's `#[doc(hidden)]` items and names starting with two underscores alone. Look for a public trait or a documented convention first. Examples include `HasKey::KEY_COLUMN` for a model's key and `url.intended` for a return visit.
 - Keep `ai` and `database` on the package's normal framework dependency. The host chooses the database driver. A standalone CI job that needs a driver can select `--features laravel-rust/database-postgres`. Check optional dependencies against `rust/deny.toml` and the feature list in [Console](references/console.md).
-- Keep renderer dependencies and UI framework names within the boundaries in `AGENTS.md`. The neutrality check also sees comments, tests and stubs. Depend on `Renderer` inside the panel.
+- Keep renderer dependencies and UI framework names within the boundaries in `AGENTS.md`, comments, tests and stubs included. Depend on `Renderer` inside the panel.
 - Use `model_column.rs` for common column, key and relation operations. Put connection lookup, transactions and driver-specific text or JSON operations in `model_database.rs`. Generate code where the host's concrete types are needed. Follow `#[halogen::resource]` through `rust/halogen-macros/src/resource/`, especially `engine.rs`, `query.rs`, `saving.rs`, `writes.rs` and `tenancy.rs`. Expose the package operations those expansions need through `halogen::macro_support`.
 
 ## The panel's provider
