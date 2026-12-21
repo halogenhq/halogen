@@ -10,39 +10,38 @@ related:
   - shared/security-policy
 ---
 
-Halogen releases its backend and frontend packages as one product, at one version. This policy says which releases receive fixes, which Laravel each one runs on, how a release is published and what an extension can rely on across an upgrade.
+Halogen 0.5 runs on Laravel 0.4. Use the same Halogen version for your backend, renderer and frontend packages. The Go module starts at `v0.5.0`.
 
 ## Supported lines
 
-Before 1.0, only the latest minor line receives bug and security fixes. A minor release may change public APIs, and its upgrade guide lists the edits that an application makes. A patch release keeps compatibility within its line, with [one kind of addition](#what-a-patch-release-may-add) to allow for in Rust.
+Before 1.0, only the latest minor receives bug and security fixes. Read the upgrade guide before changing minors. A minor can change public APIs. Patches preserve compatibility within a line, subject to [one rule for Rust struct literals](#what-a-patch-release-may-add).
 
-| Line | Laravel | First release | Fix coverage |
+| Halogen | Laravel | First release | Fix coverage |
 |---|---|---|---|
-| 0.4 | 0.4 | 2026-12-17 | Fixes ship in 0.5.0. An urgent fix ships as a 0.4 patch, cut from `v0.4.1` |
-| 0.3 | 0.3 | 2026-12-15 | None, superseded by 0.4 |
-| 0.2 | 0.3 | 2026-12-10 | None, superseded by 0.3 |
-| 0.1 | 0.2 | 2026-12-08 | None, superseded by 0.2 |
+| 0.5 | 0.4 | 0.5.0 (2026-12-21, Rust and Go) | Bug and security fixes |
+| 0.4 | 0.4 | 0.4.0 (2026-12-17) | Superseded by 0.5 |
+| 0.3 | 0.3 | 0.3.0 (2026-12-15) | None, superseded by 0.4 |
+| 0.2 | 0.3 | 0.2.0 (2026-12-10) | None, superseded by 0.3 |
+| 0.1 | 0.2 | 0.1.0 (2026-12-08) | None, superseded by 0.2 |
 
-0.5.0 runs on Laravel 0.4 in Rust and Go, is cut from `release/0.5` and is the Go module's first release. Until then, the Go module has no release, and a Go application follows `main` by a commit's pseudo-version.
-
-The [changelog](changelog.md) records each release. Each language's [compatibility reference](../rust/getting-started/compatibility.md) lists the compiler, framework and database versions that it supports. The languages, Laravel and the database vendors set their own support periods, and Halogen's coverage doesn't extend them.
+The [changelog](changelog.md) lists releases. The [Rust](../rust/getting-started/compatibility.md) and [Go](../go/getting-started/compatibility.md) references list supported compilers, frameworks and databases. Each language, framework and database vendor sets its own support period. Halogen doesn't extend it.
 
 ## What a patch release may add
 
-A patch may add an optional field to a public struct that has `Default`, so end a literal of one with `..Default::default()`. It adds no field to a struct without `Default`.
+End Rust literals for public structs that implement `Default` with `..Default::default()`. A patch may add optional fields to these structs in any Halogen crate. For example, `halogen::schema` types can gain fields along with [the contract](schema.md).
 
-The rule covers every struct of Halogen's crates, such as those of `halogen::schema`, which gain a field as [the contract](schema.md) does. A struct without `Default`, such as `Notification`, holds a required value that has no neutral choice, and a literal that names its every field stays complete within its line. Nothing else in a patch may stop an application's code from compiling.
+A struct without `Default`, such as `Notification`, has a required value with no neutral default. Patches add no fields to those structs, so a complete literal stays complete. No other patch change may break compilation.
 
-Go needs no such ending: a literal that names its fields leaves an added field at its zero value.
+In Go, use keyed struct literals. Go gives an omitted field its zero value.
 
 ## Laravel versions [#laravel-versions]
 
-Each Halogen minor names the Laravel minor that it runs on, the same in Rust and Go: Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.6 on Laravel 0.5. Halogen's number doesn't follow Laravel's.
+Halogen numbers its releases independently. A Halogen minor targets one Laravel minor, the same in Rust and Go. Halogen 0.4 and 0.5 both use Laravel 0.4. Halogen 0.6.0 takes Laravel 0.5.
 
-- **One Laravel minor per Halogen minor.** Halogen 0.5 requires `laravel-rust` 0.4 and `go.laravel.com` v0.4.0. A range over two minors could resolve two copies of Laravel whose types don't match, and Laravel's types are part of Halogen's public API.
-- **Each Laravel minor brings a Halogen minor,** never a patch. Your application takes Laravel's changes and Halogen's in the same step, with both upgrade guides.
-- **A Laravel patch release needs no Halogen release.** The repository tests each language at its minimum, at the framework's latest patch release and, each week, on its `0.x` branch, which shows the next minor's changes before Laravel tags it.
-- **Between two Laravel minors, Halogen ships patch releases.** A change that would break an application waits for the next minor.
+- **Rust** uses the caret requirement `laravel-rust = "0.4.0"` for Halogen 0.5. A range spanning two minors could resolve two copies with incompatible types in Halogen's public API.
+- **Go** requires `go.laravel.com v0.4.0` for Halogen 0.5. Check the version your application selects. Go can select a higher minor if another requirement asks for it.
+
+Moving to another Laravel minor takes a Halogen minor and both upgrade guides. A Laravel patch needs no Halogen release. CI checks the minimum on pull requests, the latest compatible patch in the full matrix and Laravel's `0.x` branches weekly. The weekly run detects changes ahead of a framework release.
 
 ## One version for every package
 
@@ -52,15 +51,15 @@ Each Halogen minor names the Laravel minor that it runs on, the same in Rust and
 | npm | `@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance` |
 | Go module proxy | `halogenhq.dev/halogen`, with its renderer package `halogenhq.dev/halogen/react` |
 
-Take the backend and the renderer from the same release. Halogen's crates require each other at their exact version, and so do its npm packages, so a package manager refuses a mix of releases. Build extensions and run the conformance suites with that release's npm packages. One changelog section describes each release, and each language's upgrade guides give its steps.
+Halogen's crates and npm packages require their Halogen dependencies at matching exact versions. Build extensions and run conformance checks with the packages for the renderer you serve. Each release has one changelog section and each language's upgrade instructions.
 
-Between two releases, `main` carries the next release's development version, such as `0.5.0-dev.0`, which no registry has. A plugin that builds on `main` requires that version and [takes Halogen's crates from git](../rust/plugins/publish.md#build-on-halogen-between-two-releases), pinned to a commit.
+The module lives in `go/`, so the release workflow tags it as `go/vX.Y.Z` on the same commit as `vX.Y.Z`. Use `v0.5.0` in `go.mod` for `go/v0.5.0`. Earlier Go builds have only commit pseudo-versions and carry no API guarantee. From major version 2, include the major in the module path, as in `halogenhq.dev/halogen/v2`.
 
-The Go module joins the tagged releases at 0.5.0. From that release on, `go/vX.Y.Z` and `vX.Y.Z` name the same commit, since Go prefixes the tags of a module in a subdirectory with its directory. Before it, the module resolves by a commit's pseudo-version and promises no API. From major version 2, the module path carries the major suffix that Go requires, such as `halogenhq.dev/halogen/v2`.
+Between releases, the crates and npm packages on `main` carry a development version such as `0.5.0-dev.0`. Registries don't publish it. A plugin targeting that build requires its development version and [pins the crates to a Git commit](../rust/plugins/publish.md#build-on-halogen-between-two-releases).
 
 ## Feature and fix policy
 
-Features land on `main`, the development branch. They ship in the next patch release of the latest line when they break nothing, and in the next minor release when they do. While `main` leads to 0.5.0, everything that lands on it ships in 0.5.0.
+Development happens on `main`. Compatible features can ship in the next patch of the latest line. Before 1.0, breaking changes wait for a Halogen minor, even if the Laravel requirement stays the same.
 
 | Coverage | Before 1.0 | From 1.0 |
 |---|---|---|
@@ -68,30 +67,30 @@ Features land on `main`, the development branch. They ship in the next patch rel
 | Bug fixes | The latest minor | The latest major, and its predecessor until the following major ships |
 | Security fixes | The latest minor | The latest major, and its predecessor for one year after its successor's release |
 
-Report a security problem through [private vulnerability reporting](security-policy.md), never in a public issue.
+Use [private reporting](security-policy.md) for security problems. Keep them out of public issues.
 
 ## Tags and publication
 
-The maintainer dispatches the release workflow from `main` twice:
+Maintainers run the release workflow twice from the same base, either `main` or a release line. For 0.5.0 the base is `release/0.5`.
 
-1. **Prepare.** It checks that `CHANGELOG.md` has the version's section, writes the version into every crate and npm package, and pushes the commit to `release/X.Y.Z`. That branch's CI runs the full matrix and packs the npm packages and the Go module.
-2. **Publish.** Once that CI passes and a maintainer approves the `release` environment, it publishes the crates and the npm packages through trusted publishing. It tags the commit `vX.Y.Z`, and `go/vX.Y.Z` for the Go module, and creates a GitHub release titled `X.Y.Z` with the changelog section as its notes. It then merges the release branch into `main`, which takes the next patch's development version, such as `0.5.1-dev.0`.
+1. **Prepare** checks the version's `CHANGELOG.md` section and the committed copies. It writes crate and npm versions and pushes `release/X.Y.Z`. CI runs the full matrix, checks the copies, packs npm packages and verifies the Go module.
+2. **Publish** requires passing checks and a maintainer's approval in the `release` environment. Trusted publishing sends the crates and npm packages to their registries. The workflow tags `vX.Y.Z`, creates the GitHub release `X.Y.Z` with the changelog notes and tags `go/vX.Y.Z`. It merges back into the base, which takes the next patch's development version, such as `0.5.1-dev.0`.
 
-Tags never move. A later release corrects a bad one, and a later release's `go.mod` retracts a broken Go module version. A version with a prerelease identifier, such as `1.0.0-rc.1`, makes its GitHub release a prerelease.
+Tags stay fixed. Correct mistakes in a later release and retract a broken Go version in that release's `go.mod`. A prerelease identifier such as `1.0.0-rc.1` marks the GitHub release as a prerelease.
 
 ## Schema compatibility
 
-Every resource and schema page carries the schema version as `v: 1`. It's an integer of its own, apart from the product version: every release up to 0.4 writes schema version 1.
+Resources and schema pages carry `v: 1` through Halogen 0.5. The integer tracks the wire format independently of the product version.
 
-Before 1.0, schema version 1 stays open. A patch release adds optional properties at most. A minor release may rename or remove a property within it, as 0.3 [renamed several flags](../rust/upgrade/0-3.md#schema-flags), and its upgrade guide lists each change.
+Before 1.0, patches can add optional properties. A minor can rename or remove properties within schema version 1. Its guide documents the changes, as in [0.3's flag renames](../rust/upgrade/0-3.md#schema-flags).
 
-At 1.0, the version 1 corpus freezes. From then on, optional properties and additional built-ins stay within a schema version. Removing or renaming a property, making it required, narrowing its type or changing its meaning needs the next schema version. That version belongs to a product major and starts a contract directory of its own, such as `contract/v2/`.
+At 1.0, the version 1 corpus freezes. Optional properties and additional built-ins can still use that version. Removing or renaming a property, requiring it, narrowing its type or changing its meaning takes another schema version. That version ships with a product major in its own directory, such as `contract/v2/`.
 
-A renderer reads its own schema version and the one before it, whose frozen corpus stays in its conformance suite. A plugin reads only the version that it declares. At boot, the panel compares the renderer's, each plugin's and each asset module's declared version with the backend's and refuses a mismatch. The [schema reference](schema.md#versioning) gives the wire rules.
+Renderers read their own schema version and its predecessor and test against the preceding frozen corpus. Plugins read only their declared version. At boot the panel rejects any renderer, plugin or asset module whose declared version differs from the backend's. See [schema versioning](schema.md#versioning).
 
 ## What plugins and themes rely on
 
-Plugins, themes and icon sets can rely on these surfaces across releases:
+The following interfaces form the compatibility guarantee for plugins, themes and icon sets.
 
 | Surface | What it holds |
 |---|---|
@@ -107,44 +106,37 @@ Plugins, themes and icon sets can rely on these surfaces across releases:
 | The CSS hooks | [The `data-halogen-*` attributes](css-hooks.md) that name the panel's parts and their states |
 | Icon aliases and drawings | [The places](icons.md#panel-aliases) where a panel shows an icon of its own, which an icon set gives icons, and [what a drawing holds](icons.md#what-a-drawing-holds): SVG's basic shapes and their geometry and paint attributes |
 
-From 1.0, each surface follows the same rules:
+Before 1.0, a minor can rename or remove an interface without an alias or deprecation period. For example, 0.3 named setters after their arguments. The [upgrade guides](../rust/upgrade/index.md) map each change to its replacement.
+
+From 1.0, these rules apply to every interface in the table.
 
 - **Additions arrive in minor releases.** Adding a method, export, specifier, event, token, hook, value or state leaves existing behavior intact.
 - **Renames wait for a major release, with one minor of overlap.** The minor before it carries both names and deprecates the old one where the language supports it, so a plugin or theme can adopt the replacement before the old name goes.
 - **Removals wait for a major release.** The minor before it names the replacement.
 
-Before 1.0, a minor release may rename or remove any of these surfaces with no overlap, as 0.3 renamed the builders' setters by the arguments they take. Halogen keeps no alias or deprecated path between minors. Each release's [upgrade guide](../rust/upgrade/index.md) lists its renames and removals with their replacements.
-
-A plugin or theme relies on everything outside these surfaces at its own risk:
-
-- The renderer's markup.
-- Its classes and `data-slot` values.
-- Its internal modules.
-- The files inside its bundle.
+Other details can change without notice. That includes the renderer's markup, classes, `data-slot` values, internal modules and bundle files.
 
 ### Why a plugin's schema version must equal Halogen's
 
-A plugin and each of its asset modules must declare Halogen's schema version, and boot refuses a mismatch. A renderer reads the version before its own as well, but that guarantee runs in the other direction.
+A renderer for version N can consume a backend's N-1 output. The [frontend conformance suite](frontend-conformance.md) checks this with each supported version's frozen corpus.
 
-The backend writes its own schema version through the same builders that the plugin's backend code calls. A renderer of version N can read a backend that writes N-1, since a later reader consumes an earlier writer's output. The [frontend conformance suite](frontend-conformance.md) proves that support against the frozen corpus of every version that the renderer reads.
-
-A plugin's bundle is prebuilt against its release of `@halogenhq/core`, and the application can't rebuild it. A bundle built for N-1 would read version N output, with props and components that it was never tested against. Refusing it at boot names the plugin to update before it draws a wrong page.
+A plugin calls the backend's builders, so it receives the version the backend writes. Its prebuilt bundle uses its own release of `@halogenhq/core`. Your application can't rebuild that bundle. A plugin for N-1 would have to interpret untested version N props and components. Boot rejects that mismatch for the plugin and each asset module and names the package to upgrade.
 
 ### The theme contract's version
 
-A theme that a package ships declares the version of the [theme contract](themes.md#the-theme-contract) that it targets, an integer apart from the product's version and the schema's. Halogen draws version 2. A panel refuses to start with a theme for any other version, and the message says which package to update.
+A packaged theme declares its [theme contract](themes.md#the-theme-contract) version independently of the product and schema. Halogen supports version 2. A panel rejects other versions at startup and identifies the package to upgrade.
 
 - **A version grows.** A minor release can add tokens, hooks, values and states to it. A theme written before the addition keeps working.
 - **A break starts the next version.** Renaming or removing a token or a hook, or changing what one means, gives the contract its next number. Before 1.0 a minor release can do that, and its upgrade guide maps each old name to its replacement. From 1.0 it waits for a major release.
 - **A panel draws one version.** A stylesheet for another version would set tokens that nothing reads, so the theme needs a release for the version that Halogen draws.
 
-Values aren't frozen. A release can adjust a color, a shadow or a spacing within a version, as long as the default tokens keep the contrast rules. A theme that depends on a value sets the token itself.
+Colors, shadows and spacing can change within a version while default tokens maintain the contrast rules. Set any token whose exact value your theme depends on.
 
-The contract covers what a theme may rely on, not what your application's own stylesheet may do. An application theme has no version to declare, and the tokens and hooks that it uses follow the same rules.
+Your application's own stylesheet declares no version. The same compatibility rules apply to the tokens and hooks it uses.
 
 ## Documentation lines
 
-`0.x` serves the documentation of the latest release, and `main` serves the development branch. Read the line that matches your resolved packages: `0.x` for an application on the latest release's crates and npm packages, and `main` for a Go application, whose module resolves by pseudo-version until 0.5.0. The language switch keeps the version, page and anchor where the other language has them. Shared pages describe the common wire, browser behavior and project policies.
+Read `0.x` for the latest released crates, Go module and npm packages. Read `main` for development builds from that branch. The language switch keeps the documentation line, page and anchor where the other language has them. Shared pages cover the wire, browser behavior and project policies.
 
 ## See also
 
