@@ -16,6 +16,12 @@ Halogen 0.5.0 runs on Laravel 0.4. The tags `v0.5.0` and `go/v0.5.0` identify th
 
 Use the [release notes](https://github.com/halogenhq/halogen/releases) to find a version by title. GitHub uses the corresponding changelog section as its notes. Starting at 0.2.0, each version heading links to the diff from the preceding release.
 
+### Releases of every language
+
+| Release | Date | Changes | Upgrade guide |
+|---|---|---|---|
+| 0.5.0 | 2026-12-21 | [Changes in 0.5.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#050---2026-12-21) | [Upgrade to 0.5 in Rust](../rust/upgrade/0-5.md), [in Go](../go/upgrade/0-5.md) |
+
 ### Releases before the first Go tag
 
 | Release | Date | Changes | Upgrade guide |

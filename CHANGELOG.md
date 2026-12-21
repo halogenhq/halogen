@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 Upgrade to 0.5 in [Rust](https://halogenhq.dev/rust/docs/0.x/upgrade/0-5) and, from a development build, in [Go](https://halogenhq.dev/go/docs/0.x/upgrade/0-5).
 
 ### The assistant
@@ -1465,7 +1467,8 @@ First public release.
 - Flash uses ordered `toasts` instead of `toast`; notification assertions match any item.
 - Login props replace `canResetPassword` with `requestPasswordResetUrl`.
 
-[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/halogenhq/halogen/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/halogenhq/halogen/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/halogenhq/halogen/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/halogenhq/halogen/compare/v0.2.0...v0.3.0

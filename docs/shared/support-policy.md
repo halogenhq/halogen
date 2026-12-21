@@ -18,7 +18,7 @@ Before 1.0, only the latest minor receives bug and security fixes. Read the upgr
 
 | Halogen | Laravel | First release | Fix coverage |
 |---|---|---|---|
-| 0.5 | 0.4 | 0.5.0 (Rust and Go) | Bug and security fixes |
+| 0.5 | 0.4 | 0.5.0 (2026-12-21, Rust and Go) | Bug and security fixes |
 | 0.4 | 0.4 | 0.4.0 (2026-12-17) | Superseded by 0.5 |
 | 0.3 | 0.3 | 0.3.0 (2026-12-15) | None, superseded by 0.4 |
 | 0.2 | 0.3 | 0.2.0 (2026-12-10) | None, superseded by 0.3 |
