@@ -332,7 +332,7 @@ Check `conformance/dev-mcp` at the repository root. `server.json` defines tool n
 
 ### Panel tools and HTTP API
 
-A host enables the panel server with `mcp.New()`. Keep the SDK transport in `internal/mcpserver`. Pass calls, tasks and answers through `internal/mcpwire`. Follow `mcp_*.go` into `tools.go`. Return a `toolError` from `tools_errors.go` that tells the caller what to correct. Match names, schemas and error codes in `docs/shared/ai-tools.md`. Exercise the routes with `halogentest.NewMCP`.
+A host registers `mcp.New()` to serve panel tools. Keep the transport in `internal/mcpserver` and pass calls, tasks and answers through `internal/mcpwire`. Trace a call from `mcp_*.go` to `tools.go`. Match tool names, inputs and errors to `docs/integrations/mcp-server.md#ai-tools`. Use `toolError` from `tools_errors.go` to tell callers what to correct. Exercise the routes with `halogentest.NewMCP`.
 
 Check settings for `ai`, `api` and `mcp` in `ai_access.go`. Follow credentials, scopes and limits into `ai_server.go` and `ai_operations.go`. For tokens and consent, read `ai_account.go`, `oauth_consent.go`, `oauth_servers.go` and `internal/oauth`. Check which servers the token covers.
 

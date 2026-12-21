@@ -37,7 +37,7 @@ impl halogen::ResourceHooks for ProductResource {
 fn main() {}
 ```
 
-Register the resource with `.resource::<ProductResource>()` on the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) adds the other fields a product requires and tests allowed and denied requests.
+Register the resource with `.resource::<ProductResource>()` on the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/tutorial#quickstart) adds the remaining product fields, runs a smoke test and records the resource's schema.
 
 ## Builders
 

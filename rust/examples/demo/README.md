@@ -207,7 +207,7 @@ Find a feature by area. Each row explains where the magazine uses it and why. Ke
 
 - **Rust** paths start at `rust/examples/demo` and **Go** paths at `go/examples/demo`. Panel settings without a filename live in `src/admin/mod.rs` and `admin/panel.go`. In Go, `panels` is `halogen.For[models.User]()`. Built-in behavior needs no declaration.
 - A case such as `lists/scroll` means `conformance/http/lists/scroll.json`, run in both languages. Browser scenarios live in `conformance/browser`.
-- **Docs** points to Rust or shared documentation. Look under `docs/go` for the matching Go page. A task number marks a gap of the Go Forge tracked in [P70](../../../roadmap/phases/p70-go-parity.md).
+- **Docs** links to the source page for both languages. The site shows the examples for the language you choose. A task number marks a gap of the Go Forge tracked in [P70](../../../roadmap/phases/p70-go-parity.md).
 
 See [Test helpers](#test-helpers) for assertions, [Planned phases](#planned-phases) for work awaiting a feature and [Not placed](#not-placed) for features tested outside the magazine.
 
