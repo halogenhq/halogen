@@ -439,6 +439,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, `--generate` writes a text input and a column for a `Decimal`, as in Go. It left the column out as one that Halogen can't edit.
 - In Go, the panel boots with the form that `--generate` writes over a bool or a column with a database default that the model gives none, and with the resource of an `OrderItem` beside an `Order` with `Items`, whose relation manager took the resource's name and is `OrderItemsManager`.
 - Go's `halogen.*` spans cover an export, a reorder and the global search, and an imported row's check, query and write beside its validation, under `import`, as in Rust. `halogen.write` times the storing of the record alone, whoever saves: a page, the HTTP API, an AI client, an undo or a relation manager.
+- In Go, each request of `halogentest.NewAssistant`, with the run that it starts, is work of its own in the test's transaction, so a test that stops or follows a held run from another goroutine waits for the run's queries. A query of the run, or of the message that started it, that met the stop's open transaction failed with `db.ErrSavepointOpen`, and the run ended before its step.
 
 ## [0.4.1] - 2026-12-17
 
