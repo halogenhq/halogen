@@ -3,7 +3,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
 
-const COLUMNS: [&str; 11] = [
+const COLUMNS: [&str; 12] = [
     "id",
     "user_id",
     "panel",
@@ -14,6 +14,7 @@ const COLUMNS: [&str; 11] = [
     "tenant",
     "origin",
     "changes",
+    "restored_from",
     "created_at",
 ];
 
@@ -21,7 +22,8 @@ const FIELDS: &str = "`id: Ulid`, `user_id: Option<..>` of the user's key type, 
                       `resource: Option<String>`, `record_key: Option<String>`, `event: String`, \
                       `batch: Option<String>`, `tenant: Option<String>`, \
                       `origin: Option<Json<halogen::events::Origin>>`, \
-                      `changes: Json<Vec<halogen::events::FieldChange>>` and `created_at: Timestamp`";
+                      `changes: Json<Vec<halogen::events::FieldChange>>`, `restored_from: Option<String>` and \
+                      `created_at: Timestamp`";
 
 #[derive(FromDeriveInput)]
 #[darling(attributes(activity_log), supports(struct_named))]
@@ -43,12 +45,12 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     Ok(quote! {
         impl ::halogen::store::ActivityLogStore<#user> for #ident {
             async fn record(activity: #store::NewActivity) -> ::laravel::Result<()> {
-                let #store::NewActivity { user, origin, panel, resource, record_key, event, batch, tenant, changes } = activity;
+                let #store::NewActivity { user, origin, panel, resource, record_key, event, batch, tenant, changes, restored_from } = activity;
                 let user_id: ::core::option::Option<#user_key> = ::halogen::json::from_value(user)?;
                 // The panel's own writes, most of them, leave the column empty.
                 let origin = (origin != ::halogen::events::Origin::Panel).then_some(::laravel::db::Json(origin));
                 let changes = ::laravel::db::Json(changes);
-                ::laravel::model::create!(#ident { user_id, panel, resource, record_key, event, batch, tenant, origin, changes }).await?;
+                ::laravel::model::create!(#ident { user_id, panel, resource, record_key, event, batch, tenant, origin, changes, restored_from }).await?;
                 ::core::result::Result::Ok(())
             }
 
@@ -113,6 +115,18 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 stored(entries.order_by(#ident::id.desc()).limit(query.limit).get().await?).await
             }
 
+            async fn find(
+                panel: &str,
+                ids: &[::std::string::String],
+            ) -> ::laravel::Result<::std::vec::Vec<#store::StoredActivity<#user>>> {
+                let ids: ::std::vec::Vec<#model_key> =
+                    ids.iter().filter_map(|id| ::halogen::macro_support::parse_key(id).ok()).collect();
+                if ids.is_empty() {
+                    return ::core::result::Result::Ok(::std::vec::Vec::new());
+                }
+                stored(#ident::query().filter(#ident::panel.eq(panel)).filter(#ident::id.is_in(ids)).get().await?).await
+            }
+
             async fn actors(panel: &str) -> ::laravel::Result<::std::vec::Vec<#user>> {
                 let actors = #ident::query().filter(#ident::panel.eq(panel)).select_column(#ident::user_id);
                 #user::query().filter(#user_meta.key.is_in(actors)).get().await
@@ -170,6 +184,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                         batch: entry.batch,
                         tenant: entry.tenant,
                         changes: entry.changes.0,
+                        restored_from: entry.restored_from,
                         created_at: ::std::string::ToString::to_string(&entry.created_at),
                     })
                     .collect(),
@@ -293,6 +308,7 @@ mod tests {
                 pub tenant: Option<String>,
                 pub origin: Option<Json<halogen::events::Origin>>,
                 pub changes: Json<Vec<halogen::events::FieldChange>>,
+                pub restored_from: Option<String>,
                 pub created_at: Timestamp,
             }
         )

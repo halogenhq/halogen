@@ -316,6 +316,7 @@ impl<R: StoreResource> StoreParts<R> {
             has_global_search: false,
             has_activity_log: declaration.activity_log,
             has_discussions: false,
+            is_restorable: false,
             has_development: true,
             decode: |_, value| Some(value),
             record_pages: RecordPages {

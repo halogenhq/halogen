@@ -25,6 +25,9 @@ pub trait ActivityLogStore<U>: Send + Sync + 'static {
     /// Up to `query.limit` of the entries that `query` keeps, newest first.
     fn list(query: &ActivityQuery) -> impl Future<Output = laravel::Result<Vec<StoredActivity<U>>>> + Send;
 
+    /// The entries of `panel` whose IDs are `ids`, in any order: those that the log still keeps.
+    fn find(panel: &str, ids: &[String]) -> impl Future<Output = laravel::Result<Vec<StoredActivity<U>>>> + Send;
+
     /// The users who have an entry in `panel`'s log, whom the Activity page filters by.
     fn actors(panel: &str) -> impl Future<Output = laravel::Result<Vec<U>>> + Send;
 
@@ -72,6 +75,8 @@ pub struct NewActivity {
     pub tenant: Option<String>,
     /// The fields that the write changed, projected and masked.
     pub changes: Vec<FieldChange>,
+    /// The ID of the entry whose old values a restore put back, for the restore's entry.
+    pub restored_from: Option<String>,
 }
 
 /// The record whose timeline a View page shows.
@@ -134,6 +139,8 @@ pub struct StoredActivity<U> {
     pub tenant: Option<String>,
     /// The fields that the write changed, as the event carried them.
     pub changes: Vec<FieldChange>,
+    /// The ID of the entry whose old values a restore put back, for the restore's entry.
+    pub restored_from: Option<String>,
     /// When it happened, in RFC 3339.
     pub created_at: String,
 }
@@ -162,6 +169,8 @@ pub(crate) trait UserActivity<U>: PruneActivity {
     ) -> BoxFuture<'a, ActivityTimelinePage<U>>;
 
     fn list<'a>(&self, query: &'a ActivityQuery) -> BoxFuture<'a, Vec<StoredActivity<U>>>;
+
+    fn find<'a>(&self, panel: &'a str, ids: &'a [String]) -> BoxFuture<'a, Vec<StoredActivity<U>>>;
 
     fn actors<'a>(&self, panel: &'a str) -> BoxFuture<'a, Vec<U>>;
 
@@ -192,6 +201,10 @@ impl<S: ActivityLogStore<U> + laravel::model::Model, U: Send + 'static> UserActi
 
     fn list<'a>(&self, query: &'a ActivityQuery) -> BoxFuture<'a, Vec<StoredActivity<U>>> {
         Box::pin(S::list(query))
+    }
+
+    fn find<'a>(&self, panel: &'a str, ids: &'a [String]) -> BoxFuture<'a, Vec<StoredActivity<U>>> {
+        Box::pin(S::find(panel, ids))
     }
 
     fn actors<'a>(&self, panel: &'a str) -> BoxFuture<'a, Vec<U>> {

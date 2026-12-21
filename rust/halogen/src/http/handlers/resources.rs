@@ -1044,7 +1044,7 @@ async fn record_page<U: PanelUser>(
         _ => inertia::Prop::value(record),
     };
     if operation == Operation::View {
-        props = boxed(|| crate::activity_log::timeline::record_props(panel, user, resource, &seen, props)).await?;
+        props = boxed(|| crate::activity_log::timeline::record_props(panel, user, resource, &seen, key, props)).await?;
         props = crate::ai::account::record_props(panel, user, resource, &seen, key, props);
     }
     props = boxed(|| crate::discussions::context::record_props(panel, user, &**resource, &seen, props)).await?;

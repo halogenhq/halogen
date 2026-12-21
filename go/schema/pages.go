@@ -37,6 +37,10 @@ type ActivityChange struct {
 	New jsontext.Value `json:"new"`
 	// Old is the value before the write, `null` for a create.
 	Old jsontext.Value `json:"old"`
+	// Restorable is whether Restore puts the field's old value back for the viewer: the resource is
+	// Restorable, the viewer may write the field, and the log kept its old value, which it keeps of no
+	// secret, relationship or file.
+	Restorable *bool `json:"restorable,omitzero"`
 }
 
 // ActivityEntry is an entry of the activity log, as a viewer sees it.
@@ -50,8 +54,8 @@ type ActivityEntry struct {
 	Changes []ActivityChange `json:"changes"`
 	// CreatedAt is when it happened, in RFC 3339.
 	CreatedAt string `json:"createdAt"`
-	// Event is the event: `created`, `updated` or `deleted`, an action's wire name, `page_saved`, or a
-	// security event's, such as `logged_in`.
+	// Event is the event: `created`, `updated` or `deleted`, `values_restored` for a restore, an
+	// action's wire name, `page_saved`, or a security event's, such as `logged_in`.
 	Event string `json:"event"`
 	// ID is the entry's ID, a ULID.
 	ID string `json:"id"`
@@ -72,6 +76,12 @@ type ActivityEntry struct {
 	// ResourceLabel is what one record of the resource is called, such as "post", or the title of the
 	// page.
 	ResourceLabel *string `json:"resourceLabel,omitzero"`
+	// RestoreURL is where Restore previews the entry's restorable changes, `GET` with `field` for one
+	// of them, and puts their old values back, `POST` with an ActivityRestoreWrite: present when the
+	// viewer may restore one of them.
+	RestoreURL *string `json:"restoreUrl,omitzero"`
+	// RestoredFrom is the entry whose old values this one put back, while the log keeps it.
+	RestoredFrom *ActivityRestoredFrom `json:"restoredFrom,omitzero"`
 }
 
 // ActivityIndexProps is the props of the panel's activity log, `Halogen/Activity/Index`: its entries
@@ -143,6 +153,37 @@ const (
 type ActivityPage struct {
 	// Data is the page's entries, newest first.
 	Data []ActivityEntry `json:"data"`
+}
+
+// ActivityRestorePreview is what Restore would write on the record as it stands, which `GET
+// {restoreUrl}` answers as a write's preview tells it: each field whose value it changes, with its
+// value now as `old` and the value it puts back as `new`, and the record's version, which the
+// restore sends back.
+type ActivityRestorePreview struct {
+	// Changes is the fields that the restore changes, in the form's order: none when the record holds
+	// their old values already.
+	Changes []ActivityChange `json:"changes"`
+	// Version is the record's version as the preview read it: none for a resource that checks no
+	// versions.
+	Version *RecordVersion `json:"version,omitzero"`
+}
+
+// ActivityRestoreWrite is the JSON body of a restore, `POST {restoreUrl}`: the fields whose old
+// values it puts back, and the version that its preview read.
+type ActivityRestoreWrite struct {
+	// Fields is the fields, as the entry's changes name them, such as `title` or a locale's
+	// `summary.vi`.
+	Fields []string `json:"fields"`
+	// Version is the version that the preview gave, which a save since refuses.
+	Version *RecordVersion `json:"version,omitzero"`
+}
+
+// ActivityRestoredFrom is the entry whose old values a restore put back.
+type ActivityRestoredFrom struct {
+	// CreatedAt is when it happened, in RFC 3339.
+	CreatedAt string `json:"createdAt"`
+	// ID is the entry's ID, a ULID.
+	ID string `json:"id"`
 }
 
 // AIAccessState is a user's AI access as one page shows it: their tokens and connected clients,

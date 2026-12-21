@@ -153,6 +153,11 @@ impl Seen<PageReader> {
         self.parts.form.as_ref().map(|(form, _)| form)
     }
 
+    /// What the user may do with the fields of the page's form, when it shows one.
+    pub(crate) fn access(&self) -> Option<&FieldAccess> {
+        self.parts.form.as_ref().map(|(_, access)| &**access)
+    }
+
     /// The record's own form, which it locks or whose related records a policy withholds.
     pub(crate) fn own_form(&self) -> Option<&schema::Form> {
         match &self.parts.form {

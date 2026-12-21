@@ -1,6 +1,7 @@
 pub(crate) mod access_tokens;
 pub(crate) mod action_runs;
 pub(crate) mod activity;
+pub(crate) mod activity_restores;
 pub(crate) mod ai_clients;
 pub(crate) mod app_authentication;
 pub(crate) mod assets;

@@ -20,13 +20,14 @@ use crate::custom::CustomPage;
 use crate::dashboard::Dashboard;
 use crate::http::handlers::modal_forms::transfer_options::{self, Exports, Imports};
 use crate::http::handlers::{
-    access_tokens, action_runs, activity, ai_clients, app_authentication, assets, auth, authorization_server,
-    bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
-    email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
-    imports, locales, manifest, modal_forms, multi_factor_challenge, multi_factor_provider_actions,
-    multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, page_action_runs, pages, password_confirmations,
-    passwords, protected_resource, recovery_codes, relation_managers, relation_pages, reorderings,
-    resource_action_runs, resources, saved_views, select_tables, tenant_menu_actions, undo, uploads, user_menu_actions,
+    access_tokens, action_runs, activity, activity_restores, ai_clients, app_authentication, assets, auth,
+    authorization_server, bulk_action_runs, column_updates, dashboard, database_notifications, discussions,
+    email_authentication, email_authentication_codes, exports, field_options, filter_options, form_action_runs,
+    form_states, global_search, imports, locales, manifest, modal_forms, multi_factor_challenge,
+    multi_factor_provider_actions, multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, page_action_runs,
+    pages, password_confirmations, passwords, protected_resource, recovery_codes, relation_managers, relation_pages,
+    reorderings, resource_action_runs, resources, saved_views, select_tables, tenant_menu_actions, undo, uploads,
+    user_menu_actions,
 };
 use crate::http::middleware::{
     AccountGates, AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, HandleInertiaRequests, IdentifyTenant,
@@ -78,7 +79,7 @@ pub(crate) const PANEL_SEGMENTS: [&str; 26] = [
 ];
 
 // No page of a record may take one of them.
-pub(crate) const RECORD_SEGMENTS: [&str; 11] = [
+pub(crate) const RECORD_SEGMENTS: [&str; 12] = [
     "edit",
     "action-modal",
     "expansion",
@@ -90,6 +91,7 @@ pub(crate) const RECORD_SEGMENTS: [&str; 11] = [
     "discussion",
     "access-tokens",
     "ai-clients",
+    "activity",
 ];
 
 // Whether no page of a record, nested resource or lens may take `segment`: one of the record's own routes, `create`,
@@ -1078,6 +1080,10 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         .patch("/{resource}/{key}", resources::update::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     route.patch("/{resource}/{key}/columns/{column}", column_updates::update::<U, I>);
+    route.post(
+        "/{resource}/{key}/activity/{entry}/restore",
+        activity_restores::store::<U, I>,
+    );
     route
         .post("/{resource}/{key}/actions/{action}", action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
@@ -1230,6 +1236,10 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         route.get(
             "/{resource}/{key}/relations/{relation}/fields/{field}/table",
             select_tables::relation_managers::show::<U, I>,
+        );
+        route.get(
+            "/{resource}/{key}/activity/{entry}/restore",
+            activity_restores::show::<U, I>,
         );
         route.get("/{resource}/{key}/discussion", discussions::index::<U, I>);
         route.post("/{resource}/{key}/discussion", discussions::store::<U, I>);

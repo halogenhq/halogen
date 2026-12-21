@@ -1514,6 +1514,10 @@ pub trait ResourceActivityLog<U>: Send + Sync + Sealed {
     /// What `user` may reach of the records whose primary keys, as the activity log keeps them, are
     /// `keys`, in their order: the View page of each that the policy's `view` lets them see.
     fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>>;
+
+    /// Whether Restore puts back the old values that the records' timelines kept, as
+    /// `#[halogen::resource(.., restorable)]` says.
+    fn is_restorable(&self) -> bool;
 }
 
 /// What the resource's code declares, which `halogen:mcp` tells a coding agent.
