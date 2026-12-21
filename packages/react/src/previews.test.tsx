@@ -80,7 +80,7 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
 });
 
 it('starts the gift wrap preview checked without an order', async () => {
-    const scene = scenes['../../../conformance/previews/forms/checkbox/3.json'];
+    const scene = scenes['../../../conformance/previews/forms/toggle/checkbox-3.json'];
     Object.assign(page, scenePage(scene));
     const { unmount } = render(<SceneView scene={scene} />);
     const checkbox = await screen.findByRole('checkbox', { name: 'Gift wrap' });
