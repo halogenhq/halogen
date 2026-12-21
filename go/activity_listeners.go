@@ -8,6 +8,7 @@ import (
 
 	laravel "go.laravel.com"
 
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/tenancy"
 )
@@ -90,6 +91,10 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		}),
 		laravel.Listen(func(ctx context.Context, e PasswordReset) error {
 			return security(ctx, e.Panel, "", e.Actor, "password_reset", detail("ip", e.IP))
+		}),
+		// In the deletion's transaction, while the user's row is still there for the entry's key to point to.
+		laravel.ListenAtDispatch(func(ctx context.Context, e accounts.AccountDeleted) error {
+			return security(ctx, e.Panel, "", e.Actor, "account_deleted", detail("account", e.Actor), detail("ip", e.IP))
 		}),
 		laravel.Listen(func(ctx context.Context, e AuthorizationDenied) error {
 			return security(ctx, e.Panel, "", e.Actor, "authorization_denied", detail("method", e.Method), detail("path", e.Path))

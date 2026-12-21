@@ -180,6 +180,10 @@ pub enum Records {
     CantEditStaff,
     #[key("refusals.cant_delete_yourself")]
     CantDeleteYourself,
+    #[key("refusals.admins_close_staff_accounts")]
+    AdminsCloseStaffAccounts,
+    #[key("refusals.delete_account_in_portal")]
+    DeleteAccountInPortal,
     #[key("refusals.admins_delete_staff")]
     AdminsDeleteStaff,
     #[key("refusals.own_role")]

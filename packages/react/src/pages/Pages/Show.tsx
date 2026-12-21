@@ -39,6 +39,7 @@ const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
 const DiscussionButton = lazyExport(chunks.discussionButton, 'DiscussionButton');
 const PageHeaderActions = lazyExport(chunks.headerActions, 'PageHeaderActions');
 const MultiFactorAuthentication = lazyExport(chunks.multiFactorAuthentication, 'MultiFactorAuthentication');
+const AccountDeletion = lazyExport(chunks.accountDeletion, 'AccountDeletion');
 
 // A schema page's form edits the mounted data, or starts from its fields' defaults, and submits to the page's own URL.
 // A page without a submit handler shows its form read-only, as does one that the user may not submit, under the reason.
@@ -54,6 +55,7 @@ export default function Show({
     formActions,
     isProfile,
     multiFactorAuthentication,
+    accountDeletion,
     table,
     headerWidgets,
     footerWidgets,
@@ -142,6 +144,11 @@ export default function Show({
                 {components.length < page.form.components.length && (
                     <Suspense fallback={null}>
                         <AiAccessContent />
+                    </Suspense>
+                )}
+                {accountDeletion && (
+                    <Suspense fallback={null}>
+                        <AccountDeletion state={accountDeletion} />
                     </Suspense>
                 )}
                 {/* What follows the table shows with it, so that nothing moves as the table takes its placeholder. */}

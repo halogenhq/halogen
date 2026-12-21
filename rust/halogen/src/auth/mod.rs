@@ -10,13 +10,15 @@
 //! The account flows beyond the login: [`Registration`], the page where guests sign up;
 //! [`HasEmailChangeVerification`] with [`request_email_change`], which changes an address only once
 //! the new one is verified; [`HasSocialLogin`] with the [`social`] providers, which log users in
-//! through `laravel::auth::social`; and [`HasImpersonation`], which lets a user act as another
-//! through [`ImpersonateAction`](crate::action::ImpersonateAction).
+//! through `laravel::auth::social`; [`HasImpersonation`], which lets a user act as another
+//! through [`ImpersonateAction`](crate::action::ImpersonateAction); and [`HasAccountDeletion`], which
+//! lets a user delete their own account from the profile.
 
 use laravel::str::Str;
 use unicode_normalization::UnicodeNormalization;
 use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 
+pub(crate) mod account_deletion;
 pub(crate) mod app_authentication;
 pub(crate) mod confirmation;
 pub(crate) mod current_password;
@@ -30,6 +32,7 @@ pub(crate) mod registration;
 pub mod social;
 pub(crate) mod timebox;
 
+pub use self::account_deletion::HasAccountDeletion;
 pub use self::app_authentication::{AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery};
 pub use self::confirmation::record_login;
 pub use self::current_password::check_current_password;

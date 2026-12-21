@@ -32,6 +32,7 @@ Methods can be synchronous or async and return `bool`, `Access` or a `laravel::R
 | `Panel::new` | User | Refuse credentials at login or return `403` on a protected request |
 | MFA `required_for` | User | Require enrollment on approval |
 | `activity_log_page` | User | Hide the item and refuse the page on denial |
+| `account_deletion_for` | User | Show the reason in the profile's section and refuse the deletion on denial |
 | Navigation or menu `visible_for` | User | Hide the link on denial |
 | Render hook `visible_for` | User | Omit the content on denial |
 | Widget `visible_for` | User | Skip the widget and its content on denial |
