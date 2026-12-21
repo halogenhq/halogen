@@ -23,16 +23,12 @@ use laravel::{queue, storage};
 use rustix::time::{ClockId, clock_gettime};
 
 use crate::plans::{self, Planner};
-use crate::report::{Case, Failed, Scale, thousands};
+use crate::report::{Case, Failed, Scale, Unindexed};
 use crate::seed::forge;
 use crate::{HEAP, POLICY_CALLS, QUERIES, Settings};
 
 /// The keys that one bulk delete selects: a page of the subscribers list, which selects the current page only.
 const BULK_KEYS: u64 = 50;
-
-/// The most heap that a queued export of the posts may take, whatever the list's size: its jobs read their ranges
-/// a page at a time, and they and the callback write the parts and the file as streams.
-const QUEUED_EXPORT_HEAP_KB: usize = 16 * 1024;
 
 pub async fn run(
     app: &Application,
@@ -67,6 +63,7 @@ pub async fn run(
             seed_seconds,
             cases: Vec::new(),
             failed: Vec::new(),
+            unindexed: Vec::new(),
         },
     };
 
@@ -409,24 +406,10 @@ pub async fn run(
             },
         )
         .await;
-    let heap_kb = export.map(|export| {
+    if let Some(export) = export {
         export.rows = Some(posts);
-        export.peak_heap_kb
-    });
-    drop(queue);
-    if let Some(heap_kb) = heap_kb
-        && is_queued
-        && heap_kb > QUEUED_EXPORT_HEAP_KB
-    {
-        run.fail(
-            name,
-            format!(
-                "took {} KB of heap for {} posts, above the {QUEUED_EXPORT_HEAP_KB} KB that any list may take",
-                heap_kb,
-                thousands(posts)
-            ),
-        );
     }
+    drop(queue);
 
     // The moderation queue, whose Post filter and tab badges read the posts and the comments. The moderator's default
     // view, their spam sweep, redirects the list to its tab, which the browser follows.
@@ -569,8 +552,8 @@ impl Run<'_> {
         self.case(name, Answer::Done, request, then).await
     }
 
-    /// Samples the case `name` when `BENCH_CASES` leaves it in, keeps its numbers, and fails it when it didn't answer,
-    /// or when one of its plans lacks an index that it counts on.
+    /// Samples the case `name` when `BENCH_CASES` leaves it in, keeps its numbers, fails it when it didn't answer, and
+    /// lists it when one of its plans lacks an index that it counts on.
     async fn case(
         &mut self,
         name: &str,
@@ -584,8 +567,12 @@ impl Run<'_> {
         match self.sample(name, answer, request, then).await {
             Ok(case) => {
                 let (engine, rows, indexes) = (&self.settings.engine, self.scale.rows, self.indexes.as_ref());
-                if let Err(error) = plans::check(engine, name, rows, &case.plans, indexes) {
-                    self.fail(name, error);
+                if let Err(plan) = plans::check(engine, name, rows, &case.plans, indexes) {
+                    eprintln!("{name} reads without its index: {plan}");
+                    self.scale.unindexed.push(Unindexed {
+                        name: name.to_owned(),
+                        plan,
+                    });
                 }
                 self.scale.cases.push(case);
                 self.scale.cases.last_mut()

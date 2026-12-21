@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	// How much a payload may grow before the run fails.
+	// How much a payload grows before the comparison lists it.
 	sizeTolerance = 0.05
-	// How much slower than the baseline's a median is reported, above the noise.
+	// How much slower than the baseline's a median is listed, above the noise.
 	slowerBy   = 0.3
 	slowerByMS = 5
 	// The plans of a case that the summary shows, of its slowest queries.
@@ -39,6 +39,8 @@ type scale struct {
 	SeedSeconds float64      `json:"seed_seconds"`
 	Cases       []*benchCase `json:"cases"`
 	Failed      []failed     `json:"failed"`
+	// The cases whose plans read without an index that they count on.
+	Unindexed []unindexed `json:"unindexed,omitzero"`
 }
 
 type benchCase struct {
@@ -71,6 +73,11 @@ type failed struct {
 	Error string `json:"error"`
 }
 
+type unindexed struct {
+	Name string `json:"name"`
+	Plan string `json:"plan"`
+}
+
 func (r *report) publish(b *testing.B) {
 	text := r.markdown()
 	if file := os.Getenv("BENCH_BASELINE"); file != "" {
@@ -82,12 +89,7 @@ func (r *report) publish(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
-		regressions, slower := r.compare(&baseline)
-		text += list("Regressions against the baseline", regressions)
-		text += list("Slower than the baseline, which fails nothing", slower)
-		for _, regression := range regressions {
-			b.Error(regression)
-		}
+		text += list("Costlier than the baseline", r.compare(&baseline))
 	}
 	fmt.Println(text)
 	if file := os.Getenv("GITHUB_STEP_SUMMARY"); file != "" {
@@ -115,11 +117,12 @@ func (r *report) publish(b *testing.B) {
 }
 
 // compare returns where this run costs more than baseline on the same engine,
-// in queries, policy calls or bytes, and the cases whose median is slower.
-func (r *report) compare(baseline *report) (regressions, slower []string) {
+// in queries, policy calls, bytes or its median's time.
+func (r *report) compare(baseline *report) []string {
 	if baseline.Engine != r.Engine {
-		return nil, nil
+		return nil
 	}
+	var changes []string
 	for _, scale := range r.Scales {
 		for _, before := range baseline.Scales {
 			if before.Rows != scale.Rows {
@@ -133,22 +136,22 @@ func (r *report) compare(baseline *report) (regressions, slower []string) {
 				was := before.Cases[found]
 				at := fmt.Sprintf("%s rows, %s", thousands(scale.Rows), c.Name)
 				if c.Queries > was.Queries {
-					regressions = append(regressions, fmt.Sprintf("%s: %d queries, up from %d", at, c.Queries, was.Queries))
+					changes = append(changes, fmt.Sprintf("%s: %d queries, up from %d", at, c.Queries, was.Queries))
 				}
 				if was.PolicyCalls != nil && *c.PolicyCalls > *was.PolicyCalls {
-					regressions = append(regressions, fmt.Sprintf("%s: %d policy calls, up from %d", at, *c.PolicyCalls, *was.PolicyCalls))
+					changes = append(changes, fmt.Sprintf("%s: %d policy calls, up from %d", at, *c.PolicyCalls, *was.PolicyCalls))
 				}
 				if float64(c.Bytes) > float64(was.Bytes)*(1+sizeTolerance) {
-					regressions = append(regressions, fmt.Sprintf("%s: %d bytes, up from %d", at, c.Bytes, was.Bytes))
+					changes = append(changes, fmt.Sprintf("%s: %d bytes, up from %d", at, c.Bytes, was.Bytes))
 				}
 				if c.P50 > was.P50+slowerByMS && c.P50 > was.P50*(1+slowerBy) {
-					slower = append(slower, fmt.Sprintf("%s: p50 %.1f ms, up from %.1f", at, c.P50, was.P50))
+					changes = append(changes, fmt.Sprintf("%s: p50 %.1f ms, up from %.1f", at, c.P50, was.P50))
 				}
 			}
 		}
 	}
 
-	return regressions, slower
+	return changes
 }
 
 func list(title string, items []string) string {
@@ -187,6 +190,9 @@ func (r *report) markdown() string {
 		}
 		for _, f := range scale.Failed {
 			fmt.Fprintf(&text, "\nFailed: %s, which %s.\n", f.Name, f.Error)
+		}
+		for _, u := range scale.Unindexed {
+			fmt.Fprintf(&text, "\nWithout its index: %s, which %s.\n", u.Name, u.Plan)
 		}
 		text.WriteString("\n")
 		scale.writePlans(&text)

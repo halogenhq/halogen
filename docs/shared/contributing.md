@@ -76,7 +76,7 @@ Use a lowercase branch name and imperative commit subjects. Keep one logical cha
 
 Include the feature's application example and coverage in the same change. The reviewer should be able to reproduce the result from the pull request.
 
-A maintainer adds the `e2e` label to run the browser suite against both backends, and the `update snapshots` label to retake the screenshot baselines after an intended visual change. CI commits the retaken baselines to the pull request's branch.
+A maintainer adds the `e2e` label to run the browser suite against both backends.
 
 ## Releases
 

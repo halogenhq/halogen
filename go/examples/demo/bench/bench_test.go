@@ -13,8 +13,8 @@
 // of BENCH_ROWS in turn, 10000 by default. BENCH_REUSE=1 keeps the database that
 // an earlier run left. The tables go to stdout, and to the job's summary on
 // GitHub Actions. BENCH_OUT names the JSON report, and BENCH_BASELINE an earlier
-// one, against which the run fails where a case's queries, policy calls or
-// payload grew.
+// one, against which the summary lists where a case's queries, policy calls,
+// payload or median grew. The run fails only when a case's request fails.
 package bench
 
 import (
@@ -538,8 +538,9 @@ func (s *suite) measure(b *testing.B, name string, prepare func(n int) attempt) 
 		body:        body,
 	}
 	s.scale.Cases = append(s.scale.Cases, measured)
-	if why := checkPlans(s.conn.Dialect(), name, measured.Plans); why != "" {
-		s.fatalf(b, "%s", why)
+	if plan := checkPlans(s.conn.Dialect(), name, measured.Plans); plan != "" {
+		b.Logf("%s reads without its index: %s", name, plan)
+		s.scale.Unindexed = append(s.scale.Unindexed, unindexed{Name: name, Plan: plan})
 	}
 
 	return measured

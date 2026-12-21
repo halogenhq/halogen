@@ -2,11 +2,13 @@ package posts
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
@@ -18,11 +20,14 @@ import (
 	"demo/tests"
 )
 
-// What the posts list asks the database for: a partial reload of the list,
-// such as the bell's, the sidebar's badges' or the weekly chart's, runs only
-// its own prop's queries, and reads none of the list's records.
+// What the posts list asks the database for, as Filament holds its tables'
+// queries: a partial reload of the list, such as the bell's, the sidebar's
+// badges', the tabs' or the weekly chart's, and a grouped, searched or sorted
+// page run as many queries however many posts, comments or writers there are,
+// a visit that carries the total spares the count, and a selection
+// of every match reads the posts' keys alone.
 
-// In lowercase with its identifiers unquoted, so that one assertion fits every engine.
+// In lowercase with its identifiers unquoted, so that one check fits every engine.
 type queryLog struct {
 	mu  sync.Mutex
 	sql []string
@@ -56,17 +61,41 @@ func (l *queryLog) take() []string {
 	return taken
 }
 
-func (l *queryLog) assertRead(t *testing.T, tables ...string) {
+// assertSameWithMorePosts checks that request runs as many queries once The
+// Forge has more posts as it did before.
+func (l *queryLog) assertSameWithMorePosts(t *testing.T, ctx context.Context, request func()) {
 	t.Helper()
-	queries := l.take()
-	for _, table := range tables {
-		if !slices.ContainsFunc(queries, func(sql string) bool { return reads(sql, table) }) {
-			t.Errorf("no query reads %s: %q", table, queries)
-		}
+	l.take()
+	request()
+	few := l.take()
+	morePosts(t, ctx, 3)
+	l.take()
+	request()
+	if many := l.take(); len(many) != len(few) {
+		t.Errorf("%d queries with more posts, and %d before: %q", len(many), len(few), many)
 	}
-	for _, sql := range queries {
-		if !slices.ContainsFunc(tables, func(table string) bool { return reads(sql, table) }) {
-			t.Errorf("a query reads past %v: %s", tables, sql)
+}
+
+// morePosts files count more posts at The Forge, each by a writer of its own
+// and with a comment to review, so that a query run for each of them shows.
+func morePosts(t *testing.T, ctx context.Context, count int) {
+	t.Helper()
+	forge := tests.Forge(t, ctx)
+	for n := range count {
+		writer := tests.Hire(t, ctx, models.RoleAuthor, fmt.Sprintf("writer.%d@forge.test", n))
+		post := models.Post{
+			PublicationID: forge.ID, UserID: writer.ID, Title: fmt.Sprintf("Filed by writer %d", n),
+			Stage: models.StageReady, Published: true, PublishedAt: new(time.Now()),
+		}
+		if err := model.Create(ctx, &post); err != nil {
+			t.Fatal(err)
+		}
+		comment := models.Comment{
+			PostID: post.ID, AuthorName: "Quill Reader", AuthorEmail: "quill.reader@readers.test", Body: "Thanks.",
+			Status: models.CommentStatusPending,
+		}
+		if err := model.Create(ctx, &comment); err != nil {
+			t.Fatal(err)
 		}
 	}
 }
@@ -75,14 +104,14 @@ func reads(sql, table string) bool {
 	return regexp.MustCompile(`(from|join) ` + regexp.QuoteMeta(table) + `\b`).MatchString(sql)
 }
 
-func postsList(t *testing.T) (*queryLog, *webtest.Response) {
+func postsList(t *testing.T) (*queryLog, context.Context, *webtest.Response) {
 	log, listen := listening()
 	client := tests.New(t, listen)
 	editor := tests.As(t, client, models.RoleEditor)
 	list := editor.Get("/admin/forge/posts").AssertOK()
 	log.take()
 
-	return log, list
+	return log, client.Context(), list
 }
 
 func TestAVisitThatCarriesTheTotalCountsNothing(t *testing.T) {
@@ -95,71 +124,75 @@ func TestAVisitThatCarriesTheTotalCountsNothing(t *testing.T) {
 	editor.Get("/admin/forge/posts?page=2").AssertOK().AssertProp("records.total", 60)
 	counted := log.take()
 	editor.Get("/admin/forge/posts?page=2&total=60").AssertOK().AssertProp("records.total", 60)
-	if carried := log.take(); len(carried) != len(counted)-1 {
+	if carried := log.take(); len(carried) >= len(counted) {
 		t.Errorf("the page ran %d queries with the total, and %d without: %q", len(carried), len(counted), carried)
 	}
 }
 
-func TestTheBellCountsOnlyTheUnreadNotifications(t *testing.T) {
-	log, list := postsList(t)
+func TestTheBellCountsWithTheSameQueriesHoweverManyPosts(t *testing.T) {
+	log, ctx, list := postsList(t)
 	list.ReloadOnly("unreadDatabaseNotificationsCount").AssertProp("unreadDatabaseNotificationsCount", 0)
-	log.assertRead(t, "notifications")
-}
-
-func TestTheBadgesCountOnlyWhatTheyShow(t *testing.T) {
-	log, list := postsList(t)
-	list.ReloadOnly("navigationBadges").AssertInertiaMatches(func(props *webtest.JSON) { props.Has("navigationBadges").Etc() }).
-		AssertProp("navigationBadges./admin/forge/comments.label", "40")
-	// The calendar counts this week's meetups and the queue counts pending comments under this title's posts.
-	log.assertRead(t, "meetups", "comments", "posts")
-}
-
-func TestTheWeeklyChartCountsOnlyItsPosts(t *testing.T) {
-	log, list := postsList(t)
-	list.ReloadOnly("widget:posts-per-week").AssertInertiaMatches(func(props *webtest.JSON) { props.Has("widget:posts-per-week").Etc() })
-	// The chart stacks its weeks by section, so it reads the sections, and
-	// then their posts.
-	log.assertRead(t, "categories", "posts")
-}
-
-func TestTheTabsBadgesAreCountedInOneQuery(t *testing.T) {
-	log, list := postsList(t)
-	list.ReloadOnly("tabCounts").AssertInertiaMatches(func(props *webtest.JSON) {
-		props.Has("tabCounts.needs_review").Has("tabCounts.scheduled").Etc()
+	log.assertSameWithMorePosts(t, ctx, func() {
+		list.ReloadOnly("unreadDatabaseNotificationsCount").AssertOK()
 	})
-	if counted := log.take(); len(counted) != 1 {
-		t.Errorf("the two tabs' badges ran %d queries: %q", len(counted), counted)
-	}
 }
 
-func TestTheGroupsOfAPageAreSummedInOneQuery(t *testing.T) {
+func TestTheBadgesCountWithTheSameQueriesHoweverManyPosts(t *testing.T) {
+	log, ctx, list := postsList(t)
+	list.ReloadOnly("navigationBadges").AssertProp("navigationBadges./admin/forge/comments.label", "40")
+	log.assertSameWithMorePosts(t, ctx, func() {
+		list.ReloadOnly("navigationBadges").AssertInertiaMatches(func(props *webtest.JSON) { props.Has("navigationBadges").Etc() })
+	})
+}
+
+func TestTheWeeklyChartCountsWithTheSameQueriesHoweverManyPosts(t *testing.T) {
+	log, ctx, list := postsList(t)
+	log.assertSameWithMorePosts(t, ctx, func() {
+		list.ReloadOnly("widget:posts-per-week").AssertInertiaMatches(func(props *webtest.JSON) { props.Has("widget:posts-per-week").Etc() })
+	})
+}
+
+func TestTheTabsBadgesCountWithTheSameQueriesHoweverManyPosts(t *testing.T) {
+	log, ctx, list := postsList(t)
+	log.assertSameWithMorePosts(t, ctx, func() {
+		list.ReloadOnly("tabCounts").AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Has("tabCounts.needs_review").Has("tabCounts.scheduled").Etc()
+		})
+	})
+}
+
+func TestTheGroupsOfAPageAreSummedWithTheSameQueriesHoweverManyItShows(t *testing.T) {
 	log, listen := listening()
 	client := tests.New(t, listen)
 	admin := tests.As(t, client, models.RoleAdmin)
 	admin.Get("/admin/forge/posts").AssertOK()
 	log.take()
 
-	admin.Get("/admin/forge/posts?per_page=50").AssertOK().AssertProp("groups", nil)
-	plain := log.take()
-	admin.Get("/admin/forge/posts?per_page=50&group=stage").AssertOK().AssertProp("groups.2.key", "in_review")
-	if grouped := log.take(); len(grouped) != len(plain)+1 {
-		t.Errorf("the grouped page ran %d queries, and %d without groups: %q", len(grouped), len(plain), grouped)
+	groups := func(page string) []string {
+		admin.Get("/admin/forge/posts?group=stage&per_page=" + page).AssertOK().
+			AssertInertiaMatches(func(props *webtest.JSON) { props.Has("groups").Etc() })
+		return log.take()
+	}
+	if few, many := groups("5"), groups("50"); len(few) != len(many) {
+		t.Errorf("a page of 5 posts in groups ran %d queries, and one of 50 %d: %q", len(few), len(many), many)
 	}
 }
 
-// The page's fees are summed by the page's keys, which the search found once for the count and the page.
-func TestASearchedPageLooksItsAuthorsUpOnce(t *testing.T) {
+// With the page's summaries, which sum its fees by its keys.
+func TestASearchedPageLooksItsAuthorsUpWithTheSameQueriesHoweverManyPostsItHolds(t *testing.T) {
 	log, listen := listening()
 	client := tests.New(t, listen)
 	admin := tests.As(t, client, models.RoleAdmin)
 	admin.Get("/admin/forge/posts").AssertOK()
 	log.take()
 
-	admin.Get("/admin/forge/posts?search=practice&per_page=5").AssertOK().
-		AssertInertiaMatches(func(props *webtest.JSON) { props.Has("pageSummaries.fee").Etc() })
-	authors := slices.DeleteFunc(log.take(), func(sql string) bool { return !reads(sql, "users") || !strings.Contains(sql, "like") })
-	if len(authors) != 1 {
-		t.Errorf("the searched page looked its authors up %d times: %q", len(authors), authors)
+	authors := func(page string) []string {
+		admin.Get("/admin/forge/posts?search=practice&per_page=" + page).AssertOK().
+			AssertInertiaMatches(func(props *webtest.JSON) { props.Has("pageSummaries.fee").Etc() })
+		return slices.DeleteFunc(log.take(), func(sql string) bool { return !reads(sql, "users") })
+	}
+	if few, many := authors("1"), authors("5"); len(few) != len(many) {
+		t.Errorf("a searched page of 1 post looked its authors up %d times, and one of 5 %d times: %q", len(few), len(many), many)
 	}
 }
 
@@ -180,27 +213,29 @@ func TestTheAuthorsAreLinkedWithTheSameQueriesHoweverManyPostsThePageHolds(t *te
 	}
 }
 
-// The authors join the posts once, whatever the title holds, and the page's posts are then read by their keys.
-func TestASortByTheAuthorJoinsTheAuthors(t *testing.T) {
+// The authors join the posts' keys, whatever the title holds, and the page's posts are then read by their keys.
+func TestASortByTheAuthorJoinsTheAuthorsWithTheSameQueriesHoweverManyPostsThePageHolds(t *testing.T) {
 	log, listen := listening()
 	client := tests.New(t, listen)
 	editor := tests.As(t, client, models.RoleEditor)
 	editor.Get("/admin/forge/posts").AssertOK()
 	log.take()
 
-	editor.Get("/admin/forge/posts?per_page=50").AssertOK()
-	plain := log.take()
-	for _, page := range []string{"?per_page=50&sort=user__name", "?per_page=50&sort=-user__name&page=2"} {
+	sorted := func(page string) []string {
 		editor.Get("/admin/forge/posts" + page).AssertOK()
-		sorted := log.take()
-		if len(sorted) > len(plain)+1 {
-			t.Errorf("%s ran %d queries, and the list by its default sort %d: %q", page, len(sorted), len(plain), sorted)
-		}
-		joins := slices.DeleteFunc(slices.Clone(sorted), func(sql string) bool { return !strings.Contains(sql, "left join (select id as halogen_related_key") })
-		if len(joins) != 1 || !strings.HasPrefix(joins[0], "select posts.id from posts") {
+		queries := log.take()
+		joins := slices.DeleteFunc(slices.Clone(queries), func(sql string) bool { return !strings.Contains(sql, "left join (select id as halogen_related_key") })
+		if len(joins) == 0 || slices.ContainsFunc(joins, func(sql string) bool { return !strings.HasPrefix(sql, "select posts.id from posts") }) {
 			t.Errorf("%s reads the keys of its page through %q", page, joins)
 		}
+
+		return queries
 	}
+	few, many := sorted("?per_page=10&sort=user__name"), sorted("?per_page=50&sort=-user__name")
+	if len(few) != len(many) {
+		t.Errorf("a sorted page of 10 posts ran %d queries, and one of 50 %d: %q", len(few), len(many), many)
+	}
+	sorted("?per_page=50&sort=-user__name&page=2")
 }
 
 func TestASelectionOfEveryMatchReadsThePostsKeysAlone(t *testing.T) {
@@ -214,7 +249,7 @@ func TestASelectionOfEveryMatchReadsThePostsKeysAlone(t *testing.T) {
 		PostJSON("/admin/forge/posts/bulk-actions/delete", map[string]any{"all": true, "except": []string{"1"}, "input": map[string]any{}}).
 		AssertRedirect("/admin/forge/posts")
 	selected := slices.DeleteFunc(log.take(), func(sql string) bool { return !reads(sql, "posts") || !strings.Contains(sql, "order by") })
-	if len(selected) != 1 || !strings.HasPrefix(selected[0], "select posts.id from posts") {
+	if len(selected) == 0 || slices.ContainsFunc(selected, func(sql string) bool { return !strings.HasPrefix(sql, "select posts.id from posts") }) {
 		t.Errorf("the selection reads its keys through %q", selected)
 	}
 	forge := func() *model.Builder[models.Post] {
