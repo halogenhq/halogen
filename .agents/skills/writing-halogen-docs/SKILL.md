@@ -1,6 +1,6 @@
 ---
 name: writing-halogen-docs
-description: Write and review whole Halogen pages in docs/rust, docs/go and docs/shared. Use for navigation, front matter, matching headings across languages, Shop sample regions, live previews and their frozen scenes, compiler diagnostics, upgrade guides and the checks that keep the pages and both Shops in sync.
+description: Write and review whole Halogen pages, in docs/<section> written once for every language, in the sections that docs/rust and docs/go still hold, and in docs/shared. Use for navigation, front matter, language blocks and spans, matching headings across languages, Shop sample regions, live previews and their frozen scenes, compiler diagnostics, upgrade guides and the checks that keep the pages and both Shops in sync.
 ---
 
 # Write Halogen documentation
@@ -10,31 +10,60 @@ Every pass writes the whole page from a blank file. A review's findings, a chang
 Before writing:
 
 1. Find the page and its neighbours in [the outline](outline.md).
-2. Read the whole page, its counterpart in the other language, and the declarations and tests that establish the behaviour. Check every default, limit, error and policy denial against the source.
+2. Read the whole page, each language's rendering of it, and the declarations and tests that establish the behaviour. Check every default, limit, error and policy denial against the source.
 3. Take the names, records and files that the reader works with from [Shop](shop.md).
 4. Read the framework's guides for the version the app resolves. In `rust/`, `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs` prints their directory, and in `go/`, `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh` does.
 
 `AGENTS.md` names the other primary sources, `testing-halogen` covers the suites and `halogen-frontend` the preview frame.
 
-## The three sets
+## The trees
 
 | Source | What belongs there | Site path |
 |---|---|---|
-| `docs/rust/<section>/<page>.md` | Declarations, tasks, tests and deployment in Laravel Rust | `/rust/docs/<version>/<section>/<page>` |
-| `docs/go/<section>/<page>.md` | The same subjects in Laravel Go, for the pages that Go can verify | `/go/docs/<version>/<section>/<page>` |
+| `docs/<section>/<page>.md` | A page written once, which each language renders: declarations, tasks, tests and deployment in Laravel Rust and Laravel Go | `/<language>/docs/<version>/<section>/<page>` |
+| `docs/<section>/<page>.<language>.md` | One language's whole page, where the languages share no prose | The language's path alone |
+| `docs/rust/<section>/<page>.md`, `docs/go/<section>/<page>.md` | A section that keeps a page for each language until its move to `docs/<section>` (P80) | `/rust/docs/…` and `/go/docs/…` |
 | `docs/shared/<page>.md` | The contract, the browser, client protocols and project policies | `/docs/<version>/shared/<page>` |
 
-A subject goes in Shared only when every language would write every sentence of it the same way. A custom component splits at its boundary: each language declares its typed props and registers it, Shared draws it, and the two halves link each other.
+A section lives in one tree: `docs/<section>`, or `docs/rust/<section>` with `docs/go/<section>`, never both. A subject goes in Shared only when every language would write every sentence of it the same way. A custom component splits at its boundary: each language declares its typed props and registers it, Shared draws it, and the two halves link each other.
 
-The Rust pages describe the full design in the present tense. For work still to be built, read the owning spec in `roadmap/phases/` and the decisions in `roadmap/decisions.md`, and settle uncertain signatures before writing. The prose never mentions availability: `roadmap` in the front matter records unfinished work, and only the samples that need it are frozen.
+The pages describe the full design in the present tense. For work still to be built, read the owning spec in `roadmap/phases/` and the decisions in `roadmap/decisions.md`, and settle uncertain signatures before writing. The prose never mentions availability: `roadmap` in the front matter records unfinished work, and only the samples that need it are frozen.
 
 D60 puts AI access and OAuth (P54), the MCP server (P55), the assistant (P56) and the HTTP API (P59) in v1 for Rust and Go. P70 brings them to Go: access and the two server interfaces in G12, the assistant in G13. Until Go has a feature, its headings stay on that feature's own pages, and a page that both languages need, such as policies, profile or testing, links the feature in prose.
 
-`halogen:mcp` searches these pages, so each build writes them as Markdown with their samples into both backends (`scripts/docs.mjs`). A page's path, its headings and its `description` are what an agent finds it by. Its includes are resolved and its front matter left out.
+`scripts/docs-pages.mjs` is the one renderer: `render(markdown, language, file)` turns a page of `docs/<section>` into what a language reads, and `pages(language)` lists a language's pages in its sidebar's order across both trees. `scripts/docs.mjs` writes each language's rendering, with Shared, as the Markdown that `halogen:mcp` searches, into both backends, and halogenhq.dev renders the same way. A page's path, its headings and its `description` are what an agent finds it by. Its includes are resolved and its front matter left out.
+
+## Write a page once
+
+A page of `docs/<section>` holds the words that every language shares once, and each language's own words in its block or span. GitHub shows the markers as text, so the source reads there too.
+
+```md
+Register the widget with :rust[`dashboard::<ShopDashboard>()`]:go[`Dashboards(ShopDashboard())`] on the panel.
+
+:::rust
+`ShopDashboard` implements `PanelPage` for the user type and path.
+:::
+
+:::go
+`ShopDashboard` names its slug and its filters type.
+:::
+```
+
+- **A block**, `:::rust` or `:::go` to `:::` on lines of their own, holds whole paragraphs, lists, tables, callouts, code and includes. A callout inside it takes the shorter fence, and the block a longer one: `::::rust`, then `:::note` to `:::`, then `::::`.
+- **A span**, `:rust[…]` or `:go[…]`, holds inline text. Write a language's spans side by side, as above. Where a rendering leaves a span out, the space before it goes too when a space or a punctuation mark follows it.
+- Neither takes a label or attributes, and neither nests in another. A bare `:rust` in prose stays text.
+- Use a span for a name or a phrase, and a block for a sentence that differs beyond its names. A paragraph that the languages word differently is a block for each.
+- Each language's rendering keeps the same H2 and H3 headings in the same order. Put headings outside blocks.
+
+**Samples.** An include's language is its file's: a `.rs` file shows in Rust and a `.go` file in Go. The two includes of one sample stand side by side outside any block, and each rendering keeps its own. An include inside a block is that block's language. `preview` goes on the Rust include, and each rendering draws the scene under its own include of that region. A rejected Rust sample's quoted error is a `text` block inside a `:::rust` block, and a Go error the same in `:::go`.
+
+**A whole page for one language.** `<page>.rust.md` and `<page>.go.md` are one language's page each, with a front matter of their own and no blocks, as each language's upgrade guide is. A page with one variant exists in that language alone, as a page that Go doesn't have yet. Variants keep one title and type. A folder never holds `<page>.md` beside a variant of it.
+
+**Links.** A page of `docs/<section>` links another page of that tree by its file, as `../widgets/stats.md`, and a page of a section that keeps a page for each language by its Rust path, as `../rust/resources/scoping.md`, which each rendering turns into its own language's. A link that one language has goes in its block or span.
 
 ## Files and navigation
 
-Every folder has a `meta.json` with a `title` and `pages`. `pages` lists each page slug and child folder once, with `index` for the landing page and separators such as `---Guides---` for groups. It holds no extension, path, link, extract or rest item. The Rust root sets the bands and the order of the sections, and each section's file the order and groups of its pages. Shared has its own list and shows in both sidebars.
+Every folder has a `meta.json` with a `title` and `pages`. `pages` lists each page slug and child folder once, with `index` for the landing page and separators such as `---Guides---` for groups. It holds no extension, path, link, extract or rest item, and a page with variants is listed once by its slug. `docs/rust/meta.json` sets the bands and the order of every section of both trees, `docs/go/meta.json` is its copy with Go's sections, and each section's file the order and groups of its pages. A section of `docs/<section>` has one `meta.json` for every language. Shared has its own list and shows in both sidebars.
 
 [outline.md](outline.md) holds the same structure:
 
@@ -43,6 +72,16 @@ Every folder has a `meta.json` with a `title` and `pages`. `pages` lists each pa
 - One `Page | Go | Purpose` table with each page once, its slug in backticks in the first cell and its Go mark in the second: blank, `†` or `Rust only`.
 
 A move, split or addition changes everything that it touches together: links, sidebars, the outline, `docs/go/known-missing.json`, samples in both Shops, scenes and the demo's coverage map.
+
+### Move a section to `docs/<section>`
+
+1. Write each page once, from both languages' pages: their shared words once, their own in blocks and spans, and each pair of includes side by side. A Rust page that Go lacks becomes `<page>.rust.md` and keeps its entry in `known-missing.json`.
+2. Move the section's `meta.json` to `docs/<section>`, delete `docs/rust/<section>` and `docs/go/<section>`, and keep the section in both roots' `meta.json`.
+3. An include's path loses one `../`. A link to a section that keeps a page for each language takes its Rust path, `../rust/<section>/<page>.md`, and a link to the moved pages from such a section takes `../../<section>/<page>.md`. The READMEs and the coverage map link `docs/<section>/<page>.md`.
+4. Rename `docs/rust/<section>` and `docs/go/<section>` in both Shops' comments.
+5. Run `npm run test:docs`.
+
+The last section to move takes the root's order to `docs/meta.json` and the missing list to `docs/`, deletes `docs/rust` and `docs/go`, and points the renderer and the test at them.
 
 ### Front matter
 
@@ -58,6 +97,9 @@ related:
 prerequisites:
   - forms
 filament: TextInput
+api:
+  rust: halogen::form::TextInput
+  go: halogenhq.dev/halogen/form.TextInput
 ---
 ```
 
@@ -69,9 +111,10 @@ filament: TextInput
 | `related` | Three to five pages, the most useful first |
 | `prerequisites` | The explanations that the page needs, rarely more than two |
 | `filament` | The Filament 6 equivalent, where one exists |
+| `api` | On a page of `docs/<section>`, each language's item: the Rust path, and the Go import path with its identifier |
 | `roadmap` | The phases that the page waits for, as `[P59]` |
 
-The test refuses any other key. Paths in `related` and `prerequisites` leave out `.md` and resolve against the Rust pages' complete list, even on a Go page: `forms/validation`, `forms` for a section's index, `shared/glossary` for Shared.
+The test refuses any other key. One front matter serves every language, so its title and description hold for each. Paths in `related` and `prerequisites` leave out `.md`: `forms/validation`, `forms` for a section's index, `shared/glossary` for Shared. They resolve in each language that has the page, and on a page of `docs/go` against Rust's pages.
 
 When a phase lands, check the implementation, move its samples into compiled files, rewrite the page and remove the phase. `roadmap` is left out when it would be empty, on Go pages and on historic upgrade guides.
 
@@ -79,13 +122,15 @@ When a phase lands, check the implementation, move its samples into compiled fil
 
 H2 and H3 headings name their section in words, such as “Maximum length”, and each language's option table carries its own spelling, `max_length` or `MaxLength`. A how-to's headings are tasks, an explanation's are noun phrases and a tutorial's are visible outcomes. Every language keeps the same H2 and H3 anchors in the same order, while H4s may differ.
 
-An automatic anchor lowercases the text, keeps letters, numbers, underscores and hyphens, drops other punctuation and turns spaces into hyphens. A repeat takes `-1`, `-2` and so on. `## Export some columns [#export-only-some-columns]` keeps a deep link through a change of wording, and lets a Go heading keep a Rust anchor.
+An anchor is the one that Fumadocs' `remarkHeading` gives: it lowercases the text, keeps letters, numbers, underscores and hyphens, drops other punctuation and turns spaces into hyphens. A repeat takes `-1`, `-2` and so on. `## Export some columns [#export-only-some-columns]` keeps a deep link through a change of wording, and lets a Go heading keep a Rust anchor.
 
 Link the first mention of a concept or an API by its name. What a link looks like depends on where it is read:
 
 | From | Write |
 |---|---|
-| A page to its own language or to Shared | A relative path, such as `../forms/validation.md#text-rules`, `#maximum-length` or `../../shared/glossary.md`. Go links only its written pages. |
+| A page of `docs/<section>` | As [Write a page once](#write-a-page-once) says: `../widgets/stats.md`, `#maximum-length`, `../shared/glossary.md` or the Rust path of a page that each language keeps |
+| A page of `docs/rust` or `docs/go` to its own language or to Shared | A relative path, such as `../forms/validation.md#text-rules`, `#maximum-length` or `../../shared/glossary.md`. Go links only its written pages. |
+| A page of `docs/rust` or `docs/go` to `docs/<section>` | Its file, such as `../../widgets/stats.md`, which the site reads in the linking page's language |
 | Shared to a language's page | The Rust path, such as `../rust/extending/custom-components.md`, which the site turns into the reader's language |
 | A page to a repository file | `https://github.com/halogenhq/halogen/blob/main/<file>#<anchor>` |
 | A page to an API item or the framework | docs.rs, pkg.go.dev, or `https://laravel.com/<language>/docs/0.x/<page>` |
@@ -99,18 +144,18 @@ A page ends with **See also**: three to five links labelled by type, for the rea
 
 ## Include samples from Shop
 
-A page holds no `rust` or `go` fence. Each sample is a region of a file that its language's Shop compiles or tests (D69), and one ID names it in the source, on the page, in its preview and in the other language: the page's path without `.md`, a slash and a descriptive kebab-case name, such as `forms/text-input/customer-email`.
+A page holds no `rust` or `go` fence. Each sample is a region of a file that its language's Shop compiles or tests (D69), and one ID names it in the source, on the page, in its preview and in the other language: the page's slug, a slash and a descriptive kebab-case name, such as `forms/text-input/customer-email`.
 
 Existing `<page>/<n>` IDs stay. Their number recorded the sample's place among the fences of its page, and it stays as it is when the page's content moves. A sample that changes pages takes its destination page's prefix in both Shops, the includes, the scene's file and the scene maps together.
 
 `//#region <id>` and `//#endregion <id>` stand on lines of their own around exactly what the reader writes, with a list element's trailing comma inside. A region may show a whole file, a function or a chain. Setup that only the example needs stays outside, but a test's region holds every name the test uses. A region that no page includes fails the docs test, so its markers go with its last include.
 
-Each include is one line in a paragraph of its own:
+Each include is one line in a paragraph of its own. On a page of `docs/<section>`:
 
 ```md
-::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/1]{meta='title="src/admin/resources/customers.rs" preview="Ethan Carter’s form shows his name, email, phone and country."'}
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/2]{meta='preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."'}
 
-::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/3]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/2]{meta='title="admin/widgets/charts.go"'}
 ```
 
 - The last `#` separates the file's path, relative to the page, from the region's ID. The site strips the markers, dedents the region and takes the language from the extension.
@@ -160,13 +205,19 @@ Shop and its docs crates format at 90 columns (`rustfmt.toml`). Look at the mark
 
 ### Compiler errors and upgrades
 
-```md
-::include[../../../rust/examples/shop/tests/compile_fail/forms/text_input/usage_2.rs#forms/text-input/2]{lang="rust,compile_fail" meta='title="src/admin/resources/customers.rs"'}
+````md
+:::rust
+::include[../../rust/examples/shop/tests/compile_fail/forms/text_input/usage_2.rs#forms/text-input/2]{lang="rust,compile_fail" meta='title="src/admin/resources/customers.rs"'}
+
+```text
+error[E0277]: …
 ```
+:::
+````
 
 The site labels such a sample “Doesn't compile”. The compiler's error follows it right away in a `text` block, whose lines that begin with `error` the docs test looks up in the case's `.stderr`. `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` writes the expected diagnostics, on the toolchain that `rust/rust-toolchain.toml` pins and with the committed lock file. Check that the diff shows the intended failure, then run it again without the override.
 
-Upgrade guides are ordered by minor version, newest first after the index. The newest one is checked against the code, and every older one keeps its samples in a single frozen file. A release with a Go migration has a Go guide too, as 0.5 does, under the Rust guide's title and type. Its headings and its regions' names are its own. The older guides are Rust only.
+Upgrade guides are ordered by minor version, newest first after the index. The newest one is checked against the code, and every older one keeps its samples in a single frozen file. A release with a Go migration has a Go guide too, as 0.5 does, under the Rust guide's title and type. Its headings and its regions' names are its own, so each guide is its language's variant once the section moves. The older guides are Rust only.
 
 | Guide | Code before | Code after |
 |---|---|---|
@@ -182,7 +233,7 @@ The guide of the next release freezes the one before it, in one change:
 
 ## Show a visible result
 
-An include takes `preview` when the option shows at rest, as a required mark, a counter, an affix or a badge does. Saving, authorization, trimming, a hovered tooltip and a timeout need other evidence, and an interaction needs a light and a dark screenshot. Only a Rust include of a sample in a library, Shop's or a docs crate's, qualifies, on a page of forms, layouts, tables, infolists, actions, widgets, resources or notifications.
+An include takes `preview` when the option shows at rest, as a required mark, a counter, an affix or a badge does. Saving, authorization, trimming, a hovered tooltip and a timeout need other evidence, and an interaction needs a light and a dark screenshot. Only a Rust include of a sample in a library, Shop's or a docs crate's, qualifies, on a page of forms, layouts, tables, infolists, actions, widgets, resources or notifications. Each rendering draws the scene under its own include of the region.
 
 The alt text is one sentence that ends with a period. It describes the labels and values in view, with only the colours, icons and states that you checked. Verify that a field is empty before describing its placeholder, and check the narrow layout before promising a sidebar, vertical tabs or another option that depends on width.
 
@@ -230,7 +281,7 @@ Judge the look yourself, in both themes, at the widths the site draws its poster
 
 ## Write a Go page
 
-A Go page starts from its Rust page's slug, title, type and ordered H2 and H3 anchors, and has its own description, prose, tables and samples. The outline's `†` marks a procedure that differs, where the page follows Laravel Go's own steps for installation, package registration, testing or deployment. Where Go checks a declaration at boot, quote the error that `laravel.New` returns, with the problems that the panel's `Register` joins.
+Go's words start from the page's slug, title, type and ordered H2 and H3 anchors, with its own prose, tables and samples: in `:::go` blocks and `:go[…]` spans on a page of `docs/<section>`, and in a page of its own in `docs/go`. The outline's `†` marks a procedure that differs, where the page follows Laravel Go's own steps for installation, package registration, testing or deployment. Where Go checks a declaration at boot, quote the error that `laravel.New` returns, with the problems that the panel's `Register` joins.
 
 A page waits until every one of its sections holds in Go, setters, Shop's models and `halogentest` helpers included. Each page not yet written has one entry in `docs/go/known-missing.json`: its `page`, the `phase` that writes it and, when it waits on something that Go lacks, a `reason` that names it and its task. Publishing the page removes the entry. An upgrade guide has none, since each language writes its own. Go's sidebar is Rust's order and groups with only the written pages, its root titled `Go`.
 
@@ -249,7 +300,7 @@ A Go region's ID is one that its Rust page includes, or an upgrade guide's own, 
 
 ## Write a shared page
 
-A shared page is plain Markdown, with no include and no live preview. It shows JSON, TypeScript, TSX, JavaScript, CSS, shell commands that need no server, protocol exchanges and `text` output. Backend types and toolchains stay on each language's pages.
+A shared page is plain Markdown, with no include, language block or live preview. It shows JSON, TypeScript, TSX, JavaScript, CSS, shell commands that need no server, protocol exchanges and `text` output. Backend types and toolchains stay on each language's pages.
 
 For behaviour on the wire, check `contract/v1`, `contract/README.md`, both backends' types and `packages/core/src/contract.gen.ts`, and cover absence against `null`, names, bounds and extension points. JavaScript is checked against the packages' public entries, a component's props come from the contract or its `.schema.json`, and a protocol shows real requests and responses. A contract change rewrites the pages it affects.
 
@@ -392,17 +443,17 @@ Sentences average fewer than 20 words, paragraphs hold at most five sentences an
 
 ## Check the pages
 
-`cargo test -p halogen-shop --test docs_pages`, in `rust/`, reads the pages as CommonMark, without a database:
+`npm run test:docs`, at the repository's root, reads both trees with Fumadocs' parser, renders each page of `docs/<section>` for each language, and checks every rendering, without a database:
 
-- **Navigation.** Each folder lists its pages and subfolders.
-- **Front matter.** Each page has a body, a title and a description, only the keys above, and related pages and prerequisites that exist.
-- **Languages.** Go has Rust's titles, types and filtered sidebars. The missing list accounts for every Rust page without its Go page, apart from the upgrade guides.
-- **Samples.** No page has a `rust` or `go` fence, and Shared has no include. A Rust include names a region under its page's ID in a file of Shop, its page includes every Rust region, and a region in a library holds no test. Every Go region has an ID that a Rust page or a Go upgrade guide includes.
+- **Navigation.** Each folder lists its pages and subfolders, the Rust root lists every section in its place, and no section is in both trees.
+- **Front matter.** Each page has a body, a title and a description, only the keys above, `api` by language, and related pages and prerequisites that each of its languages has.
+- **Languages.** Blocks and spans are well formed and only on pages of `docs/<section>`, a variant has none, and an include in a block is that block's language's. Each rendering of a page has the same H2 and H3 headings in order. Go has Rust's titles, types and filtered sidebars, and the missing list accounts for every Rust page without its Go page, apart from the upgrade guides.
+- **Samples.** No page has a `rust` or `go` fence, and Shared has no include. Each include names a file of its language's Shop and a region that the file holds. A Rust region is under its page's ID, every Rust region is included, and a region in a library holds no test. A Go region carries an ID that its Rust page or a Go upgrade guide includes.
 - **Rejected samples.** A rejected case has its `.stderr`, and a quoted error is in it.
 - **Previews.** Each has alt text, a library sample on a page of a previewed section and a scene file.
-- **Links.** Relative links, Markdown anchors and `blob/main` links resolve in the docs and in the READMEs of the repository, `rust/halogen`, `rust/halogen-react`, the Rust Forge and both Shops, and a crate's relative links stay inside the crate.
+- **Links.** Relative links, anchors and `blob/main` links resolve in each rendering and in the READMEs of the repository, `rust/halogen`, `rust/halogen-react`, the Rust Forge and both Shops, and a crate's relative links stay inside the crate.
 
-Then check the samples that you changed. [Verification](shop.md#verification) lists Shop's own checks.
+A problem names the source file and line, and the language whose rendering shows it. Then check the samples that you changed. [Verification](shop.md#verification) lists Shop's own checks.
 
 | Command | Covers |
 |---|---|
@@ -412,13 +463,13 @@ Then check the samples that you changed. [Verification](shop.md#verification) li
 | `cargo test -p halogen-shop --doc` | The fences of the repository's and the `halogen` crate's READMEs |
 | `go vet ./...` and `go test ./...` in `go/examples/shop/` | Go's samples, with their scenes |
 
-CI's `docs` job runs `docs_pages`, and lychee with `lychee.toml` over the docs, the READMEs, the changelog and the community files, offline, with this repository's GitHub URLs mapped to the checkout. A pull request runs it when it changes one of those or either Shop. `full.yml` checks the web's links nightly and reports them in the job's summary, without failing. Anchors are the docs test's, since lychee can't read the site's `[#id]` syntax. The Rust job builds the docs crates one at a time, the previews last.
+CI's `docs` job runs `test:docs`, and lychee with `lychee.toml` over the docs, the READMEs, the changelog and the community files, offline, with this repository's GitHub URLs mapped to the checkout. A pull request runs it when it changes one of those, either Shop or the renderer. `full.yml` checks the web's links nightly and reports them in the job's summary, without failing. Anchors are the docs test's, since lychee can't read the site's `[#id]` syntax or the language blocks. The Rust job builds the docs crates one at a time, the previews last.
 
 ## Site and agent contract
 
 The site reads the latest release's tag as `0.x` and the development branch as `main`. Readers choose a language at `/docs`, and an index takes its section's URL, such as `/rust/docs/0.x/forms`.
 
-The version menu and the language switch keep the page and its anchor. When the other language lacks the page, the switch offers that language's section instead. Search covers the chosen language and Shared. Sources stay plain Markdown without JSX, with directives for callouts, cards and includes. A light or dark poster holds a preview's height until its frame settles, and the served Markdown carries both in a `<picture>`.
+The version menu and the language switch keep the page and its anchor. When the other language lacks the page, the switch offers that language's section instead. A page of `docs/<section>` gives each language its rendering, at its own URL. Search covers the chosen language and Shared. Sources stay plain Markdown without JSX, with directives for callouts, cards, includes and language blocks. A light or dark poster holds a preview's height until its frame settles, and the served Markdown carries both in a `<picture>`.
 
 | URL | Contents |
 |---|---|

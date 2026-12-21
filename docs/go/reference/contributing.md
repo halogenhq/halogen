@@ -127,21 +127,21 @@ Serve only processes of your own checkout, on free ports from 8001 up, and never
 
 ## Write the docs
 
-Start from the writing skill, the outline and Shop's inventory. A change rewrites each page it affects whole, and a Go page keeps its Rust page's H2 and H3 headings. A Go sample is code of Go Shop between `//#region <id>` and `//#endregion <id>` markers, under the ID of the Rust sample it translates, and the page includes it with `::include[<path>#<id>]`. Headings stay language-neutral, and facts of the protocol and the frontend go in `docs/shared`.
+Start from the writing skill, the outline and Shop's inventory. A change rewrites each page it affects whole. A page of `docs/<section>` is written once for both languages, with Go's words in `:::go` blocks and `:go[…]` spans where they differ from Rust's, and each language's rendering has the same H2 and H3 headings. A section that keeps a page for each language, under `docs/rust` and `docs/go`, gives the Go page its Rust page's H2 and H3 headings. A Go sample is code of Go Shop between `//#region <id>` and `//#endregion <id>` markers, under the ID of the Rust sample it translates, and the page includes it with `::include[<path>#<id>]`, beside the Rust include of that ID on a page that both languages share. Headings stay language-neutral, and facts of the protocol and the frontend go in `docs/shared`.
 
 | Sample | Go form |
 |---|---|
 | Application code | A region of the Go Shop file that holds it |
 | Test | A region of a `_test.go` file of Go Shop, which `go test` runs |
-| Code the compiler rejects | The compiler's output in a `text` fence, with the code named in the prose |
+| Code the compiler rejects | The compiler's output in a `text` fence in a `:::go` block, with the code named in the prose |
 | A package's use on pkg.go.dev | An `Example` function in the package's `example_test.go`, over a small model of its own |
-| An API that Go doesn't have | No Go page: the page stays in `docs/go/known-missing.json` with the phase that writes it |
+| An API that Go doesn't have | No Go page: the page is Rust's alone, and stays in `docs/go/known-missing.json` with the phase that writes it |
 
-The docs test reads every Go page and every region of Go Shop beside their Rust counterparts. It is a test of Rust Shop, so it runs in `rust/`:
+The docs test reads each language's rendering of every page and every region of both Shops. It runs with Node at the repository's root:
 
 ```shell
 (cd go/examples/shop && go vet ./... && go test ./...)
-(cd rust && cargo test -p halogen-shop --test docs_pages)
+npm run test:docs
 ```
 
 A sample's ID is the name of its Rust region, which keeps its name when the Rust page moves or adds samples, so Go Shop's regions keep theirs too. A previewed sample's frozen scene in `conformance/previews` goes by the same ID, and Go Shop's scene test registers each previewed region it holds.

@@ -24,7 +24,7 @@ prerequisites:
 | `BulkActionRan` | A bulk run on one record, with its changes and what the run on that record reported. A record that the run skipped or rolled back dispatches none. |
 | `PageSaved` | A save of a [schema page](../pages/schema-pages.md) that changes a field from what its `mount` gave, with those fields. A save that changes nothing dispatches none. |
 | `ResourceActionRan` | A resource action's run on no record, from one of the resource's headers or its toolbar. |
-| `PageActionRan` | A header action's run on a schema page, a [custom page](../pages/custom-pages.md) or a [dashboard](../widgets/dashboards.md). |
+| `PageActionRan` | A header action's run on a schema page, a [custom page](../pages/custom-pages.md) or a [dashboard](../../widgets/dashboards.md). |
 | `PanelActionRan` | A run of the panel's own action: the user menu's, the tenant menu's, a second factor's, or a `PanelAction` that `Panel::action` adds. |
 
 | Field | Type | Meaning |

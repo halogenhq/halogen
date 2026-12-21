@@ -1,5 +1,5 @@
 // Package admin holds the panel whose home is the orders list, of the page
-// "Build a dashboard" (docs/go/widgets/dashboards.md).
+// "Build a dashboard" (docs/widgets/dashboards.md).
 package admin
 
 //#region widgets/dashboards/9

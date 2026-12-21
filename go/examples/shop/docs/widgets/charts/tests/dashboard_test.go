@@ -1,5 +1,5 @@
 // Package tests holds the test of the page "Chart widgets"
-// (docs/go/widgets/charts.md).
+// (docs/widgets/charts.md).
 package tests
 
 //#region widgets/charts/13

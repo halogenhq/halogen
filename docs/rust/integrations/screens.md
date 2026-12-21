@@ -43,7 +43,7 @@ The model names a resource and a query for each part, with the arguments that `l
 
 Each part takes the screen's whole width unless its `width` is `half` or `third`, where the screen is wide enough.
 
-A figure computes what a typed [`Stat`](../widgets/stats.md), [`Trend`](../widgets/charts.md#trends) or [`Partition`](../widgets/charts.md#partitions) computes over the same records, in the same query. `count` takes no column, and the others take a number column. A figure wears its column's number format, such as an amount in dollars.
+A figure computes what a typed [`Stat`](../../widgets/stats.md), [`Trend`](../../widgets/charts.md#trends) or [`Partition`](../../widgets/charts.md#partitions) computes over the same records, in the same query. `count` takes no column, and the others take a number column. A figure wears its column's number format, such as an amount in dollars.
 
 A chart over a `date` buckets the records by `interval`, a `day` unless set, `week`, `month` or `year`, and covers the last 30 buckets unless `last` sets another number. A chart `by` a column with options has a group for each option, in their order, with `0` for one that no record holds. A boolean's groups are **Yes** and **No**. A chart `by` a relation, such as `customer`, groups the records by their foreign key and names each group by the related record's title. The table must show that relation's column. Rows without a value count under **Other**.
 
@@ -93,6 +93,6 @@ The server checks a screen against the contract's schema each time it resolves o
 ## See also
 
 - How-to: [Add the in-panel assistant](assistant.md)
-- Reference: [Chart widgets](../widgets/charts.md)
+- Reference: [Chart widgets](../../widgets/charts.md)
 - Reference: [Assistant protocol](../../shared/assistant-protocol.md)
 - Testing: [Test the assistant](../testing/assistant.md)

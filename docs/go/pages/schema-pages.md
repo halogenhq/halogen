@@ -114,7 +114,7 @@ Replace `Unique` with `UniqueIn`. Leave creating and editing a category to its r
 
 ## Show a table under the form
 
-A report without input fields takes `struct{}` as its data and no `Form`. `LowStockPage` places a [table widget](../widgets/table-widgets.md) in its footer, which shows the products with fewer than ten units, lowest first.
+A report without input fields takes `struct{}` as its data and no `Form`. `LowStockPage` places a [table widget](../../widgets/table-widgets.md) in its footer, which shows the products with fewer than ten units, lowest first.
 
 ::include[../../../go/examples/shop/docs/pages/schema-pages/admin/low_stock.go#pages/schema-pages/4]{meta='title="admin/low_stock.go"'}
 

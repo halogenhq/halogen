@@ -98,7 +98,7 @@ Edit forms merge saves independently of `auto_refresh`. Unchanged fields take th
 ## See also
 
 - How-to: [Set up broadcasting](set-up.md)
-- Reference: [Stats widgets](../widgets/stats.md)
+- Reference: [Stats widgets](../../widgets/stats.md)
 - How-to: [Handle concurrent edits](../resources/stale-saves.md)
 - Testing: [Test events and notifications](../testing/events-and-notifications.md)
 - Explanation: [Where a panel spends its time](../concepts/performance.md)

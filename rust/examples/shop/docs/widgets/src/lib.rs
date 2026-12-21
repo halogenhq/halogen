@@ -1,4 +1,4 @@
-//! The samples of docs/rust/widgets, which the pages include by region.
+//! The samples of docs/widgets, which the pages include by region.
 
 // The samples keep the reader's private items, which nothing calls.
 #![allow(dead_code)]

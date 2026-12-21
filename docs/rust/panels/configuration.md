@@ -37,7 +37,7 @@ Chain the methods below on the builder. For time intervals, pass a `std::time::D
 | `resources_with`                  | No additions           | Add [actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) after plugins register their resources. |
 | `page`, `page_with`               | None                   | Register a [schema page](../pages/schema-pages.md), optionally changing its slug or navigation item.                                            |
 | `custom_page`, `custom_page_with` | None                   | Register a [custom page](../pages/custom-pages.md) with its own defaults or panel-specific options.                                             |
-| `dashboard`                       | None                   | Register a [dashboard](../widgets/dashboards.md). An empty slug makes it the home page.                                                         |
+| `dashboard`                       | None                   | Register a [dashboard](../../widgets/dashboards.md). An empty slug makes it the home page.                                                         |
 | `widget`, `widget_with`           | None                   | Append a widget to the home dashboard and optionally configure its placement.                                                                   |
 | `home_url`, `home_url_with`       | No override            | Send visits to the panel root to a fixed URL or one chosen for the user.                                                                        |
 | `profile`                         | None                   | Put the user's [profile page](../users-and-access/profile.md) in the account menu.                                                              |

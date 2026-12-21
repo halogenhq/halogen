@@ -60,7 +60,7 @@ When the order's edit form writes the lines already, as a [has-many repeater](..
 
 ## Retain parent context in other operations
 
-On the nested list, a [widget's](../widgets/index.md) `Context::scope` narrows the child's query to the order. An export holds that order's lines alone. Queued exports, imports and actions find the parent again in their job and repeat the checks.
+On the nested list, a [widget's](../../widgets/index.md) `Context::scope` narrows the child's query to the order. An export holds that order's lines alone. Queued exports, imports and actions find the parent again in their job and repeat the checks.
 
 Saved views belong to `orders/order-items`. A view leaves out the parent's key, so a user reuses its search, filters and sort on another order.
 

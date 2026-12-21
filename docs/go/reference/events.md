@@ -27,7 +27,7 @@ These types live in `halogenhq.dev/halogen`.
 | `BulkActionRan` | A bulk action's run on one record, with its changes and what the action reported of that record. `Batch` names the run. A record that the run skipped or rolled back fires none. |
 | `PageSaved` | A save of a [schema page](../pages/schema-pages.md) that changes its form's values from what `MountFunc` gave. A save that changes nothing fires none. |
 | `ResourceActionRan` | A resource's action runs on no record, from one of the resource's headers or its toolbar. |
-| `PageActionRan` | A header action runs on a schema page, a [custom page](../pages/custom-pages.md) or a [dashboard](../widgets/dashboards.md). |
+| `PageActionRan` | A header action runs on a schema page, a [custom page](../pages/custom-pages.md) or a [dashboard](../../widgets/dashboards.md). |
 | `PanelActionRan` | One of the panel's own actions runs: the user menu's, the tenant menu's, a second factor's, or an `action.Panel` that the panel's `Actions` adds. |
 
 The record and record action events carry these fields:

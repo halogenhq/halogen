@@ -1,6 +1,6 @@
 # Halogen documentation outline
 
-Use this outline to decide where a subject belongs. The bands and sections follow `docs/rust/meta.json`. Each table follows its folder's `meta.json`, which also sets the sidebar groups. A slug names a Markdown file. Read its front matter for the title and page type. Each section opens with `index`.
+Use this outline to decide where a subject belongs. The bands and sections follow `docs/rust/meta.json`. Each table follows its folder's `meta.json`, which also sets the sidebar groups. A slug names a Markdown file: `docs/<section>/<page>.md` for a section written once for every language, such as `widgets`, and `docs/rust/<section>/<page>.md` with its Go page for the others. Read its front matter for the title and page type. Each section opens with `index`.
 
 Rust covers the full outline. Go keeps the same slugs, titles, types and ordered H2 and H3 anchors for the pages it can verify. A blank Go cell means both languages teach the same procedure with their own APIs. A † keeps the headings but gives Go its own steps. `Rust only` marks a historic upgrade guide, which Go doesn't have. `docs/go/known-missing.json` lists every other missing counterpart. Shared has one copy for both sidebars.
 

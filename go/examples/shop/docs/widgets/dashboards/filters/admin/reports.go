@@ -1,5 +1,5 @@
 // Package admin holds the reports dashboard with its filters, of the page
-// "Build a dashboard" (docs/go/widgets/dashboards.md).
+// "Build a dashboard" (docs/widgets/dashboards.md).
 package admin
 
 //#region widgets/dashboards/5

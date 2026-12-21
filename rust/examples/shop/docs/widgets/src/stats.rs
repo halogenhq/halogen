@@ -1,4 +1,4 @@
-//! The samples of docs/rust/widgets/stats.md.
+//! The samples of docs/widgets/stats.md.
 
 pub mod usage {
     //#region widgets/stats/1

@@ -272,7 +272,7 @@ Actions are types, and [Actions](../actions/index.md) covers their definition, a
 
 ## Dashboards and widgets
 
-Dashboards and widgets are values and types, and [Dashboards and widgets](../widgets/index.md) covers their content.
+Dashboards and widgets are values and types, and [Dashboards and widgets](../../widgets/index.md) covers their content.
 
 | Filament 6 | Halogen |
 |---|---|

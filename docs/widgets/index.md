@@ -10,6 +10,9 @@ related:
 prerequisites:
   - concepts/authorization
 filament: Dashboard
+api:
+  rust: halogen::Dashboard
+  go: halogenhq.dev/halogen.Dashboard
 ---
 
 Use a dashboard to put the figures people check together on one page. Shop's home dashboard starts with revenue, orders, customers and average order value. Below those cards, the team can compare weekly revenue and see how many orders are at each stage.
@@ -27,21 +30,41 @@ Shop dashboard
 
 ## Page and content
 
+:::rust
 `ShopDashboard` implements `PanelPage` for the user type and path. Its `Dashboard` implementation registers the widgets in reading order. The overview loads with the page. Each chart uses its default loading behavior.
+:::
 
-::include[../../../rust/examples/shop/src/admin/dashboard.rs#widgets/index/2]{meta='title="src/admin/dashboard.rs"'}
+:::go
+`ShopDashboard` names its slug and its filters type, and lists its widgets in reading order. The overview loads with the page, with `Eager`. Each chart uses its default loading behavior.
+:::
 
-Register `dashboard::<ShopDashboard>()` on the panel. The empty slug gives it the panel's home URL. Give additional dashboards distinct slugs and choose who can open each one.
+::include[../../rust/examples/shop/src/admin/dashboard.rs#widgets/index/2]{meta='title="src/admin/dashboard.rs"'}
 
+::include[../../go/examples/shop/admin/dashboard.go#widgets/index/2]{meta='title="admin/dashboard.go"'}
+
+:rust[Register `dashboard::<ShopDashboard>()` on the panel.]:go[List it with the panel's `Dashboards(ShopDashboard())`.] The empty slug gives it the panel's home URL. Give additional dashboards distinct slugs and choose who can open each one.
+
+:::rust
 The same widget can appear on a schema page or beside records on List, Edit and View. Use the page context when its figures should reflect a specific record or list filter.
+:::
+
+:::go
+The same widget can appear on a [schema page](../rust/pages/schema-pages.md) or beside records on List, Edit and View, through the `HeaderWidgets` and `FooterWidgets` of the page or the resource. Use the page context when its figures should reflect a specific record or list filter.
+:::
 
 ## Why it works this way
 
+:::rust
 As in Filament, a dashboard arranges separate widgets. Each widget owns its query and content. The dashboard supplies shared filters and layout. Rust checks that the dashboard and widgets agree on user and filter types.
+:::
 
-Most widgets fetch their data separately. Charts wait until visible. Use eager loading when a figure belongs in the initial response. If a content request fails, the user can retry that widget.
+:::go
+As in Filament, a dashboard arranges separate widgets. Each widget owns its query and content, and the dashboard supplies shared filters and layout. A widget is a type whose `Content` method names its user and filters types. The boot refuses a widget whose user or filters don't match its page's, with a problem in the error that `laravel.New` returns.
+:::
 
-Apply [authorization](../concepts/authorization.md) before computing private figures. Scope aggregate queries with `context.scope`. A visibility ability controls what the server sends. A container width controls what the page displays.
+Most widgets fetch their data separately. Charts wait until visible. Use :rust[eager loading]:go[`Eager`] when a figure belongs in the initial response. If a content request fails, the user can retry that widget.
+
+Apply [authorization](../rust/concepts/authorization.md) before computing private figures. :rust[Scope aggregate queries with `context.scope`.]:go[Scope aggregate queries with the widget context's `Scope`.] A visibility ability controls what the server sends. A container width controls what the page displays.
 
 ## Guides
 
@@ -56,6 +79,6 @@ Apply [authorization](../concepts/authorization.md) before computing private fig
 
 ## See also
 
-- How-to: [Add widgets to resource pages](../resources/widgets.md)
-- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
-- Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)
+- How-to: [Add widgets to resource pages](../rust/resources/widgets.md)
+- How-to: [Build a page from fields, tables and widgets](../rust/pages/schema-pages.md)
+- Testing: [Test pages, dashboards and widgets](../rust/testing/pages-and-widgets.md)
