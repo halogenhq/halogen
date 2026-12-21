@@ -26,10 +26,10 @@ List the panel in `laravel.Options.Packages` in `bootstrap/app.go`. The tables g
 
 | Setter | Default | What you set |
 |---|---|---|
-| `NewPanel(id, access)` | Required | The ID, which names the path, the routes and the root view, and the [admission ability](../users-and-access/panel-access.md). See [several panels](multiple-panels.md). |
+| `NewPanel(id, access)` | Required | The ID, which names the path, the routes and the root view, and the [admission ability](../../users-and-access/index.md#panel-access). See [several panels](multiple-panels.md). |
 | `Path`, `Domain` | `/<id>`, every host | Mount path and optional host |
 | `Renderer` | None | Renderer required for browser pages |
-| `AuthorizeFunc` | No hooks | [Answers to policy checks](../users-and-access/policies.md) ahead of the policies |
+| `AuthorizeFunc` | No hooks | [Answers to policy checks](../../users-and-access/policies.md) ahead of the policies |
 | `Resources` | Empty | [Resources](../resources/index.md), in the navigation's order |
 | `ResourcesFunc` | No functions | [Actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) on every resource, at boot |
 | `Pages` | Empty | [Schema pages](../pages/schema-pages.md), each a value configured for this panel |
@@ -37,7 +37,7 @@ List the panel in `laravel.Options.Packages` in `bootstrap/app.go`. The tables g
 | `Dashboards` | None | The [home dashboard](../../widgets/dashboards.md), at the empty slug, and the others |
 | `Widgets` | None | Home dashboard widgets, after its own |
 | `HomeURL`, `HomeURLFunc` | No override | Fixed or per-user home destination |
-| `Profile` | None | [Account page](../users-and-access/profile.md) |
+| `Profile` | None | [Account page](../../users-and-access/profile.md) |
 
 Choose one owner for the panel root: a home dashboard conflicts with a home URL. The boot also rejects duplicate and reserved slugs. IDs and derived labels follow the contract's naming rule, and a resource's slug is pluralized from its model's name.
 
@@ -86,25 +86,25 @@ Each file field enforces its own size limit too. The panel prunes its files ever
 
 | Setter | Default | What you set |
 |---|---|---|
-| `Login` | Built-in login | A [login page](../users-and-access/customize-auth-pages.md) whose form lays out the login, the password and **Remember me** with your components |
+| `Login` | Built-in login | A [login page](../../users-and-access/login.md#customize-auth-pages) whose form lays out the login, the password and **Remember me** with your components |
 | `WithoutLogin` | Login on | The application's login, the route named `login` |
 | `LoginField` | `email` | The user's attribute that they log in with |
 | `LoginRouteSlug` | `login` | Login path segment |
-| `LoginRateLimit` | Five failures a minute per network, an IPv4 address or an IPv6 `/64` | [Credential throttling](../users-and-access/login.md#limit-failed-logins) |
-| `Timebox` | 500 milliseconds | [Every login attempt and reset request takes as long](../users-and-access/login.md#make-every-attempt-take-as-long) |
-| `PasswordReset` | Off | [Recovery links](../users-and-access/password-reset.md) |
+| `LoginRateLimit` | Five failures a minute per network, an IPv4 address or an IPv6 `/64` | [Credential throttling](../../users-and-access/login.md#limit-failed-logins) |
+| `Timebox` | 500 milliseconds | [Every login attempt and reset request takes as long](../../users-and-access/login.md#make-every-attempt-take-as-long) |
+| `PasswordReset` | Off | [Recovery links](../../users-and-access/registration.md#password-reset) |
 | `PasswordResetPages` | Built-in pages | Your own request and reset pages |
 | `RequestPasswordResetRouteSlug` | `forgot-password` | Request form segment |
 | `ResetPasswordRouteSlug` | `reset-password` | Reset form segment |
-| `Registration` | Off | [Guest sign-up](../users-and-access/registration.md) |
+| `Registration` | Off | [Guest sign-up](../../users-and-access/registration.md) |
 | `RegistrationRouteSlug` | `register` | Sign-up segment |
-| `EmailVerification` | Off | [Verified-address gate](../users-and-access/email-verification.md) |
-| `EmailChangeVerification` | Off | [Verify replacement addresses](../users-and-access/email-change.md) |
-| `SocialLogin` | Off | [Provider buttons](../users-and-access/social-login.md) |
-| `MultiFactorAuthentication`, `MultiFactorAuthenticationProvider` | Off | [Second factors](../users-and-access/mfa.md), set up on the profile |
-| `PasswordConfirmation` | Three hours | [Recent identity confirmation](../users-and-access/password-confirmation.md) |
-| `Impersonation` | Off | [Act as another user](../users-and-access/impersonation.md) |
-| `GuestAccess` | Off | [Public read policies](../users-and-access/guest-access.md) |
+| `EmailVerification` | Off | [Verified-address gate](../../users-and-access/registration.md#email-verification) |
+| `EmailChangeVerification` | Off | [Verify replacement addresses](../../users-and-access/profile.md#email-change) |
+| `SocialLogin` | Off | [Provider buttons](../../users-and-access/social-login.md) |
+| `MultiFactorAuthentication`, `MultiFactorAuthenticationProvider` | Off | [Second factors](../../users-and-access/mfa.md), set up on the profile |
+| `PasswordConfirmation` | Three hours | [Recent identity confirmation](../../users-and-access/profile.md#password-confirmation) |
+| `Impersonation` | Off | [Act as another user](../../users-and-access/impersonation.md) |
+| `GuestAccess` | Off | [Public read policies](../../users-and-access/authorization.md#guest-access) |
 | `WithoutRevealablePasswords` | Reveal controls on | Hide the account forms' password reveals |
 
 Each feature checks what it needs of the user type at boot, such as `auth.MustVerifyEmail` and `mail.Recipient` for email verification. Multi-factor authentication requires a profile. Panels with tenants refuse guest access. Account slugs must be valid segments, distinct from the panel's destinations.
@@ -163,19 +163,19 @@ Each feature checks what it needs of the user type at boot, such as `auth.MustVe
 
 | Setter | Default | What you set |
 |---|---|---|
-| `Tenant[T]` | No tenants | [Model and membership](../tenancy/set-up.md) |
+| `Tenant[T]` | No tenants | [Model and membership](../../users-and-access/tenancy.md#set-up) |
 | `TenantSlugAttribute` | Model route key | Path binding column |
 | `TenantRoutePrefix` | None | Segment before the tenant key |
-| `TenantDomain` | Path routing | [Host pattern](../tenancy/domains.md) |
+| `TenantDomain` | Path routing | [Host pattern](../../users-and-access/tenant-pages.md#domains) |
 | `TenantMiddleware` | None | Middleware after identification |
-| `TenantMenuItems` | No application items | [Tenant commands](../tenancy/tenant-pages.md) |
+| `TenantMenuItems` | No application items | [Tenant commands](../../users-and-access/tenant-pages.md) |
 | `WithoutTenantSwitcher`, `WithoutTenantMenu` | Both shown | Omit the list or the whole menu |
 | `TenantRegistration`, `TenantProfile` | None | Tenant lifecycle pages |
-| `TenantBillingProvider` | None | [Billing adapter](../tenancy/billing.md) |
+| `TenantBillingProvider` | None | [Billing adapter](../../users-and-access/tenant-pages.md#billing) |
 | `TenantBillingRouteSlug` | `billing` | Billing endpoint segment |
 | `RequiresTenantSubscription` | Off | Gate tenant requests |
 
-Every model-backed resource in a tenant panel declares [ownership](../tenancy/ownership.md) or sharing. Host routing can't combine with `TenantSlugAttribute` or `TenantRoutePrefix`.
+Every model-backed resource in a tenant panel declares [ownership](../../users-and-access/tenancy.md#ownership) or sharing. Host routing can't combine with `TenantSlugAttribute` or `TenantRoutePrefix`.
 
 ## Registered features and extensions
 

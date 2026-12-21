@@ -144,7 +144,7 @@ Some setters add to what the panel holds. Others hold one value, which the panel
 | `content_security_policy` | Sources to allow in a directive, beside those allowed before |
 | `widget`, `widget_with` | [Home dashboard widgets](#widgets) after the dashboard's own |
 | `resources_with` | [Actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) on every resource, the plugins' resources among them, after those added before |
-| `authorize_with` | An [authorization hook](../resources/authorization.md#answer-before-the-policies) that answers before the policies, after the hooks added before |
+| `authorize_with` | An [authorization hook](../../users-and-access/authorization.md#answer-before-the-policies) that answers before the policies, after the hooks added before |
 | `catalog` | A [catalog](#labels-and-translations), which the panel registers once, however many plugins add it |
 
 `SupplierCatalog` adds the **Catalog** group and a link to the supplier's catalog. It also allows the supplier's product images with `Directive::ImgSrc`.
@@ -153,7 +153,7 @@ Some setters add to what the panel holds. Others hold one value, which the panel
 
 Shop gives **Catalog** the `Store` icon, so the group keeps its icon and place, and the link joins its items. On a panel without that group, the plugin adds it with `Package`. The panel's policy keeps every source that the panel allowed, since the setter only adds.
 
-A [second factor's provider](../users-and-access/mfa.md#add-a-provider-of-your-own) whose ID another provider has fails the boot, whoever adds it.
+A [second factor's provider](../../users-and-access/mfa.md#add-a-provider-of-your-own) whose ID another provider has fails the boot, whoever adds it.
 
 ### Settings of one value
 

@@ -8,7 +8,7 @@ related:
   - widgets/charts
   - testing/pages-and-widgets
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 filament: Dashboard
 api:
   rust: halogen::Dashboard
@@ -64,7 +64,7 @@ As in Filament, a dashboard arranges separate widgets. Each widget owns its quer
 
 Most widgets fetch their data separately. Charts wait until visible. Use :rust[eager loading]:go[`Eager`] when a figure belongs in the initial response. If a content request fails, the user can retry that widget.
 
-Apply [authorization](../rust/concepts/authorization.md) before computing private figures. :rust[Scope aggregate queries with `context.scope`.]:go[Scope aggregate queries with the widget context's `Scope`.] A visibility ability controls what the server sends. A container width controls what the page displays.
+Apply [authorization](../users-and-access/authorization.md#policies-and-scopes) before computing private figures. :rust[Scope aggregate queries with `context.scope`.]:go[Scope aggregate queries with the widget context's `Scope`.] A visibility ability controls what the server sends. A container width controls what the page displays.
 
 ## Guides
 

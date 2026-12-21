@@ -78,7 +78,7 @@ Two columns that take no null always require a record. When both are `Option`s, 
 
 ### Who sees and changes it [#access]
 
-`visible_for` leaves the relation and its record out of the page for a user whom the ability denies, and the server neither validates nor writes it. `editable_for` shows it read-only to that user. [Control who sees and changes a field](field-authorization.md) covers both.
+`visible_for` leaves the relation and its record out of the page for a user whom the ability denies, and the server neither validates nor writes it. `editable_for` shows it read-only to that user. [Control who sees and changes a field](../../users-and-access/authorization.md#field-authorization) covers both.
 
 [`visible_for` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelect.html#method.visible_for)
 
@@ -175,5 +175,5 @@ In a list's items, request the options of the item field's path, `options::<Caro
 - Reference: [Relationship selects](relationship-select.md)
 - Reference: [Repeater](repeater.md)
 - How-to: [Make options follow other fields](dependent-options.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test forms](../testing/forms.md)

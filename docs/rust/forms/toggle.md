@@ -66,7 +66,7 @@ Start **Featured** on when the team usually promotes products as it adds them. T
 
 ### Initial value from the user [#default_with]
 
-To feature products by default only for admins, import `crate::models::User` and pass the signed-in user to the check. A default leaves the choice editable. Use [field access](field-authorization.md) to restrict changes.
+To feature products by default only for admins, import `crate::models::User` and pass the signed-in user to the check. A default leaves the choice editable. Use [field access](../../users-and-access/authorization.md#field-authorization) to restrict changes.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/4]{meta='title="src/admin/resources/products.rs"'}
 

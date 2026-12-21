@@ -6,7 +6,7 @@ related:
   - realtime/set-up
   - resources/stale-saves
   - realtime/collaborative-editing
-  - forms/field-authorization
+  - users-and-access/authorization
 prerequisites:
   - realtime
 ---
@@ -54,6 +54,6 @@ If names appear at the top only, check whether Reverb accepts client events and 
 ## See also
 
 - Reference: [Broadcast wire data](../../shared/broadcasts.md)
-- How-to: [Authorize fields](../forms/field-authorization.md)
+- How-to: [Authorize fields](../../users-and-access/authorization.md#field-authorization)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test events and notifications](../testing/events-and-notifications.md)

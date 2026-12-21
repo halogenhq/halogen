@@ -28,11 +28,11 @@ Chain the methods below on the builder. For time intervals, pass a `std::time::D
 
 | Method                            | Default                | Use it to                                                                                                                                       |
 | --------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Panel::new`                      | Required               | Supply the [admission ability](../users-and-access/panel-access.md). Use `any_user` to admit every authenticated user.                          |
+| `Panel::new`                      | Required               | Supply the [admission ability](../../users-and-access/index.md#panel-access). Use `any_user` to admit every authenticated user.                          |
 | `id`                              | `Admin`                | [Distinguish panels](multiple-panels.md) before adding pages, plugins or boot callbacks.                                                        |
 | `path`, `domain`                  | `/admin` on every host | Choose the URL prefix and optionally restrict the host.                                                                                         |
 | `renderer`                        | None                   | Select the renderer for a panel with browser pages.                                                                                             |
-| `authorize_with`                  | No override            | Answer an ability check before the [policy](../users-and-access/policies.md) runs.                                                              |
+| `authorize_with`                  | No override            | Answer an ability check before the [policy](../../users-and-access/policies.md) runs.                                                              |
 | `resource`, `configured_resource` | None                   | Register a [resource](../resources/index.md) with its default configuration or a specific value.                                                |
 | `resources_with`                  | No additions           | Add [actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) after plugins register their resources. |
 | `page`, `page_with`               | None                   | Register a [schema page](../pages/schema-pages.md), optionally changing its slug or navigation item.                                            |
@@ -40,7 +40,7 @@ Chain the methods below on the builder. For time intervals, pass a `std::time::D
 | `dashboard`                       | None                   | Register a [dashboard](../../widgets/dashboards.md). An empty slug makes it the home page.                                                         |
 | `widget`, `widget_with`           | None                   | Append a widget to the home dashboard and optionally configure its placement.                                                                   |
 | `home_url`, `home_url_with`       | No override            | Send visits to the panel root to a fixed URL or one chosen for the user.                                                                        |
-| `profile`                         | None                   | Put the user's [profile page](../users-and-access/profile.md) in the account menu.                                                              |
+| `profile`                         | None                   | Put the user's [profile page](../../users-and-access/profile.md) in the account menu.                                                              |
 
 A home dashboard and a home URL both claim the panel root. Choose one. Give each other destination a distinct slug outside the panel's reserved paths.
 
@@ -92,21 +92,21 @@ Each field's `max_size` and the limit of 60 uploads per user per minute still ap
 
 | Method                                                                | Default                             | Purpose                                                                                                                                    |
 | --------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `login`, `without_login`                                              | Built-in login                      | Use [your login page](../users-and-access/customize-auth-pages.md) or send guests to the application's login.                              |
+| `login`, `without_login`                                              | Built-in login                      | Use [your login page](../../users-and-access/login.md#customize-auth-pages) or send guests to the application's login.                              |
 | `login_route_slug`                                                    | `login`                             | Set the login path segment.                                                                                                                |
-| `login_rate_limit`                                                    | 5 failures per minute per network   | Limit [failed logins](../users-and-access/login.md) across accounts.                                                                       |
-| `timebox`                                                             | 500 ms                              | Set a [minimum response time](../users-and-access/login.md#make-every-attempt-take-as-long) for unthrottled login and reset link requests. |
-| `password_reset`, `password_reset_pages`                              | Off                                 | Enable [recovery](../users-and-access/password-reset.md) with built-in or custom pages.                                                    |
+| `login_rate_limit`                                                    | 5 failures per minute per network   | Limit [failed logins](../../users-and-access/login.md) across accounts.                                                                       |
+| `timebox`                                                             | 500 ms                              | Set a [minimum response time](../../users-and-access/login.md#make-every-attempt-take-as-long) for unthrottled login and reset link requests. |
+| `password_reset`, `password_reset_pages`                              | Off                                 | Enable [recovery](../../users-and-access/registration.md#password-reset) with built-in or custom pages.                                                    |
 | `request_password_reset_route_slug`, `reset_password_route_slug`      | `forgot-password`, `reset-password` | Set the request and reset paths.                                                                                                           |
-| `registration`, `registration_route_slug`                             | Off, `register`                     | Supply a [sign-up page](../users-and-access/registration.md) and choose its path.                                                          |
-| `email_verification`                                                  | Off                                 | Require a [verified address](../users-and-access/email-verification.md) to enter.                                                          |
-| `email_change_verification`                                           | Off                                 | [Verify a replacement address](../users-and-access/email-change.md) before applying the change.                                            |
-| `social_login`                                                        | Off                                 | Offer [provider logins](../users-and-access/social-login.md) for a user model implementing `HasSocialLogin`.                               |
-| `multi_factor_authentication`, `multi_factor_authentication_provider` | Off                                 | Configure [second factors](../users-and-access/mfa.md) or add a provider. Register a profile for setup.                                    |
-| `password_confirmation`                                               | 3 hours                             | Set the lifetime of a [confirmation](../users-and-access/password-confirmation.md).                                                        |
+| `registration`, `registration_route_slug`                             | Off, `register`                     | Supply a [sign-up page](../../users-and-access/registration.md) and choose its path.                                                          |
+| `email_verification`                                                  | Off                                 | Require a [verified address](../../users-and-access/registration.md#email-verification) to enter.                                                          |
+| `email_change_verification`                                           | Off                                 | [Verify a replacement address](../../users-and-access/profile.md#email-change) before applying the change.                                            |
+| `social_login`                                                        | Off                                 | Offer [provider logins](../../users-and-access/social-login.md) for a user model implementing `HasSocialLogin`.                               |
+| `multi_factor_authentication`, `multi_factor_authentication_provider` | Off                                 | Configure [second factors](../../users-and-access/mfa.md) or add a provider. Register a profile for setup.                                    |
+| `password_confirmation`                                               | 3 hours                             | Set the lifetime of a [confirmation](../../users-and-access/profile.md#password-confirmation).                                                        |
 | `without_revealable_passwords`                                        | Reveal buttons shown                | Hide the buttons on account forms.                                                                                                         |
-| `impersonation`                                                       | Off                                 | Let authorized users [act as another user](../users-and-access/impersonation.md).                                                          |
-| `guest_access`                                                        | Off                                 | Open [lists and View pages](../users-and-access/guest-access.md) to guests where policies allow.                                           |
+| `impersonation`                                                       | Off                                 | Let authorized users [act as another user](../../users-and-access/impersonation.md).                                                          |
+| `guest_access`                                                        | Off                                 | Open [lists and View pages](../../users-and-access/authorization.md#guest-access) to guests where policies allow.                                           |
 
 A network is one IPv4 address or an IPv6 `/64`. The login handler also limits each login on that network to five failures per minute. Raising `login_rate_limit` for a shared office leaves that second limit in place.
 
@@ -158,17 +158,17 @@ A network is one IPv4 address or an IPv6 `/64`. The login handler also limits ea
 
 | Method                                                 | Default              | Controls                                                    |
 | ------------------------------------------------------ | -------------------- | ----------------------------------------------------------- |
-| `tenant`                                               | Off                  | [Tenant model and membership](../tenancy/set-up.md)         |
+| `tenant`                                               | Off                  | [Tenant model and membership](../../users-and-access/tenancy.md#set-up)         |
 | `tenant_slug_attribute`, `tenant_route_prefix`         | Route key, no prefix | Tenant column in the path and an optional segment before it |
-| `tenant_domain`                                        | Path routing         | [A host per tenant](../tenancy/domains.md)                  |
+| `tenant_domain`                                        | Path routing         | [A host per tenant](../../users-and-access/tenant-pages.md#domains)                  |
 | `tenant_middleware`                                    | No extra layers      | Middleware after membership checks                          |
-| `tenant_menu_items`                                    | No extra items       | [Tenant links and actions](../tenancy/tenant-pages.md)      |
+| `tenant_menu_items`                                    | No extra items       | [Tenant links and actions](../../users-and-access/tenant-pages.md)      |
 | `without_tenant_switcher`, `without_tenant_menu`       | Both visible         | Hide the tenant list or the entire menu.                    |
 | `tenant_registration`, `tenant_profile`                | None                 | Pages for creating and editing tenants                      |
-| `tenant_billing_provider`, `tenant_billing_route_slug` | None, `billing`      | [Billing provider](../tenancy/billing.md) and route segment |
+| `tenant_billing_provider`, `tenant_billing_route_slug` | None, `billing`      | [Billing provider](../../users-and-access/tenant-pages.md#billing) and route segment |
 | `requires_tenant_subscription`                         | Off                  | Require a subscription to use tenant pages and writes.      |
 
-Declare [ownership or sharing](../tenancy/ownership.md) for each model resource. Tenant panels reject guest access. If you choose `tenant_domain`, omit both path settings, `tenant_slug_attribute` and `tenant_route_prefix`.
+Declare [ownership or sharing](../../users-and-access/tenancy.md#ownership) for each model resource. Tenant panels reject guest access. If you choose `tenant_domain`, omit both path settings, `tenant_slug_attribute` and `tenant_route_prefix`.
 
 ## Registered features and extensions
 

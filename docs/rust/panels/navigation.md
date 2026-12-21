@@ -116,6 +116,6 @@ Staff can still open Categories by its URL. To keep them out of the list, change
 
 - **How-to** [Group resources in a cluster](clusters.md)
 - **How-to** [Keep lists, records and widgets live](../realtime/live-data.md)
-- **Explanation** [Policies and record scopes](../concepts/authorization.md)
+- **Explanation** [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - **Reference** [Panel and integration boot errors](../reference/boot-configuration.md#navigation-and-clusters)
 - **Testing** [Test authorization](../testing/authorization.md)

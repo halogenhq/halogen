@@ -81,7 +81,7 @@ Column labels say what each half of a row holds, and hints give examples until t
 
 ## What the user may change
 
-These setters limit editing in the browser. To keep the whole field as it is, make it read-only with `Disabled`, or for some users with `EditableFor`, which the server enforces, as [Control who sees and changes a field](field-authorization.md) shows.
+These setters limit editing in the browser. To keep the whole field as it is, make it read-only with `Disabled`, or for some users with `EditableFor`, which the server enforces, as [Control who sees and changes a field](../../users-and-access/authorization.md#field-authorization) shows.
 
 ### Insertion controls [#without_adding]
 

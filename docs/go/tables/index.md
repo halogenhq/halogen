@@ -8,7 +8,7 @@ related:
   - tables/pagination
   - testing/tables
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 filament: Table
 ---
 
@@ -24,7 +24,7 @@ The badge and the filter share the labels of `models.ProductStatuses`, and the b
 
 ## Query and access
 
-Share `/admin/products?search=headphones&sort=-price&filter[status]=active` to open those results with the highest price first. The minus sign asks for descending order. The server checks [list access and the record scope](../concepts/authorization.md) for whoever opens the link: a denied `ViewAny` answers `403`, and the scope limits counts and tab badges too. A column that `VisibleFor` withholds sends that user neither its values nor its search, sort or filter.
+Share `/admin/products?search=headphones&sort=-price&filter[status]=active` to open those results with the highest price first. The minus sign asks for descending order. The server checks [list access and the record scope](../../users-and-access/authorization.md#policies-and-scopes) for whoever opens the link: a denied `ViewAny` answers `403`, and the scope limits counts and tab badges too. A column that `VisibleFor` withholds sends that user neither its values nor its search, sort or filter.
 
 Only a declared [filter](filter-basics.md) with a usable value narrows the query, and each shows an indicator that removes it. A filter takes up to 1,000 values and 16 levels of nested keys, and the list ignores undeclared ones. Removing the last indicator keeps the defaults off, and **Reset** clears the searches and restores the defaults.
 
@@ -75,7 +75,7 @@ Halogen takes Filament's names for columns and filters. The panel checks at boot
 
 ## See also
 
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - How-to: [Customize the List page](../resources/list-page.md)
 - Reference: [Query strings and saved-view state](../../shared/query.md)
 - Testing: [Test tables](../testing/tables.md)

@@ -11,9 +11,9 @@ import (
 	"halogenhq.dev/halogen"
 
 	"shop/database/factories"
-	domains "shop/docs/tenancy/domains/admin"
-	"shop/docs/tenancy/domains/bootstrap"
-	setup "shop/docs/tenancy/set-up/admin"
+	setup "shop/docs/users-and-access/tenancy/set-up/admin"
+	domains "shop/docs/users-and-access/tenant-pages/domains/admin"
+	"shop/docs/users-and-access/tenant-pages/domains/bootstrap"
 	"shop/models"
 	"shop/tests"
 )

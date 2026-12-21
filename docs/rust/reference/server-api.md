@@ -50,8 +50,8 @@ Prefix each module with `halogen::`. For example, a product's price input uses `
 | [`cluster`](../panels/clusters.md)                      | `Cluster` and its metadata, `ClusterInfo`                                                     |
 | [`custom`](../extending/index.md)                       | Custom components, pages and handlers                                                         |
 | [`i18n`](../panels/languages.md)                        | `Catalog`, `Label` and request locale and time zone helpers                                   |
-| [`auth`](../users-and-access/index.md)                  | Account pages, verification, social login, second factors and impersonation                   |
-| [`tenancy`](../tenancy/index.md)                        | Tenant membership, keys and URLs                                                              |
+| [`auth`](../../users-and-access/index.md)                  | Account pages, verification, social login, second factors and impersonation                   |
+| [`tenancy`](../../users-and-access/tenancy.md)                        | Tenant membership, keys and URLs                                                              |
 | [`csp`](../deployment/csp.md)                           | `Directive` for `Panel::content_security_policy`                                              |
 | `mail`                                                  | Messages for sign-in codes, email changes and discussions                                     |
 
@@ -80,7 +80,7 @@ Use `halogen::json` for JSON maps and values. Leave `halogen::macro_support` to 
 
 In a handler, `halogen::panel::<User>().await?` resolves the panel. Call `AnyPanel::records` with the acting user and a resource path relative to the panel. Use `"orders"` for the order resource. If you register items as a nested resource, include the parent key, as in `"orders/10263/items"`.
 
-The returned `UserRecords` applies the resource's [scope](../resources/scoping.md) and [policies](../resources/authorization.md). A tenant-owned resource has no records outside an active tenant.
+The returned `UserRecords` applies the resource's [scope](../../users-and-access/authorization.md#scoping) and [policies](../../users-and-access/authorization.md). A tenant-owned resource has no records outside an active tenant.
 
 Shop's courier webhook receives an order number. It runs the shipping action as the staff member who handed over the parcel, so the action checks that member's permission.
 
@@ -160,7 +160,7 @@ Call `Resource::identity` on one registration or iterate over `AnyPanel::resourc
 | `cluster()`, `is_simple()`                            | Cluster membership and whether the resource uses modals for writes                   |
 | `default_registration_slug()`                         | Default configuration's slug, when available                                         |
 
-Use `ErasedRecord::downcast_ref` to borrow the concrete model. A mismatch reports the resource and both types and produces a `500` in a handler. For a model query, use the resource's [`scoped_query`](../resources/scoping.md).
+Use `ErasedRecord::downcast_ref` to borrow the concrete model. A mismatch reports the resource and both types and produces a `500` in a handler. For a model query, use the resource's [`scoped_query`](../../users-and-access/authorization.md#scoping).
 
 A plugin can use `Panel::resources_with` to select registrations by identity. It receives `ResourceAdditions` for actions, `PanelColumn` values and [`PanelFilter`](../resources/list-page.md#add-a-filter) queries. The `ColumnValues` callback supplies a page of values by route key. To retrieve a registered plugin, call `halogen::plugin::<P>().await?`.
 

@@ -20,7 +20,7 @@ In `CategoryResource`, mark the name searchable and both columns sortable. `Text
 
 ::include[../../../rust/examples/shop/docs/tables/src/client_side.rs#tables/client-side/1]{meta='title="src/admin/resources/categories.rs"'}
 
-The server checks [access and record scope](../concepts/authorization.md) and applies the tab and filters before sending records. Changing a tab or filter fetches records again. The browser handles global search, column search and sorting within those records. The URL keeps the query.
+The server checks [access and record scope](../../users-and-access/authorization.md#policies-and-scopes) and applies the tab and filters before sending records. Changing a tab or filter fetches records again. The browser handles global search, column search and sorting within those records. The URL keeps the query.
 
 While the browser loads the code for local queries, the list shows a placeholder. Open `?search=ha` and the first rows you see already match the search. The table mounts once, so a selection made on first display survives.
 
@@ -58,5 +58,5 @@ Use [list assertions](../testing/tables.md) to check which categories the server
 
 - How-to: [Build a table over another data source](custom-data.md)
 - How-to: [Paginate and count](pagination.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test in a browser](../testing/browser-tests.md)

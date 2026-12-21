@@ -30,7 +30,7 @@ In `record_sub_navigation`, list `StockPage` after View and Edit. The same file 
 | `relation::<M>()` | View access to the record and the related resource's `view_any` |
 | `resource::<N>()` | View access to the record and the [nested resource](nested-resources.md)'s `view_any` |
 
-The sub-navigation leaves out the items that the user is denied. A direct visit checks [authorization](../concepts/authorization.md) too, and a denial is a `403`. The compiler checks that each page and nested resource belongs to this resource: a page of a product can't be listed under a customer.
+The sub-navigation leaves out the items that the user is denied. A direct visit checks [authorization](../../users-and-access/authorization.md#policies-and-scopes) too, and a denial is a `403`. The compiler checks that each page and nested resource belongs to this resource: a page of a product can't be listed under a customer.
 
 ## Add a record form [#add-a-record-page]
 

@@ -14,7 +14,7 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
-	authorization "shop/docs/resources/authorization/admin"
+	authorization "shop/docs/users-and-access/authorization/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

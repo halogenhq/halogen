@@ -89,7 +89,7 @@ Laravel's own events of `laravel::auth::events` fire beside these, each once. Th
 | A return with a remember cookie | `LoggedIn<U>`, whose `remember` is true |
 | A sign-up | `Registered<U>`, then `LoggedIn<U>` |
 | A reset | `PasswordResetLinkSent<U>` once a link goes out, and `PasswordReset<U>` |
-| A start and a stop of impersonation | `LoggedIn<U>`, which a listener [tells from a login](../users-and-access/impersonation.md#keep-the-acting-session-visible) |
+| A start and a stop of impersonation | `LoggedIn<U>`, which a listener [tells from a login](../../users-and-access/impersonation.md#keep-the-acting-session-visible) |
 
 `LoginFailed::user` holds a user whom the panel denied, and is `None` after a wrong password.
 
@@ -99,15 +99,15 @@ Account events follow the same logging and dispatch. Each carries `panel` and `a
 
 | Event | Dispatched for | Other fields | Level |
 |---|---|---|---|
-| `Registered` | A guest's [registration](../users-and-access/registration.md) | `ip` | `info` |
-| `EmailChangeRequested` | A member's request of an [email change](../users-and-access/email-change.md) | None | `info` |
+| `Registered` | A guest's [registration](../../users-and-access/registration.md) | `ip` | `info` |
+| `EmailChangeRequested` | A member's request of an [email change](../../users-and-access/profile.md#email-change) | None | `info` |
 | `EmailChanged` | A requested address verified | `ip` | `info` |
 | `EmailChangeReverted` | The original address's link that blocks or reverses a change | `ip` | `warn` |
-| `ImpersonationStarted` | A user who starts [impersonation](../users-and-access/impersonation.md) | `impersonated`, `ip` | `warn` |
+| `ImpersonationStarted` | A user who starts [impersonation](../../users-and-access/impersonation.md) | `impersonated`, `ip` | `warn` |
 | `ImpersonationStopped` | A user who returns to their account | `impersonated` | `info` |
-| `PasswordConfirmed` | A [confirmation](../users-and-access/password-confirmation.md) by password or second factor | `ip` | `info` |
+| `PasswordConfirmed` | A [confirmation](../../users-and-access/profile.md#password-confirmation) by password or second factor | `ip` | `info` |
 | `PasswordConfirmationFailed` | A wrong password, code or passkey | `ip` | `warn` |
-| `AccountDeleted` | A user who [deletes their own account](../users-and-access/profile.md#delete-the-account), inside the deletion's transaction | `ip` | `warn` |
+| `AccountDeleted` | A user who [deletes their own account](../../users-and-access/profile.md#delete-the-account), inside the deletion's transaction | `ip` | `warn` |
 
 ## Realtime events
 

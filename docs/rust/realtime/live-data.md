@@ -44,7 +44,7 @@ The panel authorizes subscribers through `view_any` on a resource whose list fol
 
 ### Events under tenants
 
-For [tenants](../tenancy/index.md), include `{tenant}` once in the channel name. On `/admin/acme/orders` the list resolves `orders.{tenant}` to `orders.acme`. An event broadcasting on `orders.{store}` must supply `acme` in its `store` field.
+For [tenants](../../users-and-access/tenancy.md), include `{tenant}` once in the channel name. On `/admin/acme/orders` the list resolves `orders.{tenant}` to `orders.acme`. An event broadcasting on `orders.{store}` must supply `acme` in its `store` field.
 
 `POST {panel}/{tenant}/broadcasting/auth` checks membership and rejects subscriptions to another tenant's channel.
 

@@ -4,7 +4,7 @@ description: Identify other editors, show which fields they have open and preser
 type: how-to
 related:
   - realtime/set-up
-  - forms/field-authorization
+  - users-and-access/authorization
   - resources/stale-saves
   - realtime/collaborative-editing
 prerequisites:
@@ -48,5 +48,5 @@ If the names appear only above the form, check client events and the field's vis
 ## See also
 
 - Reference: [Broadcast wire data](../../shared/broadcasts.md)
-- How-to: [Authorize fields](../forms/field-authorization.md)
+- How-to: [Authorize fields](../../users-and-access/authorization.md#field-authorization)
 - Explanation: [The life of a write](../concepts/writes.md)

@@ -4,8 +4,7 @@ description: Look up the resource macro's arguments, the hooks of ResourceHooks,
 type: reference
 related:
   - resources/create-a-resource
-  - resources/authorization
-  - resources/scoping
+  - users-and-access/authorization
   - resources/labels-and-urls
   - testing/resources
 prerequisites:
@@ -58,7 +57,7 @@ A store resource takes no argument that reads a model's table. The macro refuses
 
 ### Policy and user
 
-`policy` names the resource's [policy](authorization.md), and the operations that the resource offers decide which methods it implements. The View page asks its `view`, or `update` when the policy has none. `user` sets the panel's user type that the policy's methods and the hooks take.
+`policy` names the resource's [policy](../../users-and-access/authorization.md), and the operations that the resource offers decide which methods it implements. The View page asks its `view`, or `update` when the policy has none. `user` sets the panel's user type that the policy's methods and the hooks take.
 
 ### Names
 
@@ -98,7 +97,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 `cluster` adds a [cluster's](../panels/clusters.md) prefix and sub-navigation. A [nested resource](nested-resources.md) names its `parent` and its `parent_relationship`, the child's `#[belongs_to]` relation. It can't be simple, trash its records, join a cluster, take a configuration or declare lenses.
 
-`tenant` and `tenant_ownership_relationship` go together, and `without_tenant_scope` shares the records between every tenant: a resource in a [panel with tenants](../tenancy/index.md) takes one of the two. `requires_tenant_subscription` overrides the panel's [billing](../tenancy/billing.md) check.
+`tenant` and `tenant_ownership_relationship` go together, and `without_tenant_scope` shares the records between every tenant: a resource in a [panel with tenants](../../users-and-access/tenancy.md) takes one of the two. `requires_tenant_subscription` overrides the panel's [billing](../../users-and-access/tenant-pages.md#billing) check.
 
 ## Hooks
 
@@ -115,7 +114,7 @@ The attribute reads `form`, `table`, `configured_table`, `lenses`, `infolist`, `
 | `configured_table` | `Table<M>` and `&Self::Configuration` return a registration's list, `table`'s by default |
 | `infolist` | `Infolist<M> -> Infolist<M>` for View, which shows the form read-only without it |
 | `lenses` | `Vec<Lens<M>>`, the resource's [other lists](lenses.md) |
-| `query` | `Builder<M>`, `Option<&U>` and `&Self::Configuration` return the [scoped](scoping.md) builder |
+| `query` | `Builder<M>`, `Option<&U>` and `&Self::Configuration` return the [scoped](../../users-and-access/authorization.md#scoping) builder |
 | `rules` | `&U, Option<&M> -> Rules<M>` |
 | `form_locked` | `async`, `&M, &U -> Option<String>` with the refusal's reason |
 | `relation_managers` | Takes and returns `RelationManagers<Self>` |

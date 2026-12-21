@@ -3,11 +3,11 @@ title: "Run several panels"
 description: Register separate typed panels, reuse resources and build URLs to the intended panel.
 type: how-to
 related:
-  - tenancy
+  - users-and-access/tenancy
   - actions/placing-actions
   - pages/custom-pages
   - testing/pages-and-widgets
-  - users-and-access/panel-access
+  - users-and-access
 prerequisites:
   - panels
 filament: Panel
@@ -85,6 +85,6 @@ Use [action placement](../actions/placing-actions.md) to offer an action in one 
 
 ## See also
 
-- **How-to** [Set up a tenant-aware panel](../tenancy/set-up.md)
+- **How-to** [Set up a tenant-aware panel](../../users-and-access/tenancy.md#set-up)
 - **Reference** [Panel configuration](configuration.md)
 - **Testing** [Test pages and widgets](../testing/pages-and-widgets.md)

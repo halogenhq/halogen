@@ -20,18 +20,18 @@ Use [panel settings](../panels/configuration.md) for choices that vary by panel 
 | `APP_NAME` | The default brand and page title suffix. Override it with `Panel.BrandName`. |
 | `APP_ENV`, `APP_DEBUG` | Use `production` and `false` for a release. The generated admission rule and [development tools](../getting-started/coding-agents.md) allow only `local` and `testing`. |
 | `APP_KEY` | Share one key across instances. It protects cookies, upload tokens, signed URLs and stored authenticator secrets. |
-| `APP_URL` | The public HTTPS origin for links in mail and notifications. Its host matters for [passkeys](../users-and-access/mfa.md#offer-passkeys). |
+| `APP_URL` | The public HTTPS origin for links in mail and notifications. Its host matters for [passkeys](../../users-and-access/mfa.md#offer-passkeys). |
 | `APP_BASE_PATH` | The application directory if you start the binary elsewhere. |
 | `DATABASE_URL` | A connection for a [driver](databases.md) you register in `laravel.Options.Drivers`. |
 | `SESSION_DRIVER`, `SESSION_LIFETIME` | Use a server-side store such as `database`. The idle timeout defaults to 120 minutes. |
-| `SESSION_SECURE_COOKIE`, `SESSION_DOMAIN` | Set the first to `true` for HTTPS. Set the second to a shared parent such as `.example.com` for [tenant subdomains](../tenancy/domains.md). |
+| `SESSION_SECURE_COOKIE`, `SESSION_DOMAIN` | Set the first to `true` for HTTPS. Set the second to a shared parent such as `.example.com` for [tenant subdomains](../../users-and-access/tenant-pages.md#domains). |
 | `CACHE_STORE` | A store shared by the servers for throttling and session locks. |
 | `FILESYSTEM_DISK` | Private storage for uploads, imports and exports. Override it with `Panel.FilesDisk`. |
 | `QUEUE_CONNECTION` | A connection your [workers](../deployment/workers.md) consume. With `sync`, jobs run in the request. |
 | `BROADCAST_CONNECTION` | Use `reverb` for [live updates](../deployment/realtime.md). |
 | `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | The browser needs the key, host, port and scheme. Keep the secret on the server. |
 | `REVERB_APP_MAX_MESSAGE_SIZE` | Reverb's limit for a client message, in bytes. The default is 10,000. |
-| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` | Pair each [social login](../users-and-access/social-login.md) client with its provider's `_CLIENT_SECRET`. |
+| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` | Pair each [social login](../../users-and-access/social-login.md) client with its provider's `_CLIENT_SECRET`. |
 
 ## Laravel's config sections
 

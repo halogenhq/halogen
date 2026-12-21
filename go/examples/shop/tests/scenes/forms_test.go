@@ -11,7 +11,6 @@ import (
 	colorpicker "shop/docs/forms/color-picker/admin"
 	datetimepicker "shop/docs/forms/date-time-picker/admin"
 	extrainputs "shop/docs/forms/extra-inputs/admin"
-	access "shop/docs/forms/field-authorization/admin"
 	hidden "shop/docs/forms/hidden/admin"
 	phone "shop/docs/forms/one-time-code-input/admin"
 	radio "shop/docs/forms/radio/admin"
@@ -24,6 +23,7 @@ import (
 	validationrules "shop/docs/forms/validation-rules/admin"
 	compose "shop/docs/layouts/compose/admin"
 	content "shop/docs/layouts/content/admin"
+	access "shop/docs/users-and-access/authorization/field-authorization/admin"
 )
 
 func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
@@ -44,11 +44,6 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/date-time-picker/12":   order(datetimepicker.WorkingWeek),
 		"forms/extra-inputs/1":        func() resource { return extrainputs.Orders() },
 		"forms/extra-inputs/2":        func() resource { return extrainputs.Customers() },
-		"forms/field-authorization/1": func() resource { return access.Orders() },
-		"forms/field-authorization/2": order(access.Shipment),
-		"forms/field-authorization/3": order(access.StatusSection),
-		"forms/field-authorization/4": order(access.Placement),
-		"forms/field-authorization/5": func() resource { return access.LockDeliveredOrders() },
 		"forms/hidden/1":              func() resource { return hidden.Orders() },
 		"forms/hidden/2":              product(hidden.ManualForm),
 		"forms/hidden/3":              order(hidden.CounterForm),
@@ -94,6 +89,12 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/validation-rules/1":    product(validationrules.SKUForm),
 		"layouts/compose/6":           customer(compose.NarrowForm),
 		"layouts/content/11":          order(content.DeletionForm),
+
+		"users-and-access/authorization/field-authorization-1": func() resource { return access.Orders() },
+		"users-and-access/authorization/field-authorization-2": order(access.Shipment),
+		"users-and-access/authorization/field-authorization-3": order(access.StatusSection),
+		"users-and-access/authorization/field-authorization-4": order(access.Placement),
+		"users-and-access/authorization/field-authorization-5": func() resource { return access.LockDeliveredOrders() },
 	} {
 		t.Run(id, func(t *testing.T) {
 			halogentest.AssertResourceBoots(t, build())

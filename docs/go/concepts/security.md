@@ -3,24 +3,24 @@ title: Security boundaries and responsibilities
 description: See how a Go panel checks browser writes, personal access tokens and assistant calls, and where your policies and deployment settings apply.
 type: explanation
 related:
-  - concepts/authorization
+  - users-and-access/authorization
   - integrations/access
   - integrations/assistant
   - deployment/csp
   - deployment/checklist
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 ---
 
 A staff member in Shop can ship an order. Only an admin can delete it. Giving the staff member's personal access token a delete scope leaves that decision with `policies.DeleteOrder`. The same rule applies when the assistant proposes the deletion.
 
 ## Identity and operation boundaries
 
-Each panel checks its own [access ability](../users-and-access/panel-access.md), even if the user signed in through another panel. The `viewPanel` that `halogen:install` generates admits signed-in users only during local development and tests. Supply your own rule before deployment. Configure [email verification](../users-and-access/email-verification.md) if you require it.
+Each panel checks its own [access ability](../../users-and-access/index.md#panel-access), even if the user signed in through another panel. The `viewPanel` that `halogen:install` generates admits signed-in users only during local development and tests. Supply your own rule before deployment. Configure [email verification](../../users-and-access/registration.md#email-verification) if you require it.
 
 The login form reports the same failure for an unknown user, a wrong password and a panel denial. Halogen throttles failed attempts by login and network. Check that trusted proxy settings let the panel distinguish client addresses.
 
-On a [tenant panel](../tenancy/index.md), Halogen checks membership and scopes owned resources to the tenant before calling `QueryFunc`. It sets the tenant key on create. Requests for records outside the scope get `404`. The [policy](authorization.md) decides which operations the user can perform on a record in scope.
+On a [tenant panel](../../users-and-access/tenancy.md), Halogen checks membership and scopes owned resources to the tenant before calling `QueryFunc`. It sets the tenant key on create. Requests for records outside the scope get `404`. The [policy](../../users-and-access/authorization.md#policies-and-scopes) decides which operations the user can perform on a record in scope.
 
 Actions check access at execution, including for each record in a bulk action. When a route or job of your own queries a model directly, supply the tenant scope and authorization checks there too.
 
@@ -46,7 +46,7 @@ Connect to the tenant's MCP URL shown alongside the token, such as `/admin/north
 
 ## Data leaving the server
 
-Inspect a page response as a staff member. Shop uses `policies.ViewProductCost` to keep a product's cost entry out of that response. Check [form field access](../forms/field-authorization.md), table columns and your custom props separately.
+Inspect a page response as a staff member. Shop uses `policies.ViewProductCost` to keep a product's cost entry out of that response. Check [form field access](../../users-and-access/authorization.md#field-authorization), table columns and your custom props separately.
 
 Projection selects the record's identity and the values a page declares. `Resource.WithoutProjection` sends the serialized record, including columns a page may never display. Exclude passwords from the model's JSON. A password input starts empty.
 

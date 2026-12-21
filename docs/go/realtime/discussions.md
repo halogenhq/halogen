@@ -8,7 +8,7 @@ related:
   - realtime/set-up
   - testing/events-and-notifications
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 ---
 
 Give each order a discussion of its own, or let the team share a thread on the shipping desk. Readers receive mentions and replies through the [database notifications](../notifications/database.md), so set those up first.
@@ -106,6 +106,6 @@ Post as staff and check the admin's notification, through `halogentest`'s helper
 ## See also
 
 - How-to: [Keep database notifications](../notifications/database.md)
-- Reference: [Policy methods](../users-and-access/policies.md)
+- Reference: [Policy methods](../../users-and-access/policies.md)
 - How-to: [Set up broadcasting](set-up.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)

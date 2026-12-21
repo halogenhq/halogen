@@ -5,7 +5,7 @@ type: tutorial
 related:
   - forms/relationship-select
   - tables/text-column
-  - resources/authorization
+  - users-and-access/authorization
   - tutorial/orders
 prerequisites:
   - tutorial/roles
@@ -49,7 +49,7 @@ Keep your module declarations. Import `FormDefaults`, add **Sales** above **Cata
 
 Sign in as Sam. Open **Sales** and choose **Customers**. Save a name, email and country. Try the same email on a second contact and check the validation message.
 
-Search for part of the name, edit the phone number and sort by **Customer since**. Sam can save those changes. Only Olivia can delete the record. [Resource authorization](../resources/authorization.md) explains how the panel checks each operation.
+Search for part of the name, edit the phone number and sort by **Customer since**. Sam can save those changes. Only Olivia can delete the record. [Resource authorization](../../users-and-access/authorization.md) explains how the panel checks each operation.
 
 ## What you built
 

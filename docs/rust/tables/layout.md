@@ -77,5 +77,5 @@ Read-only users get no selection, reorder controls or table actions. Halogen sup
 
 - Reference: [Column basics](column-basics.md)
 - How-to: [Search a table](search.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test tables](../testing/tables.md)

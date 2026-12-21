@@ -156,7 +156,7 @@ The panel takes more as you enable them:
 - Tenant billing takes its route's slug, `billing` by default.
 - A home dashboard takes `actions` and `fields`.
 
-A panel with tenants puts each tenant's slug where a resource's would stand in another panel. [`tenancy.IsReservedSlug`](../tenancy/tenant-pages.md#register-a-store) checks a tenant's slug against the table, `new`, `manifest.webmanifest` and the account pages' default paths, in any letter case.
+A panel with tenants puts each tenant's slug where a resource's would stand in another panel. [`tenancy.IsReservedSlug`](../../users-and-access/tenant-pages.md#register-a-store) checks a tenant's slug against the table, `new`, `manifest.webmanifest` and the account pages' default paths, in any letter case.
 
 Below a record, `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients` are taken, so neither a [record page](record-pages.md) nor a nested resource may use them.
 

@@ -144,9 +144,9 @@ laravel make:halogen-page StoreSettings --form
 | `--read-only` | A schema page whose entries show what its mount reads |
 | `--custom` | A [custom page](../pages/custom-pages.md), which a component of the asset module renders with typed props |
 | `--element` | With `--custom`, the page's component as a custom element, which every renderer hosts |
-| `--profile` | The logged-in user's [profile](../users-and-access/profile.md), which leads the user menu |
-| `--registration` | The panel's [sign-up page](../users-and-access/registration.md) |
-| `--tenant-registration` | The page that [registers a tenant](../tenancy/tenant-pages.md) |
+| `--profile` | The logged-in user's [profile](../../users-and-access/profile.md), which leads the user menu |
+| `--registration` | The panel's [sign-up page](../../users-and-access/registration.md) |
+| `--tenant-registration` | The page that [registers a tenant](../../users-and-access/tenant-pages.md) |
 | `--tenant-profile` | The current tenant's profile |
 
 A tenant's page takes its model from `--model`, or else from the page's name.

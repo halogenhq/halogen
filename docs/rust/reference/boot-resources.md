@@ -6,7 +6,7 @@ related:
   - reference/boot-errors
   - concepts/type-safety
   - resources/record-pages
-  - tenancy/ownership
+  - users-and-access/tenancy
 prerequisites:
   - concepts/schema-and-renderers
 ---
@@ -337,7 +337,7 @@ Remove the argument, or take the declaration out of its cluster. A nested resour
 the `orders` resource doesn't say whose its records are, in a panel whose tenants are `Store`: own them with `tenant = Store, tenant_ownership_relationship = ..`, or share them between every tenant with `without_tenant_scope`
 ```
 
-Declare the tenant that owns each resource's records, or share them between every tenant with `without_tenant_scope`. [Assign tenant ownership to records](../tenancy/ownership.md) compares the declarations.
+Declare the tenant that owns each resource's records, or share them between every tenant with `without_tenant_scope`. [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership) compares the declarations.
 
 ### A tenant-owned resource in a panel without those tenants
 
@@ -449,7 +449,7 @@ its tenant domain `shop.example.com` isn't a host with one `{tenant}` label, suc
 its tenants answer on their own hosts, `{tenant}.example.com`, where `tenant_route_prefix` has no path to shape: drop it, and find the tenants by their model's route key, as `#[model(route_key = "slug")]` sets it
 ```
 
-Give the host one `{tenant}` label, remove the settings of the path's prefix, and find the tenants by their model's route key. [Serve tenants on their own domains](../tenancy/domains.md) sets one up.
+Give the host one `{tenant}` label, remove the settings of the path's prefix, and find the tenants by their model's route key. [Serve tenants on their own domains](../../users-and-access/tenant-pages.md#domains) sets one up.
 
 ### A subscription that nothing confirms
 
@@ -457,7 +457,7 @@ Give the host one `{tenant}` label, remove the settings of the path's prefix, an
 the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with `.tenant_billing_provider(provider)`
 ```
 
-Register a billing provider that confirms the subscription, as [Require a tenant subscription](../tenancy/billing.md) shows. The message also names each resource and page that requires one.
+Register a billing provider that confirms the subscription, as [Require a tenant subscription](../../users-and-access/tenant-pages.md#billing) shows. The message also names each resource and page that requires one.
 
 ### A billing provider for another model
 
@@ -497,6 +497,6 @@ The panel binds a nested resource's parent from a resource of its own, so a nest
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
 - How-to: [Add pages under a record](../resources/record-pages.md)
-- How-to: [Assign tenant ownership to records](../tenancy/ownership.md)
+- How-to: [Assign tenant ownership to records](../../users-and-access/tenancy.md#ownership)
 - How-to: [Add widgets to resource pages](../resources/widgets.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

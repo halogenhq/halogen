@@ -7,7 +7,7 @@ related:
   - deployment/csp
   - deployment/files
   - concepts/writes
-  - tenancy
+  - users-and-access/tenancy
 prerequisites:
   - concepts/request-lifecycle
 filament: Middleware
@@ -45,7 +45,7 @@ For different cache rules, import `laravel::http::middleware::CacheHeaders`. Thi
 
 ::include[../../../rust/examples/shop/docs/panels/src/middleware.rs#panels/middleware/3]{meta='title="src/admin/mod.rs"'}
 
-Email verification and second-factor checks follow `auth_middleware`. With [guest access](../users-and-access/guest-access.md), that middleware also runs on public lists and View pages. Allow for a missing user there. The subscription check follows `tenant_middleware`.
+Email verification and second-factor checks follow `auth_middleware`. With [guest access](../../users-and-access/authorization.md#guest-access), that middleware also runs on public lists and View pages. Allow for a missing user there. The subscription check follows `tenant_middleware`.
 
 Live validation sends the save's own request with `Precognition: true`, and it passes through all three. `request.is_attempting_precognition()` tells your middleware so, for one that counts saves or records a user's activity. `request.is_precognitive()` is `false` there: the panel's handlers validate these requests themselves, so none of its routes is marked `.precognitive()`. The panel reads the header after your middleware and takes it out of the request, and no handler sees it.
 
@@ -59,6 +59,6 @@ A fixed endpoint wins over a resource slug for the methods that it takes. Give e
 
 ## See also
 
-- **How-to** [Set up a tenant-aware panel](../tenancy/set-up.md)
+- **How-to** [Set up a tenant-aware panel](../../users-and-access/tenancy.md#set-up)
 - **Explanation** [Security boundaries](../concepts/security.md)
 - **Testing** [Test authorization](../testing/authorization.md)

@@ -7,7 +7,7 @@ related:
   - deployment/csp
   - deployment/files
   - concepts/writes
-  - tenancy
+  - users-and-access/tenancy
 prerequisites:
   - concepts/request-lifecycle
 filament: Middleware
@@ -57,6 +57,6 @@ Write transactions, post-save redirects and form defaults belong in [Panel confi
 
 ## See also
 
-- How-to: [Set up a tenant-aware panel](../tenancy/set-up.md)
+- How-to: [Set up a tenant-aware panel](../../users-and-access/tenancy.md#set-up)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)
 - Testing: [Test authorization](../testing/authorization.md)

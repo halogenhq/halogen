@@ -12,7 +12,7 @@ prerequisites:
 filament: Lifecycle hooks
 ---
 
-A [policy](authorization.md) decides who may write. During [the resource write](../concepts/writes.md), the resource's hooks check the record, supply trusted values and run follow-up work. Each hook is a setter of `*halogen.Resource` that takes a function, so a misspelt name or a wrong signature fails to compile.
+A [policy](../../users-and-access/authorization.md) decides who may write. During [the resource write](../concepts/writes.md), the resource's hooks check the record, supply trusted values and run follow-up work. Each hook is a setter of `*halogen.Resource` that takes a function, so a misspelt name or a wrong signature fails to compile.
 
 ## Refuse a validated write
 
@@ -73,7 +73,7 @@ Use [event listeners](../reference/events.md) for shared work. A listener that `
 
 The create and save hooks read a resource's extra input with `form.Extra[OrderInput](ctx)`, once `FormWithExtra` declares it. [Add inputs the record doesn't store](../forms/extra-inputs.md) covers the struct, its defaults and what the fill shows.
 
-Import rows give the extra fields their zero values. Scope the queries that you run in a hook to the tenant yourself, with [`tenancy.Key`](../tenancy/set-up.md#read-the-selected-store).
+Import rows give the extra fields their zero values. Scope the queries that you run in a hook to the tenant yourself, with [`tenancy.Key`](../../users-and-access/tenancy.md#read-the-selected-store).
 
 ## Troubleshooting
 

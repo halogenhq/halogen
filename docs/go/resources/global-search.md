@@ -4,8 +4,7 @@ description: Search a resource's columns and your own sources from the command p
 type: how-to
 related:
   - panels/command-palette
-  - resources/authorization
-  - resources/scoping
+  - users-and-access/authorization
   - testing/resources
 prerequisites:
   - resources
@@ -81,7 +80,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 The search runs as the resource's list does, for the user who types:
 
 - A user whom the policy's `ViewAny` refuses gets no group, and no query runs.
-- The tenant and the resource's [scope](scoping.md) apply, and records in the trash stay out.
+- The tenant and the resource's [scope](../../users-and-access/authorization.md#scoping) apply, and records in the trash stay out.
 - A column that the table withholds from the user isn't searched, so a match never reveals its value. With none left, the resource has no group.
 - A result needs the policy's `View` or `Update` on its record. The browser receives the title, the details and the links, never the record.
 
@@ -151,5 +150,5 @@ When a record that you expect is missing, look at the column's visibility and th
 
 - How-to: [Nest a resource under its parent](nested-resources.md)
 - How-to: [Search a table](../tables/search.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test resource pages and writes](../testing/resources.md)

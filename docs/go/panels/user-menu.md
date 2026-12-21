@@ -24,7 +24,7 @@ Wrap the command with `action.NewPanelAction` and pass it to `navigation.NewActi
 
 A link of `navigation.NewMenuItem` needs a `URL` or a `URLFunc` at boot. Use `Icon`, `Color`, `OpenURLInNewTab` and `VisibleFor` to control presentation and visibility.
 
-A menu action has no record. Its modal can't use relationship fields, uploads or uniqueness checks, which need a resource. In a [tenant panel](../tenancy/index.md), scope the query yourself before changing orders: a model query alone runs across every store.
+A menu action has no record. Its modal can't use relationship fields, uploads or uniqueness checks, which need a resource. In a [tenant panel](../../users-and-access/tenancy.md), scope the query yourself before changing orders: a model query alone runs across every store.
 
 ## Offer the panel's languages
 
@@ -48,7 +48,7 @@ By default, the menu reads `name` and `avatar_url` and falls back to the login a
 
 Users open the menu from the avatar at the end of the top bar. Move it to the sidebar's footer with `UserMenuPosition(schema.UserMenuPositionSidebar)`. Removing the top bar also moves it there. Top navigation keeps it in the bar.
 
-A registered [profile](../users-and-access/profile.md) comes first in the menu. If you call `WithoutUserMenu`, supply another way to log out. The theme and language controls disappear with the menu.
+A registered [profile](../../users-and-access/profile.md) comes first in the menu. If you call `WithoutUserMenu`, supply another way to log out. The theme and language controls disappear with the menu.
 
 ## Retain the right browser state
 
@@ -57,6 +57,6 @@ Logout ends the session and clears the panel's storage under `halogen:`, includi
 ## See also
 
 - How-to: [Translate a panel](languages.md)
-- How-to: [Provide a profile and account page](../users-and-access/profile.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- How-to: [Provide a profile and account page](../../users-and-access/profile.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test account flows](../testing/accounts.md)

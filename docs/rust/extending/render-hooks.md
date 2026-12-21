@@ -74,5 +74,5 @@ Check fixed props against the component's JSON Schema with `assert_custom_props`
 
 - Reference: [Asset modules](asset-modules.md)
 - How-to: [Build a plugin](../plugins/build.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test server extensions](../testing/extensions.md)

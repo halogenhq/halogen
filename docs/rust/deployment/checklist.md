@@ -18,7 +18,7 @@ After migrating, run `./halogen-shop halogen:doctor --strict` with the release's
 
 | Check | How to verify it |
 |---|---|
-| Panel entry | Replace the installer's development rule with [your admission policy](../users-and-access/panel-access.md). Test an admitted user and a denied user. The doctor flags `any_user` outside development. |
+| Panel entry | Replace the installer's development rule with [your admission policy](../../users-and-access/index.md#panel-access). Test an admitted user and a denied user. The doctor flags `any_user` outside development. |
 | Resource access | The compiler checks required policy methods. Test a denied write as well as a permitted one. |
 | Tenant ownership | At boot, each tenant resource needs an owner or an explicit `without_tenant_scope` for shared records. Try a record from another tenant. |
 | Error details | Inspect the deployed settings for `APP_ENV=production` and `APP_DEBUG=false`. |

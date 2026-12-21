@@ -104,7 +104,7 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 
 ## Tenancy
 
-Tenancy is typed by the tenant's model, and [Tenant boundaries](../tenancy/index.md) explains the scope that it adds.
+Tenancy is typed by the tenant's model, and [Tenant boundaries](../../users-and-access/tenancy.md) explains the scope that it adds.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -323,7 +323,7 @@ These capabilities rest on Halogen's contract, its boot checks or its SPA bounda
 | [`halogen:doctor`](commands.md#halogendoctor) | Checks the panel against its database: missing columns, indexes and unsafe defaults |
 | A renderer chosen as a value | `.Renderer(react.New())`, with the bundle embedded in the module and served from your binary |
 | [Custom elements](../extending/custom-elements.md) | Components written once, without a framework, for every renderer |
-| [Projection](../resources/authorization.md) | Each page sends only the columns that its fields, columns and entries show |
+| [Projection](../../users-and-access/authorization.md) | Each page sends only the columns that its fields, columns and entries show |
 | [Optimistic actions](../actions/optimistic.md) | `.Optimistic(..)` shows a run's outcome in its rows at once, or `.OptimisticFunc(..)` from the row as it shows, which sends the row's version; a refused run puts the rows back |
 | [Undo](../actions/undo.md) | A toast takes a run back |
 | [Stale-save protection](../resources/stale-saves.md) | A save of a record changed since it opened shows a merge instead of overwriting |

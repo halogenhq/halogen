@@ -33,7 +33,7 @@ Beside the [personal access tokens](access.md)' store, it writes the OAuth serve
 
 With the prefix `halogen_oauth`, the tables are `halogen_oauth_clients`, `halogen_oauth_consents`, `halogen_oauth_authorization_codes`, `halogen_oauth_tokens` and `halogen_oauth_identities`. They keep the clients, the users' consents, the authorization codes, the tokens and the users that an [identity provider](enterprise.md) vouches for. A consent's row keeps its server's URL in `resource`.
 
-The tables keep the SHA-256 hashes of the codes and of the tokens' secrets, never the secrets, and a refresh token rotates in one transaction. With an identity provider, the panel finds its users by a verified email address. So the user type implements `auth.MustVerifyEmail`, as [email verification](../users-and-access/email-verification.md) describes, or the panel refuses to boot.
+The tables keep the SHA-256 hashes of the codes and of the tokens' secrets, never the secrets, and a refresh token rotates in one transaction. With an identity provider, the panel finds its users by a verified email address. So the user type implements `auth.MustVerifyEmail`, as [email verification](../../users-and-access/registration.md#email-verification) describes, or the panel refuses to boot.
 
 A panel with neither an MCP server nor an HTTP API has nothing for the tokens to reach, so its `Register` returns an error:
 

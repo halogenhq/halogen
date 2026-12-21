@@ -57,7 +57,7 @@ A field binds a control to a typed value. Its shared options tell the user what 
 | [Server action beside the hint](#hint_action) | `hint_action` | an action type | Runs a server action. |
 | [Browser action beside the hint](#hint_client_action) | `hint_client_action` | `ClientAction` | Runs a browser action. |
 
-See [Validation rules](validation-rules.md) for constraints. Use [expressions](expressions.md) for conditions, [abilities](field-authorization.md) for access and [transformation hooks](transforming-values.md) or [live fields](live-fields.md) to change values.
+See [Validation rules](validation-rules.md) for constraints. Use [expressions](expressions.md) for conditions, [abilities](../../users-and-access/authorization.md#field-authorization) for access and [transformation hooks](transforming-values.md) or [live fields](live-fields.md) to change values.
 
 ## Label and help
 

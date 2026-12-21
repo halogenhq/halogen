@@ -8,7 +8,7 @@ related:
   - realtime/set-up
   - testing/events-and-notifications
 prerequisites:
-  - concepts/authorization
+  - users-and-access/authorization
 ---
 
 Give each order a discussion of its own, or let the team share a thread on the shipping desk. Readers receive mentions and replies through the [database notifications](../notifications/database.md).
@@ -101,6 +101,6 @@ Run this test on the panel that registers the discussion store, with the `OrderR
 
 ## See also
 
-- Reference: [Policy methods](../users-and-access/policies.md)
+- Reference: [Policy methods](../../users-and-access/policies.md)
 - How-to: [Broadcast notifications](../notifications/broadcast.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)

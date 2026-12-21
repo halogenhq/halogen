@@ -13,7 +13,7 @@ prerequisites:
 filament: Panel configuration
 ---
 
-Choose who can enter the panel and where they should land. Shop's sales and catalog teams share a dashboard at `/admin`. Packers can use [a separate panel](multiple-panels.md) that opens on Orders. If each store needs the same pages with its own records, start with [tenant boundaries](../tenancy/index.md).
+Choose who can enter the panel and where they should land. Shop's sales and catalog teams share a dashboard at `/admin`. Packers can use [a separate panel](multiple-panels.md) that opens on Orders. If each store needs the same pages with its own records, start with [tenant boundaries](../../users-and-access/tenancy.md).
 
 ## The panel declaration
 
@@ -57,5 +57,5 @@ On a [protected request](../concepts/request-lifecycle.md), admission runs befor
 ## See also
 
 - **Explanation** [Page kinds](../pages/index.md)
-- **How-to** [Decide who may use a panel](../users-and-access/panel-access.md)
+- **How-to** [Decide who may use a panel](../../users-and-access/index.md#panel-access)
 - **Testing** [Smoke tests](../testing/smoke-tests.md)

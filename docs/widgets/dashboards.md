@@ -173,7 +173,7 @@ A page action runs without a record. Once an admin confirms, this one cancels th
 
 ::include[../../go/examples/shop/docs/widgets/dashboards/actions/cancel_unpaid_orders.go#widgets/dashboards/7]{meta='title="admin/cancel_unpaid_orders.go"'}
 
-The handler queries every order. On a scoped panel, apply your [resource scope](../rust/resources/scoping.md) before the update. :rust[An existing dashboard adds the action to its `header_actions` builder.]:go[Register the action in the dashboard's `HeaderActions`.]
+The handler queries every order. On a scoped panel, apply your [resource scope](../users-and-access/authorization.md#scoping) before the update. :rust[An existing dashboard adds the action to its `header_actions` builder.]:go[Register the action in the dashboard's `HeaderActions`.]
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/8]{meta='title="src/admin/reports.rs"'}
 

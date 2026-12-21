@@ -7,7 +7,7 @@ related:
   - actions/key-bindings
   - shared/keyboard-shortcuts
   - panels/navigation
-  - resources/authorization
+  - users-and-access/authorization
 prerequisites:
   - panels
 filament: Global search
@@ -70,5 +70,5 @@ The [binding checks](../actions/key-bindings.md#what-the-boot-check-refuses) rej
 
 - Reference: [Keyboard shortcuts](../../shared/keyboard-shortcuts.md)
 - How-to: [Bind keys to actions](../actions/key-bindings.md)
-- How-to: [Authorize a resource](../resources/authorization.md)
+- How-to: [Authorize a resource](../../users-and-access/authorization.md)
 - Testing: [Test in a browser](../testing/browser-tests.md)

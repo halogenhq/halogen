@@ -60,6 +60,6 @@ Logout ends the session and clears panel storage under `halogen:`, including rec
 ## See also
 
 - **How-to** [Translate a panel](languages.md)
-- **How-to** [Provide a profile and account page](../users-and-access/profile.md)
-- **Explanation** [Policies and record scopes](../concepts/authorization.md)
+- **How-to** [Provide a profile and account page](../../users-and-access/profile.md)
+- **Explanation** [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - **Testing** [Test account flows](../testing/accounts.md)

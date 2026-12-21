@@ -20,7 +20,7 @@ In the categories' `Table`, mark the name searchable and both columns sortable. 
 
 ::include[../../../go/examples/shop/docs/tables/client-side/admin/categories.go#tables/client-side/1]{meta='title="admin/categories.go"'}
 
-The server checks [access and the record scope](../concepts/authorization.md), and applies the [tab](tabs.md) and the [filters](filter-basics.md) before it sends the records. Changing a tab or a filter fetches the records again. The browser runs the table's search, each column's search and the sort over those records, and the URL keeps the query.
+The server checks [access and the record scope](../../users-and-access/authorization.md#policies-and-scopes), and applies the [tab](tabs.md) and the [filters](filter-basics.md) before it sends the records. Changing a tab or a filter fetches the records again. The browser runs the table's search, each column's search and the sort over those records, and the URL keeps the query.
 
 While the browser loads the code for local queries, the list shows a placeholder. Open `?search=ha`, and the first rows on screen already match the search. The table mounts once, so a selection made on first display survives.
 
@@ -59,5 +59,5 @@ In a list test, sign in as a member of the team and check which categories the s
 - How-to: [Search a table](search.md)
 - How-to: [Build a table over another data source](custom-data.md)
 - How-to: [Paginate and count](pagination.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Explanation: [Policies and record scopes](../../users-and-access/authorization.md#policies-and-scopes)
 - Testing: [Test in a browser](../testing/browser-tests.md)

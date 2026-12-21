@@ -4,8 +4,7 @@ description: Look up a Go resource's setters, its hook functions, its URL helper
 type: reference
 related:
   - resources/create-a-resource
-  - resources/authorization
-  - resources/scoping
+  - users-and-access/authorization
   - resources/labels-and-urls
   - testing/resources
 prerequisites:
@@ -55,7 +54,7 @@ A setter that takes nothing, such as `Simple`, turns its feature on, and one who
 
 ### Policy and user
 
-`Policy` takes a `halogen.Policy[M, U]`, whose fields are the application's abilities. A model's resource needs `ViewAny`, `Create`, `Update` and `Delete`, and a store's `ViewAny` alone. `GuestViewAny` stands in for `ViewAny` on a panel with guests. `View` falls back to `Update`, and the others decide the features that read them, such as `Restore` and `ForceDelete` for the trash and `Reorder` for a reorderable table. [Authorize a resource](authorization.md) has the rest.
+`Policy` takes a `halogen.Policy[M, U]`, whose fields are the application's abilities. A model's resource needs `ViewAny`, `Create`, `Update` and `Delete`, and a store's `ViewAny` alone. `GuestViewAny` stands in for `ViewAny` on a panel with guests. `View` falls back to `Update`, and the others decide the features that read them, such as `Restore` and `ForceDelete` for the trash and `Reorder` for a reorderable table. [Authorize a resource](../../users-and-access/authorization.md) has the rest.
 
 `U` is the type that `halogen.For[U]()` names. Every function that a setter takes reads the same user, and a resource of another user type doesn't compile on the panel.
 
@@ -97,7 +96,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 `Cluster` adds a [cluster's](../panels/clusters.md) prefix and sub-navigation. [`ParentResource`](nested-resources.md) takes the parent resource and a function that returns the child's belongs-to field. A nested resource can't be simple, trash its records, join a cluster or take lenses.
 
-`TenantOwnershipRelationship` names what holds a record's tenant, and `WithoutTenantScope` shares the records between every tenant: a resource in a [panel with tenants](../tenancy/index.md) takes one of the two. `RequiresTenantSubscription` and `WithoutTenantSubscription` override the panel's [billing](../tenancy/billing.md) check.
+`TenantOwnershipRelationship` names what holds a record's tenant, and `WithoutTenantScope` shares the records between every tenant: a resource in a [panel with tenants](../../users-and-access/tenancy.md) takes one of the two. `RequiresTenantSubscription` and `WithoutTenantSubscription` override the panel's [billing](../../users-and-access/tenant-pages.md#billing) check.
 
 ## Hooks
 
@@ -114,7 +113,7 @@ A hook is a setter that takes a function, and an unset hook does nothing. `M` is
 | `Table` | `func(p *M) *table.Table`, for the list |
 | `Infolist` | `func(p *M) *entries.Infolist`, for View, which shows the form read-only without it |
 | `Lenses` | `*halogen.Lens[M, U]` values, the resource's [other lists](lenses.md) |
-| `QueryFunc` | `func(ctx, query *model.Builder[M], user *U) *model.Builder[M]`, the [scope](scoping.md) |
+| `QueryFunc` | `func(ctx, query *model.Builder[M], user *U) *model.Builder[M]`, the [scope](../../users-and-access/authorization.md#scoping) |
 | `RulesFunc` | A function that returns a field, and `func(ctx, record *M) ([]validation.Rule, error)` |
 | `FormLockedFunc` | `func(ctx, record *M) (string, error)`, with the refusal's reason |
 | `RelationManagers` | `halogen.RelationManagerItem` values, and `CombineRelationManagersWithFormTabs` puts the form first among their tabs |
