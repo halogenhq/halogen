@@ -20107,7 +20107,7 @@
     {
      "depth": 3,
      "heading": "Low impact",
-     "markdown": "Check [plugins and tests](#resource-identity), [translation drivers](#translation-driver), [key-value types](#key-value-type), [browser code](#core-calls), [boot checks](#reserved-slugs), [themes](#theme-contract) and [changes users see](#display)."
+     "markdown": "Check [plugins and tests](#resource-identity), [schema literals](#schema-literals), [translation drivers](#translation-driver), [key-value types](#key-value-type), [browser code](#core-calls), [boot checks](#reserved-slugs), [themes](#theme-contract), [generated plugin files](#plugin-files) and [changes users see](#display)."
     },
     {
      "depth": 2,
@@ -20203,6 +20203,11 @@
      "depth": 4,
      "heading": "Handle additional pages",
      "markdown": "An exhaustive match on `halogen::schema::PageComponent` fails with E0004. Add a fallback arm such as `_ => return None,` in a lookup that returns an `Option`."
+    },
+    {
+     "depth": 4,
+     "heading": "Complete schema literals",
+     "markdown": "A struct literal of a `halogen::schema` type that names every field gets E0063 for the optional fields that 0.5 adds:\n\n| Type | Field |\n|---|---|\n| `Resource` | `lens` |\n| `Fieldset` and `Group` | `relationship` |\n| `FieldBase` | `translatable` and `required_locales` |\n| `Form`, `Table` and `Infolist` | `locales` |\n| `TableQuery` | `locale` |\n| `CustomColumn` | `lazy` |\n\nEnd each literal with `..Default::default()`, so a later patch's optional field compiles too. A `Fieldset` literal that ends that way draws the fieldset's border, which 0.4's `Default` left out."
     },
     {
      "depth": 2,
@@ -20372,7 +20377,7 @@
     {
      "depth": 3,
      "heading": "Compare generated plugin and theme files",
-     "markdown": "If you maintain a plugin or theme, compare your published `halogen:stubs` templates and release scripts with `make:halogen-plugin --crate` and `make:halogen-theme --crate`. If you adopt the generated layout, move paths that assume a root package to `rust/` and shared assets to `ui/`. The UI build copies into each language's directory. One `vX.Y.Z` tag releases the package of every language.\n\nGenerated crates use MIT and a committed `Cargo.lock`. Replace `rustsec/audit-check` with `cargo machete` and `cargo deny check` using the generated `deny.toml`. Packaging, semver and directory checks skip a patched manifest. Release refuses it."
+     "markdown": "If you maintain a plugin or theme, compare your published `halogen:stubs` templates and release scripts with `make:halogen-plugin --crate` and `make:halogen-theme --crate`. If you adopt the generated layout, move paths that assume a root package to `rust/` and shared assets to `ui/`. The UI build copies into each language's directory. One `vX.Y.Z` tag releases the package of every language.\n\nThe plugin directory's compatibility check names languages. In `.github/workflows/compatibility.yml` of a repository that a 0.4 generator wrote, call the check at `@v2` in place of `@v1`, and pass `language: rust` in place of `edition: rust`.\n\nThe templates name languages too. In the application's `stubs/halogen`, rename the published templates, or publish them again:\n\n| 0.4 | 0.5 |\n|---|---|\n| `plugin.crate.readme.edition.md.stub` | `plugin.crate.readme.language.md.stub` |\n| `{{ readme_editions }}` | `{{ readme_languages }}` |\n| `{{ dependabot_editions }}` | `{{ dependabot_languages }}` |\n| `{{ compatibility_editions }}` | `{{ compatibility_languages }}` |\n| `{{ edition }}` | `{{ language }}` |\n\nGenerated crates use MIT and a committed `Cargo.lock`. Replace `rustsec/audit-check` with `cargo machete` and `cargo deny check` using the generated `deny.toml`. Packaging, semver and directory checks skip a patched manifest. Release refuses it."
     },
     {
      "depth": 2,

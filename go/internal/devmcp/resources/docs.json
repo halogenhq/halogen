@@ -20077,7 +20077,7 @@
     {
      "depth": 3,
      "heading": "Low impact",
-     "markdown": "Inspect [navigation](#navigation-items), [translation drivers](#translation-driver), [stores](#activity-entries), [tests](#conformance-package), [doctor reports](#doctor-report), [browser code](#core-calls), [boot checks](#reserved-slugs), [themes](#theme-contract) and [visible changes](#display)."
+     "markdown": "Inspect [navigation](#navigation-items), [translation drivers](#translation-driver), [stores](#activity-entries), [tests](#conformance-package), [doctor reports](#doctor-report), [browser code](#core-calls), [boot checks](#reserved-slugs), [themes](#theme-contract), [generated plugin files](#plugin-files) and [visible changes](#display)."
     },
     {
      "depth": 2,
@@ -20342,7 +20342,7 @@
     {
      "depth": 3,
      "heading": "Compare generated plugin and theme files",
-     "markdown": "Compare `halogen:stubs` templates and release scripts with `make:halogen-plugin --module` and `make:halogen-theme --module`. In the generated layout the package moves from the root to `go/`. The UI build copies shared assets from `ui/` into each language's directory.\n\nOne `vX.Y.Z` tag publishes every language's package. The Go job tags `go/vX.Y.Z` on that commit. Check generated `go.mod` files for `halogenhq.dev/halogen v0.5.0` when targeting this release. The lint job runs `go mod tidy -diff`, so commit both module files when dependencies change."
+     "markdown": "Compare `halogen:stubs` templates and release scripts with `make:halogen-plugin --module` and `make:halogen-theme --module`. In the generated layout the package moves from the root to `go/`. The UI build copies shared assets from `ui/` into each language's directory.\n\nOne `vX.Y.Z` tag publishes every language's package. The Go job tags `go/vX.Y.Z` on that commit. Check generated `go.mod` files for `halogenhq.dev/halogen v0.5.0` when targeting this release. The lint job runs `go mod tidy -diff`, so commit both module files when dependencies change.\n\nThe plugin directory's compatibility check names languages. In `.github/workflows/compatibility.yml` of a repository that the 0.4 generator wrote, call the check at `@v2` in place of `@v1`, and pass `language: go` in place of `edition: go`.\n\nThe templates name languages too. In the application's `stubs/halogen`, rename the published templates, or publish them again:\n\n| 0.4 | 0.5 |\n|---|---|\n| `plugin.module.readme.edition.md.stub` | `plugin.module.readme.language.md.stub` |\n| `{{ readme_editions }}` | `{{ readme_languages }}` |\n| `{{ dependabot_editions }}` | `{{ dependabot_languages }}` |\n| `{{ compatibility_editions }}` | `{{ compatibility_languages }}` |\n| `{{ edition }}` | `{{ language }}` |"
     },
     {
      "depth": 2,
