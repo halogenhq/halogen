@@ -239,7 +239,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await context.close();
         });
 
-        test("axe finds no violation in a phone's View sheet", async ({ browser }) => {
+        test("axe finds no violation in a phone's Display sheet", async ({ browser }) => {
             const context = await browser.newContext({
                 colorScheme,
                 viewport: { width: 390, height: 844 },
@@ -249,9 +249,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
             const page = await context.newPage();
             await signIn(page, 'admin');
             await page.goto('/admin/forge/comments');
-            await page.getByRole('button', { name: 'View', exact: true }).click();
+            await page.getByRole('button', { name: 'Display', exact: true }).click();
             await page.getByRole('dialog').getByRole('textbox', { name: 'From', exact: true }).waitFor();
-            await audit(page, "a phone's View sheet");
+            await audit(page, "a phone's Display sheet");
             await context.close();
         });
     });

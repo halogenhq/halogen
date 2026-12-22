@@ -614,7 +614,7 @@ test.describe("the panel's details hold (P72)", () => {
                 header.getByRole('link'),
                 main.getByRole('textbox', { name: 'Search', exact: true }),
                 main.getByRole('button', { name: /^Filters/ }),
-                main.getByRole('button', { name: 'View', exact: true }),
+                main.getByRole('button', { name: 'Display', exact: true }),
                 main.getByRole('button', { name: 'Export', exact: true }),
             ]);
             expect(Object.keys(band).length, 'the header and the toolbar have controls').toBeGreaterThan(3);
