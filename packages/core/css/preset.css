@@ -198,6 +198,7 @@
     --container-field-code: var(--field-width-code);
     --container-field-time: var(--field-width-time);
     --container-field-date-time: var(--field-width-date-time);
+    --container-field-select: var(--field-width-select);
 
     /*
      * Sizes of the dialogs' parts: `max-w-full-inset`, the container's width less 1rem on each side, and

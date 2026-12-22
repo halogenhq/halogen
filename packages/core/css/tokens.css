@@ -47,6 +47,7 @@
     --field-width-code: 8rem;
     --field-width-time: 7rem;
     --field-width-date-time: 20rem;
+    --field-width-select: 20rem;
 
     /* Layers, for what doesn't open in the browser's top layer: popovers, menus and dialogs do, and need none. */
     --layer-raised: 1;

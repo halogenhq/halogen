@@ -174,6 +174,7 @@
             "--field-width-code",
             "--field-width-time",
             "--field-width-date-time",
+            "--field-width-select",
             "--layer-raised",
             "--layer-sticky",
             "--layer-shell",

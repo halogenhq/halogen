@@ -126,6 +126,7 @@ Two more tokens grow to 2.75rem on such a device. `--hit` is the area around a s
 | `--topbar-height` | The bar at the top |
 | `--column-min` | The narrowest that a column of a form may be |
 | `--field-width-number`, `--field-width-money`, `--field-width-code`, `--field-width-time`, `--field-width-date-time` | Fields whose value has a known length |
+| `--field-width-select` | The widest that a select without a search may be |
 
 The panel also has methods for the [width of pages and the sidebar](../panels/appearance.md#layout), which need no CSS.
 

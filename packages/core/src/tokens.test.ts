@@ -206,6 +206,7 @@ describe('layout', () => {
         expect(light.get('--field-width-money')).toBe('13rem');
         expect(light.get('--field-width-time')).toBe('7rem');
         expect(light.get('--field-width-date-time')).toBe('20rem');
+        expect(light.get('--field-width-select')).toBe('20rem');
     });
 
     it('stacks the layers in order: raised, sticky, the shell, overlays, toasts', () => {
