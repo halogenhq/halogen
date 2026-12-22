@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator, who books the venues, walks them through their list, the create page and a venue's edit page, and changes the venue's phone number there, which the page then shows; a viewer reads a venue's page and is refused the create page and its delete.",
+    "description": "A moderator, who books the venues, walks them through their list, the create page and a venue's edit page, and changes the venue's phone number there, whose national digits the page then shows in E.164, and is refused a number of a country without venues; a viewer reads a venue's page and is refused the create page and its delete.",
     "persona": "moderator",
     "steps": [
         {
@@ -55,7 +55,7 @@
                     "postal_code": "100000",
                     "city": "Hanoi",
                     "country_code": "VN",
-                    "phone": "+84 24 3826 0199",
+                    "phone": "024 3826 0199",
                     "website": "https://example.com/venues/hanoi",
                     "amenities": [
                         "wifi",
@@ -93,7 +93,49 @@
                 "props": {
                     "record": {
                         "id": 1,
-                        "phone": "+84 24 3826 0199",
+                        "phone": "+842438260199",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1",
+                "inertia": true,
+                "from": "/admin/forge/venues/1/edit",
+                "json": {
+                    "name": "The Forge Loft",
+                    "capacity": 80,
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "phone": "+1 415 555 2671"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/venues/1/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/1/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "errors": {
+                    "phone": "Trường điện thoại không nhận số điện thoại của quốc gia này."
+                },
+                "props": {
+                    "record": {
+                        "id": 1,
+                        "phone": "+842438260199",
                         "$etc": true
                     },
                     "$etc": true

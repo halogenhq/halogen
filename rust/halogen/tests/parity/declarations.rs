@@ -20,13 +20,14 @@ use halogen::form::FormState;
 use halogen::form::{
     AiAccess, Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker,
     DateTimePicker, Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, IconPicker, KeyValue,
-    Language, MarkdownEditor, MarkdownEditorTool, MorphToSelect, MorphToSelectType, OneTimeCodeInput, Operation, Radio,
-    Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput,
-    Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field,
-    prime,
+    Language, MarkdownEditor, MarkdownEditorTool, MorphToSelect, MorphToSelectType, OneTimeCodeInput, Operation,
+    PhoneInput, Radio, Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select, Slider, Slot, Step, Tab,
+    Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem,
+    Wizard, field, prime,
 };
 use halogen::form::{
-    AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
+    AspectRatio, Autocapitalize, Autocomplete, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout,
+    Pattern, PhoneFormat, SplitKey,
 };
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
@@ -892,6 +893,53 @@ fn icon_picker() -> Vec<Built> {
         ),
         picker(),
         picker(),
+    ]
+}
+
+fn phone_input() -> Vec<Built> {
+    let phone = || PhoneInput::new(Post::keywords).label("Phone").default_country("VN");
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((
+                    phone().only(["VN", "SG", "TH"]).helper_text("The box office."),
+                    PhoneInput::new(Post::slug)
+                        .label("Desk")
+                        .required()
+                        .format(PhoneFormat::National)
+                        .autocomplete(Autocomplete::Off)
+                        .default("+842438260199"),
+                ))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Post>::new()
+                .components((phone().format(PhoneFormat::National),))
+                .to_schema(),
+        ),
+        Built::form(Form::<Post>::new().components((phone(),)).to_schema()),
+        Built::table(
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title),
+                    TextColumn::new(Post::category)
+                        .label("Phone")
+                        .phone(PhoneFormat::International),
+                    TextColumn::new(Post::slug).label("Desk").phone(PhoneFormat::National),
+                ))
+                .to_schema(),
+        ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .columns(2)
+                .components((
+                    TextEntry::new(Post::keywords)
+                        .label("Phone")
+                        .phone(PhoneFormat::International),
+                    TextEntry::new(Post::slug).label("Desk").phone(PhoneFormat::National),
+                ))
+                .to_schema(),
+        ),
     ]
 }
 
@@ -3552,6 +3600,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("key-value", key_value),
         ("color-picker", color_picker),
         ("icon-picker", icon_picker),
+        ("phone-input", phone_input),
         ("text-details", text_details),
         ("money-input", money_input),
         ("choice-details", choice_details),

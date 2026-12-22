@@ -40,7 +40,7 @@ The contract, the conformance data outside the browser suite, `@halogenhq/core`,
 - `no-restricted-imports` in the root `.oxlintrc.json`, which refuses a framework's import outside a renderer.
 - `neutrality:check` in the root `package.json`, an `npm ls` that finds no framework under core or the conformance package.
 
-Core may depend on the core packages of Inertia and UI SDK, and on what draws nothing: `marked` and `dompurify` for Markdown, `eventsource-parser` for the assistant's stream. A rule that two renderers would share belongs in core, with its dependency and its test. The renderer imports it from core, with no alias or re-export in between.
+Core may depend on the core packages of Inertia and UI SDK, and on what draws nothing: `marked` and `dompurify` for Markdown, `eventsource-parser` for the assistant's stream, `libphonenumber-js` for phone numbers. A rule that two renderers would share belongs in core, with its dependency and its test. The renderer imports it from core, with no alias or re-export in between.
 
 | Concern | Owner |
 |---|---|
@@ -74,7 +74,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./registry` | The host's components, pages, elements, icons and editor extensions |
 | `./form-session`, `./page-cards`, `./grid`, `./stepper`, `./sortable` | A form's session, its cards, grids, steps and reordering |
 | `./realtime` | The panel's connection, a record's presence and its live form |
-| `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./collaboration` | What one kind of field needs |
+| `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./phone`, `./collaboration` | What one kind of field needs |
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts |
 | `./board`, `./calendar` | Where a card or a record goes on a board and a calendar, and what the move writes |
 | `./record-summaries` | The summaries that a client-side table adds up over the records that it holds |

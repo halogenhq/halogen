@@ -47,7 +47,9 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 				entries.NewTextEntry(&v.Capacity).InlineLabel().Numeric(0).Suffix(" seats").Alignment(schema.AlignmentEnd),
 				entries.NewTextEntry(&v.City),
 				entries.NewTextEntry(&v.CountryCode).Label("Country").CountryName(),
-				entries.NewTextEntry(&v.Phone).Placeholder("No phone"),
+				// Organisers call the venue from their phones on the night, or
+				// paste its number into a message.
+				entries.NewTextEntry(&v.Phone).Phone(schema.PhoneFormatInternational).Copyable().Placeholder("No phone"),
 				entries.NewImageEntry(&v.Photos).
 					Alt("Photo of the venue").
 					Disk("public").
@@ -199,8 +201,9 @@ func venueForm(v *models.Venue) *form.Form {
 			// then adjust by hand.
 			form.NewActions(action.NewFormAction(LocateOnMap{})),
 		),
-		// Organisers paste the venue's number into their phones on the night.
-		form.NewTextInput(&v.Phone).Tel().MaxLength(30).Copyable().ColumnSpan(1),
+		// The venue's own number, which the browser would fill with the
+		// organiser's.
+		form.NewPhoneInput(&v.Phone).DefaultCountry("VN").Only("VN", "SG", "TH").Autocomplete(schema.AutocompleteOff).ColumnSpan(1),
 		form.NewTextInput(&v.Website).URL().PrefixIcon(schema.IconGlobe).MaxLength(255).ColumnSpan(1),
 		// The organisers know the amenities by their icons, and each one
 		// names itself on hover.

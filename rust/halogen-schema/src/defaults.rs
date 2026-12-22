@@ -288,6 +288,7 @@ fn checked() -> Vec<Checked> {
         PanelActionResult,
         PanelTenant,
         PanelUser,
+        PhoneInput,
         ProgressColumn,
         ProgressEntry,
         QueryBuilder,

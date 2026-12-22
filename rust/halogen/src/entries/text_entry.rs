@@ -21,8 +21,8 @@ use crate::model_column::{
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::rich_content::{CustomBlock, replace_nodes};
 use crate::schema::{
-    self, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, TextSize, ValueColor,
-    ValueLabel,
+    self, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, PhoneFormat, TextSize,
+    ValueColor, ValueLabel,
 };
 use crate::table::{Aggregated, Computed, Counted, Loaded, Related, Stored};
 
@@ -419,6 +419,17 @@ impl<M, V, S> TextEntry<M, V, S> {
 
     fn name_of(mut self, kind: CodeKind) -> Self {
         self.spec.builtin.name_of = Some(kind);
+        self
+    }
+
+    /// Shows a phone number that the column holds in E.164, as [`PhoneInput`](crate::form::PhoneInput) writes it, in
+    /// `format`, as in "+84 24 3826 0199" for `+842438260199`, with a link that calls it. Any other text shows as it
+    /// is.
+    pub fn phone(mut self, format: PhoneFormat) -> Self
+    where
+        V: Text,
+    {
+        self.spec.builtin.phone = Some(format);
         self
     }
 

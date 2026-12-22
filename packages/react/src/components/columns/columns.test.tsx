@@ -71,6 +71,34 @@ describe('TextColumnCell', () => {
         expect(text({}, undefined)).toBe('—Empty');
     });
 
+    it('links a phone number, and shows any other text as it is', async () => {
+        text({ phone: 'international' }, '+842438260199');
+        const link = await screen.findByRole('link', { name: '+84 24 3826 0199' });
+        expect(link.getAttribute('href')).toBe('tel:+842438260199');
+        cleanup();
+        text({ phone: 'national' }, '+842438260199');
+        await screen.findByRole('link', { name: '024 3826 0199' });
+        cleanup();
+        text({ phone: 'international' }, 'ask at the desk');
+        await vi.dynamicImportSettled();
+        expect(screen.getByText('ask at the desk')).toBeTruthy();
+        expect(screen.queryByRole('link')).toBeNull();
+    });
+
+    it('links no phone number inside a link of the cell’s own', async () => {
+        const column = { ...base, phone: 'national' as const };
+        render(
+            <TextColumnCell
+                column={column}
+                value="+842438260199"
+                record={{}}
+                link={(content) => <a href="/venues/1">{content}</a>}
+            />,
+        );
+        expect((await screen.findByText('024 3826 0199')).closest('a')?.getAttribute('href')).toBe('/venues/1');
+        expect(screen.getAllByRole('link')).toHaveLength(1);
+    });
+
     it('lists items, the first ones when limited', () => {
         expect(text({}, ['rust', 'react'])).toBe('rust, react');
         cleanup();

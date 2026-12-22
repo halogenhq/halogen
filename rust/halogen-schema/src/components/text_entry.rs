@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CodeKind, DateFormat, DateStyle, EntryBase, FontFamily, FontWeight, NumberFormat, TextSize, ValueColor, ValueLabel,
-    is_false,
+    CodeKind, DateFormat, DateStyle, EntryBase, FontFamily, FontWeight, NumberFormat, PhoneFormat, TextSize,
+    ValueColor, ValueLabel, is_false,
 };
 use crate::{Color, Icon, IconPosition};
 
@@ -42,6 +42,8 @@ pub struct TextEntry {
     pub numeric: Option<NumberFormat>,
     /// Shows the name of the code that the value holds, such as "Vietnam" for `VN`.
     pub name_of: Option<CodeKind>,
+    /// Shows a phone number that the value holds in E.164 in this format, with a link that calls it.
+    pub phone: Option<PhoneFormat>,
     /// Text before the value, such as a currency sign.
     pub prefix: Option<String>,
     /// Text after the value, such as a unit.

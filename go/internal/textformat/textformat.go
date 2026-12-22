@@ -115,6 +115,9 @@ func Bind[S any](f *Formatter[S], shown reflect.Type, exempt bool, what string) 
 		if format.NameOf != "" && !bind.IsCode(shown) {
 			problems = append(problems, fmt.Errorf("%s, whose type is %s, holds no code, which TimeZoneName, CountryName, CurrencyName and LanguageName show the name of: show them over text or a list of it", what, shown))
 		}
+		if format.Phone != "" && !isText(shown) {
+			problems = append(problems, fmt.Errorf("%s, whose type is %s, holds no phone number, which Phone shows: show it over text", what, shown))
+		}
 	}
 	var render func(text string) string
 	switch f.rendering {
@@ -220,6 +223,14 @@ func (f *Formatter[S]) CurrencyName() S {
 // language, as in "Vietnamese" for vi.
 func (f *Formatter[S]) LanguageName() S {
 	f.format.NameOf = schema.CodeKindLanguage
+
+	return f.self
+}
+
+// Phone shows a phone number in E.164, as a phone input stores it, in format,
+// with a link that calls it. A text that isn't a number shows as it is.
+func (f *Formatter[S]) Phone(format schema.PhoneFormat) S {
+	f.format.Phone = format
 
 	return f.self
 }

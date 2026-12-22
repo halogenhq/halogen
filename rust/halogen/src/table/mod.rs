@@ -87,7 +87,7 @@ pub use crate::model_column::{RelationKey, RelationValue};
 pub use crate::resource::TableQuery;
 pub use crate::schema::props::CalendarView;
 pub use crate::schema::{
-    Alignment, CardRole, Columns, ContainerSize, DateStyle, FiltersLayout, FontFamily, FontWeight, IconSize,
+    Alignment, CardRole, Columns, ContainerSize, DateStyle, FiltersLayout, FontFamily, FontWeight, IconSize, PhoneFormat,
     RecordActionsPosition, RecordClick, Responsive, TableDensity, TextSize, VerticalAlignment, Width,
 };
 

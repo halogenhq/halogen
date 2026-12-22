@@ -100,6 +100,7 @@ pub struct Field {
     trims: bool,
     trim: Option<bool>,
     strip_characters: Vec<String>,
+    normalize: Option<TextFn>,
     dehydrated_when_hidden: bool,
     visible_when: Option<Expr>,
     hidden_when: Option<Expr>,
@@ -121,6 +122,7 @@ pub struct Field {
     pivot_data: Option<PivotData>,
     value_type: Option<&'static str>,
     value_json_schema: Option<fn() -> Schema>,
+    value_description: Option<&'static str>,
     related: Option<Related>,
     related_uploads: Option<FileRules>,
     unique_where: Option<UniqueWhere>,
@@ -190,6 +192,7 @@ impl Field {
             trims: false,
             trim: None,
             strip_characters: Vec::new(),
+            normalize: None,
             dehydrated_when_hidden: false,
             visible_when: None,
             hidden_when: None,
@@ -211,6 +214,7 @@ impl Field {
             pivot_data: None,
             value_type: None,
             value_json_schema: None,
+            value_description: None,
             related: None,
             related_uploads: None,
             unique_where: None,
@@ -473,7 +477,8 @@ impl Field {
         let description = self.helper_text.as_ref().and_then(Text::plain_text);
         let attaches = self.upload.as_ref().and_then(Upload::content).is_some();
         let attachments = attaches.then_some("Images can't be attached here: attach them in the panel.");
-        let description = [description.as_deref(), self.rules.code_description(), attachments]
+        let value_description = self.rules.code_description().or(self.value_description);
+        let description = [description.as_deref(), value_description, attachments]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();
@@ -608,10 +613,13 @@ impl Field {
             return Value::Null;
         }
         let trim = self.is_trimmed();
-        if !trim && self.strip_characters.is_empty() {
+        if !trim && self.strip_characters.is_empty() && self.normalize.is_none() {
             return value;
         }
         let clean = |text: String| {
+            if let Some(normalize) = &self.normalize {
+                return (normalize.0)(&text);
+            }
             let text = self
                 .strip_characters
                 .iter()
@@ -968,6 +976,18 @@ impl Field {
     pub(crate) fn add_strip_characters(&mut self, characters: impl IntoIterator<Item = String>) {
         self.strip_characters
             .extend(characters.into_iter().filter(|characters| !characters.is_empty()));
+    }
+
+    /// Writes a text as `normalize` gives it, before the field's rules and hooks read it.
+    #[cfg(feature = "phone")]
+    pub(crate) fn set_normalize(&mut self, normalize: impl Fn(&str) -> String + Send + Sync + 'static) {
+        self.normalize = Some(TextFn(Arc::new(normalize)));
+    }
+
+    /// Says what the value is, for a program that fills in the field.
+    #[cfg(feature = "phone")]
+    pub(crate) fn set_value_description(&mut self, description: &'static str) {
+        self.value_description = Some(description);
     }
 
     pub(crate) fn set_dehydrated_when_hidden(&mut self) {
@@ -1405,6 +1425,15 @@ struct StateFn(Arc<dyn Fn(Value) -> Value + Send + Sync>);
 impl fmt::Debug for StateFn {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("StateFn")
+    }
+}
+
+#[derive(Clone)]
+struct TextFn(Arc<dyn Fn(&str) -> String + Send + Sync>);
+
+impl fmt::Debug for TextFn {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("TextFn")
     }
 }
 

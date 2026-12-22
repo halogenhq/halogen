@@ -79,10 +79,17 @@ export function EntryView({
     const panel = usePanel();
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
     const labelId = `${name}-label`;
-    const shown = (
-        <EntryContent component={component} value={value} values={values} renderSchema={renderSchema} nested={nested} />
-    );
     const href = url && isSafeUrl(url) ? url : undefined;
+    const shown = (
+        <EntryContent
+            component={component}
+            value={value}
+            values={values}
+            renderSchema={renderSchema}
+            nested={nested}
+            linked={!!href || !!tooltip}
+        />
+    );
     const newTab = !!component.openUrlInNewTab;
     let content: ReactNode = href ? link(href, newTab, panel.path, shown) : shown;
     if (tooltip) {
@@ -99,7 +106,8 @@ export function EntryView({
             </Tooltip>
         );
     }
-    const holdsControl = !!href || !!tooltip || ('html' in component && !!component.html);
+    const holdsControl =
+        !!href || !!tooltip || ('html' in component && !!component.html) || ('phone' in component && !!component.phone);
     content = (
         <Peek url={values && peekUrl(values, name)} label={label} beside={holdsControl}>
             {content}
@@ -145,13 +153,20 @@ export function EntryView({
     );
 }
 
-function EntryContent({ component, value, values, renderSchema, nested }: Omit<Props, 'url' | 'renderSuffixAction'>) {
+function EntryContent({
+    component,
+    value,
+    values,
+    renderSchema,
+    nested,
+    linked,
+}: Omit<Props, 'url' | 'renderSuffixAction'> & { linked: boolean }) {
     if (isCustomEntry(component)) {
         return <HostComponent<CustomEntryProps> name={component.component} props={{ component, value }} />;
     }
     switch (component.component) {
         case 'TextEntry':
-            return <TextEntryContent component={component} value={value} />;
+            return <TextEntryContent component={component} value={value} linked={linked} />;
         case 'IconEntry':
             return <IconEntryContent component={component} value={value} />;
         case 'KeyValueEntry':

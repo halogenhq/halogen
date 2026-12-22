@@ -14,7 +14,6 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 | Feature | Why | Size | Phase |
 |---|---|---|---|
 | A select in a filter's form that searches the server | A record choice beside other fields in one filter | M | P25 |
-| A phone field from `tel` | Filament's phone plugin has 2.1 million installs | S | P28 |
 | The assistant in a record's discussion | D55 keeps it for 1.0 | L | P56 |
 | Screens inside Claude, ChatGPT and VS Code, through MCP Apps | D50 | L | P55 |
 

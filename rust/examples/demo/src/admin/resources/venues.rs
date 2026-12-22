@@ -3,7 +3,7 @@ use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, SparklineEntry, TextEntry};
 use halogen::form::{
     Autocapitalize, Autocomplete, Fieldset, FileUpload, FileVisibility, Form, FormActions, FusedGroup, KeyValue,
-    PanelLayout, Select, TextInput, ToggleButtons,
+    PanelLayout, PhoneFormat, PhoneInput, Select, TextInput, ToggleButtons,
 };
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
@@ -83,11 +83,11 @@ impl halogen::ResourceHooks for VenueResource {
                     // Fills the map's pin below from the address, which organisers then adjust by hand.
                     FormActions::new().add::<LocateOnMap>(),
                 )),
-            // Organisers paste the venue's number into their phones on the night.
-            TextInput::new(Venue::phone)
-                .tel()
-                .max_length(30)
-                .copyable()
+            // The venue's own number, which the browser would fill with the organiser's.
+            PhoneInput::new(Venue::phone)
+                .default_country("VN")
+                .only(COUNTRIES)
+                .autocomplete(Autocomplete::Off)
                 .column_span(1),
             TextInput::new(Venue::website)
                 .url()
@@ -141,7 +141,11 @@ impl halogen::ResourceHooks for VenueResource {
                 .alignment(Alignment::End),
             TextEntry::new(Venue::city),
             TextEntry::new(Venue::country_code).label("Country").country_name(),
-            TextEntry::new(Venue::phone).placeholder("No phone"),
+            // Organisers call the venue from their phones on the night, or paste its number into a message.
+            TextEntry::new(Venue::phone)
+                .phone(PhoneFormat::International)
+                .copyable()
+                .placeholder("No phone"),
             ImageEntry::new(Venue::photos)
                 .alt("Photo of the venue")
                 .disk("public")

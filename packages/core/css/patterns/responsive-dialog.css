@@ -25,6 +25,18 @@
         max-height: 88dvh;
         border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
         padding-bottom: calc(--spacing(4) + env(safe-area-inset-bottom));
+
+        & > [data-slot='combobox-header'] {
+            @apply shrink-0 p-2 pb-1;
+
+            & > input {
+                @apply h-control rounded-lg border bg-card px-2.5 dark:bg-transparent;
+
+                &:focus-visible {
+                    @apply border-ring ring-3 ring-ring/50;
+                }
+            }
+        }
     }
 }
 

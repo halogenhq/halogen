@@ -1,0 +1,113 @@
+{
+    "description": "What a phone input writes and refuses. Each case gives the input its `defaultCountry` and `only`, where it has them, and the `text` that it receives. `value` is what the field's rules and hooks then read and a save writes: the number in E.164, or the text without the whitespace around it where the input refuses it. `error` is the key of core's catalog that words the refusal. A browser reads each text of a case without an `error` as the same `value`.",
+    "cases": [
+        { "name": "a number in E.164", "text": "+842438260199", "value": "+842438260199" },
+        { "name": "an international number, grouped", "text": " +84 24 3826 0199 ", "value": "+842438260199" },
+        {
+            "name": "a national number of the default country",
+            "defaultCountry": "VN",
+            "text": "024 3826 0199",
+            "value": "+842438260199"
+        },
+        {
+            "name": "a national number without its trunk prefix",
+            "defaultCountry": "VN",
+            "text": "24 3826 0199",
+            "value": "+842438260199"
+        },
+        {
+            "name": "the international prefix of the default country",
+            "defaultCountry": "VN",
+            "text": "00842438260199",
+            "value": "+842438260199"
+        },
+        {
+            "name": "another country's number beside a default country",
+            "defaultCountry": "VN",
+            "text": "+1 (415) 555-2671",
+            "value": "+14155552671"
+        },
+        { "name": "a tel link", "text": "tel:+1-415-555-2671", "value": "+14155552671" },
+        {
+            "name": "Arabic digits",
+            "defaultCountry": "VN",
+            "text": "٠٢٤٣٨٢٦٠١٩٩",
+            "value": "+842438260199"
+        },
+        { "name": "an Italian landline, which keeps its zero", "text": "+39 06 1234 5678", "value": "+390612345678" },
+        { "name": "a number that no country has", "text": "+800 1234 5678", "value": "+80012345678" },
+        {
+            "name": "a country of the list",
+            "defaultCountry": "VN",
+            "only": ["VN", "SG"],
+            "text": "+65 6521 1234",
+            "value": "+6565211234"
+        },
+        {
+            "name": "one of the countries that share a calling code",
+            "only": ["CA"],
+            "text": "+1 604 555 0100",
+            "value": "+16045550100"
+        },
+        {
+            "name": "a national number without a default country",
+            "text": "024 3826 0199",
+            "value": "024 3826 0199",
+            "error": "validation.phone"
+        },
+        {
+            "name": "a number that is too short",
+            "defaultCountry": "VN",
+            "text": "0900",
+            "value": "0900",
+            "error": "validation.phone"
+        },
+        {
+            "name": "a number that is too long",
+            "text": "+8424382601990000",
+            "value": "+8424382601990000",
+            "error": "validation.phone"
+        },
+        {
+            "name": "a number of the right length that its country never gives",
+            "text": "+1 123 555 2671",
+            "value": "+1 123 555 2671",
+            "error": "validation.phone"
+        },
+        {
+            "name": "words",
+            "defaultCountry": "VN",
+            "text": "call me",
+            "value": "call me",
+            "error": "validation.phone"
+        },
+        {
+            "name": "an extension, which E.164 can't hold",
+            "text": "+1 415 555 2671 ext. 5",
+            "value": "+1 415 555 2671 ext. 5",
+            "error": "validation.phone_extension"
+        },
+        {
+            "name": "a country out of the list",
+            "defaultCountry": "VN",
+            "only": ["VN", "SG"],
+            "text": "+1 415 555 2671",
+            "value": "+1 415 555 2671",
+            "error": "validation.phone_country"
+        },
+        {
+            "name": "a country that shares the calling code of one in the list",
+            "only": ["CA"],
+            "text": "+1 415 555 2671",
+            "value": "+1 415 555 2671",
+            "error": "validation.phone_country"
+        },
+        {
+            "name": "a number that no country has, beside a list",
+            "only": ["VN"],
+            "text": "+800 1234 5678",
+            "value": "+800 1234 5678",
+            "error": "validation.phone_country"
+        }
+    ]
+}

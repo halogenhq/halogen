@@ -91,6 +91,8 @@ export function FieldValue({
                     value={value}
                 />
             );
+        case 'PhoneInput':
+            return text({ phone: component.format ?? 'international' });
         case 'KeyValue':
             return (
                 <EntryView
