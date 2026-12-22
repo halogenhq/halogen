@@ -7,7 +7,7 @@ use crate::auth::Challenge;
 use crate::auth::multi_factor_authentication::{self as mfa, PasskeyManagement};
 use crate::form::Wording;
 use crate::http::handlers::app_authentication::invalid;
-use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
+use crate::http::handlers::multi_factor_challenge::{attempt, factor_changed, multi_factor_authentication};
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Status};
@@ -69,6 +69,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     if !registered {
         return Err(invalid(&panel, "credential", "auth.multi_factor.passkey.invalid"));
     }
+    factor_changed(&panel, &user, &request, "passkey", true).await?;
     // The ceremony proved the factor, so the session doesn't meet the challenge for it.
     mfa::pass(session, &user)?;
     Notification::new(panel.trans("auth.multi_factor.passkey.registered", &[]))
@@ -81,11 +82,13 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(id)): Params<Segments<String>>,
+    request: Request,
 ) -> laravel::Result<Redirect> {
     let passkeys = passkeys(&panel)?;
     if !passkeys.remove(&user, &id).await? {
         return Err(laravel::abort(404));
     }
+    factor_changed(&panel, &user, &request, "passkey", false).await?;
     Notification::new(panel.trans("auth.multi_factor.passkey.removed", &[]))
         .status(Status::Success)
         .send()?;

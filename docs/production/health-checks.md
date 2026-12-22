@@ -164,7 +164,8 @@ The panel sends an [event](../reference/events.md) when something happens that y
 
 | Event | Sent when |
 |---|---|
-| `LoginFailed` | Somebody gives a wrong password, or may not enter the panel. |
+| `LoginFailed` | Somebody gives a wrong password, or may not enter the panel. The event holds the reason. |
+| `SecondFactorFailed` | Somebody knows a password but gives a wrong code or passkey. |
 | `Lockout` | Too many attempts stopped a login. |
 | `LoggedIn` | A user logs in. :rust[`remembered`]:go[`Remembered`] is true when a cookie from an earlier login let them in without a password. |
 | `LoggedOut` | A user logs out. |

@@ -1,0 +1,3 @@
+kind: Added
+body: '`SecondFactorChanged` follows a user who turns a second factor on or off, or adds or removes a passkey, and `SecondFactorFailed` a wrong answer to the login''s second step. Both name the user, the factor and the address, and are written to the log.'
+time: 2026-12-22T17:02:52.126373+07:00

@@ -11,8 +11,10 @@ use halogen::action::PanelAction;
 use halogen::auth::social::Provider;
 use halogen::auth::{HasSocialLogin, NewAccount, Registration};
 use halogen::events::{
-    AuthorizationDenied, LoggedIn, PasswordConfirmationFailed, PasswordConfirmed, PasswordResetRequested,
+    AuthorizationDenied, LoggedIn, LoginFailed, LoginFailure, PasswordConfirmationFailed, PasswordConfirmed,
+    PasswordResetRequested,
 };
+use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, MenuItem, Panel, PanelId};
 use laravel::auth::{
@@ -498,12 +500,18 @@ async fn a_login_dispatches_laravels_events_once_each(app: Application) {
     assert_eq!(failed.len(), 1);
     assert_eq!(failed[0].login, "ada");
     assert!(failed[0].user.is_none());
+    assert_security_event::<LoginFailed>(&events, |event| {
+        event.login == "ada" && event.reason == LoginFailure::Credentials
+    });
 
     // A right password that the panel's access rule refuses.
     login(&app, "eve", "password").await.assert_unprocessable();
     let failed = events.dispatched::<laravel_events::LoginFailed<Member>>();
     assert_eq!(failed.len(), 2);
     assert_eq!(failed[1].user.as_ref().map(|user| user.id), Some(2));
+    assert_security_event::<LoginFailed>(&events, |event| {
+        event.login == "eve" && event.reason == LoginFailure::PanelAccess
+    });
     events.assert_not_dispatched::<laravel_events::LoggedIn<Member>>();
 
     app.post("/admin/login")

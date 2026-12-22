@@ -10,7 +10,7 @@ use laravel::validation::{InvalidInput, Rule, Rules};
 
 use crate::auth::multi_factor_authentication::{self as mfa, PendingChallenge, PendingState};
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthentication, Prepared, attempt_challenge, confirmation};
-use crate::events::{LoggedIn, dispatch_security};
+use crate::events::{LoggedIn, SecondFactorChanged, SecondFactorFailed, dispatch_security};
 use crate::form::Wording;
 use crate::http::handlers::dashboard;
 use crate::http::middleware::panel_access;
@@ -153,8 +153,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let user = challenged.user();
     attempt(&panel, user).await?;
 
-    let passed = match answer.recovery_code.as_deref().filter(|code| !code.trim().is_empty()) {
-        Some(code) => mfa.verify_recovery_code(user, code).await?,
+    let (passed, factor) = match answer.recovery_code.as_deref().filter(|code| !code.trim().is_empty()) {
+        Some(code) => (mfa.verify_recovery_code(user, code).await?, "recovery_code"),
         None => {
             let enabled = mfa.enabled(user);
             let provider = match answer.provider.as_deref() {
@@ -163,17 +163,25 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             };
             let code = answer.code.as_deref().unwrap_or_default();
             let session_id = session.id();
-            match provider {
+            let passed = match provider {
                 Some(provider) if !code.is_empty() => {
                     provider
                         .verify(Challenge::new(user, &panel.path, &session_id), code)
                         .await?
                 }
                 _ => false,
-            }
+            };
+            (passed, provider.map_or("", |provider| provider.id()))
         }
     };
     if !passed {
+        dispatch_security(SecondFactorFailed {
+            panel: panel.path.to_string(),
+            actor: serde_json::to_value(user.auth_id())?,
+            factor: factor.to_owned(),
+            ip: request.ip().to_string(),
+        })
+        .await;
         let (field, key) = match answer.recovery_code {
             Some(_) => ("recovery_code", "auth.multi_factor.challenge.invalid_recovery_code"),
             None => ("code", "auth.multi_factor.challenge.invalid"),
@@ -246,6 +254,24 @@ pub(crate) fn multi_factor_authentication<U>(panel: &AnyPanel<U>) -> laravel::Re
         .multi_factor_authentication
         .as_deref()
         .ok_or_else(|| laravel::abort(404))
+}
+
+pub(crate) async fn factor_changed<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    request: &Request,
+    factor: &str,
+    enabled: bool,
+) -> laravel::Result<()> {
+    dispatch_security(SecondFactorChanged {
+        panel: panel.path.to_string(),
+        actor: serde_json::to_value(user.auth_id())?,
+        factor: factor.to_owned(),
+        enabled,
+        ip: request.ip().to_string(),
+    })
+    .await;
+    Ok(())
 }
 
 pub(crate) async fn attempt<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<()> {

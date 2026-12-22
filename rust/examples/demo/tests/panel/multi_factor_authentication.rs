@@ -12,7 +12,7 @@ use halogen::auth::{
     AppAuthentication, HasAppAuthentication, HasEmailAuthentication, HasPasskeys, MultiFactorAuthentication,
     PasskeyAuthentication,
 };
-use halogen::events::LoggedIn;
+use halogen::events::{LoggedIn, LoginFailed, LoginFailure, SecondFactorChanged, SecondFactorFailed};
 use halogen::mail::EmailAuthenticationCode;
 use halogen::testing::prelude::*;
 use halogen::testing::{FakeAuthenticator, app_authentication_code, assert_security_event};
@@ -70,12 +70,16 @@ async fn a_code_passes_once_and_an_older_one_never(app: Application) -> laravel:
     .assert_redirect_to("/admin");
 
     // The same code on the next login, and the one before it, are spent.
+    let events = laravel::event::fake();
     let login = log_in(&app, &editor).await;
     for code in [code, code_at(&editor, -30)] {
         answer(&app, &login, json!({ "provider": "app", "code": code }))
             .await
             .assert_invalid(&["code"]);
     }
+    assert_security_event::<SecondFactorFailed>(&events, |event| {
+        event.panel == "/admin" && event.actor == json!(editor.id) && event.factor == "app"
+    });
     // The next period's code passes, once the clock reaches it or a period before.
     answer(&app, &login, json!({ "provider": "app", "code": code_at(&editor, 30) }))
         .await
@@ -217,7 +221,13 @@ async fn a_passkey_signs_its_writer_in_from_the_login_page_until_they_remove_it(
         .from("/admin/forge/profile")
         .await
         .assert_redirect_to("/admin/forge/profile");
+    assert_security_event::<SecondFactorChanged>(&events, |event| {
+        event.actor == json!(author.id) && event.factor == "passkey" && !event.enabled
+    });
     sign_in(2).await.assert_unprocessable().assert_invalid(&["credential"]);
+    assert_security_event::<LoginFailed>(&events, |event| {
+        event.login == "passkey" && event.reason == LoginFailure::Credentials
+    });
     Ok(())
 }
 
@@ -275,6 +285,7 @@ async fn set_up_app(app: &Application, member: &User) -> (Vec<String>, TestRespo
         created.json()
     );
     let code = AppAuthentication::<User>::code_at(&secret, laravel::now().timestamp()).expect("a base32 secret");
+    let events = laravel::event::fake();
     let stored = app
         .post("/admin/multi-factor-authentication/app")
         .with_cookies_from(&created)
@@ -284,6 +295,9 @@ async fn set_up_app(app: &Application, member: &User) -> (Vec<String>, TestRespo
         .from("/admin/forge/profile")
         .await;
     stored.assert_redirect_to("/admin/forge/profile");
+    assert_security_event::<SecondFactorChanged>(&events, |event| {
+        event.actor == json!(member.id) && event.factor == "app" && event.enabled
+    });
     let member = User::find_or_fail(member.id).await.expect("the member");
     let profile = app
         .get("/admin/forge/profile")

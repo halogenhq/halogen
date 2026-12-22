@@ -185,19 +185,63 @@ func changeOf(changes []FieldChange, field string) (FieldChange, bool) {
 	return FieldChange{}, false
 }
 
-// LoginFailed is a login to the panel whose password or login didn't match.
+// LoginFailure is why the panel refused a login. The login page never says
+// which, so that it tells no one who has an account.
+type LoginFailure string
+
+// The values of LoginFailure.
+const (
+	// LoginFailureCredentials is a wrong password, or a login, a social
+	// account or a passkey that no user has.
+	LoginFailureCredentials LoginFailure = "credentials"
+	// LoginFailurePanelAccess is a user who proved who they are, and whom
+	// the panel's access ability denies.
+	LoginFailurePanelAccess LoginFailure = "panel_access"
+	// LoginFailureLoginPage is the refusal of the login page's own check,
+	// which runs before the password's.
+	LoginFailureLoginPage LoginFailure = "login_page"
+)
+
+// LoginFailed is a login that the panel refused.
 type LoginFailed struct {
 	Panel string
-	// Login is the login as the form sent it.
-	Login string
-	IP    string
+	// Login is the login as the form sent it, a social account's such as
+	// github:1234, or passkey for a login with a passkey, which names none.
+	Login  string
+	Reason LoginFailure
+	IP     string
 }
 
 // Lockout is a login to the panel that its throttle refused.
 type Lockout struct {
 	Panel string
+	// Login is the login, as [LoginFailed] names it.
 	Login string
 	IP    string
+}
+
+// SecondFactorChanged is a user who turned one of their second factors on or
+// off, or who added or removed a passkey.
+type SecondFactorChanged struct {
+	Panel string
+	Actor string
+	// Factor is app, email or passkey.
+	Factor string
+	// Enabled is whether the user turned it on, or added the passkey.
+	Enabled bool
+	IP      string
+}
+
+// SecondFactorFailed is an answer to the login's second step that the panel
+// refused.
+type SecondFactorFailed struct {
+	Panel string
+	// Actor is the key of the user whose login asked for it.
+	Actor string
+	// Factor is the ID of the factor, such as app, email or passkey, or
+	// recovery_code. It is empty for one that the user hasn't turned on.
+	Factor string
+	IP     string
 }
 
 // LoggedIn is a user who logged in to the panel, or who came back to it with
@@ -313,7 +357,15 @@ type securityEvent interface {
 }
 
 func (e LoginFailed) log(ctx context.Context) {
-	slog.WarnContext(ctx, "Panel login failed", "panel", e.Panel, "login", e.Login, "ip", e.IP)
+	slog.WarnContext(ctx, "Panel login failed", "panel", e.Panel, "login", e.Login, "reason", e.Reason, "ip", e.IP)
+}
+
+func (e SecondFactorChanged) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel second factor changed", "panel", e.Panel, "actor", e.Actor, "factor", e.Factor, "enabled", e.Enabled, "ip", e.IP)
+}
+
+func (e SecondFactorFailed) log(ctx context.Context) {
+	slog.WarnContext(ctx, "Panel second factor failed", "panel", e.Panel, "actor", e.Actor, "factor", e.Factor, "ip", e.IP)
 }
 
 func (e Lockout) log(ctx context.Context) {

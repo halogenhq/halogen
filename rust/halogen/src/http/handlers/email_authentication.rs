@@ -7,7 +7,7 @@ use crate::auth::multi_factor_authentication::{self as mfa, EmailManagement};
 use crate::auth::{Challenge, MultiFactorAuthenticationProvider};
 use crate::form::Wording;
 use crate::http::handlers::app_authentication::invalid;
-use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
+use crate::http::handlers::multi_factor_challenge::{attempt, factor_changed, multi_factor_authentication};
 use crate::panel::AnyPanel;
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
@@ -44,6 +44,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         return Err(invalid(&panel, "code", "auth.multi_factor.challenge.invalid"));
     }
     (management.enable)(&mut user).await?;
+    factor_changed(&panel, &user, &request, "email", true).await?;
     // The code proved the factor, so the session doesn't meet the challenge for it.
     mfa::pass(session, &user)?;
     Notification::new(panel.trans("auth.multi_factor.email.enabled", &[]))
@@ -55,12 +56,14 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
+    request: Request,
 ) -> laravel::Result<Redirect> {
     let (provider, _) = email(&panel)?;
     if !provider.is_enabled(&user) {
         return Ok(Redirect::back());
     }
     provider.disable(&mut user).await?;
+    factor_changed(&panel, &user, &request, "email", false).await?;
     Notification::new(panel.trans("auth.multi_factor.email.disabled", &[]))
         .status(Status::Success)
         .send()?;
