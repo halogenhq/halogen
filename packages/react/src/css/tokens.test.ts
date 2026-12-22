@@ -8,14 +8,8 @@ import { expect, it } from 'vitest';
 const src = fileURLToPath(new URL('..', import.meta.url));
 const core = fileURLToPath(new URL('../../../core/src/', import.meta.url));
 
-// A host's own part takes these through their utilities, and both backends' root views size the sidebar by its two
-// before the renderer runs.
-const READ_ELSEWHERE = [
-    '--layer-overlay',
-    '--sidebar-primary-foreground',
-    '--sidebar-width-open',
-    '--sidebar-width-rail',
-];
+// A host's own part takes these through their utilities.
+const READ_ELSEWHERE = ['--layer-overlay', '--sidebar-primary-foreground'];
 
 it('reads every token of the theme contract, so that a theme sets none in vain', async () => {
     const { output } = (await build({
