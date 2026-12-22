@@ -169,6 +169,15 @@ describe('followers', () => {
         expect(followers(fields, { title: 'Hello World', slug: 'hello' })).toEqual(new Set());
     });
 
+    it('are the empty fields whose sources are empty, whatever text their template has', () => {
+        const label = (template: string) =>
+            field('TextInput', { name: 'label', deriveFrom: { field: 'code', using: { template } } });
+        for (const template of ['{code} {name}', 'No. {code}']) {
+            expect(followers([label(template)], { code: '', name: null, label: '' })).toEqual(new Set(['label']));
+            expect(followers([label(template)], { code: 'A1', name: null, label: '' })).toEqual(new Set());
+        }
+    });
+
     it('follow every field that their template names', () => {
         const name = field('TextInput', {
             name: 'name',
