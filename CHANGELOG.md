@@ -4,8 +4,21 @@ All notable changes to `halogen-translatable` are documented in this file. The f
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+### Changed
+
+- The plugin requires Halogen 0.6 and Laravel 0.5.
+
+## [0.1.0] - 2026-12-21
+
 ### Added
 
-- The panel's translation driver over Spatie's laravel-translatable: a save sets each locale that it changes through the model's mutator and Spatie's `TranslationHasBeenSetEvent`, removes a blank one, and keeps a locale that the panel doesn't list. A list, a View page and an export read each value through the model's accessor, with the model's fallback, else the package's, else the application's, and say which locale gave it.
+- The panel's translation driver over Spatie's laravel-translatable sets each locale that a save changes through the model's mutator and Spatie's `TranslationHasBeenSetEvent`, removes a blank one, and keeps a locale that the panel doesn't list.
+- A list, a View page and an export read each value through the model's accessor and fallback, and say which locale gave it.
 - The plugin brings Spatie's settings, which the environment fills, such as `TRANSLATABLE_FALLBACK_LOCALE`, so the application lists no provider of the package.
-- In Rust, `Translatable::model` names each model whose `HasTranslations` columns the panel translates. In Go, a model is translated by the `translatable.Model` methods that it implements.
+- `Translatable::model` names each model whose `HasTranslations` columns the panel translates, and a Go model is translated by the `translatable.Model` methods that it implements.
+
+[Unreleased]: https://github.com/halogenhq/halogen-translatable/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/halogenhq/halogen-translatable/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/halogenhq/halogen-translatable/releases/tag/v0.1.0
