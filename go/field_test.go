@@ -247,7 +247,7 @@ func TestAPanelShowsTheFieldsWordsInItsLocaleOrElseInEnglish(t *testing.T) {
 
 func TestAPanelInVietnameseNamesTheFieldByItsLabelInItsLimitsMessage(t *testing.T) {
 	inVietnamese := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages[len(options.Packages)-1] = panel(medialibrary.New[user]()).Translations("vi", []byte("{}")).Locale("vi")
+		options.Packages[len(options.Packages)-1] = panel(medialibrary.New[user]()).Locale("vi")
 	})
 	client := newApp(t, medialibrary.New[user](), inVietnamese)
 	editor := browser(client, &ada)

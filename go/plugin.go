@@ -37,6 +37,12 @@ import (
 	"halogenhq.dev/halogen/i18n"
 )
 
+//go:embed lang/*.json
+var langFiles embed.FS
+
+// fs.Sub fails only on a path that isn't valid, which this one is.
+var translations, _ = fs.Sub(langFiles, "lang")
+
 //go:embed all:dist
 var dist embed.FS
 
@@ -71,7 +77,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 }
 
 // NavigationGroup files the Media page under the application's sidebar group
-// labeled group, words or a catalog's label.
+// labeled group.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](group T) *Plugin[U] {
 	p.group = new(i18n.LabelOf(group))
 
@@ -111,11 +117,12 @@ func (*Plugin[U]) ID() string { return "media-library" }
 // built for, which its asset module lists too.
 func (*Plugin[U]) Schema() int { return 1 }
 
-// Install brings the application Spatie's package, unless the application
-// lists its own to configure it, and the route that serves a private file
-// whose disk signs no URL, once for the application, whichever of its panels
-// list the plugin.
+// Install brings the application the plugin's translations, Spatie's package,
+// unless it lists its own to configure it, and the route that serves a private
+// file whose disk signs no URL, once for the application, whichever of its
+// panels list the plugin.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
+	app.Translations(translations)
 	app.Packages(spatie.New())
 	app.Bare(func(route *routing.Router, _ *config.Config) {
 		route.Get(filePath, serve).
@@ -127,14 +134,14 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 	return nil
 }
 
-// Register adds the elements' module, the plugin's catalog and the Media
-// page to panel, where the application files the page.
+// Register adds the elements' module and the Media page to panel, where the
+// application files the page.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	module := halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "media-library-panel", bundle, "media-library.js").
 		Components(mediaUploadComponent, mediaThumbnailsComponent).
 		Stylesheets("media-library.css").
 		Schema(1)
-	panel.AssetModules(module).Catalog(Catalog).Resources(mediaResource[U](p))
+	panel.AssetModules(module).Resources(mediaResource[U](p))
 }
 
 // Boot refuses the Media page in a panel with tenants unless AcrossTenants

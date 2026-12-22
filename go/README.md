@@ -4,10 +4,10 @@ Spatie's [laravel-medialibrary for Go](https://github.com/spatie/laravel-mediali
 
 ## Installation
 
-The module has no release yet, so add it to your application from its repository:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-media-library/go@main
+go get github.com/halogenhq/halogen-media-library/go
 ```
 
 Say who sees the Media page and who changes the media there:
@@ -17,7 +17,7 @@ func (u User) CanViewMedia() bool   { return u.IsStaff() }
 func (u User) CanManageMedia() bool { return u.IsEditor() }
 ```
 
-The page lists the media of every record and every tenant, so answer for the application's own staff, never for a tenant's administrators. A panel with tenants takes the plugin with `AcrossTenants()` alone, as [the Media page](#the-media-page) says. A grant hook answers before these, as [Roles](#roles) says.
+The page lists the media of every record and every tenant, so answer for the application's own staff, never for a tenant's administrators. A panel with tenants takes the plugin with `AcrossTenants()` alone, as [the Media page](https://github.com/halogenhq/halogen-media-library/blob/main/go/README.md#the-media-page) says. A grant hook answers before these, as [Roles](https://github.com/halogenhq/halogen-media-library/blob/main/go/README.md#roles) says.
 
 Then add the plugin to the panel, in `admin/panel.go`:
 
@@ -107,7 +107,17 @@ A crop is the media's own `manual-crop` manipulation of every conversion, so the
 
 The edit page's version holds each media's UUID, name and crop, in their order. It leaves out the links, which each read signs again, so only another save's change to the media makes a save from the page a conflict.
 
-The plugin's words, the field's, the Media page's and its messages, come from its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`. A panel in another locale shows them in English.
+## Languages
+
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/go/docs/0.x/localization), which come before the plugin's:
+
+```json
+{
+    "No media": "Sin archivos"
+}
+```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## Previews and private files
 
@@ -201,7 +211,10 @@ The plugin's elements are served at `/vendor/media-library-panel/`, the same pat
 
 ## Compatibility
 
-The module has no release yet, since it requires a commit of Halogen, which has no Go release yet. Both follow once Halogen tags 0.5.
+| halogen | halogen-media-library |
+|---|---|
+| 0.6 | 0.2 |
+| 0.5 | 0.1 |
 
 ## Development
 

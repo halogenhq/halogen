@@ -7,11 +7,20 @@ The Media library plugin of [Halogen](https://github.com/halogenhq/halogen) pane
 | [Laravel Rust](rust/README.md) | `halogen-media-library` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-media-library/go` |
 
-Each language's README has its installation, its settings and its tests.
+## Installation
+
+The plugin requires Halogen 0.6 on Laravel 0.5.
+
+```shell
+cargo add halogen-media-library
+go get github.com/halogenhq/halogen-media-library/go
+```
+
+Each package embeds the plugin's frontend, so an application installs nothing from npm. Each language's README has its setup, its settings and its tests.
 
 ## Frontend
 
-`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. `ui/css` is the elements' stylesheet, which Tailwind compiles from the panel's design tokens into `ui/src`. `ui/lang/en.json` and `ui/lang/vi.json` are the plugin's catalog, the words of the elements and of Rust and Go' pages and messages. Rust and Go embed and publish copies of them:
+`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. `ui/css` is the elements' stylesheet, which Tailwind compiles from the panel's design tokens into `ui/src`. `ui/lang/vi.json` has the translations of every text that the plugin shows, the elements' and the pages'. Rust and Go embed and publish copies of them:
 
 ```shell
 cd ui
@@ -24,14 +33,7 @@ npm run build
 
 ## Releases
 
-Every package has the plugin's version, and one tag releases them all:
-
-```shell
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-The `release` workflow publishes nothing unless `CHANGELOG.md` has a section of the version, each manifest that carries a version is at it, and every package builds.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 

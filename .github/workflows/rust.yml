@@ -142,7 +142,7 @@ jobs:
       - name: Check that the package carries the bundle
         run: |
           files=$(cargo package --list --locked)
-          for file in dist/media-library.js dist/media-library.css dist/media-upload.js dist/crop-editor.js dist/media-thumbnails.js lang/en.json lang/vi.json; do
+          for file in dist/media-library.js dist/media-library.css dist/media-upload.js dist/crop-editor.js dist/media-thumbnails.js lang/vi.json; do
             if ! grep -qx "$file" <<<"$files"; then
               echo "::error::The package leaves out $file."
               exit 1

@@ -1,4 +1,3 @@
-use halogen::i18n::Catalog;
 use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
 use std::io::{Seek, SeekFrom};
@@ -6,6 +5,7 @@ use std::io::{Seek, SeekFrom};
 use halogen::custom::{CustomField, HostField};
 use halogen::form::{Change, Check, FormValue, Read, RelatedValue, Save, Upload};
 use halogen::i18n::Label;
+use laravel::lang;
 use laravel::model::Model;
 use laravel::stream::TryStreamExt;
 use laravel::validation::{Field, InputValue, InvalidInput, Message, Rule, RuleError, ValidationRule};
@@ -17,7 +17,6 @@ use tokio::io::AsyncWriteExt;
 
 use crate::MediaCollection;
 use crate::links::Links;
-use crate::text::MediaLibraryText;
 
 /// The field of one collection of a record's media, a custom element of the plugin's module: it uploads files through
 /// the panel's upload route, and reorders, renames, crops and deletes the media.
@@ -60,9 +59,9 @@ impl ValidationRule for HoldsAtMost {
             return Ok(());
         }
         let message = if self.0 == 1 {
-            Message::new(MediaLibraryText::HoldsAtMostOne.message())
+            Message::new("The :attribute field holds at most one file.")
         } else {
-            Message::new(MediaLibraryText::HoldsAtMost.message()).with("count", self.0.to_string())
+            Message::new("The :attribute field holds at most :count files.").with("count", self.0.to_string())
         };
         Err(field.reject(message))
     }
@@ -126,40 +125,40 @@ pub struct MediaUploadLabels {
 }
 
 impl MediaUploadLabels {
-    /// The words of the plugin's catalog, for a collection of one file when `single`.
+    /// The plugin's words, for a collection of one file when `single`.
     pub(crate) fn new(single: bool) -> Self {
         let drop = if single {
-            MediaLibraryText::DropOne
+            "Drop a file here, or choose one."
         } else {
-            MediaLibraryText::Drop
+            "Drop files here, or choose them."
         };
         Self {
             drop: drop.into(),
-            max_size: MediaLibraryText::MaxSize.into(),
-            rename: MediaLibraryText::Rename.into(),
-            uploading: MediaLibraryText::Uploading.into(),
-            remove: MediaLibraryText::Remove.into(),
-            move_up: MediaLibraryText::MoveUp.into(),
-            move_down: MediaLibraryText::MoveDown.into(),
-            crop: MediaLibraryText::Crop.into(),
-            cropped: MediaLibraryText::Cropped.into(),
-            crop_help: MediaLibraryText::CropHelp.into(),
-            crop_left: MediaLibraryText::CropLeft.into(),
-            crop_top: MediaLibraryText::CropTop.into(),
-            crop_width: MediaLibraryText::CropWidth.into(),
-            crop_height: MediaLibraryText::CropHeight.into(),
-            crop_apply: MediaLibraryText::CropApply.into(),
-            crop_remove: MediaLibraryText::CropRemove.into(),
-            crop_cancel: MediaLibraryText::CropCancel.into(),
-            crop_loading: MediaLibraryText::CropLoading.into(),
-            crop_failed: MediaLibraryText::CropFailed.into(),
-            too_large: MediaLibraryText::TooLarge.into(),
-            wrong_type: MediaLibraryText::WrongType.into(),
-            too_many: MediaLibraryText::TooMany.into(),
-            failed: MediaLibraryText::Failed.into(),
-            uploaded: MediaLibraryText::Uploaded.into(),
-            removed: MediaLibraryText::Removed.into(),
-            moved: MediaLibraryText::Moved.into(),
+            max_size: "Up to :size each.".into(),
+            rename: "Name of :name".into(),
+            uploading: "Uploading :name".into(),
+            remove: "Remove :name".into(),
+            move_up: "Move :name up".into(),
+            move_down: "Move :name down".into(),
+            crop: "Crop :name".into(),
+            cropped: "Cropped".into(),
+            crop_help: "Drag the selection or its corners, or give its place in pixels of the original.".into(),
+            crop_left: "Left".into(),
+            crop_top: "Top".into(),
+            crop_width: "Width".into(),
+            crop_height: "Height".into(),
+            crop_apply: "Apply".into(),
+            crop_remove: "Remove the crop".into(),
+            crop_cancel: "Cancel".into(),
+            crop_loading: "Loading the image".into(),
+            crop_failed: "The image couldn't be read.".into(),
+            too_large: "The file is larger than :size.".into(),
+            wrong_type: "The collection doesn't take this type of file.".into(),
+            too_many: "The collection holds no more files.".into(),
+            failed: "The file couldn't be uploaded.".into(),
+            uploaded: ":name uploaded.".into(),
+            removed: ":name removed.".into(),
+            moved: ":name moved to place :position of :count.".into(),
         }
     }
 }
@@ -334,12 +333,12 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
                     let known =
                         uuid::Uuid::parse_str(&media.uuid).is_ok_and(|uuid| owned.contains(&uuid) && kept.insert(uuid));
                     if !known {
-                        errors.add(at, MediaLibraryText::NotThisRecords.message());
+                        errors.add(at, lang::get!("The media isn't one of this record's collection."));
                     }
                 }
                 MediaItem::New(media) => {
                     if check.upload(&media.upload).await?.is_none() {
-                        errors.add(at, MediaLibraryText::NoUpload.message());
+                        errors.add(at, lang::get!("The file's upload is gone. Upload it again."));
                     }
                 }
             }
@@ -457,13 +456,16 @@ impl<M: Model> MediaCollection<M> {
 fn item_problem(item: &MediaItem) -> Option<String> {
     let name = item.name().trim();
     if name.is_empty() {
-        return Some(MediaLibraryText::NameMissing.message());
+        return Some(lang::get!("Give the media a name."));
     }
     if name.chars().count() > LONGEST_NAME {
-        return Some(MediaLibraryText::NameTooLong.message_with(&[("count", &LONGEST_NAME)]));
+        return Some(lang::get!(
+            "The media's name is longer than :count characters.",
+            count = LONGEST_NAME
+        ));
     }
     if item.crop().is_some_and(|crop| crop.width == 0 || crop.height == 0) {
-        return Some(MediaLibraryText::CropEmpty.message());
+        return Some(lang::get!("The crop has no width or no height."));
     }
     None
 }
@@ -490,7 +492,10 @@ fn kept_media(field: &str, items: &[MediaItem], existing: &[Media]) -> laravel::
         match found {
             Some(media) if kept.insert(media.uuid, media.clone()).is_none() => {}
             _ => {
-                errors.add(format!("{field}.{place}"), MediaLibraryText::NotThisRecords.message());
+                errors.add(
+                    format!("{field}.{place}"),
+                    lang::get!("The media isn't one of this record's collection."),
+                );
             }
         }
     }
@@ -548,16 +553,16 @@ async fn spool(upload: &Upload, maximum: u64) -> laravel::Result<Option<File>> {
 /// The field's error at `at` for a file that Spatie refuses, or the error itself for any other failure.
 fn refused(at: &str, error: Error) -> laravel::Error {
     let message = match error {
-        Error::Rejected(_) => MediaLibraryText::WrongType.message(),
+        Error::Rejected(_) => lang::get!("The collection doesn't take this type of file."),
         Error::TooBig { .. } => too_large(),
-        Error::Invalid(_) => MediaLibraryText::InvalidName.message(),
+        Error::Invalid(_) => lang::get!("The file's name isn't one that the collection takes."),
         other => return other.into(),
     };
     InvalidInput::new().with(at, message).into()
 }
 
 fn too_large() -> String {
-    MediaLibraryText::TooLargeForLibrary.message()
+    lang::get!("The file is larger than the media library takes.")
 }
 
 /// What a rolled-back save leaves on the disks: the file that Spatie wrote before the row that names it.

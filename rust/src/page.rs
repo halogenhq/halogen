@@ -1,6 +1,5 @@
 use halogen::action::{Actions, BulkActions, DeleteAction};
 use halogen::form::{Form, TextInput};
-use halogen::i18n::Catalog;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{
     FilterValue, ImageColumn, SelectFilter, SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn,
@@ -10,6 +9,7 @@ use laravel::auth::Access;
 use laravel::container::Inject;
 use laravel::db::{self, Condition, Json};
 use laravel::http::Download;
+use laravel::lang;
 use laravel::model::Column;
 use laravel::queue::{Queueable, job};
 use laravel::rate_limit::Limit;
@@ -18,7 +18,6 @@ use serde::{Deserialize, Serialize};
 use spatie_medialibrary::{Error, Media, MediaLibrary, MediaRecord, ModelKey};
 
 use crate::links::Links;
-use crate::text::MediaLibraryText;
 use crate::{MediaLibraryPlugin, MediaPolicy, MediaUser, Placement};
 
 /// What a media's MIME type says that it is.
@@ -28,19 +27,19 @@ use crate::{MediaLibraryPlugin, MediaPolicy, MediaUser, Placement};
 #[serde(rename_all = "snake_case")]
 pub enum MediaKind {
     #[color(Success)]
-    #[label(MediaLibraryText::KindImage)]
+    #[label("Image")]
     Image,
     #[color(Info)]
-    #[label(MediaLibraryText::KindVideo)]
+    #[label("Video")]
     Video,
     #[color(Warning)]
-    #[label(MediaLibraryText::KindAudio)]
+    #[label("Audio")]
     Audio,
     #[color(Primary)]
-    #[label(MediaLibraryText::KindDocument)]
+    #[label("Document")]
     Document,
     #[color(Gray)]
-    #[label(MediaLibraryText::KindOther)]
+    #[label("Other")]
     Other,
 }
 
@@ -234,9 +233,9 @@ impl<U: MediaUser> RecordStore<U> for MediaFiles {
     store = MediaFiles,
     policy = MediaPolicy,
     configuration = Placement,
-    model_label = MediaLibraryText::ModelLabel,
-    plural_model_label = MediaLibraryText::PluralModelLabel,
-    navigation_label = MediaLibraryText::NavigationLabel,
+    model_label = "media",
+    plural_model_label = "media",
+    navigation_label = "Media",
     record_title_attribute = MediaFile::name,
     navigation_icon = Icon::Images,
     without_create_page,
@@ -256,48 +255,42 @@ impl<U: MediaUser> halogen::StoreHooks for MediaResource<U> {
                     .square()
                     .image_size(40),
                 TextColumn::new(MediaFile::name)
-                    .label(MediaLibraryText::Name)
+                    .label("Name")
                     .description(MediaFile::file_name)
                     .searchable()
                     .sortable(),
                 TextColumn::new(MediaFile::owner_type)
-                    .label(MediaLibraryText::Owner)
+                    .label("Owner")
                     .description(MediaFile::owner_id),
-                TextColumn::new(MediaFile::collection)
-                    .label(MediaLibraryText::Collection)
-                    .badge(),
+                TextColumn::new(MediaFile::collection).label("Collection").badge(),
                 TextColumn::new(MediaFile::kind)
-                    .label(MediaLibraryText::Type)
+                    .label("Type")
                     .badge()
                     .labels(MediaKind::options())
                     .colors(MediaKind::colors()),
                 TextColumn::new(MediaFile::size)
-                    .label(MediaLibraryText::Size)
+                    .label("Size")
                     .divide_by(1024)
                     .numeric(0)
-                    .suffix(MediaLibraryText::Kilobytes),
+                    .suffix(" KB"),
                 TextColumn::new(MediaFile::conversions)
-                    .label(MediaLibraryText::Conversions)
+                    .label("Conversions")
                     .badge()
-                    .placeholder(MediaLibraryText::NoConversions),
-                TextColumn::new(MediaFile::created_at)
-                    .label(MediaLibraryText::Added)
-                    .since(),
+                    .placeholder("None"),
+                TextColumn::new(MediaFile::created_at).label("Added").since(),
             ))
             .filters((
                 SelectFilter::new(MediaFile::owner_type)
-                    .label(MediaLibraryText::Owner)
+                    .label("Owner")
                     .options_with(|_user: U| distinct(MediaRecord::owner_kind)),
                 SelectFilter::new(MediaFile::collection)
-                    .label(MediaLibraryText::Collection)
+                    .label("Collection")
                     .options_with(|_user: U| distinct(MediaRecord::collection_name)),
-                SelectFilter::new(MediaFile::kind)
-                    .label(MediaLibraryText::Type)
-                    .enum_options(),
+                SelectFilter::new(MediaFile::kind).label("Type").enum_options(),
             ))
             .default_sort(MediaFile::id, SortDirection::Desc)
-            .empty_state_heading(MediaLibraryText::EmptyHeading)
-            .empty_state_description(MediaLibraryText::EmptyDescription)
+            .empty_state_heading("No media")
+            .empty_state_description("The media that a record's form uploads show here.")
             .empty_state_icon(Icon::Images)
             .paginated([25, 50, 100])
     }
@@ -341,10 +334,7 @@ impl<U: MediaUser> Action<MediaResource<U>> for DownloadMedia {
     type Input = ();
 
     fn definition(definition: ActionDefinition<MediaFile, ()>) -> ActionDefinition<MediaFile, ()> {
-        definition
-            .label(MediaLibraryText::Download)
-            .icon(Icon::Download)
-            .downloads()
+        definition.label("Download").icon(Icon::Download).downloads()
     }
 
     async fn authorize(user: &U, file: &MediaFile) -> laravel::Result<Access> {
@@ -374,10 +364,10 @@ impl<U: MediaUser> Action<MediaResource<U>> for RenameMedia {
 
     fn definition(definition: ActionDefinition<MediaFile, RenameInput>) -> ActionDefinition<MediaFile, RenameInput> {
         definition
-            .label(MediaLibraryText::RenameMedia)
+            .label("Rename")
             .icon(Icon::Pencil)
             .schema((TextInput::new(RenameInput::name)
-                .label(MediaLibraryText::Name)
+                .label("Name")
                 .required()
                 .max_length(255),))
             .fill_with(|file: &MediaFile, _user: &U| RenameInput {
@@ -394,7 +384,7 @@ impl<U: MediaUser> Action<MediaResource<U>> for RenameMedia {
         input.name.trim().clone_into(&mut media.name);
         library.save(&mut media).await?;
         file.name = media.name;
-        Ok(ActionResult::success(MediaLibraryText::Renamed.message()))
+        Ok(ActionResult::success(lang::get!("The media is renamed.")))
     }
 }
 
@@ -407,10 +397,10 @@ impl<U: MediaUser> Action<MediaResource<U>> for RegenerateConversions {
 
     fn definition(definition: ActionDefinition<MediaFile, ()>) -> ActionDefinition<MediaFile, ()> {
         definition
-            .label(MediaLibraryText::Regenerate)
+            .label("Regenerate conversions")
             .icon(Icon::RefreshCw)
             .requires_confirmation()
-            .modal_description(MediaLibraryText::RegenerateDescription)
+            .modal_description("A worker of the media queue generates the media's conversions again.")
             // The same definitions give the same conversions, so three runs an hour leave room to retry a failed one.
             .rate_limit(Limit::per_hour(3))
     }
@@ -427,7 +417,7 @@ impl<U: MediaUser> Action<MediaResource<U>> for RegenerateConversions {
             job = job.on_connection(connection);
         }
         job.await?;
-        Ok(ActionResult::success(MediaLibraryText::Regenerating.message()))
+        Ok(ActionResult::success(lang::get!("The conversions are on their way.")))
     }
 }
 

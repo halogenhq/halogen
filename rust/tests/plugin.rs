@@ -5,11 +5,9 @@
 use std::collections::BTreeMap;
 
 use halogen::action::DeleteAction;
-use halogen::i18n::Catalog;
 use halogen::testing::assert_plugin_conforms;
 use halogen::testing::prelude::*;
 use halogen::{AbilitySubject, AnyPanel, Cluster, HasTenants, Panel, Plugin, Tenant, any_user, i18n::Label};
-use halogen_media_library::MediaLibraryText;
 use halogen_media_library::spatie_medialibrary::{Media, MediaLibrary, MediaRecord, ModelRef};
 use halogen_media_library::{
     CheckUser, DownloadMedia, MediaLibraryPlugin, MediaResource, RegenerateConversions, RegenerateMedia, RenameInput,
@@ -17,6 +15,7 @@ use halogen_media_library::{
 };
 use halogen_react::React;
 use laravel::Application;
+use laravel::lang;
 use laravel::model::model;
 use laravel::queue;
 use laravel::storage;
@@ -331,26 +330,12 @@ async fn a_panel_with_tenants_boots_the_media_page_once_the_host_lets_it_cross_t
         .expect("the host lets the Media page cross them");
 }
 
-/// The application calls the library "Files", as it keeps the words in `lang/vendor/media-library/en.json`.
-fn reworded() -> Application {
-    configure(
-        panel(MediaLibraryPlugin::default())
-            .catalog_translations::<MediaLibraryText>("en", r#"{ "navigationLabel": "Files" }"#),
-    )
-    .create()
-}
-
-#[laravel::test(app = reworded)]
-async fn the_application_rewords_the_plugins_catalog(app: Application) -> laravel::Result<()> {
-    let reworded = app
-        .halogen::<User>()
-        .scope(async || Ok(MediaLibraryText::NavigationLabel.message()))
-        .await?;
-    assert_eq!(reworded, "Files");
-    assert_eq!(
-        MediaLibraryText::NavigationLabel.message(),
-        "Media",
-        "outside the panel's work, the plugin's own words"
-    );
-    Ok(())
+#[laravel::test(app = create)]
+async fn the_plugin_brings_its_vietnamese(app: Application) -> laravel::Result<()> {
+    app.scope(async || {
+        lang::set_locale("vi");
+        assert_eq!(lang::get!("Media"), "Thư viện tệp");
+        Ok(())
+    })
+    .await
 }

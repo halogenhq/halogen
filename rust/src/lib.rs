@@ -29,7 +29,6 @@ mod links;
 mod page;
 mod placement;
 mod policy;
-mod text;
 mod thumbnails;
 
 use halogen::cluster::ClusterInfo;
@@ -51,7 +50,6 @@ pub use self::page::{
 };
 pub use self::placement::Placement;
 pub use self::policy::{CheckUser, MediaPolicy, MediaUser};
-pub use self::text::MediaLibraryText;
 pub use self::thumbnails::{MediaThumbnails, MediaThumbnailsProps, Thumbnail, Thumbnails};
 
 /// The plugin's asset module and the files that it imports, which the crate embeds.
@@ -137,7 +135,6 @@ impl<U: MediaUser, P: PanelId> Plugin<U, P> for MediaLibraryPlugin {
                     .stylesheets(["media-library.css"])
                     .schema(1),
             )
-            .catalog::<text::MediaLibraryText>()
             .configured_resource(MediaResource::<U>::with_configuration(self.placement()))
     }
 
@@ -183,6 +180,7 @@ struct MediaLibraryServiceProvider;
 impl ServiceProvider for MediaLibraryServiceProvider {
     fn register(&self, app: &mut Registrar) {
         app.instance(MediaFiles);
+        app.translations(laravel::embed!("lang"));
         app.routing().routes(|route| {
             route.get(links::FILE_ROUTE, links::serve).middleware(ValidateSignature);
         });

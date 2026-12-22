@@ -4,10 +4,10 @@ Spatie's [laravel-medialibrary](https://github.com/spatie/laravel-medialibrary-r
 
 ## Installation
 
-The crate has no release yet, so add it to your application from its repository:
+The crate requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-cargo add halogen-media-library --git https://github.com/halogenhq/halogen-media-library
+cargo add halogen-media-library
 ```
 
 Add `--features s3` for a collection on an S3 disk.
@@ -26,7 +26,7 @@ impl halogen_media_library::MediaUser for User {
 }
 ```
 
-The page lists the media of every record and every tenant, so answer for the application's own staff, never for a tenant's administrators. A panel with tenants takes the plugin with `across_tenants()` alone, as [the Media page](#the-media-page) says. A grant hook answers before these, as [Roles](#roles) says.
+The page lists the media of every record and every tenant, so answer for the application's own staff, never for a tenant's administrators. A panel with tenants takes the plugin with `across_tenants()` alone, as [the Media page](https://github.com/halogenhq/halogen-media-library/blob/main/rust/README.md#the-media-page) says. A grant hook answers before these, as [Roles](https://github.com/halogenhq/halogen-media-library/blob/main/rust/README.md#roles) says.
 
 Then add the plugin to the panel, in `src/admin/mod.rs`:
 
@@ -104,7 +104,17 @@ A crop is the media's own manipulation of every conversion, so the original stay
 
 The edit page's version holds each media's UUID, name and crop, in their order. It leaves out the links, which each read signs again, so only another save's change to the media makes a save from the page a conflict.
 
-The plugin's words, the field's, the Media page's and its messages, come from its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`. A panel in another locale shows them in English.
+## Languages
+
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/rust/docs/0.x/localization), which come before the plugin's:
+
+```json
+{
+    "No media": "Sin archivos"
+}
+```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## Previews and private files
 
@@ -130,7 +140,7 @@ On a View page, `MediaThumbnails::entry` shows what the field loads, for a user 
 infolist.components((TextEntry::new(Meetup::title), MediaThumbnails::entry("photos")))
 ```
 
-In a list, `MediaThumbnails::column` draws a record's media of a collection, which `Thumbnails` reads for a page with one query, through Spatie's `get_media_for_owners`. The column is lazy, as Halogen's related columns are, so give it the field's `visible_for`. It needs Halogen's `CustomColumn::related`, from [halogenhq/halogen#734](https://github.com/halogenhq/halogen/pull/734) on:
+In a list, `MediaThumbnails::column` draws a record's media of a collection, which `Thumbnails` reads for a page with one query, through Spatie's `get_media_for_owners`. The column is lazy, as Halogen's related columns are, so give it the field's `visible_for`:
 
 ```rust
 table.columns((
@@ -201,6 +211,7 @@ The plugin's elements are served at `/vendor/media-library-panel/`, since Spatie
 
 | halogen | halogen-media-library |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
 ## Development
@@ -215,8 +226,6 @@ DATABASE_URL=postgres://127.0.0.1/media cargo test
 ```
 
 Their meetup has a photos collection on a public disk and a scans collection on a private disk that signs no URL. They save through the panel's upload route and its write path, and use a user of their own, since a model's resource queues its actions' runs with the user.
-
-crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
 
 ## License
 

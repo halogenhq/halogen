@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"halogenhq.dev/halogen"
 )
@@ -25,19 +26,19 @@ type MediaUser interface {
 // View lets the users who see the media library open the Media page and
 // download an original.
 func View[U MediaUser]() auth.Ability[U] {
-	return ability(func(user U) bool { return user.CanViewMedia() }, textCantView)
+	return ability(func(user U) bool { return user.CanViewMedia() }, "You can't see the media library.")
 }
 
 // Manage lets the users who change the media library rename, regenerate and
 // delete a media.
 func Manage[U MediaUser]() auth.Ability[U] {
-	return ability(func(user U) bool { return user.CanManageMedia() }, textCantManage)
+	return ability(func(user U) bool { return user.CanManageMedia() }, "You can't change the media library.")
 }
 
-func ability[U MediaUser](allowed func(user U) bool, denial text) auth.Ability[U] {
+func ability[U MediaUser](allowed func(user U) bool, denial string) auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !allowed(*user) {
-			return auth.Deny(Catalog.Message(ctx, denial))
+			return auth.Deny(lang.Get(ctx, denial))
 		}
 
 		return nil
