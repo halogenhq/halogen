@@ -73,7 +73,7 @@
     [data-slot='dialog-title'],
     [data-slot='alert-dialog-title'],
     [data-slot='card-title'] {
-        @apply text-section-title;
+        @apply text-section-title leading-6 font-semibold;
     }
 
     /* The ring alone shows the focus. Forced colors drop it and draw this outline. */
