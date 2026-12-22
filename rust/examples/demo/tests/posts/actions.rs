@@ -1129,7 +1129,8 @@ impl BulkAction<UnhurriedPostResource> for PublishUnhurried {
     }
 }
 
-// A queued run writes each of these posts alone, and waits at the one titled "Slow" past its timeout.
+// A queued run writes each of these posts alone, and waits at the second one that it takes past its timeout. The
+// database gives the records in an order of its own.
 #[derive(halogen::Action)]
 pub struct PublishEach;
 
@@ -1145,7 +1146,13 @@ impl BulkAction<UnhurriedPostResource> for PublishEach {
     }
 
     async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
-        if post.title == "Slow" {
+        let is_second = Post::query()
+            .filter(Post::title.is_in(["First", "Second", "Third"]))
+            .filter(Post::published.eq(true))
+            .count()
+            .await?
+            > 0;
+        if is_second {
             tokio::time::sleep(std::time::Duration::from_secs(60)).await;
         }
         post.update().published(true).await?;
@@ -1252,10 +1259,18 @@ async fn drafts(editor: &User, titles: [&str; 3]) -> laravel::Result<Vec<Post>> 
     Ok(posts)
 }
 
+async fn published(posts: &[Post]) -> laravel::Result<usize> {
+    let mut published = 0;
+    for post in posts {
+        published += usize::from(Post::find_or_fail(post.id).await?.published);
+    }
+    Ok(published)
+}
+
 #[laravel::test(app = with_unhurried_posts)]
 async fn a_queued_run_past_its_timeout_reports_the_records_that_it_wrote(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let posts = drafts(&editor, ["Quick", "Slow", "Last"]).await?;
+    let posts = drafts(&editor, ["First", "Second", "Third"]).await?;
     let queue = queue::fake();
     let notifications = notification::fake();
 
@@ -1271,10 +1286,7 @@ async fn a_queued_run_past_its_timeout_reports_the_records_that_it_wrote(app: Ap
     }
     app.callback(finished).failed_jobs(1).finally().await?;
 
-    assert!(Post::find_or_fail(posts[0].id).await?.published);
-    for post in &posts[1..] {
-        assert!(!Post::find_or_fail(post.id).await?.published, "{}", post.title);
-    }
+    assert_eq!(published(&posts).await?, 1);
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
         notification.title == "Publish each: done for 1, skipped 2."
             && notification
@@ -1288,7 +1300,7 @@ async fn a_queued_run_past_its_timeout_reports_the_records_that_it_wrote(app: Ap
 #[laravel::test(app = with_unhurried_posts)]
 async fn a_queued_run_whose_worker_died_reports_the_records_that_it_wrote(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let posts = drafts(&editor, ["Quick", "Slow", "Last"]).await?;
+    let posts = drafts(&editor, ["First", "Second", "Third"]).await?;
     let queue = queue::fake();
     let notifications = notification::fake();
 
@@ -1305,7 +1317,7 @@ async fn a_queued_run_whose_worker_died_reports_the_records_that_it_wrote(app: A
     }
     app.callback(finished).failed_jobs(1).finally().await?;
 
-    assert!(Post::find_or_fail(posts[0].id).await?.published);
+    assert_eq!(published(&posts).await?, 1);
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
         notification.title == "Publish each: done for 1, skipped 2."
             && notification
