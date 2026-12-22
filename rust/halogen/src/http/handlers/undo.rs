@@ -16,8 +16,23 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let pending = undo::take(&user, resource.identity().slug(), &id).await?;
     let related = panel.related_resources(&**resource);
     let mut undone = Undone::default();
-    let restored = Box::pin(undo::restore(&**resource, &user, pending, &related, &mut undone));
-    gathered(resource.actions().transaction(restored)).await?;
+    let mut is_refused = false;
+    let restored = Box::pin(async {
+        let restored = undo::restore(&**resource, &user, &pending, &related, &mut undone).await;
+        is_refused = restored.is_err();
+        restored
+    });
+    let actions = resource.actions();
+    if let Err(error) = gathered(actions.transaction(restored)).await {
+        // A commit that failed may have written, and a store has no transaction.
+        if is_refused
+            && actions.has_transactions()
+            && let Err(error) = undo::give_back(&id, &pending).await
+        {
+            laravel::report(error);
+        }
+        return Err(error);
+    }
     undone.toast(&panel, &resource.schema().declared()).send()?;
     Ok(Redirect::back().into_response())
 }

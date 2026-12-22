@@ -50,6 +50,9 @@ pub(crate) struct PendingUndo {
     resource: String,
     records: Vec<UndoRecord>,
     restores: Vec<String>,
+    // In seconds since the epoch. An undo that 0.5.0 offered has none.
+    #[serde(default)]
+    expires_at: i64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -180,6 +183,7 @@ pub(crate) async fn offer<U: PanelUser>(
         resource: slug.to_owned(),
         records,
         restores: Vec::new(),
+        expires_at: expires_at(),
     };
     cache::put(&cache_key(&id), pending, LIFETIME_MINUTES.minutes()).await?;
     let url = panel.url(&format!("/{slug}/undo/{id}"));
@@ -209,6 +213,7 @@ pub(crate) async fn offer_restore<U: PanelUser>(
         resource: slug.to_owned(),
         records: Vec::new(),
         restores,
+        expires_at: expires_at(),
     };
     cache::put(&cache_key(&id), pending, LIFETIME_MINUTES.minutes()).await?;
     let url = panel.url(&format!("/{slug}/undo/{id}"));
@@ -228,20 +233,33 @@ pub(crate) async fn take<U: PanelUser>(user: &U, slug: &str, id: &str) -> larave
     Ok(pending)
 }
 
+// After an undo that a rollback left without effect, until the time that the offer had at first.
+pub(crate) async fn give_back(id: &str, pending: &PendingUndo) -> laravel::Result<()> {
+    let left = pending.expires_at - laravel::now().timestamp().as_second();
+    if left > 0 {
+        cache::put(&cache_key(id), pending, left.seconds()).await?;
+    }
+    Ok(())
+}
+
+fn expires_at() -> i64 {
+    laravel::now().timestamp().as_second() + LIFETIME_MINUTES * 60
+}
+
 // A record that changed since keeps its values, unless the resource checks no versions.
 pub(crate) async fn restore<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
-    pending: PendingUndo,
+    pending: &PendingUndo,
     related: &[(&str, &dyn Resource<U>)],
     undone: &mut Undone,
 ) -> laravel::Result<()> {
     let writes = resource.writes().ok_or_else(|| laravel::abort(404))?;
-    for record in pending.records {
-        let mut values = record.previous;
+    for record in &pending.records {
+        let mut values = record.previous.clone();
         // The form takes its own values back, not its columns'.
         format_states(resource.schema().form_fields(), &mut values)?;
-        let write = Write::new(WriteKind::Undo, values, Some(record.version));
+        let write = Write::new(WriteKind::Undo, values, Some(record.version.clone()));
         match writes.update(user, &record.key, write, related).await {
             Ok(Update::Saved(_)) => undone.restored += 1,
             Ok(Update::Conflict(_)) => undone.kept += 1,
@@ -249,8 +267,8 @@ pub(crate) async fn restore<U: PanelUser>(
             Err(error) => return Err(error),
         }
     }
-    for key in pending.restores {
-        match writes.restore(user, &key).await {
+    for key in &pending.restores {
+        match writes.restore(user, key).await {
             Ok(()) => undone.restored += 1,
             Err(error) if error.status().is_client_error() => undone.refused += 1,
             Err(error) => return Err(error),
