@@ -187,6 +187,14 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(infolist: Order, OrderPolicy, infolists::text_entry::loaded::infolist),
         ),
         (
+            "infolists/text-entry/peek",
+            infolist_scene::<infolists::text_entry::peek::OrderResource>(),
+        ),
+        (
+            "infolists/text-entry/peek-with",
+            infolist_scene::<infolists::text_entry::peek_with::OrderResource>(),
+        ),
+        (
             "infolists/text-entry/36",
             infolist_scene::<infolists::text_entry::aggregates::OrderResource>(),
         ),

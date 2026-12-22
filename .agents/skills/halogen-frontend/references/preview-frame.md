@@ -6,9 +6,9 @@ halogenhq.dev shows each previewed sample in an `<iframe>` that draws the sample
 |---|---|
 | `scene.tsx` | `scenePage` gives a scene its page props, and `SceneView` draws it. The corpus, the previews' test and the frame share it |
 | `main.tsx` | The frame: it loads one scene, starts Inertia on it and talks to the parent |
-| `client.ts` | `previewClient`, which answers a select's options and an action's modal from the scene, and refuses anything else |
+| `client.ts` | `previewClient`, which answers a select's options, an action's modal and a peek from the scene, and refuses anything else |
 | `rest.ts` | `atRest`, when a scene has stopped changing |
-| `index.html` | The document, with a padding around the scene and no minimum height |
+| `index.html` | The document, with a padding around the scene, no minimum height, and no room for the top bar that a scene doesn't have |
 
 A scene's kinds are types of `conformance/corpus/case.schema.json`. `sceneKind` and `isScene` of `@halogenhq/conformance/scene` tell them apart. A kind that you add joins the schema, `SceneView` and each implementation's mappings.
 
@@ -41,7 +41,7 @@ The site shows a picture of the scene and swaps in the frame when it is ready, a
 
 ## Open a list or a dialog
 
-A form scene's `open` names the field whose list opens, as the keyboard opens it. `press`, in a scene's `props`, names the buttons to press in order. `Opened` in `scene.tsx` does both and counts as loading until the popup has drawn. It reserves the room that a popup needs under its control, waits up to 400 ms for the parent to give the frame that height, and then fits the popup.
+A form scene's `open` names the field whose list opens, as the keyboard opens it. `press`, in a scene's `props`, names the buttons to press in order. `Opened` in `scene.tsx` does both and counts as loading until the popup has drawn. It reserves the room that a popup needs under its control, and again for one that opens inside another. Each time it waits up to 400 ms for the parent to give the frame that height. Then it fits the popups.
 
 Such a frame takes the focus, and a popup closes when another frame takes it. A page with several loads each when its reader asks for it.
 
@@ -49,5 +49,6 @@ Such a frame takes the focus, and a popup closes when another frame takes it. A 
 
 - The frame cancels every visit. What a list shows sorted, grouped or filtered is in its props.
 - A toast is fixed, so the scene reserves the height that it needs.
-- It answers a select's search and an action's modal alone. A table in a dialog, an uploaded file's URL and a host's own component have no server or module behind them.
+- It answers what the scene holds alone: a select's search from `options`, a peek from `peeks` by its URL, and an action's modal. A table in a dialog and a host's own component have no server or module behind them.
+- An uploaded file shows its picture when `props.fileUrls` has a `data:` URL for it, and a filter's labels come from `props.filterIndicators`. Every action is allowed.
 - Check a frame at the widths of the docs' column, in both themes, at the height that it posts. A taller viewport moves what is fixed.
