@@ -12,20 +12,22 @@ const REPOSITORY: &str = "halogenhq/halogen";
 /// Asks to star Halogen's repository when `gh` is signed in and the user hasn't starred it or
 /// declined before. Nothing here fails the installation.
 pub(super) async fn offer(console: &mut Console) {
-    let Some(declined) = declined_path() else {
-        return;
-    };
-    if !should_ask(&declined).await {
-        return;
+    if let Some(declined) = declined_path()
+        && should_ask(&declined).await
+    {
+        ask(console, &declined).await;
     }
+}
+
+async fn ask(console: &mut Console, declined: &Path) {
     match console
         .confirm(format!("Would you like to star {REPOSITORY} on GitHub?"))
-        .default(true)
+        .default(false)
         .await
     {
         Ok(true) if star().await => console.success(format!("Starred `{REPOSITORY}`. Thank you!")),
         Ok(true) => console.warn(format!("Couldn't star `{REPOSITORY}`.")),
-        Ok(false) => decline(&declined),
+        Ok(false) => decline(declined),
         Err(_) => {}
     }
 }
@@ -68,7 +70,10 @@ async fn gh(arguments: &[&str]) -> bool {
 #[cfg(test)]
 mod tests {
     use std::io;
+    use std::sync::LazyLock;
 
+    use laravel::console::command;
+    use laravel::testing::MakesConsoleRequests;
     use laravel::{Application, process};
 
     use super::*;
@@ -172,6 +177,35 @@ mod tests {
                 processes.assert_nothing_ran();
             })
             .await;
+    }
+
+    static ASKED: LazyLock<Home> = LazyLock::new(|| Home::new("default"));
+
+    #[command("star")]
+    async fn ask_command(console: &mut Console) {
+        ask(console, &ASKED.declined()).await;
+    }
+
+    #[laravel::test]
+    async fn the_default_answer_declines() {
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_commands(|commands, _| {
+                commands.add::<ask_command>();
+            })
+            .create();
+
+        app.scope(async || {
+            let processes = process::fake();
+
+            app.command("star -n").await.assert_successful();
+
+            let declined = fs::read_to_string(ASKED.declined());
+            let _ = fs::remove_dir_all(&ASKED.0);
+            processes.assert_nothing_ran();
+            assert_eq!(declined.unwrap(), "halogenhq/halogen\n");
+        })
+        .await;
     }
 
     #[laravel::test]
