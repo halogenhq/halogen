@@ -24,7 +24,6 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
@@ -1049,7 +1048,7 @@ func (r *resource) bootProblems() []error {
 			r.resolved.titleColumn = field.Column
 		}
 	}
-	form := bind.Form{Schema: schema.Form{Columns: grid.Columns(2)}}
+	var form bind.Form
 	if r.form != nil {
 		if form, err = r.form(probe); err != nil {
 			problems = append(problems, fmt.Errorf("its form: %w", err))

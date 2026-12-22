@@ -24,7 +24,7 @@
                     },
                     {
                         "component": "DateTimePicker",
-                        "inputWidth": "11rem",
+                        "inputWidth": "10rem",
                         "name": "embargo_on",
                         "label": "Embargo on",
                         "required": false,

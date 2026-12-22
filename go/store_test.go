@@ -261,6 +261,10 @@ func (p promote) Handle(ctx context.Context, c *clipping, user *staffer, input s
 
 type demote struct{ store editableClippings }
 
+func (demote) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d
+}
+
 func (demote) Authorize(context.Context, *staffer, *clipping) error { return nil }
 
 func (demote) Handle(context.Context, *clipping, *staffer, struct{}) (*action.Result, error) {

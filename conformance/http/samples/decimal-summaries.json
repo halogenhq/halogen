@@ -5,6 +5,16 @@
     "steps": [
         {
             "request": {
+                "method": "GET",
+                "path": "/admin/orders/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create"
+            }
+        },
+        {
+            "request": {
                 "method": "POST",
                 "path": "/admin/orders",
                 "inertia": true,

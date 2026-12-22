@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/entries"
+	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -27,10 +27,10 @@ func TestAnInfolistDrawsOneSparklineOfARelationshipByADate(t *testing.T) {
 	dossiers := panels.NewResource[dossier]().
 		Policy(open[dossier]()).
 		Table(func(a *dossier) *table.Table { return table.New(table.NewTextColumn(&a.Name)) }).
-		Infolist(func(a *dossier) *entries.Infolist {
-			return entries.New(
-				entries.NewSparklineEntry(&a.Folios, "taken_at"),
-				entries.NewSparklineEntry(&a.Folios, "taken_at").Sum("pages"),
+		Infolist(func(a *dossier) *infolist.Infolist {
+			return infolist.New(
+				infolist.NewSparklineEntry(&a.Folios, "taken_at"),
+				infolist.NewSparklineEntry(&a.Folios, "taken_at").Sum("pages"),
 			)
 		})
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(dossiers))

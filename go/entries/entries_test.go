@@ -273,7 +273,7 @@ func TestImagesAndRepeatedItemsShowOnTheViewPageAlone(t *testing.T) {
 	).BindForm(probe)
 
 	wantProblem(t, err, "shows images on the View page")
-	wantProblem(t, err, "repeats its items on the View page")
+	wantProblem(t, err, "the comments entry shows related records, which the View page loads with its record")
 }
 
 func TestALazySectionIsAnInfolists(t *testing.T) {
