@@ -22,24 +22,26 @@ type RowProps = {
     values: ColumnSummaries | undefined;
 };
 
-// Headed by what it sums up across the columns before the first that summarizes.
+// Headed by what it sums up, from the table's first column to the first that summarizes. The cells before the columns,
+// such as the selection's, stay empty: a heading in one would widen it on every row.
 export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: RowProps) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const timeZone = useTimeZone();
     const summarized = (id: string) => summarizers(schemaColumns.get(id)).length > 0;
-    const span = Math.max(
-        cells.findIndex((cell) => summarized(cell.id)),
-        0,
-    );
+    const start = cells.findIndex((cell) => schemaColumns.has(cell.id));
+    const first = cells.findIndex((cell) => summarized(cell.id));
     return (
         <TableRow aria-busy={values ? undefined : true} className="hover:bg-transparent">
-            {span > 0 && (
-                <TableHead scope="row" colSpan={span} className="text-muted-foreground">
+            {cells.slice(0, start).map(({ id, props }) => (
+                <TableCell key={id} {...props} />
+            ))}
+            {first > start && (
+                <TableHead scope="row" colSpan={first - start} className="text-muted-foreground">
                     {heading}
                 </TableHead>
             )}
-            {cells.slice(span).map(({ id, props }, index) => {
+            {cells.slice(first).map(({ id, props }, index) => {
                 const column = schemaColumns.get(id);
                 const texts = column
                     ? summaryTexts(column, values?.[id], t, { locale, timeZone }).map((text) => ({
@@ -60,7 +62,7 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                     </div>
                 ));
                 // A table whose first column summarizes heads the row in that column's cell.
-                return span === 0 && index === 0 ? (
+                return first === start && index === 0 ? (
                     <TableHead key={id} scope="row" {...(props as ComponentProps<'th'>)}>
                         <span className="text-muted-foreground">{heading}</span>
                         {content}

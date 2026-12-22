@@ -50,14 +50,32 @@ describe('DataTableSummary', () => {
                 />
             </Table>,
         );
-        const page = screen.getByRole('rowheader', { name: 'This page' });
-        expect(page.getAttribute('colspan')).toBe('2');
+        const page = screen.getByRole<HTMLTableCellElement>('rowheader', { name: 'This page' });
+        expect(page.getAttribute('colspan')).toBe('1');
+        expect(page.cellIndex, 'the selection’s cell stays empty').toBe(1);
         const all = screen.getByRole('rowheader', { name: 'All posts' }).closest('tr') as HTMLElement;
         expect(within(all).getByText('Total fees')).toBeTruthy();
         expect(within(all).getByText('$3,750.50')).toBeTruthy();
         expect(within(all).getByText('Average')).toBeTruthy();
         expect(within(all).getByText('$1,875.25')).toBeTruthy();
         expect(within(all).getByText('$3,750.50').closest('td')?.className).toContain('text-end');
+    });
+
+    it("heads the row in the first column's own cell when that column summarizes, apart from the selection's", () => {
+        render(
+            <Table>
+                <DataTableSummary
+                    cells={[cells[0], cells[2]]}
+                    schemaColumns={schemaColumns}
+                    label="posts"
+                    summaries={{ all: { fee: { sum: '3750.50', average: '1875.25' } } }}
+                />
+            </Table>,
+        );
+        const all = screen.getByRole<HTMLTableCellElement>('rowheader', { name: /^All posts/ });
+        expect(all.cellIndex).toBe(1);
+        expect(within(all).getByText('$3,750.50')).toBeTruthy();
+        expect(all.previousElementSibling?.textContent).toBe('');
     });
 
     it("leaves out the page's row when the list has one page", () => {

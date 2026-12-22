@@ -1672,9 +1672,12 @@ describe('the footer', () => {
         const cells = [...footer.children] as HTMLTableCellElement[];
         const spanned = cells.reduce((count, cell) => count + cell.colSpan, 0);
         expect(spanned).toBe(heads.length);
-        // The heading spans every column before Fee, which holds the sum.
-        expect(cells[0].colSpan).toBe(heads.findIndex((head) => head.textContent?.includes('Fee')));
-        expect(cells[1].textContent).toContain('Fees');
+        // The actions and the selection keep their own cells, and the heading spans the columns before Fee, which holds
+        // the sum.
+        const heading = cells.findIndex((cell) => cell.tagName === 'TH');
+        expect(heading).toBe(heads.findIndex((head) => head.textContent === 'Title'));
+        expect(cells[heading].colSpan).toBe(1);
+        expect(cells[heading + 1].textContent).toContain('Fees');
     });
 
     // B7: a client-side table's summary counts the rows that its search in the browser leaves.
