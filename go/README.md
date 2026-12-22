@@ -4,10 +4,10 @@ What an application does outside its requests, in a [Halogen](https://github.com
 
 ## Installation
 
-Add the module to your application:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-operations/go@main
+go get github.com/halogenhq/halogen-operations/go
 ```
 
 Say who sees the queued work and who changes it. The queue serves every tenant, so answer for your own staff:
@@ -41,24 +41,26 @@ The pages read the tables that your application has: the failed jobs and the bat
 
 ## Languages
 
-The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. Give it each other locale of your panel from a file that you keep as `lang/vendor/halogen-operations/<locale>.json`, with the same keys:
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/go/docs/0.x/localization), which come before the plugin's:
 
-```go
-//go:embed lang/vendor/halogen-operations/vi.json
-var operationsVi []byte
-
-panel.CatalogTranslations(operations.Catalog, "vi", operationsVi)
+```json
+{
+    "Failed jobs": "Trabajos fallidos"
+}
 ```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## The Schedule page
 
 `ScheduleMonitor()` installs [laravel-schedule-monitor-go](https://github.com/spatie/laravel-schedule-monitor-go), with its commands and its tables, so your application doesn't list the package. It follows every named task of your `Options.Schedule`, Halogen's own among them. Run `laravel migrate`, and `schedule-monitor:sync` after each deploy: until then, a task is "Not synced" and the sidebar counts it.
 
-On MySQL and MariaDB, the package's second migration fails, since it names a foreign key longer than the 64 characters that they allow ([spatie/laravel-schedule-monitor-go#2](https://github.com/spatie/laravel-schedule-monitor-go/issues/2)). There, install the package without its migrations, `ScheduleMonitor(func(cfg *monitor.Config) { cfg.Migrations = false })`, and create its two tables from a migration of your own, with a shorter name for the key of `monitored_scheduled_task_log_items.monitored_scheduled_task_id`.
-
 ## Compatibility
 
-The module has no release yet, since it requires a commit of Halogen, which has no Go release yet. Both follow once Halogen tags it.
+| halogen | halogen-operations |
+|---|---|
+| 0.6 | 0.2 |
+| 0.5 | 0.1 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires.
 

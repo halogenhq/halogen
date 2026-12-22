@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ability"
@@ -27,7 +28,7 @@ type User interface {
 func View[U User]() auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !(*user).CanViewOperations() {
-			return auth.Deny(Catalog.Message(ctx, textDeniedView))
+			return auth.Deny(lang.Get(ctx, "You can't see the application's queued work."))
 		}
 
 		return nil
@@ -38,7 +39,7 @@ func View[U User]() auth.Ability[U] {
 func Manage[U User]() auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !(*user).CanManageOperations() {
-			return auth.Deny(Catalog.Message(ctx, textDeniedManage))
+			return auth.Deny(lang.Get(ctx, "You can't change the application's queued work."))
 		}
 
 		return nil

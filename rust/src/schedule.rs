@@ -5,7 +5,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use spatie_schedule_monitor::{Health, MonitoredTask, ScheduleMonitor, TaskState, TaskStatus};
 
-use crate::{OperationsPolicy, OperationsText, OperationsUser};
+use crate::{OperationsPolicy, OperationsUser};
 
 /// How a scheduled task does.
 #[derive(
@@ -13,20 +13,20 @@ use crate::{OperationsPolicy, OperationsText, OperationsUser};
 )]
 #[serde(rename_all = "snake_case")]
 pub enum TaskHealth {
-    #[label(OperationsText::ScheduleHealthy)]
+    #[label("Healthy")]
     #[color(Success)]
     Healthy,
-    #[label(OperationsText::ScheduleRunning)]
+    #[label("Running")]
     #[color(Info)]
     Running,
-    #[label(OperationsText::ScheduleFailed)]
+    #[label("Failed")]
     #[color(Danger)]
     Failed,
-    #[label(OperationsText::ScheduleLate)]
+    #[label("Late")]
     #[color(Danger)]
     Late,
     /// The monitor's table doesn't hold every task until `schedule-monitor:sync` runs.
-    #[label(OperationsText::ScheduleNotSynced)]
+    #[label("Not synced")]
     #[color(Warning)]
     NotSynced,
 }
@@ -53,18 +53,20 @@ pub struct ScheduledTask {
     pub next_due_at: Option<Timestamp>,
 }
 
-// The monitor answers for no task while one isn't synced (spatie/laravel-schedule-monitor-rust#18), so until the sync
-// every task is "Not synced".
 async fn tasks() -> laravel::Result<Vec<ScheduledTask>> {
     let monitor = laravel::resolve::<ScheduleMonitor>().await?;
     let states = monitor.tasks().await?;
-    let is_synced = monitor
-        .definitions()
-        .all(|task| states.iter().any(|state| state.name == task.name()));
-    let statuses = if is_synced {
-        monitor.statuses(laravel::now().timestamp()).await?
+    let now = laravel::now().timestamp();
+    let is_synced = |task: &MonitoredTask| states.iter().any(|state| state.name == task.name());
+    // One read for all, which fails while a task isn't synced.
+    let statuses = if monitor.definitions().all(is_synced) {
+        monitor.statuses(now).await?
     } else {
-        Vec::new()
+        let mut statuses = Vec::new();
+        for task in monitor.definitions().filter(|task| is_synced(task)) {
+            statuses.extend(monitor.status(task.name(), now).await?);
+        }
+        statuses
     };
     monitor
         .definitions()
@@ -101,7 +103,7 @@ fn scheduled(
 /// The tasks of the application's schedule, under the plugin's `schedule_monitor`.
 #[halogen::page(
     slug = "schedule",
-    title = OperationsText::ScheduleTitle,
+    title = "Schedule",
     policy = OperationsPolicy::view_any,
     navigation_icon = Icon::CalendarClock,
     navigation_sort = 5
@@ -114,25 +116,25 @@ impl<U: OperationsUser> halogen::Page for SchedulePage<U> {
     fn table() -> Option<PageTable<U>> {
         let table = Table::new()
             .columns((
-                TextColumn::new(ScheduledTask::name).label(OperationsText::ScheduleTask),
+                TextColumn::new(ScheduledTask::name).label("Task"),
                 TextColumn::new(ScheduledTask::health)
-                    .label(OperationsText::ScheduleHealth)
+                    .label("Health")
                     .badge()
                     .labels(TaskHealth::options())
                     .colors(TaskHealth::colors()),
-                TextColumn::new(ScheduledTask::expression).label(OperationsText::ScheduleRuns),
+                TextColumn::new(ScheduledTask::expression).label("Runs"),
                 TextColumn::new(ScheduledTask::last_finished_at)
-                    .label(OperationsText::ScheduleLastFinished)
+                    .label("Last finished")
                     .since()
                     .date_time_tooltip()
-                    .placeholder(OperationsText::ScheduleNever),
+                    .placeholder("Never"),
                 TextColumn::new(ScheduledTask::next_due_at)
-                    .label(OperationsText::ScheduleNextDue)
+                    .label("Next due")
                     .date_time()
-                    .placeholder(OperationsText::ScheduleSync),
+                    .placeholder("Run schedule-monitor:sync"),
             ))
-            .empty_state_heading(OperationsText::ScheduleEmptyHeading)
-            .empty_state_description(OperationsText::ScheduleEmptyDescription)
+            .empty_state_heading("No tasks")
+            .empty_state_description("The schedule monitor follows none.")
             .empty_state_icon(Icon::CalendarClock)
             .paginated([25, 50, 100]);
         Some(PageTable::source(ScheduledTasks, table))

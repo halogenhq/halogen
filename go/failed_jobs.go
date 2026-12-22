@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/queue"
 
 	"halogenhq.dev/halogen"
@@ -152,10 +153,10 @@ type RetryJob[U User] struct{}
 
 // Definition labels the action.
 func (RetryJob[U]) Definition(d *action.Definition[FailedJob, struct{}]) *action.Definition[FailedJob, struct{}] {
-	return d.Label(Catalog.Label(textActionsRetry)).
+	return d.Label("Retry").
 		Icon(schema.IconRotateCcw).
 		RequiresConfirmation().
-		ModalDescription(Catalog.Label(textFailedJobsRetryDescription))
+		ModalDescription("The job runs again on its own queue, with all its tries.")
 }
 
 // Authorize lets the users who change the queued work retry the job.
@@ -167,14 +168,14 @@ func (RetryJob[U]) Authorize(ctx context.Context, user *U, _ *FailedJob) error {
 func (RetryJob[U]) Handle(ctx context.Context, job *FailedJob, _ *U, _ struct{}) (*action.Result, error) {
 	switch err := retryJob(ctx, job); {
 	case errors.Is(err, errGone):
-		return action.Danger(Catalog.Message(ctx, textFailedJobsRetryGone)), nil
+		return action.Danger(lang.Get(ctx, "The job is gone: it was retried or forgotten.")), nil
 	case errors.Is(err, errKept):
-		return action.Danger(Catalog.Message(ctx, textFailedJobsRetryRefused)), nil
+		return action.Danger(lang.Get(ctx, "The job wasn't queued again. Another dispatch may hold its unique lock, and the log has the error.")), nil
 	case err != nil:
 		return nil, err
 	}
 
-	return action.Success(Catalog.Message(ctx, textFailedJobsRetryDone)), nil
+	return action.Success(lang.Get(ctx, "The job is queued again.")), nil
 }
 
 var (
@@ -204,10 +205,10 @@ type RetryJobs[U User] struct{}
 
 // Definition labels the action.
 func (RetryJobs[U]) Definition(d *action.Definition[FailedJob, struct{}]) *action.Definition[FailedJob, struct{}] {
-	return d.Label(Catalog.Label(textActionsRetry)).
+	return d.Label("Retry").
 		Icon(schema.IconRotateCcw).
 		RequiresConfirmation().
-		ModalDescription(Catalog.Label(textFailedJobsRetrySelection))
+		ModalDescription("Each job runs again on its own queue, with all its tries.")
 }
 
 // Authorize lets the users who change the queued work retry the jobs.
@@ -221,9 +222,9 @@ func (RetryJobs[U]) Handle(ctx context.Context, job *FailedJob, _ *U, _ struct{}
 	err := retryJob(ctx, job)
 	switch {
 	case errors.Is(err, errGone):
-		return action.Skip(Catalog.Message(ctx, textFailedJobsRetrySkipped))
+		return action.Skip(lang.Get(ctx, "Retried or forgotten already"))
 	case errors.Is(err, errKept):
-		return action.Fail(Catalog.Message(ctx, textFailedJobsRetryFailed))
+		return action.Fail(lang.Get(ctx, "Not queued again. The log has the error."))
 	}
 
 	return err
@@ -234,9 +235,9 @@ func failedJobsResource[U User](viewAny ability.Ability[U]) *halogen.StoreResour
 
 	return halogen.NewStoreResource(FailedJobs[U]{}, func(j *FailedJob) *string { return &j.JobID }).
 		Policy(policy[FailedJob](viewAny)).
-		ModelLabel(Catalog.Label(textFailedJobsModel)).
-		PluralModelLabel(Catalog.Label(textFailedJobsModels)).
-		NavigationLabel(Catalog.Label(textFailedJobsNavigation)).
+		ModelLabel("failed job").
+		PluralModelLabel("failed jobs").
+		NavigationLabel("Failed jobs").
 		NavigationIcon(schema.IconCircleX).
 		NavigationSort(2).
 		NavigationBadgeFunc(failedJobsBadge[U]).
@@ -245,25 +246,25 @@ func failedJobsResource[U User](viewAny ability.Ability[U]) *halogen.StoreResour
 		WithoutEditPage().
 		Table(func(j *FailedJob) *table.Table {
 			return table.New(
-				table.NewTextColumn(&j.Job).Label(Catalog.Label(textFailedJobsJob)).Placeholder(Catalog.Label(textFailedJobsUnknown)),
-				table.NewTextColumn(&j.Queue).Label(Catalog.Label(textFailedJobsQueue)).Badge().Searchable(),
-				table.NewTextColumn(&j.Connection).Label(Catalog.Label(textFailedJobsConnection)),
-				table.NewTextColumn(&j.FailedAt).Label(Catalog.Label(textFailedJobsFailedAt)).Since().DateTimeTooltip().Sortable(),
+				table.NewTextColumn(&j.Job).Label("Job").Placeholder("Unknown"),
+				table.NewTextColumn(&j.Queue).Label("Queue").Badge().Searchable(),
+				table.NewTextColumn(&j.Connection).Label("Connection"),
+				table.NewTextColumn(&j.FailedAt).Label("Failed at").Since().DateTimeTooltip().Sortable(),
 			).
 				DefaultSort(&j.FailedAt, table.SortDirectionDesc).
-				SearchPlaceholder(Catalog.Label(textFailedJobsSearch)).
-				EmptyStateHeading(Catalog.Label(textFailedJobsEmptyHeading)).
-				EmptyStateDescription(Catalog.Label(textFailedJobsEmptyDescription)).
+				SearchPlaceholder("Search queues and errors").
+				EmptyStateHeading("No failed jobs").
+				EmptyStateDescription("A job comes here once it has used up its tries.").
 				EmptyStateIcon(schema.IconCircleCheck).
 				Paginated(25, 50, 100)
 		}).
 		Infolist(func(j *FailedJob) *entries.Infolist {
 			return entries.New(
-				entries.NewTextEntry(&j.Job).Label(Catalog.Label(textFailedJobsJob)).Placeholder(Catalog.Label(textFailedJobsUnknown)),
-				entries.NewTextEntry(&j.Queue).Label(Catalog.Label(textFailedJobsQueue)),
-				entries.NewTextEntry(&j.Connection).Label(Catalog.Label(textFailedJobsConnection)),
-				entries.NewTextEntry(&j.FailedAt).Label(Catalog.Label(textFailedJobsFailedAt)).DateTime(),
-				entries.NewTextEntry(&j.Error).Label(Catalog.Label(textFailedJobsError)).ColumnSpanFull(),
+				entries.NewTextEntry(&j.Job).Label("Job").Placeholder("Unknown"),
+				entries.NewTextEntry(&j.Queue).Label("Queue"),
+				entries.NewTextEntry(&j.Connection).Label("Connection"),
+				entries.NewTextEntry(&j.FailedAt).Label("Failed at").DateTime(),
+				entries.NewTextEntry(&j.Error).Label("Error").ColumnSpanFull(),
 			)
 		}).
 		RecordActions(action.NewViewAction(), retry(), action.NewDeleteAction()).

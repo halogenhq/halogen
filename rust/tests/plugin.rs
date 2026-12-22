@@ -4,12 +4,10 @@
 //! database that `DATABASE_URL` names.
 
 use halogen::action::{DeleteAction, DeleteBulkAction};
-use halogen::i18n::Catalog;
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::{AbilitySubject, Cluster, Panel, Plugin, Status, any_user};
-use halogen_operations::OperationsText;
 use halogen_operations::spatie_schedule_monitor::{Config, MonitoredTask, ScheduleMonitor};
 use halogen_operations::{
     BatchResource, Batches, CancelBatch, CancelRun, CheckUser, FailedJobResource, FailedJobs, Operations,
@@ -21,6 +19,7 @@ use laravel::auth::Authenticatable;
 use laravel::db::{self, values};
 use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::hash::PasswordHash;
+use laravel::lang;
 use laravel::queue::{Queueable, job};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -85,11 +84,6 @@ fn create() -> Application {
     configure(panel()).create()
 }
 
-/// The application calls the plugin's cluster "Queues", as it keeps the words in `lang/vendor/operations/en.json`.
-fn reworded() -> Application {
-    application(panel().catalog_translations::<OperationsText>("en", r#"{ "operations": "Queues" }"#))
-}
-
 /// The application whose jobs wait on the database queue for a worker.
 fn create_on_the_database_queue() -> Application {
     configure(panel()).with_env("QUEUE_CONNECTION", "database").create()
@@ -100,7 +94,10 @@ fn application(panel: Panel<Member>) -> Application {
 }
 
 fn configure(panel: Panel<Member>) -> ApplicationBuilder {
-    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(migrations());
+    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel)
+        .with_migrations(migrations())
+        // Nothing answers here, whatever Redis the machine runs.
+        .with_env("REDIS_URL", "redis://127.0.0.1:1");
     match std::env::var("DATABASE_URL") {
         Ok(url) => app.with_env("DATABASE_URL", url),
         Err(_) => app,
@@ -598,6 +595,32 @@ async fn the_schedule_says_which_task_is_not_synced(app: Application) -> laravel
     Ok(())
 }
 
+/// The application whose monitor follows a task more than `monitor()`, which a test syncs alone.
+fn create_with_a_second_task() -> Application {
+    let tasks = [("digest", "0 8 * * *"), ("newsletter", "0 7 * * *")];
+    let monitor = ScheduleMonitor::new(tasks.map(|(name, runs)| MonitoredTask::new(name, runs).expect("a task")));
+    application(
+        Panel::new(any_user::<Member>)
+            .renderer::<React>()
+            .plugin_with(Operations::default().schedule_monitor(monitor.expect("a monitor"))),
+    )
+}
+
+#[laravel::test(app = create_with_a_second_task)]
+async fn a_task_that_is_not_synced_leaves_the_health_of_the_others(app: Application) -> laravel::Result<()> {
+    monitor().sync(false).await?;
+    app.get("/admin/schedule")
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("table.records.data.0.name", "digest")
+        .equals("table.records.data.0.health", "not_synced")
+        .equals("table.records.data.1.name", "newsletter")
+        .equals("table.records.data.1.health", "healthy");
+    Ok(())
+}
+
 /// The settings of the other package.
 #[derive(Clone, Debug, PartialEq)]
 struct OtherConfig(&'static str);
@@ -612,7 +635,7 @@ impl Plugin<Member> for OtherPackage {
     type Config = ();
 
     fn providers(&self, providers: &mut Providers) {
-        providers.add(Package::new("other").config_defaults(OtherConfig("other")));
+        providers.add(Package::<OtherConfig>::new("other").config_defaults(OtherConfig("other")));
     }
 
     fn register(&self, panel: Panel<Member>, _config: &()) -> Panel<Member> {
@@ -620,7 +643,7 @@ impl Plugin<Member> for OtherPackage {
     }
 }
 
-/// The application whose panel adds the other plugin first, since Laravel keeps the first provider of a type.
+/// The application whose panel adds the other plugin first: Laravel would keep the first of two providers of one type.
 fn create_beside_another_package() -> Application {
     application(
         Panel::new(any_user::<Member>)
@@ -641,17 +664,12 @@ async fn the_schedule_monitor_registers_beside_another_spatie_package(app: Appli
     Ok(())
 }
 
-#[laravel::test(app = reworded)]
-async fn the_application_rewords_the_plugins_catalog(app: Application) -> laravel::Result<()> {
-    let reworded = app
-        .halogen::<Member>()
-        .scope(async || Ok(OperationsText::Operations.message()))
-        .await?;
-    assert_eq!(reworded, "Queues");
-    assert_eq!(
-        OperationsText::Operations.message(),
-        "Operations",
-        "outside the panel's work, the plugin's own words"
-    );
-    Ok(())
+#[laravel::test(app = create)]
+async fn the_plugin_brings_its_vietnamese(app: Application) -> laravel::Result<()> {
+    app.scope(async || {
+        lang::set_locale("vi");
+        assert_eq!(lang::get!("Operations"), "Vận hành");
+        Ok(())
+    })
+    .await
 }

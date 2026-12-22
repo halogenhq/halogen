@@ -4,10 +4,10 @@ What an application does outside its requests, in a [Halogen](https://github.com
 
 ## Installation
 
-The crate has no release yet, so add it to your application from its repository:
+The crate requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-cargo add halogen-operations --git https://github.com/halogenhq/halogen-operations
+cargo add halogen-operations
 ```
 
 Say who sees the queued work and who changes it. The queue serves every tenant, so answer for your own staff:
@@ -47,7 +47,15 @@ The pages read the tables that your application has: the failed jobs and the bat
 
 ## Languages
 
-The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. An application can't give it another language yet, which waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293).
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/rust/docs/0.x/localization), which come before the plugin's:
+
+```json
+{
+    "Failed jobs": "Trabajos fallidos"
+}
+```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## The Schedule page
 
@@ -76,12 +84,13 @@ pub async fn migrate(_connection: &Connection) -> laravel::Result<()> {
 }
 ```
 
-Run `schedule-monitor:sync` after each deploy: until every task is synced, the monitor answers for none of them, so the page shows each as "Not synced" and the sidebar counts them.
+Run `schedule-monitor:sync` after each deploy: until then, a task is "Not synced" and the sidebar counts it.
 
 ## Compatibility
 
 | halogen | halogen-operations |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each of these Halogen releases.
@@ -100,8 +109,6 @@ DATABASE_URL=mariadb://root@127.0.0.1/operations cargo test
 ```
 
 halogen enables laravel-rust's `database` feature, which compiles only beside a driver, and leaves the driver to the application. The tests take SQLite's, PostgreSQL's and MySQL's, which serves MariaDB too, from the dev-dependencies, and a check of the crate alone takes SQLite's through the `database-sqlite` feature, as its workflows and docs.rs do.
-
-crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
 
 ## License
 

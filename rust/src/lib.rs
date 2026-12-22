@@ -29,14 +29,12 @@ mod failed_jobs;
 mod policy;
 mod queues;
 mod schedule;
-mod text;
 mod workflows;
 
 use halogen::i18n::Label;
 use halogen::{Cluster, Panel, PanelId, Placement, Plugin};
 use laravel::auth::Authenticatable;
-use laravel::config::{Config, Env};
-use laravel::container::{Container, Registrar};
+use laravel::container::Registrar;
 use laravel::foundation::{Providers, ServiceProvider};
 use laravel::hash::PasswordHash;
 use serde::{Deserialize, Serialize};
@@ -48,7 +46,6 @@ pub use self::failed_jobs::{FailedJob, FailedJobResource, FailedJobs};
 pub use self::policy::{OperationsPolicy, OperationsUser};
 pub use self::queues::{QueueSizesWidget, QueuesPage};
 pub use self::schedule::{SchedulePage, ScheduledTask, ScheduledTasks, TaskHealth};
-pub use self::text::OperationsText;
 pub use self::workflows::{
     CancelRun, RetryRun, RunStatus, Step, StepStatus, WorkflowRun, WorkflowRunResource, WorkflowRuns,
 };
@@ -64,7 +61,7 @@ pub struct Operations {
 impl Default for Operations {
     fn default() -> Self {
         Self {
-            placement: Placement::default().navigation_group(OperationsText::Operations),
+            placement: Placement::default().navigation_group("Operations"),
             queues: Vec::new(),
             schedule_monitor: None,
         }
@@ -112,14 +109,13 @@ impl<U: OperationsUser, P: PanelId> Plugin<U, P> for Operations {
     fn providers(&self, providers: &mut Providers) {
         providers.add(OperationsServiceProvider);
         if let Some(monitor) = &self.schedule_monitor {
-            providers.add(Spatie(spatie_schedule_monitor::service_provider(monitor.clone())));
+            providers.add(spatie_schedule_monitor::service_provider(monitor.clone()));
         }
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
         let place = |page: halogen::PageOptions<U>| page.placement(&self.placement);
         let panel = panel
-            .catalog::<OperationsText>()
             .page_with::<QueuesPage<U>>(place)
             .configured_resource(FailedJobResource::<U>::with_configuration(self.placement.clone()))
             .configured_resource(BatchResource::<U>::with_configuration(self.placement.clone()))
@@ -139,28 +135,7 @@ impl ServiceProvider for OperationsServiceProvider {
         app.instance(FailedJobs);
         app.instance(Batches);
         app.instance(WorkflowRuns);
-    }
-}
-
-// Every Spatie package's provider is one type, `Package`, and Laravel registers a provider type once, until
-// spatie/laravel-package-tools-rust#18.
-struct Spatie<P>(P);
-
-impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
-    fn providers(&self, providers: &mut Providers) {
-        self.0.providers(providers);
-    }
-
-    fn config(&self, config: &mut Config, env: &Env) {
-        self.0.config(config, env);
-    }
-
-    fn register(&self, app: &mut Registrar) {
-        self.0.register(app);
-    }
-
-    fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {
-        self.0.boot(app)
+        app.translations(laravel::embed!("lang"));
     }
 }
 
