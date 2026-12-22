@@ -88,6 +88,11 @@
             "types": "./dist/formatted-value.d.ts",
             "import": "./dist/formatted-value.js"
         },
+        "./files": {
+            "@halogenhq/source": "./src/files.ts",
+            "types": "./dist/files.d.ts",
+            "import": "./dist/files.js"
+        },
         "./filters": {
             "@halogenhq/source": "./src/filters.ts",
             "types": "./dist/filters.d.ts",

@@ -11,6 +11,7 @@ import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { chunks as controls } from '@/components/form/form-chunks';
+import { FileProps, FORM_FILES } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { RenderHook } from '@/components/render-hook';
@@ -50,6 +51,7 @@ export default function Show({
     record,
     fileUrls,
     downloadUrls,
+    fileDetails,
     entryUrls,
     optionLabels,
     formActions,
@@ -102,16 +104,18 @@ export default function Show({
                 )}
                 <RenderHook hook="formStart" />
                 <WizardActions value={{ submit, cancel: null }}>
-                    <FormRenderer
-                        store={store}
-                        resourceUrl={url}
-                        entryUrls={entryUrls}
-                        optionLabels={optionLabels ?? undefined}
-                        columns={page.form.columns}
-                        files={{ target: { page: page.slug }, urls: fileUrls, downloadUrls }}
-                        tableOfContents={page.form.tableOfContents}
-                        fillsPage
-                    />
+                    <FileProps value={FORM_FILES}>
+                        <FormRenderer
+                            store={store}
+                            resourceUrl={url}
+                            entryUrls={entryUrls}
+                            optionLabels={optionLabels ?? undefined}
+                            columns={page.form.columns}
+                            files={{ target: { page: page.slug }, urls: fileUrls, downloadUrls, details: fileDetails }}
+                            tableOfContents={page.form.tableOfContents}
+                            fillsPage
+                        />
+                    </FileProps>
                 </WizardActions>
                 <RenderHook hook="formEnd" />
                 {endpoint && !hasWizard(components) && <div className="flex gap-2">{submit()}</div>}

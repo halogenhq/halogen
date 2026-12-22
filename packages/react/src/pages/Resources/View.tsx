@@ -41,6 +41,7 @@ export default function View({
     optionLabels,
     fileUrls,
     downloadUrls,
+    fileDetails,
     entryUrls,
     lazyEntries,
     relationManagers,
@@ -60,6 +61,7 @@ export default function View({
             optionLabels={optionLabels ?? undefined}
             fileUrls={fileUrls ?? undefined}
             downloadUrls={downloadUrls ?? undefined}
+            fileDetails={fileDetails}
             entryUrls={entryUrls}
             lazyEntries={lazyEntries ?? undefined}
         />

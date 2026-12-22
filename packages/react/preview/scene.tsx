@@ -228,6 +228,7 @@ function FormPage({ scene }: { scene: FormScene }) {
                 target: { resource: 'posts', record: operation === 'create' ? undefined : '1' },
                 urls: scene.props?.fileUrls,
                 downloadUrls: scene.props?.downloadUrls,
+                details: scene.props?.fileDetails,
             }}
             tableOfContents={form.tableOfContents}
         />
@@ -530,6 +531,7 @@ function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
         optionLabels: props?.optionLabels ?? {},
         fileUrls: props?.fileUrls ?? {},
         downloadUrls: props?.downloadUrls ?? {},
+        fileDetails: props?.fileDetails,
         entryUrls: props?.entryUrls ?? {},
     };
     switch (scene.resourcePage) {

@@ -2,6 +2,7 @@
 import {
     type CustomColumn,
     type CustomColumnProps,
+    type FileDetails,
     type IconColumn,
     type ImageColumn,
     type ProgressColumn,
@@ -10,7 +11,7 @@ import {
     type TextColumn,
 } from '@halogenhq/core';
 import { registerHalogenComponent } from '@halogenhq/core/registry';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxColumnCell } from '@/components/columns/checkbox-column';
@@ -269,6 +270,20 @@ describe('ImageColumnCell', () => {
         expect(image({ alt: 'Cover' }, '/cover.png').querySelector('img')?.getAttribute('alt')).toBe('Cover');
         cleanup();
         expect(image({ decorative: true }, '/cover.png').querySelector('img')?.getAttribute('alt')).toBe('');
+    });
+
+    it('opens the images that the server checked, those past its limit too, and shows any other', async () => {
+        const photo = (name: string): FileDetails => ({ name, type: 'image/png', viewer: 'image', url: `/${name}` });
+        const photos = image({ alt: 'Hall', openable: true, limit: 2 }, [photo('a.png'), '/plan.svg', photo('b.png')]);
+        expect([...photos.querySelectorAll('img')].map((shown) => shown.getAttribute('src'))).toEqual([
+            '/a.png',
+            '/plan.svg',
+        ]);
+        expect(screen.getAllByRole('button')).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Hall, 1 of 2' }));
+        await act(() => vi.dynamicImportSettled());
+        fireEvent.click(screen.getByRole('button', { name: 'Next file' }));
+        expect(screen.getByRole('dialog', { name: 'b.png' })).toBeTruthy();
     });
 
     it('stacks the first images of a list', () => {

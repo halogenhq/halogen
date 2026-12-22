@@ -1,6 +1,7 @@
 import { shownFields, type OptionForm, type SelectOption } from '@halogenhq/core';
 import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
+import { FileProps } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
@@ -123,18 +124,21 @@ function OptionFormBody({
             }}
         >
             <FieldGroup className={DIALOG_BODY}>
-                <FormRenderer
-                    store={store}
-                    resourceUrl={form.resourceUrl}
-                    optionLabels={form.optionLabels}
-                    columns={form.form.columns}
-                    recordKey={form.recordKey ?? undefined}
-                    files={{
-                        target: { resource: form.resource, record: form.recordKey ?? undefined },
-                        urls: form.fileUrls,
-                        downloadUrls: form.downloadUrls,
-                    }}
-                />
+                <FileProps value={null}>
+                    <FormRenderer
+                        store={store}
+                        resourceUrl={form.resourceUrl}
+                        optionLabels={form.optionLabels}
+                        columns={form.form.columns}
+                        recordKey={form.recordKey ?? undefined}
+                        files={{
+                            target: { resource: form.resource, record: form.recordKey ?? undefined },
+                            urls: form.fileUrls,
+                            downloadUrls: form.downloadUrls,
+                            details: form.fileDetails,
+                        }}
+                    />
+                </FileProps>
             </FieldGroup>
             <DialogFooter>
                 <Button

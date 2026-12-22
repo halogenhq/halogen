@@ -1,6 +1,8 @@
-import type { ImageColumn } from '@halogenhq/core';
+import type { ImageColumn, Translator } from '@halogenhq/core';
+import { canShow, isFileDetails, type ShownFile } from '@halogenhq/core/files';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Placeholder } from '@/components/columns/placeholder';
+import { useFileViewer } from '@/components/files/use-file-viewer';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -44,10 +46,10 @@ export function ImageValue({
     placeholder?: string | null;
 }) {
     const t = useTranslator();
-    const urls = (Array.isArray(value) ? value : [value]).filter(
-        (url): url is string => typeof url === 'string' && url !== '',
-    );
-    const sources = urls.length || !format.defaultUrl ? urls : [format.defaultUrl];
+    const images = imagesOf(value);
+    const sources = images.length || !format.defaultUrl ? images : [{ url: format.defaultUrl }];
+    const files = sources.flatMap(({ file }) => file ?? []);
+    const { opener, viewer } = useFileViewer(files);
     if (!sources.length) return <Placeholder text={placeholder} />;
     const shown = format.limit ? sources.slice(0, format.limit) : sources;
     const more = sources.length - shown.length;
@@ -62,28 +64,61 @@ export function ImageValue({
             data-cell-values=""
             className={cn('inline-flex items-center', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')}
         >
-            {shown.map((url, index) => (
-                <img
-                    key={index}
-                    src={url}
-                    alt={format.decorative ? '' : (format.alt ?? '')}
-                    loading="lazy"
-                    style={{
-                        height,
-                        width,
-                        ...(format.stacked && {
-                            marginInlineStart: index ? -overlap : 0,
-                            boxShadow: `0 0 0 ${ring}px var(--color-background)`,
-                        }),
-                    }}
-                    className={cn('max-w-none object-cover', format.circular ? 'rounded-full' : 'rounded-sm')}
-                />
-            ))}
+            {shown.map(({ url, file }, index) => {
+                const alt = format.decorative ? '' : (format.alt ?? '');
+                const rounded = format.circular ? 'rounded-full' : 'rounded-sm';
+                const stack = format.stacked && {
+                    marginInlineStart: index ? -overlap : 0,
+                    boxShadow: `0 0 0 ${ring}px var(--color-background)`,
+                };
+                const className = cn('max-w-none object-cover', rounded);
+                if (!file) {
+                    return (
+                        <img
+                            key={index}
+                            src={url}
+                            alt={alt}
+                            loading="lazy"
+                            style={{ height, width, ...stack }}
+                            className={className}
+                        />
+                    );
+                }
+                const place = files.indexOf(file);
+                return (
+                    <button
+                        key={index}
+                        type="button"
+                        aria-label={openLabel(t, alt || file.name, place, files.length)}
+                        style={{ ...stack }}
+                        className={cn(OPENS_IMAGE, 'shrink-0', rounded)}
+                        {...opener(place)}
+                    >
+                        <img src={url} alt="" loading="lazy" style={{ height, width }} className={className} />
+                    </button>
+                );
+            })}
             {more > 0 && (
                 <span className={cn('text-xs text-muted-foreground', format.stacked && 'ps-3')}>
                     {t('table.list.more', { count: more })}
                 </span>
             )}
+            {viewer}
         </span>
     );
+}
+
+// An openable image that the server checked is its details, and any other its URL.
+export function imagesOf(value: unknown): { url: string; file?: ShownFile }[] {
+    return (Array.isArray(value) ? value : [value]).flatMap((image: unknown) => {
+        if (typeof image === 'string' && image !== '') return [{ url: image }];
+        return isFileDetails(image) && canShow(image) ? [{ url: image.url, file: image }] : [];
+    });
+}
+
+export const OPENS_IMAGE =
+    'block cursor-zoom-in outline-none focus-visible:relative focus-visible:ring-3 focus-visible:ring-ring/50';
+
+export function openLabel(t: Translator, label: string, index: number, total: number) {
+    return total > 1 ? t('files.open_image', { label, current: index + 1, total }) : t('files.open', { name: label });
 }

@@ -11,6 +11,7 @@ import { withHeading } from '@halogenhq/core/heading';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordNavigation } from '@/components/record-navigation';
 import { RenderHook } from '@/components/render-hook';
+import { FileProps, FORM_FILES } from '@/components/files/file-refresh';
 import { ResourceForm } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
 import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
@@ -35,6 +36,7 @@ export default function Edit({
     optionLabels,
     fileUrls,
     downloadUrls,
+    fileDetails,
     entryUrls,
     formActions,
     relationManagers,
@@ -45,15 +47,18 @@ export default function Edit({
 }: Props) {
     const t = useTranslator();
     const form = (
-        <ResourceForm
-            resource={resource}
-            record={record}
-            optionLabels={optionLabels}
-            fileUrls={fileUrls}
-            downloadUrls={downloadUrls}
-            entryUrls={entryUrls}
-            formActions={formActions}
-        />
+        <FileProps value={FORM_FILES}>
+            <ResourceForm
+                resource={resource}
+                record={record}
+                optionLabels={optionLabels}
+                fileUrls={fileUrls}
+                downloadUrls={downloadUrls}
+                fileDetails={fileDetails}
+                entryUrls={entryUrls}
+                formActions={formActions}
+            />
+        </FileProps>
     );
     // The managers' tabs follow the form's own tab when the resource combines them.
     const combined = relationManagersCombined === true && relationManagers.length > 0;

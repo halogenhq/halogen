@@ -300,13 +300,14 @@ function CellLink({ url, newTab, children }: { url: string; newTab: boolean; chi
     );
 }
 
-// A cell with its own button can't hold a link, nor can rendered HTML, whose own links a link can't hold.
+// A cell with a button of its own can't hold a link, nor can rendered HTML, whose own links a link can't hold.
 function isLinkable(column: Column) {
     return (
         !('copyable' in column && column.copyable === true) &&
         !('tooltip' in column && column.tooltip) &&
         !('html' in column && column.html === true) &&
         !('action' in column && column.action) &&
+        !('openable' in column && column.openable === true) &&
         !withoutClick(column) &&
         !isEditableColumn(column)
     );
