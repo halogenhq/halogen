@@ -8,7 +8,6 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 |---|---|---|---|
 | A shared draft whose images can't be settled refuses later saves, in Rust | Editors of one text, very rarely | M | P61 |
 | A custom field in a filter's form gets text where its type says number. Send the list the values that the server decoded, as a dashboard does | A developer of host components | M | P34 |
-| The sidebar's shortcut does nothing visible on a tablet | Tablet users with a keyboard | S | P23 |
 
 ## Features
 
