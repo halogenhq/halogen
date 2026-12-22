@@ -15,6 +15,7 @@ use super::tab::TabSpec;
 use super::{ColumnSpec, FilterSpec, MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TableSpec};
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ComponentAbility;
+use crate::entries::PeekSpec;
 use crate::form::{OPTIONS_LIMIT, json_schema};
 use crate::icon_nodes;
 use crate::panel::AbilityList;
@@ -75,6 +76,13 @@ impl TableSpec {
             .map(|column| column.column())
             .filter(|column| column.links_related())
             .map(Column::name)
+    }
+
+    // Those whose cells peek at their related record, whether a user sees them or not.
+    pub(crate) fn peek_columns(&self) -> impl Iterator<Item = (&'static str, &PeekSpec)> {
+        self.columns
+            .iter()
+            .filter_map(|column| Some((column.column().name(), column.column().peek()?)))
     }
 
     /// The columns the table shows.
@@ -576,8 +584,9 @@ impl TableSpec {
     }
 
     /// The drawings of the icons that the closures of the columns and of the record actions give the
-    /// page's records: `records` is the list's paginator, of which only the cells of those columns are
-    /// read, and `record_actions` what each action is on each record.
+    /// page's records, and that the values of the icon columns name: `records` is the list's
+    /// paginator, of which only the cells of those columns are read, and `record_actions` what each
+    /// action is on each record.
     pub fn record_icon_nodes(
         &self,
         records: &Value,
@@ -589,9 +598,13 @@ impl TableSpec {
             .filter(|column| column.has_cell_icons())
             .map(|column| column.column().name())
             .collect();
+        let rows = || records.get("data").and_then(Value::as_array).into_iter().flatten();
+        for column in self.shown_columns().filter(|column| column.names_icon()) {
+            let values = rows().filter_map(|row| row.get(column.column().name()));
+            nodes.extend(icon_nodes::of_names(values.flat_map(icon_nodes::names_in)));
+        }
         if !columns.is_empty() {
-            let rows = records.get("data").and_then(Value::as_array).into_iter().flatten();
-            let cells = rows.filter_map(|row| row.get(schema::CELL_STATES));
+            let cells = rows().filter_map(|row| row.get(schema::CELL_STATES));
             nodes.extend(icon_nodes::of_names(cells.flat_map(|cells| {
                 columns
                     .iter()

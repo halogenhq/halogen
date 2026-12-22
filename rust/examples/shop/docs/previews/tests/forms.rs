@@ -74,6 +74,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::slider::color_picker::default::form(Form::new())),
         ),
         (
+            "forms/slider/icon-picker-1",
+            form_scene(forms_fields::slider::icon_picker::usage::form(Form::new())),
+        ),
+        (
             "forms/date-time-picker/date-range-picker-1",
             form_scene(forms_fields::date_time_picker::date_range_picker::usage::form(Form::new())),
         ),

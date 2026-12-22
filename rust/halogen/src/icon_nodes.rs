@@ -7,7 +7,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use crate::icon_set;
-use crate::schema::{Icon, IconNodes, RecordActionState};
+use crate::schema::{Icon, IconNodes, IconOptions, RecordActionState};
 
 // Lucide's published drawings, `lucide-static`'s `icon-nodes.json`, of which a response parses the ones it sends.
 static DRAWINGS: LazyLock<HashMap<&'static str, &'static RawValue>> = LazyLock::new(|| {
@@ -42,6 +42,12 @@ pub(crate) fn of_names<'a>(names: impl IntoIterator<Item = &'a str>) -> IconNode
         add(name, &mut nodes);
     }
     nodes
+}
+
+/// The icon that `value` names, or those of a list's items.
+pub(crate) fn names_in(value: &Value) -> impl Iterator<Item = &str> {
+    let items = value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice);
+    items.iter().filter_map(Value::as_str)
 }
 
 pub(crate) fn of_action_states(records: &BTreeMap<String, BTreeMap<String, RecordActionState>>) -> IconNodes {
@@ -83,6 +89,83 @@ fn collect(value: &Value, nodes: &mut IconNodes) {
         }
         _ => {}
     }
+}
+
+// How many icons a page of an icon picker's search holds.
+const PER_PAGE: usize = 120;
+
+static LUCIDE: LazyLock<Vec<Icon>> = LazyLock::new(|| {
+    let mut names: Vec<&str> = DRAWINGS.keys().copied().collect();
+    names.sort_unstable();
+    names.into_iter().filter_map(icon_named).collect()
+});
+
+fn icon_named(name: &str) -> Option<Icon> {
+    serde_json::from_value(Value::from(name)).ok()
+}
+
+pub(crate) fn is_drawn(name: &str) -> bool {
+    match name.strip_prefix(CUSTOM) {
+        Some(custom) => icon_set::drawing(custom).is_some(),
+        None => DRAWINGS.contains_key(name),
+    }
+}
+
+/// The icons that a panel of `sets` offers to pick: the sets' in their order, then lucide's.
+pub(crate) fn offered(sets: impl IntoIterator<Item = &'static str>) -> Vec<Icon> {
+    let mut offered: Vec<Icon> = sets
+        .into_iter()
+        .flat_map(icon_set::names)
+        .filter_map(|name| icon_named(&format!("{CUSTOM}{name}")))
+        .collect();
+    offered.extend(LUCIDE.iter());
+    offered
+}
+
+/// The page, from 1, of what `search` finds among `offered`, with the icons' drawings.
+pub(crate) fn options(offered: Vec<Icon>, search: &str, page: u64) -> IconOptions {
+    let found = find(offered, search);
+    let skipped = usize::try_from(page.max(1) - 1)
+        .unwrap_or(usize::MAX)
+        .saturating_mul(PER_PAGE);
+    let icons: Vec<Icon> = found.iter().skip(skipped).take(PER_PAGE).copied().collect();
+    IconOptions {
+        icon_nodes: of_icons(icons.iter().copied()),
+        total: found.len(),
+        icons,
+    }
+}
+
+// The order that contract/README.md gives a search, "Find an icon".
+fn find(offered: Vec<Icon>, search: &str) -> Vec<Icon> {
+    let search = search.to_lowercase();
+    let words: Vec<&str> = search.split(['-', ' ']).filter(|word| !word.is_empty()).collect();
+    if words.is_empty() {
+        return offered;
+    }
+    let whole = words.join("-");
+    let mut ranked: Vec<(u8, Icon)> = offered
+        .into_iter()
+        .filter(|icon| words.iter().all(|word| icon.name().contains(word)))
+        .map(|icon| {
+            let name = icon.name();
+            let rank = if name == whole {
+                0
+            } else if name.starts_with(&whole) {
+                1
+            } else if words
+                .iter()
+                .all(|word| format!("-{name}").contains(&format!("-{word}")))
+            {
+                2
+            } else {
+                3
+            };
+            (rank, icon)
+        })
+        .collect();
+    ranked.sort_by_key(|(rank, _)| *rank);
+    ranked.into_iter().map(|(_, icon)| icon).collect()
 }
 
 const CUSTOM: &str = "custom:";
@@ -153,6 +236,35 @@ mod tests {
         let nodes = of(&json!({ "icon": Icon::custom("forge-anvil"), "activeIcon": "no-such-icon" }));
         assert!(nodes.is_empty());
         assert!(of_icons([Icon::custom("forge-anvil")]).is_empty());
+    }
+
+    #[test]
+    fn a_search_finds_the_icons_of_the_shared_cases_in_order() {
+        #[derive(serde::Deserialize)]
+        struct Cases {
+            icons: Vec<Icon>,
+            cases: Vec<Case>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Case {
+            description: String,
+            search: String,
+            finds: Vec<Icon>,
+        }
+        let Cases { icons, cases } =
+            serde_json::from_str(include_str!("../../../conformance/vectors/icon-search.json")).unwrap();
+        for case in cases {
+            assert_eq!(find(icons.clone(), &case.search), case.finds, "{}", case.description);
+        }
+    }
+
+    #[test]
+    fn the_options_come_a_page_at_a_time_with_their_drawings() {
+        let first = options(offered([]), "", 1);
+        assert_eq!((first.icons.len(), first.icon_nodes.len()), (PER_PAGE, PER_PAGE));
+        assert_eq!(first.total, LUCIDE.len());
+        let past = options(offered([]), "", u64::MAX);
+        assert!(past.icons.is_empty());
     }
 
     struct Marks;

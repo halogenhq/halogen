@@ -945,6 +945,27 @@
                         }
                     ],
                     "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `SparklineColumn`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "SparklineColumn"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/SparklineColumn"
+                        }
+                    ],
+                    "unevaluatedProperties": false
                 }
             ]
         },
@@ -958,7 +979,8 @@
                 "CheckboxColumn",
                 "SelectColumn",
                 "TextInputColumn",
-                "ProgressColumn"
+                "ProgressColumn",
+                "SparklineColumn"
             ]
         },
         "BuiltinComponent": {
@@ -1275,6 +1297,27 @@
                         },
                         {
                             "$ref": "#/$defs/ColorPicker"
+                        }
+                    ],
+                    "unevaluatedProperties": false
+                },
+                {
+                    "description": "An `IconPicker`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "IconPicker"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/IconPicker"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -2013,6 +2056,27 @@
                         }
                     ],
                     "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `SparklineEntry`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "SparklineEntry"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/SparklineEntry"
+                        }
+                    ],
+                    "unevaluatedProperties": false
                 }
             ]
         },
@@ -2033,6 +2097,7 @@
                 "TagsInput",
                 "KeyValue",
                 "ColorPicker",
+                "IconPicker",
                 "TimePicker",
                 "CheckboxList",
                 "Fieldset",
@@ -2067,7 +2132,8 @@
                 "ColorEntry",
                 "CodeEntry",
                 "OneTimeCodeInput",
-                "ProgressEntry"
+                "ProgressEntry",
+                "SparklineEntry"
             ]
         },
         "BuiltinFilter": {
@@ -2320,6 +2386,10 @@
                 },
                 "label": {
                     "description": "The words of the cell's value where the column's own options don't hold them, as the title\nof the related record that a relationship select column's value keys.",
+                    "type": "string"
+                },
+                "peek": {
+                    "description": "The URL that answers the `RecordPeek` of the cell's related record, which a card beside the value\nshows. Absent where the user may not view the record.",
                     "type": "string"
                 },
                 "tooltip": {
@@ -4063,6 +4133,10 @@
         "EntryStates": {
             "description": "What a record's entries show: their values, and the URLs that those with one link to, by entry\nname. A lazy section of an infolist loads its entries' states as one prop.",
             "properties": {
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the values of the icon entries name. Absent without one, and in the items of a repeated entry."
+                },
                 "urls": {
                     "additionalProperties": {
                         "type": "string"
@@ -4072,7 +4146,7 @@
                 },
                 "values": {
                     "additionalProperties": true,
-                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, and under `$maxValues` the maximum of each progress\nentry that has the record's own, as a record's `$locales` and `$maxValues`.",
+                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, under `$maxValues` the maximum of each progress\nentry that has the record's own, and under `$peeks` the peek of each entry that has one, as a record's\n`$locales`, `$maxValues` and `$peeks`.",
                     "type": "object"
                 }
             },
@@ -5605,7 +5679,7 @@
             ]
         },
         "IconColumn": {
-            "description": "A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that\n`icons` names for the value.",
+            "description": "A column that shows its value as an icon: a check or a cross for a `bool`, the icon that\n`icons` names for the value, or without `icons`, the icon that the value itself names.",
             "type": "object",
             "allOf": [
                 {
@@ -5683,7 +5757,7 @@
             ]
         },
         "IconEntry": {
-            "description": "An entry that shows its value as an icon, as an `IconColumn` does: a check\nor a cross for a `bool`, or the icon that `icons` names for the value.",
+            "description": "An entry that shows its value as an icon, as an `IconColumn` does: a check\nor a cross for a `bool`, the icon that `icons` names for the value, or without `icons`, the icon that\nthe value itself names.",
             "type": "object",
             "allOf": [
                 {
@@ -5743,6 +5817,52 @@
                         },
                         "wrap": {
                             "description": "Whether the icons of a list wrap onto more lines, rather than staying on one.",
+                            "type": "boolean"
+                        }
+                    }
+                }
+            ]
+        },
+        "IconOptions": {
+            "description": "The icons that an `IconPicker` finds for a search, which the field-options endpoint answers a page\nat a time.",
+            "type": "object",
+            "properties": {
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons."
+                },
+                "icons": {
+                    "description": "The icons, the closest matches first.",
+                    "items": {
+                        "$ref": "./icons.schema.json#/$defs/Icon"
+                    },
+                    "type": "array"
+                },
+                "total": {
+                    "description": "How many icons the search finds over every page.",
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "required": [
+                "icons",
+                "iconNodes",
+                "total"
+            ],
+            "additionalProperties": false
+        },
+        "IconPicker": {
+            "description": "An input that picks one of the panel's icons by its drawing. The wire carries the icon's name, as\n`Icon` spells it, and the field-options endpoint finds the icons.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/FieldBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "nullable": {
+                            "description": "Whether the column takes `null`, which a button clears the icon to.",
                             "type": "boolean"
                         }
                     }
@@ -6950,9 +7070,13 @@
                         "$ref": "#/$defs/SelectOption"
                     },
                     "type": "array"
+                },
+                {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that an `IconPicker` holds, in a list's items across the items."
                 }
             ],
-            "description": "What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`\nfield's records, or the records that a select in a list's items chose across the items, those of a\npolymorphic relation with their type as `parent`."
+            "description": "What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`\nfield's records, or the records that a select in a list's items chose across the items, those of a\npolymorphic relation with their type as `parent`. An icon picker's is its icon's drawing."
         },
         "OptionLabels": {
             "additionalProperties": {
@@ -9218,6 +9342,50 @@
                 {
                     "const": ";",
                     "description": "A semicolon."
+                }
+            ]
+        },
+        "SparklineColumn": {
+            "description": "A column that draws the record's values, an array of numbers in the order of time, such as a section's posts\nper week, as a line without axes. Its text alternative gives the lowest, the highest and the last value. `null` and an empty array show the placeholder.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/ColumnBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "color": {
+                            "$ref": "#/$defs/Color",
+                            "description": "The color of the line, `primary` unless set."
+                        },
+                        "lazy": {
+                            "description": "Whether the values are ones that the server loads apart from the record, which the cell shows a\nplaceholder for until the page's `lazyStates` holds them.",
+                            "type": "boolean"
+                        },
+                        "placeholder": {
+                            "description": "The text shown for a record without values.",
+                            "type": "string"
+                        }
+                    }
+                }
+            ]
+        },
+        "SparklineEntry": {
+            "description": "An entry that draws the record's values, an array of numbers, as a `SparklineColumn` does.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/EntryBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "color": {
+                            "$ref": "#/$defs/Color",
+                            "description": "The color of the line, `primary` unless set."
+                        }
+                    }
                 }
             ]
         },

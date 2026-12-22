@@ -116,14 +116,16 @@ func (ResourcesRelated) Component() string { return string(schema.PageComponentR
 // tables are keyed props. LazyEntries holds an optional prop per lazy
 // section of the infolist, by the section's key.
 type ResourcesView struct {
-	ActionBadges             *inertia.Prop               `json:"actionBadges,omitzero"`
-	ActionStates             *inertia.Prop               `json:"actionStates,omitzero"`
-	Activity                 *inertia.Prop               `json:"activity,omitzero"`
-	ActivityURL              schema.Nullable[string]     `json:"activityUrl,omitzero"`
-	AIAccess                 *inertia.Prop               `json:"aiAccess,omitzero"`
-	CanView                  bool                        `json:"canView"`
-	Discussion               *inertia.Prop               `json:"discussion,omitzero"`
-	DownloadURLs             *inertia.Prop               `json:"downloadUrls,omitzero"`
+	ActionBadges *inertia.Prop           `json:"actionBadges,omitzero"`
+	ActionStates *inertia.Prop           `json:"actionStates,omitzero"`
+	Activity     *inertia.Prop           `json:"activity,omitzero"`
+	ActivityURL  schema.Nullable[string] `json:"activityUrl,omitzero"`
+	AIAccess     *inertia.Prop           `json:"aiAccess,omitzero"`
+	CanView      bool                    `json:"canView"`
+	Discussion   *inertia.Prop           `json:"discussion,omitzero"`
+	DownloadURLs *inertia.Prop           `json:"downloadUrls,omitzero"`
+	// EntryIcons are the drawings of the icons that the record's values name, for IconNodes.
+	EntryIcons               schema.IconNodes            `json:"-"`
 	EntryURLs                map[string]string           `json:"entryUrls"`
 	FileURLs                 *inertia.Prop               `json:"fileUrls,omitzero"`
 	FooterWidgets            []schema.Widget             `json:"footerWidgets"`

@@ -7,6 +7,7 @@ pub(super) mod date_range_picker;
 pub(super) mod date_time_picker;
 pub(super) mod file_upload;
 pub(super) mod hidden;
+pub(super) mod icon_picker;
 pub(super) mod key_value;
 pub(super) mod markdown_editor;
 pub(super) mod morph_to_select;

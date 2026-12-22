@@ -16,6 +16,7 @@ use crate::form::{FormSpec, item_form_fields};
 use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered, SubPage};
 use crate::panel_id::PanelId;
 use crate::records::ExposedAction;
+use crate::resource::engine::relations::RelatedPeek;
 use crate::resource::{BoxFuture, Resource};
 use crate::resource_url::RedirectPage;
 use crate::schema::Icon;
@@ -535,9 +536,11 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     for resource in &panel.resources {
         let owner = format!("the `{}` resource", resource.identity().slug());
         problems.extend(unlinked(panel, &owner, resource.schema().related_links()));
+        problems.extend(unpeekable(panel, &owner, resource.schema().peeks()));
         for lens in resource.navigation().lenses() {
             if let Some(shown) = resource.lens(lens.name()) {
                 problems.extend(unlinked(panel, &lens.owner(&owner), shown.schema().related_links()));
+                problems.extend(unpeekable(panel, &lens.owner(&owner), shown.schema().peeks()));
             }
         }
         let items = item_form_fields(resource.schema().form_fields());
@@ -610,6 +613,7 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             let owner = format!("{owner}'s relation manager of `{}`", manager.relationship());
             problems.extend(unrelated_modals(panel, &owner, &manager.modal_forms()));
             problems.extend(unlinked(panel, &owner, manager.related_links()));
+            problems.extend(unpeekable(panel, &owner, manager.peeks()));
         }
     }
     problems
@@ -640,6 +644,37 @@ fn unrelated_modals<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, forms: &[(&s
                 problems.push(problem);
             }
         }
+    }
+    problems
+}
+
+fn unpeekable<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, peeks: Vec<RelatedPeek<'_>>) -> Vec<String> {
+    let mut problems = Vec::new();
+    for RelatedPeek {
+        name,
+        relates_one,
+        model,
+        peek,
+    } in peeks
+    {
+        let cannot = format!("{owner} can't peek at the related record of `{name}`");
+        if !relates_one {
+            problems.push(format!(
+                "{cannot}: its relation relates several records. Peek from a relation to one record, or drop the peek"
+            ));
+            continue;
+        }
+        let related = panel.unnested_resource_of(model);
+        let shown = related.and_then(|related| Some((related, related.schema().infolist()?)));
+        let Some((related, infolist)) = shown.filter(|(related, _)| related.authorization().has_view_page()) else {
+            problems.push(format!(
+                "{cannot}: the panel has no resource of its model with an infolist, or only one nested under a parent \
+                 record. Add an `infolist()` to the model's resource, whose entries the peek shows, or drop the peek"
+            ));
+            continue;
+        };
+        let found = peek.problems(model, related.identity().slug(), infolist);
+        problems.extend(found.into_iter().map(|problem| format!("{cannot}: {problem}")));
     }
     problems
 }

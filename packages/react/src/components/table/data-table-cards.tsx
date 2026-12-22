@@ -255,7 +255,8 @@ function Placed({
             )}
             {meta.length > 0 && (
                 // On the values' first lines, which a value of two lines would leave if its label were centred on it.
-                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-small">
+                // The gap keeps the tooltip of one line 24 px clear of a control on the next.
+                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-small">
                     {meta.map((column) => (
                         <div
                             key={column.name}

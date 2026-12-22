@@ -387,11 +387,7 @@ type bucket struct {
 // to by the date column, with the one that holds now marked partial. within
 // gives the rows whose date falls in a range, so that an index finds them.
 func Trend(ctx context.Context, a Aggregate, c Calendar, within func(from, to time.Time) Source, date string, from, to, now time.Time) ([]Point, error) {
-	// A week's rows come by day, which the points add up into the week that holds the day.
-	grain := c.Interval
-	if grain == schema.IntervalWeek {
-		grain = schema.IntervalDay
-	}
+	grain := c.grain()
 	columns := []string{date}
 	if a.Column != "" && a.Column != date {
 		columns = append(columns, a.Column)
@@ -412,18 +408,91 @@ func Trend(ctx context.Context, a Aggregate, c Calendar, within func(from, to ti
 	}
 	buckets := make([]bucket, 0, len(read))
 	for _, row := range read {
-		start, err := dialect.ParseBucket(grain, row.Bucket)
+		parsed, err := row.parse(grain)
 		if err != nil {
-			return nil, fmt.Errorf("a trend's bucket %q: %w", row.Bucket, err)
+			return nil, err
 		}
-		value := numeric.FromInt(0)
-		if row.Value != nil {
-			value = *row.Value
-		}
-		buckets = append(buckets, bucket{start: start, value: value, count: row.Count})
+		buckets = append(buckets, parsed)
 	}
 
 	return fill(a, c, from, to, now, buckets), nil
+}
+
+// A week's rows come by day, which the points add up into the week that holds the day.
+func (c Calendar) grain() schema.Interval {
+	if c.Interval == schema.IntervalWeek {
+		return schema.IntervalDay
+	}
+
+	return c.Interval
+}
+
+func (r bucketRow) parse(grain schema.Interval) (bucket, error) {
+	start, err := dialect.ParseBucket(grain, r.Bucket)
+	if err != nil {
+		return bucket{}, fmt.Errorf("a trend's bucket %q: %w", r.Bucket, err)
+	}
+	value := numeric.FromInt(0)
+	if r.Value != nil {
+		value = *r.Value
+	}
+
+	return bucket{start: start, value: value, count: r.Count}, nil
+}
+
+// Owned is the rows that several records own: a query of them, and its
+// qualified columns of the owner's key, of the date that buckets them and of
+// the value that an aggregate reads, "" for a count.
+type Owned struct {
+	Query              *db.Query
+	Owner, Date, Value string
+}
+
+type ownedBucketRow struct {
+	Owner string `db:"owner"`
+	bucketRow
+}
+
+// OwnedTrends returns, for each of keys in their order, the aggregate over
+// the rows that it owns in each of the last count buckets of c up to now, as
+// one GROUP BY.
+func OwnedTrends(ctx context.Context, a Aggregate, c Calendar, owned Owned, keys []any, count int, now time.Time) ([][]float64, error) {
+	d := db.From(ctx).Dialect()
+	from, to := c.Last(now, count)
+	value := "1"
+	if owned.Value != "" {
+		value = d.Quote(owned.Value)
+	}
+	dated := owned.Query.
+		SelectRaw(d.Quote(owned.Owner)+" as owner, "+dialect.Bucket(d, c.grain(), d.Quote(owned.Date))+" as bucket, "+value+" as value").
+		WhereIn(owned.Owner, keys).
+		WhereGe(owned.Date, from).
+		WhereLt(owned.Date, to)
+	read, err := db.TableSub(dated, "halogen_buckets").
+		SelectRaw("owner, bucket, "+a.SQL("value")+" as aggregate, count(value) as counted").
+		GroupBy("owner", "bucket").
+		Get[ownedBucketRow](ctx)
+	if err != nil {
+		return nil, err
+	}
+	byOwner := map[string][]bucket{}
+	for _, row := range read {
+		parsed, err := row.parse(c.grain())
+		if err != nil {
+			return nil, err
+		}
+		byOwner[row.Owner] = append(byOwner[row.Owner], parsed)
+	}
+	lines := make([][]float64, len(keys))
+	for i, key := range keys {
+		points := fill(a, c, from, to, now, byOwner[fmt.Sprint(key)])
+		lines[i] = make([]float64, len(points))
+		for at, point := range points {
+			lines[i][at] = point.Aggregate
+		}
+	}
+
+	return lines, nil
 }
 
 func fill(a Aggregate, c Calendar, from, to, now time.Time, rows []bucket) []Point {

@@ -167,6 +167,15 @@ type ProgressEntry struct {
 	Thresholds []ProgressThreshold `json:"thresholds,omitzero"`
 }
 
+// SparklineEntry is an entry that draws the record's values, an array of numbers, as a
+// [SparklineColumn] does.
+type SparklineEntry struct {
+	EntryBase
+
+	// Color is the color of the line, `primary` unless set.
+	Color Color `json:"color,omitzero"`
+}
+
 // RepeatableEntry is an entry that repeats its `children`, entries and layouts of them, once for
 // each item: each record that a relation relates, or each item of a list column. The record
 // carries, under its `name`, the [EntryStates] of the children for each item, in order. With

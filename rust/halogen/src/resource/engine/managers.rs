@@ -8,6 +8,7 @@ use std::sync::Arc;
 use laravel::validation::{Rule, Rules};
 use serde_json::Value;
 
+use super::relations::RelatedPeek;
 use crate::action::form_action::form_actions_problem;
 use crate::action::run::RunInput;
 use crate::action::{ActionsSpec, BulkActionsSpec, RecordLessAction};
@@ -84,6 +85,11 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// The columns of the manager's table that link to their related record, each with the related
     /// model, whose resource the panel's boot asks for. None by default.
     fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+        Vec::new()
+    }
+
+    /// The columns of the manager's table that peek at their related record. None by default.
+    fn peeks(&self) -> Vec<RelatedPeek<'_>> {
         Vec::new()
     }
 

@@ -76,6 +76,7 @@ enum Kind {
         column: &'static str,
         key: &'static str,
         related: RecordFn<Value>,
+        relates_one: bool,
     },
     Records {
         key: &'static str,
@@ -111,7 +112,17 @@ impl<M: 'static> EntryRelation<M> {
             column: column.name(),
             key,
             related: RecordFn::new(related),
+            relates_one: true,
         })
+    }
+
+    /// Whether the relation of a [`column`](Self::column) relates one record, as it does by default.
+    #[must_use]
+    pub fn relates_one(mut self, one: bool) -> Self {
+        if let Kind::Column { relates_one, .. } = &mut self.spec.kind {
+            *relates_one = one;
+        }
+        self
     }
 
     /// The records that `relation` relates, named `key`, as in `comments`. `records` gives a
@@ -140,17 +151,25 @@ impl<M: 'static> EntryRelation<M> {
     }
 }
 
-pub(super) fn related_column(
-    relations: &[EntryRelationSpec],
-    relation: TypeId,
-    column: &str,
-) -> Option<(&'static str, RecordFn<Value>)> {
+/// A column of a relation's records, as [`EntryRelation::column`] gives it.
+pub(super) struct RelatedColumn {
+    pub(super) key: &'static str,
+    pub(super) related: RecordFn<Value>,
+    pub(super) relates_one: bool,
+}
+
+pub(super) fn related_column(relations: &[EntryRelationSpec], relation: TypeId, column: &str) -> Option<RelatedColumn> {
     relations.iter().find_map(|known| match &known.kind {
         Kind::Column {
             column: name,
             key,
             related,
-        } if known.relation == relation && *name == column => Some((*key, related.clone())),
+            relates_one,
+        } if known.relation == relation && *name == column => Some(RelatedColumn {
+            key,
+            related: related.clone(),
+            relates_one: *relates_one,
+        }),
         _ => None,
     })
 }

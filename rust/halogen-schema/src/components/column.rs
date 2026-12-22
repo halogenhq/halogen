@@ -93,6 +93,9 @@ pub struct CellState {
     pub label: Option<String>,
     /// The URL that the cell's value links to, in place of the row's link.
     pub url: Option<String>,
+    /// The URL that answers the [`RecordPeek`](crate::props::RecordPeek) of the cell's related record,
+    /// which a card beside the value shows. None where the user may not view the record.
+    pub peek: Option<String>,
 }
 
 impl CellState {

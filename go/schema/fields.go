@@ -27,6 +27,9 @@ type CellState struct {
 	Disabled *bool `json:"disabled,omitzero"`
 	// Icon is the icon of the cell's value.
 	Icon Icon `json:"icon,omitzero"`
+	// Peek is the URL that answers the [RecordPeek] of the cell's related record, which a card beside
+	// the value shows. Absent where the user may not view the record.
+	Peek *string `json:"peek,omitzero"`
 	// Tooltip is the text shown on hover or focus of the cell.
 	Tooltip *string `json:"tooltip,omitzero"`
 	// URL is the URL that the cell's value links to, in place of the row's link.
@@ -150,6 +153,26 @@ type ColorPicker struct {
 	Nullable *bool `json:"nullable,omitzero"`
 	// Swatches is colors that the picker offers to choose at once, as CSS colors.
 	Swatches []string `json:"swatches,omitzero"`
+}
+
+// IconPicker is an input that picks one of the panel's icons by its drawing. The wire carries the
+// icon's name, as [Icon] spells it, and the field-options endpoint finds the icons.
+type IconPicker struct {
+	FieldBase
+
+	// Nullable is whether the column takes `null`, which a button clears the icon to.
+	Nullable *bool `json:"nullable,omitzero"`
+}
+
+// IconOptions is the icons that an [IconPicker] finds for a search, which the field-options endpoint
+// answers a page at a time.
+type IconOptions struct {
+	// Icons is the icons, the closest matches first.
+	Icons []Icon `json:"icons"`
+	// IconNodes is the drawings of the icons.
+	IconNodes IconNodes `json:"iconNodes"`
+	// Total is how many icons the search finds over every page.
+	Total int `json:"total"`
 }
 
 // DateRangePicker is a range of dates, or of dates and times, that one calendar picks from its start
@@ -565,6 +588,21 @@ type ProgressThreshold struct {
 	Color Color `json:"color"`
 	// From is the share of the maximum, in percent, from which the bar takes the color.
 	From int64 `json:"from"`
+}
+
+// SparklineColumn is a column that draws the record's values, an array of numbers in the order of time,
+// such as a section's posts per week, as a line without axes. Its text alternative gives the lowest, the
+// highest and the last value. `null` and an empty array show the placeholder.
+type SparklineColumn struct {
+	ColumnBase
+
+	// Color is the color of the line, `primary` unless set.
+	Color Color `json:"color,omitzero"`
+	// Lazy is whether the values are ones that the server loads apart from the record, which the cell
+	// shows a placeholder for until the page's `lazyStates` holds them.
+	Lazy *bool `json:"lazy,omitzero"`
+	// Placeholder is the text shown for a record without values.
+	Placeholder *string `json:"placeholder,omitzero"`
 }
 
 // Radio is a choice of one option among radio buttons, all shown at once.

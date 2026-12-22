@@ -6095,6 +6095,26 @@ export interface OauthServer {
     url: string;
 }
 /**
+ * What a cell or an entry of a relationship shows of its related record in a card, `GET {resource}/{key}/peek`, under the policy's `view`: the infolist of the record's View page with the entries that `entries[]` names, in their order, or else with every entry outside a lazy section.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "RecordPeek".
+ */
+export interface RecordPeek {
+    /**
+     * The drawings of the icons that the infolist names. Absent without one.
+     */
+    iconNodes?: IconNodes;
+    /**
+     * The entries, as the user may see them on the record, without an action.
+     */
+    infolist: Infolist;
+    /**
+     * What the entries show.
+     */
+    states: EntryStates;
+}
+/**
  * What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -6943,6 +6963,12 @@ export interface ResourceRecord {
         [k: string]: number | string;
     };
     /**
+     * The URL that answers the `RecordPeek` of the related record of each entry that peeks at it, by name. A record that the user may not view isn't among them.
+     */
+    $peeks?: {
+        [k: string]: string;
+    };
+    /**
      * What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.
      */
     $title?: string;
@@ -7255,7 +7281,10 @@ export type BuiltinColumn =
       } & TextInputColumn)
     | ({
           component: 'ProgressColumn';
-      } & ProgressColumn);
+      } & ProgressColumn)
+    | ({
+          component: 'SparklineColumn';
+      } & SparklineColumn);
 /**
  * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
  * timestamp as a date. A list shows its items, separated by commas or one per line.
@@ -7304,8 +7333,8 @@ export type TextColumn = ColumnBase &
         withoutClick?: boolean;
     };
 /**
- * A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
- * `icons` names for the value.
+ * A column that shows its value as an icon: a check or a cross for a `bool`, the icon that
+ * `icons` names for the value, or without `icons`, the icon that the value itself names.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "IconColumn".
@@ -7615,6 +7644,28 @@ export type ProgressColumn = ColumnBase & {
     thresholds?: ProgressThreshold[];
 };
 /**
+ * A column that draws the record's values, an array of numbers in the order of time, such as a section's posts
+ * per week, as a line without axes. Its text alternative gives the lowest, the highest and the last value. `null` and an empty array show the placeholder.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SparklineColumn".
+ */
+export type SparklineColumn = ColumnBase & {
+    /**
+     * The color of the line, `primary` unless set.
+     */
+    color?: Color;
+    /**
+     * Whether the values are ones that the server loads apart from the record, which the cell shows a
+     * placeholder for until the page's `lazyStates` holds them.
+     */
+    lazy?: boolean;
+    /**
+     * The text shown for a record without values.
+     */
+    placeholder?: string;
+};
+/**
  * A component that Halogen ships, with typed props. It converts into the open `Component` that a
  * `Form` carries, and the renderer tells built-ins apart by their `component`.
  *
@@ -7667,6 +7718,9 @@ export type BuiltinComponent =
     | ({
           component: 'ColorPicker';
       } & ColorPicker)
+    | ({
+          component: 'IconPicker';
+      } & IconPicker)
     | ({
           component: 'TimePicker';
       } & TimePicker)
@@ -7771,7 +7825,10 @@ export type BuiltinComponent =
       } & OneTimeCodeInput)
     | ({
           component: 'ProgressEntry';
-      } & ProgressEntry);
+      } & ProgressEntry)
+    | ({
+          component: 'SparklineEntry';
+      } & SparklineEntry);
 /**
  * A single-line input of text or a number. A number input's value is a JSON number, or `null` for
  * an empty input.
@@ -8586,6 +8643,19 @@ export type ColorPicker = FieldBase & {
     swatches?: string[];
 };
 /**
+ * An input that picks one of the panel's icons by its drawing. The wire carries the icon's name, as
+ * `Icon` spells it, and the field-options endpoint finds the icons.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconPicker".
+ */
+export type IconPicker = FieldBase & {
+    /**
+     * Whether the column takes `null`, which a button clears the icon to.
+     */
+    nullable?: boolean;
+};
+/**
  * A time of day input: a time input of segments for the hours, the minutes and the seconds, a list
  * of the times its steps allow, or with `native`, the browser's own input. The wire carries the time
  * as `HH:MM:SS`, or `HH:MM` without seconds, which no time zone shifts. An empty input sends `null`.
@@ -9111,7 +9181,8 @@ export type FileUpload = FieldBase & {
 };
 /**
  * An entry that shows its value as an icon, as an `IconColumn` does: a check
- * or a cross for a `bool`, or the icon that `icons` names for the value.
+ * or a cross for a `bool`, the icon that `icons` names for the value, or without `icons`, the icon that
+ * the value itself names.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "IconEntry".
@@ -9921,6 +9992,18 @@ export type ProgressEntry = EntryBase & {
      * wins.
      */
     thresholds?: ProgressThreshold[];
+};
+/**
+ * An entry that draws the record's values, an array of numbers, as a `SparklineColumn` does.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SparklineEntry".
+ */
+export type SparklineEntry = EntryBase & {
+    /**
+     * The color of the line, `primary` unless set.
+     */
+    color?: Color;
 };
 /**
  * A filter that Halogen ships, with typed props. The renderer tells built-ins apart by their
@@ -10811,12 +10894,12 @@ export type Operation = 'create' | 'edit' | 'view';
 /**
  * What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
  * field's records, or the records that a select in a list's items chose across the items, those of a
- * polymorphic relation with their type as `parent`.
+ * polymorphic relation with their type as `parent`. An icon picker's is its icon's drawing.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "OptionLabel".
  */
-export type OptionLabel = string | SelectOption[];
+export type OptionLabel = string | SelectOption[] | IconNodes;
 /**
  * The fields whose values the options of a `Select` depend on: one field, sent to the
  * field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
@@ -12688,6 +12771,10 @@ export interface ActionModal {
  */
 export interface EntryStates {
     /**
+     * The drawings of the icons that the values of the icon entries name. Absent without one, and in the items of a repeated entry.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The URLs that the entries link to, by entry name.
      */
     urls: {
@@ -12695,8 +12782,9 @@ export interface EntryStates {
     };
     /**
      * The entries' values, by entry name, under `$locales` the content locale that gave each translatable
-     * entry's value where the shown locale had none, and under `$maxValues` the maximum of each progress
-     * entry that has the record's own, as a record's `$locales` and `$maxValues`.
+     * entry's value where the shown locale had none, under `$maxValues` the maximum of each progress
+     * entry that has the record's own, and under `$peeks` the peek of each entry that has one, as a record's
+     * `$locales`, `$maxValues` and `$peeks`.
      */
     values: {
         [k: string]: unknown;
@@ -12996,6 +13084,11 @@ export interface CellState {
      * of the related record that a relationship select column's value keys.
      */
     label?: string;
+    /**
+     * The URL that answers the `RecordPeek` of the cell's related record, which a card beside the value
+     * shows. Absent where the user may not view the record.
+     */
+    peek?: string;
     /**
      * The text shown on hover or focus of the cell.
      */
@@ -13744,6 +13837,27 @@ export interface FormattedValue {
      * A timestamp under `moment`, a count of bytes under `bytes` and of seconds under `duration`.
      */
     value: number | string;
+}
+/**
+ * The icons that an `IconPicker` finds for a search, which the field-options endpoint answers a page
+ * at a time.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconOptions".
+ */
+export interface IconOptions {
+    /**
+     * The drawings of the icons.
+     */
+    iconNodes: IconNodes;
+    /**
+     * The icons, the closest matches first.
+     */
+    icons: Icon[];
+    /**
+     * How many icons the search finds over every page.
+     */
+    total: number;
 }
 /**
  * A column that an import writes, which the dialog maps to a column of the file.

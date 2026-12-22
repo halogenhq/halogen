@@ -365,7 +365,14 @@ impl halogen::ResourceHooks for MeetupResource {
             TextEntry::relationship(Meetup::venue, Venue::name)
                 .label(Newsroom::Venue)
                 .icon(Icon::MapPin)
-                .placeholder(Newsroom::MeetupsOnlineOnly),
+                .placeholder(Newsroom::MeetupsOnlineOnly)
+                .peek_with(|venue| {
+                    venue
+                        .entry(Venue::address)
+                        .entry(Venue::city)
+                        .entry(Venue::capacity)
+                        .entry(Venue::phone)
+                }),
             IconEntry::new(Meetup::online).boolean().labels([
                 (true, Newsroom::MeetupsStreamed),
                 (false, Newsroom::MeetupsInTheRoomOnly),

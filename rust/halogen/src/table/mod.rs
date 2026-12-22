@@ -24,6 +24,7 @@ mod tab;
 mod tests;
 mod to_schema;
 
+pub use crate::sparkline::{RelatedRows, Trended};
 pub use callback::{KeysCallback, QueryCallback, SortCallback};
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};
@@ -33,6 +34,7 @@ pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::progress_column::ProgressColumn;
 pub use columns::select_column::SelectColumn;
+pub use columns::sparkline_column::SparklineColumn;
 pub use columns::text_column::{
     Aggregated, ColumnList, Computed, Counted, Joined, Loaded, Related, Stored, TextColumn,
 };

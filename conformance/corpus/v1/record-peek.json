@@ -1,0 +1,145 @@
+{
+    "description": "A peek at a related record: a TextColumn's cell or a TextEntry whose value opens a card of the record it names.",
+    "cases": [
+        {
+            "name": "an author whose card the user may open, and one whose record they may not view",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "author__name",
+                            "label": "Author",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3,
+                    "author__name": "Ada Lovelace",
+                    "$cells": {
+                        "author__name": {
+                            "peek": "/admin/staff/3/peek"
+                        }
+                    }
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4,
+                    "author__name": "Grace Hopper"
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Ada Lovelace"
+                },
+                {
+                    "text": "Grace Hopper"
+                }
+            ]
+        },
+        {
+            "name": "an entry of the related record whose value opens its card",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "name": "author__name",
+                        "label": "Author"
+                    }
+                ]
+            },
+            "record": {
+                "author__name": "Ada Lovelace",
+                "$peeks": {
+                    "author__name": "/admin/staff/3/peek"
+                }
+            },
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Ada Lovelace"
+                }
+            ]
+        }
+    ]
+}

@@ -125,6 +125,16 @@ impl halogen::ResourceHooks for CommentResource {
                     .line_clamp(2)
                     .grow()
                     .card_description(),
+                // What the comment answers, whose headline, stage and writer open beside it before a moderator approves it.
+                TextColumn::relationship(Comment::post, Post::title)
+                    .label(Newsroom::CommentPost)
+                    .limit(40)
+                    .peek_with(|post| {
+                        post.entry(Post::title)
+                            .entry(Post::stage)
+                            .relationship(Post::user, User::name)
+                    })
+                    .card_meta(),
                 // A deleted comment waits in the trash, where moderating it means nothing.
                 SelectColumn::new(Comment::status)
                     .enum_options()

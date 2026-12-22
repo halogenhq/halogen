@@ -13,15 +13,16 @@ import (
 	"demo/policies"
 )
 
-// Categories is each title's sections, in a tree, found by their slugs in
-// URLs and named by their names, which the list creates and edits in its
-// modal: a list that searches and sorts them by name and counts each
-// section's posts, in the order of the website's menu, which the editors
-// change by dragging a section's row, and the form that names them, nests them and picks their
-// accents. Sections under different parents may share a name, as News ›
-// Releases and Events › Releases do, so only the top-level ones need their
-// own; the slug is the section's URL on the website, which no other section
-// holds, and the form checks it as the editor leaves the field.
+// Categories is each title's sections, in a tree, found by their slugs in URLs
+// and named by their names, which the list creates and edits in its modal: a
+// list that searches and sorts them by name and counts each section's posts,
+// in the order of the website's menu, which the editors change by dragging a
+// section's row, and the form that names them, nests them and picks their
+// accents and their icons in the website's menu. Sections under different
+// parents may share a name, as News › Releases and Events › Releases do, so
+// only the top-level ones need their own; the slug is the section's URL on the
+// website, which no other section holds, and the form checks it as the editor
+// leaves the field.
 func Categories() *Resource[models.Category] {
 	return panels.NewResource[models.Category]().
 		ModelLabel(newsroom.Words.Label("categories.model")).
@@ -74,18 +75,23 @@ func Categories() *Resource[models.Category] {
 				form.NewColorPicker(&c.Color).
 					Swatches("#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777").
 					HelperText(newsroom.Words.Label("categories.color_help")),
+				form.NewIconPicker(&c.Icon).HelperText(newsroom.Words.Label("categories.icon_help")),
 			)
 		}).
-		// The section's accent shows as its swatch, and a designer copies it
-		// into the website's theme. The magazine has a handful of sections,
+		// The section's icon leads its row, as in the website's menu. Its
+		// accent shows as its swatch, and a designer copies it into the
+		// website's theme. The magazine has a handful of sections,
 		// so the list shows them all on one page, and the browser sorts and
-		// searches them without asking the server.
+		// searches them without asking the server. An editor sees which
+		// sections went quiet in the last twelve weeks.
 		Table(func(c *models.Category) *table.Table {
 			return table.New(
+				table.NewIconColumn(&c.Icon),
 				table.NewTextColumn(&c.Name).Sortable().Searchable(),
 				table.NewTextColumn(&c.Slug),
 				table.NewColorColumn(&c.Color).Label(newsroom.Words.Label("categories.accent")).Copyable(),
 				table.NewCountTextColumn(&c.Posts).Label(newsroom.Words.Label("categories.posts")).Sortable(),
+				table.NewSparklineColumn(&c.Posts, "published_at").Per(schema.IntervalWeek).Last(12).Label(newsroom.Words.Label("categories.posts_per_week")),
 			).ClientSide().
 				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).
 				Reorderable(&c.Position)

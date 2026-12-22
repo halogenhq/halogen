@@ -78,8 +78,8 @@ pub use crate::resource::engine::options::{
 pub use crate::resource::engine::records::Records;
 pub use crate::resource::engine::related::related_problems;
 pub use crate::resource::engine::relations::{
-    ReadsRelatedTitle, ReadsTitleAlone, RelatedTitle, RelatesOne, RelatesSeveral, RelationColumn, RelationFact,
-    related_links,
+    ReadsRelatedTitle, ReadsTitleAlone, RelatedPeek, RelatedTitle, RelatesOne, RelatesSeveral, RelationColumn,
+    RelationFact, related_links, related_peeks,
 };
 pub use crate::resource::engine::source::{ModelSource, RecordSource};
 pub use crate::resource::engine::viewer::Viewer;

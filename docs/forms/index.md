@@ -51,7 +51,7 @@ Use [extra inputs](field-basics.md#extra-inputs) for a decision such as whether 
 - Collect [text, numbers and codes](text-input.md).
 - Choose from a [list](select.md) or find [related records](relationship-select.md).
 - Show [all choices together](checkbox-list.md) or edit a [boolean](toggle.md).
-- Pick [dates and times](date-time-picker.md), [ranges and colors](slider.md).
+- Pick [dates and times](date-time-picker.md), [ranges, colors and icons](slider.md).
 - [Upload files](file-upload.md) or [edit formatted content and code](rich-editor.md).
 - Store [tags and key-value pairs](tags-input.md) or [repeat forms and blocks](repeater.md).
 

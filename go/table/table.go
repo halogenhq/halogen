@@ -604,6 +604,9 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.link != nil {
 			table.RelatedLinks = append(table.RelatedLinks, *column.link)
 		}
+		if column.peek != nil {
+			table.RelatedPeeks = append(table.RelatedPeeks, *column.peek)
+		}
 		if column.action != nil {
 			table.ClickActions = append(table.ClickActions, bind.ClickAction{Column: column.base.Name, Type: column.action})
 		}
@@ -953,6 +956,8 @@ func list(table *bind.Table, column bound) error {
 			table.Counts[name] = shown.aggregate.Relation.Name
 		}
 		table.Aggregates = append(table.Aggregates, *shown.aggregate)
+	case shown.trend != nil:
+		table.Trends = append(table.Trends, *shown.trend)
 	case shown.joinRow != nil:
 		table.JoinRows = append(table.JoinRows, *shown.joinRow)
 	case shown.computed != nil:

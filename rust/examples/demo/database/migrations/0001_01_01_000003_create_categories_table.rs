@@ -13,6 +13,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("name");
             table.string("slug");
             table.string("color").length(7).nullable();
+            table.string("icon").nullable();
             table.integer("position").default(0);
             table.timestamps();
 

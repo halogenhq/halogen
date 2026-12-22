@@ -68,6 +68,7 @@ import (
 	selects "shop/docs/forms/select/admin"
 	slider "shop/docs/forms/slider/admin"
 	colorpicker "shop/docs/forms/slider/color-picker/admin"
+	iconpicker "shop/docs/forms/slider/icon-picker/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
 	keyvalue "shop/docs/forms/tags-input/key-value/admin"
 	textinput "shop/docs/forms/text-input/admin"
@@ -225,6 +226,7 @@ var scenes = map[string]func() resource{
 	"forms/toggle/checkbox-3":              order(checkbox.WrappedByDefault),
 	"forms/slider/color-picker-1":          func() resource { return colorpicker.Categories() },
 	"forms/slider/color-picker-5":          category(colorpicker.BlueAccent),
+	"forms/slider/icon-picker-1":           func() resource { return iconpicker.Categories() },
 	"forms/text-input/textarea-1":          func() resource { return textarea.Orders() },
 	"forms/text-input/textarea-3":          order(textarea.FiveLines),
 	"forms/text-input/textarea-5":          order(textarea.NarrowNotes),
@@ -453,6 +455,7 @@ var scenes = map[string]func() resource{
 	"tables/icon-column/progress-column-5":            productTable(progresscolumn.StockColorsTable),
 	"tables/icon-column/progress-column-7":            productTable(progresscolumn.RunningLowTable),
 	"tables/icon-column/progress-column-8":            customerTable(progresscolumn.LoyaltyTable),
+	"tables/icon-column/sparkline-column-1":           customerTable(progresscolumn.OrdersPerMonthTable),
 	"tables/filters/query-filter-4":                   orderTable(queryfilter.OrdersTable),
 	"tables/layout/empty-state-1":                     func() resource { return emptystate.Products() },
 	"tables/search/sort-1":                            orderTable(sorts.OrdersTable),
@@ -489,6 +492,7 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/key-value-entry-4": productInfolist(iconentry.DetailedSpecificationsInfolist),
 	"infolists/icon-entry/progress-entry-1":  productInfolist(iconentry.StockInfolist),
 	"infolists/icon-entry/progress-entry-5":  productInfolist(iconentry.StockColorsInfolist),
+	"infolists/icon-entry/sparkline-entry-1": customerInfolist(iconentry.OrdersPerMonthInfolist),
 
 	"tables/editable-cells/1": func() resource {
 		return products().Form(editablecells.ProductForm).Table(editablecells.ProductsTable)

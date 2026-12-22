@@ -184,9 +184,10 @@ func drawingFault(drawing jsontext.Value) string {
 var registered = struct {
 	sync.Mutex
 	sets     map[string][]byte
+	icons    map[string][]schema.Icon
 	owners   map[schema.Icon]string
 	drawings sync.Map
-}{sets: map[string][]byte{}, owners: map[schema.Icon]string{}}
+}{sets: map[string][]byte{}, icons: map[string][]schema.Icon{}, owners: map[schema.Icon]string{}}
 
 // Conflict says what keeps the set from joining those registered: another
 // set of its ID with other drawings, or a name that another set draws. It
@@ -223,12 +224,20 @@ func (s *Set) Register() error {
 		return nil
 	}
 	registered.sets[s.ID] = s.source
+	registered.icons[s.ID] = slices.Sorted(maps.Keys(s.drawings))
 	for icon, drawing := range s.drawings {
 		registered.owners[icon] = s.ID
 		registered.drawings.Store(icon, drawing)
 	}
 
 	return nil
+}
+
+func iconsOf(set string) []schema.Icon {
+	registered.Lock()
+	defer registered.Unlock()
+
+	return registered.icons[set]
 }
 
 func registeredDrawing(icon schema.Icon) (jsontext.Value, bool) {

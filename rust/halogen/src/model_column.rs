@@ -312,6 +312,8 @@ pub enum RelationValue {
     Sum(&'static str),
     /// The average of their column with this name.
     Avg(&'static str),
+    /// The trend of them by their date column with this name.
+    Trend(&'static str),
 }
 
 /// The name of a relation column, such as `user__name` for

@@ -38,10 +38,10 @@ pub use pages::{DashboardProps, ErrorProps, PageError, PagesShowProps};
 pub use resources::{
     ActivityIndexProps, BulkActionNames, BulkActionRun, BulkSelection, ColumnSummaries, FileUrls, FilterValue,
     OptionLabel, OptionLabels, RecordAbilities, RecordAbility, RecordActionStates, RecordGroup, RecordKeyedProps,
-    RecordModal, RecordNavigation, RecordUrls, RecordVersions, RecordView, RelationManagerTab, RelationManagerTable,
-    RelationManagerTables, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps, ResourcesRelatedProps,
-    ResourcesViewProps, SavedView, SavedViewWrite, SavedViews, SortLevel, TableLayout, TableQuery, TableState,
-    TableSummaries,
+    RecordModal, RecordNavigation, RecordPeek, RecordUrls, RecordVersions, RecordView, RelationManagerTab,
+    RelationManagerTable, RelationManagerTables, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
+    ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViewWrite, SavedViews, SortLevel, TableLayout,
+    TableQuery, TableState, TableSummaries,
 };
 pub use screens::{ScreensIndexProps, ScreensShowProps};
 

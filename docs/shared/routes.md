@@ -56,6 +56,7 @@ GET these JSON responses under `{key}`. Each read checks access and uses `no-sto
 | `action-modal?action=…` | `ActionModal` for an allowed action. For `publish.schedule-post`, pass the parent's JSON object as `input`. Malformed input returns `400`, failed validation `422`. |
 | `expansion` | `EntryStates` for a list reader |
 | `record-view` | `RecordView` for a record viewer |
+| `peek?entries[]=…` | `RecordPeek` for a record viewer: the named entries of the infolist, or those outside its lazy sections |
 
 ### Pages, forms and relations
 

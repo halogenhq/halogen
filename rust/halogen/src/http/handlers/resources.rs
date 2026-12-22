@@ -13,7 +13,7 @@ use super::{form_action_runs, saved_views};
 use crate::cluster::{self, ClusterInfo, member_props};
 use crate::entries::InfolistAccess;
 use crate::errors::debug_detail;
-use crate::form::options::item_option_labels;
+use crate::form::options::{icon_labels, item_option_labels};
 use crate::form::{
     FieldAccess, download_urls, file_urls, hydrate_extra_inputs, item_search_result_labels, search_result_labels,
 };
@@ -802,6 +802,7 @@ async fn guest_record_page<U: PanelUser>(
         Err(denial) => return deny_guest(panel, request, denial),
     };
     let (record, entry_urls) = (seen.take_values(), seen.take_entry_urls());
+    let nodes = value_icons(&**resource, &seen, &record);
     let mut props = Props::new();
     // Without an infolist, the page shows a guest the form read-only.
     if seen.infolist().is_none() {
@@ -833,6 +834,9 @@ async fn guest_record_page<U: PanelUser>(
     {
         props = props.with("recordNavigation", navigation);
     }
+    if !nodes.is_empty() {
+        props = props.with("iconNodes", nodes);
+    }
     let props = props
         .with("resource", schema_prop)
         .with("record", record)
@@ -857,6 +861,45 @@ pub(crate) async fn record_view<U: PanelUser, I: PanelId>(
         None => return Err(laravel::abort(401)),
     };
     Ok(super::uncached(view))
+}
+
+// The View page's infolist as the user sees it on the record, narrowed to what the card shows.
+pub(crate) async fn peek<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let resource = panel.resource_at(&user, &slug).await?;
+    let infolist = resource.schema().infolist();
+    let infolist = infolist.filter(|_| resource.authorization().has_view_page());
+    let infolist = infolist.ok_or_else(|| laravel::abort(404))?;
+    let related = panel.entry_resources(&*resource);
+    let mut seen = resource.reads().view_record(Some(&user), &key, &related).await?;
+    let query = form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes());
+    let chosen: Vec<String> = query
+        .filter(|(name, _)| name == "entries[]")
+        .map(|(_, entry)| entry.into_owned())
+        .collect();
+    let access = seen.infolist().cloned().unwrap_or_default();
+    let peeked = infolist.peeked(&access, (!chosen.is_empty()).then_some(&chosen));
+    let mut states = schema::EntryStates::default();
+    if let Value::Object(values) = seen.take_values() {
+        peeked.add_states(&mut states, values, seen.take_entry_urls());
+    }
+    for section in &peeked.sections {
+        let loaded = resource
+            .reads()
+            .lazy_entries(Some(&user), &key, section, &related)
+            .await?;
+        peeked.add_states(&mut states, loaded.values, loaded.urls);
+    }
+    states.icon_nodes = infolist.value_icons(&states.values);
+    Ok(super::uncached(schema::props::RecordPeek {
+        icon_nodes: icon_nodes::of(&peeked.schema),
+        infolist: peeked.schema,
+        states,
+    }))
 }
 
 pub(crate) async fn member_record_view<U: PanelUser>(
@@ -900,11 +943,22 @@ async fn record_view_of<U: PanelUser>(
         view.file_urls = Some(file_urls(fields.iter().copied(), &record, seen.can_view()).await?);
         view.download_urls = Some(download_urls(fields, &record, seen.can_view()).await?);
     }
+    let nodes = value_icons(&**resource, &seen, &record);
     view.record = serde_json::from_value(record)?;
     let form = schema_form(&**resource, user, &seen).await?;
     let answer = PageAnswer::of(&**resource, user, form, seen.infolist().cloned()).await?;
     view.resource = drawn_schema(&**resource, &answer);
+    view.resource.icon_nodes.extend(nodes);
     Ok(view)
+}
+
+// The drawings of the icons that the values of the infolist's icon entries name, when the page shows it.
+fn value_icons<U: PanelUser>(resource: &dyn Resource<U>, seen: &Seen<PageReader>, record: &Value) -> IconNodes {
+    let infolist = resource.schema().infolist().filter(|_| seen.infolist().is_some());
+    match (infolist, record.as_object()) {
+        (Some(infolist), Some(values)) => infolist.value_icons(values),
+        _ => IconNodes::new(),
+    }
 }
 
 // The form of a record page's schema: the one that shows the record, or beside a member's infolist, the resource's form
@@ -985,6 +1039,7 @@ async fn record_page<U: PanelUser>(
         _ => (PageComponent::ResourcesEdit, Operation::Edit),
     };
     let mut nodes = icon_nodes::of(&(&header.actions, &header.states));
+    nodes.extend(value_icons(&**resource, &seen, &record));
     let mut props = if seen.infolist().is_some() {
         lazy_entries(panel, user, resource, key, seen.lazy_sections().to_vec())
     } else {
@@ -1304,6 +1359,9 @@ pub(super) async fn option_labels<U: PanelUser>(
         labels.extend(item_search_result_labels(resource.schema().form_fields(), record).await?);
         for (path, options) in item_option_labels(Some(panel), user, resource.schema().form_fields(), record).await? {
             labels.insert(path, serde_json::to_value(options)?);
+        }
+        for (path, nodes) in icon_labels(fields, record) {
+            labels.insert(path, serde_json::to_value(nodes)?);
         }
     }
     Ok(labels)

@@ -67,7 +67,7 @@ pub enum RuleKind {
     MaxValue,
     /// `multiple_of`.
     MultipleOf,
-    /// `one_of`, and the options of a select or a radio.
+    /// `one_of`, and the options of a select, a radio or an icon picker.
     OneOf,
     /// A multiple select's or a repeater's `min_items`.
     MinItems,

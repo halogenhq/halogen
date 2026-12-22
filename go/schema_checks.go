@@ -272,6 +272,7 @@ type labeledParts struct {
 	actions []bind.ActionItem
 	inputs  []bind.Input
 	links   []bind.RelatedLink
+	peeks   []bind.RelatedPeek
 }
 
 func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
@@ -280,7 +281,7 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		if resource == nil {
 			return
 		}
-		part := labeledParts{owner: owner, inputs: resource.formInputs(), links: resource.resolved.list.RelatedLinks}
+		part := labeledParts{owner: owner, inputs: resource.formInputs(), links: resource.resolved.list.RelatedLinks, peeks: resource.peeks()}
 		for place := range places {
 			part.actions = append(part.actions, resource.boundActions(actionPlace(place))...)
 		}
@@ -298,7 +299,7 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		add(owner, resource)
 		// Its actions and its form are the resource's, which are checked there.
 		for _, list := range resource.resolved.lensLists {
-			parts = append(parts, labeledParts{owner: list.lensOwner(owner), links: list.resolved.list.RelatedLinks})
+			parts = append(parts, labeledParts{owner: list.lensOwner(owner), links: list.resolved.list.RelatedLinks, peeks: list.resolved.list.RelatedPeeks})
 		}
 		for _, entry := range resource.relationManagers() {
 			if related, ok := p.resourceOf(entry.manager.relatedModel()); ok && booted[related] {
@@ -350,6 +351,7 @@ func (p *panel) partProblems(booted map[*resource]bool) []error {
 			problems = append(problems, fmt.Errorf("halogen: %s: its %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))
 		}
 		problems = append(problems, p.linkProblems(part.owner, part.links)...)
+		problems = append(problems, p.peekProblems(part.owner, part.peeks)...)
 	}
 
 	return problems
