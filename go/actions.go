@@ -138,6 +138,9 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 			if r.pages.withoutEdit && action.Builtin == bind.BuiltinEdit {
 				problems = append(problems, fmt.Errorf("its %s actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage", what[place]))
 			}
+			if r.pages.withoutView && action.Builtin == bind.BuiltinView {
+				problems = append(problems, fmt.Errorf("its %s actions hold ViewAction, which opens the View page that WithoutViewPage leaves out: remove the action, or WithoutViewPage", what[place]))
+			}
 			if problem := placeProblem(place, action); problem != "" {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
 			}
@@ -390,7 +393,9 @@ func (r *resource) defaultActions() [places][]bind.ActionItem {
 	if !r.pages.withoutEdit {
 		row = append(row, item(bind.BuiltinEdit, bind.ActionRecord))
 		defaults[placeViewHeader] = []bind.ActionItem{item(bind.BuiltinEdit, bind.ActionRecord)}
-		defaults[placeEditHeader] = []bind.ActionItem{item(bind.BuiltinView, bind.ActionRecord)}
+		if !r.pages.withoutView {
+			defaults[placeEditHeader] = []bind.ActionItem{item(bind.BuiltinView, bind.ActionRecord)}
+		}
 	}
 	if deletes {
 		row = append(row, item(bind.BuiltinDelete, bind.ActionRecord))

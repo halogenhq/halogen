@@ -9,7 +9,7 @@ use super::ResourceEngine;
 use crate::form::input::to_wire;
 use crate::macro_support::boxed;
 use crate::resource::attributes::attribute_of;
-use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, parse_key};
+use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceFacts, parse_key};
 use crate::schema::CheckboxListOptions;
 use crate::table::option_text;
 use crate::{PanelUser, ResourcePage};
@@ -54,11 +54,12 @@ pub fn route_key_by_key<'a>(engine: Box<dyn ResourceEngine + 'a>, key: &'a str) 
 pub fn record_links<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
     declares_view: bool,
-    simple: bool,
+    facts: &'a ResourceFacts,
     keys: &'a [Value],
 ) -> BoxFuture<'a, Vec<Option<String>>> {
     Box::pin(async move {
         let (query, slug) = (engine.query()?, engine.slug());
+        let (pages, simple) = (facts.record_pages, facts.is_simple);
         let (model, facts) = (query.model(), query.model().record());
         let mut wanted = HashSet::new();
         let wanted: Vec<Expr> = keys
@@ -70,11 +71,12 @@ pub fn record_links<'a, U: PanelUser>(
         if !wanted.is_empty() {
             let records = query.scoped().filter(model.key_column().is_in(wanted)).get().await?;
             for record in records.iter(slug) {
-                let opens_view = declares_view && engine.allows(&record, RecordAbility::View).await?.allowed();
+                let opens_view =
+                    pages.view && declares_view && engine.allows(&record, RecordAbility::View).await?.allowed();
                 let route_key = facts.route_key_of(&record)?;
                 let page = if opens_view {
                     ResourcePage::View(route_key.as_str())
-                } else if engine.allows(&record, RecordAbility::Update).await?.allowed() {
+                } else if pages.edit && engine.allows(&record, RecordAbility::Update).await?.allowed() {
                     ResourcePage::Edit(route_key.as_str())
                 } else {
                     continue;

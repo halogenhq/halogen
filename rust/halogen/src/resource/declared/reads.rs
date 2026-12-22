@@ -38,6 +38,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         Box::pin(async move {
             let mut index = index(self.engine(user), query, narrowing).await?;
             self.add_to_index(user, &mut index).await?;
+            self.link_to_pages(&mut index)?;
             Ok(index)
         })
     }
@@ -326,7 +327,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         }
         Box::pin(async move {
             let declares_view = self.policy()?.declares_view;
-            record_links::<U>(self.engine(Some(user)), declares_view, self.parts.facts.is_simple, keys).await
+            record_links::<U>(self.engine(Some(user)), declares_view, &self.parts.facts, keys).await
         })
     }
 

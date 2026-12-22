@@ -201,18 +201,20 @@ pub(crate) async fn refuse_read_only<U: PanelUser>(
 
 pub(crate) fn saved_url<U: PanelUser>(
     panel: &AnyPanel<U>,
-    slug: &str,
+    resource: &dyn Resource<U>,
     saved: &SavedRecord,
     page: RedirectPage,
 ) -> String {
-    panel.url(&saved_path(slug, saved, page))
+    let access = resource.authorization();
+    let has = (access.has_edit_page(), access.has_view_page());
+    panel.url(&saved_path(resource.identity().slug(), saved, has, page))
 }
 
-pub(crate) fn saved_path(slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
+fn saved_path(slug: &str, saved: &SavedRecord, (has_edit, has_view): (bool, bool), page: RedirectPage) -> String {
     let key = key_segment(&saved.key);
     let (update, view) = (
-        saved.can.contains(&RecordAbility::Update),
-        saved.can.contains(&RecordAbility::View),
+        has_edit && saved.can.contains(&RecordAbility::Update),
+        has_view && saved.can.contains(&RecordAbility::View),
     );
     match page {
         RedirectPage::Index => format!("/{slug}"),
@@ -232,12 +234,7 @@ pub async fn replicated<U: PanelUser>(resource: &dyn Resource<U>, saved: SavedRe
         Some(toast) => ActionResult::notify(toast),
         None => ActionResult::none(),
     };
-    Ok(result.redirect(saved_url(
-        &panel,
-        resource.identity().slug(),
-        &saved,
-        RedirectPage::Edit,
-    )))
+    Ok(result.redirect(saved_url(&panel, resource, &saved, RedirectPage::Edit)))
 }
 
 pub(crate) fn saved_toast<U: PanelUser>(
@@ -255,7 +252,7 @@ pub(crate) fn saved_toast<U: PanelUser>(
     if let Some(title) = &saved.title {
         toast = toast.body(title);
     }
-    if saved.can.contains(&RecordAbility::View) {
+    if resource.authorization().has_view_page() && saved.can.contains(&RecordAbility::View) {
         let url = panel.url(&format!("/{}/{}", schema.slug, key_segment(&saved.key)));
         toast = toast.actions([NotificationAction::new(panel.trans("actions.view", &[])).url(url)]);
     }
@@ -277,15 +274,32 @@ mod tests {
             notification: None,
         };
         let all = saved(&[RecordAbility::View, RecordAbility::Update]);
-        assert_eq!(saved_path("posts", &all, RedirectPage::Edit), "/posts/a%20b/edit");
-        assert_eq!(saved_path("posts", &all, RedirectPage::View), "/posts/a%20b");
-        assert_eq!(saved_path("posts", &all, RedirectPage::Index), "/posts");
+        assert_eq!(
+            saved_path("posts", &all, (true, true), RedirectPage::Edit),
+            "/posts/a%20b/edit"
+        );
+        assert_eq!(
+            saved_path("posts", &all, (true, true), RedirectPage::View),
+            "/posts/a%20b"
+        );
+        assert_eq!(saved_path("posts", &all, (true, true), RedirectPage::Index), "/posts");
         let viewer = saved(&[RecordAbility::View]);
-        assert_eq!(saved_path("posts", &viewer, RedirectPage::Edit), "/posts/a%20b");
+        assert_eq!(
+            saved_path("posts", &viewer, (true, true), RedirectPage::Edit),
+            "/posts/a%20b"
+        );
+        assert_eq!(
+            saved_path("posts", &all, (false, true), RedirectPage::Edit),
+            "/posts/a%20b"
+        );
+        assert_eq!(saved_path("posts", &all, (false, false), RedirectPage::Edit), "/posts");
         let editor = saved(&[RecordAbility::Update]);
-        assert_eq!(saved_path("posts", &editor, RedirectPage::View), "/posts/a%20b/edit");
+        assert_eq!(
+            saved_path("posts", &editor, (true, true), RedirectPage::View),
+            "/posts/a%20b/edit"
+        );
         for page in [RedirectPage::Edit, RedirectPage::View] {
-            assert_eq!(saved_path("posts", &saved(&[]), page), "/posts");
+            assert_eq!(saved_path("posts", &saved(&[]), (true, true), page), "/posts");
         }
     }
 }

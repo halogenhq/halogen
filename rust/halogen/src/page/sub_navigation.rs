@@ -277,18 +277,19 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 panel.trans("resources.pages.view.breadcrumb", &[]),
                 Some(Icon::Eye),
                 base.clone(),
-                can_view,
+                can_view && resource.authorization().has_view_page(),
                 active == ActivePage::View,
             ),
             SubPage::Edit => (
                 panel.trans("resources.pages.edit.breadcrumb", &[]),
                 Some(Icon::Pencil),
                 format!("{base}/edit"),
-                resource
-                    .authorization()
-                    .access(user, record, RecordAbility::Update)
-                    .await?
-                    .allowed(),
+                resource.authorization().has_edit_page()
+                    && resource
+                        .authorization()
+                        .access(user, record, RecordAbility::Update)
+                        .await?
+                        .allowed(),
                 active == ActivePage::Edit,
             ),
             SubPage::Page(page) => (

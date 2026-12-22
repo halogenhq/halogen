@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Go: a resource without a View page has no View button on its edit page, and refuses `ViewAction` at boot'
+time: 2026-12-22T17:23:36.797753+07:00

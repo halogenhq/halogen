@@ -42,8 +42,12 @@ impl<U: PanelUser> ResourceDiscussions<U> for DeclaredResource<'_, U> {
         Box::pin(async move {
             let policy = self.policy()?;
             let mut read = policy.allows(Some(user), record, RecordAbility::View).await?;
-            let can_view = read.allowed();
+            let pages = self.parts.facts.record_pages;
+            let can_view = pages.view && read.allowed();
             if !can_view {
+                if !pages.edit {
+                    return Ok(None);
+                }
                 read = policy.allows(Some(user), record, RecordAbility::Update).await?;
             }
             if !read.allowed() {

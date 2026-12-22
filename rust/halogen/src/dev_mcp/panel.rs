@@ -409,7 +409,10 @@ fn pages<U>(resource: &dyn Resource<U>, development: &dyn ResourceDevelopment<U>
             ResourcePageName::Create,
             !is_simple && resource.authorization().has_create_page(),
         ),
-        (ResourcePageName::Edit, !is_simple && development.has_edit_page()),
+        (
+            ResourcePageName::Edit,
+            !is_simple && resource.authorization().has_edit_page(),
+        ),
         (ResourcePageName::View, resource.authorization().has_view_page()),
     ];
     pages

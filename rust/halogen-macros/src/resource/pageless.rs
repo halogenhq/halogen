@@ -152,6 +152,9 @@ fn refuse_page_parts(declaration: &Declaration) -> syn::Result<()> {
     }
     let flags = [
         ("simple", args.simple),
+        ("without_create_page", args.without_create_page),
+        ("without_edit_page", args.without_edit_page),
+        ("without_view_page", args.without_view_page),
         ("discussions", args.discussions),
         ("restorable", args.restorable),
         ("without_projection", args.without_projection),

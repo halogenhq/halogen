@@ -36,7 +36,7 @@ use super::engine::ResourceEngine;
 use super::engine::writes::EditForm;
 use super::{LensSpec, ParentRecord, Resource, ResourceAdditions, Revisions};
 use crate::PanelUser;
-use crate::schema::Breadcrumb;
+use crate::schema::{Breadcrumb, BuiltinActionName};
 use crate::table::TableSpec;
 
 /// A declared resource: its parts, its typed code, and where it stands, as a resource of its own, one of
@@ -73,6 +73,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
         }
         let mut problems = replica_problems(&parts);
         problems.extend(infolist_problems(&parts));
+        problems.extend(page_problems(&parts));
         parts.problems.extend(problems);
         Self {
             parts: Arc::new(parts),
@@ -362,6 +363,27 @@ fn infolist_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<
         .into_iter()
         .map(|problem| format!("the resource `{slug}`: {problem}"))
         .collect()
+}
+
+fn page_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<String> {
+    let (slug, pages) = (&parts.labels.slug, parts.facts.record_pages);
+    if !parts.facts.has_pages {
+        return Vec::new();
+    }
+    let lists = [&parts.record_actions, &parts.edit_actions, &parts.view_actions];
+    [
+        (BuiltinActionName::Edit, "EditAction", pages.edit, "without_edit_page"),
+        (BuiltinActionName::View, "ViewAction", pages.view, "without_view_page"),
+    ]
+    .into_iter()
+    .filter(|(builtin, _, has_page, _)| !has_page && lists.iter().any(|actions| actions.has_builtin(*builtin)))
+    .map(|(_, action, _, opt_out)| {
+        format!(
+            "the resource `{slug}` lists `{action}`, which opens the page that `{opt_out}` leaves out: remove the \
+             action, or the opt-out"
+        )
+    })
+    .collect()
 }
 
 // A copy leaves out a related value by its field's name, which the form must keep.

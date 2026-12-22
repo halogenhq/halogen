@@ -763,7 +763,7 @@ async fn store_record<U: PanelUser>(
         Redirect::to(match (query.another, saved.redirect.clone()) {
             (true, _) => panel.url(&format!("/{slug}/create")),
             (false, Some(redirect)) => redirect,
-            (false, None) => saved_url(panel, slug, &saved, panel.writes.create_page_redirect),
+            (false, None) => saved_url(panel, resource, &saved, panel.writes.create_page_redirect),
         })
     })
 }
@@ -1016,6 +1016,9 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Page> {
     let resource = &panel.resource_at(&user, &slug).await?;
+    if !resource.authorization().has_edit_page() {
+        return Err(laravel::abort(404));
+    }
     let record = resource.reads().edit_record(&user, &key).await?;
     boxed(|| record_page(panel.shared(), &user, resource, &key, &request, record, Operation::Edit)).await
 }
@@ -1120,7 +1123,7 @@ async fn record_page<U: PanelUser>(
         .with("headerActions", header.actions)
         .with("actionStates", header.states)
         .with("iconNodes", icon_nodes)
-        .with("canView", seen.can_view())
+        .with("canView", seen.can_view() && resource.authorization().has_view_page())
         .with("relationManagers", tabs);
     Ok(inertia::render(
         component,
@@ -1428,6 +1431,9 @@ async fn update_record<U: PanelUser>(
     query: UpdateQuery,
     input: Map<String, Value>,
 ) -> laravel::Result<Response> {
+    if !resource.authorization().has_edit_page() {
+        return Err(laravel::abort(404));
+    }
     let slug = resource.identity().slug();
     let related = panel.related_resources(resource);
     let kind = if query.section {
@@ -1471,9 +1477,9 @@ async fn update_record<U: PanelUser>(
     }
     respond_with(panel, saved, toast, |saved| {
         let url = match (query.section || query.autosave, saved.redirect.clone()) {
-            (true, _) => saved_url(panel, slug, &saved, RedirectPage::Edit),
+            (true, _) => saved_url(panel, resource, &saved, RedirectPage::Edit),
             (false, Some(redirect)) => redirect,
-            (false, None) => saved_url(panel, slug, &saved, panel.writes.edit_page_redirect),
+            (false, None) => saved_url(panel, resource, &saved, panel.writes.edit_page_redirect),
         };
         let record = panel.url(&format!("/{slug}/{}", key_segment(&saved.key)));
         Redirect::to(keeping_list(url, &record, query.list.as_deref()))

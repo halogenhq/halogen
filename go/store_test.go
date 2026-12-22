@@ -743,6 +743,10 @@ func TestAStoreResourceWithoutAnEditPageShowsItsRecordsAlone(t *testing.T) {
 	if want := "its record actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
+	err = hooks(clippingResource(store).WithoutCreatePage().WithoutViewPage().RecordActions(action.NewViewAction())).Boot()
+	if want := "its record actions hold ViewAction, which opens the View page that WithoutViewPage leaves out: remove the action, or WithoutViewPage"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+	}
 }
 
 func TestAGuestSeesTheFormReadOnlyOfAResourceWithoutAnInfolist(t *testing.T) {

@@ -48,6 +48,9 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
     let lists =
         |name: &str, kind: &str, module: &str, default: TokenStream| list(declaration, name, kind, module, default);
     let (import, export) = (&exchange.import, &exchange.export);
+    let args = declaration.args;
+    let edit = (!args.without_edit_page).then(|| quote!(.add::<::halogen::action::EditAction>()));
+    let view = (!args.without_view_page).then(|| quote!(.add::<::halogen::action::ViewAction>()));
     let record_actions = lists(
         "record_actions",
         "Actions",
@@ -55,7 +58,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         quote!(
             ::halogen::action::Actions::<#resource>::new().group(
                 ::halogen::action::ActionGroup::new()
-                    .add::<::halogen::action::EditAction>()
+                    #edit
                     .add::<::halogen::action::DeleteAction>()
             )
         ),
@@ -110,7 +113,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         } else {
             quote!(
                 ::halogen::action::Actions::<#resource>::new()
-                    .add::<::halogen::action::ViewAction>()
+                    #view
                     .add::<::halogen::action::DeleteAction>()
             )
         },
@@ -119,7 +122,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "view_header_actions",
         "Actions",
         "action",
-        quote!(::halogen::action::Actions::<#resource>::new().add::<::halogen::action::EditAction>()),
+        quote!(::halogen::action::Actions::<#resource>::new() #edit),
     )?;
     let built = |name: &str, new: TokenStream| match function(name) {
         Some(hook) => {

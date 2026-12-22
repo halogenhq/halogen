@@ -1093,16 +1093,21 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
 
     /// Whether the resource has a create page, whose URL is a `404` without one. Every resource has
     /// one but a simple resource, which creates in its list's modal, a registration whose
-    /// [`ResourceConfiguration`](crate::ResourceConfiguration) creates no records, and a store-backed
-    /// resource whose store doesn't create (see [`StorePages`](crate::store::declaration::StorePages)).
+    /// [`ResourceConfiguration`](crate::ResourceConfiguration) creates no records, and one that leaves
+    /// it out with `without_create_page`.
     fn has_create_page(&self) -> bool {
         true
     }
 
     /// Whether the resource has a View page, whose URL is a `404` without one. Every resource has one
-    /// but a store-backed resource that leaves it out (see [`StorePages`](crate::store::declaration::StorePages)).
-    /// The HTTP API and the MCP server read a record without it, as the policy lets them.
+    /// but one that leaves it out with `without_view_page`. The HTTP API and the MCP server read a record without it, as the policy lets them.
     fn has_view_page(&self) -> bool {
+        true
+    }
+
+    /// Whether the resource has an edit page, whose URL and save are a `404` without one. A simple
+    /// resource has one in its list's modal.
+    fn has_edit_page(&self) -> bool {
         true
     }
 
@@ -1591,11 +1596,6 @@ pub trait ResourceDevelopment<U>: Send + Sync + Sealed {
 
     /// The panel's user whose key is `key`, or none when the users' type isn't a model.
     fn find_user<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Option<U>>;
-
-    /// Whether the resource has an edit page, unless it is simple.
-    fn has_edit_page(&self) -> bool {
-        true
-    }
 }
 
 /// The discussion that each record of a resource has on its View and edit pages.
