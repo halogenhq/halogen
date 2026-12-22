@@ -122,6 +122,7 @@ Two more tokens grow to 2.75rem on such a device. `--hit` is the area around a s
 | `--page-padding` | The space around the page. It grows from 1rem to 2rem with the window. |
 | `--region-gap`, `--section-gap`, `--field-gap-x` | The space between areas, sections and fields side by side |
 | `--content-width`, `--aside-width` | The widest that a page may be, and the column at its side |
+| `--form-width` | The widest that a form's sections may be, unless they sit side by side |
 | `--sidebar-width-open`, `--sidebar-width-rail` | The sidebar when open and collapsed |
 | `--topbar-height` | The bar at the top |
 | `--column-min` | The narrowest that a column of a form may be |

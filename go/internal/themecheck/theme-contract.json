@@ -168,6 +168,7 @@
             "--sidebar-width-rail",
             "--content-width",
             "--aside-width",
+            "--form-width",
             "--column-min",
             "--field-width-number",
             "--field-width-money",

@@ -34,7 +34,7 @@ import {
     type ResponsiveCount,
     type Tab,
 } from '@halogenhq/core';
-import { pageCards } from '@halogenhq/core/page-cards';
+import { pageCards, type PageCard } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
 import { memo, type CSSProperties, type ReactNode, useEffect, useMemo, useRef } from 'react';
@@ -227,6 +227,7 @@ const Items = memo(function Items({
     context,
     flex: row,
     wraps = false,
+    className: held,
 }: {
     components: Component[];
     columns: PerSize<number>;
@@ -234,6 +235,7 @@ const Items = memo(function Items({
     context: FormContext;
     flex?: Flex;
     wraps?: boolean;
+    className?: string;
 }) {
     const placeOf = (component: Component): Place => {
         if (wraps) return { className: 'min-w-column max-w-full' };
@@ -243,7 +245,7 @@ const Items = memo(function Items({
             isBuiltin(component) ? placement(component) : component,
             fallback,
         );
-        return { className, style: style as CSSProperties };
+        return { className: cn(className, held), style: style as CSSProperties };
     };
     return shownComponents(components, context.operation).map((component, index) => {
         const place = placeOf(component);
@@ -445,18 +447,26 @@ function Cards({ components, context }: { components: Component[]; context: Form
     const nested = useNested(context);
     return cards.map((card, index) =>
         card.framed ? (
-            <Items key={index} components={card.components} columns={columns} fallback="full" context={context} />
+            <Items
+                key={index}
+                components={card.components}
+                columns={columns}
+                fallback="full"
+                context={context}
+                className={card.fills ? undefined : 'max-w-form'}
+            />
         ) : (
-            <Card key={index} components={card.components} context={nested} />
+            <Card key={index} card={card} context={nested} />
         ),
     );
 }
 
-function Card({ components, context }: { components: Component[]; context: FormContext }) {
+function Card({ card, context }: { card: PageCard; context: FormContext }) {
+    const { components, fills } = card;
     const { store, operation, columns } = context;
     const hidden = useFormSelector(store, () => components.every((component) => isHidden(component, store, operation)));
     return (
-        <div hidden={hidden} className="col-span-full min-w-0">
+        <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && 'max-w-form')}>
             <div data-halogen-card="" className="section-card">
                 <SectionBody>
                     <GridLayout columns={columns}>

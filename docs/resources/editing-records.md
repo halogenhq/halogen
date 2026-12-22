@@ -46,7 +46,7 @@ The button submits the section's fields and the record's version. Halogen valida
 
 ## Adjusting the form width
 
-The form fills the page by default. You may give a short form a maximum width using :rust[`max_width`]:go[`MaxWidth`]:
+A form is up to [48 rem wide](../forms/layout.md#limiting-the-width-of-the-form) by default. You may make a short form narrower using :rust[`max_width`]:go[`MaxWidth`]:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-4]{meta='title="src/admin/resources/customers.rs" preview="A form for Ethan Carter with Name, Email and Country in a limited width."'}
 
@@ -158,7 +158,7 @@ These methods control the Edit page and its saves.
 | Header | `edit_header_actions` | `EditHeaderActions` | Replace View and Delete. |
 | Lock | `form_locked` | `FormLockedFunc` | Explain why the form is read-only and refuse updates. |
 | Section | `footer_actions`, `SaveSectionAction` | `FooterActions`, `NewSaveSectionAction` | Save one section on Edit. |
-| Width | `max_width` | `MaxWidth` | Limit the form's width. |
+| Width | `max_width` | `MaxWidth` | Set the form's width. |
 | Destination | `edit_page_redirect`, `resource_edit_page_redirect` | `EditPageRedirectFunc`, `ResourceEditPageRedirect` | Choose a page for this resource or the panel. |
 | Confirmation | `saved_notification` | `SavedNotificationFunc` | Change or omit the notification. |
 | Automatic saves | `autosave` | `Autosave` | Set how long to wait after a change. |

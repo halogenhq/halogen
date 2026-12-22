@@ -196,6 +196,7 @@ describe('layout', () => {
     it('keeps a column at least 14 rem wide, the aside at 320 px and the content at 1280 px', () => {
         expect(light.get('--column-min')).toBe('14rem');
         expect(light.get('--aside-width')).toBe('20rem');
+        expect(light.get('--form-width')).toBe('48rem');
         expect(light.get('--content-width')).toBe('80rem');
         expect(light.get('--topbar-height')).toBe('3.5rem');
     });
