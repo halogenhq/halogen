@@ -260,7 +260,9 @@ async fn run_on_related(
     if input.is_check() {
         let record = trace.query(find(engine, key)).await?;
         trace.authorize(run.authorize(&record)).await?;
-        engine.authorize_unlink(name).await?;
+    }
+    engine.authorize_unlink(name).await?;
+    if input.is_check() {
         input.stop_check()?;
     }
     transaction(engine.source(), database_transactions, async || {
@@ -677,6 +679,7 @@ pub fn check_bulk<'a, U: PanelUser>(
 ) -> BoxFuture<'a, BulkCheck> {
     Box::pin(async move {
         let (slug, source) = (engine.slug(), engine.source());
+        engine.authorize_unlink(action.name()).await?;
         let ability = engine.run_ability(action.name());
         let mut accesses = HashMap::new();
         for chunk in keys.chunks(BULK_CHUNK) {
@@ -711,6 +714,7 @@ fn run_on_keys<'a>(
                 run.name()
             )));
         }
+        engine.authorize_unlink(run.name()).await?;
         let mut outcome = run.outcome(keys);
         // An atomic run and a collection's run take the records that the action allows together, in one transaction,
         // once the selection is read.
