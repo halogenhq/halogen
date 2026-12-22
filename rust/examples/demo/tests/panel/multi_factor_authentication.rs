@@ -486,6 +486,38 @@ async fn a_session_logged_in_elsewhere_meets_the_challenge_first(app: Applicatio
 }
 
 #[laravel::test]
+async fn the_challenge_and_the_set_up_share_nothing_of_the_users_panel(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let without_one = User::factory()
+        .has(User::publications, &forge)
+        .without_multi_factor_authentication()
+        .create()
+        .await?;
+    for (page, user) in [(CHALLENGE, &editor), (SET_UP, &without_one)] {
+        let shared = app
+            .get(page)
+            .acting_as(user)
+            .header("accept", "text/html")
+            .await
+            .assert_ok()
+            .assert_halogen()
+            .page()
+            .props
+            .clone();
+        for prop in ["databaseNotifications", "navigationBadges", "queuedRuns", "tenants"] {
+            assert!(shared.get(prop).is_none_or(Value::is_null), "{page} shares `{prop}`");
+        }
+        let navigation = &shared["panel"]["navigation"];
+        assert!(
+            navigation.is_null() || navigation.as_array().is_some_and(Vec::is_empty),
+            "{page} shares {navigation}"
+        );
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn admins_and_editors_set_a_second_factor_up_before_anything_else(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     app.freeze_time();
