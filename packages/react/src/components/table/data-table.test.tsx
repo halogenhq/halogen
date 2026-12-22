@@ -391,6 +391,22 @@ describe('cards', () => {
         expect([shown.style.width, shown.style.height]).toEqual(['40px', '40px']);
     });
 
+    it('shows an image that is the only column once, as the title that links to the record', async () => {
+        onPhone();
+        renderTable(
+            undefined,
+            {
+                columns: [{ ...column('cover', 'Cover'), component: 'ImageColumn', decorative: true, card: 'image' }],
+            } as Partial<Resource['table']>,
+            {
+                records: { ...records, data: [{ ...data[0], cover: '/covers/rust.png' }] } as unknown as Records,
+            },
+        );
+        const card = within(await screen.findByRole('list', { name: 'Posts' })).getByRole('listitem');
+        expect(card.querySelectorAll('img')).toHaveLength(1);
+        expect(card.querySelector('a[data-row-link] img')).not.toBeNull();
+    });
+
     it("keeps the checkbox's room on a card that can't be selected, so that its lines start where the others' do", async () => {
         onPhone();
         renderTable(

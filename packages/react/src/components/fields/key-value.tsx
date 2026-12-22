@@ -89,7 +89,12 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     aria-invalid={!!error}
                     aria-describedby={ariaDescribedBy}
                 />
-                <div className="flex items-center gap-1">
+                <div
+                    className={cn(
+                        'flex items-center gap-1',
+                        buttons && '@max-md:col-[2/-1] @max-md:row-start-2 @max-md:justify-self-end',
+                    )}
+                >
                     {buttons && (
                         <>
                             <MoveButton
@@ -142,7 +147,11 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
             <span>{valueLabel}</span>
         </div>
     );
-    const grid = cn('grid gap-2', sortable ? 'grid-cols-key-value-sortable' : 'grid-cols-key-value');
+    const grid = cn(
+        'grid gap-2',
+        sortable ? 'grid-cols-key-value-sortable' : 'grid-cols-key-value',
+        buttons && '@max-md:grid-cols-key-value-stacked',
+    );
     const ids = rows.map((row) => String(row.id));
     let table: ReactNode = null;
     if (rows.length > 0) {
@@ -170,7 +179,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
     return (
         <FieldSet data-invalid={!!error}>
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
-            <div role="group" aria-labelledby={`${id}-legend`} className="grid gap-2">
+            <div role="group" aria-labelledby={`${id}-legend`} className="@container grid gap-2">
                 {table}
                 {!locked && !withoutAdding && (
                     <Button
