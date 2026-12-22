@@ -4,15 +4,31 @@ All notable changes to `halogen-operations` are documented in this file. The for
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+### Changed
+
+- The plugin requires Halogen 0.6 and Laravel 0.5.
+- The plugin's texts are translated with Laravel's language files. Your application's own `lang` files reword a text or add a language.
+- The date of a failed job is labelled **Failed at**.
+- The date that a batch finished is labelled **Finished at**.
+
+### Removed
+
+- `OperationsText` in Rust and `operations.Catalog` in Go are gone. Move what you gave `catalog_translations` or `CatalogTranslations` to `lang/<locale>.json`, with the English text as the key.
+
+## [0.1.0] - 2026-12-21
+
 ### Added
 
-- Vietnamese, beside English, in Rust and Go, from the plugin's `lang/vi.json`. The application's own language files reword a text or add a language.
-- A Queues page with a card for the default connection's queue and each queue that the plugin names, which says how long its oldest job has waited, and the lists of the failed jobs, the batches and the workflows' runs, each with a page of its own.
-- Forgetting a failed job or a selection of them, cancelling a batch or a run and retrying a run, for the users who manage the queued work. In Go, retrying a failed job, a selection of them and a batch's.
-- A Schedule page for an application with a schedule monitor.
-- The number of failed jobs, and of scheduled tasks that failed, are late or aren't synced, in the sidebar.
-- Each check under the name that a panel lists and its grant hooks answer, the same in Rust and Go: `OperationsPolicy` for the three resources and the two pages, and each action's own `authorize`.
+- A Queues page has a card for the default connection's queue and each queue that the plugin names, with how many jobs wait, are delayed and run, and how long the oldest has waited.
+- Lists of the failed jobs, the batches and the workflows' runs, each with a page of its own, show no payload, input or output, and an error only on its job's or run's page.
+- Users who manage the queued work forget a failed job or a selection of them, cancel a batch or a run and retry a run, and Go retries a failed job, a selection of them and a batch's.
+- A Schedule page shows each scheduled task's health, last run and next one, for an application with Spatie's schedule monitor.
+- The sidebar counts the failed jobs and the scheduled tasks that failed, are late or aren't synced.
+- The catalog speaks English and Vietnamese in the request's locale, and `catalog_translations::<OperationsText>` (`CatalogTranslations(operations.Catalog, ...)`) rewords it or adds a locale.
+- The panel lists the plugin's checks among its abilities by the same names in both languages: `OperationsPolicy` for the three resources and the two pages, and each action's own `authorize`.
 
-### Fixed
-
-- In Go, the Status filter of the workflows' runs reads each status in the request's locale, not always in English.
+[Unreleased]: https://github.com/halogenhq/halogen-operations/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/halogenhq/halogen-operations/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/halogenhq/halogen-operations/releases/tag/v0.1.0
