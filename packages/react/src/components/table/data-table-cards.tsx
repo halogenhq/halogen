@@ -1,5 +1,14 @@
-import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
+import {
+    isBuiltinColumn,
+    type Alignment,
+    type Column,
+    type ColumnLayout,
+    type ContainerSize,
+    type ResourceRecord,
+    type ResponsiveCount,
+} from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
+import { awaitsLazyState, isEditableColumn } from '@halogenhq/core/table';
 import { memo, use, useId, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
     DataCell,
@@ -11,6 +20,7 @@ import {
     SelectRowCheckbox,
     type RowState,
 } from '@/components/table/data-table-cells';
+import { isBlank } from '@/components/columns/placeholder';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
@@ -47,6 +57,11 @@ type ImageColumn = Extract<Column, { component: 'ImageColumn' }>;
 // A value without text has no baseline but its bottom edge, which would lift it over its label, so it centres on it.
 const WITHOUT_TEXT = new Set<Column['component']>(['IconColumn', 'ImageColumn', 'ToggleColumn', 'CheckboxColumn']);
 
+// A mouse finds them as it reaches the card, the keyboard as it reaches them, and a selected card keeps its mark. A touch
+// screen has no hover, so there they take a row.
+const CORNER =
+    'pointer-fine:absolute pointer-fine:end-1.5 pointer-fine:top-1.5 pointer-fine:z-1 pointer-fine:rounded-md pointer-fine:border pointer-fine:bg-card pointer-fine:py-0.5 pointer-fine:ps-2 pointer-fine:pe-1.5 pointer-fine:opacity-0 pointer-fine:transition-opacity pointer-fine:duration-(--duration-fast) pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:group-data-[state=selected]/card:opacity-100';
+
 type CardProps = {
     state: RowState;
     columns: Column[];
@@ -58,8 +73,8 @@ type CardProps = {
     selectable: boolean;
     // `li` by default, as an item of the cards' list.
     as?: 'li' | 'div';
-    // Puts the checkbox and the actions under the content, after what it gives, for a card as narrow as a board's column.
-    // The same function on each render keeps the card as it is.
+    // Puts the actions under the content, and what it gives with the checkbox over the card's corner, for a card as
+    // narrow as a board's column. The same function on each render keeps the card as it is.
     footer?: (state: RowState) => ReactNode;
 };
 
@@ -108,7 +123,7 @@ export const RecordCard = memo(
         const actions = (
             <>
                 {rows.expands && rows.expandToggle(state, true)}
-                {rows.actions(state, true)}
+                {rows.actions(state, 'inline')}
             </>
         );
         const content = (
@@ -136,9 +151,11 @@ export const RecordCard = memo(
                     </div>
                 </div>
                 {footer && (
-                    <div className="flex items-center gap-2 empty:hidden">
-                        {footer(state)}
-                        {checkbox}
+                    <div className="flex items-center gap-2 pointer-fine:contents">
+                        <div className={cn('flex items-center gap-2 empty:hidden', CORNER)}>
+                            {footer(state)}
+                            {checkbox}
+                        </div>
                         <div className="ms-auto flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
                             {actions}
                         </div>
@@ -160,7 +177,7 @@ export const RecordCard = memo(
                             onMouseUp={click}
                             onClick={click}
                             className={cn(
-                                '@container flex min-w-0 flex-col gap-2 [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-inset data-[state=selected]:border-primary',
+                                '@container group/card relative flex min-w-0 flex-col gap-2 [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-inset data-[state=selected]:border-primary',
                                 rows.tint(record, 0),
                                 state.clicks && 'cursor-pointer',
                             )}
@@ -248,31 +265,25 @@ function Placed({
     const recordLink = recordLinkColumn(use(RowsContext)!.linkColumns, record);
     const title = columns.find((column) => column.card === 'title') ?? columns.find(({ name }) => name === linkColumn);
     // A card's only column titles it, and takes no second place beside or under itself.
-    const badge = columns.find((column) => column !== title && column.card === 'badge');
+    const badge = columns.find((column) => column !== title && column.card === 'badge' && hasValue(column, record));
     const description = columns.find((column) => column !== title && column.card === 'description');
     const meta = columns.filter(
-        (column) => column !== title && (column.card === 'meta' || (column.name === recordLink && !column.card)),
+        (column) =>
+            column !== title &&
+            (column.name === recordLink
+                ? !column.card || column.card === 'meta'
+                : column.card === 'meta' && hasValue(column, record)),
     );
     return (
         <>
-            {(title || badge) && (
-                <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
-                    {title && (
-                        // A word longer than the card breaks at its edge: the cell's inline boxes keep to the title's
-                        // width rather than to their longest word.
-                        <div
-                            data-column={title.name}
-                            className="min-w-0 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
-                        >
-                            {cell(title, record)}
-                        </div>
-                    )}
-                    {badge && (
-                        <div data-column={badge.name} className="shrink-0">
-                            <span className="sr-only">{badge.label}: </span>
-                            {cell(badge, record)}
-                        </div>
-                    )}
+            {title && (
+                // A word longer than the card breaks at its edge: the cell's inline boxes keep to the title's width
+                // rather than to their longest word. Beside the actions, a flex row keeps to the room that they leave.
+                <div
+                    data-column={title.name}
+                    className="flex min-w-0 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
+                >
+                    {cell(title, record)}
                 </div>
             )}
             {description && (
@@ -281,11 +292,20 @@ function Placed({
                     {cell(description, record, true)}
                 </div>
             )}
-            {meta.length > 0 && (
+            {(badge || meta.length > 0) && (
                 // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                 // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
-                // the row's controls can be right under it.
-                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-small [&_a]:min-h-6">
+                // the row's controls can be right under it, on a line that stays as high as its text.
+                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-small [&_a]:-my-1 [&_a]:min-h-6">
+                    {/* First, so that the badges of a list's cards line up. */}
+                    {badge && (
+                        <div className="flex min-w-0">
+                            <dt className="sr-only">{badge.label}</dt>
+                            <dd data-column={badge.name} className="flex min-w-0">
+                                {cell(badge, record)}
+                            </dd>
+                        </div>
+                    )}
                     {meta.map((column) => (
                         <div
                             key={column.name}
@@ -304,6 +324,17 @@ function Placed({
                 </dl>
             )}
         </>
+    );
+}
+
+// A card names what its record holds, so a blank value stays off it unless its column stands something in for the blank.
+function hasValue(column: Column, record: ResourceRecord) {
+    const { placeholder, default: value, defaultUrl } = column as Partial<Record<string, unknown>>;
+    return (
+        !isBuiltinColumn(column) ||
+        isEditableColumn(column) ||
+        awaitsLazyState(column, record) ||
+        ![record[column.name], placeholder, value, defaultUrl].every(isBlank)
     );
 }
 

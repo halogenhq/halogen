@@ -1,6 +1,6 @@
 import type { Column, ColumnSummaries, IconColumn } from '@halogenhq/core';
 import { summarizers, summaryTexts, type SummaryText } from '@halogenhq/core/table';
-import type { ComponentProps, ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { IconValue } from '@/components/columns/icon-column';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/table';
@@ -22,24 +22,27 @@ type RowProps = {
     values: ColumnSummaries | undefined;
 };
 
-// Headed by what it sums up across the columns before the first that summarizes.
+// Headed by what it sums up, from the table's first column to the first that summarizes. The cells before the columns,
+// such as the selection's, stay empty: a heading in one would widen it on every row.
 export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: RowProps) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const timeZone = useTimeZone();
     const summarized = (id: string) => summarizers(schemaColumns.get(id)).length > 0;
-    const span = Math.max(
-        cells.findIndex((cell) => summarized(cell.id)),
-        0,
-    );
+    const start = cells.findIndex((cell) => schemaColumns.has(cell.id));
+    const first = cells.findIndex((cell) => summarized(cell.id));
+    const headingId = useId();
     return (
         <TableRow aria-busy={values ? undefined : true} className="hover:bg-transparent">
-            {span > 0 && (
-                <TableHead scope="row" colSpan={span} className="text-muted-foreground">
+            {cells.slice(0, start).map(({ id, props }) => (
+                <TableCell key={id} {...props} />
+            ))}
+            {first > start && (
+                <TableHead scope="row" colSpan={first - start} className="text-muted-foreground">
                     {heading}
                 </TableHead>
             )}
-            {cells.slice(span).map(({ id, props }, index) => {
+            {cells.slice(first).map(({ id, props }, index) => {
                 const column = schemaColumns.get(id);
                 const texts = column
                     ? summaryTexts(column, values?.[id], t, { locale, timeZone }).map((text) => ({
@@ -60,9 +63,11 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                     </div>
                 ));
                 // A table whose first column summarizes heads the row in that column's cell.
-                return span === 0 && index === 0 ? (
-                    <TableHead key={id} scope="row" {...(props as ComponentProps<'th'>)}>
-                        <span className="text-muted-foreground">{heading}</span>
+                return first === start && index === 0 ? (
+                    <TableHead key={id} scope="row" aria-labelledby={headingId} {...(props as ComponentProps<'th'>)}>
+                        <span id={headingId} className="text-muted-foreground">
+                            {heading}
+                        </span>
                         {content}
                     </TableHead>
                 ) : (
@@ -124,9 +129,17 @@ export function CardsSummary({ columns, heading, headingShown = true, values }: 
     );
 }
 
-// At the end of a group's heading, for a group that sums up a single column.
-export function GroupSummary({ columns, values }: { columns: Column[]; values: ColumnSummaries }) {
-    return <SummaryItems items={useSummaryItems(columns, values)} />;
+// At the end of a group's heading, for a group that is collapsed or sums up a single column.
+export function GroupSummary({
+    columns,
+    values,
+    className,
+}: {
+    columns: Column[];
+    values: ColumnSummaries;
+    className?: string;
+}) {
+    return <SummaryItems items={useSummaryItems(columns, values)} className={className} />;
 }
 
 type SummaryItem = { key: string; column: string; term: string; value: ReactNode };
@@ -145,9 +158,17 @@ function useSummaryItems(columns: Column[], values: ColumnSummaries | undefined)
     );
 }
 
-function SummaryItems({ items, loading = false }: { items: SummaryItem[]; loading?: boolean }) {
+function SummaryItems({
+    items,
+    loading = false,
+    className,
+}: {
+    items: SummaryItem[];
+    loading?: boolean;
+    className?: string;
+}) {
     return (
-        <dl className="ms-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-3 gap-y-0.5">
+        <dl className={cn('ms-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-3 gap-y-0.5', className)}>
             {items.map(({ key, column, term, value }) => (
                 <div key={key} className="flex min-w-0 items-baseline gap-1">
                     <dt className="shrink-0 text-muted-foreground">{term}</dt>

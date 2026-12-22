@@ -9,7 +9,7 @@
 // its View page. It creates a category under the run's name.
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { cards, expect, navigation, openDashboard, records, signIn, test, toast } from './support';
+import { cards, expect, navigation, openDashboard, records, runFoldedAction, signIn, test, toast } from './support';
 
 type Violation = { directive: string; blocked: string; source: string; page: string };
 
@@ -119,7 +119,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     await page.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Import Posts' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await posts(page).getByRole('button', { name: 'Publish', exact: true }).first().click();
+    await runFoldedAction(posts(page).filter({ has: page.getByText('Draft', { exact: true }) }).first(), 'Publish');
     await expect(page.getByRole('dialog', { name: 'Publish' })).toBeVisible();
     await page.keyboard.press('Escape');
     const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' });

@@ -29,7 +29,7 @@ Beside them:
 | `hooks/use-list-session.ts` | The list's `createListSession` |
 | `hooks/use-record-write.ts` | A drop's write through the column updates' route, with the record's version |
 | `hooks/use-selection.ts`, `hooks/use-snapshot.ts` | The list's `createSelection`, and how a component follows one of core's sessions |
-| `hooks/use-table-scrolling.ts` | The pinned columns' offsets, the header that stays in view and the shadows over the scrolled edges |
+| `hooks/use-table-scrolling.ts` | The pinned columns' offsets, the header that stays in view, the shadows over the scrolled edges and the rows' actions that fold |
 | `components/patterns/tip.tsx` | The tooltip and the popover of reasons that the rows share |
 | `components/actions/action-group-menu.tsx` | The menus of grouped actions, and those that the rows share |
 | `hooks/use-key-bindings.ts` | The shortcuts, the rows' among them |
@@ -75,6 +75,8 @@ A read of the layout after a write makes the browser style and lay out the page 
 
 - **The table's elements are refs** that the grid's effects read as it mounts. An element in state would render the list again.
 - **A pinned column** sticks at TanStack's offset (`getStart`, `getAfter`) from its first paint. `usePinnedOffsets` reads every width before it writes, and writes an offset only for a column that isn't at it, since every cell inherits the property.
+- **A row's actions fold** while the table would scroll with their words: `useFoldedActions` keeps the width that it needed with them, and `foldedSlots` gives the icon or the menu in their place.
+- **The rows' lines** are the cells' borders in a table of separate borders. A pinned cell covers a collapsed one.
 - **A `Toolbar`** measures its row when the keys of its controls change. Its `ResizeObserver` sees a control or a row that changes its width.
 
 ## What the rows share
@@ -98,7 +100,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 ## The query
 
 - **`createListSession`** (`list-session.ts` in core) makes every visit of the list, announces its result and remembers the query. It sorts and searches a client-side table in the address alone.
-- `listParams` writes the query string: `search`, `search_columns`, `sort`, `group`, `tab`, `layout`, `limits[..]`, `calendar`, `date`, `page` or `cursor`, `per_page` and `filter[..]`. An empty `filter[]` or `group=` means that the user cleared a default.
+- `listParams` writes the query string: `search`, `search_columns`, `sort`, `group`, `tab`, `layout`, `limits[..]`, `calendar`, `date`, `page` or `cursor`, `per_page` and `filter[..]`. An empty `filter[]` or `group=` means that the user cleared a default. `calendar` goes in only once the user chose a view, so a calendar in a narrow place opens on its agenda.
 - A visit keeps the state and the scroll, replaces the history entry and asks for `RECORD_PROPS` with the props that read the query. A reload under the same query, as after a poll, asks for `LIST_PROPS`.
 - `tabCounts`, `actionBadges` and `allSummaries` load after the page. `useActionBadge` gives a trigger its count, keeps the last one through the list's visits, and the trigger holds its room until the first comes. Core's `createAllSummaries` asks for the summaries again after the rows of another search, filter or tab, and the footer holds their room with skeletons until they come.
 - **A table on another page** (`EmbeddedTable`) keeps its query under its namespace in the page's address, and reloads its own prop.

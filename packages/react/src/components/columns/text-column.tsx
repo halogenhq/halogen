@@ -65,6 +65,9 @@ export const CELL_ITEMS =
 export const CELL_DESCRIPTION =
     'whitespace-normal group-data-fluid/cell:w-max group-data-fluid/cell:max-w-48 @3xl:group-data-fluid/cell:max-w-80';
 
+// A table narrows a text that wraps to its longest word before it scrolls, so the text keeps a readable measure.
+const WRAPPED = 'whitespace-normal group-data-fluid/cell:min-w-64';
+
 // A `truncate` cell, such as a table's title, keeps its value and description to one line each.
 export function TextColumnCell({
     column,
@@ -120,7 +123,7 @@ export function TextColumnCell({
         // The server rendered the Markdown, or took the HTML, and sanitized it with the rich editor's allow-list.
         content = (
             <div
-                className={cn('rich-content whitespace-normal', type, clamp && LINE_CLAMP)}
+                className={cn('rich-content', WRAPPED, type, clamp && LINE_CLAMP)}
                 style={clamp}
                 dangerouslySetInnerHTML={{ __html: String(state) }}
             />
@@ -142,7 +145,7 @@ export function TextColumnCell({
         const layout = column.list
             ? cn('flex flex-col gap-1', CELL_ITEMS)
             : column.wrap
-              ? 'block whitespace-normal break-words'
+              ? cn('block break-words', WRAPPED)
               : truncate
                 ? 'block truncate'
                 : 'inline-flex flex-wrap items-center gap-1';

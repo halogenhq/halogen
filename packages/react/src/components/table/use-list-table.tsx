@@ -224,7 +224,6 @@ export function useListTable({
     const rowIndexes = useMemo(() => new Map(shownRows.map((row, index) => [row.id, index])), [shownRows]);
     return {
         table,
-        sorting,
         rows,
         paged,
         runs,

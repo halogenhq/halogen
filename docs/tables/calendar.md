@@ -56,7 +56,7 @@ By default, a record appears under the title of its resource. If your team knows
 
 ## Choosing the first view
 
-Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month. To see the orders of a week hour by hour, pass the week to :rust[`default_view`]:go[`DefaultView`]:
+Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month, or on the agenda where a month has no room, as on a phone. To see the orders of a week hour by hour, pass the week to :rust[`default_view`]:go[`DefaultView`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/default-view]{meta='title="src/admin/resources/orders.rs" preview="The week of November 8 to 14, 2026 by the hour, with orders at the times that they were placed."'}
 

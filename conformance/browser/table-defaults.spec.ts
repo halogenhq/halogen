@@ -5,7 +5,17 @@
 // post unchanged.
 import type { Page, Request } from '@playwright/test';
 
-import { CHALLENGE, columnIndex, enterRecoveryCode, expect, navigation, records, test, toast } from './support';
+import {
+    cellsOf,
+    CHALLENGE,
+    columnIndex,
+    enterRecoveryCode,
+    expect,
+    navigation,
+    records,
+    test,
+    toast,
+} from './support';
 
 const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch';
 const editPath = /^\/admin\/forge\/posts\/\d+\/edit$/;
@@ -21,7 +31,7 @@ async function firstTitles(page: Page) {
     const column = await columnIndex(posts(page), 'Title');
     const rows = (await records(posts(page)).all()).slice(0, 2);
     return Promise.all(
-        rows.map(async (row) => (await row.getByRole('cell').nth(column).innerText()).split('\n')[0].trim()),
+        rows.map(async (row) => (await cellsOf(row).nth(column).innerText()).split('\n')[0].trim()),
     );
 }
 

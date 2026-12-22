@@ -12,19 +12,22 @@ type Props = {
 export function DataTableScroll({ props, children }: Props) {
     const t = useTranslator();
     return (
-        <InfiniteScroll
-            data="records"
-            onlyNext
-            preserveUrl
-            params={{ only: props }}
-            className="flex flex-col gap-6"
-            loading={
-                <p role="status" className="py-3 text-center text-sm text-muted-foreground">
-                    {t('table.pagination.loading')}
-                </p>
-            }
-        >
-            {children}
-        </InfiniteScroll>
+        // One child of the page, whose gaps the component's markers beside the records would each take.
+        <div>
+            <InfiniteScroll
+                data="records"
+                onlyNext
+                preserveUrl
+                params={{ only: props }}
+                className="flex flex-col gap-6"
+                loading={
+                    <p role="status" className="py-3 text-center text-sm text-muted-foreground">
+                        {t('table.pagination.loading')}
+                    </p>
+                }
+            >
+                {children}
+            </InfiniteScroll>
+        </div>
     );
 }

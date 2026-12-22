@@ -12,7 +12,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { words } from './forge';
-import { answers, audit, closing, expect, navigation, records, staff, test } from './support';
+import { answers, audit, cellsOf, closing, expect, navigation, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -135,7 +135,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     const categories = page.getByRole('table', { name: 'Categories', exact: true });
     await records(categories).first().waitFor();
     const names = async () =>
-        Promise.all((await records(categories).all()).map((row) => row.getByRole('cell').nth(1).innerText()));
+        Promise.all((await records(categories).all()).map((row) => cellsOf(row).nth(1).innerText()));
     const index = (await names()).indexOf(`${prefix}a`);
     const trigger = records(categories).nth(index).getByRole('button', { name: 'Open actions' });
     await trigger.click();
@@ -153,7 +153,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     const after = await names();
     const expected = after[index] ?? after[index - 1];
     await expect(
-        records(categories).filter({ has: page.getByRole('cell', { name: expected, exact: true }) }),
+        records(categories).filter({ has: page.getByRole('rowheader', { name: expected, exact: true }) }),
         'a delete focuses the row that took its place',
     ).toBeFocused();
 
@@ -169,7 +169,8 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
 
 test('modals hold the focus and the page behind them is inert', async ({ page }) => {
 
-    // A draft offers Publish in its row, a dialog with a field, which Escape closes back to its trigger.
+    // A draft offers Publish in its row, where the table has the room, a dialog with a field, which Escape closes back to its trigger.
+    await page.setViewportSize({ width: 1920, height: 900 });
     await page.goto('/admin/forge/posts?search=in%20practice');
     const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
         .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })

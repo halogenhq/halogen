@@ -8,7 +8,18 @@
 // moves no card, and the bar stays in view, under the top bar, as the moderator scrolls the queue.
 import type { Page } from '@playwright/test';
 
-import { cards, expect, navigation, openDashboard, records, staff, test, toast } from './support';
+import {
+    cards,
+    cellsOf,
+    expect,
+    navigation,
+    openDashboard,
+    records,
+    SELECT_RECORD,
+    staff,
+    test,
+    toast,
+} from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -16,7 +27,7 @@ const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('li
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
 /** The authors of the rows, from the column after the selection's. */
 const authors = async (page: Page) =>
-    Promise.all((await rows(page).all()).map((row) => row.getByRole('cell').nth(1).innerText()));
+    Promise.all((await rows(page).all()).map((row) => cellsOf(row).nth(1).innerText()));
 const number = (text: string) => Number(text.match(/\d+/)![0]);
 
 /** The number on the sidebar's Comments badge, which counts the pending comments. */
@@ -141,7 +152,7 @@ test("on a phone, the selection bar takes the toolbar's row, and selecting moves
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => document.fonts.ready);
     const before = await queue.nth(2).boundingBox();
-    await queue.first().getByRole('checkbox', { name: 'Select row' }).check();
+    await queue.first().getByRole('checkbox', { name: SELECT_RECORD }).check();
     const bar = page.getByRole('region', { name: 'Selected comments' });
     await expect(bar.getByRole('status')).toHaveText('1 selected');
     expect(await queue.nth(2).boundingBox(), 'selecting a card moves no card').toEqual(before);
@@ -155,7 +166,7 @@ test('on a phone, the selection bar stays in view as the queue scrolls', async (
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/forge/comments?tab=approved&group=');
     const queue = cards(page, 'Comments');
-    await queue.first().getByRole('checkbox', { name: 'Select row' }).check();
+    await queue.first().getByRole('checkbox', { name: SELECT_RECORD }).check();
     const bar = page.getByRole('region', { name: 'Selected comments' });
     await expect(bar.getByRole('status')).toHaveText('1 selected');
 

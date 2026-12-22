@@ -146,7 +146,7 @@ describe('RowActions', () => {
         renderRow({ edit: {}, delete: {} });
         expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
         expect(document.querySelector('.invisible[aria-hidden]')?.textContent).toBe('Publish');
-        expect(screen.getByRole('button', { name: 'Open actions' })).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'Open actions for Hello' })).not.toBeNull();
     });
 
     // A card's first line is a line of text: its joined buttons and its menu keep that high, as one trigger does.
@@ -170,16 +170,16 @@ describe('RowActions', () => {
             );
         }
         render(<Card />);
-        for (const name of ['Archive', 'Publish', 'Open actions']) {
+        for (const name of ['Archive', 'Publish', 'Open actions for Hello']) {
             const classes = screen.getByRole('button', { name }).className.split(' ');
             expect(classes).toEqual(expect.arrayContaining(['relative', 'hit-area']));
             expect(classes).not.toEqual(expect.arrayContaining(['h-control-sm']));
             expect(classes).not.toEqual(expect.arrayContaining(['size-control-sm']));
         }
         expect(screen.getByRole('button', { name: 'Archive' }).className.split(' ')).toContain('h-6');
-        expect(screen.getByRole('button', { name: 'Open actions' }).className.split(' ')).toContain('size-6');
+        expect(screen.getByRole('button', { name: 'Open actions for Hello' }).className.split(' ')).toContain('size-6');
         // P72: in the line-high box, the text and the glyphs stay a row's, which the registry's extra small sizes shrink.
-        for (const name of ['Archive', 'Publish', 'Open actions']) {
+        for (const name of ['Archive', 'Publish', 'Open actions for Hello']) {
             const classes = screen.getByRole('button', { name }).className.split(' ');
             expect(classes).not.toContain('text-xs');
             expect(classes.filter((each) => each.endsWith(':size-3'))).toEqual([]);

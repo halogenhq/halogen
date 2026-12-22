@@ -152,6 +152,15 @@ describe('the table’s chrome', () => {
         expect(page.querySelector('svg')?.classList).toContain('lucide-check');
     });
 
+    it('heads each row with its title, and names its controls after its record', () => {
+        const [row] = within(renderTable()).getAllByRole('row').slice(1);
+        const title = within(row).getByRole('rowheader', { name: 'Rust in production' });
+        expect(title.getAttribute('scope')).toBe('row');
+        expect(title.className.split(' ')).toEqual(expect.arrayContaining(['h-auto', 'p-2', 'font-normal']));
+        expect(within(row).getByRole('checkbox', { name: 'Select Rust in production' })).toBeTruthy();
+        expect(within(row).getByRole('button', { name: 'Open actions for Rust in production' })).toBeTruthy();
+    });
+
     it('shows a row’s state across all of its cells, the pinned ones taking the row’s own surface', () => {
         const [row] = within(renderTable()).getAllByRole('row').slice(1);
         fireEvent.click(within(row).getByRole('checkbox'));
@@ -161,7 +170,7 @@ describe('the table’s chrome', () => {
         expect(row.classList).toContain('hover:bg-(--row-hover)');
         expect(row.classList).not.toContain('hover:bg-muted/50');
         expect(row.querySelector('td')?.classList).toContain('group-data-[state=selected]/row:inset-shadow-mark');
-        const pinned = [...row.querySelectorAll<HTMLElement>('td[data-pinned]')];
+        const pinned = [...row.querySelectorAll<HTMLElement>('[data-pinned]')];
         expect(pinned.map((cell) => cell.dataset.pinned)).toEqual(['start', 'start', 'end']);
         for (const cell of pinned) {
             expect(cell.classList).toContain('group-data-[state=selected]/row:bg-inherit');
@@ -175,7 +184,7 @@ describe('the table’s chrome', () => {
         const [row] = within(table).getAllByRole('row').slice(1);
         expect(row.getAttribute('data-halogen-table-row')).toBe('');
         expect(row.getAttribute('data-halogen-state')).toBe('unselected');
-        const cells = [...row.querySelectorAll('td')];
+        const cells = [...row.children];
         expect(cells.every((cell) => cell.hasAttribute('data-halogen-table-cell'))).toBe(true);
         expect(cells.some((cell) => cell.getAttribute('data-halogen-table-cell') === 'title')).toBe(true);
         fireEvent.click(within(row).getByRole('checkbox'));
@@ -207,14 +216,14 @@ describe('the table’s chrome', () => {
 
     it("fills its title's column, whose width the table sizes by the title's measure", () => {
         const table = renderTable(undefined, { columns: [column('title', 'Title'), column('status', 'Status')] });
-        const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
+        const title = within(table).getByText('Rust in production').closest('th')!.firstElementChild!;
         expect(title.className).toMatch(/(^|\s)max-w-50(\s|$)/);
         expect(title.className).toMatch(/(^|\s)min-w-full(\s|$)/);
     });
 
     it('keeps an end-aligned title to the end of its cell, under its header', () => {
         const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
-        const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
+        const title = within(table).getByText('Rust in production').closest('th')!.firstElementChild!;
         expect(title.className).toContain('ms-auto');
     });
 
@@ -352,8 +361,8 @@ describe('cards', () => {
         expect(within(cards[0]).getByRole('definition').textContent).toBe('published');
         expect(within(cards[0]).queryByText('Body')).toBeNull();
         const line = cards[0].firstElementChild as HTMLElement;
-        expect(within(line).getByRole('checkbox', { name: t('table.selection.select_row') })).not.toBeNull();
-        const open = within(line).getByRole('button', { name: t('table.actions.open') });
+        expect(within(line).getByRole('checkbox', { name: /^Select (?!page)/ })).not.toBeNull();
+        const open = within(line).getByRole('button', { name: /^Open actions for / });
         // A coarse pointer's hit areas reach 10 px past a 24 px button, so the card's buttons keep that apart.
         expect(open.closest('.float-end')!.className.split(' ')).toContain('pointer-coarse:gap-2.5');
     });
@@ -434,7 +443,7 @@ describe('cards', () => {
             ],
         } as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const menu = within(card).getByRole('button', { name: t('table.actions.open') });
+        const menu = within(card).getByRole('button', { name: /^Open actions for / });
         const actions = menu.closest('.float-end');
         expect(actions).not.toBeNull();
         expect(actions!.nextElementSibling!.className).not.toMatch(/(^|\s)flex(\s|$)/);
@@ -460,7 +469,7 @@ describe('cards', () => {
         } as unknown as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
         const toggle = await within(card).findByRole('button', { name: 'Show more of Rust in production' });
-        for (const trigger of [toggle, within(card).getByRole('button', { name: t('table.actions.open') })]) {
+        for (const trigger of [toggle, within(card).getByRole('button', { name: /^Open actions for / })]) {
             const classes = trigger.className.split(' ');
             expect(classes).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
             expect(classes.filter((name) => name.endsWith(':size-3'))).toEqual([]);
@@ -478,28 +487,49 @@ describe('cards', () => {
         await act(async () => {
             fireEvent.click(screen.getByText(t('table.selection.select_page')));
         });
-        for (const row of screen.getAllByRole('checkbox', { name: t('table.selection.select_row') }))
+        for (const row of screen.getAllByRole('checkbox', { name: /^Select (?!page)/ }))
             expect(row.getAttribute('aria-checked')).toBe('true');
         expect(page.getAttribute('aria-checked')).toBe('true');
     });
 
-    it('lets a badge move under a long title rather than narrow it (UX-039)', async () => {
+    it('puts the badge first on the meta line, where it lines up from card to card', async () => {
         onPhone();
         renderTable(undefined, {
             columns: [
                 { ...column('title', 'Title'), card: 'title' },
+                { ...column('id', 'ID'), card: 'meta' },
                 { ...column('status', 'Status'), card: 'badge' },
             ],
         } as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
         const title = card.querySelector<HTMLElement>('[data-column="title"]')!;
-        expect(title.parentElement!.className).toContain('flex-wrap');
         expect(title.className).toContain('wrap-break-word');
         expect(title.className).not.toContain('wrap-anywhere');
-        // The badge shares the line of a title that fits, and starts the next line under one that doesn't, rather than
-        // its end beside the actions.
-        expect(title.className).not.toMatch(/(^|\s)(basis-|grow)/);
-        expect(card.querySelector('[data-column="status"]')!.className).not.toContain('ms-auto');
+        const terms = within(card).getAllByRole('term');
+        expect(terms.map((term) => term.textContent)).toEqual(['Status', 'ID']);
+        expect(terms[0].className).toBe('sr-only');
+    });
+
+    it('leaves a blank value off a card, unless its column stands something in for it', async () => {
+        onPhone();
+        renderTable(
+            undefined,
+            {
+                columns: [
+                    { ...column('title', 'Title'), card: 'title' },
+                    { ...column('sent', 'Sent'), card: 'meta' },
+                    { ...column('views', 'Views'), card: 'meta', placeholder: 'Not counted' },
+                    { ...column('likes', 'Likes'), card: 'meta', default: 0 },
+                ],
+            } as Partial<Resource['table']>,
+            { records: { ...records, data: [data[0]] } as unknown as Records },
+        );
+        const card = within(await screen.findByRole('list', { name: 'Posts' })).getByRole('listitem');
+        expect(
+            within(card)
+                .getAllByRole('term')
+                .map((term) => term.textContent),
+        ).toEqual(['Views', 'Likes']);
     });
 
     // U1: a phone’s toolbar is the search and one button, which opens the rest in a bottom sheet.
@@ -859,7 +889,7 @@ describe('the table’s query', () => {
         const sort = within(within(table).getAllByRole('columnheader')[1]).getByRole('button');
         expect(sort.className).toMatch(/(^|\s)text-sm(\s|$)/);
         expect(sort.className).toMatch(/(^|\s)px-2(\s|$)/);
-        expect(sort.className).toMatch(/(^|\s)-ms-2(\s|$)/);
+        expect(sort.className).toMatch(/(^|\s)-ms-2\.25(\s|$)/);
     });
 
     it("ends an end-aligned header's label at its values' end, its arrows before it", () => {
@@ -870,12 +900,27 @@ describe('the table’s query', () => {
         const table = renderTable(undefined, { columns } as Partial<Resource['table']>);
         const [, title, status] = within(table).getAllByRole('columnheader');
         expect(within(status).getByRole('button').className.split(' ')).toEqual(
-            expect.arrayContaining(['-me-2', 'flex-row-reverse']),
+            expect.arrayContaining(['-me-2.25', 'flex-row-reverse']),
         );
         expect(within(title).getByRole('button').className.split(' ')).not.toContain('flex-row-reverse');
     });
 
-    it("numbers no level while the sort's first level has no header to show it (UX-042)", () => {
+    it('marks the first level of the order in a column that does not sort, and numbers the second after it', () => {
+        const columns = [{ ...column('title', 'Title'), sortable: true }, column('stage', 'Stage')];
+        const sort = [
+            { name: 'stage', descending: true },
+            { name: 'title', descending: false },
+        ];
+        const table = renderTable(undefined, { columns } as Partial<Resource['table']>, { query: { ...query, sort } });
+        const [title, stage] = within(table).getAllByRole('columnheader').slice(1, 3);
+        expect(stage.getAttribute('aria-sort')).toBe('descending');
+        expect(stage.textContent).toBe('Stage1');
+        expect(within(stage).queryByRole('button')).toBeNull();
+        expect(title.getAttribute('aria-sort')).toBe('none');
+        expect(title.textContent).toBe('Title2');
+    });
+
+    it('numbers a second level though the column of the first is hidden', () => {
         const table = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>, {
             query: {
                 ...query,
@@ -885,7 +930,7 @@ describe('the table’s query', () => {
                 ],
             },
         });
-        expect(within(within(table).getAllByRole('columnheader')[1]).getByRole('button').textContent).toBe('Title');
+        expect(within(table).getAllByRole('columnheader')[1].textContent).toBe('Title2');
     });
 
     it('runs the rows of a grouped page under their groups’ rows, which collapse them', async () => {
@@ -1672,9 +1717,12 @@ describe('the footer', () => {
         const cells = [...footer.children] as HTMLTableCellElement[];
         const spanned = cells.reduce((count, cell) => count + cell.colSpan, 0);
         expect(spanned).toBe(heads.length);
-        // The heading spans every column before Fee, which holds the sum.
-        expect(cells[0].colSpan).toBe(heads.findIndex((head) => head.textContent?.includes('Fee')));
-        expect(cells[1].textContent).toContain('Fees');
+        // The actions and the selection keep their own cells, and the heading spans the columns before Fee, which holds
+        // the sum.
+        const heading = cells.findIndex((cell) => cell.tagName === 'TH');
+        expect(heading).toBe(heads.findIndex((head) => head.textContent === 'Title'));
+        expect(cells[heading].colSpan).toBe(1);
+        expect(cells[heading + 1].textContent).toContain('Fees');
     });
 
     // B7: a client-side table's summary counts the rows that its search in the browser leaves.
@@ -1760,12 +1808,52 @@ describe('the footer', () => {
     });
 });
 
-describe('the summaries of a group', () => {
-    const summed = (name: string, label: string) => ({ ...column(name, label), summarizers: [{ kind: 'count' }] });
-    const renderGroups = async (columns: unknown[], summaries: object) => {
+describe('a table too narrow for its actions’ words', () => {
+    const publish = { type: 'action', name: 'publish', label: 'Publish' };
+    const renderNarrow = (recordActions: unknown[], needed: number) => {
+        // The box scrolls while a row spells an action out.
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+            return this.querySelector('[data-halogen-button=link]') ? needed : 700;
+        });
         renderTable(
             undefined,
-            { columns } as Partial<Resource['table']>,
+            { recordActions } as Partial<Resource['table']>,
+            {
+                recordActions: { 1: { publish: {} }, 2: { publish: {} } },
+            } as Partial<ComponentProps<typeof DataTable>>,
+        );
+    };
+
+    it('folds the worded one into the menu of its row, which every row then has', async () => {
+        renderNarrow([publish], 780);
+        expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+        expect(screen.getAllByRole('button', { name: /^Open actions for / })).toHaveLength(2);
+        fireEvent.click(screen.getByRole('button', { name: 'Open actions for Rust in production' }));
+        expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
+    });
+
+    it('leaves the icon of the one that has an icon', () => {
+        renderNarrow([{ ...publish, icon: 'send' }], 780);
+        const [button] = screen.getAllByRole('button', { name: 'Publish' });
+        expect(button.getAttribute('data-halogen-button')).toBe('icon');
+        expect(screen.queryByRole('button', { name: /^Open actions for / })).toBeNull();
+    });
+
+    it('spells it out while the table fits', () => {
+        renderNarrow([publish], 700);
+        expect(screen.getAllByRole('button', { name: 'Publish' })).toHaveLength(2);
+    });
+});
+
+describe('the summaries of a group', () => {
+    const summed = (name: string, label: string) => ({ ...column(name, label), summarizers: [{ kind: 'count' }] });
+    const renderGroups = async (columns: unknown[], summaries: object, collapsed = false) => {
+        renderTable(
+            undefined,
+            { columns, groups: [{ name: 'status', label: 'Status', collapsible: true, collapsed }] } as Partial<
+                Resource['table']
+            >,
             {
                 groups: [{ key: 'draft', title: 'Draft', start: 0, count: 2, summaries }],
                 query: { ...query, group: { name: 'status', descending: false } },
@@ -1787,6 +1875,22 @@ describe('the summaries of a group', () => {
         });
         expect(within(plain).queryByRole('definition')).toBeNull();
         expect(screen.getByRole('rowheader', { name: 'Draft' })).toBeTruthy();
+    });
+
+    it("are all in a collapsed group's heading, which is all that shows of it", async () => {
+        const columns = [column('id', 'ID'), summed('title', 'Title'), summed('status', 'Status')];
+        const heading = await renderGroups(columns, { title: { count: 2 }, status: { count: 3 } }, true);
+        expect(
+            within(heading)
+                .getAllByRole('definition')
+                .map((value) => value.textContent),
+        ).toEqual(['2', '3']);
+        expect(
+            within(heading)
+                .getAllByRole('term')
+                .map((term) => term.textContent),
+        ).toEqual(['Title (Count)', 'Status (Count)']);
+        expect(screen.queryByRole('rowheader', { name: 'Draft' })).toBeNull();
     });
 });
 

@@ -393,7 +393,19 @@ export const records = (table: Locator) =>
         .getByRole('rowgroup')
         .nth(1)
         .getByRole('row')
-        .filter({ has: table.page().getByRole('cell').nth(1) });
+        .filter({ has: cellsOf(table.page()).nth(1) });
+
+// A row's cells in order, the one with the record's title, which heads the row, among them.
+export const cellsOf = (row: Locator | Page) => row.getByRole('cell').or(row.getByRole('rowheader'));
+
+// Runs a worded action of a table's row, which the suite's 1280 px window folds into the row's menu on the posts' list.
+export async function runFoldedAction(row: Locator, name: string) {
+    await row.getByRole('button', { name: 'Open actions' }).click();
+    await row.page().getByRole('menuitem', { name, exact: true }).click();
+}
+
+// A record's checkbox, which is named after it, apart from the page's.
+export const SELECT_RECORD = /^Select (?!page$)/;
 
 // Every header of the head, a group's heading among them. A grouped head puts the columns outside a group in its first
 // row, across both rows, and a group's columns in the second, so this order isn't the cells'; `columnIndex` gives that.

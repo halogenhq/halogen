@@ -62,16 +62,17 @@ export function ListCards({
     if (isEmpty) return loading ? placeholder : <div className="rounded-xl border bg-card">{empty}</div>;
     const summarized = columns.filter((column) => summarizers(column).length > 0);
     const summed = (group: RecordGroup) =>
-        summarized.length > 0 && !!group.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group);
-    // As in the table, a single column's summary is in the group's heading.
+        summarized.length > 0 && !!group.summaries && Object.keys(group.summaries).length > 0;
+    // As in the table, a single column's summary and a collapsed group's are in the group's heading.
+    const inHeading = (group: RecordGroup) => summarized.length === 1 || isCollapsed(group);
     const headingSummary = (group: RecordGroup) =>
-        summarized.length === 1 && summed(group) ? (
+        summed(group) && inHeading(group) ? (
             <Suspense>
                 <GroupSummary columns={summarized} values={group.summaries as ColumnSummaries} />
             </Suspense>
         ) : null;
     const groupSummaries = (group: RecordGroup) =>
-        summarized.length > 1 && summed(group) ? (
+        summed(group) && !inHeading(group) ? (
             <Suspense>
                 <CardsSummary
                     columns={columns}

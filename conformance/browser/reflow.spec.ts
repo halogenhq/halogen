@@ -5,7 +5,19 @@
 // polished, at 1440 px in both densities and at 390 px with touch, in both schemes. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
-import { cards, compactDensity, expect, openDashboard, records, redirectsNotice, type Role, signIn, sessionFile, test } from './support';
+import {
+    cards,
+    compactDensity,
+    expect,
+    openDashboard,
+    records,
+    redirectsNotice,
+    type Role,
+    SELECT_RECORD,
+    sessionFile,
+    signIn,
+    test,
+} from './support';
 
 /** The widths of the walk, the phone's and the tablet's with touch. */
 const WIDTHS = [
@@ -687,14 +699,16 @@ test.describe("the panel's details hold (P72)", () => {
             const record = records(table).or(cards(page, 'Posts')).first();
             const top = () => record.evaluate((row) => row.getBoundingClientRect().top + window.scrollY);
             const before = await top();
-            await record.getByRole('checkbox', { name: 'Select row' }).check();
+            await record.getByRole('checkbox', { name: SELECT_RECORD }).check();
             await expect(main.getByRole('button', { name: 'Delete selected' })).toBeVisible();
             expect(await top(), 'selecting a row moves no row').toBe(before);
-            await record.getByRole('checkbox', { name: 'Select row' }).uncheck();
+            await record.getByRole('checkbox', { name: SELECT_RECORD }).uncheck();
 
             // Audit 6: a row's action is a ghost button in the text colour, or in the colour that The Forge gives it
             // for its meaning, as Publish's success, never a link's; it shows at full strength without a hover.
             await page.mouse.move(0, 0);
+            // A wide table has the room for the action's words.
+            if (!variant.touch) await page.setViewportSize({ width: 1920, height: 900 });
             const publish = records(table)
                 .or(cards(page, 'Posts'))
                 .getByRole('button', { name: 'Publish', exact: true })
@@ -705,6 +719,7 @@ test.describe("the panel's details hold (P72)", () => {
             );
             expect(await style(publish, 'text-decoration-line'), 'with no underline').toBe('none');
             expect(await style(publish, 'opacity'), 'and shows without a hover').toBe('1');
+            if (!variant.touch) await page.setViewportSize({ width: variant.width, height: 900 });
 
             // A card's actions are a line high, in the middle of its title's first line, with a touch's target in their
             // hit areas rather than in their size.
@@ -1054,6 +1069,7 @@ test.describe("the panel's details hold (P72)", () => {
             ).toEqual([]);
 
             // Audit 17: dialogs have no footer band and no disc behind their icon, and the palette's input no fill.
+            if (!variant.touch) await page.setViewportSize({ width: 1920, height: 900 });
             await page.goto('/admin/forge/posts');
             await page.waitForLoadState('networkidle');
             const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
@@ -1098,6 +1114,7 @@ test.describe("the panel's details hold (P72)", () => {
             ).toEqual([]);
             await page.keyboard.press('Escape');
             await confirmation.waitFor({ state: 'detached' });
+            if (!variant.touch) await page.setViewportSize({ width: variant.width, height: 900 });
             await page.keyboard.press('ControlOrMeta+k');
             const palette = page.getByRole('dialog', { name: 'Command palette' });
             const search = palette.getByRole('combobox');

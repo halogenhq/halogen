@@ -1,4 +1,4 @@
-import { listUrl, type ActionGroup } from '@halogenhq/core';
+import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { carriedList, listsTableOrder, opensDefaultView, RECORD_PROPS, shownTab } from '@halogenhq/core/table';
 import { memo, useMemo, useRef, useState } from 'react';
@@ -123,6 +123,9 @@ export function ListTable({
     const infinite = !!resource.table.infiniteScroll && !embedded;
     const expansion = useRowExpansion({ resource, base: listBase, embedded: !!embedded, renderExpansion });
     const { expands } = expansion;
+    // The server names the view that a calendar shows, which the address holds only when the user chose it.
+    const choseView = query.calendar === undefined || resolveUrl(url).searchParams.has('calendar');
+    const chosen = useMemo(() => (choseView ? query : { ...query, calendar: undefined }), [choseView, query]);
     const carried = useMemo(() => (embedded ? undefined : carriedList(resource, query)), [embedded, resource, query]);
     const rules = useRowTarget({
         resource,
@@ -139,8 +142,17 @@ export function ListTable({
         expands,
     });
     const { key, selectable } = rules;
-    const { layout, setLayout, schemaColumns, shownColumns, linkColumns, title, columnPinning, ...elements } =
-        useTableLayout({ resource, base: listBase, namespace: embedded?.namespace, narrow, expands });
+    const {
+        layout,
+        setLayout,
+        schemaColumns,
+        shownColumns,
+        linkColumns,
+        recordTitleColumn,
+        title,
+        columnPinning,
+        ...elements
+    } = useTableLayout({ resource, base: listBase, namespace: embedded?.namespace, narrow, expands });
     // The render hooks of each row's actions share the actions' cell, whose column stays out while no row of the page
     // has anything to put in it.
     const hasRowHooks =
@@ -170,7 +182,7 @@ export function ListTable({
     const session = useListSession({
         resource,
         base: listBase,
-        query,
+        query: chosen,
         records,
         searchCapped,
         hasDefaultView: !!views && opensDefaultView(views.views),
@@ -181,7 +193,7 @@ export function ListTable({
     const { loading: visiting, pending, searched } = useSnapshot(session, (snapshot) => snapshot);
     const loading = embedded?.source?.loading ?? visiting;
 
-    const { table, sorting, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
+    const { table, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
         resource,
         records,
         query,
@@ -274,12 +286,12 @@ export function ListTable({
             resource={resource}
             layout={layout}
             schemaColumns={schemaColumns}
+            recordTitleColumn={recordTitleColumn}
             runs={runs}
             isEmpty={rows.length === 0}
             selectable={selectable && embedded?.choosing?.multiple !== false}
             columns={shownColumns}
             linkColumn={linkColumns[0]}
-            sorting={sorting}
             loading={loading}
             tableRef={elements.tableElement}
             stateOf={stateOf}
@@ -330,7 +342,7 @@ export function ListTable({
                 can={can}
                 recordUrls={recordUrls}
                 list={carried}
-                query={query}
+                query={chosen}
                 rows={shownRows.map(stateOf)}
                 loading={loading}
                 createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}

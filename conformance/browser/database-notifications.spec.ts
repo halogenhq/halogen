@@ -10,7 +10,7 @@
 import type { Browser, Page, Request } from '@playwright/test';
 
 import { catalog, translated } from './forge';
-import { audit, expect, openDashboard, signIn, test, toast } from './support';
+import { audit, expect, openDashboard, runFoldedAction, signIn, test, toast } from './support';
 
 const COUNT = 'unreadDatabaseNotificationsCount';
 const vi = catalog('vi');
@@ -47,7 +47,7 @@ async function writeDraft(page: Page, title: string) {
 async function publishDraft(page: Page, title: string) {
     await page.goto(`/admin/forge/posts?search=${encodeURIComponent(title)}`);
     const row = page.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) });
-    await row.getByRole('button', { name: 'Publish', exact: true }).click();
+    await runFoldedAction(row, 'Publish');
     await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
     const published = toast(page, 'Published.');
     await published.waitFor();
