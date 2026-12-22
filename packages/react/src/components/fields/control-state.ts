@@ -13,11 +13,11 @@ export const quietSurface =
 export const controlSurface = 'bg-card text-foreground dark:bg-transparent';
 
 // The registry's ghost button keeps a menu trigger's open fill, which a disclosure's toggle would read as pressed.
-export const disclosureToggle = 'aria-expanded:bg-transparent aria-expanded:hover:bg-muted';
+export const disclosureToggle = 'aria-expanded:bg-transparent aria-expanded:hover:bg-accent';
 
 // An outline disclosure's toggle keeps the control surface while open, as a ghost one keeps none.
 export const outlineDisclosureToggle =
-    'aria-expanded:bg-card dark:aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-input/50';
+    'aria-expanded:bg-card dark:aria-expanded:bg-transparent aria-expanded:hover:bg-accent dark:aria-expanded:hover:bg-accent';
 
 // A box of chips is one control high while its chips fit a line: the registry's inset would make it taller than a
 // compact control.

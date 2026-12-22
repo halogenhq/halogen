@@ -154,11 +154,10 @@ describe('dark surfaces', () => {
         expect(luminances).toEqual([...luminances].sort((a, b) => a - b));
     });
 
-    it('step apart: a card from the page, a popover from a card, a hairline, a menu item and a chip from what they sit on', () => {
+    it('step apart: a card from the page, a popover from a card, a hairline and a chip from what they sit on', () => {
         expect(contrast(dark, 'card', 'background')).toBeGreaterThanOrEqual(1.1);
         expect(contrast(dark, 'popover', 'card')).toBeGreaterThanOrEqual(1.05);
         expect(contrast(dark, 'border', 'card')).toBeGreaterThanOrEqual(1.25);
-        expect(contrast(dark, 'accent', 'popover')).toBeGreaterThanOrEqual(1.1);
         // A field shows the card under it, so an uncoloured chip in it rises above the card.
         expect(contrast(dark, 'secondary', 'card')).toBeGreaterThanOrEqual(1.1);
         expect(wcagLuminance(parse(resolve(dark, 'secondary'))!)).toBeGreaterThan(

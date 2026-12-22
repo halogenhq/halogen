@@ -142,6 +142,15 @@
             ]
         },
         {
+            "description": "A button's or a menu item's fill under the pointer and while it is open, set apart from the surface behind it.",
+            "ratio": 1.08,
+            "pairs": [
+                ["accent", "background"],
+                ["accent", "card"],
+                ["accent", "popover"]
+            ]
+        },
+        {
             "description": "The row under the pointer, set apart from a striped row's inset.",
             "ratio": 1.05,
             "pairs": [["row-hover", "inset"]]

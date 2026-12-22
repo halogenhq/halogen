@@ -37,6 +37,31 @@
     ) {
         @apply relative hit-area;
     }
+
+    /*
+     * The registry fills a ghost or an outline button under the pointer or open with `--muted`, the inset's tone, which
+     * can't be told from the surface behind the button. There it reads the accent, as a menu's item does.
+     */
+    :where(
+        [data-slot='button'],
+        [data-slot='toggle'],
+        [data-slot='toolbar-button'],
+        button[data-slot$='-trigger'],
+        a[data-slot$='-trigger'],
+        button[data-slot$='-close'],
+        [data-slot='calendar'] button
+    ):where(:hover, [aria-expanded='true']) {
+        --muted: var(--accent);
+    }
+}
+
+/* The registry halves the fill in dark mode. The selector is the utility's own, so a selected state still wins over it. */
+@layer utilities {
+    @media (hover: hover) {
+        .dark\:hover\:bg-muted\/50:is(.dark *):hover {
+            background-color: var(--accent);
+        }
+    }
 }
 
 /*
