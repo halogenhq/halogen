@@ -4,15 +4,31 @@ All notable changes to `halogen-media-library` are documented in this file. The 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+### Changed
+
+- The plugin requires Halogen 0.6 and Laravel 0.5.
+- The plugin's texts are translated with Laravel's language files. Your application's own `lang` files reword a text or add a language.
+
+### Removed
+
+- `MediaLibraryText` in Rust and `medialibrary.Catalog` in Go are gone. Move what you gave `catalog_translations` or `CatalogTranslations` to `lang/<locale>.json`, with the English text as the key.
+
+## [0.1.0] - 2026-12-21
+
 ### Added
 
-- Vietnamese, beside English, in Rust and Go, from the plugin's `lang/vi.json`. The application's own language files reword a text or add a language.
-- The `MediaUpload` field, of one collection of a record's media: it uploads files through the panel's upload route and hands each to Spatie's media library as a stream, and reorders, renames, crops and deletes the media. A crop is the media's manipulation, so the original stays whole. The field refuses another record's media as the user types, leaves no file behind when its save rolls back, copies its media to a replicated record, and keeps its signed links out of the edit page's version.
+- The `MediaUpload` field, over Spatie's media library, uploads a collection of a record's files through the panel's upload route and hands each to the library as a stream.
+- `MediaUpload` reorders, renames, crops and deletes the media, and a crop is the media's manipulation, so the original stays whole.
+- `MediaUpload` refuses another record's media, leaves no file behind when its save rolls back, copies its media to a replicated record and names itself by its label in its limit's message.
 - The `MediaThumbnails` column, which reads a page's media with one query, and entry.
-- The Media page, which lists every collection's media, filtered by owner type, collection and type, with a download of the original, a rename, the conversions generated again on the queue, three times an hour for a user, and a delete, to users that `MediaUser` lets in. A panel with tenants shows it only after `across_tenants()`.
-- A private collection's files reach the browser by a link that lasts thirty minutes: the disk's own where it signs one, else a signed route of the plugin's.
-- The same abilities under the same names in Rust and Go, which a panel lists and its grant hooks answer: `MediaPolicy::view_any`, `create`, `view`, `update` and `delete`, `DownloadMedia::authorize`, `RenameMedia::authorize` and `RegenerateConversions::authorize`.
+- The Media page lists every collection's media, filtered by owner type, collection and type, with a download of the original, a rename, a delete and the conversions generated again on the queue, three times an hour for a user.
+- A panel with tenants shows the Media page only after `across_tenants()` (`AcrossTenants`).
+- A private collection's files reach the browser by a link that lasts thirty minutes, the disk's own where it signs one, else a signed route of the plugin's.
+- The catalog speaks English and Vietnamese, and `catalog_translations::<MediaLibraryText>` (`CatalogTranslations(medialibrary.Catalog, ...)`) rewords it or adds a locale.
+- The panel lists the plugin's checks among its abilities by the same names in both languages: `MediaPolicy::view_any`, `view`, `create`, `update` and `delete`, `DownloadMedia::authorize`, `RenameMedia::authorize` and `RegenerateConversions::authorize`.
 
-### Fixed
-
-- The limit of a `MediaUpload` field names the field by its label in its message, as the panel's own rules do, not by its name.
+[Unreleased]: https://github.com/halogenhq/halogen-media-library/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/halogenhq/halogen-media-library/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/halogenhq/halogen-media-library/releases/tag/v0.1.0
