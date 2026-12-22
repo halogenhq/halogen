@@ -105,23 +105,25 @@ Halogen looks for the language you return. If the panel doesn't have `vi-VN`, it
 
 Your function replaces the cookie. If the menu's choice should still count, read it with :rust[`chosen_locale`]:go[`i18n.ChosenLocale`], as the first example does.
 
-### Choosing the language of a notification [#notifications]
+### Writing to a user in their language [#notifications]
 
-A notification often goes to someone other than the person who caused it. You may write it in the reader's language using :rust[`preferred_locale_with`]:go[`PreferredLocaleFunc`]:
+A notification often goes to someone other than the person who caused it. You may write it in the language of the person who reads it using :rust[`preferred_locale_with`]:go[`PreferredLocaleFunc`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/preferred-locale]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/options/panel.go#panels/languages/preferred-locale]{meta='title="admin/panel.go"'}
 
-If a user has no language, the message is in the language of the person who caused it.
+Halogen's own emails follow it too, such as a sign-in code, a password reset or a mention. If a user has no language, a mention or a reply is in the language of the panel. Everything else is in the language of the request that sent it.
 
 :::rust
-If you implement `Receives<Database>` for your user model yourself, you may give it a `preferred_locale` method instead.
+If you implement `Receives<Database>` for your user model yourself, you may give it a `preferred_locale` method instead. For an email, you may also set the language on its `Address` using `with_locale`.
 :::
 
 :::go
 If your user model has a `PreferredLocale` method, as Laravel reads it for a mail, you may leave the option out.
 :::
+
+The texts of these emails are in the [list of messages](../shared/catalog-and-icons.md) under `mail`, so you may [change or translate them](#translations) like any other. The emails for a password reset and for verifying an address are Laravel's own. Write their English text and your translation in your file in the `lang` directory.
 
 ## Translating your own texts
 
@@ -273,7 +275,7 @@ These methods belong to the panel:
 | Language | `locale`, `locale_with` | `Locale`, `LocaleFunc` | Set the panel's language, or decide for each request. |
 | Messages | `translations` | `Translations` | Add a language or change its messages. |
 | Choice | `locales`, `on_locale_changed` | `Locales`, `OnLocaleChanged` | Offer languages in the user menu and save the choice. |
-| Notifications | `preferred_locale_with` | `PreferredLocaleFunc` | Choose the language of the person who receives one. |
+| Notifications and emails | `preferred_locale_with` | `PreferredLocaleFunc` | Choose the language of the person who receives one. |
 | Content | `content_locale`, `translation_driver` | `ContentLocale`, `TranslationDriver` | Name the languages of your records and where they are stored. |
 | Time zone | `timezone`, `timezone_with` | `Timezone`, `TimezoneFunc` | Set the zone for everyone or for each user. |
 | Number format | `formatting_locale`, `formatting_locale_with` | `FormattingLocale`, `FormattingLocaleFunc` | Set the format for everyone or for each user. |
