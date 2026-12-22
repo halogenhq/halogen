@@ -7,7 +7,7 @@ import { chunks } from '@/components/actions/action-chunks';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import {
     Field,
     FieldDescription,
@@ -122,7 +122,7 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                             })}
                     </DialogDescription>
                 </DialogHeader>
-                <FieldGroup>
+                <FieldGroup className={DIALOG_BODY}>
                     <Field data-invalid={fileErrors.length > 0 || undefined}>
                         <FieldLabel htmlFor={`${id}-file`}>{t('imports.dialog.file')}</FieldLabel>
                         <FileDropZone

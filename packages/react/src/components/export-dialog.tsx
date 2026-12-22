@@ -19,7 +19,7 @@ import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/cn';
@@ -144,7 +144,7 @@ export function ExportDialog({
                                 : t('exports.dialog.rows', { count: rows }))}
                     </DialogDescription>
                 </DialogHeader>
-                <FieldGroup>
+                <FieldGroup className={DIALOG_BODY}>
                     <FieldSet data-invalid={!!errors.columns || undefined}>
                         <FieldLegend variant="label">{t('exports.dialog.columns')}</FieldLegend>
                         <div className="grid gap-3 sm:grid-cols-2">

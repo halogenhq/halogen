@@ -102,4 +102,23 @@ describe('ImportDialog', () => {
             expect.anything(),
         );
     });
+
+    it('scrolls its body between the heading and the buttons', () => {
+        render(
+            <ImportDialog
+                action={{ name: 'import', label: 'Import', requiresConfirmation: false }}
+                importer={importer}
+                url="/admin/posts/imports"
+                resourceUrl="/admin/posts"
+                slug="posts"
+                label="posts"
+                open
+                onOpenChange={() => {}}
+            />,
+        );
+        const body = document.querySelector('.modal-body')!;
+        expect(body.contains(screen.getByRole('button', { name: 'File' }))).toBe(true);
+        expect(body.contains(screen.getByRole('heading'))).toBe(false);
+        expect(body.contains(screen.getByRole('button', { name: 'Cancel' }))).toBe(false);
+    });
 });
