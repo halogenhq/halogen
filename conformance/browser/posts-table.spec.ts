@@ -74,15 +74,8 @@ async function choose(page: Page, label: string, option: string) {
     await page.getByRole('option', { name: option, exact: true }).click();
 }
 
+const display = (page: Page) => page.getByRole('dialog', { name: 'Display' });
 const filtersModal = (page: Page) => page.getByRole('dialog', { name: 'Filters' });
-
-// The Columns manager's Apply takes the dialog out of the page, hidden parts included, and gives the focus back to the
-// Columns button, which opened it (T42.11).
-async function applyColumns(page: Page, message: string) {
-    await page.getByRole('dialog', { name: 'Columns' }).getByRole('button', { name: 'Apply', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Columns', includeHidden: true }), message).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Columns' }), 'the focus goes back to its button').toBeFocused();
-}
 
 async function filter(page: Page, label: string, option: string) {
     await page.getByRole('button', { name: /^Filters/ }).click();
@@ -257,21 +250,25 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
             .getByRole('columnheader', { name: 'Stage', exact: true })
             .evaluate((cell) => Math.round(cell.getBoundingClientRect().width));
     const defaultStageWidth = await stageWidth();
-    const manager = page.getByRole('dialog', { name: 'Columns' });
+    const manager = page.getByRole('region', { name: 'Columns' });
 
     // Show the slug, which the list hides at first, move the category ahead of the author, widen the stage and give the
-    // rows room, in the manager's modal, which applies them together. The title, the row's link, stays pinned, and its
+    // rows room, under Display, which lays each out at once. The title, the row's link, stays pinned, and its
     // pin is locked.
-    await page.getByRole('button', { name: 'View', exact: true }).click();
-    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('button', { name: 'Display', exact: true }).click();
     await manager.getByRole('checkbox', { name: 'Slug' }).click();
     await expect(manager.getByRole('button', { name: 'Pin Title' })).toBeDisabled();
-    await manager.getByRole('button', { name: 'Move Category up' }).click();
-    const width = manager.getByRole('spinbutton', { name: 'Width of Stage' });
+    await manager.getByRole('button', { name: 'Options of Category' }).click();
+    await page.getByRole('button', { name: 'Move Category up' }).click();
+    await page.keyboard.press('Escape');
+    await manager.getByRole('button', { name: 'Options of Stage' }).click();
+    const width = page.getByRole('spinbutton', { name: 'Width of Stage' });
     await width.fill('240');
     await width.press('Enter');
-    await manager.getByRole('button', { name: 'Comfortable' }).click();
-    await applyColumns(page, 'Apply closes the manager');
+    await page.keyboard.press('Escape');
+    await display(page).getByRole('button', { name: 'Comfortable' }).click();
+    await page.keyboard.press('Escape');
+    await expect(display(page), 'Escape closes Display').toHaveCount(0);
 
     const layout = async () => ({
         labels: (await headers().allTextContents()).map((text) => text.trim()),
@@ -309,10 +306,9 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await rows(page).first().waitFor();
     expect(await layout(), 'a removed column leaves the rest of the layout as it was').toEqual(chosen);
 
-    await page.getByRole('button', { name: 'View', exact: true }).click();
-    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('button', { name: 'Display', exact: true }).click();
     await manager.getByRole('button', { name: 'Reset layout' }).click();
-    await applyColumns(page, 'Apply closes the manager');
+    await page.keyboard.press('Escape');
     await expect.poll(rowHeight, 'Reset gives the rows their room again').toBe(defaultHeight);
     // The resource's own layout pins the title, the row's link, ahead of the rest.
     const declared = await layout();
@@ -321,26 +317,6 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     expect(declared.labels.indexOf('Author'), 'Reset puts the author back ahead of the category').toBe(
         declared.labels.indexOf('Category') - 1,
     );
-});
-
-// T42.11: under a CPU four times slower, as in a loaded CI runner.
-test('the Columns manager leaves the page once Apply closes it on a slow device', async ({ page }) => {
-    await signIn(page, 'admin');
-    await page.goto('/admin/forge/posts');
-    await rows(page).first().waitFor();
-    const cpu = await page.context().newCDPSession(page);
-    await cpu.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const manager = page.getByRole('dialog', { name: 'Columns' });
-    // The first Apply shows the slug and the second hides it again, leaving the layout as the other tests find it.
-    for (const pass of ['shows', 'hides']) {
-        await page.getByRole('button', { name: 'View', exact: true }).click();
-        await page.getByRole('button', { name: 'Columns' }).click();
-        await manager.getByRole('checkbox', { name: 'Slug' }).click();
-        await applyColumns(page, `the Apply that ${pass} the slug closes the manager`);
-        await page.keyboard.press('Escape');
-    }
-    await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    await expect(columnHeaders(table(page)).filter({ hasText: 'Slug' }), 'the slug is hidden again').toHaveCount(0);
 });
 
 test('the posts toolbar keeps one row, and its filters open in a wide modal of three columns', async ({ page }) => {

@@ -1,4 +1,4 @@
-// The meetups' calendar, which the View button offers beside the list: an organiser drags a meetup to another day of
+// The meetups' calendar, which the toolbar offers beside the list: an organiser drags a meetup to another day of
 // its week and back, moves it and makes it longer from the keyboard, and selects a day to plan one. The meetup ends
 // each scenario where the seed put it.
 import type { Locator, Page } from '@playwright/test';
@@ -50,10 +50,9 @@ const isOn = async (page: Page, date: string) => {
 test.describe('an organiser', () => {
     test.use({ storageState: staff('admin') });
 
-    test('opens the calendar from View, drags a meetup to another day and back', async ({ page }) => {
+    test('opens the calendar from the toolbar, drags a meetup to another day and back', async ({ page }) => {
         const date = planned();
         await page.goto('/admin/forge/meetups');
-        await page.getByRole('button', { name: 'View', exact: true }).click();
         await page.getByRole('button', { name: 'Calendar', exact: true }).click();
         await expect(page).toHaveURL(/layout=calendar/);
 

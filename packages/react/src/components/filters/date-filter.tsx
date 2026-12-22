@@ -19,7 +19,7 @@ import {
     DatePickerTrigger,
 } from '@ui-sdk/react/date-picker';
 import { TimeInput } from '@ui-sdk/react/time-input';
-import { CalendarIcon } from 'lucide-react';
+import { CalendarIcon, CheckIcon } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { controlState } from '@/components/fields/control-state';
 import { POPUP } from '@/components/fields/date-time-picker';
@@ -27,7 +27,7 @@ import type { FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
-import { Label } from '@/components/ui/label';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -97,8 +97,8 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                         const choose = t('forms.fields.date.choose', { label });
                         // Each end is named by a label of its own, as a form's From and To are, not by its placeholder.
                         return (
-                            <div key={label} className="flex min-w-0 flex-1 flex-col gap-1.5">
-                                <Label htmlFor={`${id}-${isEnd ? 'until' : 'from'}`}>{label}</Label>
+                            <Field key={label} className="min-w-0 flex-1">
+                                <FieldLabel htmlFor={`${id}-${isEnd ? 'until' : 'from'}`}>{label}</FieldLabel>
                                 <div className="flex min-w-0 gap-2">
                                     <InputGroup className={cn('h-control min-w-0 flex-1', controlState({}))}>
                                         <DatePickerInput
@@ -143,7 +143,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                                         />
                                     )}
                                 </div>
-                            </div>
+                            </Field>
                         );
                     })}
                 </div>
@@ -152,7 +152,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                 <div
                     role="group"
                     aria-label={t('table.filters.date.presets')}
-                    className="flex flex-wrap gap-1 sm:w-36 sm:flex-col sm:flex-nowrap sm:border-e sm:pe-2"
+                    className="flex flex-wrap gap-1 sm:w-40 sm:flex-col sm:flex-nowrap sm:border-e sm:pe-2"
                 >
                     {DATE_PRESETS.map((preset) => (
                         <DatePickerPreset
@@ -162,11 +162,12 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="justify-start data-[selected]:bg-inset data-[selected]:font-medium"
+                                    className="group/preset justify-between data-[selected]:font-medium"
                                 />
                             }
                         >
                             {t(PRESET_LABELS[preset])}
+                            <CheckIcon aria-hidden="true" className="invisible group-data-[selected]/preset:visible" />
                         </DatePickerPreset>
                     ))}
                 </div>

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DateFilter } from '@/components/filters/date-filter';
 import { FilterCombobox } from '@/components/filters/filter-combobox';
 import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
+import { PromotedFilters } from '@/components/filters/promoted-filters';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { FiltersPanel } from '@/components/filters/table-filters';
 import { catalogOf } from '@/test/catalog';
@@ -51,12 +52,12 @@ describe('DateFilter', () => {
     it('names each end where it shows, and opens the calendar from either end (UX-018)', async () => {
         render(<Filtered filter={received} control={DateFilter} />);
         // A visible label names each end, as a form's From and To are, rather than a placeholder that typing hides.
-        for (const label of ['From', 'Until']) {
+        for (const label of ['From', 'To']) {
             const input = screen.getByRole<HTMLInputElement>('textbox', { name: label });
             expect(input.getAttribute('placeholder')).toBeNull();
             expect(input.labels?.[0]?.textContent).toBe(label);
         }
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Until' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for To' }));
         expect(await screen.findByRole('grid')).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Choose a date for From' })).toBeTruthy();
     });
@@ -68,7 +69,7 @@ describe('DateFilter', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for From' }));
         const today = await screen.findByRole('button', { name: 'Today' });
         expect(today.getAttribute('data-selected')).toBe('');
-        expect(today.className).toMatch(/(^|\s)data-\[selected\]:bg-inset(\s|$)/);
+        expect(today.querySelector('svg')?.classList).toContain('group-data-[selected]/preset:visible');
     });
 });
 
@@ -96,7 +97,8 @@ describe('FilterSelect, multiple', () => {
         const draft = await screen.findByRole('option', { name: 'Draft' });
         expect(draft.getAttribute('data-selected')).toBe('');
         const mark = draft.querySelector('[aria-hidden="true"]')!;
-        expect(mark.className).toMatch(/(^|\s)in-data-\[selected\]:bg-primary(\s|$)/);
+        // The option's own, since a list in a selected tab's panel has another `data-selected` above it.
+        expect(mark.classList).toContain('in-[[role=option][data-selected]]:bg-primary');
         // P72 audits 2 and 18: the select and an unchecked mark show the surface under them in dark mode.
         expect(mark.className).not.toContain('dark:bg-input/30');
         expect(screen.getByRole('combobox').className.split(' ')).toContain('dark:bg-transparent');
@@ -191,5 +193,46 @@ describe('FiltersPanel', () => {
         const section = screen.getByRole('button', { name: 'Segment', expanded: true }).className.split(' ');
         expect(section).toContain('aria-expanded:bg-transparent');
         expect(section).not.toContain('aria-expanded:bg-muted');
+    });
+});
+
+describe('PromotedFilters', () => {
+    const stage: Filter = {
+        component: 'SelectFilter',
+        name: 'stage',
+        label: 'Stage',
+        options: { draft: 'Draft', published: 'Published' },
+    };
+    const mine: Filter = { component: 'QueryFilter', name: 'mine', label: 'My posts', toggle: true };
+    const promote = (values: Record<string, FilterValue>) => {
+        const onApply = vi.fn();
+        render(
+            <PromotedFilters
+                filters={[stage, mine]}
+                values={values}
+                labels={{ stage: { draft: 'Draft' } }}
+                optionsUrl="/admin/posts"
+                onApply={onApply}
+            />,
+        );
+        return onApply;
+    };
+
+    it('applies a choice at once and keeps the other filters', async () => {
+        const onApply = promote({ cover: '1' });
+        fireEvent.click(screen.getByRole('combobox', { name: 'Stage' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Draft' }));
+        expect(onApply).toHaveBeenCalledWith({ cover: '1', stage: 'draft' });
+        fireEvent.click(screen.getByRole('button', { name: 'My posts', pressed: false }));
+        expect(onApply).toHaveBeenLastCalledWith({ cover: '1', mine: '1' });
+    });
+
+    it('says what it keeps, and gives the focus back to its button as it is cleared', () => {
+        const onApply = promote({ stage: 'draft', mine: '1' });
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Stage: Draft' }));
+        expect(onApply).toHaveBeenCalledWith({ mine: '1' });
+        expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Stage: Draft' }));
+        fireEvent.click(screen.getByRole('button', { name: 'My posts', pressed: true }));
+        expect(onApply).toHaveBeenLastCalledWith({ stage: 'draft' });
     });
 });

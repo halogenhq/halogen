@@ -393,7 +393,7 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTernaryFilter(&p.Published),
 		table.NewTernaryFilter(&p.Cover).Placeholder("With or without a cover").
 			TrueLabel("With a cover").FalseLabel("Without a cover"),
-		table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage"),
+		table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage").Promoted(),
 		// Only writers sign posts, and the desk tells the freelancers
 		// from the staff writers.
 		table.NewRelationshipSelectFilter(&p.User, "name").Label("Author").
@@ -408,7 +408,7 @@ func postsTable(p *models.Post) *table.Table {
 			}),
 		table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
 			Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
-		table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine),
+		table.NewQueryFilter("mine").Label("My posts").Toggle().Promoted().QueryFunc(mine),
 		// The desk finds the posts that have waited in review since
 		// before a day.
 		table.NewDateFilter(&p.SubmittedAt).Label("Submitted for review"),
@@ -466,8 +466,6 @@ func postsTable(p *models.Post) *table.Table {
 			}}).Filters("submitted_at", "has_comments", "reading_time"),
 		).
 		Selectable().
-		ColumnManagerLayout(schema.ColumnManagerLayoutModal).
-		ColumnManagerColumns(2).
 		// Board members read the list, and nothing on it writes for
 		// them.
 		ReadOnlyFor(policies.ReadPostsOnly)

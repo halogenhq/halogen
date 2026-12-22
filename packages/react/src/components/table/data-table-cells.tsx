@@ -211,8 +211,7 @@ export function ExpandCell() {
 
 // The registry's checkbox draws a partial selection as its check on no fill, which reads as a disabled checked box, so
 // the page's checkbox takes UI SDK's parts in the registry's look, filled with a dash while some rows are selected.
-// With `id`, a label of its own names it.
-export function SelectPageCheckbox({ id }: { id?: string }) {
+export function SelectPageCheckbox() {
     const t = useTranslator();
     const { selection, choosesOne } = use(RowsContext)!;
     if (choosesOne) return <span className="sr-only">{t('table.selection.select_row')}</span>;
@@ -220,8 +219,7 @@ export function SelectPageCheckbox({ id }: { id?: string }) {
         <WithSnapshot source={selection} select={({ page }) => page}>
             {(page) => (
                 <CheckboxRoot
-                    id={id}
-                    aria-label={id ? undefined : t('table.selection.select_page')}
+                    aria-label={t('table.selection.select_page')}
                     checked={page === 'some' ? 'indeterminate' : page === 'all'}
                     onCheckedChange={(next) => selection.togglePage(next === true)}
                     className={cn(

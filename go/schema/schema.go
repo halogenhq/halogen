@@ -411,17 +411,6 @@ type ColumnLayout struct {
 	Collapsible *bool `json:"collapsible,omitzero"`
 }
 
-// ColumnManagerLayout is where a table's column manager opens.
-type ColumnManagerLayout string
-
-// The values of ColumnManagerLayout.
-const (
-	// A dropdown under its button.
-	ColumnManagerLayoutDropdown ColumnManagerLayout = "dropdown"
-	// A modal, for a table with many columns.
-	ColumnManagerLayoutModal ColumnManagerLayout = "modal"
-)
-
 // ContainerSize is one of Tailwind's container sizes, from which a [Responsive] value holds in the
 // space that the component's container gives it, whatever the window's width: a section in a modal
 // and the same section on a page each lay out by their own width.
@@ -1572,11 +1561,6 @@ type Table struct {
 	ColumnBorders *bool `json:"columnBorders,omitzero"`
 	// ColumnGroups is the headings over groups of the columns.
 	ColumnGroups []ColumnGroup `json:"columnGroups,omitzero"`
-	// ColumnManagerColumns is how many columns the column manager lists the table's columns in, one
-	// without it.
-	ColumnManagerColumns *int `json:"columnManagerColumns,omitzero"`
-	// ColumnManagerLayout is where the column manager opens, a dropdown without one.
-	ColumnManagerLayout ColumnManagerLayout `json:"columnManagerLayout,omitzero"`
 	// Columns is the columns, in order.
 	Columns []Column `json:"columns"`
 	// ColumnsLayout is how each record lays its columns out as a card, rather than as a row of cells,

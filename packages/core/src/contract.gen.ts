@@ -10311,13 +10311,6 @@ export type ColumnLayout =
           type: 'panel';
       };
 /**
- * Where a table's column manager opens.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "ColumnManagerLayout".
- */
-export type ColumnManagerLayout = 'dropdown' | 'modal';
-/**
  * How many grid columns a component spans: a number, or `"full"` for every column.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -12973,6 +12966,10 @@ export interface FilterBase {
      * The filter's key in `filter[name]`.
      */
     name: string;
+    /**
+     * Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.
+     */
+    promoted?: boolean;
 }
 /**
  * The belongs-to relationship of a `SelectFilter`, whose related records it offers.
@@ -13505,6 +13502,10 @@ export interface CustomFilter {
      */
     name: string;
     /**
+     * Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.
+     */
+    promoted?: boolean;
+    /**
      * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
      */
     props: unknown;
@@ -13742,6 +13743,10 @@ export interface OpenFilter {
      * The filter's key in `filter[name]`.
      */
     name: string;
+    /**
+     * Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.
+     */
+    promoted?: boolean;
     [k: string]: unknown;
 }
 /**
@@ -14283,14 +14288,6 @@ export interface Table {
      * The headings over groups of the columns.
      */
     columnGroups?: ColumnGroup[];
-    /**
-     * How many columns the column manager lists the table's columns in, one without it.
-     */
-    columnManagerColumns?: number;
-    /**
-     * Where the column manager opens, a dropdown without one.
-     */
-    columnManagerLayout?: ColumnManagerLayout;
     /**
      * The columns, in order.
      */

@@ -19,10 +19,9 @@ use halogen::relation_manager::RelationManagers;
 use halogen::rich_content::Mentions;
 use halogen::schema::PageHeading;
 use halogen::table::{
-    Alignment, Board, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, DateFilter, FiltersGrid,
-    FiltersLayout, FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode,
-    SelectColumn, SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize,
-    ToggleColumn,
+    Alignment, Board, CheckboxColumn, ColumnGroup, ContainerSize, DateFilter, FiltersGrid, FiltersLayout, FontFamily,
+    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectColumn,
+    SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize, ToggleColumn,
 };
 use halogen::widgets::{ListUrl, WidgetPage, Widgets};
 use halogen::{
@@ -706,7 +705,8 @@ impl halogen::ResourceHooks for PostResource {
                 SelectFilter::new(Post::stage)
                     .enum_options()
                     .multiple()
-                    .placeholder("Any stage"),
+                    .placeholder("Any stage")
+                    .promoted(),
                 // Only writers sign posts, and the desk tells the freelancers from the staff writers.
                 SelectFilter::relationship(Post::user, User::name)
                     .label("Author")
@@ -723,6 +723,7 @@ impl halogen::ResourceHooks for PostResource {
                 QueryFilter::new("mine")
                     .label("My posts")
                     .toggle()
+                    .promoted()
                     .query_with(|query: Builder<Post>, user: &User| query.filter(Post::user_id.eq(user.id))),
                 // The desk finds the posts that have waited in review since before a day.
                 DateFilter::new(Post::submitted_at).label("Submitted for review"),
@@ -827,8 +828,6 @@ impl halogen::ResourceHooks for PostResource {
             .search_language("english_unaccent")
             .search_vector()
             .selectable()
-            .column_manager_layout(ColumnManagerLayout::Modal)
-            .column_manager_columns(2)
             .read_only_for(PostPolicy::read_only)
     }
 

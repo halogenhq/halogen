@@ -64,7 +64,7 @@ test("a writer finds the month's meetups on the portal's calendar", async ({ pag
 
     await page.getByRole('link', { name: 'Buổi gặp mặt' }).first().click();
     await page.waitForURL('/write/forge/meetups');
-    await page.getByRole('button', { name: words('vi')['table.view'], exact: true }).click();
+    await page.getByRole('button', { name: words('vi')['table.display'], exact: true }).click();
     await page.getByRole('button', { name: words('vi')['table.list_layout.calendar'], exact: true }).click();
     await expect(page.getByRole('main').locator('[data-event]').first()).toBeVisible();
 });

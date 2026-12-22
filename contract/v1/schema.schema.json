@@ -3226,19 +3226,6 @@
                 }
             ]
         },
-        "ColumnManagerLayout": {
-            "description": "Where a table's column manager opens.",
-            "oneOf": [
-                {
-                    "const": "dropdown",
-                    "description": "A dropdown under its button."
-                },
-                {
-                    "const": "modal",
-                    "description": "A modal, for a table with many columns."
-                }
-            ]
-        },
         "ColumnSpan": {
             "description": "How many grid columns a component spans: a number, or `\"full\"` for every column.",
             "anyOf": [
@@ -3567,6 +3554,10 @@
                 "name": {
                     "description": "The filter's key in `filter[name]`.",
                     "type": "string"
+                },
+                "promoted": {
+                    "description": "Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.",
+                    "type": "boolean"
                 },
                 "props": {
                     "description": "The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.",
@@ -5048,6 +5039,10 @@
                 "name": {
                     "description": "The filter's key in `filter[name]`.",
                     "type": "string"
+                },
+                "promoted": {
+                    "description": "Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.",
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -6948,6 +6943,10 @@
                 "name": {
                     "description": "The filter's key in `filter[name]`.",
                     "type": "string"
+                },
+                "promoted": {
+                    "description": "Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.",
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -9759,16 +9758,6 @@
                         "$ref": "#/$defs/ColumnGroup"
                     },
                     "type": "array"
-                },
-                "columnManagerColumns": {
-                    "description": "How many columns the column manager lists the table's columns in, one without it.",
-                    "maximum": 255,
-                    "minimum": 1,
-                    "type": "integer"
-                },
-                "columnManagerLayout": {
-                    "$ref": "#/$defs/ColumnManagerLayout",
-                    "description": "Where the column manager opens, a dropdown without one."
                 },
                 "columns": {
                     "description": "The columns, in order.",

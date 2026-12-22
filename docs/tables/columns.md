@@ -39,7 +39,7 @@ A long heading can take up more room than the values below it. To let it run ont
 
 To let your team sort the table by clicking a heading, use the :rust[`sortable`]:go[`Sortable`] method:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header, with a View button above the list."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header, with a Display button above the list."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/5]{meta='title="admin/orders.go"'}
 
@@ -61,7 +61,7 @@ You may also give a column [its own search box](searching.md).
 
 ## Letting users choose their columns
 
-If some people need a column and others don't, you may make it :rust[`toggleable`]:go[`Toggleable`]. Your team can hide it under **View** and **Columns**:
+If some people need a column and others don't, you may make it :rust[`toggleable`]:go[`Toggleable`]. Your team can hide it under **Display**:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/7]{meta='preview="The open Columns menu with Created at selected."'}
 
@@ -89,7 +89,7 @@ You may pass a policy ability to :rust[`visible_for`]:go[`VisibleFor`]. The abil
 
 For example, only admins may see how much a customer has spent. Here is the policy and the customer table as a member of staff sees it:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/1]{meta='title="src/admin/resources/customers.rs" preview="Customers under a search box and a View button, with sortable Name, Country, Orders and Customer since columns: Ethan Carter with 7 orders and Poppy Turner with 1."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/1]{meta='title="src/admin/resources/customers.rs" preview="Customers under a search box and a Display button, with sortable Name, Country, Orders and Customer since columns: Ethan Carter with 7 orders and Poppy Turner with 1."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/customers.go#tables/column-basics/1]{meta='title="admin/customers.go"'}
 

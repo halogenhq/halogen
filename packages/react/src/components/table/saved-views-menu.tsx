@@ -1,14 +1,7 @@
-import {
-    isBlankText,
-    colorClass,
-    type SavedView,
-    type SavedViewWrite,
-    type SavedViews,
-    type TableLayout,
-} from '@halogenhq/core';
-import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl } from '@halogenhq/core/table';
+import { isBlankText, type SavedView, type SavedViewWrite, type SavedViews, type TableLayout } from '@halogenhq/core';
+import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl, type shownView } from '@halogenhq/core/table';
 import { router } from '@inertiajs/react';
-import { LoaderCircleIcon } from 'lucide-react';
+import { BookmarkIcon, ChevronDownIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from 'react';
 import {
     AlertDialog,
@@ -41,19 +34,23 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsVisiting } from '@/lib/writes';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
+import { SubmitButton } from '@/components/submit-button';
 
 // As the server validates it.
 const MAX_NAME_LENGTH = 255;
 
 type Props = {
     views: SavedViews;
-    // The page's URL, whose query tells the view that the list shows.
+    // The view that the list is in.
+    shown: ReturnType<typeof shownView>;
+    // The page's URL, whose query a view keeps.
     url: string;
     // The list's address, without its query.
     base: string;
     layout: TableLayout;
     onApply: (url: string) => void;
     onLayout: (layout: TableLayout) => void;
+    className?: string;
 };
 
 type Naming = { kind: 'save' } | { kind: 'copy'; view: SavedView } | { kind: 'rename'; view: SavedView };
@@ -69,21 +66,19 @@ export function SavedViewLayout({ views, url, onLayout }: Pick<Props, 'views' | 
 }
 
 // A change waits for a write or a visit in flight, which it would interrupt.
-export function SavedViewsMenu({ views, url, base, layout, onApply, onLayout }: Props) {
+export function SavedViewsMenu({ views, shown, url, base, layout, onApply, onLayout, className }: Props) {
     const t = useTranslator();
     const visiting = useIsVisiting();
-    const [chosen, setChosen] = useState<string>();
     const [naming, setNaming] = useState<Naming>();
     const [deleting, setDeleting] = useState<SavedView>();
-    const active = activeView(views.views, url);
-    // The view that the list shows, or the one that the user last applied and has changed the list from since.
-    const selected = active ?? views.views.find((view) => view.id === chosen);
+    const selected = shown?.view;
+    // The layout of a view that opens comes before its records.
+    const isEdited = shown?.isEdited === true && !visiting;
     const { mine, shared } = viewGroups(views.views);
 
     const apply = (id: string) => {
         const view = views.views.find((candidate) => candidate.id === id);
         if (!view) return;
-        setChosen(view.id);
         onApply(viewUrl(base, view.state.query));
         if (view.state.layout) onLayout(view.state.layout);
     };
@@ -98,19 +93,34 @@ export function SavedViewsMenu({ views, url, base, layout, onApply, onLayout }: 
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" className={cn('h-control', controlSurface)} />}>
-                    <span className="max-w-40 truncate">
-                        {active ? t('table.views.trigger', { name: active.name }) : t('table.views.label')}
-                    </span>
+                <DropdownMenuTrigger
+                    render={<Button variant="outline" className={cn('h-control min-w-0', controlSurface, className)} />}
+                    aria-label={
+                        selected &&
+                        [t('table.views.trigger', { name: selected.name }), isEdited && t('table.views.edited')]
+                            .filter(Boolean)
+                            .join(', ')
+                    }
+                >
+                    <BookmarkIcon aria-hidden="true" className={cn(selected && 'fill-current')} />
+                    <span className="max-w-40 truncate">{selected?.name ?? t('table.views.label')}</span>
+                    {isEdited && (
+                        <span className="text-xs font-normal text-muted-foreground">{t('table.views.edited')}</span>
+                    )}
+                    <ChevronDownIcon aria-hidden="true" className="ms-auto text-muted-foreground" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuContent align="start" className="w-72">
                     {groups.length === 0 && (
                         <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('table.views.empty')}</p>
                     )}
                     {groups.map((group) => (
                         <DropdownMenuGroup key={group.name}>
                             <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
-                            <DropdownMenuRadioGroup name={group.name} value={active?.id ?? ''} onValueChange={apply}>
+                            <DropdownMenuRadioGroup
+                                name={group.name}
+                                value={(!shown?.isEdited && selected?.id) || ''}
+                                onValueChange={apply}
+                            >
                                 {group.views.map((view) => (
                                     <DropdownMenuRadioItem key={view.id} value={view.id} closeOnSelect>
                                         <span className="min-w-0 truncate text-start">{view.name}</span>
@@ -321,15 +331,9 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                         >
                             {t('actions.cancel')}
                         </Button>
-                        <Button
-                            type="submit"
-                            className={cn('h-control', colorClass('primary', 'solid'))}
-                            disabled={isBlankText(name) || visiting || processing}
-                            aria-busy={processing || undefined}
-                        >
-                            {processing && <LoaderCircleIcon className="animate-spin" />}
+                        <SubmitButton pending={processing} disabled={isBlankText(name) || visiting}>
                             {t('table.views.dialog.submit')}
-                        </Button>
+                        </SubmitButton>
                     </DialogFooter>
                 </form>
             </ResponsiveDialogContent>

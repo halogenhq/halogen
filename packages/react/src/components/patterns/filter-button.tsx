@@ -12,7 +12,8 @@ export function FilterButton({ count, className, ...props }: ComponentProps<type
     return (
         <Button variant="outline" className={cn('h-control', controlSurface, className)} {...props}>
             <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} aria-hidden="true" />
-            {t('table.filters.label')}
+            {/* A phone's toolbar keeps the funnel and the count, whose room its search takes. */}
+            <span className="@max-sm/list:sr-only">{t('table.filters.label')}</span>
             {/* Named "Filters 2", its label and its count as they show (WCAG 2.5.3); the flex layout drops the space. */}
             {count > 0 && (
                 <>
@@ -24,29 +25,52 @@ export function FilterButton({ count, className, ...props }: ComponentProps<type
     );
 }
 
+// The next chip's button, or the one before it, takes the focus of one that leaves with its chip.
+function focusNeighbour(remove: HTMLElement) {
+    const chip = remove.closest('li');
+    const button = (item: Element | null | undefined) =>
+        item?.querySelector<HTMLElement>('[data-filter-chip-remove]') ?? undefined;
+    (button(chip?.nextElementSibling) ?? button(chip?.previousElementSibling))?.focus();
+}
+
 export interface FilterChip {
     key: string;
     label: string;
+    // A button that opens what the chip says, in the label's place.
+    editor?: ReactNode;
     // Removes what the chip says, or `null` for a chip that stays, as a fixed filter's.
     onRemove?: (() => void) | null;
+    className?: string;
 }
 
 // The indicators of the active filters, a chip each, whose button removes it, with `children` after them, such as a
 // Reset that removes them all.
-export function FilterChips({ chips, children }: { chips: FilterChip[]; children?: ReactNode }) {
+export function FilterChips({
+    chips,
+    className,
+    children,
+}: {
+    chips: FilterChip[];
+    className?: string;
+    children?: ReactNode;
+}) {
     const t = useTranslator();
     const list = (
         <ul className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label={t('table.filters.label')}>
             {chips.map((chip) => (
-                <li key={chip.key} className="filter-chip">
-                    <span data-filter-chip-label="">{chip.label}</span>
+                <li key={chip.key} className={cn('filter-chip', chip.className)}>
+                    {chip.editor ?? <span data-filter-chip-label="">{chip.label}</span>}
                     {chip.onRemove && (
                         <Button
                             variant="ghost"
                             size="icon-xs"
                             className="relative hit-area"
                             aria-label={t('table.filters.remove', { indicator: chip.label })}
-                            onClick={chip.onRemove}
+                            data-filter-chip-remove=""
+                            onClick={(event) => {
+                                focusNeighbour(event.currentTarget);
+                                chip.onRemove?.();
+                            }}
                         >
                             <XIcon aria-hidden="true" />
                         </Button>
@@ -57,7 +81,7 @@ export function FilterChips({ chips, children }: { chips: FilterChip[]; children
     );
     if (!children) return list;
     return (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn('flex flex-wrap items-center gap-2', className)}>
             {list}
             {children}
         </div>

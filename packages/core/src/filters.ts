@@ -71,6 +71,12 @@ export function defersFilters(table: Pick<Table, 'deferFilters'>, layout: Filter
     return table.deferFilters ?? opensFilters(layout);
 }
 
+// The filters that the table shows as buttons of their own beside its search, which a layout that stands beside the
+// list shows already.
+export function promotedFilters(table: Pick<Table, 'filters' | 'filtersLayout'>): Filter[] {
+    return opensFilters(table.filtersLayout) ? table.filters.filter((filter) => filter.promoted === true) : [];
+}
+
 function isAlwaysOn(filter: Filter): boolean {
     return filter.alwaysOn === true;
 }
@@ -190,6 +196,28 @@ export function ternaryOptions(filter: FilterOf<'TernaryFilter' | 'TrashedFilter
 
 export function searchesOptions(filter: SelectFilter, options: FilterOption[]): boolean {
     return filter.searchable === true || searchesServer(filter) || options.length > SEARCH_THRESHOLD;
+}
+
+// A filter whose choices a short list holds, which a button can open by itself.
+export function isListed(
+    filter: Filter,
+    t: Translator,
+): filter is FilterOf<'TernaryFilter' | 'TrashedFilter' | 'SelectFilter'> {
+    if (!isBuiltinFilter(filter)) return false;
+    if (filter.component === 'SelectFilter') return !searchesOptions(filter, selectOptions(filter, t));
+    return filter.component === 'TernaryFilter' || filter.component === 'TrashedFilter';
+}
+
+export function listedOptions(
+    filter: FilterOf<'TernaryFilter' | 'TrashedFilter' | 'SelectFilter'>,
+    t: Translator,
+): FilterOption[] {
+    return filter.component === 'SelectFilter' ? selectOptions(filter, t) : ternaryOptions(filter, t);
+}
+
+// A condition that a checkbox turns on, with nothing else to choose.
+export function isOnOff(filter: Filter): boolean {
+    return isBuiltinFilter(filter) && filter.component === 'QueryFilter' && filter.form === undefined;
 }
 
 // The one value's label, or how many are chosen.

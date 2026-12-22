@@ -24,7 +24,7 @@ import { createParts } from '@ui-sdk/react/primitive';
 import { GripVerticalIcon } from 'lucide-react';
 import { use, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
-import { RecordCard, SelectCardsPage } from '@/components/table/data-table-cards';
+import { RecordCard } from '@/components/table/data-table-cards';
 import { RowsContext, type RowState } from '@/components/table/data-table-cells';
 import { Button } from '@/components/ui/button';
 import { useRecordWrite } from '@/hooks/use-record-write';
@@ -132,7 +132,6 @@ export function DataTableBoard({
 
     return (
         <div className="flex flex-col gap-2">
-            {selectable && <SelectCardsPage />}
             <span id={instructions} hidden>
                 {t('table.board.instructions')}
             </span>

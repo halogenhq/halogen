@@ -30,6 +30,7 @@ type panelFilter struct {
 	label, placeholder       string
 	labelKey, placeholderKey *i18n.Label
 	multiple, alwaysOn       bool
+	promoted                 bool
 	options                  []form.SelectOption
 	keys                     func(ctx context.Context, slug string, values []string) *db.Query
 	search                   func(ctx context.Context, search string) ([]schema.SelectOption, error)
@@ -85,6 +86,14 @@ func (f *PanelFilter[U]) AlwaysVisible() *PanelFilter[U] {
 	return f
 }
 
+// Promoted shows the filter as a button of its own beside the list's search,
+// as a table's select filter's Promoted does.
+func (f *PanelFilter[U]) Promoted() *PanelFilter[U] {
+	f.engine.promoted = true
+
+	return f
+}
+
 // Options sets the options, in the order the filter shows them, as
 // form.Option("editor", "Editor") gives each.
 func (f *PanelFilter[U]) Options(options ...form.SelectOption) *PanelFilter[U] {
@@ -126,6 +135,9 @@ func (f *panelFilter) schema(ctx context.Context) (schema.Filter, error) {
 	}
 	if f.alwaysOn {
 		shown.AlwaysOn = new(true)
+	}
+	if f.promoted {
+		shown.Promoted = new(true)
 	}
 	if f.multiple {
 		shown.Multiple = new(true)

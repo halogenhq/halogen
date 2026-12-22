@@ -9,14 +9,13 @@ import {
 } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
 import { awaitsLazyState, isEditableColumn } from '@halogenhq/core/table';
-import { memo, use, useId, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { memo, use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
     DataCell,
     recordLinkColumn,
     RowContext,
     RowsContext,
     sameRow,
-    SelectPageCheckbox,
     SelectRowCheckbox,
     type RowState,
 } from '@/components/table/data-table-cells';
@@ -25,7 +24,6 @@ import { disclosureToggle } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Label } from '@/components/ui/label';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -234,21 +232,6 @@ function CardImage({ column, value }: { column: ImageColumn; value: unknown }) {
                 />
             )}
         </span>
-    );
-}
-
-// Above the cards, as a table's header checkbox is above its rows, and boxed as a card is, so that its checkbox lines
-// up with theirs.
-export function SelectCardsPage() {
-    const t = useTranslator();
-    const id = useId();
-    return (
-        <div className="flex items-center gap-2 border border-transparent px-3">
-            <SelectPageCheckbox id={id} />
-            <Label htmlFor={id} className="font-normal text-muted-foreground">
-                {t('table.selection.select_page')}
-            </Label>
-        </div>
     );
 }
 

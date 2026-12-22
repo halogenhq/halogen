@@ -78,10 +78,10 @@ test("the date filter's ends", async ({ page }) => {
     await page.getByRole('button', { name: /^Filters/ }).click();
     const received = page.getByRole('group', { name: 'Received' });
     // Each end is named by a label above it, as a form filter's are.
-    for (const end of ['From', 'Until']) {
+    for (const end of ['From', 'To']) {
         await expect(received.getByText(end, { exact: true }), `${end} shows its name`).toBeVisible();
         await expect(received.getByRole('textbox', { name: end, exact: true }), `${end} is its input's name`).toBeVisible();
     }
-    await received.getByRole('button', { name: 'Choose a date for Until' }).click();
+    await received.getByRole('button', { name: 'Choose a date for To' }).click();
     await expect(page.getByRole('grid'), 'the end opens the calendar too').toBeVisible();
 });

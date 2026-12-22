@@ -211,6 +211,13 @@ impl<U: Send + Sync + 'static> PanelFilter<U> {
         self
     }
 
+    /// Shows the filter as a button of its own beside the list's search, as
+    /// [`SelectFilter::promoted`] does.
+    pub fn promoted(mut self) -> Self {
+        self.select = self.select.promoted();
+        self
+    }
+
     /// Sets the choices, as `(value, label)` pairs in the order they are shown, as
     /// [`SelectFilter::options`] does.
     ///

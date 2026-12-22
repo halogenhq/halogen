@@ -130,10 +130,12 @@ export {
     defaultLayout,
     readLayout,
     orderedColumns,
+    sameLayout,
     withVisibility,
     withWidth,
     withPinned,
     withMoved,
+    withOrder,
 } from './table-layout';
 export {
     followPage,

@@ -10,5 +10,6 @@ final readonly class FilterBase extends WireObject
         public string $label,
         public string $name,
         public bool|Absent $alwaysOn = Absent::Property,
+        public bool|Absent $promoted = Absent::Property,
     ) {}
 }

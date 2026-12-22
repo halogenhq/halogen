@@ -45,14 +45,24 @@ export function sortChoices(
     sort: SortLevel[],
     defaults: SortLevel[],
     t: Translator,
+    // Every column of the table, since the viewer may hide one that sorts the list.
+    named: Pick<Column, 'name' | 'label'>[] = columns,
 ): { choices: SortChoice[]; value: string } {
-    const labels = new Map(columns.map((column) => [column.name, column.label]));
+    const labels = new Map(named.map((column) => [column.name, column.label]));
     const levelLabel = (level: SortLevel) =>
         t(level.descending ? 'table.sort.descending' : 'table.sort.ascending', {
             label: labels.get(level.name) ?? level.name,
         });
+    const then = (first: string, next: string) => t('table.sort.then', { first, next });
+    // An order by what no column shows stays unnamed.
+    const isNamed = defaults.length > 0 && defaults.every((level) => labels.has(level.name));
     const choices: SortChoice[] = [
-        { value: '', label: t('table.sort.default') },
+        {
+            value: '',
+            label: isNamed
+                ? t('table.sort.default_of', { order: defaults.map((level) => labels.get(level.name)!).reduce(then) })
+                : t('table.sort.default'),
+        },
         ...columns
             .filter((column) => column.sortable)
             .flatMap((column) =>
@@ -65,6 +75,6 @@ export function sortChoices(
     const current = sortParam(sort) ?? '';
     if (choices.some((choice) => choice.value === current)) return { choices, value: current };
     if (current === (sortParam(defaults) ?? '')) return { choices, value: '' };
-    const label = sort.map(levelLabel).reduce((first, next) => t('table.sort.then', { first, next }));
+    const label = sort.map(levelLabel).reduce(then);
     return { choices: [...choices, { value: current, label }], value: current };
 }
