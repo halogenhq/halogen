@@ -658,12 +658,14 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
         message: "The printer broke; the issue goes out on Monday.".into(),
     };
 
-    // The email runs on the queue, which the tests run at once, and tells the editor when it's out.
+    // The email runs on the queue, which the tests run at once, and tells the editor when it's out. The
+    // message is the action's own, though a selected reader is gone.
+    let gone = 999_999;
     let notifications = notification::fake();
     let emailed = app
         .halogen()
         .tenant(&forge)
-        .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([ann.id, bao.id], input())
+        .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([ann.id, bao.id, gone], input())
         .acting_as_past_challenge(&moderator)
         .from(&app.halogen().tenant(&forge).index_url::<SubscriberResource>())
         .follow_redirects()

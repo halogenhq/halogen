@@ -115,6 +115,8 @@ Sometimes you need all the records together, for example to send one email to ma
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/admin/email_customers.go#actions/bulk-actions/4]{meta='title="admin/email_customers.go"'}
 
+Your message is the whole toast, and Halogen doesn't count the records it left out. Without a message of your own, the toast counts them as usual.
+
 The list holds only the customers this user may write to. All of them are in memory at once, so keep the selection to a sensible size.
 
 ## Reading the selection from a row

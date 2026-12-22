@@ -610,8 +610,9 @@ fn ran_once<U: PanelUser>(
 }
 
 /// The notification that sums up `run` once `batch`'s jobs have run, or it was cancelled: the
-/// toast of an action on one record or on none, and a bulk action's count of what it did with the
-/// selected records, grouped by reason, as the toast of a run during the request words it. The
+/// toast of an action on one record or on none, the one that a collection action's `handle` returned,
+/// and otherwise a bulk action's count of what it did with the selected records, grouped by reason, as
+/// the toast of a run during the request words it. The
 /// records of a job that didn't run, because the user cancelled the run or the job failed, weren't
 /// attempted. It lets the next run of an action without overlapping start.
 ///
@@ -651,8 +652,7 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
     }
     cache::put(&ended_key(&run.id), ended, LIFETIME).await?;
     let notification = match (&run.kind, toast) {
-        (_, Some(toast)) if outcome.unprocessed() == 0 => notification_of(toast),
-        (QueuedKind::Record { .. } | QueuedKind::RecordLess | QueuedKind::Page, Some(toast)) => notification_of(toast),
+        (_, Some(toast)) => notification_of(toast),
         (QueuedKind::Record { .. } | QueuedKind::RecordLess | QueuedKind::Page, None) if missing => {
             Notification::new(panel.trans("actions.queued.not_finished", &[("label", &run.label)]))
                 .body(not_run)
