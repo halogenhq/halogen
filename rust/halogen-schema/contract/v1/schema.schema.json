@@ -4654,7 +4654,7 @@
                     "description": "The column of its grid that the component starts at."
                 },
                 "default": {
-                    "description": "The value the create page starts with.",
+                    "description": "The value the create page starts with. A field that chooses among options starts with the value of one,\nwhich is text on a column of numbers too, or with a list of them. A yes or no choice starts with a boolean.",
                     "tsType": "unknown"
                 },
                 "dehydratedWhenHidden": {

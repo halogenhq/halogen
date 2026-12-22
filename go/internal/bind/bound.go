@@ -90,6 +90,8 @@ func FieldsOf(inputs []Input, prefix string) iter.Seq2[string, Input] {
 // under the column's name.
 type Input struct {
 	Field Field
+	// Choice is whether the field chooses among options, whose values are text.
+	Choice bool
 	// Label is the field's label, and LabelKey the catalog's label that gives
 	// it in each request's locale, when one does.
 	Label    string

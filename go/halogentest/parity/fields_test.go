@@ -19,6 +19,7 @@ func init() {
 	maps.Copy(declarations, conformance.Declarations{
 		"v1/select.json":                     selectField,
 		"v1/select-choices.json":             selectChoices,
+		"v1/choice-defaults.json":            choiceDefaults,
 		"v1/select-search-results.json":      selectSearchResults,
 		"v1/morph-to-select.json":            morphToSelect,
 		"v1/tree-select.json":                treeSelect,
@@ -209,6 +210,16 @@ func selectChoices(t testing.TB) []conformance.Parts {
 				Label("Author").
 				OptionImageFunc(func(*staff) string { return "/storage/avatars/ada.png" }).
 				SearchDebounce(500 * time.Millisecond))
+		}))},
+	}
+}
+
+func choiceDefaults(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Form: new(formOf(t, func(p *story) *form.Form {
+			return form.New(
+				form.NewSelect(&p.AuthorID).Label("Author").Options(form.Option("1", "Ada"), form.Option("2", "Grace")).Default(2),
+				form.NewRadio(&p.ReadingTime).Options(form.Option("5", "Five minutes"), form.Option("10", "Ten minutes")).Default(5))
 		}))},
 	}
 }

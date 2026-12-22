@@ -382,6 +382,9 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	if err != nil {
 		problems = append(problems, err)
 	}
+	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
+		problems = append(problems, err)
+	}
 	if !loads {
 		problems = append(problems, defaultProblem(column.Column, resolved.base.Default, values))
 	}
@@ -404,6 +407,7 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	}
 	setFlags(map[**bool]bool{&list.BulkToggleable: c.bulkToggleable, &list.Searchable: c.searchable, &list.RecordOptions: c.related != nil})
 	input := resolved.input
+	input.Choice = true
 	switch {
 	case c.relationship != nil:
 		link, _ := c.relationship(probe)

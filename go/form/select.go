@@ -990,6 +990,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if err != nil {
 		problems = append(problems, err)
 	}
+	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
+		problems = append(problems, err)
+	}
 	if s.fixed {
 		problems = append(problems, defaultProblem(column.Column, resolved.base.Default, allowed))
 	}
@@ -1061,6 +1064,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		sel.SearchDebounce = new(s.searchDebounce.Milliseconds())
 	}
 	input := resolved.input
+	input.Choice = true
 	if s.narrow != nil {
 		input.NarrowsFor = s.narrow.user
 	}

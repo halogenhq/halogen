@@ -446,6 +446,7 @@ var scenes = map[string]func() resource{
 	"forms/rich-editor/markdown-editor-5":                       order(markdowneditor.PhotographedNotesForm),
 	"forms/rich-editor/markdown-editor-6":                       order(markdowneditor.GiftWrapNotesForm),
 	"forms/relationship-select/1":                               order(relationshipselect.CustomerForm),
+	"forms/relationship-select/default":                         product(relationshipselect.AudioFirstForm),
 	"forms/relationship-select/4":                               product(relationshipselect.LinkedTagsForm),
 	"forms/relationship-select/5":                               product(relationshipselect.CategoryForm),
 	"forms/relationship-select/8":                               order(relationshipselect.LabelledCustomerForm),

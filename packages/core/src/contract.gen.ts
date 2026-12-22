@@ -6618,11 +6618,11 @@ export interface TableQuery {
      */
     locale?: string;
     /**
-     * The page, `?page=..`.
+     * The page that the query string asks for, `?page=..`, or `null` when it asks for none: the paginator holds the one shown.
      */
     page: number | null;
     /**
-     * The page size, `?per_page=..`.
+     * The page size that the query string asks for, `?per_page=..`, or the table's default for one that it doesn't offer; `null` when it asks for none, unless a table widget sets its own.
      */
     perPage: number | null;
     /**
@@ -11605,7 +11605,8 @@ export interface FieldBase {
      */
     columnStart?: ResponsiveCount;
     /**
-     * The value the create page starts with.
+     * The value the create page starts with. A field that chooses among options starts with the value of one,
+     * which is text on a column of numbers too, or with a list of them. A yes or no choice starts with a boolean.
      */
     default?: unknown;
     /**

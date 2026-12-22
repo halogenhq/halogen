@@ -66,7 +66,6 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/checkbox-list/max-items-for-processing":         customer(checkboxlist.LongNewslettersForm),
 		"forms/checkbox-list/without-max-items-for-processing": customer(checkboxlist.UncappedNewslettersForm),
 		"forms/checkbox-list/toggle-buttons-default-with":      product(togglebuttons.PublishedByOwner),
-		"forms/relationship-select/default":                    product(relationshipselect.AudioFirstForm),
 		"forms/relationship-select/6":                          order(relationshipselect.PhoneOrderForm),
 		"forms/relationship-select/7":                          order(relationshipselect.CustomerByEmailForm),
 		"forms/relationship-select/preload":                    order(relationshipselect.PreloadedCustomerForm),

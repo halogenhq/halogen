@@ -37,7 +37,7 @@ The select offers the records that this resource lets the user list. It follows 
 
 You may choose a record in advance on the create page by passing its key to the :rust[`default`]:go[`Default`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/default]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/default]{meta='title="src/admin/resources/products.rs" preview="A Category select on a create page, with Audio chosen in advance."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/default]{meta='title="admin/products.go"'}
 

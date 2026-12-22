@@ -3081,6 +3081,22 @@ fn select_choices() -> Vec<Built> {
     ]
 }
 
+fn choice_defaults() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                Select::new(Post::author_id)
+                    .label("Author")
+                    .options([(1, "Ada"), (2, "Grace")])
+                    .default(2),
+                Radio::new(Post::reading_time)
+                    .options([(5, "Five minutes"), (10, "Ten minutes")])
+                    .default(5),
+            ))
+            .to_schema(),
+    )]
+}
+
 fn select_search_results() -> Vec<Built> {
     vec![Built::form(
         Form::<Post>::new()
@@ -3560,6 +3576,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("table-options", table_options),
         ("relation-manager-actions", relation_manager_actions),
         ("select-choices", select_choices),
+        ("choice-defaults", choice_defaults),
         ("select-search-results", select_search_results),
         ("codes", codes),
         ("morph-to-select", morph_to_select),

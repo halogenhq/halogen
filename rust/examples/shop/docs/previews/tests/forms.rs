@@ -1034,6 +1034,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::relationship_select::usage::form(Form::new())),
         ),
         (
+            "forms/relationship-select/default",
+            form_scene(forms_fields::relationship_select::default::form(Form::new())),
+        ),
+        (
             "forms/relationship-select/4",
             form_scene(forms_fields::relationship_select::selectbelongs_many::form(
                 Form::new(),
