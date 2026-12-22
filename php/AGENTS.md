@@ -1,6 +1,6 @@
 # Halogen for Laravel PHP
 
-What is particular to the PHP implementation. The [root guide](../AGENTS.md) holds everything that the languages share and applies here too. Run Composer in this directory, the package `halogenhq/halogen`. P78 builds it in waves, and nothing is published.
+What is particular to the PHP implementation. The [root guide](../AGENTS.md) holds everything that the languages share and applies here too. Run Composer in this directory, the package `halogen/halogen`. P78 builds it in waves, and nothing is published.
 
 ## Layout
 
