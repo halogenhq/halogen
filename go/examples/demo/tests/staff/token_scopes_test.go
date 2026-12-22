@@ -79,7 +79,7 @@ func askForToken(browser *webtest.Client, scopes ...string) *webtest.Response {
 	return browser.PostJSON("/corrections/forge/access-tokens", map[string]any{"name": "Script", "scopes": scopes, "resources": []string{}, "expiresInDays": 30})
 }
 
-func postOf(t *testing.T, ctx context.Context, title, writer int64, slug string) *models.Post {
+func postTitled(t *testing.T, ctx context.Context, title, writer int64, slug string) *models.Post {
 	t.Helper()
 	post := models.Post{PublicationID: title, UserID: writer, Title: slug, Slug: slug, Visibility: models.VisibilityPublic}
 	if err := model.Create(ctx, &post); err != nil {
@@ -95,12 +95,12 @@ func TestAWriterWhoCreatesNothingIsOfferedWhatThePolicyAllowsOnARecord(t *testin
 	forge := tests.Forge(t, ctx).ID
 	writer, colleague := tests.Hire(t, ctx, models.RoleAuthor, "lan@example.com"), tests.Hire(t, ctx, models.RoleAuthor, "mai@example.com")
 	browser := confirmed(client, writer)
-	theirs := postOf(t, ctx, forge, colleague.ID, "a-colleagues-post")
+	theirs := postTitled(t, ctx, forge, colleague.ID, "a-colleagues-post")
 
 	askForToken(browser, "read", "write").AssertUnprocessable().AssertInvalid("scopes")
 	askForToken(browser, "read").AssertOK()
 
-	own := postOf(t, ctx, forge, writer.ID, "ownership-in-practice")
+	own := postTitled(t, ctx, forge, writer.ID, "ownership-in-practice")
 	// The policy lets nobody delete, and Authorize refuses to retract a draft.
 	askForToken(browser, "read", "write", "delete").AssertUnprocessable().AssertInvalid("scopes")
 	askForToken(browser, "read", "write", "actions").AssertUnprocessable().AssertInvalid("scopes")
@@ -136,7 +136,7 @@ func TestARecordOfAnyTitleThatTheWriterWorksForOffersTheScope(t *testing.T) {
 	}
 	writer := tests.Hire(t, ctx, models.RoleAuthor, "lan@example.com")
 	browser := confirmed(client, writer)
-	postOf(t, ctx, anvil.ID, writer.ID, "from-the-anvil")
+	postTitled(t, ctx, anvil.ID, writer.ID, "from-the-anvil")
 
 	// Another title's record offers nothing to someone who doesn't work for it.
 	askForToken(browser, "read", "write").AssertUnprocessable().AssertInvalid("scopes")
