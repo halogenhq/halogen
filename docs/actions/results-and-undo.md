@@ -196,7 +196,7 @@ Add both actions to the resource. The second one must run on one record, without
 
 Reopening takes the items out of stock again. If someone bought them in the meantime, the action stops with "There isn't enough stock to reopen this order.". Turn on :rust[`database_transactions`]:go[`DatabaseTransactions`] so that the stock and the status change together.
 
-:rust[If the action is also `undoable`, the automatic undo wins whenever Halogen can offer it.]:go[If the action is also `Undoable`, your own action wins.] Use one of the two.
+If the action is also :rust[`undoable`]:go[`Undoable`], the toast offers your own action. The automatic undo would only put the fields back and leave the stock as it is.
 
 ### Restoring a deleted record
 

@@ -250,6 +250,37 @@ func TestAnUndoPutsAStoresRecordBackUnlessItChangedSince(t *testing.T) {
 	}
 }
 
+// promote is Undoable and offers demote to undo it.
+type promote struct{ feature }
+
+func (p promote) Handle(ctx context.Context, c *clipping, user *staffer, input struct{}) (*action.Result, error) {
+	result, err := p.feature.Handle(ctx, c, user, input)
+
+	return result.Undo[demote](), err
+}
+
+type demote struct{ store editableClippings }
+
+func (demote) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (demote) Handle(context.Context, *clipping, *staffer, struct{}) (*action.Result, error) {
+	return action.Success("Demoted."), nil
+}
+
+func TestARunsOwnUndoTakesThePlaceOfTheAutomaticOne(t *testing.T) {
+	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}, versions: map[string]string{"hanoi.png": "7"}}
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).WithoutCreatePage().WithoutViewPage().
+			RecordActions(action.NewRecordAction(promote{feature{store}}), action.NewRecordAction(demote{store})).EditHeaderActions())
+	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).Client
+	halogentest.CallAction(member.From("/admin/clippings").WithoutRedirects(), "/admin/clippings/hanoi.png", "promote", nil).AssertFound()
+	page := member.Get("/admin/clippings").AssertOK()
+	if undo := halogentest.ToastActionURL(t, page, "demote"); !strings.HasSuffix(undo, "/clippings/hanoi.png/actions/demote") {
+		t.Errorf("the toast undoes the run at %q", undo)
+	}
+}
+
 type renote struct{ store editableClippings }
 
 func (renote) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
