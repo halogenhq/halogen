@@ -286,9 +286,10 @@ func (f *FileUpload) WithoutDeleting() *FileUpload {
 }
 
 // WithoutDeletingFilesWithRecord keeps the files on their disk when their
-// record is deleted for good, such as files that another table or a published
-// page names. Without it they go with the record, once its delete commits,
-// unless another file field of the panel holds them.
+// record is deleted for good, such as files that another panel, a custom page
+// or a table of the application's own names. Without it they go with the
+// record, once its delete commits, unless a file field of the panel's
+// resources still holds them.
 func (f *FileUpload) WithoutDeletingFilesWithRecord() *FileUpload {
 	f.upload.KeptWithoutRecord = true
 

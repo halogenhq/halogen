@@ -283,7 +283,9 @@ You don't need to clean up after your team. When someone replaces or removes a f
 
 A file that was uploaded but never saved is deleted after a day. You need the [scheduled cleanup](../production/queues-and-files.md) for this.
 
-Halogen also deletes the files when their record is permanently deleted, unless another record's file field still uses them. If something outside the panel links to them, you may keep them using :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:
+Halogen also deletes the files when their record is permanently deleted. Before it does, it searches the forms of the resources in the same panel, and keeps a file that another record still uses.
+
+It doesn't search other panels, custom pages, other relation managers or your own tables. If one of them uses the same files, you may keep them using :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/8]{meta='title="src/admin/resources/products.rs"'}
 
