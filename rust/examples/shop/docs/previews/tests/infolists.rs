@@ -6,10 +6,7 @@ mod preview;
 
 use std::process::ExitCode;
 
-use app::models::{
-    Category, CategoryPolicy, Customer, CustomerPolicy, Order, OrderPolicy, Product,
-    ProductPolicy,
-};
+use app::models::{Customer, CustomerPolicy, Order, OrderPolicy, Product, ProductPolicy};
 use common::{Scene, infolist_scene, resource_page_scene, run};
 use preview::preview;
 

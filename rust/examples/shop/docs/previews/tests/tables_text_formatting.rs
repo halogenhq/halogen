@@ -8,7 +8,6 @@ use std::process::ExitCode;
 use app::models::{Customer, CustomerPolicy, Order, OrderPolicy, Product, ProductPolicy};
 use common::{Scene, run};
 use preview::preview;
-use resources_structure::labels_and_urls::set_record_labels::TeamPolicy;
 
 fn main() -> ExitCode {
     run(

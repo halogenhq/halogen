@@ -72,7 +72,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/icon-column/15", list_scene::<tables_columns::icon_column::iconcolumnlist::CustomerResource>()),
         ("tables/icon-column/16", preview!(table: Customer, CustomerPolicy, tables_columns::icon_column::wrap::table)),
         ("tables/icon-column/17", list_scene::<tables_columns::icon_column::iconcolumnexists::CustomerResource>()),
-        ("tables/index/stock", preview!(table: Product, ProductPolicy, (|_| tables::index::stock::stock_table()))),
+        ("tables/index/stock", preview!(table: Product, ProductPolicy, |_| tables::index::stock::stock_table())),
         ("tables/index/2", list_scene::<tables::index::table_resource::ProductResource>()),
         ("tables/layout/3", preview!(table: Order, OrderPolicy, tables::layout::head_columns_together::table)),
         ("tables/layout/4", preview!(table: Order, OrderPolicy, tables::layout::let_users_arrange_columns::table)),
