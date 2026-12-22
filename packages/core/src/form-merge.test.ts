@@ -119,6 +119,14 @@ describe('keepEdits', () => {
             password: 'correct horse battery',
         });
     });
+
+    it('keeps a field that the user set back while the save ran', () => {
+        const mine = { name: 'Tessa', bio: 'Writes', password: '' };
+        const latest = { ...base };
+        const saved = { id: 1, name: 'Tessa', bio: 'Writes', version: 2 };
+        const values = initialValues(fields, saved);
+        expect(keepEdits({ fields, base, mine, latest, saved, values, only: ['name'], moves: [] })).toEqual(base);
+    });
 });
 
 describe('keepLater', () => {
@@ -132,6 +140,104 @@ describe('keepLater', () => {
             title: 'Lifetimes, explained',
             content: 'Borrowing rules',
         });
+    });
+
+    describe('of a repeater of related records', () => {
+        const lines = (props: Partial<FieldComponent> = {}) => [
+            field('Repeater', {
+                name: 'lines',
+                children: [field('TextInput', { name: 'title' }), field('TextInput', { name: 'note' })],
+                ...props,
+            } as Partial<FieldComponent>),
+        ];
+        const kept = (
+            fields: FormField[],
+            [mine, latest, saved]: [mine: unknown[], latest: unknown[], saved: unknown[]],
+        ) =>
+            keepLater({
+                fields,
+                mine: { lines: mine } as never,
+                latest: { lines: latest } as never,
+                saved: { lines: saved } as never,
+                moves: [],
+            }).lines;
+        const row = (title: string, note = '') => ({ title, note });
+
+        it('gives the new items their keys by what they hold when the keys keep no order', () => {
+            const sent = [row('B'), row('A')];
+            const latest = [row('B', 'Later'), row('A')];
+            const saved = [
+                { id: '0a', ...row('A') },
+                { id: '0b', ...row('B') },
+            ];
+            expect(kept(lines({ withoutReordering: true }), [sent, latest, saved])).toEqual([
+                { id: '0b', ...row('B', 'Later') },
+                { id: '0a', ...row('A') },
+            ]);
+        });
+
+        it('gives no key to new items that hold the same when the keys keep no order', () => {
+            const sent = [row('A'), row('A')];
+            const latest = [row('A', 'Later'), row('A')];
+            const saved = [
+                { id: '0a', ...row('A') },
+                { id: '0b', ...row('A') },
+            ];
+            expect(kept(lines({ withoutReordering: true }), [sent, latest, saved])).toEqual(latest);
+        });
+
+        it('gives the new items their keys in their order when the list or the keys keep it', () => {
+            const sent = [row('A'), row('A')];
+            const latest = [row('A', 'Later'), row('A')];
+            const uuids = [
+                { id: '0b', ...row('A') },
+                { id: '0a', ...row('A') },
+            ];
+            expect(kept(lines(), [sent, latest, uuids])).toEqual([{ id: '0b', ...latest[0] }, uuids[1]]);
+            const numbers = [
+                { id: 8, ...row('A') },
+                { id: 9, ...row('A') },
+            ];
+            expect(kept(lines({ withoutReordering: true }), [sent, latest, numbers])).toEqual([
+                { id: 8, ...latest[0] },
+                numbers[1],
+            ]);
+        });
+
+        it("gives a clone its own record's key", () => {
+            const one = { id: 1, ...row('A') };
+            const copy = { id: 2, ...row('A') };
+            expect(
+                kept(lines(), [
+                    [one, one],
+                    [one, { ...one, title: 'B' }],
+                    [one, copy],
+                ]),
+            ).toEqual([one, { ...copy, title: 'B' }]);
+        });
+    });
+
+    it("replaces an upload's token in a rich text that the user goes on typing, in either format", () => {
+        const fields = [field('RichEditor', { name: 'body' })];
+        const html = (id: string, text: string) =>
+            `<p>${text} <span data-type="mention" data-id="7">@Ann</span></p><img src="/${id}?a=1" alt="a > b" data-id="${id}">`;
+        const doc = (id: string, text: string) => ({
+            type: 'doc',
+            content: [
+                { type: 'paragraph', content: [{ type: 'text', text }] },
+                { type: 'image', attrs: { id, src: null, alt: 'a' } },
+            ],
+        });
+        for (const body of [html, doc]) {
+            const values = keepLater({
+                fields,
+                mine: { body: body('token', 'See') } as never,
+                latest: { body: body('token', 'See this') } as never,
+                saved: { body: body('posts/a.png', 'See') } as never,
+                moves: [],
+            });
+            expect(values.body).toEqual(body('posts/a.png', 'See this'));
+        }
     });
 });
 

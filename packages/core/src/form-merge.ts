@@ -111,8 +111,12 @@ export function keepEdits({
     const changed = [];
     for (const name of only) {
         if (!(name in values)) continue;
-        if (sameJson(latest[name], mine[name])) merged[name] = values[name];
-        else changed.push(name);
+        if (sameJson(latest[name], mine[name])) {
+            merged[name] = values[name];
+        } else {
+            merged[name] = latest[name];
+            changed.push(name);
+        }
     }
     return withSavedItems({ fields, names: changed, sent: mine, saved: values, kept: merged, moves });
 }

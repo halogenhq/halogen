@@ -164,8 +164,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const edits = { count: 0, last: new Map<string, number>() };
     // The edits when the save in flight was sent, which the moves of its items since follow.
     let saving: number | null = null;
-    // The moves of lists' items since the oldest request in flight, a save among them, each after the edit it counts as: an answer to a
-    // request sent before names the items by where they were.
+    // The moves of lists' items since the oldest request in flight, a save among them, each after the edit it counts as:
+    // an answer to a request sent before names the items by where they were.
     let moves: { edit: number; list: string; from: number[] }[] = [];
     let following = followers(fieldsOf(), values);
     // A save that waits for the save it merged, or for the live changes, validations, actions and visits before it.

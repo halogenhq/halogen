@@ -53,7 +53,7 @@ function compare(field: FormField, path: string, sent: unknown, saved: unknown, 
             return;
         case 'RichEditor':
         case 'MarkdownEditor':
-            pairFiles(sources(sent), sources(saved), found);
+            pairImages(images(sent), images(saved), found);
             return;
         case 'RelatedRecord':
             if (isObject(sent) && isObject(saved)) compareItem(field, path, sent, saved, found);
@@ -96,29 +96,65 @@ function keysOf(field: FormField, item: Json): Json {
     return Object.fromEntries(Object.entries(item).filter(([name]) => !names.has(name)));
 }
 
-// The items sent with a key are the saved ones of that key, and the new ones the rest, in their order. A save that left
-// one out, or added its own, pairs no new item.
+// The items sent with a key are the saved ones of that key, and the new ones the rest, a clone among them, which has the
+// key of the item it copies. A save that left one out, or added its own, pairs no new item.
 function pairItems(field: FormField, sent: unknown, saved: unknown): [number, { sent: Json; saved: Json }][] {
     if (!Array.isArray(sent) || !Array.isArray(saved)) return [];
     const left: unknown[] = [...saved];
+    const seen: Json[] = [];
     const pairs: [number, { sent: Json; saved: Json }][] = [];
     const created: [number, Json][] = [];
     for (const [index, item] of sent.entries()) {
         if (!isObject(item)) return [];
         const keys = keysOf(field, item);
-        if (Object.keys(keys).length === 0) {
+        if (Object.keys(keys).length === 0 || seen.some((other) => sameJson(other, keys))) {
             created.push([index, item]);
             continue;
         }
+        seen.push(keys);
         const at = left.findIndex((other) => isObject(other) && sameJson(keysOf(field, other), keys));
         if (at === -1) continue;
         pairs.push([index, { sent: item, saved: left.splice(at, 1)[0] as Json }]);
     }
     if (created.length !== left.length || !left.every(isObject)) return pairs;
-    return [
-        ...pairs,
-        ...created.map(([index, item], at): (typeof pairs)[number] => [index, { sent: item, saved: left[at] as Json }]),
-    ];
+    const inOrder = created.length === 1 || keepsOrder(field, left);
+    for (const [at, [index, item]] of created.entries()) {
+        const found = inOrder ? left[at] : onlyCopy(field, item, created, left);
+        if (found) pairs.push([index, { sent: item, saved: found }]);
+    }
+    return pairs;
+}
+
+// Related records without an order column come back in the order of their keys, which is the items' own only when the
+// database counts them up.
+function keepsOrder(field: FormField, saved: Json[]): boolean {
+    if (isCustomField(field) || field.component !== 'Repeater' || !field.withoutReordering) return true;
+    return saved.every((item) => Object.values(keysOf(field, item)).every((key) => typeof key === 'number'));
+}
+
+// The saved item that holds what `item` was sent with, when neither has a twin.
+function onlyCopy(field: FormField, item: Json, created: [number, Json][], saved: Json[]): Json | undefined {
+    const { fields } = formOf(field, item);
+    const compared = fields.filter((child) => !isCustomField(child) && !holdsFiles(child)).map(({ name }) => name);
+    const isCopy = (one: Json, other: Json) => compared.every((name) => sameJson(one[name], other[name]));
+    const copies = saved.filter((other) => isCopy(item, other));
+    const twins = created.filter(([, other]) => isCopy(item, other));
+    return copies.length === 1 && twins.length === 1 ? copies[0] : undefined;
+}
+
+// A save changes these fields' values: an upload's token to its path, and a new item's lack of a key to one.
+function holdsFiles({ component }: FormField): boolean {
+    switch (component) {
+        case 'FileUpload':
+        case 'RichEditor':
+        case 'MarkdownEditor':
+        case 'RelatedRecord':
+        case 'Repeater':
+        case 'Builder':
+            return true;
+        default:
+            return false;
+    }
 }
 
 function pairFiles(sent: unknown[], saved: unknown[], { files }: Saved): void {
@@ -130,19 +166,32 @@ function pairFiles(sent: unknown[], saved: unknown[], { files }: Saved): void {
     }
 }
 
-// The addresses of an editor's images, in the order that HTML, Markdown or a document holds them.
-function sources(content: unknown): string[] {
+// An editor's image names its file by `id`, or by the address alone.
+type ImageFile = { id?: unknown; src?: unknown };
+
+function pairImages(sent: ImageFile[], saved: ImageFile[], found: Saved): void {
+    if (sent.length !== saved.length) return;
+    for (const [index, image] of sent.entries()) {
+        pairFiles([image.id], [saved[index].id], found);
+        pairFiles([image.src], [saved[index].src], found);
+    }
+}
+
+// The images in the order that HTML, Markdown or a document holds them.
+function images(content: unknown): ImageFile[] {
     if (typeof content === 'string') {
         return Array.from(
-            content.matchAll(/\ssrc="([^"]*)"|!\[(?:\\.|[^\]\\])*\]\(([^\s)]*)/g),
-            ([, html, markdown]) => html ?? markdown,
+            content.matchAll(/<img\b((?:"[^"]*"|[^">])*)>|!\[(?:\\.|[^\]\\])*\]\(([^\s)]*)/g),
+            ([, html, markdown]) =>
+                html === undefined
+                    ? { src: markdown }
+                    : { id: /\sdata-id="([^"]*)"/.exec(html)?.[1], src: /\ssrc="([^"]*)"/.exec(html)?.[1] },
         );
     }
-    if (Array.isArray(content)) return content.flatMap(sources);
+    if (Array.isArray(content)) return content.flatMap(images);
     if (!isObject(content)) return [];
-    return Object.entries(content).flatMap(([name, value]) =>
-        name === 'src' && typeof value === 'string' ? [value] : typeof value === 'string' ? [] : sources(value),
-    );
+    if (content.type === 'image' && isObject(content.attrs)) return [content.attrs];
+    return images(content.content);
 }
 
 function withFiles(value: unknown, files: Map<string, string>): unknown {
