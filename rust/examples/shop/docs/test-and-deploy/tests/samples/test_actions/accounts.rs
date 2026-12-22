@@ -109,12 +109,12 @@ mod answer_with_passkey {
         let laptop = FakeAuthenticator::new();
 
         let options = app
-            .get(&format!("{FACTORS}/passkeys/create"))
+            .get(format!("{FACTORS}/passkeys/create"))
             .acting_as_past_challenge(&staff)
             .with_password_confirmed(&staff)
             .header("accept", "application/json")
             .await;
-        app.post(&format!("{FACTORS}/passkeys"))
+        app.post(format!("{FACTORS}/passkeys"))
             .with_cookies_from(&options)
             .acting_as_past_challenge(&staff)
             .with_password_confirmed(&staff)
@@ -130,16 +130,16 @@ mod answer_with_passkey {
             .post("/admin/login")
             .json(json!({ "email": staff.email, "password": "password" }))
             .await;
-        login.assert_redirect_to(&format!("{FACTORS}/challenge"));
+        login.assert_redirect_to(format!("{FACTORS}/challenge"));
         let asked = app
-            .get(&format!("{FACTORS}/challenge?provider=passkey"))
+            .get(format!("{FACTORS}/challenge?provider=passkey"))
             .with_cookies_from(&login)
             .await
             .assert_halogen()
             .prop("passkeyOptions")
             .cloned()
             .expect("the passkey's options");
-        app.post(&format!("{FACTORS}/challenge"))
+        app.post(format!("{FACTORS}/challenge"))
             .with_cookies_from(&login)
             .json(json!({ "provider": "passkey", "code": laptop.get(&asked, 1) }))
             .await
