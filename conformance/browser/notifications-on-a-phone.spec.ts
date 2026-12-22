@@ -2,7 +2,7 @@
 // title of a draft, which an editor publishes. On a 390 px phone, the drawer fills the screen's width, and the
 // notification's body, which holds the title, breaks the URL rather than pushing the drawer wider. The draft's title is
 // unique to the run, and the contributor ends with no notifications, as the seed has them.
-import { catalog } from './backend';
+import { catalog } from './forge';
 import { expect, openDashboard, records, signIn, test, toast } from './support';
 
 const vi = catalog('vi');

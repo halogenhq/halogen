@@ -2,7 +2,7 @@
 // card names them and waits for his approval beside the page, and a published post's timeline tells it as his "via the
 // assistant". Publishing has no way back in the magazine, so this runs in the setup's teardown, after every scenario
 // that reads the seed's ready posts.
-import { fill, recordWords, words } from './backend';
+import { fill, recordWords, words } from './forge';
 import { audit, closingPattern, expect, openAssistant, ask, signIn, test } from './support';
 
 const vi = words('vi');

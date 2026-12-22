@@ -11,7 +11,7 @@
 // approves one; every other modal closes without running, and the Staff form's save fails.
 import type { Locator, Page } from '@playwright/test';
 
-import { words } from './backend';
+import { words } from './forge';
 import { answers, audit, closing, expect, navigation, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });

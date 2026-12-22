@@ -31,7 +31,7 @@ One npm workspace with one lock file covers `packages/*`, `rust/examples/demo`, 
 
 - Vite and Vitest resolve `@halogenhq/core` through the `@halogenhq/source` condition, so the renderer sees an edit to core without a build.
 - Format from inside the package, so that `npx oxfmt` reads its `.oxfmtrc.json`.
-- To see a change in The Forge, set `APP_DEBUG=true` in `rust/examples/demo/.env` and run `npm run watch --workspace @halogenhq/react`, which builds into `rust/halogen-react/dist`. In debug mode the panel serves that directory from disk. The demo's own classes and components need its `build:theme` and `build:halogen`.
+- `npm run watch --workspace @halogenhq/react` builds the panel into `packages/react/dist/panel` on each change. To see a change in The Forge, run `npm run copies`, which builds it whole and copies it into both backends, then set `APP_DEBUG=true` in `rust/examples/demo/.env`, which serves the crate's bundle from disk, or build the Go Forge again, which embeds it. `npm run copies:restore` puts the committed copies back.
 
 ## The framework boundary
 
@@ -277,7 +277,7 @@ Core and every official plugin maintain two complete locales, English (`en`) and
 
 ## The bundle
 
-`packages/react/vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-react/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. A second config adds [`ssr.js`](#rendering-on-the-server). `writing-laravel-rust-packages` describes what the crate does with each.
+`packages/react/vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-react/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. A second config adds [`ssr.js`](#rendering-on-the-server). `writing-halogen-rust-packages` describes what the crate does with each.
 
 - **The shared modules** are core, its registry, Inertia's core and React adapter, the renderer's host API, TipTap's core and React itself. A module that a host must share joins the config and both backends' lists.
 - **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: `react`, `app`, `base`, the named `icons`, `form`, `panel`, `overlays`, `records`, `lists`, `record-form`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`, with no `icons`: `base` names the icons that the form draws, which the panel's pages draw too, and `icons` takes the rest that two chunks share. The dashboard takes `panel` beyond `base`, a list `panel`, `records`, `lists` and `table`, and Create, Edit and View `form`, `panel` and `records`, with `record-form` for Create and Edit and `record` for View. `panel` holds core's `formatted-date` and `progress`, which a stat and a column both use, so that a widget waits for no list's chunk. A record page's relation managers load with the page that has them, from a chunk of their own, since their tabs import the form's group. `overlays` holds what every modal, confirmation and dialog draws, which load together on a page's first one.
@@ -324,13 +324,13 @@ CI gates no size: a page's JavaScript and The Forge's trace are measurements, ne
 
 ## The copies
 
-Edit the source. CI commits these files after a merge so a backend can serve a panel without Node.
+Edit the source. CI commits these files so a backend can serve a panel without Node. `scripts/copies.json` lists them, with the copies that you commit yourself.
 
 | Source | Copies |
 |---|---|
 | `packages/react/dist/panel` | `rust/halogen-react/dist`, `go/react/dist` |
 | `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` |
-| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/internal/lang/en.json` |
+| `packages/core/lang/en.json`, `packages/core/lang/vi.json` | `rust/halogen/resources/lang/`, `go/internal/lang/` |
 | `node_modules/lucide-static/icon-nodes.json` | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` |
 | `rust/examples/demo/resources/lang` | `go/examples/demo/resources/lang` |
 | The demo's theme and asset module | `rust/examples/demo/public/build` |
@@ -338,7 +338,7 @@ Edit the source. CI commits these files after a merge so a backend can serve a p
 
 Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages, and CI copies both into each backend. The Forge's own column names and reworded messages are in `rust/examples/demo/resources/lang/overrides`, which CI copies to Go with the rest of that directory. Keep application labels out of core's keys.
 
-Use `npm run copies` to build the files, `npm run copies:check` to compare them and `npm run copies:restore` to restore the committed output. The contract, `conformance/dev-mcp/server.json` and the plugin repository stubs have copies you commit with their sources. Leave build output to Halogen Bot in `.github/workflows/build.yml`. The demo deploy follows that workflow.
+Use `npm run copies` to build the files, `npm run copies:check` to compare them and `npm run copies:restore` to restore the committed output. The contract, `conformance/dev-mcp/server.json` and the plugin repository stubs have copies you commit with their sources, which `node scripts/copies.mjs copy <source>` writes. Leave build output to Halogen Bot, which commits it from `.github/workflows/build.yml` each night and by hand. CI and the demo's deploy build their own copies.
 
 ## Checks
 

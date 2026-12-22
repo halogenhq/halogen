@@ -135,7 +135,7 @@ See [Contributing](.github/CONTRIBUTING.md) for bug reports, proposals and pull 
 
 ## Security
 
-[Report vulnerabilities privately](SECURITY.md).
+[Report vulnerabilities privately](.github/SECURITY.md).
 
 ## License
 

@@ -4,7 +4,7 @@
 // The editor reads the panel in Vietnamese.
 import type { Page } from '@playwright/test';
 
-import { catalog } from './backend';
+import { catalog } from './forge';
 import { expect, navigation, records, signIn, test, toast } from './support';
 
 const vi = catalog('vi');

@@ -25,7 +25,7 @@ Each toolchain has its own root. All three read the neutral files in place. A pa
 | `conformance/dev-mcp` | The development server's tools with what each takes and answers (`server.json`), the calls that both Forges answer the same (`cases.json`) and the docs search's rule with its cases (`search.json`) |
 | `conformance/previews` | The scenes of the docs' live previews, frozen. Both Shops build each and compare; nothing writes them |
 | `conformance/assistant` | The assistant's neutral data: `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; and `script.json`, The Forge's scripted provider, which `script.schema.json` describes |
-| `conformance/browser` | The browser suite: Playwright scenarios and accessibility, against the Forge that `HALOGEN_BACKEND` names |
+| `conformance/browser` | The browser suite: Playwright scenarios and accessibility, against the Forge that `HALOGEN_LANGUAGE` names |
 | `rust` | The Cargo workspace |
 | `rust/halogen` | Panel, resources, builders, HTTP layer, console commands, the assistant and its screens (`assistant`, `screens`), the development server (`dev_mcp`, behind the `dev-mcp` feature) and the test kit (`halogen::testing`) |
 | `rust/halogen-schema` | The wire's serde types |
@@ -33,13 +33,14 @@ Each toolchain has its own root. All three read the neutral files in place. A pa
 | `rust/halogen-react` | The React renderer's crate, with its bundle in `dist/` and its generator stubs in `stubs/` |
 | `rust/examples/demo` | The Forge, the reference application, with its Redirects plugin, the [coverage map](rust/examples/demo/README.md#coverage-map) of both implementations and the benchmark |
 | `rust/examples/shop` | Shop, the guide's application. `docs/*` are crates of their own that hold the samples of the docs, one for each section |
-| `go` | The module `halogenhq.dev/halogen`, whose root package is the panel and the resource. Beside it: `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`, the builders, with `export/xlsx` and `imports/xlsx`, the workbook's writer and reader, which keep its library out of an application that leaves them out; `accounts`, `tenancy`, `richcontent` and `i18n`, what a host configures and reads; `ai`, `api` and `mcp`, what AI clients and scripts reach; `assistant`, the panel's assistant; `activitylog`, `collaboration`, `databasenotifications`, `discussions` and `savedviews`, the stores that keep their rows in the host's database; `console`; and `views`, the root view |
+| `go` | The module `halogenhq.dev/halogen`, whose root package is the panel and the resource. Beside it: `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`, the builders, with `export/xlsx` and `imports/xlsx`, the workbook's writer and reader, which keep its library out of an application that leaves them out; `accounts`, `tenancy`, `richcontent` and `i18n`, what a host configures and reads; `ability`, a policy's abilities with their names; `ai`, `api` and `mcp`, what AI clients and scripts reach; `assistant`, the panel's assistant; `activitylog`, `collaboration`, `databasenotifications`, `discussions` and `savedviews`, the stores that keep their rows in the host's database; `console`; and `views`, the root view |
 | `go/schema` | The wire's Go types on `encoding/json/v2`, its enums and the generated `schema.Icon` constants |
 | `go/react` | The React renderer's Go package, with its bundle in `dist/` and its generator stubs in `stubs/` |
 | `go/internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the embedded catalog (`lang`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the doctor's report (`doctor`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag) and more, each with a package comment |
 | `go/halogentest` | The test kit: the assertions of a list, a form, an action and more. `conformance/` runs the suites that test Halogen itself, such as the HTTP cases, and `parity/` holds builder parity's declarations |
 | `go/examples/demo` | The Forge in Go, on the Rust Forge's domain and seed, a module of its own. Its plugin, `plugins/redirects`, is another |
 | `go/examples/shop` | Shop in Go, a module of its own, with the Go pages' samples between `//#region` markers |
+| `go/testdata` | Programs that the compiler must refuse, which the root package's tests build |
 | `go/tools` | The module that pins golangci-lint and govulncheck |
 | `packages/core` | `@halogenhq/core`: the types generated from the contract, the logic that every renderer runs, the registry, the custom elements' contract, the design tokens' CSS and the `en` catalog |
 | `packages/react` | `@halogenhq/react`: pages, layouts, components, hooks, and the generators' stubs in `stubs/` |
@@ -69,7 +70,7 @@ Run Cargo in `rust/`, Go in the relevant module and npm at the repository root. 
 
 ### Copies
 
-Published packages contain only their own directories. Each backend therefore keeps a copy of every file it embeds from elsewhere in the repository.
+Published packages contain only their own directories. Each backend therefore keeps a copy of every file it embeds from elsewhere in the repository. `scripts/copies.json` lists each copy's source, its target in each language and its writer, `ci` or `author`. `scripts/copies.mjs`, the workflows and `scripts/docs.mjs` read that list. Add a copy there, in the table and in `.gitattributes`.
 
 | Source | Copies | Who writes them |
 |---|---|---|
@@ -87,7 +88,7 @@ Published packages contain only their own directories. Each backend therefore ke
 | `rust/examples/demo/resources/lang`, The Forge's catalogs: its Vietnamese messages of Halogen's and its own words | `go/examples/demo/resources/lang` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |
 
-Run `npm run copies` to build the frontend and the docs and write CI's copies for local testing. Use `npm run copies:check` to compare them with their sources. Run `npm run copies:restore` before committing to restore the committed files. Keep build output and all CI-managed copies out of pull requests. When a change to their sources merges, `build.yml` commits the copies to `main` as Halogen Bot.
+Run `npm run copies` to build the frontend and the docs and write CI's copies for local testing. Use `npm run copies:check` to compare every copied file with its source. After you edit a source whose copies are yours, `node scripts/copies.mjs copy <source>` writes them. Run `npm run copies:restore` before committing to restore the committed files. Keep build output and all CI-managed copies out of pull requests. `build.yml` commits them to `main` as Halogen Bot, [each night and by hand](#ci).
 
 ### Before a push
 
@@ -108,6 +109,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 - **Pushes to `main`** run every job, one run at a time. Never cancel a run on `main`. Let it finish so its result tells us whether `main` is sound. The most recent push runs next.
 - **The `e2e` label** adds the browser suite and a trace against both Forges on PostgreSQL.
 - **The full round** runs `ci.yml` and `full.yml` on the same commit each night on `main` and on pushes to release branches. Trigger it by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other database engines, each framework's latest patch, the browser suite with WebKit, a first install on each language's skeleton, a generated plugin, checks of the crates on their oldest toolchain and as packages, and a report of the links on the web.
+- **The copies** land on `main` each night, when `build.yml` commits what changed since its last run. CI, the benchmark and the deploy build their own, so only a clone, a git dependency and `go get @main` read the committed ones, a day behind at most. Before a release, run `gh workflow run build.yml` and wait for its commit, since the release refuses copies older than their sources.
 - **Weekly**, `laravel.yml` tests both implementations on the frameworks' `0.x` branches. A failure signals work for the next minor's port and never blocks a release. `bench.yml` reports each Forge's benchmark beside its previous report, and fails only when a request fails.
 - **Daily**, `deploy.yml` deploys The Forge.
 
@@ -223,7 +225,7 @@ The root skills cover Halogen itself.
 
 | Skill | Area |
 |---|---|
-| `writing-laravel-rust-packages` | `rust/halogen` and `rust/halogen-react`: provider, renderer, routes, middleware, Inertia, assets, accounts |
+| `writing-halogen-rust-packages` | `rust/halogen` and `rust/halogen-react`: provider, renderer, routes, middleware, Inertia, assets, accounts |
 | `writing-halogen-go-packages` | `go/`: the panel, its stack, accounts, resources, builders, renderer and test kit |
 | `halogen-components` | A field, column, filter, entry, widget, action or resource feature from end to end, with the vocabulary and the setter grammar |
 | `halogen-frontend` | `packages/*`, the npm workspace, the bundle and its copies |

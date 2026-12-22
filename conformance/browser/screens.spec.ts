@@ -6,7 +6,7 @@
 // seed finds a screen of each run.
 import type { Locator } from '@playwright/test';
 
-import { words } from './backend';
+import { words } from './forge';
 import { ask, audit, closing, expect, navigation, openAssistant, records, signIn, test, toast } from './support';
 
 const en = words('en');

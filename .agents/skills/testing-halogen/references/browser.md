@@ -8,10 +8,10 @@ Build the copies when the frontend changed, build the Forge, give it an `.env` w
 
 | Variable | What it sets |
 |---|---|
-| `HALOGEN_BACKEND` | `rust`, the default, or `go`. `backend.ts` gives each its directory, its console, its catalogs and the scenarios that it doesn't serve yet |
+| `HALOGEN_LANGUAGE` | `rust`, the default, or `go`. `forge.ts` gives each its directory, its console, its catalogs and the scenarios that it doesn't serve yet |
 | `E2E_PORT` | The Forge's port, 8001 by default. Reverb runs 2,000 above it, or on `REVERB_PORT`, and Playwright's image 1,000 above |
 | `BASE_URL`, `SERVER_LOG` | A server that already runs on a fresh seed, and the file that holds its stderr, where the emailed links are. It leaves out the Forge of the next section |
-| `E2E_TAG` | A tag on every test of the run, such as CI's `@rust` or `@go`, which a pattern of `backend.ts` can read |
+| `E2E_TAG` | A tag on every test of the run, such as CI's `@rust` or `@go`, which a pattern of `forge.ts` can read |
 
 Use `localhost` rather than an IP address, which WebAuthn refuses.
 
@@ -40,7 +40,7 @@ CI runs both Forges on PostgreSQL, since nothing that a browser adds depends on 
 
 ## Write a scenario
 
-Import `test`, `expect` and the helpers from `support.ts`, and `words` and `fill` from `backend.ts`.
+Import `test`, `expect` and the helpers from `support.ts`, and `words` and `fill` from `forge.ts`.
 
 - **Who acts.** `test.use({ storageState: staff('admin') })` starts with the role's saved session, and `signIn(page, role)` loads one into an open page. The admin's and the editor's sessions confirmed it's them in the setup. `logInThroughForm` logs a role in, in a context of its own, for a scenario that tests the login, ends its session or needs a session of its own.
 - **Second factors.** A Forge takes an authenticator's code once, and only the steps around the current one, so a run spends at most two of a secret's codes in a period, and `appCode` fails rather than wait for the next. A scenario that tests the code takes `appCode`. Every other challenge or confirm page takes `enterRecoveryCode`, which `logInThroughForm` uses for the admin and the editor: a recovery code passes at once, and a set that runs out is replaced from the saved session.
@@ -69,7 +69,7 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 
 ## The trace
 
-`npm run trace --workspace halogen-browser` runs `trace.config.ts`: `trace.spec.ts` alone, on a fresh seed, against the Forge that `HALOGEN_BACKEND` names. It opens the dashboard, the posts list and a post's form, each in an empty browser and again in a new tab, drawn by the browser and rendered by the server, then types, selects rows and reloads the navigation's badges. It needs no Docker.
+`npm run trace --workspace halogen-browser` runs `trace.config.ts`: `trace.spec.ts` alone, on a fresh seed, against the Forge that `HALOGEN_LANGUAGE` names. It opens the dashboard, the posts list and a post's form, each in an empty browser and again in a new tab, drawn by the browser and rendered by the server, then types, selects rows and reloads the navigation's badges. It needs no Docker.
 
 | Number | How it is read | What it does |
 |---|---|---|
@@ -79,7 +79,7 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 | A letter, a row, a badge response | Event Timing to the next paint, and the protocol's `TaskDuration` for the main thread | Reports |
 
 - **No budgets.** The counts and the milliseconds are a report; only server rendering's promise, content that paints with the document, fails the run.
-- **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<backend>.json`, which CI uploads as `trace-rust` and `trace-go`. Compare two commits by their runs with the `e2e` label.
+- **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<language>.json`, which CI uploads as `trace-rust` and `trace-go`. Compare two commits by their runs with the `e2e` label.
 - **The cache.** Playwright turns the browser's cache off for a context with a route, as the `tiles` fixture adds. The trace takes Playwright's own `test`, and so holds that a repeat load fetches none of the bundle.
 - **React's commits** aren't here, since `<Profiler>` is off in the production build that the panel ships. `data-table-renders.test.tsx`, `form-renders.test.tsx` and `app-layout-renders.test.tsx` in `packages/react/src` name what each change renders.
 

@@ -1,6 +1,6 @@
 # A resource under tenants and in several panels
 
-What a resource declares about its tenant, what a feature must keep to it, and how one definition serves more than one panel. The panel's own side, the tenant's routes, its identification, its domains and its billing, is in the packages skill's [tenants.md](../../writing-laravel-rust-packages/references/tenants.md).
+What a resource declares about its tenant, what a feature must keep to it, and how one definition serves more than one panel. The panel's own side, the tenant's routes, its identification, its domains and its billing, is in the packages skill's [tenants.md](../../writing-halogen-rust-packages/references/tenants.md).
 
 ## Ownership
 

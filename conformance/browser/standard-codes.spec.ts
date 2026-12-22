@@ -1,7 +1,7 @@
 // The selects of a standard's codes: the server sends codes, and the browser names them in the user's language. A
 // moderator who reads Vietnamese finds a venue's country as "Việt Nam" on its page, and among the three that the
 // magazine runs meetups in on its form. An editor finds a colleague's time zone by its city. They save nothing.
-import { words } from './backend';
+import { words } from './forge';
 import { audit, expect, staff, test } from './support';
 
 const vi = words('vi');
