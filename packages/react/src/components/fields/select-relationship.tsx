@@ -231,7 +231,8 @@ export function useRelatedSearch(
                 async.reload();
             },
             onQueryChange: (search: string, details: { reason: string; composing?: boolean }) => {
-                if (details.reason === 'input-change' || details.reason === 'clear-press') async.setQuery(search, details);
+                if (details.reason === 'input-change' || details.reason === 'clear-press')
+                    async.setQuery(search, details);
             },
         },
     };
