@@ -263,6 +263,12 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `model label from a catalog derives no plural` | Add `PluralModelLabel` as well. |
 :::
 
+### Pages that a resource leaves out
+
+| Message | What to do |
+|---|---|
+| :rust[`which opens the page that` … `leaves out`]:go[`which opens the View page that WithoutViewPage leaves out`] | Remove the action from the list of buttons, or keep the page. |
+
 ### Related records
 
 A field or a table that shows records of another model needs a resource for that model. The resource decides which of them a user may see. If one is missing, the message names the place that needs it:
