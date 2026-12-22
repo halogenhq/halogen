@@ -14,7 +14,6 @@ import {
     createDatePickerController,
     DatePicker,
     DatePickerContent,
-    DatePickerInput,
     DatePickerPreset,
     DatePickerTrigger,
 } from '@ui-sdk/react/date-picker';
@@ -22,11 +21,11 @@ import { TimeInput } from '@ui-sdk/react/time-input';
 import { CalendarIcon, CheckIcon } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { controlState } from '@/components/fields/control-state';
-import { POPUP } from '@/components/fields/date-time-picker';
+import { DateInput, POPUP } from '@/components/fields/date-time-picker';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
+import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -101,10 +100,10 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                                 <FieldLabel htmlFor={`${id}-${isEnd ? 'until' : 'from'}`}>{label}</FieldLabel>
                                 <div className="flex min-w-0 gap-2">
                                     <InputGroup className={cn('h-control min-w-0 flex-1', controlState({}))}>
-                                        <DatePickerInput
+                                        <DateInput
                                             end={isEnd}
                                             id={`${id}-${isEnd ? 'until' : 'from'}`}
-                                            render={<InputGroupInput />}
+                                            disabled={false}
                                         />
                                         <InputGroupAddon align="inline-end">
                                             {isEnd ? (

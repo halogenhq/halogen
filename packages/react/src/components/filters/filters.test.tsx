@@ -51,10 +51,10 @@ describe('DateFilter', () => {
 
     it('names each end where it shows, and opens the calendar from either end (UX-018)', async () => {
         render(<Filtered filter={received} control={DateFilter} />);
-        // A visible label names each end, as a form's From and To are, rather than a placeholder that typing hides.
+        // A visible label names each end, as a form's From and To are, and the placeholder shows the date's format.
         for (const label of ['From', 'To']) {
             const input = screen.getByRole<HTMLInputElement>('textbox', { name: label });
-            expect(input.getAttribute('placeholder')).toBeNull();
+            expect(input.placeholder).toBe('MM/DD/YYYY');
             expect(input.labels?.[0]?.textContent).toBe(label);
         }
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for To' }));

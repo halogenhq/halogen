@@ -82,25 +82,23 @@ export function DataTableEmpty({ resource, narrowed, tab, createUrl, headerActio
             titleAs="p"
             description={table.emptyStateDescription}
             actions={
-                (createUrl || actions.length > 0 || hasHook) && (
-                    <>
-                        {actions.length > 0 ? (
-                            <ResourceHeaderActions
-                                resource={resource}
-                                actions={actions}
-                                states={states}
-                                primary={create}
-                                className="w-full justify-center"
-                            />
-                        ) : (
-                            create
-                        )}
-                        {hasHook && (
-                            <div className="w-full">
-                                <RenderHook hook="tableEmptyStateEnd" />
-                            </div>
-                        )}
-                    </>
+                actions.length > 0 ? (
+                    <ResourceHeaderActions
+                        resource={resource}
+                        actions={actions}
+                        states={states}
+                        primary={create}
+                        className="w-full justify-center"
+                    />
+                ) : (
+                    create
+                )
+            }
+            end={
+                hasHook && (
+                    <div className="w-full">
+                        <RenderHook hook="tableEmptyStateEnd" />
+                    </div>
                 )
             }
         />

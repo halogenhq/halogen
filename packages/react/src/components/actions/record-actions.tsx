@@ -292,9 +292,10 @@ function awaitingSelection(
 // The built-in Delete's says what goes, with a button that names it. A label of the host's words both.
 function wording(action: Action, resource: Resource, record: ResourceRecord, t: Translator): RunOptions {
     const title = recordTitle(resource, record);
-    if (builtinName(action) !== 'delete') return { record: title };
+    const builtin = builtinName(action);
+    if (builtin !== 'delete' && builtin !== 'force-delete') return { record: title };
     const description = t('table.delete.description', { label: resource.modelLabel });
-    if (builtinLabel(action, t) === undefined) return { record: title, description };
+    if (builtin === 'force-delete' || builtinLabel(action, t) === undefined) return { record: title, description };
     return {
         heading: t('table.delete.heading', { title }),
         description,

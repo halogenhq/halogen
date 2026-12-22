@@ -105,6 +105,7 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
                     <Loading rows={3} />
                 ) : notifications.length === 0 ? (
                     <EmptyState
+                        size="compact"
                         icon={<BellOffIcon />}
                         title={t('notifications.empty.heading')}
                         titleAs="p"
