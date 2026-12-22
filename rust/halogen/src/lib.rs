@@ -29,7 +29,7 @@
 //! | Check responses and side effects | [`testing`], [`schema`] |
 //!
 //! End public struct literals that implement [`Default`] with `..Default::default()`. The
-//! [support policy](https://halogenhq.dev/docs/0.x/prologue/support-policy) allows a patch to add
+//! [support policy](https://halogenhq.dev/rust/docs/0.x/prologue/support-policy) allows a patch to add
 //! optional fields to those structs. It keeps the fields of structs without `Default` fixed.
 
 #![warn(missing_docs, missing_debug_implementations)]
