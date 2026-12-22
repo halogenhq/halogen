@@ -276,7 +276,8 @@ const BOUNDED = [
 /**
  * What falls under 3:1 against the colors around it (WCAG 1.4.11), each named with its ratio: with `focus`, the ring
  * of the element that has the focus, against what is behind it; otherwise every visible control's boundary, its border
- * or, where that is transparent, its fill (a switch's track, a checked box), against what is behind it. An input in an
+ * or, where that is transparent, its fill (a switch's track, a checked box), or with neither its chevron, against what
+ * is behind it. An input in an
  * input group, among a combobox's chips or among a date's or a time's segments is bounded by the group. Colors are read
  * through a canvas, which turns any CSS color into sRGB.
  */
@@ -406,10 +407,14 @@ function faintIndicators(page: Page, focus = false) {
                     const style = getComputedStyle(box);
                     const back = behind(box);
                     const border = rgba(style.borderTopColor);
+                    const fill = rgba(style.backgroundColor);
+                    const chevron = box.querySelector('svg');
                     const edge =
                         Number.parseFloat(style.borderTopWidth) > 0 && border[3] > 0
                             ? border
-                            : rgba(style.backgroundColor);
+                            : fill[3] === 0 && chevron
+                              ? rgba(getComputedStyle(chevron).color)
+                              : fill;
                     const value = ratio(over(edge, back), back);
                     return value >= 2.995 ? [] : [`${name(element)}'s boundary ${value.toFixed(2)}:1`];
                 });

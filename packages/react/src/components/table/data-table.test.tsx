@@ -1078,7 +1078,7 @@ describe('pages and selection', () => {
             },
         );
         expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
-        expect(screen.getByText('1 to 2')).toBeTruthy();
+        expect(screen.getByText('2 posts')).toBeTruthy();
     });
 
     it('offers no Previous and Next on the only page', () => {
@@ -1451,9 +1451,9 @@ describe('the selection bar', () => {
         expect(small(t('actions.more'))).toBe(true);
         expect(small(t('table.selection.clear'))).toBe(true);
 
-        // On a phone its row sticks under the top bar while the user scrolls to pick more.
+        // Its row sticks under the top bar while the user scrolls to pick more.
         expect(row!.className.split(' ')).toEqual(
-            expect.arrayContaining(['max-sm:sticky', 'max-sm:top-(--sticky-offset)', 'max-sm:bg-background']),
+            expect.arrayContaining(['sticky', 'top-(--sticky-offset)', 'bg-background']),
         );
 
         fireEvent.click(within(bar).getByRole('button', { name: t('table.selection.clear') }));
@@ -1555,6 +1555,32 @@ describe('the rows’ actions and measures', () => {
         );
         await act(() => vi.dynamicImportSettled());
         expect(screen.getByRole('tab', { name: 'Drafts' }).getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('marks the tab and the sort of a visit from the click, before its records come', async () => {
+        renderTable(undefined, {
+            tabs: [
+                { name: 'all', label: 'All' },
+                { name: 'drafts', label: 'Drafts' },
+            ],
+            columns: [{ ...column('title', 'Title'), sortable: true }],
+        } as Partial<Resource['table']>);
+        await act(() => vi.dynamicImportSettled());
+        const visit = () => vi.mocked(router.get).mock.lastCall![2] as { onStart: () => void; onFinish: () => void };
+        const isSelected = (name: string) => screen.getByRole('tab', { name }).getAttribute('aria-selected');
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Drafts' }));
+        act(() => visit().onStart());
+        expect([isSelected('All'), isSelected('Drafts')]).toEqual(['false', 'true']);
+        act(() => visit().onFinish());
+        expect([isSelected('All'), isSelected('Drafts')], 'the visit failed').toEqual(['true', 'false']);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Title' }));
+        act(() => visit().onStart());
+        const header = () => screen.getByRole('columnheader', { name: /Title/ }).getAttribute('aria-sort');
+        expect(header()).toBe('ascending');
+        act(() => visit().onFinish());
+        expect(header()).toBe('none');
     });
 
     // Every cell inherits an offset, so each write styles and lays out the whole table again.
@@ -1693,7 +1719,7 @@ describe('the footer', () => {
             await vi.dynamicImportSettled();
         });
         expect(within(await screen.findByRole('table')).getAllByRole('row')).toHaveLength(2);
-        expect(screen.getByText('1 to 1 of 1')).not.toBeNull();
+        expect(screen.getByText('1 post')).not.toBeNull();
     });
 
     // T26.7: the browser sums up the records that its search leaves, of every match while the list holds them all, and
@@ -1763,7 +1789,53 @@ describe('the footer', () => {
     });
 });
 
+describe('the summaries of a group', () => {
+    const summed = (name: string, label: string) => ({ ...column(name, label), summarizers: [{ kind: 'count' }] });
+    const renderGroups = async (columns: unknown[], summaries: object) => {
+        renderTable(
+            undefined,
+            { columns } as Partial<Resource['table']>,
+            {
+                groups: [{ key: 'draft', title: 'Draft', start: 0, count: 2, summaries }],
+                query: { ...query, group: { name: 'status', descending: false } },
+            } as Partial<ComponentProps<typeof DataTable>>,
+        );
+        await act(() => vi.dynamicImportSettled());
+        return screen.getByText('Draft', { selector: '[data-group-row] *' }).closest('tr')!;
+    };
+
+    it("end the group's heading when a single column sums up, and take a row of their own otherwise", async () => {
+        const heading = await renderGroups([summed('title', 'Title')], { title: { count: 2 } });
+        expect(within(heading).getByRole('definition').textContent).toBe('2');
+        expect(screen.queryByRole('rowheader', { name: 'Draft' })).toBeNull();
+        cleanup();
+
+        const plain = await renderGroups([column('id', 'ID'), summed('title', 'Title'), summed('status', 'Status')], {
+            title: { count: 2 },
+            status: { count: 2 },
+        });
+        expect(within(plain).queryByRole('definition')).toBeNull();
+        expect(screen.getByRole('rowheader', { name: 'Draft' })).toBeTruthy();
+    });
+});
+
 describe('the empty state', () => {
+    it('names the tab that holds no records, unless it is the one that the list opens on', async () => {
+        const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        const tabs = {
+            tabs: [
+                { name: 'all', label: 'All' },
+                { name: 'drafts', label: 'Drafts' },
+            ],
+        } as Partial<Resource['table']>;
+        renderTable(undefined, tabs, { records: none, query: { ...query, tab: 'drafts' } });
+        await act(() => vi.dynamicImportSettled());
+        expect(await screen.findByText('No posts in Drafts')).toBeTruthy();
+        cleanup();
+        renderTable(undefined, tabs, { records: none });
+        expect(await screen.findByText('No posts')).toBeTruthy();
+    });
+
     it('stands without the columns’ header, and a search that found nothing offers to clear it', async () => {
         const onGet = vi.spyOn(router, 'get').mockImplementation(() => {});
         await act(async () => {

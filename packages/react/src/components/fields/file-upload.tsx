@@ -12,7 +12,7 @@ import { isWritableImage, prepareImage } from '@halogenhq/core/image';
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { ArrowDownIcon, ArrowUpIcon, UserIcon, XIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
@@ -190,7 +190,7 @@ export function FileUploadField(props: Props) {
                 size: formatKilobytes(maxSize, locale),
             }),
         multiple && maxFiles != null && t('forms.fields.file_upload.max_files', { count: maxFiles }),
-        ratio && t('forms.fields.file_upload.aspect_ratio', { ratio: `${ratio.width}:${ratio.height}` }),
+        ratio && `${ratio.width}:${ratio.height}`,
         bounds?.minWidth != null && t('forms.fields.file_upload.min_width', { pixels: bounds.minWidth }),
         bounds?.maxWidth != null && t('forms.fields.file_upload.max_width', { pixels: bounds.maxWidth }),
         bounds?.minHeight != null && t('forms.fields.file_upload.min_height', { pixels: bounds.minHeight }),
@@ -211,9 +211,16 @@ export function FileUploadField(props: Props) {
             onFiles={add}
             className={cn(layout === 'avatar' && 'flex-1')}
         >
-            {hints.map((hint) => (
-                <p key={hint}>{hint}</p>
-            ))}
+            {hints.length > 0 && (
+                <p>
+                    {hints.map((hint, index) => (
+                        <Fragment key={hint}>
+                            {index > 0 && ' · '}
+                            <span>{index > 0 ? hint : hint.charAt(0).toLocaleUpperCase(locale) + hint.slice(1)}</span>
+                        </Fragment>
+                    ))}
+                </p>
+            )}
         </FileDropZone>
     );
 

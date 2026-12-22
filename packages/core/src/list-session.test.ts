@@ -22,7 +22,15 @@ const query: TableQuery = {
 };
 const owner = { auth: { user: { id: 7 } }, panel: {} };
 const records = (total: number) =>
-    ({ data: [{ id: 1 }], total, from: 1, to: 1, current_page: 1, last_page: 1, per_page: 10 }) as unknown as Records;
+    ({
+        data: [{ id: 1 }],
+        total,
+        from: 1,
+        to: 1,
+        current_page: 1,
+        last_page: total,
+        per_page: 10,
+    }) as unknown as Records;
 const tableOf = (table: object) =>
     ({ slug: 'posts', table: { columns: [], filters: [], ...table } }) as unknown as Resource;
 
@@ -202,6 +210,25 @@ describe('createListSession', () => {
         session.visit({ page: 2 });
         expect(load).toHaveBeenCalledExactlyOnceWith({ page: 2, per_page: 10 });
         expect(get).not.toHaveBeenCalled();
+    });
+
+    it('tells the tab and the sort that a visit asks for until it lands', () => {
+        const { session } = list();
+        const run = () => get.mock.lastCall![2] as { onStart: () => void; onFinish: () => void };
+        const pending = () => session.getSnapshot().pending;
+        session.showTab('spam');
+        run().onStart();
+        expect(pending()).toEqual({ tab: 'spam' });
+        run().onFinish();
+        expect(pending()).toEqual({});
+        session.sort('-title');
+        run().onStart();
+        expect(pending()).toEqual({ sort: [{ name: 'title', descending: true }] });
+        run().onFinish();
+        session.visit({ page: 2 });
+        run().onStart();
+        expect(session.getSnapshot()).toMatchObject({ loading: true, pending: {} });
+        run().onFinish();
     });
 
     it("announces the summary of the last of its visits' records, and of no other's", () => {

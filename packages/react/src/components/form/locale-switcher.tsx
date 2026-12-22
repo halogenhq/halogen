@@ -86,7 +86,13 @@ export function ContentLocaleSwitcher({
                               ? t('forms.locales.missing', { locale: label })
                               : label;
                     return (
-                        <ToggleGroupItem key={code} value={code} aria-label={status} title={status}>
+                        <ToggleGroupItem
+                            key={code}
+                            value={code}
+                            aria-label={status}
+                            title={status}
+                            className="text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground"
+                        >
                             {label}
                             {mark === 'errors' ? <CircleAlertIcon aria-hidden className="text-destructive" /> : null}
                             {mark === 'missing' ? (

@@ -46,7 +46,7 @@ export function TreeSelectField({
     const chosen = toKey(value);
     const label =
         chosen === null
-            ? (placeholder ?? '—')
+            ? (placeholder ?? (disabled ? '—' : t('forms.fields.select.placeholder')))
             : (options.items.find((option) => option.value === chosen)?.label ?? props.optionLabel ?? chosen);
     const clearable = nullable && !required && chosen !== null && !disabled;
 

@@ -1,3 +1,4 @@
+import type { Selection } from '@halogenhq/core/table';
 import { useEffect, useLayoutEffect, type RefObject } from 'react';
 
 // How a list's table scrolls: sideways in its box, under its pinned columns and their shadows, and down the page under
@@ -56,9 +57,13 @@ export function usePinnedOffsets(table: TableRef, key: string) {
 }
 
 // A sticky header sticks within its nearest scrolling box, which the box is, so the header moves down by as much as the
-// table's top has gone under the page's top bar, and no further than the table's last row: its cells read the offset
+// table's top has gone under the page's top bar, or the selection's under it, and no further than the table's last row: its cells read the offset
 // from `--table-head-offset`.
-export function useStickyHeader(table: TableRef, head: RefObject<HTMLTableSectionElement | null>) {
+export function useStickyHeader(
+    table: TableRef,
+    head: RefObject<HTMLTableSectionElement | null>,
+    selection: Pick<Selection, 'subscribe'>,
+) {
     useEffect(() => {
         const box = boxOf(table);
         const header = head.current;
@@ -67,7 +72,8 @@ export function useStickyHeader(table: TableRef, head: RefObject<HTMLTableSectio
         let frame = 0;
         const update = () => {
             frame = 0;
-            const top = bar ? bar.getBoundingClientRect().bottom : 0;
+            const selected = box.closest('[data-halogen-table]')?.querySelector(':scope [data-list-selection]');
+            const top = (selected ?? bar)?.getBoundingClientRect().bottom ?? 0;
             const bounds = box.getBoundingClientRect();
             const offset = Math.max(0, Math.min(top - bounds.top, bounds.height - header.offsetHeight));
             header.style.setProperty('--table-head-offset', `${offset}px`);
@@ -81,13 +87,15 @@ export function useStickyHeader(table: TableRef, head: RefObject<HTMLTableSectio
             passive: true,
         });
         window.addEventListener('resize', schedule, { passive: true });
+        const unsubscribe = selection.subscribe(schedule);
         update();
         return () => {
+            unsubscribe();
             cancelAnimationFrame(frame);
             window.removeEventListener('scroll', schedule, { capture: true });
             window.removeEventListener('resize', schedule);
         };
-    }, [table, head]);
+    }, [table, head, selection]);
 }
 
 export function useScrollEdges(frame: RefObject<HTMLElement | null>, table: TableRef) {

@@ -70,7 +70,7 @@ export type Choice = {
     clearable: boolean;
     disabled: boolean;
     readOnly: boolean;
-    placeholder?: string;
+    placeholder: string;
     // Disabled until the field that it depends on has a value, which its placeholder asks for.
     waiting?: boolean;
     invalid: boolean;
@@ -137,7 +137,7 @@ export function SelectField(props: Props) {
         placeholder:
             searchesNothing && !disabled && parentLabel
                 ? t('forms.fields.select.waiting', { label: parentLabel })
-                : (placeholder ?? undefined),
+                : (placeholder ?? (disabled || component.readOnly ? '—' : t('forms.fields.select.placeholder'))),
         waiting: searchesNothing && !disabled && !!parentLabel,
         invalid: !!error,
         describedBy: ariaDescribedBy,
@@ -316,8 +316,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             name={choice.name}
             items={listData(choice, isDisabled)}
             itemToLabel={choice.label}
-            // A nullable column with no value reads as a dash, unless the field has a placeholder of its own.
-            placeholder={choice.placeholder ?? (choice.clearable ? '—' : undefined)}
+            placeholder={choice.placeholder}
             required={choice.required}
             disabled={choice.disabled}
             readOnly={choice.readOnly}

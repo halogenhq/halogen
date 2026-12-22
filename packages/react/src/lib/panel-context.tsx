@@ -3,7 +3,7 @@ import { usePage } from '@inertiajs/react';
 import { createContext, use, useMemo, type Context, type ReactNode } from 'react';
 import { useKept } from '@/hooks/use-kept';
 
-type Locale = {
+export type Locale = {
     t: Translator;
     language: string;
     timeZone: string;

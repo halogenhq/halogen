@@ -73,7 +73,7 @@ By default, the main search box still searches the column. To keep a column out 
 
 ## Customizing the search box
 
-The placeholder names the columns that the box searches. You may write your own using the :rust[`search_placeholder`]:go[`SearchPlaceholder`] method:
+If the box searches one or two columns, its placeholder names them. You may write your own using the :rust[`search_placeholder`]:go[`SearchPlaceholder`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/3]{meta='title="src/admin/resources/orders.rs" preview="A Search by order number or note box above orders 10263, 10264 and 10265 with their notes."'}
 

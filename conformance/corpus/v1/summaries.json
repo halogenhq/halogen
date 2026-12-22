@@ -185,7 +185,7 @@
             }
         },
         {
-            "name": "a group's row of summaries under its records, over all of the group's records",
+            "name": "a group's summaries, over all of the group's records",
             "resource": {
                 "v": 1,
                 "slug": "posts",
@@ -296,12 +296,10 @@
             ],
             "expect": [
                 {
-                    "role": "rowheader",
-                    "name": "Published"
+                    "text": "Published"
                 },
                 {
-                    "role": "rowheader",
-                    "name": "Draft"
+                    "text": "Draft"
                 },
                 {
                     "text": "$0.00"

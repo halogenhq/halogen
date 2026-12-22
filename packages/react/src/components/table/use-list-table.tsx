@@ -48,6 +48,8 @@ type Options = {
     resource: Resource;
     records: Records;
     query: TableQuery;
+    // The one that the headers show: the query's, or that of the visit on its way.
+    sort: TableQuery['sort'];
     groups?: RecordGroup[] | null;
     client?: ClientTable;
     infinite: boolean;
@@ -69,6 +71,7 @@ export function useListTable({
     resource,
     records,
     query,
+    sort,
     groups,
     client,
     infinite,
@@ -134,8 +137,8 @@ export function useListTable({
 
     // TanStack compares a slice of its state by identity, and draws every cell anew as the columns' change.
     const sorting = useMemo<SortingState>(
-        () => query.sort.map((level) => ({ id: level.name, desc: level.descending })),
-        [query.sort],
+        () => sort.map((level) => ({ id: level.name, desc: level.descending })),
+        [sort],
     );
     const columnVisibility = useMemo(
         () => ({

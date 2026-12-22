@@ -22,6 +22,12 @@ async function createPost(page: Page, name: string) {
     return `/admin/forge/posts/${/\/admin\/forge\/posts\/(\d+)/.exec(page.url())![1]}/edit`;
 }
 
+const discard = (page: Page) =>
+    page
+        .getByRole('alertdialog', { name: 'Discard your changes?' })
+        .getByRole('button', { name: 'Discard' })
+        .click();
+
 /** Deletes the post whose edit page is open, from the header's "More" menu, where destructive actions go apart. */
 async function deletePost(page: Page) {
     await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
@@ -31,7 +37,7 @@ async function deletePost(page: Page) {
 }
 
 test("a post's draft comes back through the history, and is discarded", async ({ page, run }) => {
-    // Leaving the dirty form asks first, and the writer leaves.
+    // The browser asks before it leaves the dirty form for another site.
     page.on('dialog', (dialog) => void dialog.accept());
     const edit = await createPost(page, `Draft ${run}`);
     await page.goto(edit);
@@ -39,6 +45,7 @@ test("a post's draft comes back through the history, and is discarded", async ({
 
     await title(page).fill(`Draft ${run}, rewritten`);
     await sidebarLink(page, 'Categories').click();
+    await discard(page);
     await page.waitForURL('/admin/forge/categories');
     await page.goBack();
     await page.waitForURL(edit);
@@ -65,7 +72,6 @@ test("a post's draft comes back through the history, and is discarded", async ({
 });
 
 test("the Staff form's draft never keeps the password", async ({ page, run }) => {
-    page.on('dialog', (dialog) => void dialog.accept());
     await page.goto('/admin/forge/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Draft Tester ${run}`);
     await page.getByLabel('Email', { exact: true }).fill(`draft-${run}@example.com`);
@@ -78,6 +84,7 @@ test("the Staff form's draft never keeps the password", async ({ page, run }) =>
     await page.getByRole('textbox', { name: 'Password', exact: true }).fill('a-new-password');
     await page.getByLabel('Confirm password', { exact: true }).fill('a-new-password');
     await sidebarLink(page, 'Posts').click();
+    await discard(page);
     await page.waitForURL('/admin/forge/posts');
     await page.goBack();
     await page.waitForURL((url) => url.pathname === edit);

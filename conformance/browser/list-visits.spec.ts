@@ -94,7 +94,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
 test("a list returns to the user's last search, which a logout forgets for the next user", async ({ page }) => {
     await logInThroughForm(page, 'admin');
     await page.goto('/admin/forge/posts?search=rust');
-    await page.getByText(/^1 to \d+ of \d+$/).waitFor();
+    await page.getByText(/^(1 to \d+ of \d+|\d+ posts?)$/).waitFor();
     await sidebarLink(page, 'Dashboard').click();
     await page.waitForURL('/admin/forge');
     const asked = new Set<string>();
