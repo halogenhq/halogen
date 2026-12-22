@@ -100,7 +100,7 @@ List `Products()` in the panel's `Resources`. See the [complete resource](go/exa
 
 ## Resource builders
 
-Look up the Rust builders below or find the constructors in the [Go package map](https://halogenhq.dev/go/docs/0.x/reference#package-apis). `Select::tree` builds a `TreeSelect`. Editable columns save through the corresponding form fields.
+Look up the Rust builders below or find the constructors in the [Go packages](https://pkg.go.dev/halogenhq.dev/halogen). `Select::tree` builds a `TreeSelect`. Editable columns save through the corresponding form fields.
 
 | Fields | `halogen::form` |
 |---|---|
