@@ -1,6 +1,7 @@
-// A login over its limit: five failed attempts in a minute, then the sixth keeps the form with what the user typed,
-// and the error on the email field, which takes the focus, names the seconds to wait, as it does for the right
-// password. The scenario is the setup project's teardown, which runs after every scenario that loads a saved session,
+// A login over its limit: the form keeps what the user typed, and the error on the email field, which takes the focus,
+// names the seconds to wait, as it does for the right password. The limit counts the address's failures, those of the
+// scenarios before this one too, so this one fails until the panel refuses it, and each backend's tests count the
+// attempts. The scenario is the setup project's teardown, which runs after every scenario that loads a saved session,
 // so that none logs in from the address while it is over its limit.
 import type { Page } from '@playwright/test';
 
@@ -18,22 +19,19 @@ async function attempt(page: Page, password: string) {
     ]);
 }
 
-test('the sixth failed login keeps the form and names the wait', async ({ page }) => {
+test('a login over its limit keeps the form and names the wait', async ({ page }) => {
     await page.goto('/admin/login');
     const email = page.getByLabel('Email address');
-
-    // Each failed attempt moves the focus to the email field, which the next attempt waits for: a password typed
-    // before the focus moves would land in the email.
-    for (let failed = 0; failed < 5; failed++) {
-        await attempt(page, 'wrong-password');
-        await expect(page.getByText('These credentials do not match our records.')).toBeVisible();
-        await expect(email).toBeFocused();
-    }
-
-    await attempt(page, 'wrong-password');
-    await expect(page, 'the form stays').toHaveURL(/\/admin\/login$/);
     const wait = page.getByText(/^Too many attempts\. Try again in \d+ seconds?\.$/);
-    await expect(wait, 'it names the wait').toBeVisible();
+
+    // The limit lets an attempt through every twelve seconds, so a wait about to end is failed again.
+    const longWait = page.getByText(/^Too many attempts\. Try again in (?:[6-9]|\d{2,}) seconds\.$/);
+    await expect(async () => {
+        await attempt(page, 'wrong-password');
+        await expect(longWait).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 60_000 });
+
+    await expect(page, 'the form stays').toHaveURL(/\/admin\/login$/);
     await expect(email, 'with what the user typed').toHaveValue('test@example.com');
     await expect(email, 'and the focus on the field in error').toBeFocused();
 
