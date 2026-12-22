@@ -19,7 +19,7 @@ A table shows the records on a resource's list page. Each row represents one rec
 
 Which headphones are available, and what do they cost? To answer both questions, the shop lists each product's name, category, price and status. As in Filament, you may define the table alongside the resource's form:
 
-::include[../../rust/examples/shop/docs/tables/src/index.rs#tables/index/2]{meta='title="src/admin/resources/products.rs" preview="Products under a search box and Filters and View buttons, each with its SKU under the name, Headphones, a dollar price and a green Active badge."'}
+::include[../../rust/examples/shop/docs/tables/src/index.rs#tables/index/2]{meta='title="src/admin/resources/products.rs" preview="Products under a search box and Filters and Display buttons, each with its SKU under the name, Headphones, a dollar price and a green Active badge."'}
 
 ::include[../../go/examples/shop/docs/tables/index/admin/products.go#tables/index/2]{meta='title="admin/products.go"'}
 

@@ -14,13 +14,15 @@ filament: Filter
 
 Filters let your team narrow a [table](index.md) without typing a search. You may pass them to the :rust[`filters`]:go[`Filters`] method, and they appear in the order you list them:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/1]{meta='title="src/admin/resources/orders.rs" preview="The open Filters panel over a list of orders, with a Status select on All, empty From and Until dates under Placed, and an Apply button."'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/1]{meta='title="src/admin/resources/orders.rs" preview="The open Filters panel over a list of orders, with a Status select on All, empty From and To dates under Placed, and an Apply button."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/1]{meta='title="admin/orders.go"'}
 
 Halogen names each filter after its column. To choose another name, use the :rust[`label`]:go[`Label`] method, as the date filter does.
 
-Each active filter appears above the table, where your team may remove it. The filters are part of the URL, so a filtered table can be shared as a link.
+Each active filter appears above the table as a chip. Your team may click a chip to change its filter, or remove it with the button at its end. **Add filter** after the last chip turns on another one. These changes apply at once.
+
+The filters are part of the URL, so a filtered table can be shared as a link.
 
 If a policy hides a column from a user, its filters are hidden too.
 
@@ -162,7 +164,7 @@ If no column holds the answer, give the filter a name using :rust[`TernaryFilter
 
 A date filter keeps the records between two days:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-1]{meta='title="src/admin/resources/orders.rs" preview="A Placed filter with empty From and Until dates."'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-1]{meta='title="src/admin/resources/orders.rs" preview="A Placed filter with empty From and To dates."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/date-filter/admin/orders.go#tables/filters/date-filter-1]{meta='title="admin/orders.go"'}
 
@@ -170,7 +172,7 @@ Both days are included. Your team may leave either one empty, or pick a common r
 
 If the column holds a time, the :rust[`time`]:go[`Time`] method lets your team choose the hour and minute too. An end time of 17:30 includes that whole minute:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-5]{meta='title="src/admin/resources/orders.rs" preview="A Placed filter with a date and a time for both From and Until."'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-5]{meta='title="src/admin/resources/orders.rs" preview="A Placed filter with a date and a time for both From and To."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/date-filter/admin/orders.go#tables/filters/date-filter-5]{meta='title="admin/orders.go"'}
 
@@ -268,7 +270,7 @@ If your table has many filters, use :rust[`always_visible`]:go[`AlwaysVisible`] 
 
 By default, the filters open in a small panel under the **Filters** button. If they need more room, you may open them in a modal using the :rust[`filters_layout`]:go[`FiltersLayout`] method:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-1]{meta='title="src/admin/resources/orders.rs" preview="A Filters modal with a Status select, From and Until dates under Placed, and a Shipped select."'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-1]{meta='title="src/admin/resources/orders.rs" preview="A Filters modal with a Status select, From and To dates under Placed, and a Shipped select."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-1]{meta='title="admin/orders.go"'}
 

@@ -123,7 +123,6 @@
     ],
     "props": {
         "press": [
-            "View",
             "Views"
         ],
         "savedViews": {

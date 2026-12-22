@@ -28,8 +28,9 @@ import type { ActionRunner } from '@/components/actions/action-runner';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
 import { ListSearch } from '@/components/table/list-search';
 import { ReorderToggle } from '@/components/table/reorder-controls';
-import { ViewPopover } from '@/components/table/view-popover';
+import { DisplayPopover } from '@/components/table/display-popover';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -41,6 +42,9 @@ const DataTableBulkBar = lazyExport(() => import('@/components/table/data-table-
 const DataTableLive = lazyExport(() => import('@/components/table/data-table-live'), 'DataTableLive');
 const DataTablePolling = lazyExport(() => import('@/components/table/data-table-polling'), 'DataTablePolling');
 
+// Only a list with a board or a calendar shows it.
+const ListLayoutSwitch = lazyExport(() => import('@/components/table/list-layout-switch'), 'ListLayoutSwitch');
+
 // How often a live list polls in a panel that no Reverb server reaches, in milliseconds.
 const LIVE_POLLING = 15_000;
 
@@ -51,7 +55,7 @@ type Props = {
     infinite: boolean;
     // A list that scrolls infinitely polls while it shows its first page alone, which a reload replaces.
     scrolledOn: boolean;
-    // A phone's window, where the filters and View open as bottom sheets.
+    // A phone's window, where the filters and Display open as bottom sheets.
     narrow: boolean;
     // The selection bar's: the list's selection and what the bulk actions read of the page.
     selection: Selection;
@@ -67,7 +71,7 @@ type Props = {
     filters?: FiltersProps;
     // The list's region width from which the filters sit beside it rather than behind their button.
     beside: '3xl' | '4xl' | null;
-    // What View offers: the columns the viewer shows, whose sortable ones sort the list, and the layout they manage.
+    // What Display offers: the columns the viewer shows, whose sortable ones sort the list, and the layout they manage.
     shownColumns: Column[];
     layout: TableLayout;
     onLayout: (layout: TableLayout) => void;
@@ -76,7 +80,7 @@ type Props = {
     onSort: (sort: string | undefined) => void;
     onGroup: (group: SortLevel | null) => void;
     onListLayout: (layout: ListLayout | undefined) => void;
-    // The saved views' menu, which a phone keeps in View.
+    // The saved views' menu, which a phone keeps under Display.
     viewsMenu?: ReactNode;
     // The searches that the inputs start from, which change only when something other than the inputs changes them.
     searched: Record<string, string>;
@@ -153,17 +157,18 @@ export function ListToolbar({
     const live = !embedded ? resource.table.live : undefined;
     const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
     const bulkBar = !reorder?.reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable);
-    // The View button holds the sort, the group and the columns.
+    // The Display button holds the sort, the group and the columns.
     // A calendar has its own order, and shows no column.
     const inCalendar = query.layout === 'calendar';
     const managesColumns = !inCalendar && resource.table.columns.some((column) => column.toggleable);
     const hasLayouts = !embedded && !!(resource.table.board ?? resource.table.calendar);
-    const view =
-        hasLayouts ||
+    const displaysMore =
         (!inCalendar && shownColumns.some((column) => column.sortable)) ||
-        !!resource.table.groups?.length ||
+        (!query.layout && !!resource.table.groups?.length) ||
         managesColumns ||
-        (narrow && !!viewsMenu)
+        (narrow && !!viewsMenu);
+    const display =
+        hasLayouts || displaysMore
             ? {
                   table: resource.table,
                   columns: shownColumns,
@@ -186,7 +191,7 @@ export function ListToolbar({
         (!!polling && !!resource.table.pollingToggle) ||
         !!reorder ||
         !!filters ||
-        !!view ||
+        !!display ||
         !!viewsMenu ||
         !!selectPage ||
         !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd');
@@ -283,7 +288,26 @@ export function ListToolbar({
                                         <FiltersTrigger {...filters} sheet={narrow} />
                                     </div>
                                 )}
-                                {view && <ViewPopover {...view} sheet={narrow} />}
+                                {hasLayouts && (
+                                    <div className="hidden @2xl/list:block">
+                                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-20" />}>
+                                            <ListLayoutSwitch
+                                                compact
+                                                table={resource.table}
+                                                layout={query.layout ?? undefined}
+                                                onLayout={onListLayout}
+                                            />
+                                        </Suspense>
+                                    </div>
+                                )}
+                                {display && (
+                                    <DisplayPopover
+                                        {...display}
+                                        sheet={narrow}
+                                        // The toolbar's own switch leaves a button that holds nothing else empty.
+                                        className={cn(!displaysMore && '@2xl/list:hidden')}
+                                    />
+                                )}
                                 <RenderHook hook="tableToolbarEnd" />
                             </div>
                         </div>

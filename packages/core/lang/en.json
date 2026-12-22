@@ -857,7 +857,7 @@
     "table.search_column": "Search :label",
     "table.search_capped": "The search finds more records than the list shows: refine it to see the rest.",
     "table.columns": "Columns",
-    "table.view": "View",
+    "table.display": "Display",
     "table.layout.width": "Width of :label",
     "table.layout.auto": "Auto",
     "table.layout.pin": "Pin :label",

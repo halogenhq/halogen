@@ -20,7 +20,7 @@ A board shows your records as cards, in columns by their status. Your team sees 
 
 ::include[../../go/examples/shop/docs/tables/board/admin/boards.go#tables/board/1]{meta='title="admin/orders.go"'}
 
-The list still opens as rows. Your team chooses **Board** under **View**, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice. To link to the board, add `?layout=board` to the address of the list.
+The list still opens as rows. Your team chooses **Board** beside the filters, or under **Display** where the list is narrow, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice. To link to the board, add `?layout=board` to the address of the list.
 
 A card shows the table's columns, except the one that the board groups by. You may [choose what appears on a card](columns.md#cards) and where.
 

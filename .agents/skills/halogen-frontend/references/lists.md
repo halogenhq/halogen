@@ -18,7 +18,8 @@ In `packages/react/src/components/table/`:
 | `data-table-grid.tsx`, `data-table-row.tsx`, `data-table-cells.tsx` | The table and how it scrolls, its rows and its cells |
 | `data-table-cards.tsx`, `list-cards.tsx` | The same records as cards |
 | `data-table-board.tsx`, `data-table-calendar.tsx` | The same records in a board's columns and on a calendar's days, each in a chunk of its own |
-| `list-toolbar.tsx`, `view-popover.tsx`, `list-frame.tsx` | The searches and the bar, the View menu, what stands around the list |
+| `list-toolbar.tsx`, `list-search.tsx`, `list-layout-switch.tsx`, `display-popover.tsx`, `list-frame.tsx` | The searches and the bar, the switch between rows, a board and a calendar, the Display panel, what stands around the list |
+| `saved-views-menu.tsx` | The view that the list is in, at the start of the tabs or the toolbar, and under Display on a phone |
 | `data-table-bulk-bar.tsx` | The selection's bar, with the bulk actions, which loads with the first selection |
 | `reorder-controls.tsx`, `data-table-reorder.tsx` | Reorder's button and column head, and the rows that move, which load once the user reorders |
 
@@ -118,7 +119,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - **An editable cell** writes by itself, with the record's version (`components/columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
 - **A long page** draws its first twenty rows (`EAGER_ROWS`), then the rest in a deferred render. React renders again after any initial value of `useDeferredValue`, so a shorter page gives none.
 - **Cards** stand in for the table on a phone, unless the table opts out, and at every width with a `columnsLayout`. They share the rows' links, actions and selection.
-- **A board and a calendar** are layouts that the user picks under **View**, as `layout=board` or `layout=calendar` in the address. The server bounds what each reads. A move from the keyboard is announced and saved once it's dropped.
+- **A board and a calendar** are layouts that the user picks in the toolbar, or under **Display** in a narrow list, as `layout=board` or `layout=calendar` in the address. The server bounds what each reads. A move from the keyboard is announced and saved once it's dropped.
 - **Reordering** moves the rows by their handles with `./sortable`, in the table's own order. Its code loads as the pointer or the focus reaches **Reorder**, and the rows stay as they are until it has.
 
 ## Selection, groups, pages
@@ -135,6 +136,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 `./filters` places them, and applies and describes them. `besideFrom` gives the container size from which a layout stands beside the records. Below it they open from their button, as a sheet on a phone.
 
 - A deferred filter waits for Apply.
+- A chip opens its own filter (`filters/quick-filter.tsx`), which applies at once whatever the table defers. A short list opens by itself, and any other control in a popover. The chip stays while its filter is open.
 - A select filter shows a search field past `SEARCH_THRESHOLD` options, and only the options in view past `VIRTUALIZE_THRESHOLD`.
 - `./query-builder` reads and writes the rules under `filter[..]`, with the groups' depth and the rules' count that the schema allows.
 - A form filter and a custom filter draw with the form's own renderer.

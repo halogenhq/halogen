@@ -7,9 +7,9 @@ import {
     type TableDensity,
 } from '@halogenhq/core';
 import { defaultLevels, levelParam, sortChoices } from '@halogenhq/core/table';
-import { CalendarDaysIcon, KanbanIcon, Rows3Icon } from 'lucide-react';
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { ColumnManager } from '@/components/table/column-manager';
+import { ListLayoutSwitch } from '@/components/table/list-layout-switch';
 import { Label } from '@/components/ui/label';
 import { PopoverTitle } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -17,8 +17,6 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTranslator } from '@/lib/i18n';
 import { fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
-
-const ROWS = 'rows';
 
 type Props = {
     table: Table;
@@ -40,14 +38,18 @@ type Props = {
 };
 
 // In a popover, or in a bottom sheet on a phone.
-export function DataTableView(props: Props) {
+export function DataTableDisplay(props: Props) {
     const t = useTranslator();
     const { table } = props;
     const sortable = props.layout !== 'calendar' && props.columns.some((column) => column.sortable);
     return (
         <div className="flex flex-col gap-4">
-            <PopoverTitle className="text-section-title">{t('table.view')}</PopoverTitle>
-            {props.onLayout && <LayoutChoice {...props} />}
+            <PopoverTitle className="text-section-title">{t('table.display')}</PopoverTitle>
+            {props.onLayout && (
+                <div className="@2xl/list:hidden">
+                    <ListLayoutSwitch table={table} layout={props.layout} onLayout={props.onLayout} />
+                </div>
+            )}
             {sortable && <SortSelect {...props} />}
             {!!table.groups?.length && !props.layout && <GroupSelect {...props} />}
             {props.viewsMenu}
@@ -88,48 +90,6 @@ function DensityChoice({ layout, onChange }: NonNullable<Props['columnManager']>
                 <ToggleGroupItem value="comfortable" className="flex-1">
                     {t('table.layout.comfortable')}
                 </ToggleGroupItem>
-            </ToggleGroup>
-        </div>
-    );
-}
-
-function LayoutChoice({ table, layout, onLayout }: Props) {
-    const t = useTranslator();
-    const label = useId();
-    const value = layout ?? ROWS;
-    return (
-        <div className="flex flex-col gap-2">
-            <span id={label} className="text-sm font-medium">
-                {t('table.list_layout.label')}
-            </span>
-            <ToggleGroup
-                aria-labelledby={label}
-                variant="outline"
-                spacing={0}
-                deselectable={false}
-                className="w-full"
-                value={[value]}
-                onValueChange={([next]) => {
-                    if (next !== undefined && next !== value)
-                        onLayout?.(next === ROWS ? undefined : (next as ListLayout));
-                }}
-            >
-                <ToggleGroupItem value={ROWS} className="flex-1">
-                    <Rows3Icon aria-hidden="true" />
-                    {t('table.list_layout.rows')}
-                </ToggleGroupItem>
-                {table.board && (
-                    <ToggleGroupItem value="board" className="flex-1">
-                        <KanbanIcon aria-hidden="true" />
-                        {t('table.list_layout.board')}
-                    </ToggleGroupItem>
-                )}
-                {table.calendar && (
-                    <ToggleGroupItem value="calendar" className="flex-1">
-                        <CalendarDaysIcon aria-hidden="true" />
-                        {t('table.list_layout.calendar')}
-                    </ToggleGroupItem>
-                )}
             </ToggleGroup>
         </div>
     );

@@ -20,7 +20,7 @@ When you plan by date, a list of dates is hard to read. A calendar shows each re
 
 ::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/1]{meta='title="admin/products.go"'}
 
-The list still opens as rows. Your team chooses **Calendar** under **View**, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice.
+The list still opens as rows. Your team chooses **Calendar** beside the filters, or under **Display** where the list is narrow, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice.
 
 The search, the filters and the tabs apply to the calendar too. A product without a start date doesn't appear on it.
 

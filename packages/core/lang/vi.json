@@ -834,7 +834,7 @@
     "table.search_column": "Tìm theo :label",
     "table.search_capped": "Kết quả tìm kiếm nhiều hơn số bản ghi danh sách hiển thị: hãy thu hẹp tìm kiếm để xem phần còn lại.",
     "table.columns": "Cột",
-    "table.view": "Hiển thị",
+    "table.display": "Hiển thị",
     "table.layout.width": "Độ rộng của :label",
     "table.layout.auto": "Tự động",
     "table.layout.pin": "Ghim :label",

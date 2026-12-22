@@ -523,16 +523,16 @@ describe('cards', () => {
             { query: { ...query, filters: { featured: '1' } } },
         );
         expect(await screen.findByRole('button', { name: 'Filters 1' })).not.toBeNull();
-        const view = screen.getByRole('button', { name: t('table.view') });
-        expect(within(view).getByText(t('table.view')).className).toBe('@max-md/list:sr-only');
+        const display = screen.getByRole('button', { name: t('table.display') });
+        expect(within(display).getByText(t('table.display')).className).toBe('@max-md/list:sr-only');
         // jsdom has no Web Animations, with which the sheet dims the page behind it as it rises.
         const animation = { finished: Promise.resolve(), currentTime: 0 };
         for (const method of ['cancel', 'pause', 'play', 'finish', 'addEventListener', 'removeEventListener'])
             Object.assign(animation, { [method]: () => {} });
         Element.prototype.animate = () => animation as unknown as Animation;
         try {
-            fireEvent.click(view);
-            const sheet = await screen.findByRole('dialog', { name: t('table.view') });
+            fireEvent.click(display);
+            const sheet = await screen.findByRole('dialog', { name: t('table.display') });
             expect(sheet.dataset.presentation).toBe('sheet');
             expect(await within(sheet).findByRole('combobox', { name: t('table.sort.label') })).not.toBeNull();
         } finally {
@@ -995,7 +995,7 @@ describe('the table’s query', () => {
             } as Partial<Resource['table']>,
             { query: { ...query, group: { name: 'status', descending: false } } },
         );
-        fireEvent.click(screen.getByRole('button', { name: t('table.view') }));
+        fireEvent.click(screen.getByRole('button', { name: t('table.display') }));
         // B6: the select is named by its visible label.
         const select = await screen.findByRole('combobox', { name: t('table.group.label') });
         expect(screen.getByText(t('table.group.label')).getAttribute('for')).toBe(select.id);
@@ -1200,7 +1200,7 @@ describe('the toolbar', () => {
         { ...column('status', 'Status'), sortable: true },
     ];
 
-    // U1: the search and the toolbar's buttons share one row, and the View button holds the rest.
+    // U1: the search and the toolbar's buttons share one row, and the Display button holds the rest.
     it('takes no room when it has nothing to show, as a list with no search, filters or sort', async () => {
         const row = () => document.querySelector<HTMLElement>('div.min-h-control.items-center.gap-2')!;
         await act(async () => {
@@ -1217,23 +1217,35 @@ describe('the toolbar', () => {
         expect(screen.getByRole('textbox', { name: t('table.search') })).toBeTruthy();
     });
 
-    it('keeps the search and a View button on one row, the View holding the sort, the group and the columns', async () => {
+    it('keeps the search and a Display button on one row, which holds the sort, the group and the columns', async () => {
         renderTable(undefined, {
             searchable: true,
             columns: sortable,
             groups: [{ name: 'status', label: 'Status' }],
         } as Partial<Resource['table']>);
         const search = screen.getByRole('textbox', { name: t('table.search') });
-        const view = screen.getByRole('button', { name: t('table.view') });
+        const display = screen.getByRole('button', { name: t('table.display') });
         const row = search.parentElement?.parentElement;
-        expect(view.parentElement?.parentElement).toBe(row);
+        expect(display.parentElement?.parentElement).toBe(row);
         expect(row?.className).not.toContain('wrap');
         expect(screen.queryByRole('combobox', { name: t('table.sort.label') })).toBeNull();
-        fireEvent.click(view);
-        const panel = await screen.findByRole('dialog', { name: t('table.view') });
+        fireEvent.click(display);
+        const panel = await screen.findByRole('dialog', { name: t('table.display') });
         expect(await within(panel).findByRole('combobox', { name: t('table.sort.label') })).not.toBeNull();
         expect(within(panel).getByRole('combobox', { name: t('table.group.label') })).not.toBeNull();
         expect(within(panel).getByRole('list', { name: t('table.columns') })).not.toBeNull();
+    });
+
+    it('switches to the board or the calendar from the toolbar, or from Display in a narrow list', async () => {
+        const table = { board: { column: 'status' }, columns: [column('title', 'Title')] };
+        renderTable(undefined, table as unknown as Partial<Resource['table']>);
+        const group = await screen.findByRole('group', { name: t('table.list_layout.label') });
+        expect(group.closest('.hidden')?.className).toContain('@2xl/list:block');
+        expect(within(group).queryByRole('button', { name: t('table.list_layout.calendar') })).toBeNull();
+        // Display holds nothing but the layout, so it leaves with it.
+        expect(screen.getByRole('button', { name: t('table.display') }).className).toContain('@2xl/list:hidden');
+        fireEvent.click(within(group).getByRole('button', { name: t('table.list_layout.board') }));
+        expect(visited().layout).toBe('board');
     });
 
     // B5: the sort select always shows the list's sort, its default included, and the default order sorts by default.
@@ -1244,7 +1256,7 @@ describe('the toolbar', () => {
             defaultSortThen: [{ column: 'title', descending: true }],
         } as Partial<Resource['table']>;
         const sortBy = async () => {
-            fireEvent.click(screen.getByRole('button', { name: t('table.view') }));
+            fireEvent.click(screen.getByRole('button', { name: t('table.display') }));
             return screen.findByRole('combobox', { name: t('table.sort.label') });
         };
         const levels = [
