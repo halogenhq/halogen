@@ -13,7 +13,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "records": { "data": [{ "id": 1, "status": "pending", "$etc": true }], "$etc": true }, "$etc": true },
-                "flash": { "toasts": [{ "title": "Đã xóa.", "status": "success", "$etc": true }], "$etc": true }
+                "flash": { "toasts": [{ "title": "Đã xóa bình luận", "body": "Bình luận của Thu Ha Nguyen về Rust 1.92 in practice", "status": "success", "$etc": true }], "$etc": true }
             }
         },
         {
@@ -38,7 +38,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "records": { "data": [], "$etc": true }, "$etc": true },
-                "flash": { "toasts": [{ "title": "Đã khôi phục.", "status": "success", "$etc": true }], "$etc": true }
+                "flash": { "toasts": [{ "title": "Đã khôi phục bình luận", "body": "Bình luận của Thu Ha Nguyen về Rust 1.92 in practice", "status": "success", "$etc": true }], "$etc": true }
             }
         },
         {
@@ -55,12 +55,21 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "recordActions": { "1": { "restore": "$any", "$etc": true } }, "$etc": true },
-                "flash": { "toasts": [{ "title": "Đã xóa.", "duration": "persistent", "actions": [{ "name": "restore", "label": "Khôi phục", "runUrl": "http://localhost/admin/forge/comments/1/actions/restore", "close": true, "$etc": true }], "$etc": true }], "$etc": true }
+                "flash": { "toasts": [{ "title": "Đã xóa bình luận", "duration": "persistent", "actions": [{ "name": "restore", "label": "Khôi phục", "runUrl": "http://localhost/admin/forge/comments/1/actions/restore", "close": true, "$etc": true }], "$etc": true }], "$etc": true }
             }
         },
         {
             "request": { "method": "POST", "path": "/admin/forge/comments/1/actions/force-delete", "persona": "admin", "from": "/admin/forge/comments", "json": {} },
             "response": { "status": 302, "redirect": "/admin/forge/comments" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "persona": "admin" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "title": "Comment deleted permanently", "body": "Comment by Thu Ha Nguyen on Rust 1.92 in practice", "status": "success", "$etc": true }], "$etc": true }
+            }
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/comments/1/edit" },

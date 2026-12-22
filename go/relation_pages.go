@@ -639,10 +639,11 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 	}
 	key := r.PathValue("related")
 	message := map[bind.Builtin]string{
-		bind.BuiltinDelete:  "resources.deleted",
-		bind.BuiltinRestore: "resources.restored", bind.BuiltinForceDelete: "resources.force_deleted",
-		bind.BuiltinDetach:     "relation_managers.detached",
-		bind.BuiltinDissociate: "relation_managers.dissociated",
+		bind.BuiltinDelete:      "resources.notifications.deleted",
+		bind.BuiltinRestore:     "resources.notifications.restored",
+		bind.BuiltinForceDelete: "resources.notifications.force_deleted",
+		bind.BuiltinDetach:      "relation_managers.detached",
+		bind.BuiltinDissociate:  "relation_managers.dissociated",
 	}[action.Builtin]
 	if message == "" {
 		record, err := mp.resource.find(r, key)
@@ -675,14 +676,14 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 	}
 	// A built-in's refusal, as a missing record's, goes back with its toast,
 	// as the resource's own writes do.
+	var current any
 	err = db.Transaction(r, func(ctx context.Context) error {
 		r := r.WithContext(ctx)
 		record, err := mp.resource.find(r, key)
 		if err != nil {
 			return err
 		}
-		current, err := mp.resource.lockRecord(r, record)
-		if err != nil {
+		if current, err = mp.resource.lockRecord(r, record); err != nil {
 			return err
 		}
 		if err := mp.offers(r, action, current); err != nil {
@@ -693,11 +694,18 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if action.Builtin == bind.BuiltinDelete {
-		if err := mp.deletedToast(r, key); err != nil {
+	switch action.Builtin {
+	case bind.BuiltinDelete:
+		if err := mp.deletedToast(r, key, current); err != nil {
 			return web.Fail(err)
 		}
-	} else {
+	case bind.BuiltinRestore, bind.BuiltinForceDelete:
+		toast, err := mp.recordToast(r, message, current)
+		if err != nil {
+			return web.Fail(err)
+		}
+		toast.send(r)
+	default:
 		NewNotification(pg.panel.trans(r, message, nil)).Status(schema.StatusSuccess).send(r)
 	}
 

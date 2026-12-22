@@ -35,7 +35,7 @@ func TestAnApprovalIsUndoneOnceByItsModerator(t *testing.T) {
 	tests.As(t, client, models.RoleEditor).PostJSON(undo, map[string]any{}).AssertNotFound()
 	admin.PostJSON(strings.Replace(undo, "/comments/", "/posts/", 1), map[string]any{}).AssertNotFound()
 	admin.From(queue).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
-	halogentest.AssertNotified(t, admin.Get(queue).AssertOK(), schema.StatusSuccess, "Undone.")
+	halogentest.AssertNotified(t, admin.Get(queue).AssertOK(), schema.StatusSuccess, "Change undone")
 	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordUpdated) bool {
 		return e.Resource == "comments" && len(e.Changes) == 1 && e.Changes[0].Field == "status"
 	})

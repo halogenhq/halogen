@@ -139,7 +139,7 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     await rows(page).first().getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await toast(page, 'Deleted.').first().waitFor();
+    await toast(page, 'Post deleted').first().waitFor();
     await expect(rows(page), 'a deleted post leaves the table').toHaveCount(0);
     expect(partials, 'the table reloads alone').toContain('relationManager:posts');
 

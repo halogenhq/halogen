@@ -400,8 +400,8 @@ pub(crate) mod actions {
                 }
                 _ => None,
             };
-            let toast = |_: &ActionResult| {
-                let toast = Notification::new(panel.trans("resources.deleted", &[])).status(Status::Success);
+            let toast = |ran: &ActionResult| {
+                let toast = ran.notification.clone()?;
                 Some(match restore {
                     Some(restore) => toast.action(restore).persistent(),
                     None => toast,

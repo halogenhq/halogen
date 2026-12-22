@@ -104,8 +104,27 @@ func (r *resource) undoVersion(ctx context.Context, record any, previous schema.
 
 func (r *resource) checksVersion() bool { return !r.withoutVersionCheck }
 
-func (pg *resourcePages) deletedToast(r *web.Request, key string) error {
-	toast := NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(schema.StatusSuccess)
+// recordToast says what a write did to record, whose title it carries.
+func (pg *resourcePages) recordToast(r *web.Request, message string, record any) (*Notification, error) {
+	label := pg.resource.Labels().In(r).ModelLabel
+	toast := NewNotification(str.UpperFirst(pg.panel.trans(r, message, map[string]string{"label": label}))).Status(schema.StatusSuccess)
+	title, err := pg.resource.recordTitle(r, record)
+	if err != nil {
+		return nil, err
+	}
+	if title != "" {
+		toast.Body(title)
+	}
+
+	return toast, nil
+}
+
+func (pg *resourcePages) deletedToast(r *web.Request, key string, record any) error {
+	toast, err := pg.recordToast(r, "resources.notifications.deleted", record)
+	if err != nil {
+		return err
+	}
+
 	return pg.offerUndo(r, toast, []string{key}, true, pg.manager == nil)
 }
 
@@ -285,14 +304,20 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 		transaction = func(ctx context.Context, write func(ctx context.Context) error) error { return write(ctx) }
 	}
 	var restored, kept, refused int
+	var last any
 	var written *db.TransactionObserver
 	err = transaction(ctx, func(ctx context.Context) error {
 		written, _ = db.ObserveTransaction(ctx)
 		for _, patch := range pending.Records {
-			err := transaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
+			var record any
+			err := transaction(ctx, func(ctx context.Context) (err error) {
+				record, err = pg.putBack(ctx, patch)
+				return err
+			})
 			switch {
 			case err == nil:
 				restored++
+				last = record
 			case errors.As(err, new(*conflictError)):
 				kept++
 			case web.StatusOf(err) >= 400 && web.StatusOf(err) < 500:
@@ -322,6 +347,18 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 		title, status = "actions.undo.nothing", schema.StatusDanger
 	} else if kept+refused > 0 {
 		status = schema.StatusWarning
+	}
+	if restored == 1 && kept+refused == 0 {
+		message := "actions.undo.change_undone"
+		if len(pending.Records[0].Previous) == 0 {
+			message = "resources.notifications.restored"
+		}
+		toast, err := pg.recordToast(r, message, last)
+		if err != nil {
+			return web.Fail(err)
+		}
+		toast.send(r)
+		return web.Back()
 	}
 	toast := NewNotification(pg.panel.trans(r, title, nil)).Status(status)
 	var lines []string
@@ -373,20 +410,20 @@ func giveBack(ctx context.Context, key string, pending pendingUndo) (bool, error
 	return true, nil
 }
 
-func (pg *resourcePages) putBack(ctx context.Context, patch inverse) error {
+func (pg *resourcePages) putBack(ctx context.Context, patch inverse) (any, error) {
 	record, err := pg.resource.find(ctx, patch.Key)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(patch.Previous) == 0 {
 		current, err := pg.resource.lockRecord(ctx, record)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		return pg.resource.restore(ctx, current)
+		return current, pg.resource.restore(ctx, current)
 	}
 	if err := pg.resource.authorize(ctx, schema.RecordAbilityUpdate, record); err != nil {
-		return err
+		return nil, err
 	}
 	// The form takes its own values back, not its columns'.
 	var changed []bind.Input
@@ -397,8 +434,8 @@ func (pg *resourcePages) putBack(ctx context.Context, patch inverse) error {
 	}
 	previous := maps.Clone(patch.Previous)
 	if err := formatStates(changed, previous); err != nil {
-		return err
+		return nil, err
 	}
 
-	return pg.resource.update(ctx, record, write{kind: writeUndo, values: previous, version: patch.Version})
+	return record, pg.resource.update(ctx, record, write{kind: writeUndo, values: previous, version: patch.Version})
 }
