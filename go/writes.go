@@ -310,6 +310,9 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		next := reflect.New(current.Type()).Elem()
 		next.SetInt(current.Int() + 1)
 		values[r.resolved.versionField.Column] = next.Interface()
+		if w.replaced == nil && r.lifecycle.replacedSave == nil {
+			values[r.resolved.versionField.Column] = r.nextVersion(ctx)
+		}
 	}
 	stored.Hold(ctx)
 	keys, err := r.writePreceding(ctx, record, written)
@@ -362,7 +365,7 @@ func (r *resource) save(ctx context.Context, record, before any, values db.Value
 	if err := write(ctx, record, values); err != nil {
 		return err
 	}
-	if err := r.advanceVersion(ctx, record, before, values); err != nil {
+	if err := r.advanceVersion(ctx, record, before); err != nil {
 		return err
 	}
 
@@ -385,7 +388,7 @@ func (r *resource) touch(ctx context.Context, record, before any) error {
 }
 
 // A replaced save that leaves the version where it was would let a save from that version overwrite it.
-func (r *resource) advanceVersion(ctx context.Context, record, before any, values db.Values) error {
+func (r *resource) advanceVersion(ctx context.Context, record, before any) error {
 	if r.resolved.versionField == nil {
 		return nil
 	}
@@ -394,7 +397,12 @@ func (r *resource) advanceVersion(ctx context.Context, record, before any, value
 		return nil
 	}
 
-	return r.model.Update(ctx, record, db.Values{r.resolved.versionField.Column: values[r.resolved.versionField.Column]})
+	return r.model.Update(ctx, record, db.Values{r.resolved.versionField.Column: r.nextVersion(ctx)})
+}
+
+// nextVersion counts from the version that the row holds, which another save may have moved since this one read it.
+func (r *resource) nextVersion(ctx context.Context) db.Expr {
+	return db.Raw(db.From(ctx).Dialect().Quote(r.resolved.versionField.Column) + " + 1")
 }
 
 // A replaced write that keepsTenant refuses has run already, so a transaction undoes it.
