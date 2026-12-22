@@ -1,16 +1,15 @@
 import { type Select, type SelectOption } from '@halogenhq/core';
 import { ComboboxClear, ComboboxInput } from '@ui-sdk/react/combobox';
 import { type ListData } from '@ui-sdk/react/select';
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { Fragment, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { chipsBox, controlState, groupControlState } from '@/components/fields/control-state';
-import type { Choice, ListProps } from '@/components/fields/select';
+import type { Choice } from '@/components/fields/select';
+import { ValueChips } from '@/components/fields/value-chips';
 import { Icon } from '@/components/icon';
-import { ChipRemove } from '@/components/patterns/chip-remove';
 import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
 import { Button } from '@/components/ui/button';
 import {
-    ComboboxChip,
     ComboboxChips,
     ComboboxChipsInput,
     ComboboxContent,
@@ -20,7 +19,6 @@ import {
     ComboboxList,
     ComboboxSeparator,
     ComboboxTrigger,
-    ComboboxValue,
 } from '@/components/ui/combobox';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger } from '@/components/ui/select';
@@ -163,33 +161,28 @@ export function Chips({
     label,
     placeholder,
     actions,
+    onReorder,
 }: {
     choice: Choice;
     anchor: RefObject<HTMLDivElement | null>;
     label: (key: string) => string;
     placeholder?: string;
     actions?: ReactNode;
+    // In a select whose choices the user orders.
+    onReorder?: (keys: string[]) => void;
 }) {
     const t = useTranslator();
     const locked = isLocked(choice);
     return (
         <ComboboxChips ref={anchor} className={cn(chipsBox, controlState(choice))}>
-            <ComboboxValue>
-                {(chosen: string[]) =>
-                    chosen.map((key) => (
-                        <ComboboxChip
-                            key={key}
-                            value={key}
-                            showRemove={false}
-                            className="bg-secondary"
-                            suppressHydrationWarning={choice.codes}
-                        >
-                            {label(key)}
-                            {!locked && <ChipRemove label={t('forms.fields.select.remove', { label: label(key) })} />}
-                        </ComboboxChip>
-                    ))
-                }
-            </ComboboxValue>
+            <ValueChips
+                nameOf={label}
+                removeLabel={locked ? undefined : (name) => t('forms.fields.select.remove', { label: name })}
+                onReorder={locked ? undefined : onReorder}
+                buttons
+                className="bg-secondary"
+                suppressHydrationWarning={choice.codes}
+            />
             <ComboboxChipsInput
                 id={choice.id}
                 disabled={choice.disabled}
@@ -330,48 +323,5 @@ export function Affixes({ component, children }: { component: Select; children: 
                 </span>
             )}
         </div>
-    );
-}
-
-// In the order that the field writes.
-export function Reorder({ choice, value, onChange }: ListProps) {
-    const t = useTranslator();
-    if (isLocked(choice) || value.length < 2) return null;
-    const move = (from: number, to: number) => {
-        const next = [...value];
-        next.splice(to, 0, ...next.splice(from, 1));
-        onChange(next);
-    };
-    return (
-        <ol className="flex flex-col gap-1">
-            {value.map((key, index) => {
-                const label = choice.label(key);
-                return (
-                    <li key={key} className="flex items-center gap-1 rounded-md border border-border ps-3 pe-1 text-sm">
-                        <span className="min-w-0 flex-1 truncate">{label}</span>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t('forms.fields.select.move_up', { label })}
-                            disabled={index === 0}
-                            onClick={() => move(index, index - 1)}
-                        >
-                            <ArrowUpIcon />
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t('forms.fields.select.move_down', { label })}
-                            disabled={index === value.length - 1}
-                            onClick={() => move(index, index + 1)}
-                        >
-                            <ArrowDownIcon />
-                        </Button>
-                    </li>
-                );
-            })}
-        </ol>
     );
 }

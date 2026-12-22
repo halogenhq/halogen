@@ -173,9 +173,9 @@ You may set how many options users must select, and how many they may select, us
 
 ### Reordering the selected options
 
-If the order matters, the :rust[`reorderable`]:go[`Reorderable`] method lets users arrange what they selected. The list is saved in that order:
+If the order matters, the :rust[`reorderable`]:go[`Reorderable`] method lets users drag what they selected into order, or move it with the arrows on it. The list is saved in that order:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/13]{meta='preview="A Newsletters select holding the first two choices, listed again below in order with move up and move down buttons."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/13]{meta='preview="A Newsletters select holding the first two choices, each with a drag handle, two arrows and a remove button."'}
 
 ::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/13]{meta='title="admin/customer_forms.go"'}
 

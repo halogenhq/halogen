@@ -12,7 +12,6 @@ import {
     isLocked,
     listData,
     Options,
-    Reorder,
     SearchInput,
     SelectOptions,
     Trigger,
@@ -67,6 +66,8 @@ export type Choice = {
     disabledOptions: string[];
     // What a multiple select holds at most.
     maxItems: number | null;
+    // The user orders the choices.
+    reorderable: boolean;
     required: boolean;
     clearable: boolean;
     disabled: boolean;
@@ -131,6 +132,7 @@ export function SelectField(props: Props) {
         },
         disabledOptions: component.disabledOptions ?? [],
         maxItems: component.maxItems ?? null,
+        reorderable: !!component.reorderable && !relationship,
         required,
         clearable: !!component.nullable && !required && !component.withoutSelectablePlaceholder,
         disabled: disabled || !!dependent?.loading || searchesNothing,
@@ -202,7 +204,8 @@ export function SelectField(props: Props) {
                         related={related}
                     />
                 ) : multiple ? (
-                    searchable ? (
+                    // Its chips are what the user orders, which a select without a search doesn't draw.
+                    searchable || choice.reorderable ? (
                         <SearchableMultiple {...list} />
                     ) : (
                         <PlainMultiple {...list} />
@@ -213,9 +216,6 @@ export function SelectField(props: Props) {
                     <PlainSingle {...single} />
                 )}
             </Affixes>
-            {component.reorderable && multiple && !relationship && (
-                <Reorder choice={choice} value={list.value} onChange={list.onChange} />
-            )}
             <FieldHelperText component={component} id={id} value={value} />
             {dependent?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
             <FieldError id={errorId(id)}>{error}</FieldError>
@@ -415,7 +415,13 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
             value={value}
             onValueChange={onChange}
         >
-            <Chips choice={choice} anchor={anchor} label={choice.label} placeholder={choice.placeholder} />
+            <Chips
+                choice={choice}
+                anchor={anchor}
+                label={choice.label}
+                placeholder={choice.placeholder}
+                onReorder={choice.reorderable ? onChange : undefined}
+            />
             <Options choice={choice} options={choice.options} isDisabled={isDisabled} anchor={anchor} />
         </Combobox>
     );

@@ -260,8 +260,9 @@ describe('SelectField', () => {
             multiple: true,
             reorderable: true,
         });
-        expect(screen.getByRole('button', { name: 'Move Vietnamese up' })).toHaveProperty('disabled', true);
-        fireEvent.click(screen.getByRole('button', { name: 'Move Vietnamese down' }));
+        expect(screen.getByRole('button', { name: 'Move Vietnamese back' }).ariaDisabled).toBe('true');
+        expect(screen.getByRole('button', { name: 'Reorder Vietnamese' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Move Vietnamese forward' }));
         expect(onChange).toHaveBeenLastCalledWith(['en', 'vi']);
     });
 
@@ -276,7 +277,7 @@ describe('SelectField', () => {
             reorderable: true,
             readOnly: true,
         });
-        expect(screen.getByRole('combobox').getAttribute('aria-readonly')).toBe('true');
+        expect(screen.getByRole('combobox')).toHaveProperty('readOnly', true);
         expect(screen.queryByRole('button', { name: /Move/ })).toBeNull();
     });
 

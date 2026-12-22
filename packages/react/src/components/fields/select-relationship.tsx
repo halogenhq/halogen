@@ -181,6 +181,7 @@ export function RelationshipMultiple({
                     label={label}
                     placeholder={choice.placeholder}
                     actions={table.button}
+                    onReorder={choice.reorderable ? onChange : undefined}
                 />
                 <Options
                     choice={choice}

@@ -20,8 +20,8 @@ export const outlineDisclosureToggle =
     'aria-expanded:bg-card dark:aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-input/50';
 
 // A box of chips is one control high while its chips fit a line: the registry's inset would make it taller than a
-// compact control.
-export const chipsBox = 'min-h-control py-0.5';
+// compact control. A chip that reorders takes the inset of the registry's own.
+export const chipsBox = 'min-h-control py-0.5 has-data-[slot=sortable-item]:px-1';
 
 // An editable control keeps the foreground for its value where the registry's invalid field colours it. A field that
 // the user can't change, read-only or disabled, has one look: its value in the foreground behind a dashed edge, at
