@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Schema;
+
+final readonly class TagsInput extends WireObject implements BuiltinComponent
+{
+    protected const array TAGS = ['component' => 'TagsInput'];
+
+    protected const array SPREADS = ['fieldBase'];
+
+    /**
+     * @param  list<SplitKey>|Absent  $splitKeys
+     * @param  list<string>|Absent  $suggestions
+     */
+    public function __construct(
+        public FieldBase $fieldBase,
+        public Color|CustomColor|Absent $color = Absent::Property,
+        public int|Absent $maxItems = Absent::Property,
+        public int|Absent $minItems = Absent::Property,
+        public bool|Absent $reorderable = Absent::Property,
+        public bool|Absent $reorderableWithButtons = Absent::Property,
+        public string|Absent $separator = Absent::Property,
+        public array|Absent $splitKeys = Absent::Property,
+        public array|Absent $suggestions = Absent::Property,
+        public string|Absent $tagPrefix = Absent::Property,
+        public string|Absent $tagSuffix = Absent::Property,
+    ) {}
+}

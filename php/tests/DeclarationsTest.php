@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Declarations;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\InvalidDeclarations;
+use Halogen\Resource;
+use Halogen\Table\Table;
+use Halogen\Tests\Fixtures\Admin;
+use Halogen\Tests\Fixtures\Faults;
+use Halogen\Tests\Fixtures\Models\Post;
+use Halogen\Tests\Fixtures\Models\User;
+use Halogen\Tests\TestCase;
+use Illuminate\Support\Facades\DB;
+
+uses(TestCase::class);
+
+/**
+ * @param  Closure(Declarations): void  $check
+ * @return list<string>
+ */
+function problems(Closure $check): array
+{
+    try {
+        $check(app(Declarations::class));
+    } catch (InvalidDeclarations $invalid) {
+        return array_map(
+            fn (string $problem) => str_replace(['Halogen\Tests\Fixtures\Models\\', 'Halogen\Tests\Fixtures\Policies\\', Faults\PostResource::class.'::'], '', $problem),
+            $invalid->problems,
+        );
+    }
+
+    return [];
+}
+
+it('passes a resource whose columns the models and the tables hold', function () {
+    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Admin\PostResource])))->toBe([]);
+});
+
+it('lists every problem that the models show in PHP, with no query', function () {
+    DB::enableQueryLog();
+
+    expect(problems(fn (Declarations $declarations) => $declarations->check([new Faults\PostResource])))->toBe([
+        'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
+        'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
+        'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
+        'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
+        'table(): IconColumn [published_at] takes a boolean, and the column holds a date.',
+    ])->and(DB::getQueryLog())->toBe([]);
+});
+
+it('lists the columns that the tables lack too', function () {
+    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\PostResource])))->toBe([
+        'form(): TextInput [titel]: the table [posts] has no column [titel].',
+        'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
+        'form(): Toggle [title] takes a boolean, and the column holds text.',
+        'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
+        'form(): Select [author.nmae]: the table [users] has no column [nmae].',
+        'form(): TextInput [exists]: the table [posts] has no column [exists].',
+        'form(): TextInput [sub_title]: the table [posts] has no column [sub_title].',
+        'table(): TextColumn [comments_count]: the table [posts] has no column [comments_count].',
+        'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
+        'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
+        'table(): IconColumn [published_at] takes a boolean, and the column holds a date.',
+    ]);
+});
+
+it('reports a relation given for a column, and a column of another model', function () {
+    $relation = new /** @extends Halogen\Resource<Post> */ class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([TextInput::make($post->author)]); // @phpstan-ignore argument.type
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $other = new /** @extends Halogen\Resource<Post> */ class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([TextInput::make((new Columns(User::class))->name)]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([]);
+        }
+    };
+
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$relation, $other]));
+
+    expect($problems)->toHaveCount(2)
+        ->and($problems[0])->toContain('must be of type Halogen\Eloquent\Column, Halogen\Eloquent\Relation given')
+        ->and($problems[1])->toEndWith("TextInput [name] names a column of User, but the resource's model is Post.");
+});

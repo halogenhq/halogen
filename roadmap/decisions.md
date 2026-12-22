@@ -221,6 +221,15 @@ It never fails open: a function handed a user of another type returns an error, 
 
 Why: the parameter said nothing that the panel didn't know, on every item of every panel. What opens records keeps its check at compile time: a resource, a page, a dashboard or a render hook of another user type doesn't compile (D74).
 
+### D92: A PHP declaration names its columns through `Columns`
+
+On 2026-12-23 the maintainer decided:
+- **`form()` and `table()` take a `Columns` of the resource's model.** `$post->title` names a column and `$post->author->name` a column of the related model, in place of the strings that P78 proposed. It's the only spelling, and a builder takes no string for a column.
+- **PHPStan checks it in the host's analysis,** through the extension that the package ships, and Halogen checks it again at boot and against the migrated tables.
+- **A host needs PHPStan at level 5 or higher with Larastan and `parseModelCastsMethod: true`,** and an `@extends \Halogen\Resource<Post>` line on each resource. `halogen:doctor` reports a lower level and the missing setting.
+
+Why: a string carries no model, so a rule has to guess it from where the call stands. The guess fails in shared fields, nested schemas and a plugin's own fields, where `Columns` carries the model along. Of eleven planted mistakes, analysis catches ten, and the boot check with the tables all eleven. The evidence is [S7](spike/s7-php.md).
+
 ### D11: Browser payload projection
 
 Records reach the browser projected to the declared columns and fields, the route key and the title, keyed by their column names, so an undeclared column can't be serialized. Opt out with `without_projection` (`WithoutProjection` in Go). The shared user is a typed `PanelUser`.

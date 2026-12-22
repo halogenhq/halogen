@@ -206,8 +206,9 @@ pub struct Skip(pub String);
 /// Fails one record of a bulk action's run, for its `reason`, as [`Skip`] skips one: its writes roll
 /// back, and its outcome is [`RecordOutcome::Failed`] with the reason, as in "1 failed: the mail
 /// server refused it (Weekly digest)". Any other error of `handle` fails its record too, with the
-/// message of a client error, such as `abort_with(409, "..")`, and without a reason otherwise. In an [`atomic`](ActionDefinition::atomic) run, a failure rolls every record back, and
-/// the others' outcome is [`RecordOutcome::NotAttempted`].
+/// message of a client error, such as `abort_with(409, "..")`, and without a reason otherwise. In an
+/// [`atomic`](ActionDefinition::atomic) run, a failure rolls every record back, and the others'
+/// outcome is [`RecordOutcome::NotAttempted`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fail(pub String);
 

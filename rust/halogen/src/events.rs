@@ -42,7 +42,7 @@
 //!
 //! | Event | When | Logged at |
 //! |---|---|---|
-//! | [`LoginFailed`] | A login with a wrong password or an unknown login, or by a user the panel denies | `warn` |
+//! | [`LoginFailed`] | A login that the panel refused, for its [`LoginFailure`] | `warn` |
 //! | [`SecondFactorFailed`] | A wrong code, recovery code or passkey at the login's second step | `warn` |
 //! | [`SecondFactorChanged`] | A user turned a second factor on or off, or added or removed a passkey | `info` |
 //! | [`Lockout`] | A login over the throttle of its login or of its network | `warn` |
