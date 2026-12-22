@@ -24,18 +24,21 @@ const written = (page: Page, column: string) =>
         (response) => response.request().method() === 'PATCH' && response.url().endsWith(`/columns/${column}`),
     );
 
-async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+async function middle(locator: Locator) {
+    await locator.scrollIntoViewIfNeeded();
+    const box = (await locator.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+async function drag(page: Page, event: Locator, target: Locator) {
+    // Scrolling to the target moves the event, so its place is read last.
+    await target.scrollIntoViewIfNeeded();
+    const [from, to] = [await middle(event), await middle(target)];
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(from.x + 4, from.y + 4, { steps: 3 });
     await page.mouse.move(to.x, to.y, { steps: 12 });
     await page.mouse.up();
-}
-
-async function middle(locator: Locator) {
-    await locator.scrollIntoViewIfNeeded();
-    const box = (await locator.boundingBox())!;
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 // Whether the meetup shows in the day's column.
@@ -59,14 +62,14 @@ test.describe('an organiser', () => {
         expect(await isOn(page, date)).toBe(true);
 
         let saved = written(page, 'starts_at');
-        await drag(page, await middle(meetup(page)), await middle(day(page, another(date))));
+        await drag(page, meetup(page), day(page, another(date)));
         await saved;
         await page.reload();
         await expect(meetup(page)).toBeVisible();
         expect(await isOn(page, another(date)), 'the meetup keeps its new day').toBe(true);
 
         saved = written(page, 'starts_at');
-        await drag(page, await middle(meetup(page)), await middle(day(page, date)));
+        await drag(page, meetup(page), day(page, date));
         await saved;
         await expect.poll(() => isOn(page, date)).toBe(true);
         await audit(page, "the meetups' calendar");

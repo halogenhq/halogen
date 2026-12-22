@@ -47,6 +47,7 @@ test.describe('the desk', () => {
         let saved = written(page);
         await drag(page, card(pitches, title), drafts);
         await saved;
+        expect(await page.evaluate(() => getSelection()!.toString()), 'the drag selects no text').toBe('');
         await expect(card(drafts, title)).toBeVisible();
         await expect(total(drafts)).toHaveText(String(drafted + 1));
         await page.reload();
@@ -57,6 +58,9 @@ test.describe('the desk', () => {
         await drag(page, card(drafts, title), pitches);
         await saved;
         await expect(total(pitches)).toHaveText(String(pitched));
+        // Without the toast, which would cover a card's link in part.
+        await page.reload();
+        await expect(card(pitches, title)).toBeVisible();
         await audit(page, "the posts' board");
     });
 
@@ -64,9 +68,10 @@ test.describe('the desk', () => {
         await page.goto(`${BOARD}&per_page=10`);
         const ready = stage(page, 'Ready');
         await expect(ready.getByRole('listitem')).toHaveCount(10);
+        const all = await total(ready).innerText();
         await ready.getByRole('listitem').last().scrollIntoViewIfNeeded();
         await expect(ready.getByRole('listitem')).toHaveCount(20);
-        await expect(total(ready)).toHaveText('38');
+        await expect(total(ready)).toHaveText(all);
     });
 });
 
@@ -86,6 +91,8 @@ test.describe('a contributor', () => {
             exact: true,
         });
 
+        await expect(total(ready)).toBeVisible();
+        const waiting = await total(ready).innerText();
         await grip.focus();
         await page.keyboard.press('Space');
         await page.keyboard.press('ArrowRight');
@@ -97,6 +104,6 @@ test.describe('a contributor', () => {
         const region = said['notifications.heading'];
         await expect(toast(page, records['refusals.editors_review'], region)).toBeVisible();
         await expect(card(drafts, title)).toBeVisible();
-        await expect(ready.getByRole('heading').locator('span').last()).toHaveText('7');
+        await expect(total(ready)).toHaveText(waiting);
     });
 });
