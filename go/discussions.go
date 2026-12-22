@@ -12,13 +12,18 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
+	"go.laravel.com/config"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 	"go.laravel.com/queue"
 
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/discussions"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/discussion"
 	"halogenhq.dev/halogen/internal/doctor"
+	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -255,7 +260,7 @@ func deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) 
 }
 
 func (p *panel) deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) error {
-	recipient, toast, err := p.reached(ctx, user, d)
+	_, recipient, toast, err := p.reached(ctx, user, d)
 	if err != nil || recipient == nil {
 		return err
 	}
@@ -272,30 +277,34 @@ func (p *panel) deliverDiscussion(ctx context.Context, user string, d discussion
 	return err
 }
 
-func (p *panel) reached(ctx context.Context, key string, d discussion.Delivery) (auth.Authenticatable, schema.Notification, error) {
+// The context is in the user's preferred language, or else the panel's, never the author's.
+func (p *panel) reached(ctx context.Context, key string, d discussion.Delivery) (context.Context, auth.Authenticatable, schema.Notification, error) {
 	if p.discussions.store == nil || p.notifications.store == nil {
-		return nil, schema.Notification{}, fmt.Errorf("halogen: the %s panel has no discussions to deliver: add Discussions and DatabaseNotifications to the panel", p.id)
+		return nil, nil, schema.Notification{}, fmt.Errorf("halogen: the %s panel has no discussions to deliver: add Discussions and DatabaseNotifications to the panel", p.id)
 	}
 	users, err := p.discussions.store.users(ctx, []string{key})
 	if err != nil || len(users) == 0 {
-		return nil, schema.Notification{}, err
+		return nil, nil, schema.Notification{}, err
 	}
 	recipient := users[0]
 	_, req, err := restoreRequest(ctx, origin{Panel: p.id}, recipient)
 	if err != nil {
-		return nil, schema.Notification{}, err
+		return nil, nil, schema.Notification{}, err
 	}
-	reached, err := p.reach(req, recipient, d.ContextType, d.ContextKey, optional.Value(d.Tenant))
+	reading := recipientContext(lang.WithLocale(req, p.languages.panelLocale), recipient)
+	reached, err := p.reach(reading, recipient, d.ContextType, d.ContextKey, optional.Value(d.Tenant))
 	if err != nil || reached == nil {
-		return nil, schema.Notification{}, err
+		return nil, nil, schema.Notification{}, err
 	}
 	toast := d.Notification
+	toast.Title = p.discussionTitle(reading, DiscussionReason(d.Reason), d.Author, reached.title)
 	toast.Actions = slices.Clone(toast.Actions)
 	for i := range toast.Actions {
+		toast.Actions[i].Label = p.trans(reading, "discussions.notifications.open", nil)
 		toast.Actions[i].URL = &reached.link
 	}
 
-	return recipient, toast, nil
+	return reading, recipient, toast, nil
 }
 
 // SendDiscussionEmail is the job that mails a discussion's notification to
@@ -351,7 +360,7 @@ func (j SendDiscussionEmail[U]) Handle(ctx context.Context) error {
 	if !p.discussions.isMailed(DiscussionReason(j.delivery.Reason)) {
 		return nil
 	}
-	recipient, toast, err := p.reached(ctx, j.User, j.delivery)
+	reading, recipient, toast, err := p.reached(ctx, j.User, j.delivery)
 	if err != nil || recipient == nil {
 		return err
 	}
@@ -360,13 +369,13 @@ func (j SendDiscussionEmail[U]) Handle(ctx context.Context) error {
 		return errors.New("halogen: the discussions' email goes to a mail.Recipient: give the panel's user type a MailAddress method")
 	}
 
-	return mail.To(to).Send(ctx, discussionEmail(p.viewNamespace(), toast))
+	return mail.To(to).Locale(i18n.Locale(reading)).Send(reading, discussionEmail(p.viewNamespace(), toast))
 }
 
 // DiscussionEmail is a discussion's notification by email, which a panel
 // with DiscussionMail sends from a SendDiscussionEmail: who mentioned the
 // user or replied, and where, the start of the message, and the link to the
-// page they reach the discussion on.
+// page they reach the discussion on, in the user's language.
 type DiscussionEmail struct {
 	// Title is the notification's title, the email's subject.
 	Title string
@@ -380,8 +389,15 @@ type DiscussionEmail struct {
 }
 
 // Build returns the email.
-func (e DiscussionEmail) Build(context.Context) mail.Message {
-	return mail.Message{Subject: e.Title, View: e.view, Data: e}
+func (e DiscussionEmail) Build(ctx context.Context) mail.Message {
+	return mail.Message{Subject: e.Title, View: e.view, Data: struct {
+		DiscussionEmail
+		Reason, LinkHint string
+	}{
+		DiscussionEmail: e,
+		Reason:          localize.Replace(messages.Message(ctx, "mail.discussion.reason"), map[string]string{"app": config.From(ctx).App.Name}),
+		LinkHint:        messages.Message(ctx, "mail.link"),
+	}}
 }
 
 func discussionEmail(namespace string, toast schema.Notification) DiscussionEmail {

@@ -128,7 +128,7 @@ func (p *panel) sendVerificationLink(r *web.Request, user auth.Authenticatable) 
 	verifiable, _ := user.(auth.MustVerifyEmail)
 	recipient, _ := user.(mail.Recipient)
 	err := auth.SendVerificationLinkWith(r, &verifiable, func(ctx context.Context, _ *auth.MustVerifyEmail, link string) error {
-		return mail.To(recipient).Queue(ctx, auth.VerificationEmail{URL: link})
+		return mail.To(recipient).Locale(readerLocale(ctx, user)).Queue(ctx, auth.VerificationEmail{URL: link})
 	})
 	if err != nil {
 		return err

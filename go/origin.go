@@ -23,6 +23,7 @@ import (
 )
 
 // A run's jobs, callbacks and workflow steps write their messages in the locale of the request that started it.
+// Laravel's queue carries that locale too, but its fake runs a job without its payload, in APP_LOCALE.
 type origin struct {
 	Panel            string `json:"panel"`
 	Tenant           string `json:"tenant,omitzero"`

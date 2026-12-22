@@ -35,14 +35,16 @@ const (
 // keeps until it is delivered: the panel that delivers it, by its ID, the
 // discussion as the table keys it, the key, as text, of the tenant that the
 // message was posted under, why the message notifies the user, and the
-// notification, whose action the delivery points at the page that the user
-// reaches the discussion through.
+// notification. The delivery words its title and its action for the user, with
+// the name of the message's author, and points the action at the page that the
+// user reaches the discussion through.
 type Delivery struct {
 	Panel        string              `json:"panel"`
 	ContextType  string              `json:"context_type"`
 	ContextKey   string              `json:"context_key"`
 	Tenant       *string             `json:"tenant"`
 	Reason       string              `json:"reason"`
+	Author       string              `json:"author"`
 	Notification schema.Notification `json:"notification"`
 }
 

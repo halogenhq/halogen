@@ -326,6 +326,47 @@ func TestTheEditorsWhomAContributorAsksGetAnEmailToo(t *testing.T) {
 	}
 }
 
+func TestEachReaderHearsOfAMessageInTheirOwnLanguage(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	writer, reviewer, post := inReview(t, ctx)
+	chief, colleague := *tests.Staff(t, ctx, models.RoleAdmin), *tests.Hire(t, ctx, models.RoleAdmin, "chief@example.test")
+	asked := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post), halogentest.NewMessageInput("Can I cut the benchmarks?")).AssertCreated())
+
+	// The editor-in-chief reads English, and answers two readers of Vietnamese and one of English.
+	notifications, emails := notificationtest.New(client), mailtest.New(client)
+	halogentest.PostMessage(tests.AsUser(client, &chief), pageOf(post),
+		halogentest.NewMessageInput("Keep them.").ReplyTo(asked.Message.ID).Mention(reviewer).Mention(colleague)).AssertCreated()
+	for _, reader := range []struct {
+		user          models.User
+		title, action string
+	}{
+		{writer, "đã trả lời trong " + post.Title, "Mở"},
+		{reviewer, "đã nhắc tới bạn trong " + post.Title, "Mở"},
+		{colleague, "mentioned you in " + post.Title, "Open"},
+	} {
+		if err := halogentest.DeliverDiscussionNotification(t, ctx, notifications, &reader.user); err != nil {
+			t.Fatal(err)
+		}
+		stored := delivered(t, ctx, reader.user)
+		if len(stored) != 1 || !strings.HasSuffix(stored[0].Title, reader.title) || stored[0].Actions[0].Label != reader.action {
+			t.Errorf("%s reads %+v", reader.user.Name, stored)
+		}
+	}
+
+	for _, mailed := range []struct {
+		user          models.User
+		title, reason string
+	}{
+		{reviewer, "đã nhắc tới bạn trong", "Bạn nhận được email này vì"},
+		{colleague, "mentioned you in", "You get this email because"},
+	} {
+		emails.AssertSent(func(_ halogen.DiscussionEmail, email *mail.Email) bool {
+			return email.HasTo(mailed.user.Email) && strings.Contains(email.Subject, mailed.title) && strings.Contains(email.HTML, mailed.reason)
+		})
+	}
+}
+
 func TestAnEmailWaitingOnTheQueueToSomeoneWhoLostThePostIsDropped(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

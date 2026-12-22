@@ -14,8 +14,8 @@
 | T82.2 | **`main` at `0.6.0-dev.0`** (D81), from the branch `build/0.6.0-dev`. | the manifests | done |
 | T82.3 | **Go's previous and next record on MySQL and MariaDB.** Every record answers the same place and neighbours in a list sorted by a date or a relationship. It fails the nightly round, and no release has it. | `go/internal/bind/neighbours.go` | done |
 | T82.4 | **The Rust assistant on Halogen's own clients,** as 0.5 has them, while laravel/rust-framework#1304 and #1339 are open. Both are in 0.5.0, and [the SDK's public API avoids neither whole](p56-generative-ui-and-assistant.md#the-provider-layer). | `rust/halogen/src/assistant` | done |
-| T82.5 | **Halogen's own mails in the reader's language:** the sign-in code, the email change and a discussion's notice, whose title is worded on delivery. | the mails and notifications of both languages | todo |
-| T82.6 | **Go's queue carries the language.** `Locale` in `go/origin.go` goes once an empty language no longer stands for something else. | `go/origin.go` | todo |
+| T82.5 | **Halogen's own mails in the reader's language:** the sign-in code, the email change and a discussion's notice, whose title is worded on delivery. | the mails and notifications of both languages | done |
+| T82.6 | **Go's queue carries the language.** `Locale` in `go/origin.go` goes once an empty language no longer stands for something else. | `go/origin.go` | dropped: Laravel's queue fake runs a job without its payload, and an empty `Locale` says that no request started the work |
 | T82.7 | **The 0.6 upgrade guide as one account,** in the order in which a reader meets each change. | `docs/prologue/upgrade/0-6.md` | done |
 | T82.8 | **0.6.0, then the eight plugins on it.** | the release workflow, the plugins' repositories | todo: on the maintainer's word |
 | T82.9 | **What Laravel merges next:** API resources and OpenAPI, MCP, `RequirePassword`. Each replaces Halogen's own only where it covers what a host uses. | the API, `ai`, accounts | todo: once released |
