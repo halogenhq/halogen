@@ -1,6 +1,8 @@
 import {
     MAX_WIDTHS,
+    navigationItems,
     navigationPlace,
+    pathOf,
     watchSlowVisits,
     type BreadcrumbItem,
     type SubNavigationItem,
@@ -103,7 +105,8 @@ function Shell({
     const search = useCallback(() => openPalette(true), [openPalette]);
     const actionsBefore = useRenderHook('pageHeaderActionsBefore');
     const actionsAfter = useRenderHook('pageHeaderActionsAfter');
-    const slowVisit = useSlowVisit();
+    const slowUrl = useSlowVisit();
+    const slowVisit = slowUrl !== undefined;
     useRouteFocus(heading, pageTitle, slowVisit);
     useRecentRecordTracking();
     // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
@@ -201,7 +204,7 @@ function Shell({
                             )}
                             aria-busy={slowVisit || undefined}
                         >
-                            {slowVisit && <PageSkeleton />}
+                            {slowUrl !== undefined && <PageSkeleton url={slowUrl} />}
                             <div hidden={slowVisit} className="contents">
                                 <RenderHook hook="contentBefore" />
                                 {renderHooksOn(page).some(needsHeadingProps) ? (
@@ -261,20 +264,31 @@ function PageContent(props: ComponentProps<'div'>) {
 }
 
 function useSlowVisit() {
-    const [slow, setSlow] = useState(false);
-    useEffect(() => watchSlowVisits(setSlow), []);
-    return slow;
+    const [url, setUrl] = useState<string>();
+    useEffect(() => watchSlowVisits(setUrl), []);
+    return url;
 }
 
-function PageSkeleton() {
+// A page of the navigation has its title before it lands, from its item's label.
+function PageSkeleton({ url }: { url: string }) {
     const t = useTranslator();
+    const { path, homeUrl, navigation = [] } = usePanel();
+    const pathname = (address: string) => pathOf(address).split('?')[0];
+    const target = pathname(url);
+    const title =
+        !homeUrl && target === (path || '/')
+            ? t('pages.dashboard.title')
+            : navigationItems(navigation).find((item) => pathname(item.url) === target)?.label;
     return (
-        <div role="status" className="flex flex-col gap-region">
-            <span className="sr-only">{t('controls.pending')}</span>
-            <Skeleton aria-hidden className="h-8 w-48" />
-            <Skeleton aria-hidden className="h-8 w-full max-w-96" />
-            <Skeleton aria-hidden className="h-80 w-full" />
-        </div>
+        <>
+            {title && <h1 className="page-title">{title}</h1>}
+            <div role="status" className="flex flex-col gap-region">
+                <span className="sr-only">{t('controls.pending')}</span>
+                {!title && <Skeleton aria-hidden className="h-8 w-48" />}
+                <Skeleton aria-hidden className="h-8 w-full max-w-96" />
+                <Skeleton aria-hidden className="h-80 w-full" />
+            </div>
+        </>
     );
 }
 

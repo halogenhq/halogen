@@ -107,28 +107,36 @@ describe("a page's own props", () => {
 });
 
 describe('the page heading', () => {
-    it('focuses the heading once a slow visit removes the skeleton', async () => {
-        const { page } = renderLayout('/admin/categories');
-        const visit = {
-            id: 'visit-1',
-            url: new URL('/admin/categories', location.href),
-            method: 'get',
-            only: [],
-            except: [],
-            reset: [],
-        };
-        act(() => {
-            document.dispatchEvent(new CustomEvent('inertia:before', { detail: { visit } }));
-        });
-        await waitFor(() => expect(screen.queryByRole('heading', { level: 1 })).toBeNull());
-        act(() => {
-            document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'visit', page } }));
-        });
-        act(() => {
-            document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit } }));
-        });
-        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
-    });
+    it.each([
+        ['/admin/comments', 'Comments'],
+        ['/admin', 'Dashboard'],
+        ['/admin/comments/1', null],
+    ])(
+        'is the label of the item that a slow visit to %s goes to, and the page is focused as it lands',
+        async (to, label) => {
+            const { page } = renderLayout('/admin/categories');
+            const visit = {
+                id: 'visit-1',
+                url: new URL(to, location.href),
+                method: 'get',
+                only: [],
+                except: [],
+                reset: [],
+            };
+            act(() => {
+                document.dispatchEvent(new CustomEvent('inertia:before', { detail: { visit } }));
+            });
+            await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeTruthy());
+            expect(screen.queryByRole('heading', { level: 1 })?.textContent ?? null).toBe(label);
+            act(() => {
+                document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'visit', page } }));
+            });
+            act(() => {
+                document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit } }));
+            });
+            expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+        },
+    );
 
     it('keeps the skip link working while the heading waits for its notice', () => {
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
