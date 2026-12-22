@@ -12966,6 +12966,10 @@ export interface FilterBase {
      * The filter's key in `filter[name]`.
      */
     name: string;
+    /**
+     * Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.
+     */
+    promoted?: boolean;
 }
 /**
  * The belongs-to relationship of a `SelectFilter`, whose related records it offers.
@@ -13498,6 +13502,10 @@ export interface CustomFilter {
      */
     name: string;
     /**
+     * Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.
+     */
+    promoted?: boolean;
+    /**
      * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
      */
     props: unknown;
@@ -13735,6 +13743,10 @@ export interface OpenFilter {
      * The filter's key in `filter[name]`.
      */
     name: string;
+    /**
+     * Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.
+     */
+    promoted?: boolean;
     [k: string]: unknown;
 }
 /**

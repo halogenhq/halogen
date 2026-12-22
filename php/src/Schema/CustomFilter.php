@@ -14,5 +14,6 @@ final readonly class CustomFilter extends WireObject implements Filter
         public string $name,
         public mixed $props,
         public bool|Absent $alwaysOn = Absent::Property,
+        public bool|Absent $promoted = Absent::Property,
     ) {}
 }

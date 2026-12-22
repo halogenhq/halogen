@@ -21,6 +21,8 @@ type Props = {
     labels: FilterLabels;
     // The chips that the server gives a custom filter's input, by filter name.
     indicators?: Record<string, FilterIndicator[]>;
+    // The filters that say so beside the search already, where the list has room for them.
+    promoted?: Filter[];
     optionsUrl: string;
     onChange: (name: string, value: FilterValue | undefined) => void;
     onReset: () => void;
@@ -28,7 +30,16 @@ type Props = {
 
 // A chip opens its filter, which applies as it changes, and its button removes it. A custom filter's indicator that
 // names a field of its form clears that field alone, and one that isn't removable has no button.
-export function FilterIndicators({ filters, values, labels, indicators = {}, optionsUrl, onChange, onReset }: Props) {
+export function FilterIndicators({
+    filters,
+    values,
+    labels,
+    indicators = {},
+    promoted = [],
+    optionsUrl,
+    onChange,
+    onReset,
+}: Props) {
     const t = useTranslator();
     // The chip whose filter is open, which stays while it is, though the filter keeps nothing yet, or no longer.
     const [open, setOpen] = useState<{ filter: string; chip: number; added: boolean } | null>(null);
@@ -59,6 +70,9 @@ export function FilterIndicators({ filters, values, labels, indicators = {}, opt
         return [{ label, onRemove: clearing(filter.name) }];
     };
 
+    // A filter whose chips say more than its button does keeps them.
+    const isShownAbove = (filter: Filter) => promoted.includes(filter) && !indicators[filter.name]?.length;
+
     const chips = filters.flatMap((filter): FilterChip[] => {
         const shown = said(filter).map((chip, place) => ({ ...chip, place }));
         const opened = open?.filter === filter.name ? open : null;
@@ -67,6 +81,7 @@ export function FilterIndicators({ filters, values, labels, indicators = {}, opt
         return shown.map(({ place, ...chip }) => ({
             ...chip,
             key: `${filter.name}-${place}`,
+            className: isShownAbove(filter) ? '@4xl/list:hidden' : undefined,
             editor: isOnOff(filter) ? undefined : (
                 <QuickFilter
                     filter={filter}
@@ -110,7 +125,10 @@ export function FilterIndicators({ filters, values, labels, indicators = {}, opt
         else setOpen({ filter: name, chip: 0, added: true });
     };
     return (
-        <FilterChips chips={chips}>
+        <FilterChips
+            chips={chips}
+            className={chips.every(({ className }) => className) ? '@4xl/list:hidden' : undefined}
+        >
             {addable.length > 0 && (
                 <AddFilterMenu
                     filters={addable}

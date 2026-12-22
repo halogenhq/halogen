@@ -82,7 +82,7 @@ function FilterPopover({
             >
                 <FiltersForm
                     ref={form}
-                    table={{ filters: [filter], filtersFormColumns: 1 }}
+                    table={{ filters: [filter], filtersFormColumns: { default: 1 } }}
                     layout="dropdown"
                     values={value === undefined ? {} : { [filter.name]: value }}
                     labels={{ [filter.name]: labels }}

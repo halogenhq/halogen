@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DateFilter } from '@/components/filters/date-filter';
 import { FilterCombobox } from '@/components/filters/filter-combobox';
 import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
+import { PromotedFilters } from '@/components/filters/promoted-filters';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { FiltersPanel } from '@/components/filters/table-filters';
 import { catalogOf } from '@/test/catalog';
@@ -191,5 +192,46 @@ describe('FiltersPanel', () => {
         const section = screen.getByRole('button', { name: 'Segment', expanded: true }).className.split(' ');
         expect(section).toContain('aria-expanded:bg-transparent');
         expect(section).not.toContain('aria-expanded:bg-muted');
+    });
+});
+
+describe('PromotedFilters', () => {
+    const stage: Filter = {
+        component: 'SelectFilter',
+        name: 'stage',
+        label: 'Stage',
+        options: { draft: 'Draft', published: 'Published' },
+    };
+    const mine: Filter = { component: 'QueryFilter', name: 'mine', label: 'My posts', toggle: true };
+    const promote = (values: Record<string, FilterValue>) => {
+        const onApply = vi.fn();
+        render(
+            <PromotedFilters
+                filters={[stage, mine]}
+                values={values}
+                labels={{ stage: { draft: 'Draft' } }}
+                optionsUrl="/admin/posts"
+                onApply={onApply}
+            />,
+        );
+        return onApply;
+    };
+
+    it('applies a choice at once and keeps the other filters', async () => {
+        const onApply = promote({ cover: '1' });
+        fireEvent.click(screen.getByRole('combobox', { name: 'Stage' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Draft' }));
+        expect(onApply).toHaveBeenCalledWith({ cover: '1', stage: 'draft' });
+        fireEvent.click(screen.getByRole('button', { name: 'My posts', pressed: false }));
+        expect(onApply).toHaveBeenLastCalledWith({ cover: '1', mine: '1' });
+    });
+
+    it('says what it keeps, and gives the focus back to its button as it is cleared', () => {
+        const onApply = promote({ stage: 'draft', mine: '1' });
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Stage: Draft' }));
+        expect(onApply).toHaveBeenCalledWith({ mine: '1' });
+        expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Stage: Draft' }));
+        fireEvent.click(screen.getByRole('button', { name: 'My posts', pressed: true }));
+        expect(onApply).toHaveBeenLastCalledWith({ stage: 'draft' });
     });
 });

@@ -3555,6 +3555,10 @@
                     "description": "The filter's key in `filter[name]`.",
                     "type": "string"
                 },
+                "promoted": {
+                    "description": "Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.",
+                    "type": "boolean"
+                },
                 "props": {
                     "description": "The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.",
                     "tsType": "unknown"
@@ -5035,6 +5039,10 @@
                 "name": {
                     "description": "The filter's key in `filter[name]`.",
                     "type": "string"
+                },
+                "promoted": {
+                    "description": "Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.",
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -6935,6 +6943,10 @@
                 "name": {
                     "description": "The filter's key in `filter[name]`.",
                     "type": "string"
+                },
+                "promoted": {
+                    "description": "Whether the list shows the filter as a button of its own beside its search, which applies as it changes. A table has at most three.",
+                    "type": "boolean"
                 }
             },
             "required": [

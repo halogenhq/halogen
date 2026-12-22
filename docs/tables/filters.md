@@ -291,7 +291,19 @@ These are the layouts, each a value of :rust[`FiltersLayout`]:go[the `schema.Fil
 | Before the table | `BeforeContent`, `BeforeContentCollapsible` | `FiltersLayoutBeforeContent`, `FiltersLayoutBeforeContentCollapsible` |
 | After the table | `AfterContent`, `AfterContentCollapsible` | `FiltersLayoutAfterContent`, `FiltersLayoutAfterContentCollapsible` |
 
-A collapsible layout has a button that hides the filters. When the table has little room, every layout goes back to the **Filters** button. On a phone, the button opens a sheet at the bottom of the screen.
+Filters before or after the table stay in view while the page scrolls. A collapsible layout has a button that hides the filters. When the table has little room, every layout goes back to the **Filters** button. On a phone, the button opens a sheet at the bottom of the screen.
+
+### Putting a filter beside the search
+
+A filter that your team uses all day may have a button of its own next to the search. Use :rust[`promoted`]:go[`Promoted`] on it:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/promoted]{meta='title="src/admin/resources/orders.rs" preview="A Status button beside the Filters button, open on its choices."'}
+
+::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/promoted]{meta='title="admin/orders.go"'}
+
+It works at once, and the button shows the chosen value. The filter also stays under **Filters** with the others, and that's where your team finds it when the table is narrow.
+
+You may promote up to three filters, and only when the others are in a panel or a modal. Otherwise, the panel won't start.
 
 ### Waiting for the Apply button
 
@@ -354,6 +366,7 @@ These methods go on a filter:
 | Label | `label` | `Label` | Change the filter's name. |
 | URL name | `name` | `Name` | Tell two filters on one column apart. |
 | In view | `always_visible` | `AlwaysVisible` | Keep the filter in view and move others under **Add filter**. |
+| Beside the search | `promoted` | `Promoted` | Give the filter a button of its own. |
 | Default | `default` | `Default` | Turn the filter on when the table opens. |
 | Choices | `options`, `enum_options`, `options_with` | `Options`, `EnumOptions`, `OptionsFunc` | List the choices of a select filter or load them. |
 | Several values | `multiple` | `Multiple` | Let your team choose more than one value. |

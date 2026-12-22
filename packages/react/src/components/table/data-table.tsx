@@ -1,5 +1,6 @@
 import { listUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
+import { promotedFilters } from '@halogenhq/core/filters';
 import {
     carriedList,
     listsTableOrder,
@@ -441,6 +442,7 @@ export function ListTable({
                         values={filters}
                         labels={labels}
                         indicators={filterIndicators ?? undefined}
+                        promoted={promotedFilters(resource.table)}
                         optionsUrl={listBase}
                         onChange={session.changeFilter}
                         onReset={session.reset}

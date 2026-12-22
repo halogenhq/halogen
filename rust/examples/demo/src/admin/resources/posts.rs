@@ -705,7 +705,8 @@ impl halogen::ResourceHooks for PostResource {
                 SelectFilter::new(Post::stage)
                     .enum_options()
                     .multiple()
-                    .placeholder("Any stage"),
+                    .placeholder("Any stage")
+                    .promoted(),
                 // Only writers sign posts, and the desk tells the freelancers from the staff writers.
                 SelectFilter::relationship(Post::user, User::name)
                     .label("Author")
@@ -722,6 +723,7 @@ impl halogen::ResourceHooks for PostResource {
                 QueryFilter::new("mine")
                     .label("My posts")
                     .toggle()
+                    .promoted()
                     .query_with(|query: Builder<Post>, user: &User| query.filter(Post::user_id.eq(user.id))),
                 // The desk finds the posts that have waited in review since before a day.
                 DateFilter::new(Post::submitted_at).label("Submitted for review"),

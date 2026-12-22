@@ -295,6 +295,7 @@
                                 {
                                     "name": "stage",
                                     "component": "SelectFilter",
+                                    "promoted": true,
                                     "$etc": true
                                 },
                                 {
@@ -318,6 +319,7 @@
                                 {
                                     "name": "mine",
                                     "component": "QueryFilter",
+                                    "promoted": true,
                                     "$etc": true
                                 },
                                 {

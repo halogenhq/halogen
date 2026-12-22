@@ -15,5 +15,6 @@ final readonly class OpenFilter extends WireObject implements Filter
         public string $name,
         public Map $extra = new Map,
         public bool|Absent $alwaysOn = Absent::Property,
+        public bool|Absent $promoted = Absent::Property,
     ) {}
 }

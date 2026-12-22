@@ -71,6 +71,12 @@ export function defersFilters(table: Pick<Table, 'deferFilters'>, layout: Filter
     return table.deferFilters ?? opensFilters(layout);
 }
 
+// The filters that the table shows as buttons of their own beside its search, which a layout that stands beside the
+// list shows already.
+export function promotedFilters(table: Pick<Table, 'filters' | 'filtersLayout'>): Filter[] {
+    return opensFilters(table.filtersLayout) ? table.filters.filter((filter) => filter.promoted === true) : [];
+}
+
 function isAlwaysOn(filter: Filter): boolean {
     return filter.alwaysOn === true;
 }

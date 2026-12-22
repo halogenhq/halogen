@@ -40,16 +40,25 @@ export interface FilterChip {
     editor?: ReactNode;
     // Removes what the chip says, or `null` for a chip that stays, as a fixed filter's.
     onRemove?: (() => void) | null;
+    className?: string;
 }
 
 // The indicators of the active filters, a chip each, whose button removes it, with `children` after them, such as a
 // Reset that removes them all.
-export function FilterChips({ chips, children }: { chips: FilterChip[]; children?: ReactNode }) {
+export function FilterChips({
+    chips,
+    className,
+    children,
+}: {
+    chips: FilterChip[];
+    className?: string;
+    children?: ReactNode;
+}) {
     const t = useTranslator();
     const list = (
         <ul className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label={t('table.filters.label')}>
             {chips.map((chip) => (
-                <li key={chip.key} className="filter-chip">
+                <li key={chip.key} className={cn('filter-chip', chip.className)}>
                     {chip.editor ?? <span data-filter-chip-label="">{chip.label}</span>}
                     {chip.onRemove && (
                         <Button
@@ -72,7 +81,7 @@ export function FilterChips({ chips, children }: { chips: FilterChip[]; children
     );
     if (!children) return list;
     return (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn('flex flex-wrap items-center gap-2', className)}>
             {list}
             {children}
         </div>

@@ -2440,7 +2440,7 @@ fn filter_forms() -> Vec<Built> {
         Built::table(
             Table::<Post>::new()
                 .columns((TextColumn::new(Post::title),))
-                .filters((status(), TernaryFilter::new(Post::featured)))
+                .filters((status(), TernaryFilter::new(Post::featured).promoted()))
                 .filters_layout(FiltersLayout::Modal)
                 .filters_form_width(Width::ExtraLarge)
                 .filters_form_max_height("24rem")

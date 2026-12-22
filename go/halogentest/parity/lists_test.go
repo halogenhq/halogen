@@ -94,7 +94,7 @@ func filterForms(t testing.TB) []conformance.Parts {
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title)).
-				Filters(status(p), table.NewTernaryFilter(&p.Featured)).
+				Filters(status(p), table.NewTernaryFilter(&p.Featured).Promoted()).
 				FiltersLayout(schema.FiltersLayoutModal).
 				FiltersFormWidth(schema.WidthXL).
 				FiltersFormMaxHeight("24rem")

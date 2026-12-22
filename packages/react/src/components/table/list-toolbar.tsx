@@ -10,6 +10,7 @@ import {
     type TableLayout,
     type TableQuery,
 } from '@halogenhq/core';
+import { promotedFilters } from '@halogenhq/core/filters';
 import {
     LIST_PROPS,
     LIST_SEARCH,
@@ -42,6 +43,8 @@ const DataTableBulkBar = lazyExport(() => import('@/components/table/data-table-
 const DataTableLive = lazyExport(() => import('@/components/table/data-table-live'), 'DataTableLive');
 const DataTablePolling = lazyExport(() => import('@/components/table/data-table-polling'), 'DataTablePolling');
 
+// Only a list that promotes some of its filters shows them.
+const PromotedFilters = lazyExport(() => import('@/components/filters/promoted-filters'), 'PromotedFilters');
 // Only a list with a board or a calendar shows it.
 const ListLayoutSwitch = lazyExport(() => import('@/components/table/list-layout-switch'), 'ListLayoutSwitch');
 
@@ -182,6 +185,7 @@ export function ListToolbar({
                   viewsMenu: narrow ? viewsMenu : undefined,
               }
             : undefined;
+    const promoted = promotedFilters(resource.table);
     const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
     // A row with nothing to show takes no room, while it keeps the polling and the selection bar mounted.
     const showsControls =
@@ -226,6 +230,13 @@ export function ListToolbar({
                                     onClear={clearSearch}
                                     hasShortcut={!embedded}
                                 />
+                            )}
+                            {!selecting && filters && promoted.length > 0 && (
+                                <div className="hidden shrink-0 items-center gap-2 @4xl/list:flex">
+                                    <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-24" />}>
+                                        <PromotedFilters {...filters} filters={promoted} />
+                                    </Suspense>
+                                </div>
                             )}
                             {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
                             {bulkBar && (

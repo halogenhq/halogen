@@ -137,6 +137,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 
 - A deferred filter waits for Apply.
 - A chip opens its own filter (`filters/quick-filter.tsx`), which applies at once whatever the table defers. A short list opens by itself, and any other control in a popover. The chip stays while its filter is open.
+- A promoted filter (`filters/promoted-filters.tsx`) is the same `QuickFilter` behind a button beside the search. Where the toolbar shows it, its chip is hidden.
 - A select filter shows a search field past `SEARCH_THRESHOLD` options, and only the options in view past `VIRTUALIZE_THRESHOLD`.
 - `./query-builder` reads and writes the rules under `filter[..]`, with the groups' depth and the rules' count that the schema allows.
 - A form filter and a custom filter draw with the form's own renderer.
