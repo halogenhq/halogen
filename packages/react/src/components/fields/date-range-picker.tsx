@@ -4,13 +4,13 @@ import {
     createDatePickerController,
     DatePicker,
     DatePickerContent,
-    DatePickerInput,
     DatePickerTrigger,
 } from '@ui-sdk/react/date-picker';
 import { CalendarIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import {
     calendarProps,
+    DateInput,
     inputWidth,
     POPUP,
     TimeControl,
@@ -18,11 +18,11 @@ import {
     usePickerZone,
     ZoneNote,
 } from '@/components/fields/date-time-picker';
-import { controlState, groupControlState } from '@/components/fields/control-state';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading } from '@/components/fields/field-label';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
+import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -120,7 +120,7 @@ export function DateRangePickerField({
                                         )}
                                         style={inputWidth(field.component)}
                                     >
-                                        <DatePickerInput
+                                        <DateInput
                                             end={isEnd}
                                             ref={(input) => {
                                                 inputs.current[isEnd ? 'end' : 'start'] = input;
@@ -134,7 +134,7 @@ export function DateRangePickerField({
                                             onKeyDown={(event) => event.key === 'Enter' && note()}
                                             aria-invalid={!!error}
                                             aria-describedby={describedBy}
-                                            render={<InputGroupInput className={groupControlState({ disabled })} />}
+                                            disabled={disabled}
                                         />
                                         <InputGroupAddon align="inline-end">
                                             {isEnd ? (

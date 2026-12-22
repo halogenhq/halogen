@@ -653,6 +653,8 @@
     "forms.fields.date.choose": "Chọn ngày cho :label",
     "forms.fields.date.previous_month": "Tháng trước",
     "forms.fields.date.next_month": "Tháng sau",
+    "forms.fields.date.month": "Tháng",
+    "forms.fields.date.year": "Năm",
     "forms.fields.date.time": "Giờ của :label",
     "forms.fields.date.range_incomplete": "Hãy nhập cả hai ngày: :label đang để trống.",
     "forms.fields.slider.low": "Đầu thấp của :label",

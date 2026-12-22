@@ -10,10 +10,16 @@ import {
     zoneNote,
     type Parts,
 } from '@halogenhq/core/date-time';
-import { DatePicker, DatePickerContent, DatePickerInput, DatePickerTrigger } from '@ui-sdk/react/date-picker';
+import {
+    DatePicker,
+    DatePickerContent,
+    DatePickerHint,
+    DatePickerInput,
+    DatePickerTrigger,
+} from '@ui-sdk/react/date-picker';
 import { TimeInput } from '@ui-sdk/react/time-input';
 import { CalendarIcon } from 'lucide-react';
-import { useState, type ChangeEvent, type CSSProperties } from 'react';
+import { useState, type ChangeEvent, type ComponentProps, type CSSProperties } from 'react';
 import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
@@ -146,13 +152,13 @@ function CalendarPicker(props: CalendarPickerProps) {
                 )}
                 style={inputWidth(component)}
             >
-                <DatePickerInput
+                <DateInput
                     id={id}
                     required={component.required}
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
-                    render={<InputGroupInput className={groupControlState({ disabled })} />}
+                    disabled={disabled}
                 />
                 {prefixIcon && (
                     <InputGroupAddon align="inline-start">
@@ -173,6 +179,37 @@ function CalendarPicker(props: CalendarPickerProps) {
                 <CalendarMonths />
             </DatePickerContent>
         </DatePicker>
+    );
+}
+
+// Shows the locale's format while it is empty, and describes the input with it.
+export function DateInput({
+    disabled,
+    'aria-describedby': describedBy,
+    ...props
+}: ComponentProps<typeof DatePickerInput> & { disabled: boolean }) {
+    return (
+        <DatePickerHint
+            render={(hint, { placeholder }) => (
+                <>
+                    <span {...hint} className="sr-only">
+                        {placeholder}
+                    </span>
+                    <DatePickerInput
+                        {...props}
+                        placeholder={placeholder}
+                        // The picker describes its input with the hint alone.
+                        render={(input) => (
+                            <InputGroupInput
+                                {...input}
+                                aria-describedby={[describedBy, hint.id].filter(Boolean).join(' ')}
+                                className={groupControlState({ disabled })}
+                            />
+                        )}
+                    />
+                </>
+            )}
+        />
     );
 }
 

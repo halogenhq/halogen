@@ -669,6 +669,8 @@
     "forms.fields.date.choose": "Choose a date for :label",
     "forms.fields.date.previous_month": "Previous month",
     "forms.fields.date.next_month": "Next month",
+    "forms.fields.date.month": "Month",
+    "forms.fields.date.year": "Year",
     "forms.fields.date.time": "Time of :label",
     "forms.fields.date.range_incomplete": "Enter both dates: :label is empty.",
     "forms.fields.slider.low": "Low end of :label",
