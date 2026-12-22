@@ -45,6 +45,30 @@ func TestNobodyRenamesOrDeletesTheSuperAdminRole(t *testing.T) {
 	client.ActingAs(&ada).PatchJSON("/admin/roles/"+key(editor.ID), map[string]any{"name": "super-admin"}).AssertInvalid("name")
 }
 
+func TestARoleEditorCannotDeleteARoleThatHoldsAnAbilityTheyLack(t *testing.T) {
+	client := newApp(t, panel())
+	ctx := client.Context()
+	seed(t, ctx, "admin")
+	// The writer's role holds PostPolicy::export, which Bao lacks.
+	writer := findRole(t, ctx, "admin", "writer")
+	reader := role(t, ctx, "admin", "reader", "PostPolicy::view_any")
+	remove := func(editor user, role spatie.Role) {
+		halogentest.CallAction(client.ActingAs(&editor).WithoutRedirects().Client, "/admin/roles/"+key(role.ID), "delete", nil)
+	}
+
+	halogentest.ReadList(t, client.ActingAs(&bao).Get("/admin/roles").AssertOK()).
+		AssertRecordForbidden(schema.RecordAbilityDelete, writer.ID)
+	remove(bao, writer)
+	remove(bao, reader)
+	if names := roleNames(t, ctx); !slices.Equal(names, []string{"editor", "super-admin", "writer"}) {
+		t.Errorf("the roles are %v", names)
+	}
+	remove(ada, writer)
+	if names := roleNames(t, ctx); !slices.Equal(names, []string{"editor", "super-admin"}) {
+		t.Errorf("the roles are %v", names)
+	}
+}
+
 func TestOnlyASuperAdminEditsTheSuperAdminRole(t *testing.T) {
 	client := newApp(t, panel())
 	ctx := client.Context()

@@ -67,7 +67,7 @@ The roles page's policy is `RolePolicy`, whose abilities a role grants like any 
 | `RolePolicy::view` | View a role |
 | `RolePolicy::create` | Create a role |
 | `RolePolicy::update` | Edit a role, except the super-admin role and, under a tenant, the application's roles, which are a super admin's |
-| `RolePolicy::delete` | Delete a role, except the super-admin role, which nobody deletes, and, under a tenant, the application's roles |
+| `RolePolicy::delete` | Delete a role whose abilities the user holds each, except the super-admin role, which nobody deletes, and, under a tenant, the application's roles |
 
 The Rust crate names them the same. Give a policy of your own another `Owner` than `RolePolicy`, since one grant would answer both.
 

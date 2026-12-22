@@ -111,7 +111,8 @@ func (p *Plugin[U]) isSuperAdminRole(role *Role) bool {
 // The roles page is open to whom the panel's roles grant RolePolicy's
 // abilities, which only a super admin holds at first. The super-admin role
 // and, under a tenant, the application's roles are a super admin's alone, and
-// nobody deletes the super-admin role.
+// nobody deletes the super-admin role. An editor deletes a role only when they
+// hold each of its abilities, as they give and take one.
 func (p *Plugin[U]) policy() halogen.Policy[Role, U] {
 	return halogen.Policy[Role, U]{
 		Owner:   "RolePolicy",
@@ -128,7 +129,14 @@ func (p *Plugin[U]) policy() halogen.Policy[Role, U] {
 				if p.isSuperAdminRole(role) {
 					return auth.Deny(lang.Get(ctx, "The :role role can't be deleted.", "role", role.Name))
 				}
-				return p.superAdminChanges(ctx, user, role)
+				if err := p.superAdminChanges(ctx, user, role); err != nil {
+					return err
+				}
+				message, err := p.refusal(ctx, user, role)
+				if err != nil || message == "" {
+					return err
+				}
+				return auth.Deny(message)
 			}
 		},
 	}

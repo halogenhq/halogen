@@ -10,9 +10,9 @@ use laravel::db::{self, Builder, col};
 use laravel::lang;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use spatie_permission::{GrantModel, Identifier, RoleModel};
+use spatie_permission::{Identifier, RoleModel};
 
-use crate::grants::{self, Grants, is_super_admin};
+use crate::grants::{is_super_admin, refusal};
 use crate::roles::{in_scope, matching, name_of, registrar, super_admin_name};
 use crate::scope::Scope;
 use crate::{PanelRole, PermissionsUser};
@@ -114,7 +114,6 @@ async fn assign<U: PermissionsUser, R: PanelRole>(
     let scope = Scope::current::<U>().await?;
     let registrar = registrar::<R>().await?;
     let super_admin = super_admin_name::<R>().await?;
-    let grants = grants::of::<U, R>(editor).await?;
     let chosen: Vec<R> = in_scope::<R>(R::query(), &scope)
         .filter(
             R::META
@@ -131,7 +130,7 @@ async fn assign<U: PermissionsUser, R: PanelRole>(
                     message: lang::get!("The role isn't one of this panel's."),
                 }));
             };
-            if let Some(message) = refusal::<R>(role, &grants, &super_admin).await? {
+            if let Some(message) = refusal::<U, R>(editor, role).await? {
                 return Ok(Err(Refusal { field, message }));
             }
         }
@@ -190,30 +189,6 @@ async fn assign<U: PermissionsUser, R: PanelRole>(
         halogen::action::changed(ActionChange::new("roles", "Roles", json!(before), json!(after)))?;
     }
     Ok(Ok(()))
-}
-
-/// Why the editor whose grants are `grants` can't give or take `role`: only a super admin gives the super-admin role,
-/// and only a role whose abilities the editor holds each.
-async fn refusal<R: PanelRole>(role: &R, grants: &Grants, super_admin: &str) -> laravel::Result<Option<String>> {
-    if grants.super_admin {
-        return Ok(None);
-    }
-    if is_super_admin(role, super_admin) {
-        return Ok(Some(lang::get!(
-            "Only a super admin gives or changes the :role role.",
-            role = super_admin
-        )));
-    }
-    let abilities = registrar::<R>().await?.role(role).await?.permissions().await?;
-    Ok(abilities
-        .iter()
-        .any(|ability| !grants.holds(ability.grant_name()))
-        .then(|| {
-            lang::get!(
-                "You can't give the :role role: you don't hold each of its abilities.",
-                role = role.grant_name()
-            )
-        }))
 }
 
 /// The key that Spatie's assignments hold of the user whose route key is `key`.

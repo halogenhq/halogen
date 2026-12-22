@@ -430,6 +430,34 @@ async fn a_user_editor_cannot_give_a_role_that_holds_an_ability_they_lack(app: A
 }
 
 #[laravel::test(app = create)]
+async fn a_role_editor_cannot_delete_a_role_that_holds_an_ability_they_lack(app: Application) -> laravel::Result<()> {
+    let (ada, bao) = (ada().await?, bao().await?);
+    let publishers = role("publishers", &["PostPolicy::view_any", "PostPolicy::delete"]).await?;
+    let readers = role("readers", &["PostPolicy::view_any"]).await?;
+    let retired = role("retired", &["PostPolicy::archive"]).await?;
+    let delete = |role: &Role, editor: &Member| {
+        app.post(format!("/admin/roles/{}/actions/delete", role.id))
+            .json(json!({}))
+            .acting_as(editor)
+    };
+
+    delete(&publishers, &bao).await.assert_forbidden();
+    app.post("/admin/roles/bulk-actions/delete")
+        .json(json!({ "keys": [publishers.id.to_string(), readers.id.to_string()] }))
+        .acting_as(&bao)
+        .await
+        .assert_redirect();
+    let left = Role::query().order_by(Role::name).pluck(Role::name).await?;
+    assert_eq!(left, ["editors", "publishers", "retired", "super-admin"]);
+
+    for role in [&publishers, &retired] {
+        delete(role, &ada).await.assert_redirect();
+    }
+    assert_eq!(Role::query().count().await?, 2);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn the_super_admin_role_keeps_its_last_holder(app: Application) -> laravel::Result<()> {
     let ada = ada().await?;
     let super_admin = Role::query()

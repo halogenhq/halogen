@@ -128,10 +128,6 @@ type refusal struct {
 // gives, and takes those that it takes but doesn't give, as editor may, and
 // reports the change to the activity log.
 func (p *Plugin[U]) assign(ctx context.Context, editor *U, users *halogen.Resource[U, U], key string, input RolesInput) (*refusal, error) {
-	grants, err := p.grantsOf(ctx, editor)
-	if err != nil {
-		return nil, err
-	}
 	roles, err := p.inScope(ctx).WhereIn("id", slices.Concat(input.Give, input.Take)).Get(ctx)
 	if err != nil {
 		return nil, err
@@ -149,7 +145,7 @@ func (p *Plugin[U]) assign(ctx context.Context, editor *U, users *halogen.Resour
 			if !ok {
 				return &refusal{chosen.field, lang.Get(ctx, "The role isn't one of this panel's.")}, nil
 			}
-			message, err := p.refusal(ctx, &role, grants)
+			message, err := p.refusal(ctx, editor, &role)
 			if err != nil {
 				return nil, err
 			}
@@ -215,29 +211,6 @@ func (p *Plugin[U]) assign(ctx context.Context, editor *U, users *halogen.Resour
 	}
 
 	return nil, action.Changed(ctx, action.NewChange("roles", "Roles", before, after))
-}
-
-// refusal says why the editor whose grants are grants can't give or take
-// role: only a super admin gives the super-admin role, and an editor gives a
-// role only when they hold each of its abilities.
-func (p *Plugin[U]) refusal(ctx context.Context, role *Role, grants *grants) (string, error) {
-	switch {
-	case grants.superAdmin:
-		return "", nil
-	case p.isSuperAdminRole(role):
-		return lang.Get(ctx, "Only a super admin gives or changes the :role role.", "role", role.Name), nil
-	}
-	abilities, err := abilities[U]{p}.granted(ctx, role)
-	if err != nil {
-		return "", err
-	}
-	for _, name := range abilities {
-		if !grants.holds(name) {
-			return lang.Get(ctx, "You can't give the :role role: you don't hold each of its abilities.", "role", role.Name), nil
-		}
-	}
-
-	return "", nil
 }
 
 // isLastHolder reports whether one user alone holds role in the panel's

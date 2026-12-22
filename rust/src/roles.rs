@@ -69,7 +69,8 @@ impl ResourceConfiguration for RoleRegistration {
 
 /// Who manages the panel's roles: whom the panel's roles grant `RolePolicy::view_any` and the rest, which only a super
 /// admin holds at first. A role that the application owns under a tenant's panel, and the super-admin role, are a super
-/// admin's alone, and nobody deletes the super-admin role.
+/// admin's alone, and nobody deletes the super-admin role. An editor deletes a role only when they hold each of its
+/// abilities, as they give and take one.
 pub struct RolePolicy;
 
 impl RolePolicy {
@@ -112,14 +113,14 @@ impl RolePolicy {
                 role = super_admin
             )));
         }
-        let grants = grants::of::<U, R>(user).await?;
-        Ok(if is_the_applications(role) && !grants.super_admin {
-            Access::deny(lang::get!(
+        if is_the_applications(role) && !grants::of::<U, R>(user).await?.super_admin {
+            return Ok(Access::deny(lang::get!(
                 "This role is the whole application's, which only a super admin changes."
-            ))
-        } else {
-            Access::allow()
-        })
+            )));
+        }
+        Ok(grants::refusal::<U, R>(user, role)
+            .await?
+            .map_or_else(Access::allow, Access::deny))
     }
 }
 
