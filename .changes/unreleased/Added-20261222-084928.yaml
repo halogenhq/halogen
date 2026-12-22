@@ -1,0 +1,3 @@
+kind: Added
+body: 'A sparkline of related records over time in a list and on a View page, in Rust and Go: `SparklineColumn::trend(Customer::orders, Order::placed_at).per(Interval::Month).last(12)` and `SparklineEntry` (`table.NewSparklineColumn(&c.Orders, "placed_at")` and `entries.NewSparklineEntry`) read every record''s values in one query, and `loaded` (`NewLoadedSparklineColumn`) takes them from elsewhere.'
+time: 2026-12-22T08:49:28.716991+07:00
