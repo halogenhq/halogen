@@ -15,7 +15,7 @@
             "response": { "status": 302, "redirect": "/admin/forge/posts" }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/posts/4/edit", "inertia": true },
+            "request": { "method": "GET", "path": "/admin/forge/posts/4/edit" },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
