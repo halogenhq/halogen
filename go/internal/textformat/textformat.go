@@ -4,7 +4,6 @@
 package textformat
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"reflect"
