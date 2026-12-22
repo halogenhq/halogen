@@ -175,6 +175,6 @@ func invite(ctx context.Context, colleague *models.User) (*models.User, error) {
 type Invitation struct{ Subject, Text, URL string }
 
 // Build returns the invitation to the magazine.
-func (m Invitation) Build() mail.Message {
+func (m Invitation) Build(context.Context) mail.Message {
 	return mail.Message{Subject: m.Subject, Text: m.Text}
 }

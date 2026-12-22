@@ -259,7 +259,7 @@ func userChannel(key string) broadcast.Channel {
 
 // Messages returns the notification's message for the panel's notifications,
 // as Laravel's notifications build one for each user.
-func (n *Notification) Messages(any) (notification.Messages, error) {
+func (n *Notification) Messages(context.Context, any) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{databasenotifications.Message(n.toast)}}, nil
 }
 

@@ -228,6 +228,6 @@ type TestEmail struct {
 }
 
 // Build returns the test email's message.
-func (m TestEmail) Build() mail.Message {
+func (m TestEmail) Build(context.Context) mail.Message {
 	return mail.Message{From: mail.Addr(m.From), Subject: m.Subject, Text: m.Text}
 }

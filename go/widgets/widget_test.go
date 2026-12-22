@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"

@@ -80,7 +80,7 @@ func TestTheErrorOverABlocksMostNamesItInTheRequestsLocale(t *testing.T) {
 	}
 	for locale, want := range map[string]string{
 		"en": "The sections field holds at most 1 Sponsor block.",
-		"vi": "The sections field holds at most 1 Nhà tài trợ block.",
+		"vi": "Trường sections chỉ chứa tối đa 1 khối Nhà tài trợ.",
 	} {
 		values := sent(t, `{"sections":[{"type":"sponsor","data":{"name":"Ferris"}},{"type":"sponsor","data":{"name":"Gopher"}}]}`)
 		_, err := modal[letter](catalog.In(t, locale), values, bound.Inputs)

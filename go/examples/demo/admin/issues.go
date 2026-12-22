@@ -369,7 +369,7 @@ type IssueLead struct {
 }
 
 // Build returns the issue's message.
-func (m IssueEmail) Build() mail.Message {
+func (m IssueEmail) Build(context.Context) mail.Message {
 	return mail.Message{Subject: m.Subject, View: "mails.issue", Data: m}
 }
 

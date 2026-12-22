@@ -211,7 +211,7 @@ type EmailAuthenticationCode struct {
 }
 
 // Build returns the sign-in mail.
-func (e EmailAuthenticationCode) Build() mail.Message {
+func (e EmailAuthenticationCode) Build(context.Context) mail.Message {
 	return mail.Message{
 		Subject: "Your sign-in code",
 		Text:    fmt.Sprintf("Enter %s to finish signing in. The code expires in %d minutes. If you didn't try to sign in, change your password.", e.Code, e.ExpiresInMinutes),

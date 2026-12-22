@@ -282,7 +282,7 @@ func (b *Builder) Items(items ...*Item) *Builder {
 // settings, takes from the second those that the first leaves unset, and
 // takes the items of both.
 func (b *Builder) Group(group *Group, items ...*Item) *Builder {
-	index := slices.IndexFunc(b.groups, func(known *Group) bool { return known.label.Equal(group.label) })
+	index := slices.IndexFunc(b.groups, func(known *Group) bool { return known.label.English() == group.label.English() })
 	if index < 0 {
 		// A copy, since a host may add one group to the builders of many
 		// requests.
