@@ -262,11 +262,16 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
             }
             const button = names.length ? enabledButton(names[0]) : undefined;
             if (button) {
-                names.shift();
+                const name = names.shift()!;
                 control = button;
                 button.click();
-                // A press that opens nothing, as one that adds an item.
-                if (!names.length) setTimeout(() => setOpened(true), 500);
+                setTimeout(() => {
+                    // A table draws its rows again once it knows its width, which drops the button that was pressed.
+                    if (!button.isConnected && !popup) names.unshift(name);
+                    // A press that opens nothing, as one that adds an item.
+                    else if (!names.length) setOpened(true);
+                    look();
+                }, 500);
             }
             if (popup?.isConnected || names.length || !control) return;
             const last = [...document.querySelectorAll<HTMLElement>(POPUP)].at(-1);
