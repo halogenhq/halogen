@@ -676,7 +676,7 @@ export interface ConversationMessageWrite {
               SharedContext
           ];
     /**
-     * The message, which isn't blank. The spaces at its ends count towards its length.
+     * The message, which isn't blank. The server drops the spaces at its ends first.
      */
     text: string;
 }

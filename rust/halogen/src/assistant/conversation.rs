@@ -339,7 +339,7 @@ impl<U: PanelUser> Assisted<U> {
             None => None,
         };
         let write: ConversationMessageWrite = read(blank("text", body))?;
-        let text = write.text;
+        let text = write.text.trim().to_owned();
         self.check(&text, &write.context)?;
         let assistant = self.assistant();
         let Some(provider) = assistant.provider_for(&self.user).await? else {
@@ -593,7 +593,7 @@ impl<U: PanelUser> Assisted<U> {
 
     fn check(&self, text: &str, context: &[SharedContext]) -> laravel::Result<()> {
         let mut invalid = InvalidInput::new();
-        if text.trim().is_empty() {
+        if text.is_empty() {
             invalid = invalid.with("text", self.panel.trans("assistant.errors.empty", &[]));
         }
         if text.chars().count() > MESSAGE_LENGTH {

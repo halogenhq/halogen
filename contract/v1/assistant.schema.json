@@ -203,7 +203,7 @@
                     "maxItems": 10
                 },
                 "text": {
-                    "description": "The message, which isn't blank. The spaces at its ends count towards its length.",
+                    "description": "The message, which isn't blank. The server drops the spaces at its ends first.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 10000

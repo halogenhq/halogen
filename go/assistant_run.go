@@ -246,8 +246,9 @@ func (p *panel) readMessage(r *web.Request) (schema.ConversationMessageWrite, er
 	if err != nil {
 		return message, err
 	}
+	message.Text = strings.TrimSpace(message.Text)
 	switch {
-	case strings.TrimSpace(message.Text) == "":
+	case message.Text == "":
 		return message, refusedInput("text", p.trans(r, "assistant.errors.empty", nil))
 	case len([]rune(message.Text)) > maxMessageLength:
 		return message, refusedInput("text", p.trans(r, "assistant.errors.too_long", map[string]string{"max": strconv.Itoa(maxMessageLength)}))
