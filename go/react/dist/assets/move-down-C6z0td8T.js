@@ -1,0 +1,1 @@
+import{r as e}from"./react-CXktnfK-.js";var t={name:`move-down`,size:24,node:[[`path`,{d:`m8 18 4 4 4-4`,key:`bh5tu3`}],[`path`,{d:`M12 2v20`,key:`t6zp3m`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

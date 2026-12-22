@@ -1,0 +1,1 @@
+import{r as e}from"./react-CXktnfK-.js";var t={name:`letter-d`,size:24,node:[[`path`,{d:`M11 4a8 8 0 0 1 0 16H6.406A.406.406 0 0 1 6 19.594V4.406A.406.406 0 0 1 6.406 4z`,key:`1aailt`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

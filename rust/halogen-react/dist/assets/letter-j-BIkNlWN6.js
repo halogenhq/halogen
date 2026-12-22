@@ -1,1 +1,0 @@
-import{r as e}from"./react-BvDFM2Lq.js";var t={name:`letter-j`,size:24,node:[[`path`,{d:`M17 4v11a5 5 0 0 1-10 0`,key:`4n08cf`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

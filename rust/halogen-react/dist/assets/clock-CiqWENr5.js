@@ -1,1 +1,0 @@
-import{r as e}from"./react-BvDFM2Lq.js";var t={name:`clock`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}],[`path`,{d:`M12 6v6l4 2`,key:`mmk7yg`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
