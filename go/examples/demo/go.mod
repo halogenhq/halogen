@@ -3,13 +3,13 @@ module demo
 go 1.27
 
 require (
-	github.com/halogenhq/halogen-backup/go v0.0.0-20261219081621-8d922eadaa6d
-	github.com/halogenhq/halogen-health/go v0.0.0-20261219081617-5ac54952a359
-	github.com/halogenhq/halogen-media-library/go v0.0.0-20261219081605-61f331e2b45d
-	github.com/halogenhq/halogen-operations/go v0.0.0-20261219081612-bd072386b5cc
-	github.com/halogenhq/halogen-permissions/go v0.0.0-20261219233702-635735d2955a
+	github.com/halogenhq/halogen-backup/go v0.0.0-20261222142335-54bea74997e1
+	github.com/halogenhq/halogen-health/go v0.0.0-20261222142154-c79f75e54925
+	github.com/halogenhq/halogen-media-library/go v0.0.0-20261222142336-4c8fd874ef38
+	github.com/halogenhq/halogen-operations/go v0.0.0-20261222142153-b0a1075b486f
+	github.com/halogenhq/halogen-permissions/go v0.0.0-20261222142154-662e03b2bf17
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
-	github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc
+	github.com/halogenhq/halogen-tags/go v0.0.0-20261222142116-eb60abbebdf0
 	github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.60.0
@@ -124,3 +124,6 @@ require (
 replace halogenhq.dev/halogen => ../..
 
 replace redirects => ./plugins/redirects
+
+// Until Spatie releases for Laravel 0.5.
+replace github.com/spatie/laravel-backup-go => github.com/datlechin/laravel-backup-go v0.0.0-20261222140220-bd830c094aff
