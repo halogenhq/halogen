@@ -441,7 +441,10 @@ async fn a_role_editor_cannot_delete_a_role_that_holds_an_ability_they_lack(app:
             .acting_as(editor)
     };
 
-    delete(&publishers, &bao).await.assert_forbidden();
+    delete(&publishers, &bao)
+        .await
+        .assert_forbidden()
+        .assert_see("You can't delete the publishers role: you don't hold each of its abilities.");
     app.post("/admin/roles/bulk-actions/delete")
         .json(json!({ "keys": [publishers.id.to_string(), readers.id.to_string()] }))
         .acting_as(&bao)

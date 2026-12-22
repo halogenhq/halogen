@@ -7,6 +7,7 @@ import (
 
 	spatie "github.com/spatie/laravel-permission-go"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -52,13 +53,14 @@ func TestARoleEditorCannotDeleteARoleThatHoldsAnAbilityTheyLack(t *testing.T) {
 	// The writer's role holds PostPolicy::export, which Bao lacks.
 	writer := findRole(t, ctx, "admin", "writer")
 	reader := role(t, ctx, "admin", "reader", "PostPolicy::view_any")
-	remove := func(editor user, role spatie.Role) {
-		halogentest.CallAction(client.ActingAs(&editor).WithoutRedirects().Client, "/admin/roles/"+key(role.ID), "delete", nil)
+	remove := func(editor user, role spatie.Role) *webtest.Response {
+		return halogentest.CallAction(client.ActingAs(&editor).WithoutRedirects().Client, "/admin/roles/"+key(role.ID), "delete", nil)
 	}
 
 	halogentest.ReadList(t, client.ActingAs(&bao).Get("/admin/roles").AssertOK()).
 		AssertRecordForbidden(schema.RecordAbilityDelete, writer.ID)
-	remove(bao, writer)
+	remove(bao, writer).AssertForbidden().
+		AssertSee("You can't delete the writer role: you don't hold each of its abilities.")
 	remove(bao, reader)
 	if names := roleNames(t, ctx); !slices.Equal(names, []string{"editor", "super-admin", "writer"}) {
 		t.Errorf("the roles are %v", names)

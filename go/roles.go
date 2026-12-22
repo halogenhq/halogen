@@ -132,11 +132,10 @@ func (p *Plugin[U]) policy() halogen.Policy[Role, U] {
 				if err := p.superAdminChanges(ctx, user, role); err != nil {
 					return err
 				}
-				message, err := p.refusal(ctx, user, role)
-				if err != nil || message == "" {
+				if holds, err := p.holdsEachOf(ctx, user, role); err != nil || holds {
 					return err
 				}
-				return auth.Deny(message)
+				return auth.Deny(lang.Get(ctx, "You can't delete the :role role: you don't hold each of its abilities.", "role", role.Name))
 			}
 		},
 	}

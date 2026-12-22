@@ -118,9 +118,13 @@ impl RolePolicy {
                 "This role is the whole application's, which only a super admin changes."
             )));
         }
-        Ok(grants::refusal::<U, R>(user, role)
-            .await?
-            .map_or_else(Access::allow, Access::deny))
+        if !grants::holds_each_of(user, role).await? {
+            return Ok(Access::deny(lang::get!(
+                "You can't delete the :role role: you don't hold each of its abilities.",
+                role = role.grant_name()
+            )));
+        }
+        Ok(Access::allow())
     }
 }
 

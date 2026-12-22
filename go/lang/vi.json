@@ -30,6 +30,7 @@
     "View": "Xem",
     "What the policies may allow, not what they will": "Những gì chính sách có thể cho phép, không phải những gì chắc chắn được cho phép",
     "Whole application": "Toàn ứng dụng",
+    "You can't delete the :role role: you don't hold each of its abilities.": "Bạn không thể xóa vai trò :role: bạn không có đủ từng quyền của vai trò đó.",
     "You can't give the :role role: you don't hold each of its abilities.": "Bạn không thể trao vai trò :role: bạn không có đủ từng quyền của vai trò đó.",
     "You give a role only when you hold each of its abilities.": "Bạn chỉ trao một vai trò khi bạn có từng quyền của vai trò đó."
 }

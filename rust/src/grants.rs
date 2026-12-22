@@ -36,8 +36,8 @@ async fn held<R: PanelRole>(subject: Subject) -> laravel::Result<Arc<Grants>> {
     laravel::once_for(Key(subject), |Key(subject)| async move { read::<R>(subject).await }).await
 }
 
-/// Why `editor` can't give, take or delete `role`: only a super admin does so with the super-admin role, and any other
-/// role takes an editor who holds each of its abilities.
+/// Why `editor` can't give or take `role`: only a super admin does so with the super-admin role, and any other role
+/// takes an editor who holds each of its abilities.
 pub(crate) async fn refusal<U: PermissionsUser, R: PanelRole>(editor: &U, role: &R) -> laravel::Result<Option<String>> {
     if of::<U, R>(editor).await?.super_admin {
         return Ok(None);
@@ -49,12 +49,17 @@ pub(crate) async fn refusal<U: PermissionsUser, R: PanelRole>(editor: &U, role: 
             role = super_admin
         )));
     }
-    Ok(beyond::<U, R>(editor).await?.contains(&role.grant_key()).then(|| {
+    Ok((!holds_each_of(editor, role).await?).then(|| {
         lang::get!(
             "You can't give the :role role: you don't hold each of its abilities.",
             role = role.grant_name()
         )
     }))
+}
+
+/// Whether `editor` holds each ability of `role`, as a super admin does.
+pub(crate) async fn holds_each_of<U: PermissionsUser, R: PanelRole>(editor: &U, role: &R) -> laravel::Result<bool> {
+    Ok(!beyond::<U, R>(editor).await?.contains(&role.grant_key()))
 }
 
 /// The keys of the request's roles that hold an ability which `user` lacks, read once for each request, since the roles

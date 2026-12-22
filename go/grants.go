@@ -132,13 +132,10 @@ func (p *Plugin[U]) holderOf(ctx context.Context, user *U) holder {
 	return holder{subject: p.subjectOf((*user).AuthIdentifier()), team: team(ctx), superAdmin: p.superAdmin}
 }
 
-// refusal says why editor can't give, take or delete role: only a super admin
-// does so with the super-admin role, and any other role takes an editor who
-// holds each of its abilities.
+// refusal says why editor can't give or take role: only a super admin does so
+// with the super-admin role, and any other role takes an editor who holds each
+// of its abilities.
 func (p *Plugin[U]) refusal(ctx context.Context, editor *U, role *Role) (string, error) {
-	if editor == nil {
-		return lang.Get(ctx, "You can't give the :role role: you don't hold each of its abilities.", "role", role.Name), nil
-	}
 	grants, err := p.grantsOf(ctx, editor)
 	switch {
 	case err != nil || grants.superAdmin:
@@ -146,12 +143,22 @@ func (p *Plugin[U]) refusal(ctx context.Context, editor *U, role *Role) (string,
 	case p.isSuperAdminRole(role):
 		return lang.Get(ctx, "Only a super admin gives or changes the :role role.", "role", role.Name), nil
 	}
-	roles, err := beyond(ctx, p.holderOf(ctx, editor))
-	if err != nil || !roles[role.ID] {
+	if holds, err := p.holdsEachOf(ctx, editor, role); err != nil || holds {
 		return "", err
 	}
 
 	return lang.Get(ctx, "You can't give the :role role: you don't hold each of its abilities.", "role", role.Name), nil
+}
+
+// holdsEachOf reports whether editor holds each ability of role, as a super
+// admin does and a guest never.
+func (p *Plugin[U]) holdsEachOf(ctx context.Context, editor *U, role *Role) (bool, error) {
+	if editor == nil {
+		return false, nil
+	}
+	roles, err := beyond(ctx, p.holderOf(ctx, editor))
+
+	return err == nil && !roles[role.ID], err
 }
 
 // beyond reads the keys of the request's roles that hold an ability which a
