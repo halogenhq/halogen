@@ -17,6 +17,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -39,7 +40,7 @@ func errorsOf(t *testing.T, build func(s *story) *form.Form, body string) map[st
 	scratch := reflect.ValueOf(new(story))
 	var rules []validation.FieldRules
 	for _, input := range bound.Inputs {
-		rules = append(rules, fieldRules{field: input.Field.In(scratch), rules: input.RulesOn(schema.OperationCreate, false), label: input.Attribute})
+		rules = append(rules, fieldRules{field: input.Field.In(scratch), rules: validate.WithMessages(input.RulesOn(schema.OperationCreate, false), input.MessagesIn(t.Context())), label: input.Attribute})
 	}
 	request := httptest.NewRequest("POST", "/stories", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -265,6 +266,38 @@ func TestANumberComparesWithAnotherFieldAndStepsByItsMultiple(t *testing.T) {
 	}
 	if got := component(t, bound, 0)["step"]; got != 5.0 {
 		t.Errorf("the input steps by %v", got)
+	}
+}
+
+func TestAMessageReplacesTheOneOfItsKindOfTextRule(t *testing.T) {
+	for kind, test := range map[form.RuleKind]struct {
+		rule func(input *form.TextInput) *form.TextInput
+		fail string
+	}{
+		form.RuleKindAlpha:           {(*form.TextInput).Alpha, "Pho 24"},
+		form.RuleKindAlphaNum:        {(*form.TextInput).AlphaNum, "Rust-2026"},
+		form.RuleKindAlphaDash:       {(*form.TextInput).AlphaDash, "rust lang"},
+		form.RuleKindASCII:           {(*form.TextInput).ASCII, "Phở"},
+		form.RuleKindNotRegex:        {func(i *form.TextInput) *form.TextInput { return i.NotRegex(`\d`) }, "Rust 2"},
+		form.RuleKindStartsWith:      {func(i *form.TextInput) *form.TextInput { return i.StartsWith("https://") }, "http://live"},
+		form.RuleKindEndsWith:        {func(i *form.TextInput) *form.TextInput { return i.EndsWith(".vn") }, "forge.com"},
+		form.RuleKindDoesntStartWith: {func(i *form.TextInput) *form.TextInput { return i.DoesntStartWith("admin") }, "admin-rust"},
+		form.RuleKindDoesntEndWith:   {func(i *form.TextInput) *form.TextInput { return i.DoesntEndWith(".exe") }, "setup.exe"},
+		form.RuleKindUUID:            {(*form.TextInput).UUID, "7c9e"},
+		form.RuleKindULID:            {(*form.TextInput).ULID, "01ARZ3"},
+		form.RuleKindMACAddress:      {(*form.TextInput).MACAddress, "00:1A"},
+		form.RuleKindIP:              {(*form.TextInput).IP, "10.0.0"},
+		form.RuleKindIPv4:            {(*form.TextInput).IPv4, "::1"},
+		form.RuleKindIPv6:            {(*form.TextInput).IPv6, "10.0.0.1"},
+		form.RuleKindJSON:            {(*form.TextInput).JSON, "{a"},
+		form.RuleKindHexColor:        {(*form.TextInput).HexColor, "f59e0b"},
+	} {
+		got := errorsOf(t, func(s *story) *form.Form {
+			return form.New(test.rule(form.NewTextInput(&s.Title)).ValidationMessage(kind, "Not this."))
+		}, `{"title":"`+test.fail+`"}`)
+		if !slices.Equal(got["title"], []string{"Not this."}) {
+			t.Errorf("%s answers %q with %v", kind, test.fail, got["title"])
+		}
 	}
 }
 
