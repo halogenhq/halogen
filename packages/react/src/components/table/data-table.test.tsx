@@ -492,23 +492,44 @@ describe('cards', () => {
         expect(page.getAttribute('aria-checked')).toBe('true');
     });
 
-    it('lets a badge move under a long title rather than narrow it (UX-039)', async () => {
+    it('puts the badge first on the meta line, where it lines up from card to card', async () => {
         onPhone();
         renderTable(undefined, {
             columns: [
                 { ...column('title', 'Title'), card: 'title' },
+                { ...column('id', 'ID'), card: 'meta' },
                 { ...column('status', 'Status'), card: 'badge' },
             ],
         } as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
         const title = card.querySelector<HTMLElement>('[data-column="title"]')!;
-        expect(title.parentElement!.className).toContain('flex-wrap');
         expect(title.className).toContain('wrap-break-word');
         expect(title.className).not.toContain('wrap-anywhere');
-        // The badge shares the line of a title that fits, and starts the next line under one that doesn't, rather than
-        // its end beside the actions.
-        expect(title.className).not.toMatch(/(^|\s)(basis-|grow)/);
-        expect(card.querySelector('[data-column="status"]')!.className).not.toContain('ms-auto');
+        const terms = within(card).getAllByRole('term');
+        expect(terms.map((term) => term.textContent)).toEqual(['Status', 'ID']);
+        expect(terms[0].className).toBe('sr-only');
+    });
+
+    it('leaves a blank value off a card, unless its column stands something in for it', async () => {
+        onPhone();
+        renderTable(
+            undefined,
+            {
+                columns: [
+                    { ...column('title', 'Title'), card: 'title' },
+                    { ...column('sent', 'Sent'), card: 'meta' },
+                    { ...column('views', 'Views'), card: 'meta', placeholder: 'Not counted' },
+                    { ...column('likes', 'Likes'), card: 'meta', default: 0 },
+                ],
+            } as Partial<Resource['table']>,
+            { records: { ...records, data: [data[0]] } as unknown as Records },
+        );
+        const card = within(await screen.findByRole('list', { name: 'Posts' })).getByRole('listitem');
+        expect(
+            within(card)
+                .getAllByRole('term')
+                .map((term) => term.textContent),
+        ).toEqual(['Views', 'Likes']);
     });
 
     // U1: a phone’s toolbar is the search and one button, which opens the rest in a bottom sheet.
