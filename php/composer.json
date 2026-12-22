@@ -11,8 +11,10 @@
     },
     "require": {
         "php": "^8.4",
+        "brick/math": "^1.0",
         "inertiajs/inertia-laravel": "^3.8",
-        "laravel/framework": "^13.47"
+        "laravel/framework": "^13.47",
+        "nesbot/carbon": "^3.8.4"
     },
     "require-dev": {
         "larastan/larastan": "3.16.0",

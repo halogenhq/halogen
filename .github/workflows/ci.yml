@@ -96,13 +96,14 @@ jobs:
               - 'rust/halogen-react/stubs/**'
             composer:
               - 'php/**'
-            # The contract and the cases that PHP's tests read in place.
+            # The contract, the cases and the messages that PHP's tests read in place.
             php:
               - 'php/**'
               - 'contract/**'
               - 'conformance/contract/**'
               - 'conformance/corpus/**'
               - 'conformance/vectors/**'
+              - 'packages/core/lang/en.json'
             docs:
               - 'docs/**'
               - '**/README.md'
