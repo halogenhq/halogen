@@ -97,8 +97,6 @@
     --color-popover: var(--popover);
     --color-popover-foreground: var(--popover-foreground);
     --color-input: var(--input);
-    --color-inverse: var(--inverse);
-    --color-inverse-foreground: var(--inverse-foreground);
     --color-border: var(--border);
     --color-border-strong: var(--border-strong);
     --color-ring: var(--ring);
@@ -158,11 +156,19 @@
     --shadow-sm: var(--elevation-sm);
     --shadow-md: var(--elevation-md);
     --shadow-lg: var(--elevation-lg);
-    /* `shadow-scrim` dims the page around a box, such as the image editor's crop. */
-    --shadow-scrim: 0 0 0 9999px var(--overlay);
+    /* `shadow-scrim` dims what a crop leaves out of an image, in the same tone on either theme. */
+    --shadow-scrim: 0 0 0 9999px rgb(0 0 0 / 0.5);
     /* `inset-shadow-mark` draws a bar in the primary at a box's start, and `inset-shadow-mark-rtl` in right to left. */
     --inset-shadow-mark: inset 2px 0 0 0 var(--primary);
     --inset-shadow-mark-rtl: inset -2px 0 0 0 var(--primary);
+
+    /*
+     * A skeleton holds its room and shows after 200 ms, so that a fast answer draws none, and then pulses.
+     * `--skeleton-delay` is for one that has waited already, and reduced motion takes `--skeleton-pulse` away.
+     */
+    --animate-pulse:
+        skeleton-appear 100ms linear var(--skeleton-delay, 200ms) backwards,
+        var(--skeleton-pulse, skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 300ms infinite);
 
     /* shadcn's radius scale, derived from `--radius` as the registry's styles expect it. */
     --radius-sm: calc(var(--radius) * 0.6);
@@ -212,6 +218,18 @@
     --z-index-shell: var(--layer-shell);
     --z-index-overlay: var(--layer-overlay);
     --z-index-toast: var(--layer-toast);
+}
+
+@keyframes skeleton-appear {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes skeleton-pulse {
+    50% {
+        opacity: 0.5;
+    }
 }
 
 /* The corners and the gap that a part takes from its parent, such as an input's affix inside the input's box. */

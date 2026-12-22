@@ -3,10 +3,13 @@ import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@te
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isWindowBottomCovered } from '@halogenhq/core';
 import translations from '@halogenhq/core/lang/en.json';
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Combobox, ComboboxContent, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
 import { Dialog, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { ActionButton } from '@/components/patterns/action-button';
+import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
+import { Button } from '@/components/patterns/button';
 import { Banner } from '@/components/patterns/banner';
 import { DescriptionList } from '@/components/patterns/description-list';
 import { DialogContent } from '@/components/patterns/dialog';
@@ -183,6 +186,71 @@ describe('PageHeader', () => {
         const row = screen.getByRole('heading', { level: 1 }).closest('.page-header-row')!;
         expect(filters.previousElementSibling).toBe(row);
         expect(row.contains(filters)).toBe(false);
+    });
+});
+
+describe('Button', () => {
+    const classes = (name: string) => screen.getByRole('button', { name }).className.split(' ');
+
+    it('has a height, a text size and a fill under the pointer for each of its looks', () => {
+        render(
+            <>
+                <Button>Save</Button>
+                <Button variant="outline" size="sm">
+                    Export
+                </Button>
+                <Button variant="ghost" size="lg" iconOnly aria-label="Close" />
+                <Button variant="danger">Delete</Button>
+                <Button variant="danger" tinted>
+                    Delete the account
+                </Button>
+            </>,
+        );
+        expect(classes('Save')).toEqual(expect.arrayContaining(['h-control', 'bg-(--tone)', 'color-primary']));
+        expect(classes('Export')).toEqual(
+            expect.arrayContaining(['h-control-sm', 'text-sm', 'bg-card', 'hover:bg-accent']),
+        );
+        expect(classes('Close')).toEqual(expect.arrayContaining(['size-control-lg', 'hover:bg-accent']));
+        expect(classes('Delete')).toEqual(expect.arrayContaining(['h-control', 'bg-(--tone)', 'color-danger']));
+        expect(classes('Delete the account')).toEqual(expect.arrayContaining(['h-control', 'bg-destructive/10']));
+    });
+
+    it('keeps its name and its focus while what it started runs, and runs nothing twice', () => {
+        const onClick = vi.fn();
+        const { rerender } = render(
+            <Button pending={false} onClick={onClick}>
+                Export
+            </Button>,
+        );
+        const button = screen.getByRole('button', { name: 'Export' });
+        button.focus();
+        rerender(
+            <Button pending onClick={onClick}>
+                Export
+            </Button>,
+        );
+        fireEvent.click(button);
+        expect(onClick).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(button);
+        expect(button.getAttribute('aria-busy')).toBe('true');
+        expect(screen.getByRole('button', { name: 'Export' })).toBe(button);
+    });
+
+    it("draws an alert dialog's two answers", async () => {
+        const onOpenChange = vi.fn();
+        render(
+            <AlertDialog open onOpenChange={onOpenChange}>
+                <AlertDialogContent>
+                    <AlertDialogTitle>Delete the post?</AlertDialogTitle>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction variant="danger">Delete</AlertDialogAction>
+                </AlertDialogContent>
+            </AlertDialog>,
+        );
+        expect(classes('Cancel')).toEqual(expect.arrayContaining(['h-control', 'bg-card']));
+        expect(classes('Delete')).toEqual(expect.arrayContaining(['h-control', 'color-danger']));
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
 });
 
@@ -514,6 +582,23 @@ describe('PopupSearch', () => {
         const group = search.closest('[data-slot="input-group"]')!;
         expect([...group.classList]).toEqual(expect.arrayContaining(['h-control', 'bg-card']));
         expect(group.parentElement?.getAttribute('data-slot')).not.toBe('combobox-content');
+    });
+});
+
+describe('EmptyState', () => {
+    it('takes a compact size, a heading of its level and what follows its actions', () => {
+        render(
+            <EmptyState
+                size="compact"
+                titleAs="h3"
+                title="No messages"
+                actions={<a href="/new">Write one</a>}
+                end="End"
+            />,
+        );
+        const state = screen.getByRole('heading', { name: 'No messages', level: 3 }).closest('.empty-state')!;
+        expect(state.getAttribute('data-size')).toBe('compact');
+        expect(state.lastChild?.textContent).toBe('End');
     });
 });
 

@@ -29,7 +29,7 @@ func (uptime) Register(panel *halogen.Panel[operator]) {
 
 func TestTheDoctorPrintsThePanelsPluginsThemesAndIconSets(t *testing.T) {
 	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Plugins(uptime{}).
-		ThemePreset(halogen.NewTheme("soft-theme", 2, fstest.MapFS{"theme.css": {}})).
+		ThemePreset(halogen.NewTheme("soft-theme", 3, fstest.MapFS{"theme.css": {}})).
 		IconSet(halogen.NewIconSet("doctor-icons", []byte(`{"doctor-icons-mark": [["circle", {"cx": "12", "cy": "12", "r": "8"}]]}`)))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
 

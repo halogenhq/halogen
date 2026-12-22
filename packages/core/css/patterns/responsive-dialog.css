@@ -38,12 +38,13 @@
 
 /*
  * A dialog's body, which scrolls between its header and its buttons. A line shows at the edge that hides more of it: the
- * first two layers move with the content and cover the lines of the last two at its ends.
+ * first two layers move with the content and cover the lines of the last two at its ends. The lines sit a pixel inside,
+ * since a body at a fraction of a pixel blends its first and last rows, where a cover would let a line through.
  */
 @utility modal-body {
     background:
-        linear-gradient(var(--popover), var(--popover)) top / 100% 1px no-repeat local,
-        linear-gradient(var(--popover), var(--popover)) bottom / 100% 1px no-repeat local,
-        linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat scroll,
-        linear-gradient(var(--border), var(--border)) bottom / 100% 1px no-repeat scroll;
+        linear-gradient(var(--popover), var(--popover)) top / 100% 3px no-repeat local,
+        linear-gradient(var(--popover), var(--popover)) bottom / 100% 3px no-repeat local,
+        linear-gradient(var(--border), var(--border)) left top 1px / 100% 1px no-repeat scroll,
+        linear-gradient(var(--border), var(--border)) left bottom 1px / 100% 1px no-repeat scroll;
 }

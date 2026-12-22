@@ -274,7 +274,7 @@ function useSlowVisit() {
 function PageSkeleton() {
     const t = useTranslator();
     return (
-        <div role="status" className="flex flex-col gap-region">
+        <div role="status" className="flex flex-col gap-region [--skeleton-delay:0s]">
             <span className="sr-only">{t('controls.pending')}</span>
             <Skeleton aria-hidden className="h-8 w-48" />
             <Skeleton aria-hidden className="h-8 w-full max-w-96" />

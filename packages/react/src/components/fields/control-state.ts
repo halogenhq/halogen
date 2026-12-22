@@ -9,26 +9,29 @@ export const quietSurface =
     'border-transparent bg-transparent dark:border-transparent dark:bg-transparent hover:border-input dark:hover:border-input focus-visible:border-ring dark:focus-visible:border-ring aria-expanded:border-input dark:aria-expanded:border-input aria-invalid:border-destructive dark:aria-invalid:border-destructive pointer-coarse:border-input dark:pointer-coarse:border-input';
 
 // An outline control takes the field's surface, over the registry's page grey and grey slab, and the foreground for
-// its label, which the registry leaves to the text around it, as a drop zone's muted hint.
-export const controlSurface = 'bg-card text-foreground dark:bg-transparent';
+// its label, which the registry leaves to the text around it, as a drop zone's muted hint. It acts and holds no value, so
+// dark mode draws its hairline as light mode does, where the registry gives it a field's edge.
+export const controlSurface =
+    'bg-card text-foreground dark:border-border dark:bg-transparent dark:hover:bg-accent dark:focus-visible:border-ring dark:aria-expanded:bg-accent';
 
 // The registry's ghost button keeps a menu trigger's open fill, which a disclosure's toggle would read as pressed.
-export const disclosureToggle = 'aria-expanded:bg-transparent aria-expanded:hover:bg-muted';
+export const disclosureToggle = 'aria-expanded:bg-transparent aria-expanded:hover:bg-accent';
 
 // An outline disclosure's toggle keeps the control surface while open, as a ghost one keeps none.
 export const outlineDisclosureToggle =
-    'aria-expanded:bg-card dark:aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-input/50';
+    'aria-expanded:bg-card dark:aria-expanded:bg-transparent aria-expanded:hover:bg-accent dark:aria-expanded:hover:bg-accent';
 
 // A box of chips is one control high while its chips fit a line: the registry's inset would make it taller than a
 // compact control.
 export const chipsBox = 'min-h-control py-0.5';
 
 // An editable control keeps the foreground for its value where the registry's invalid field colours it. A field that
-// the user can't change, read-only or disabled, has one look: its value in the foreground behind a dashed edge, at
-// full opacity where the registry fades the control. It wins over the registry's states as important utilities.
+// the user can't change, read-only or disabled, has one look: its value in the foreground inside a hairline without a
+// fill, at full opacity where the registry fades the control. A dashed edge means a drop target alone. The fill and the
+// opacity win over the registry's states as important utilities, and the focus wins over the hairline.
 export function controlState({ readOnly, disabled }: { readOnly?: boolean | null; disabled?: boolean }) {
     return readOnly || disabled
-        ? 'border-dashed bg-transparent! text-foreground opacity-100!'
+        ? 'border-border bg-transparent! text-foreground opacity-100! dark:border-border dark:focus-visible:border-ring dark:has-focus-visible:border-ring'
         : `text-foreground ${fieldSurface}`;
 }
 

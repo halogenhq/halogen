@@ -19,7 +19,11 @@ type Composition = { at: string; variant: string; size: string; className: strin
 function compositions(): Composition[] {
     const found: Composition[] = [];
     const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
-        (file) => file.endsWith('.tsx') && !file.startsWith('components/ui/') && !file.endsWith('.test.tsx'),
+        (file) =>
+            file.endsWith('.tsx') &&
+            !file.startsWith('components/ui/') &&
+            !file.endsWith('.test.tsx') &&
+            !/^components\/patterns\/(alert-dialog|button)\.tsx$/.test(file),
     );
     for (const file of files) {
         const text = readFileSync(src + file, 'utf8');

@@ -766,7 +766,7 @@ describe('ActionTrigger', () => {
     it('draws a link without a color as a neutral ghost button, which names no color', () => {
         render(<ActionTrigger action={archive} state={{}} view="link" running={false} onRun={() => {}} />);
         const trigger = screen.getByRole('button', { name: 'Archive' });
-        expect(trigger.className).toContain('hover:bg-muted');
+        expect(trigger.className).toContain('hover:bg-accent');
         expect(trigger.className).not.toMatch(/(^|\s)color-|underline-offset|(^|\s)px-0(\s|$)/);
         expect(trigger.getAttribute('data-halogen-button')).toBe('link');
         expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
@@ -800,7 +800,7 @@ describe('ActionTrigger', () => {
             expect.arrayContaining(['h-auto', 'p-0', 'color-primary', 'link-underline', 'relative', 'hit-area']),
         );
         expect(classes).not.toContain('h-control-sm');
-        expect(classes).not.toContain('hover:bg-muted');
+        expect(classes).not.toContain('hover:bg-accent');
         expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
         cleanup();
         render(
@@ -838,11 +838,11 @@ describe('ActionTrigger', () => {
         }
         const { rerender } = render(<Card action={archive} />);
         const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
-        expect(classes).toEqual(expect.arrayContaining(['hover:bg-muted', 'h-6', 'relative', 'hit-area']));
+        expect(classes).toEqual(expect.arrayContaining(['hover:bg-accent', 'h-6', 'relative', 'hit-area']));
         expect(classes.filter((name) => /^color-|underline/.test(name))).toEqual([]);
         rerender(<Card action={{ ...archive, color: 'success' }} />);
         const coloured = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
-        expect(coloured).toEqual(expect.arrayContaining(['hover:bg-muted', 'color-success']));
+        expect(coloured).toEqual(expect.arrayContaining(['hover:bg-accent', 'color-success']));
         expect(coloured.filter((name) => /underline/.test(name))).toEqual([]);
     });
 
