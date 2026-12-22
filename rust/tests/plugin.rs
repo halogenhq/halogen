@@ -379,8 +379,8 @@ async fn a_secret_in_an_enum_a_tuple_a_numbered_map_or_a_recursive_type_is_encry
 }
 
 #[laravel::test(app = create)]
-async fn a_row_that_0_1_0_wrote_reads_and_the_next_save_encrypts_it(_app: Application) -> laravel::Result<()> {
-    // 0.1.0 encrypted the first token of a type that holds itself, and no other secret of the group.
+async fn a_secret_stored_as_plain_text_reads_and_the_next_save_encrypts_it(_app: Application) -> laravel::Result<()> {
+    // Only the first token of the type that holds itself is encrypted.
     let mut row = serde_json::to_value(gateways())?;
     let first = &mut row["chain"]["token"];
     *first = laravel::crypt::encrypt_string(first.as_str().unwrap_or_default())?.into();
@@ -403,7 +403,7 @@ async fn a_secret_that_another_key_encrypted_fails_the_read(_app: Application) -
     insert(Gateways::NAME, &json!({ "primary": { "Token": foreign } }).to_string()).await?;
     assert!(Gateways::load().await.is_err());
 
-    // 0.1.0 encrypted this one, so plain text there is none of its own.
+    // A group's own field is always stored encrypted, so plain text there isn't a save's.
     insert(Payments::NAME, &json!({ "api_key": KEY }).to_string()).await?;
     assert!(Payments::load().await.is_err());
     Ok(())

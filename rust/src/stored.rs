@@ -88,11 +88,11 @@ pub(crate) async fn mount<S: Group>(scope: Scope) -> laravel::Result<S> {
 
 fn decode<S: Group>(row: &Row) -> laravel::Result<S> {
     let mut stored: Value = serde_json::from_str(&row.payload)?;
-    walk_group::<S>(&mut stored, &mut |secret, was_plain| {
+    walk_group::<S>(&mut stored, &mut |secret, may_be_plain| {
         match laravel::crypt::decrypt_string(secret.as_str().unwrap_or_default()) {
             Ok(text) => *secret = Value::String(text),
-            // What another key encrypted is no plain text, and fails.
-            Err(error) if was_plain && error.downcast_ref() == Some(&DecryptError::InvalidPayload) => {}
+            // Plain text is no payload, while what another key encrypted is one, and fails.
+            Err(error) if may_be_plain && error.downcast_ref() == Some(&DecryptError::InvalidPayload) => {}
             Err(error) => return Err(error),
         }
         Ok(())
@@ -197,7 +197,7 @@ pub(crate) async fn version<S: Group>(scope: Scope) -> laravel::Result<Option<St
 }
 
 /// Calls `secret` on each value of `group`, the JSON of an `S`, that its schema says no read returns, a `Secret`'s,
-/// and with whether 0.1.0 stored it as plain text, which it did wherever its walk didn't reach.
+/// and with whether the row may hold it as plain text there, which still loads and which the next save encrypts.
 fn walk_group<S: Group>(
     group: &mut Value,
     secret: &mut impl FnMut(&mut Value, bool) -> laravel::Result<()>,
@@ -211,7 +211,7 @@ fn walk(
     value: &mut Value,
     schema: &Value,
     root: &Value,
-    was_plain: bool,
+    may_be_plain: bool,
     secret: &mut impl FnMut(&mut Value, bool) -> laravel::Result<()>,
 ) -> laravel::Result<()> {
     if value.is_null() {
@@ -219,7 +219,7 @@ fn walk(
     }
     // An enum without tags may hold something else in its secret's place.
     if value.is_string() && schema.get("writeOnly") == Some(&Value::Bool(true)) {
-        return secret(value, was_plain);
+        return secret(value, may_be_plain);
     }
     let root = if schema.get("$defs").is_some() { schema } else { root };
     // A type that holds itself.
@@ -233,8 +233,8 @@ fn walk(
     match &mut *value {
         Value::Object(members) => {
             for (name, member) in members {
-                if let Some((schema, was_missed)) = member_schema(schema, name) {
-                    walk(member, schema, root, was_plain || was_missed, secret)?;
+                if let Some((schema, is_loose)) = member_schema(schema, name) {
+                    walk(member, schema, root, may_be_plain || is_loose, secret)?;
                 }
             }
         }
@@ -245,14 +245,14 @@ fn walk(
                 if let Some(schema) = own.and_then(|schemas| schemas.get(index)) {
                     walk(item, schema, root, true, secret)?;
                 } else if let Some(schema) = schema.get("items") {
-                    walk(item, schema, root, was_plain, secret)?;
+                    walk(item, schema, root, may_be_plain, secret)?;
                 }
             }
         }
         _ => {}
     }
     for schema in branches(schema, "anyOf") {
-        walk(value, schema, root, was_plain, secret)?;
+        walk(value, schema, root, may_be_plain, secret)?;
     }
     for schema in branches(schema, "allOf") {
         walk(value, schema, root, true, secret)?;
@@ -266,7 +266,8 @@ fn walk(
     Ok(())
 }
 
-/// The schema of the member `name` of an object that `schema` describes, and whether 0.1.0 passed over it.
+/// The schema of the member `name` of an object that `schema` describes, and whether a row may hold the member's
+/// secrets as plain text.
 fn member_schema<'a>(schema: &'a Value, name: &str) -> Option<(&'a Value, bool)> {
     let object = |key: &str| schema.get(key).filter(|schema| schema.is_object());
     if let Some(own) = object("properties").and_then(|properties| properties.get(name)) {
