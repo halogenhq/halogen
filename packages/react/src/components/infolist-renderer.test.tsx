@@ -169,6 +169,32 @@ describe('InfolistRenderer', () => {
         expect(grid('Slug').getPropertyValue('--grid-columns')).toBe('repeat(4, minmax(0, 1fr))');
     });
 
+    it('gives a short fact one of the infolist’s columns, and what may be long all of them', () => {
+        const facts: Infolist = {
+            columns: { default: 1, md: 2 },
+            components: [
+                entry('stage', 'Stage'),
+                entry('body', 'Body', { html: true }),
+                entry('wide', 'Wide', { columnSpan: { default: 'full' } }),
+                {
+                    component: 'Section',
+                    heading: 'Dates',
+                    children: [entry('created', 'Created'), entry('tags', 'Tags', { list: true })],
+                },
+            ] as Component[],
+        };
+        render(<InfolistRenderer infolist={facts} record={{ tags: ['a'] }} entryUrls={{}} />);
+        const place = (name: string) =>
+            screen
+                .getByRole('group', { name })
+                .closest<HTMLElement>('[style*="--grid-column"]')!
+                .style.getPropertyValue('--grid-column-md');
+        expect(place('Stage')).toBe('span 1 / span 1');
+        expect(place('Created')).toBe('span 1 / span 1');
+        // What spans every column at every size sets it once, at the base.
+        for (const name of ['Body', 'Wide', 'Tags']) expect(place(name)).toBe('');
+    });
+
     it('leaves no entry loose on a page: the entries that no section holds share a card (U7)', () => {
         const record = { title: 'Hello', slug: 'hello' };
         render(<InfolistRenderer infolist={infolist} record={record} entryUrls={{}} fillsPage />);

@@ -11422,8 +11422,10 @@ export interface NavigationBadge {
  */
 export interface Infolist {
     /**
-     * The columns that the infolist lays its components out in. Each spans all of them unless it
-     * sets its `columnSpan`.
+     * The columns that the infolist lays its components out in, its sections and tabs without columns of
+     * their own included. Unless it sets its `columnSpan`, a `TextEntry`, an `IconEntry`, a `ColorEntry`,
+     * an `ImageEntry`, a `ProgressEntry` and a `SparklineEntry` span one of them, and every other component
+     * all of them. So does a `TextEntry` with `html`, `list`, `bulleted` or `lineClamp`, whose text is long.
      */
     columns: ResponsiveCount;
     /**

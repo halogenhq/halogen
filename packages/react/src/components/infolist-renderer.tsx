@@ -1,4 +1,5 @@
 import {
+    entrySpan,
     isBuiltin,
     isCustomEntry,
     isCustomLayout,
@@ -115,7 +116,7 @@ export function InfolistRenderer({
     );
 }
 
-// `fallback` is the span of a component without a `columnSpan`. An infolist holds no fields, so a field shows nothing.
+// `fallback` is the span of a component without a `columnSpan`, where a short fact still takes one column. An infolist holds no fields, so a field shows nothing.
 function Items({
     components,
     columns,
@@ -170,7 +171,11 @@ function Items({
                 </div>
             );
         }
-        const span = gridItem(columns, placement(component), fallback);
+        const span = gridItem(
+            columns,
+            placement(component),
+            fallback === 'full' && isEntry(component) ? entrySpan(component) : fallback,
+        );
         if (isLayout(component)) {
             return (
                 <div

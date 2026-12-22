@@ -6270,7 +6270,7 @@
             "properties": {
                 "columns": {
                     "$ref": "#/$defs/ResponsiveCount",
-                    "description": "The columns that the infolist lays its components out in. Each spans all of them unless it\nsets its `columnSpan`."
+                    "description": "The columns that the infolist lays its components out in, its sections and tabs without columns of\ntheir own included. Unless it sets its `columnSpan`, a `TextEntry`, an `IconEntry`, a `ColorEntry`,\nan `ImageEntry`, a `ProgressEntry` and a `SparklineEntry` span one of them, and every other component\nall of them. So does a `TextEntry` with `html`, `list`, `bulleted` or `lineClamp`, whose text is long."
                 },
                 "components": {
                     "description": "The infolist's entries and layouts, in order.",
