@@ -8,6 +8,7 @@ import {
     type RecordActionState,
     type ResourceRecord,
     isPanelUrl,
+    isSafeUrl,
     sameJson,
 } from '@halogenhq/core';
 import { isEditableColumn, type RowTarget, type Selection } from '@halogenhq/core/table';
@@ -131,7 +132,7 @@ function valueCell(
     action: ColumnAction | null,
 ) {
     const { record, target } = row;
-    const url = rows.withoutLinks ? undefined : cellState(record, column.name)?.url;
+    const url = rows.withoutLinks ? undefined : cellUrl(record, column.name);
     const wrap = url
         ? (content: ReactNode) => (
               <CellLink url={url} newTab={'openUrlInNewTab' in column && column.openUrlInNewTab === true}>
@@ -273,6 +274,11 @@ export function Fixed({ width, children }: { width: number | undefined; children
     );
 }
 
+function cellUrl(record: ResourceRecord, name: string) {
+    const url = cellState(record, name)?.url;
+    return url && isSafeUrl(url) ? url : undefined;
+}
+
 function CellLink({ url, newTab, children }: { url: string; newTab: boolean; children: ReactNode }) {
     const rows = use(RowsContext)!;
     const className =
@@ -324,7 +330,7 @@ export function rowLinkColumns(columns: Column[], titleAttribute: string | null 
 // A cell's own URL takes the place of the row's link in it, so the row's link moves to the next column, where a click
 // elsewhere in the row still finds it.
 export function recordLinkColumn(candidates: string[], record: ResourceRecord) {
-    return candidates.find((name) => !cellState(record, name)?.url);
+    return candidates.find((name) => !cellUrl(record, name));
 }
 
 const CONTROLS = 'a[href], button, input, select, textarea, label, [role=button], [role=checkbox], [tabindex]';

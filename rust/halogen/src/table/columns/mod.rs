@@ -20,6 +20,7 @@ use serde_json::Value;
 use crate::form::{Field, Read, RelatedValue};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, CellState, Color, Icon, Operation};
+use crate::url::is_safe_url;
 
 // Reads a page's values of a column at once, in the order of its records.
 pub(crate) type Loader = Box<dyn Fn(&[ErasedRecord<'_>]) -> BoxFuture<'static, Vec<Value>> + Send + Sync>;
@@ -190,7 +191,11 @@ impl CellStates {
             color: self.color.as_ref().and_then(|cell| cell.call(record)),
             icon: self.icon.as_ref().and_then(|cell| cell.call(record)),
             description: self.description.as_ref().and_then(|cell| cell.call(record)),
-            url: self.url.as_ref().and_then(|cell| cell.call(record)),
+            url: self
+                .url
+                .as_ref()
+                .and_then(|cell| cell.call(record))
+                .filter(|url| is_safe_url(url)),
             ..CellState::default()
         };
         (!state.is_empty()).then_some(state)

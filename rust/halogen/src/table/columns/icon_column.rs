@@ -190,7 +190,8 @@ impl<M, V, S> IconColumn<M, V, S> {
         self
     }
 
-    /// Links each record's cell to the URL that `url` gives it, or to its row's page for `None`, as
+    /// Links each record's cell to the URL that `url` gives it, or to its row's page for `None` or a
+    /// URL that isn't safe to follow, as
     /// in `url_with(|post: &Post| StaffResource::url(ResourcePage::View(&post.user_id)).ok())`. The
     /// list runs it on the server, for each row. A URL into the panel opens as a visit of the panel,
     /// and any other in place of it, unless [`open_url_in_new_tab`](Self::open_url_in_new_tab).
@@ -507,6 +508,20 @@ mod tests {
             json!({ "icon": "eye", "tooltip": "Live" })
         );
         assert_eq!(IconColumn::new(Post::PUBLISHED).spec.cell_state(&record(&Post)), None);
+    }
+
+    #[test]
+    fn a_cell_links_only_to_a_scheme_that_the_panel_links_to() {
+        let link = |url: &'static str| {
+            let column = IconColumn::new(Post::PUBLISHED).url_with(move |_: &Post| Some(url.to_owned()));
+            column.spec.cell_state(&record(&Post)).and_then(|state| state.url)
+        };
+        for url in ["/blog/1", "https://example.com", "mailto:a@b.c"] {
+            assert_eq!(link(url).as_deref(), Some(url));
+        }
+        for url in ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x"] {
+            assert_eq!(link(url), None, "{url}");
+        }
     }
 
     #[test]

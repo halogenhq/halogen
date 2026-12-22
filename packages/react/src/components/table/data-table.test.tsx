@@ -648,6 +648,14 @@ describe('table options', () => {
         expect(second.querySelector('[data-row-link]')?.textContent).toBe('Draft: async traits');
     });
 
+    it('keeps a row’s link in a cell whose URL has a scheme that the panel doesn’t link to', () => {
+        const linked = [{ ...data[0], $cells: { title: { url: 'ftp://partners.example/rust' } } }, data[1]];
+        const table = renderTable(undefined, {}, { records: { ...records, data: linked } as unknown as Records });
+        const [first] = within(table).getAllByRole('row').slice(1);
+        expect(first.querySelector('[data-row-link]')?.textContent).toBe('Rust in production');
+        expect(first.querySelector('a[href^="ftp:"]')).toBeNull();
+    });
+
     it('runs a column’s action from its value, which holds no link', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const table = renderTable(
