@@ -31,7 +31,7 @@
 - **A has-many-through manager's rows keep Edit and Delete,** which write the related records under their own resource's policy. Its header is empty by default, and a `CreateAction` without a replaced create fails the boot, as nothing relates a record to the owner directly.
 - **A morph-many manager's replaced create** associates the record that it returns in Rust, unless the record points at the owner already, and Go sets the type and the key before the replacement runs, as it sets a has-many foreign key.
 - **The section's comments sit on a relation page.** Categories are a simple resource without an Edit page, so the manager is the record's sub-navigation, which a row action opens. The action builds the page's URL from the View page's (Backlog). Go puts the action and the sub-navigation on the categories in `admin/panel.go`, beside the comments resource that the manager needs, so a test panel that registers the categories alone boots.
-- **A sent issue's lead stays dissociable.** Its form is locked, and Rust's `visible_with` on the built-in Dissociate would hide it, but Go's built-ins take no `VisibleFunc` yet, so both Forges keep it to answer the HTTP cases alike (Backlog).
+- **A sent issue keeps its lead.** Its form is locked, and Dissociate hides on it, through Rust's `visible_with` and Go's `VisibleFunc`, which every built-in action on records takes.
 - **Not placed:** a manager over a polymorphic join table. Fixtures in `rust/halogen/tests/relation_kinds.rs` and `go/relation_manager_test.go` boot it, with the refusal of a create through a has-many-through relation.
 
 ## Acceptance
