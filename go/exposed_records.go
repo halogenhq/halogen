@@ -185,6 +185,9 @@ func (e exposed) rowTitle(row schema.ResourceRecord) *string {
 // title names the record from no field that the exposure keeps out, or by its key. The resource's own title may be
 // computed from one of them.
 func (e exposed) title(ctx context.Context, record any) (string, error) {
+	if !e.reads() {
+		return e.resource.routeKeyOf(record)
+	}
 	kept := e.exposure().KeptOut
 	var title string
 	var err error

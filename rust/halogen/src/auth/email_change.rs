@@ -18,6 +18,8 @@ use crate::{Notification, PanelUser, Status};
 
 pub(crate) const VERIFICATION_MINUTES: i64 = 60;
 
+const LOCK_SECONDS: i64 = 10;
+
 pub(crate) const REVERT_HOURS: i64 = 24;
 
 const REQUEST_LIMIT: Limit = Limit::per_minute(2);
@@ -129,6 +131,19 @@ where
 
 pub(crate) fn blocked_key(panel: &str, user: &str, email: &str) -> String {
     cache_key("halogen.email_change.blocked", &[panel, user, &email.to_lowercase()])
+}
+
+// Both links of a change run under it, so that neither reads the address while the other changes it.
+pub(crate) async fn in_turn<T, F, Fut>(panel: &str, user: &str, change: F) -> laravel::Result<T>
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = laravel::Result<T>>,
+{
+    let name = cache_key("halogen.email_change.lock", &[panel, user]);
+    cache::lock(&name, LOCK_SECONDS.seconds())?
+        .block(LOCK_SECONDS.seconds())
+        .get(change)
+        .await
 }
 
 pub(crate) async fn block(panel: &str, user: &str, email: &str) -> laravel::Result<()> {

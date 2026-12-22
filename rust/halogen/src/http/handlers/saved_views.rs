@@ -200,9 +200,10 @@ pub(crate) async fn default_view<U: PanelUser>(
 }
 
 fn scope<U: PanelUser>(panel: &AnyPanel<U>) -> String {
+    let place = panel.rows_place();
     match crate::tenancy::current_key().filter(|_| panel.tenancy.is_enabled()) {
-        Some(key) => format!("{}/{key}", panel.path),
-        None => panel.path.to_string(),
+        Some(key) => format!("{}/{key}", place.key()),
+        None => place.key().to_owned(),
     }
 }
 

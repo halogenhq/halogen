@@ -1,4 +1,4 @@
-use app::models::{ActivityEntry, Comment, CommentStatus, Post, Role, Stage};
+use app::models::{ActivityEntry, Comment, CommentStatus, Post, Role, Stage, Tag};
 use halogen::ai::Tool;
 use halogen::schema::{ConversationPart, MessageStatus, Proposal, ToolOutput};
 use halogen::testing::prelude::*;
@@ -13,7 +13,7 @@ use crate::support::{draft, forge, pending_comment, staff};
 use crate::version;
 
 /// The proposals of `answer` that wait for the user.
-fn proposals(answer: &AssistantAnswer) -> Vec<Proposal> {
+pub fn proposals(answer: &AssistantAnswer) -> Vec<Proposal> {
     answer
         .parts()
         .iter()
@@ -140,6 +140,42 @@ async fn an_approved_save_runs_once_as_the_user_via_the_assistant(app: Applicati
         origin,
         json!({ "kind": "assistant", "conversation": assistant.conversation().unwrap() })
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_relationship_s_card_names_the_record_that_it_writes_to(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Pinning in practice").await?;
+    let rust = create!(Tag {
+        publication: &forge,
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    let _provider = app.fake_assistant().script([
+        Reply::call(
+            "run-action",
+            json!({
+                "resource": "posts",
+                "relationship": "tags",
+                "record": post.id,
+                "action": "attach",
+                "keys": [rust.id],
+            }),
+        ),
+        Reply::text("It waits for you."),
+    ]);
+    let asked = app
+        .halogen()
+        .tenant(&forge)
+        .assistant(&editor)
+        .send("Tag the pinning post")
+        .await;
+    asked.assert_status(MessageStatus::AwaitingApproval);
+    let proposal = &proposals(&asked)[0];
+    assert_eq!(proposal.summary, "Attach “Rust” (Post “Pinning in practice”, Tags)");
     Ok(())
 }
 

@@ -39,6 +39,23 @@ describe('NotificationActions', () => {
         expect(spam.classList).not.toContain('text-primary-text');
     });
 
+    it("visits the panel's own pages, those of a panel at the root too, and follows any other link", () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        try {
+            const { rerender } = render(
+                <NotificationActions actions={[action('view', 'View', '/posts/1')]} panelPath="" />,
+            );
+            expect(fireEvent.click(screen.getByRole('link', { name: 'View' }))).toBe(false);
+            expect(visit).toHaveBeenCalledOnce();
+
+            rerender(<NotificationActions actions={[action('view', 'View', '/posts/1')]} panelPath="/admin" />);
+            fireEvent.click(screen.getByRole('link', { name: 'View' }));
+            expect(visit).toHaveBeenCalledOnce();
+        } finally {
+            visit.mockRestore();
+        }
+    });
+
     it('leaves out an action whose URL could run script', () => {
         render(
             <NotificationActions

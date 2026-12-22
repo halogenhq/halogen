@@ -159,14 +159,18 @@ impl Inspection {
 
     /// The problems of the resource whose form has `fields` and whose list is `table`, whose
     /// `translatable` columns sort by a locale's text, which no index on the column holds.
-    pub(crate) fn findings(&self, fields: &[&Field], table: &schema::Table, translatable: &[&str]) -> Vec<String> {
+    pub(crate) fn findings(&self, fields: &[&Field], table: &schema::Table, translatable: &[&str]) -> Vec<Finding> {
         let name = self.table;
         if self.columns.is_empty() {
-            return vec![format!("The table `{name}` doesn't exist: run its migration.")];
+            return vec![Finding::Blocker(format!(
+                "The table `{name}` doesn't exist: run its migration."
+            ))];
         }
         let mut findings = Vec::new();
         for column in self.model_columns.iter().filter(|column| !self.has_column(column)) {
-            findings.push(format!("`{name}.{column}` is missing, which the model reads."));
+            findings.push(Finding::Blocker(format!(
+                "`{name}.{column}` is missing, which the model reads."
+            )));
         }
         for field in fields.iter().filter(|field| self.model_columns.contains(&field.name())) {
             let column = field.name();
@@ -174,12 +178,12 @@ impl Inspection {
                 continue;
             };
             match (field.is_nullable(), stored.nullable) {
-                (true, false) => findings.push(format!(
+                (true, false) => findings.push(Finding::Advice(format!(
                     "`{name}.{column}` is `NOT NULL`, but the model's field is an `Option`, so a save without a value fails."
-                )),
-                (false, true) => findings.push(format!(
+                ))),
+                (false, true) => findings.push(Finding::Advice(format!(
                     "`{name}.{column}` allows `NULL`, but the model's field isn't an `Option`, so a record with none fails to load."
-                )),
+                ))),
                 _ => {}
             }
             // A composite unique index, such as one on `(user_id, slug)`, allows the same value twice,
@@ -187,14 +191,14 @@ impl Inspection {
             // resource's check adds, enforces a `.unique()`. A `unique_in` checks another table's column.
             if field.is_unique() && !field.is_unique_where() && !field.has_unique_in() && !self.has_unique_index(column)
             {
-                findings.push(match self.tenant_key {
+                findings.push(Finding::Advice(match self.tenant_key {
                     Some(tenant) => format!(
                         "`{name}.{column}` is `.unique()` with no unique index on it alone or on `({tenant}, {column})`, so two saves at once can both pass the check."
                     ),
                     None => format!(
                         "`{name}.{column}` is `.unique()` with no unique index on it alone, so two saves at once can both pass the check."
                     ),
-                });
+                }));
             }
         }
         let mut keys: Vec<Vec<String>> = self.foreign_keys.clone();
@@ -205,10 +209,10 @@ impl Inspection {
             }
         }
         for key in keys.iter().filter(|key| !self.leads_an_index(key)) {
-            findings.push(format!(
+            findings.push(Finding::Advice(format!(
                 "`{name}.{}` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.",
                 key.join(", ")
-            ));
+            )));
         }
         let own = |column: &&str| self.model_columns.contains(column);
         let mut sorts: Vec<&str> = table
@@ -229,23 +233,23 @@ impl Inspection {
             .filter(|column| !translatable.contains(column))
             .filter(|column| !self.sorts_by_an_index(column))
         {
-            findings.push(match scope.as_slice() {
+            findings.push(Finding::Advice(match scope.as_slice() {
                 [] => format!("`{name}.{column}` sorts the list with no index, so each sort reads the whole table."),
                 scope => format!(
                     "`{name}.{column}` sorts the list with no index on it after `{}`, so each sort reads the whole table.",
                     scope.join("`, `")
                 ),
-            });
+            }));
         }
         // An order that an index holds in part still sorts the rows that tie on what it holds.
         if self.rows >= LARGE_TABLE
             && let Some(order) = &self.default_order
             && let Some(index) = order.missing_index(&scope)
         {
-            findings.push(format!(
+            findings.push(Finding::Advice(format!(
                 "`{name}` holds {} rows with no index in the list's default order, so each page sorts the rows it matches: index `({index})`.",
                 self.rows
-            ));
+            )));
         }
         // A search for a part of a value reads every row whatever the column's B-tree index, which
         // matters only once the table is large.
@@ -255,24 +259,42 @@ impl Inspection {
             .filter(|column| column.searchable && self.rows >= LARGE_TABLE)
             .map(|column| column.name.as_str());
         for column in searched.filter(own) {
-            findings.push(format!(
+            findings.push(Finding::Advice(format!(
                 "`{name}.{column}` is searched in {} rows, each of which a search reads: give it a trigram or full-text index.",
                 self.rows
-            ));
+            )));
         }
         if self.rows >= LARGE_TABLE && self.pagination == PaginationMode::Default {
-            findings.push(format!(
+            findings.push(Finding::Advice(format!(
                 "`{name}` holds {} rows, which each page of the list counts: `simple_paginate()` or `cursor_paginate()` skip the count.",
                 self.rows
-            ));
+            )));
         }
         if !self.is_projected {
-            findings.push(
+            findings.push(Finding::Advice(
                 "`without_projection` sends the pages whole records, every column a user may not see included."
                     .to_owned(),
-            );
+            ));
         }
         findings
+    }
+}
+
+/// One thing that `halogen:doctor` found, whose text alone the report holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub(crate) enum Finding {
+    /// The panel can't serve while it lasts, such as a missing table: the readiness route answers `503`.
+    Blocker(String),
+    /// The panel serves with it, such as a missing index.
+    Advice(String),
+}
+
+impl Finding {
+    fn text(&self) -> &str {
+        match self {
+            Self::Blocker(text) | Self::Advice(text) => text,
+        }
     }
 }
 
@@ -281,7 +303,7 @@ impl Inspection {
 struct ResourceReport {
     slug: String,
     policy: Vec<PolicyMethod>,
-    findings: Vec<String>,
+    findings: Vec<Finding>,
 }
 
 /// The policy method that decides one of a resource's abilities.
@@ -346,7 +368,7 @@ struct IconSetReport {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Report {
     #[serde(rename = "findings")]
-    panel: Vec<String>,
+    panel: Vec<Finding>,
     plugins: Vec<PluginReport>,
     themes: Vec<ThemeReport>,
     icon_sets: Vec<IconSetReport>,
@@ -354,6 +376,16 @@ pub(crate) struct Report {
 }
 
 impl Report {
+    /// Whether the panel can serve: no finding of its own or of its resources is a blocker.
+    fn is_ready(&self) -> bool {
+        !self
+            .resources
+            .iter()
+            .flat_map(|resource| &resource.findings)
+            .chain(&self.panel)
+            .any(|finding| matches!(finding, Finding::Blocker(_)))
+    }
+
     fn count(&self) -> usize {
         self.panel.len()
             + self
@@ -480,59 +512,57 @@ fn icon_sets<U>(panel: &AnyPanel<U>) -> Vec<IconSetReport> {
 /// The panel's defaults that are unsafe outside development, `local` and `testing`, the tables of
 /// notifications, saved views and imports that the database lacks, the personal access tokens that
 /// no panel accepts, and the files disk that the panel can't write to.
-async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
     let config = laravel::config();
     let mut findings = Vec::new();
     let is_development = matches!(config.app.env, Environment::Local | Environment::Testing);
     if panel.access.admits_any_user && !is_development {
-        findings.push(
+        findings.push(Finding::Advice(
             "The panel lets in every signed-in user (`any_user`): give it a policy method such as `AdminPolicy::view_panel`."
-                .to_owned(),
-        );
+                .to_owned()));
     }
     if !panel.auth.encrypt_history {
-        findings.push(
+        findings.push(Finding::Advice(
             "`without_history_encryption` lets a browser's history restore the pages a user saw after they log out."
                 .to_owned(),
-        );
+        ));
     }
     if panel.files.allows_public_disk {
-        findings.push(
+        findings.push(Finding::Advice(
             "`allow_public_files_disk` lets anyone with a link download the uploads, exports and failed import rows."
                 .to_owned(),
-        );
+        ));
     }
     let queue = &config.queue;
     if !is_development && matches!(queue.connections.get(&queue.default), Some(ConnectionConfig::Sync)) {
-        findings.push(format!(
+        findings.push(Finding::Advice(format!(
             "The default queue `{}` is `sync`, so queued exports, imports and notifications run inside the request.",
             queue.default
-        ));
+        )));
     }
     if !is_development && config.session.driver == Driver::Cookie {
-        findings.push(
+        findings.push(Finding::Advice(
             "The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost, \
              such as a conflict's values: set `SESSION_DRIVER` to a server-side store, such as `database`."
                 .to_owned(),
-        );
+        ));
     }
     if config.inertia.ssr
         && panel
             .server_rendering()
             .is_some_and(|rendering| !rendering.is_written())
     {
-        findings.push(
+        findings.push(Finding::Advice(
             "`bootstrap/ssr` lacks this build's pages, which `ssr()` renders on the server, so the browser draws them: \
              run `halogen:ssr`, then start its server again."
-                .to_owned(),
-        );
+                .to_owned()));
     }
     if let Some(store) = &panel.notifications.database {
         match store.has_table().await {
             Ok(true) => {}
-            Ok(false) => findings.push(
+            Ok(false) => findings.push(Finding::Blocker(
                 "The database has no table of notifications, which the bell reads: run its migration.".to_owned(),
-            ),
+            )),
             Err(error) => findings.push(failed("The table of notifications can't be read", &error)),
         }
     }
@@ -543,15 +573,15 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 Ok(count) => findings.push(tokens_without_panel(count)),
                 Err(error) => findings.push(failed("The personal access tokens can't be counted", &error)),
             },
-            Ok(false) => findings.push(
+            Ok(false) => findings.push(Finding::Blocker(
                 "The database has no table of personal access tokens, which the MCP server checks: run its migration."
                     .to_owned(),
-            ),
+            )),
             Err(error) => findings.push(failed("The table of personal access tokens can't be read", &error)),
         }
     }
     if let Some(problem) = panel.ai.assistant.as_ref().and_then(Assistant::provider_problem) {
-        findings.push(format!("{problem}."));
+        findings.push(Finding::Advice(format!("{problem}.")));
     }
     for (has_table, what, why) in [
         (
@@ -570,39 +600,39 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         };
         match has_table.await {
             Ok(true) => {}
-            Ok(false) => findings.push(format!(
+            Ok(false) => findings.push(Finding::Blocker(format!(
                 "The database has no table of {what}, which {why}: run its migration."
-            )),
+            ))),
             Err(error) => findings.push(failed(&format!("The table of {what} can't be read"), &error)),
         }
     }
     if let Some(store) = &panel.features.saved_views {
         match store.has_table().await {
             Ok(true) => {}
-            Ok(false) => findings.push(
+            Ok(false) => findings.push(Finding::Blocker(
                 "The database has no table of saved views, which the lists' Views menus read: run its migration."
                     .to_owned(),
-            ),
+            )),
             Err(error) => findings.push(failed("The table of saved views can't be read", &error)),
         }
     }
     if let Some(log) = &panel.features.activity_log {
         match log.store.has_table().await {
             Ok(true) => {}
-            Ok(false) => findings.push(
+            Ok(false) => findings.push(Finding::Blocker(
                 "The database has no activity log table, which the panel records its writes in: run its migration."
                     .to_owned(),
-            ),
+            )),
             Err(error) => findings.push(failed("The activity log's table can't be read", &error)),
         }
     }
     if let Some(discussions) = &panel.features.discussions {
         match discussions.store.has_table().await {
             Ok(true) => {}
-            Ok(false) => findings.push(
+            Ok(false) => findings.push(Finding::Blocker(
                 "The database has no table of discussion messages, which the discussions keep: run its migration."
                     .to_owned(),
-            ),
+            )),
             Err(error) => findings.push(failed("The table of discussion messages can't be read", &error)),
         }
     }
@@ -617,28 +647,28 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     findings
 }
 
-fn tokens_without_panel(count: u64) -> String {
+fn tokens_without_panel(count: u64) -> Finding {
     let tokens = match count {
         1 => "1 personal access token has no panel, so every panel refuses it".to_owned(),
         _ => format!("{count} personal access tokens have no panel, so every panel refuses them"),
     };
-    format!(
+    Finding::Advice(format!(
         "{tokens}: give each token that should keep working to the path of the panel that issued it, as \
          https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-5#token-panel shows, and let the others' users create new ones."
-    )
+    ))
 }
 
 // The error may hold a credential or a host, so the log alone tells it: a report travels to an issue or an agent.
-fn failed(what: &str, error: &laravel::Error) -> String {
+fn failed(what: &str, error: &laravel::Error) -> Finding {
     tracing::warn!(%error, "{what}");
-    format!("{what}: the application's log has the error.")
+    Finding::Blocker(format!("{what}: the application's log has the error."))
 }
 
 /// The tables that the panel's imports need and the database lacks: the `imported_rows` table on
 /// the connection of each import's model, a resource's or a relation manager's related model's,
 /// said once for each connection, and the tables of the workflows that run the imports, when the
 /// default workflow store keeps them in the database.
-async fn import_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+async fn import_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut checked = Vec::new();
     for (import, connection, has_table) in imports(panel) {
@@ -648,10 +678,10 @@ async fn import_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         checked.push(connection);
         match has_table.await {
             Ok(true) => {}
-            Ok(false) => findings.push(format!(
+            Ok(false) => findings.push(Finding::Blocker(format!(
                 "The database has no imported_rows table, which {import} records its written rows in: run \
                  `halogen:install --imports` and migrate."
-            )),
+            ))),
             Err(error) => findings.push(failed("The imported_rows table can't be read", &error)),
         }
     }
@@ -683,10 +713,10 @@ async fn import_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     for table in tables {
         match connection.schema().has_table(table.as_str()).await {
             Ok(true) => {}
-            Ok(false) => findings.push(format!(
+            Ok(false) => findings.push(Finding::Blocker(format!(
                 "The database has no `{table}` table, which the imports' workflow runs in: run `halogen:install \
                  --imports` and migrate."
-            )),
+            ))),
             Err(error) => findings.push(failed(&format!("The `{table}` table can't be read"), &error)),
         }
     }
@@ -740,12 +770,13 @@ pub(crate) fn is_any_user<U: 'static, F: 'static>() -> bool {
     TypeId::of::<F>() == type_of(crate::any_user::<U>)
 }
 
-/// `GET {panel}/ready`, which [`Panel::readiness_route`] adds: `204` when the panel's checks find no
-/// problem, and `503` when they find one.
+/// `GET {panel}/ready`, which [`Panel::readiness_route`] adds: `503` when the panel's checks find a
+/// [`Finding::Blocker`], and `204` otherwise.
 pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<StatusCode> {
-    Ok(match checkup(&panel).await?.count() {
-        0 => StatusCode::NO_CONTENT,
-        _ => StatusCode::SERVICE_UNAVAILABLE,
+    Ok(if checkup(&panel).await?.is_ready() {
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
     })
 }
 
@@ -902,12 +933,12 @@ fn plugin_row(plugin: &PluginReport) -> [String; 5] {
     ]
 }
 
-fn report_findings(console: &mut Console, findings: &[String]) {
+fn report_findings(console: &mut Console, findings: &[Finding]) {
     if findings.is_empty() {
         console.line("No problems found.");
     }
     for finding in findings {
-        console.warn(finding);
+        console.warn(finding.text());
     }
 }
 
@@ -981,6 +1012,13 @@ mod tests {
     }
 
     fn findings(inspection: &Inspection, fields: Vec<Field>, table: Table<Post>) -> Vec<String> {
+        found(inspection, fields, table)
+            .iter()
+            .map(|finding| finding.text().to_owned())
+            .collect()
+    }
+
+    fn found(inspection: &Inspection, fields: Vec<Field>, table: Table<Post>) -> Vec<Finding> {
         let fields: Vec<&Field> = fields.iter().collect();
         let table = TableSpec::from(table);
         let translatable: Vec<&str> = table.translatable_column_names().collect();
@@ -1155,6 +1193,36 @@ mod tests {
             findings(&posts, Vec::new(), Table::new()),
             ["The table `posts` doesn't exist: run its migration."]
         );
+    }
+
+    #[test]
+    fn only_a_missing_table_or_column_keeps_a_resource_from_serving() {
+        let is_ready = |inspection: &Inspection| {
+            let table = Table::<Post>::new().columns([TextColumn::new(Post::BODY).sortable().searchable()]);
+            let findings = found(inspection, fields_of(TextInput::new(Post::TITLE).unique()), table);
+            assert!(!findings.is_empty());
+            let resource = ResourceReport {
+                slug: "posts".to_owned(),
+                policy: Vec::new(),
+                findings,
+            };
+            Report {
+                resources: vec![resource],
+                ..Report::default()
+            }
+            .is_ready()
+        };
+        let mut posts = inspection();
+        posts.rows = LARGE_TABLE;
+        posts.is_projected = false;
+        posts.columns[2].nullable = true;
+        posts.indexes.clear();
+        assert!(is_ready(&posts));
+
+        posts.columns.retain(|column| column.name != "body");
+        assert!(!is_ready(&posts));
+        posts.columns.clear();
+        assert!(!is_ready(&posts));
     }
 
     #[test]

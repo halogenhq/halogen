@@ -461,3 +461,84 @@ async fn a_ready_posts_frozen_article_has_no_draft_to_join(app: Application) -> 
         .assert_ok();
     Ok(())
 }
+
+/// `levels` elements, each the child of the one before, of which only the first is deleted.
+fn nested(levels: u32) -> Vec<u8> {
+    let doc = Doc::with_client_id(7);
+    let article = doc.get_or_insert_xml_fragment("default");
+    let mut txn = doc.transact_mut();
+    let mut element = article.push_back(&mut txn, XmlElementPrelim::empty("blockquote"));
+    for _ in 1..levels {
+        element = element.push_back(&mut txn, XmlElementPrelim::empty("blockquote"));
+    }
+    let mut update = txn.encode_state_as_update_v1(&StateVector::default());
+    update.pop();
+    update.extend([1, 7, 1, 0, 1]);
+    update
+}
+
+#[laravel::test(app = with_reverb)]
+async fn a_draft_takes_no_update_that_nests_deeper_than_an_article(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let (writer, _, post) = in_review().await?;
+    let _broadcasts = broadcast::fake();
+    let panel = app.halogen().tenant(&forge);
+
+    // One value of 100,000 lists, each the only item of the one before.
+    let mut value = [&[1, 1, 7, 0, 8, 1, 7][..], b"default", &[1]].concat();
+    value.extend([117, 1].repeat(100_000));
+    value.extend([126, 0]);
+    for update in [&value, &nested(20_000)] {
+        panel
+            .start_draft::<PostResource>(post.id, Post::content, update)
+            .acting_as_past_challenge(&writer)
+            .await
+            .assert_status(422);
+    }
+    assert_eq!(CollaborationDraft::query().count().await?, 0);
+
+    panel
+        .start_draft::<PostResource>(post.id, Post::content, &nested(100))
+        .acting_as_past_challenge(&writer)
+        .await
+        .assert_json_path("accepted", true);
+    panel
+        .sync_draft::<PostResource>(post.id, Post::content, &value)
+        .acting_as_past_challenge(&writer)
+        .await
+        .assert_status(422);
+    Ok(())
+}
+
+#[laravel::test(app = with_reverb)]
+async fn a_save_leaves_a_stored_draft_that_nests_too_deep(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let _local = storage::fake("local")?;
+    let (writer, _, post) = in_review().await?;
+    let _broadcasts = broadcast::fake();
+    let token = attach(&app, &writer, &post).await.json()["token"]
+        .as_str()
+        .expect("the upload's token")
+        .to_owned();
+    app.halogen()
+        .tenant(&forge)
+        .start_draft::<PostResource>(post.id, Post::content, &illustrated(&token))
+        .acting_as_past_challenge(&writer)
+        .await
+        .assert_json_path("accepted", true);
+    let mut draft = CollaborationDraft::query().first_or_fail().await?;
+    update!(draft { state: nested(50_000) }).await?;
+
+    app.halogen()
+        .tenant(&forge)
+        .update_raw::<PostResource>(
+            post.id,
+            json!({ "title": post.title, "content": format!(r#"<img alt="The pipeline" data-id="{token}">"#) }),
+        )
+        .acting_as_past_challenge(&writer)
+        .await
+        .assert_redirect_contains(&format!("/admin/forge/posts/{}", post.id));
+    let content = Post::find_or_fail(post.id).await?.content.expect("the article");
+    assert!(content.contains("posts/"), "{content}");
+    Ok(())
+}

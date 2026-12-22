@@ -407,10 +407,11 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	owner, _, nested := strings.Cut(field, ".")
+	hidden, locked := access.At(field)
 	// A read-only select shows its choice from the page's option labels and
 	// never searches.
 	searches := input.Related != nil || input.Morph != nil || input.SearchResults || input.Icons != nil || input.RelatedValue != nil
-	if access.IsHidden(owner) || (nested || searches) && access.IsLocked(owner) {
+	if hidden || searches && locked || nested && access.IsLocked(owner) {
 		return web.Abort(http.StatusForbidden)
 	}
 	query := optionsQueryOf(r)

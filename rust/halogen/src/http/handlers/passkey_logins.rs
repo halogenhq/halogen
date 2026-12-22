@@ -94,7 +94,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let session = request.session()?;
     confirmation::record_login(session, &user)?;
     // The passkey proved the device and its biometric or PIN, which the second factor asks for.
-    mfa::pass(session, &user)?;
+    mfa::pass(session, &user).await?;
     dispatch_security(LoggedIn {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,

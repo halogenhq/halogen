@@ -55,12 +55,12 @@ where
         Ok(Access::allow())
     }
 
-    async fn handle(record: &mut U, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
+    async fn handle(record: &mut U, user: &U, _input: ()) -> laravel::Result<ActionResult> {
         let panel = crate::panel::current::<U>().await?;
         let routes = panel
             .auth
             .impersonation
             .ok_or_else(|| laravel::Error::msg("`ImpersonateAction` needs the panel's `impersonation()`"))?;
-        Ok(ActionResult::none().redirect_external((routes.link)(user_param(record)?)?))
+        Ok(ActionResult::none().redirect_external((routes.link)(user_param(record)?, user_param(user)?)?))
     }
 }

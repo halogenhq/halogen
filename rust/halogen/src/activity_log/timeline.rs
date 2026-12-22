@@ -122,8 +122,9 @@ pub(crate) async fn record_props<U: PanelUser>(
         route_key.to_owned(),
     );
     let activity = inertia::scroll_with(async move || {
+        let place = panel.rows_place();
         let record = ActivityRecord {
-            panel: &panel.path,
+            panel: place.key(),
             resource: resource.identity().slug(),
             key: &key,
         };
@@ -134,7 +135,7 @@ pub(crate) async fn record_props<U: PanelUser>(
         } else {
             None
         };
-        let sources = restored_from(&*store, &panel.path, &page.entries).await?;
+        let sources = restored_from(&*store, place.key(), &page.entries).await?;
         let mut data = Vec::new();
         for stored in page.entries {
             let (id, changes) = (stored.id.clone(), stored.changes.clone());

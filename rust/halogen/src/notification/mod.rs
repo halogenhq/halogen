@@ -224,7 +224,8 @@ impl Notification {
     /// panel that [broadcasts](crate::Panel::broadcasting), and refreshes the count of their unread
     /// notifications, as Filament's `broadcast`, in the user's locale, as
     /// [`send_to_database`](Self::send_to_database) picks it. It goes on the user's private channel,
-    /// `halogen-user.{key}`, through the application's default broadcast connection and its queue,
+    /// `halogen-user.{key}`, or `halogen-user.{type}.{key}` when the application's panels have two user
+    /// types, through the application's default broadcast connection and its queue,
     /// so a page that is closed misses it: [`send_to_database`](Self::send_to_database) keeps it for
     /// them too.
     ///
@@ -242,7 +243,7 @@ impl Notification {
         let mut toast = self.in_locale(&recipient_locale(user).await);
         check(&toast)?;
         toast.icon_nodes = icon_nodes::of(&toast);
-        let channel = crate::broadcast::user_channel(&serde_json::to_value(user.auth_id())?);
+        let channel = crate::broadcast::user_channel::<N>(&serde_json::to_value(user.auth_id())?).await;
         broadcast::private(channel)
             .send(crate::broadcast::NOTIFICATION_EVENT, toast)
             .await

@@ -199,6 +199,9 @@ func (p *panel) apiPanelAction(r *web.Request, name string) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
+	if err := opened.subscribed(r); err != nil {
+		return web.Fail(err)
+	}
 	body, err := requestObject(r)
 	if err != nil {
 		return web.Fail(err)
@@ -318,6 +321,9 @@ func (p *panel) relationships(r *web.Request, place apiPlace, key, relation stri
 	if !caller.grant.Allows(ai.ScopeWrite, slug) {
 		return p.insufficientScope(r, caller.grant.Needed(ai.ScopeWrite, slug)), nil
 	}
+	if err := p.refusesUnsubscribed(r, resource, bind.Operation{Kind: bind.OperationRelationship, Action: relation}); err != nil {
+		return nil, err
+	}
 	body, err := requestObject(r)
 	if err != nil {
 		return nil, err
@@ -333,7 +339,7 @@ func (p *panel) relationships(r *web.Request, place apiPlace, key, relation stri
 		return nil, err
 	}
 	if unlinks {
-		action, err := mp.unlinker()
+		action, err := mp.unlinker(r)
 		if err != nil {
 			return nil, err
 		}
@@ -373,7 +379,7 @@ func (mp *managed) linker(r *web.Request, name string) (*bind.Action, error) {
 	for _, candidate := range bind.Actions(offered) {
 		links := candidate.Builtin == bind.BuiltinAttach || candidate.Builtin == bind.BuiltinAssociate
 		if candidate.Picker != nil && links && (name == "" || candidate.Schema.Name == name) {
-			return candidate, nil
+			return candidate, mp.authorizeKey(r, candidate.Builtin)
 		}
 	}
 
@@ -425,11 +431,11 @@ func (mp *managed) joinedFrom(ctx context.Context, action *bind.Action, input js
 
 // unlinker is the detach or the dissociate that the manager's toolbar runs on a selection, or else that its rows run on
 // one record at a time.
-func (mp *managed) unlinker() (*bind.Action, error) {
+func (mp *managed) unlinker(ctx context.Context) (*bind.Action, error) {
 	for _, place := range []actionPlace{placeToolbar, placeRecord} {
 		for _, candidate := range bind.Actions(mp.placed(place)) {
 			if candidate.Builtin == bind.BuiltinDetach || candidate.Builtin == bind.BuiltinDissociate {
-				return candidate, nil
+				return candidate, mp.authorizeKey(ctx, candidate.Builtin)
 			}
 		}
 	}

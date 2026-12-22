@@ -5,16 +5,78 @@
 use std::sync::Mutex;
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Role, User};
+use app::models::{Category, Post, PostTagPolicy, Role, Tag, User};
 use halogen::events::{ImportEnd, ImportEnded, ImportStarted};
+use halogen::form::{Form, TextInput};
+use halogen::import::{ImportAction, ImportColumn};
+use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{ImportMapping, ImportOutcome, assert_security_event};
 use halogen::{Notification, Status};
+use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::{event, notification, task};
 
 use crate::support::{forge, staff};
+
+// Tags as a sheet names them, where a dash stands for no handle. The Forge imports none.
+#[halogen::resource(model = Tag, policy = PostTagPolicy, without_tenant_scope, user = User, slug = "sheet-tags")]
+impl halogen::ResourceHooks for SheetTagResource {
+    fn form(form: Form<Tag>) -> Form<Tag> {
+        form.components((
+            TextInput::new(Tag::name).required(),
+            TextInput::new(Tag::handle).strip_characters(["-"]).default("none"),
+        ))
+    }
+
+    fn table(table: Table<Tag>) -> Table<Tag> {
+        table.columns((TextColumn::new(Tag::name),))
+    }
+
+    fn import(action: ImportAction<Tag>) -> ImportAction<Tag> {
+        action
+            .columns([ImportColumn::new(Tag::name), ImportColumn::new(Tag::handle)])
+            .resolve_record(Tag::handle)
+            .update_only()
+    }
+}
+
+fn with_sheet_tags() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resource::<SheetTagResource>());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = with_sheet_tags)]
+async fn a_row_whose_key_is_an_empty_text_names_no_record(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let blank = create!(Tag {
+        publication: &forge,
+        name: "Untitled",
+        handle: ""
+    })
+    .await?;
+    let mapping = ImportMapping::new()
+        .column(Tag::name, "Name")
+        .column(Tag::handle, "Handle");
+    let row = [("Name", "Overwritten"), ("Handle", "-")];
+
+    let imported = app
+        .halogen()
+        .tenant(&forge)
+        .import_row::<SheetTagResource>(&editor, row, mapping)
+        .await?;
+
+    assert_ne!(imported, ImportOutcome::Imported);
+    assert_eq!(Tag::find_or_fail(blank.id).await?.name, "Untitled");
+    Ok(())
+}
 
 async fn syndicated(url: &str) -> laravel::Result<Vec<Post>> {
     Post::query().filter(Post::canonical_url.eq(url)).get().await

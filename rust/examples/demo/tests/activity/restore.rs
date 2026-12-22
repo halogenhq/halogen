@@ -5,6 +5,7 @@ use app::admin::resources::PostResource;
 use app::models::{Post, Role};
 use halogen::testing::prelude::*;
 use halogen::testing::{ActivityEvent, AssertableHalogenPage};
+use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -107,6 +108,62 @@ async fn an_editor_restores_the_headline_and_teaser_and_keeps_a_later_change(app
                 && !logged.changed(Post::seo_title)
         })
         .await;
+    Ok(())
+}
+
+const DESK: &str = "http://desk.example.com";
+
+fn two_panels_at_one_path() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().domain("desk.example.com").path("/"));
+            providers.add(app::write::panel().domain("write.example.com").path("/"));
+        })
+        .create()
+}
+
+#[laravel::test(app = two_panels_at_one_path)]
+async fn a_panel_that_shares_its_path_restores_its_own_change(app: Application) -> laravel::Result<()> {
+    forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Ownership, explained").await?;
+    let url = format!("{DESK}/forge/posts/{}", post.id);
+    app.patch(&url)
+        .json(json!({ "title": "Ownership, explaned!!" }))
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+
+    let page = app.get(&url).acting_as_past_challenge(&editor).await;
+    let timeline = page.assert_halogen().reload_only(&["activity"]).await;
+    let restore = entry_changing(&timeline, "title")["restoreUrl"]
+        .as_str()
+        .expect("the editor may restore the edit")
+        .to_owned();
+    let restore = if restore.starts_with('/') {
+        format!("{DESK}{restore}")
+    } else {
+        restore
+    };
+    let preview = app
+        .get(&restore)
+        .header("accept", "application/json")
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_ok()
+        .json();
+    app.post(&restore)
+        .json(json!({ "fields": ["title"], "version": preview["version"] }))
+        .acting_as_past_challenge(&editor)
+        .from(&url)
+        .await
+        .assert_redirect();
+    assert_eq!(Post::find_or_fail(post.id).await?.title, post.title);
+
+    let page = app.get(&url).acting_as_past_challenge(&editor).await;
+    let timeline = page.assert_halogen().reload_only(&["activity"]).await;
+    assert!(entry_changing(&timeline, "title")["restoredFrom"].is_object());
     Ok(())
 }
 

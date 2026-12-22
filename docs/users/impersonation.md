@@ -59,15 +59,17 @@ Add the :rust[`ImpersonateAction`]:go[action from `accounts.NewImpersonateAction
 
 The action only works on this resource, as it needs a user of the panel. :rust[The panel fails to boot if impersonation is off.]:go[The panel fails to boot if you add it to another resource, or if impersonation is off.]
 
-A click opens the panel as the colleague. It does so through a signed link that works for one minute, and Halogen checks every rule again as the link opens. An admin may open six of these links per minute, and so may everyone together on one network.
+A click opens the panel as the colleague. It does so through a signed link that works for one minute, only for the admin who pressed the button. Halogen checks every rule again as the link opens. An admin may open six of these links per minute, and so may everyone together on one network.
 
 ## Working as a colleague
 
 While an admin acts as a colleague, a banner on every page says **You're acting as Sam Rivera**. The panel shows what the colleague sees: their policies, their records and their menu.
 
-The admin isn't asked for the colleague's [second factor](multi-factor-authentication.md). Actions that [ask who the user is](profile.md) still ask for the colleague's second factor, or their password if they have none, so the admin can't run them. They also can't delete the colleague's account or use the [assistant](../ai-and-api/index.md).
+The admin isn't asked for the colleague's [second factor](multi-factor-authentication.md) in this panel. Actions that [ask who the user is](profile.md) still ask for the colleague's second factor, or their password if they have none, so the admin can't run them. They also can't delete the colleague's account, [allow an app](../ai-and-api/oauth.md) or use the [assistant](../ai-and-api/index.md).
 
-To go back, the admin presses **Stop impersonating** in the banner. Logging out instead ends the whole session.
+To go back, the admin presses **Stop impersonating** in the banner, in the panel where they started. Logging out instead ends the whole session.
+
+Halogen also checks the admin's own account on every request. If their password changes, or they may no longer open the panel or impersonate, the session ends.
 
 ## Keeping a record
 

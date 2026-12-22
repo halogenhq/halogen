@@ -171,17 +171,24 @@ func TestAPagesFormValidatesAsTheRecordsDoes(t *testing.T) {
 }
 
 type invoice struct {
-	Cents int64    `json:"cents"`
-	Codes []string `json:"codes"`
+	Cents int64           `json:"cents"`
+	Codes []string        `json:"codes"`
+	Lines db.JSON[[]line] `json:"lines"`
+}
+
+type line struct {
+	Cents int64 `json:"cents"`
 }
 
 func TestANumberKeepsEveryDigitAndEachTextOfAListIsCleaned(t *testing.T) {
 	probe, v := bind.NewProbe[invoice]()
-	bound, err := form.New(form.NewTextInput(&v.Cents), form.NewTagsInput(&v.Codes)).BindForm(probe)
+	bound, err := form.New(form.NewTextInput(&v.Cents), form.NewTagsInput(&v.Codes), form.NewRepeater(&v.Lines).Schema(func(l *line) []form.Component {
+		return []form.Component{form.NewTextInput(&l.Cents)}
+	})).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
-	values, err := validate.Values(run(`{"cents":9007199254740993,"codes":[" vat ","eu"]}`))
+	values, err := validate.Values(run(`{"cents":9007199254740993,"codes":[" vat ","eu"],"lines":[{"cents":9007199254740993}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +196,7 @@ func TestANumberKeepsEveryDigitAndEachTextOfAListIsCleaned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if input.Cents != 9007199254740993 || !slices.Equal(input.Codes, []string{"vat", "eu"}) {
+	if input.Cents != 9007199254740993 || !slices.Equal(input.Codes, []string{"vat", "eu"}) || !slices.Equal(input.Lines.V, []line{{9007199254740993}}) {
 		t.Errorf("the modal passes on %+v", input)
 	}
 }

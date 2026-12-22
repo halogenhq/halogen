@@ -2,7 +2,7 @@ use laravel::auth::Authenticatable;
 use laravel::testing::{TestRequest, TestResponse};
 use serde_json::Map;
 
-use crate::auth::impersonation::IMPERSONATOR;
+use crate::auth::impersonation::{IMPERSONATION, IMPERSONATOR, Impersonation};
 
 /// Sends a request in an impersonation, as the session of a user whom another acts as holds it:
 /// `app.get("/admin").acting_as(&writer).impersonated_by(&admin)`. The impersonation's
@@ -19,8 +19,14 @@ impl ImpersonatesUsers for TestRequest {
     #[track_caller]
     fn impersonated_by<U: Authenticatable>(self, impersonator: &U) -> Self {
         let id = serde_json::to_value(impersonator.auth_id()).expect("the user's key should serialize");
+        let impersonation = Impersonation::seeded(impersonator)
+            .and_then(|impersonation| Ok(serde_json::to_value(impersonation)?))
+            .expect("the impersonation should serialize");
         // The session puts a dotted key in its place, beside what another seed put under `halogen`.
-        self.with_session(Map::from_iter([(IMPERSONATOR.to_owned(), id)]))
+        self.with_session(Map::from_iter([
+            (IMPERSONATOR.to_owned(), id),
+            (IMPERSONATION.to_owned(), impersonation),
+        ]))
     }
 }
 

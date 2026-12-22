@@ -9,6 +9,7 @@ use serde_json::Map;
 use crate::auth::multi_factor_authentication::PASSED;
 use crate::auth::{
     AppAuthentication, Challenge, ChallengeInput, HasAppAuthentication, MultiFactorAuthenticationProvider, Prepared,
+    marks,
 };
 use crate::mail::EmailAuthenticationCode;
 use crate::resource::BoxFuture;
@@ -53,9 +54,9 @@ pub trait PassesMultiFactorChallenges: Sized {
 impl PassesMultiFactorChallenges for TestRequest {
     #[track_caller]
     fn acting_as_past_challenge<U: Authenticatable>(self, user: &U) -> Self {
-        let id = serde_json::to_value(user.auth_id()).expect("the user's ID serializes");
+        let passed = marks::typed(user).expect("the user's ID serializes");
         self.acting_as(user)
-            .with_session(Map::from_iter([(PASSED.to_owned(), id)]))
+            .with_session(Map::from_iter([(PASSED.to_owned(), passed)]))
     }
 }
 
@@ -355,6 +356,6 @@ mod tests {
             .acting_as_past_challenge(&User(7))
             .await
             .assert_ok()
-            .assert_session_has(PASSED, 7);
+            .assert_session_has(PASSED, marks::typed(&User(7)).unwrap());
     }
 }

@@ -7,16 +7,23 @@ package accountsession
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	"reflect"
+	"slices"
 	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
+	"go.laravel.com/crypt"
+	"go.laravel.com/session"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -31,10 +38,95 @@ const ConfirmedKey = "halogen.password_confirmed"
 const LoggedInKey = "halogen.logged_in"
 
 // Confirmed is when the user whose ID is User last confirmed their
-// password, or a second factor in its place.
+// password, or a second factor in its place. Type is their type, since a
+// panel of another may share the session and have a user with the ID. One
+// that 0.5.0 kept has none.
 type Confirmed struct {
-	User string
-	At   time.Time
+	User, Type string
+	At         time.Time
+}
+
+// Confirm returns user's confirmation at now.
+func Confirm(user auth.Authenticatable, now time.Time) Confirmed {
+	return Confirmed{User: user.AuthIdentifier(), Type: userType(user), At: now}
+}
+
+// IsOf reports whether user gave the confirmation.
+func (c Confirmed) IsOf(ctx context.Context, user auth.Authenticatable) bool {
+	if c.Type == "" {
+		return c.User == user.AuthIdentifier() && isOnlyType(ctx, user)
+	}
+
+	return c.User == user.AuthIdentifier() && c.Type == userType(user)
+}
+
+// KeyOf returns the session key at which the users of user's type keep what
+// key names, beside those of a panel of another type.
+func KeyOf(key string, user auth.Authenticatable) string {
+	_, whole := registry.TypeNames(kindOf(user))
+
+	return key + ":" + whole
+}
+
+// PutConfirmed keeps user's confirmation at now at key. Halogen 0.5.0 reads
+// the one at key itself, during a deploy.
+func PutConfirmed(session *session.Session, key string, user auth.Authenticatable, now time.Time) {
+	confirmed := Confirm(user, now)
+	session.Put(KeyOf(key, user), confirmed)
+	session.Put(key, confirmed)
+}
+
+// ConfirmedOf returns the last confirmation at key of a user of user's type.
+func ConfirmedOf(session *session.Session, key string, user auth.Authenticatable) (Confirmed, bool) {
+	if confirmed, ok := session.Value[Confirmed](KeyOf(key, user)); ok {
+		return confirmed, true
+	}
+
+	return session.Value[Confirmed](key)
+}
+
+// PutMark keeps user's Mark at key, which the users of another type have of
+// their own.
+func PutMark(ctx context.Context, session *session.Session, key string, user auth.Authenticatable) {
+	if !isOnlyType(ctx, user) {
+		key = KeyOf(key, user)
+	}
+	session.Put(key, Mark(ctx, user))
+}
+
+// HasMark reports whether the session has user's Mark at key.
+func HasMark(ctx context.Context, session *session.Session, key string, user auth.Authenticatable) bool {
+	mark := Mark(ctx, user)
+
+	return session.Get(KeyOf(key, user)) == mark || session.Get(key) == mark
+}
+
+// Mark returns what the session keeps of user who passed a check: their ID,
+// with their type where the application's panels have users of several.
+func Mark(ctx context.Context, user auth.Authenticatable) string {
+	if isOnlyType(ctx, user) {
+		return user.AuthIdentifier()
+	}
+
+	return userType(user) + ":" + user.AuthIdentifier()
+}
+
+func isOnlyType(ctx context.Context, user auth.Authenticatable) bool {
+	return registry.From(ctx).UserType(kindOf(user)) == ""
+}
+
+// The whole name, which no panel that is added later changes.
+func userType(user auth.Authenticatable) string {
+	return registry.TypeIdentity(kindOf(user))
+}
+
+func kindOf(user auth.Authenticatable) reflect.Type {
+	kind := reflect.TypeOf(user)
+	if kind.Kind() == reflect.Pointer {
+		kind = kind.Elem()
+	}
+
+	return kind
 }
 
 // ImpersonatorKey is the session key of an impersonation.
@@ -42,7 +134,59 @@ const ImpersonatorKey = "halogen.impersonator"
 
 // Impersonation is the user whose ID is Actor acting as the one whose ID is
 // Target, from the panel at the path Panel.
-type Impersonation struct{ Panel, Actor, Target string }
+type Impersonation struct {
+	Panel, Actor, Target string
+	// Fingerprint signs the actor's password hash, and is empty for an
+	// impersonation that Halogen 0.5.0 started.
+	Fingerprint string
+	// Passed is whether the actor had passed their own second factor.
+	Passed bool
+}
+
+// Fingerprint signs user's password hash with the application's key.
+func Fingerprint(ctx context.Context, user auth.Authenticatable) (string, error) {
+	keys, err := crypt.From(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	return sign(keys.Keys()[0], user), nil
+}
+
+// IsStillBy reports whether the actor's password is the one that they
+// started the impersonation with.
+func (i Impersonation) IsStillBy(ctx context.Context, actor auth.Authenticatable) (bool, error) {
+	keys, err := crypt.From(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	return slices.ContainsFunc(keys.Keys(), func(key []byte) bool {
+		return hmac.Equal([]byte(sign(key, actor)), []byte(i.Fingerprint))
+	}), nil
+}
+
+type impersonatorKey struct{}
+
+// WithImpersonator returns ctx with actor as the user whom an impersonation's
+// checks read, for a test whose users are in no database.
+func WithImpersonator(ctx context.Context, actor auth.Authenticatable) context.Context {
+	return context.WithValue(ctx, impersonatorKey{}, actor)
+}
+
+// ImpersonatorOf returns the user that WithImpersonator put on ctx, or nil.
+func ImpersonatorOf(ctx context.Context) auth.Authenticatable {
+	actor, _ := ctx.Value(impersonatorKey{}).(auth.Authenticatable)
+
+	return actor
+}
+
+func sign(key []byte, user auth.Authenticatable) string {
+	signed := hmac.New(sha256.New, key)
+	signed.Write([]byte("halogen.impersonation:" + user.AuthPassword()))
+
+	return hex.EncodeToString(signed.Sum(nil))
+}
 
 // VerificationPromptKey is the session key of the panel page that a
 // sign-up's verified email returns to.

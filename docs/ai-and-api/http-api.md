@@ -129,9 +129,11 @@ To read one record, use its key in the address, as in `GET /orders/10263`. This 
 
 | Request | You send | You get |
 |---|---|---|
-| `POST /orders` | The fields as JSON | `201`, with the address of the record in `Location` |
+| `POST /orders` | The fields as JSON | `201` with the record, and its address in `Location` |
 | `PATCH /orders/10263` | The fields to change | `200` with the record, or `204` if the user can no longer see it |
 | `DELETE /orders/10263` | Nothing | `204` |
+
+To get the record back, the token needs the `read` scope. Without it, a `POST` answers with an empty `201` and a `PATCH` with a `204`.
 
 Someone else may edit a record between your script's read and its write. To notice this, reading a single record returns its version in the `ETag` header. A list doesn't have this header. Send the value back exactly as you got it, with its quotes, in `If-Match` when you change or delete the record:
 
@@ -143,7 +145,7 @@ curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
   -d '{ "shipping_country": "Canada" }'
 ```
 
-If the version is out of date, the answer is a `412` with the current record and its version. Without the header, it is a `428`. To write whatever the version is, send `If-Match: *`. If the resource [doesn't check versions](../resources/editing-records.md), you don't need the header at all.
+If the version is out of date, the answer is a `412` with the current version, and with the current record if the token may read it. Without the header, it is a `428`. To write whatever the version is, send `If-Match: *`. If the resource [doesn't check versions](../resources/editing-records.md), you don't need the header at all.
 
 If your form requires something a script can't send, such as a file, a `POST` answers with a `422` that names the field. Your team can still create the record in the panel.
 
@@ -183,6 +185,7 @@ An error has the type `application/problem+json` and one of these statuses:
 |---|---|
 | `400` | The JSON isn't valid. |
 | `401` | The token is missing, expired or revoked. |
+| `402` | The tenant needs a [subscription](../users/tenant-domains-and-billing.md#billing). |
 | `403` | The token lacks a scope, or the policy refuses the user. |
 | `404` | The address is wrong, the operation is closed, or the user can't reach the record. |
 | `412`, `428` | The version is out of date or missing. |

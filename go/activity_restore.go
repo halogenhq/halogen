@@ -159,7 +159,7 @@ func (p *panel) restoredSources(ctx context.Context, entries []storedActivity) (
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	found, err := p.activity.log.find(ctx, p.path, ids)
+	found, err := p.activity.log.find(ctx, p.rowsPath(), ids)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +210,7 @@ func (pg *resourcePages) restoreOf(r *web.Request) (*activityRestore, error) {
 	if len(id) > 26 {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	found, err := pg.panel.activity.log.find(r, pg.panel.path, []string{id})
+	found, err := pg.panel.activity.log.find(r, pg.panel.rowsPath(), []string{id})
 	if err != nil {
 		return nil, err
 	}

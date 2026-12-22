@@ -37,6 +37,10 @@ pub fn import_row<'a>(
                 Some(field) => field.dehydrate_state(value),
                 None => value,
             };
+            // An empty text names no record, even beside one whose column holds one.
+            if value.as_str() == Some("") {
+                return None;
+            }
             model.literal(name, value.clone()).map(|literal| (name, value, literal))
         });
         // Rows of chunks that run at once, and of imports that overlap, find and write their record one at a time, so

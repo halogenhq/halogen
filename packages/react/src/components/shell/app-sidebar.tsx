@@ -85,7 +85,10 @@ export const AppSidebar = memo(function AppSidebar() {
             <SidebarHeader className={cn(overPage && 'pe-10')}>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" render={<PanelLink href={panel.homeUrl ?? panel.path} prefetch />}>
+                        <SidebarMenuButton
+                            size="lg"
+                            render={<PanelLink href={panel.homeUrl ?? (panel.path || '/')} prefetch />}
+                        >
                             {collapsed && panel.brandLogoCollapsed ? (
                                 <img
                                     src={panel.brandLogoCollapsed}

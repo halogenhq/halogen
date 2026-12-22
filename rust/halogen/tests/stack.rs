@@ -100,3 +100,20 @@ fn an_action_runs_through_the_panels_middleware_on_1152_kib_of_stack() {
         .join()
         .expect("the request shouldn't overflow the stack");
 }
+
+fn at_the_root() -> Application {
+    support::create(
+        Panel::new(any_user::<User>)
+            .path("/")
+            .renderer::<Fixture>()
+            .page::<Newsletter>(),
+    )
+}
+
+// A browser reads `//newsletter` as the host `newsletter`.
+#[laravel::test(app = at_the_root)]
+async fn a_panel_at_the_root_without_tenants_has_no_path_before_its_pages(app: Application) {
+    let page = app.get("/newsletter").acting_as(&EDITOR).await;
+    page.assert_ok();
+    assert_eq!(page.assert_inertia().page().props["panel"]["path"], "");
+}

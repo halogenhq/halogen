@@ -9,6 +9,7 @@ mod support;
 
 mod approvals;
 mod guards;
+mod inputs;
 mod run;
 
 use app::models::{Post, User};

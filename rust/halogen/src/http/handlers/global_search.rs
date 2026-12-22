@@ -1,10 +1,12 @@
+use std::sync::Arc;
+
 use laravel::http::header;
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::global_search::{groups, search_term, searched};
-use crate::{Panel, PanelId, PanelUser};
+use crate::{Panel, PanelId, PanelUser, Resource};
 
 const LIMIT: Limit = Limit::per_minute(60);
 
@@ -22,7 +24,16 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let groups = if search.is_empty() {
         Vec::new()
     } else {
-        groups(&panel, &user, &search, searched(&panel), true).await?
+        let mut resources = searched(&panel);
+        // The route passes the panel's own gate alone.
+        let needs = |resource: &Arc<dyn Resource<U>>| {
+            let parent = panel.parent_of(&**resource).map(|parent| &**parent);
+            panel.needs_subscription(&[&**resource]) || parent.is_some_and(|parent| panel.needs_subscription(&[parent]))
+        };
+        if resources.iter().any(|resource| needs(resource)) && panel.unsubscribed().await?.is_some() {
+            resources.retain(|resource| !needs(resource));
+        }
+        groups(&panel, &user, &search, resources, true).await?
     };
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(groups)).into_response())
 }

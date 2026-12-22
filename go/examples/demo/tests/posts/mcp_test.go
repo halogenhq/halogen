@@ -233,7 +233,7 @@ func TestAnEditorsAgentTagsAPostAndTakesATagOffOnceSheConfirmsIt(t *testing.T) {
 	}
 
 	asked := mcp.Tool("run-action", change("detach"))
-	if message := asked.AssertInputRequired(); message != "Gỡ “Rust”?" {
+	if message := asked.AssertInputRequired(); message != "Gỡ “Rust” (Bài viết “Async traits, a year on”, Thẻ)?" {
 		t.Errorf("the client asks %q", message)
 	}
 	if keys := tagged(t, ctx, post); len(keys) != 1 {

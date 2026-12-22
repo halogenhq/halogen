@@ -116,6 +116,7 @@ pub(crate) fn authorize<U>(panel: &AnyPanel<U>, request: &Request, decision: Dec
                 metadata_url(&resource_url(panel, request))
             ),
         )),
+        Decision::Unsubscribed(message) => Err(laravel::abort_with(402, message)),
         Decision::Denied(access) => access.authorize(),
     }
 }

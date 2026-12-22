@@ -24,6 +24,10 @@ use crate::{Panel, PanelUser};
 
 const CONFIRMATION_LIMIT: Limit = Limit::per_minute(5);
 
+// Across networks, so that a session's thief can't guess a code from many of them. Each answer counts until a right one.
+const USER_CONFIRMATIONS: u32 = 20;
+const USER_CONFIRMATION_MINUTES: i64 = 10;
+
 pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.get(PATH, show::<U, I>);
     route.post(PATH, store::<U, I>);
@@ -156,6 +160,11 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     if let Err(too_many) = rate_limit::attempt(&own_key, CONFIRMATION_LIMIT).await? {
         return Err(throttled(&panel, field, &too_many));
     }
+    let user_key = format!("halogen.password_confirmation.user:{}|{actor}", panel.path);
+    let user_limit = Limit::per(USER_CONFIRMATIONS, USER_CONFIRMATION_MINUTES.minutes());
+    if let Err(too_many) = rate_limit::attempt(&user_key, user_limit).await? {
+        return Err(throttled(&panel, field, &too_many));
+    }
     let network_key = format!("halogen.password_confirmation.ip:{network}");
     let confirmed = cache::lock(
         &format!("halogen.password_confirmation.turn:{network}"),
@@ -189,6 +198,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     }
 
     rate_limit::clear(&own_key).await?;
+    rate_limit::clear(&user_key).await?;
     confirmation::confirm(session, &user)?;
     mfa::forget(session);
     dispatch_security(PasswordConfirmed {

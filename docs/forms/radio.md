@@ -87,7 +87,7 @@ You don't have to describe every option. Leave out the ones that explain themsel
 
 ## Disabling options
 
-Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`] method. In this example, nobody can collect an order while the counter is closed:
+Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`] method, and the server refuses the option too. In this example, nobody can collect an order while the counter is closed:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-8]{meta='title="src/admin/resources/orders.rs" preview="A Shipping method radio with Express chosen and Pickup faded, since it is disabled."'}
 

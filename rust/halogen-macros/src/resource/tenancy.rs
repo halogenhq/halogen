@@ -33,6 +33,31 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 }
             }
         });
+        let unique = if args.tenancy.without_tenant_scope {
+            quote! {
+                #[allow(dead_code)]
+                fn tenant_unique(rule: ::laravel::validation::Unique) -> ::laravel::validation::Unique {
+                    rule
+                }
+            }
+        } else {
+            quote! {
+                /// A `unique` rule of a relation manager kept to the request's tenant's records, as the
+                /// resource that owns the model keeps its own.
+                #[allow(dead_code)]
+                fn tenant_unique(rule: ::laravel::validation::Unique) -> ::laravel::validation::Unique {
+                    let owner = ::halogen::macro_support::owner_of::<
+                        ResourceModel,
+                        ::laravel::db::Condition,
+                        ::laravel::model::CreateBuilder<ResourceModel>,
+                    >(::core::option::Option::None);
+                    match owner.and_then(|owner| (owner.condition)()) {
+                        ::core::option::Option::Some(condition) => rule.filter(condition),
+                        ::core::option::Option::None => rule,
+                    }
+                }
+            }
+        };
         return TenancyCode {
             items: quote! {
                 /// The records of every tenant: a resource that no tenant owns reaches what its `query` does.
@@ -86,10 +111,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                     ::core::result::Result::Ok(())
                 }
 
-                #[allow(dead_code)]
-                fn tenant_unique(rule: ::laravel::validation::Unique) -> ::laravel::validation::Unique {
-                    rule
-                }
+                #unique
 
                 #[allow(dead_code)]
                 fn tenant_ownership() -> ::halogen::tenancy::TenantOwnership {
