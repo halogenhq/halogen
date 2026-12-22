@@ -460,6 +460,17 @@ export function DataTableCalendar({
                     datesSet={({ start, end }) => {
                         days.current = { start, end };
                     }}
+                    viewDidMount={({ el }) => {
+                        // Without an event to focus, the keyboard has nothing else to scroll the hours with.
+                        for (const hours of timed ? el.querySelectorAll<HTMLElement>('div') : []) {
+                            if (getComputedStyle(hours).overflowY !== 'auto') continue;
+                            hours.tabIndex = 0;
+                            hours.setAttribute('role', 'group');
+                            hours.setAttribute('aria-label', title);
+                            hours.classList.add('focus-visible:outline-2', 'focus-visible:-outline-offset-2');
+                            hours.classList.add('focus-visible:outline-ring');
+                        }
+                    }}
                     eventDidMount={({ el, event, isMirror }) => {
                         if (isMirror) return;
                         const row = states.get(event.id);
