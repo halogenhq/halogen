@@ -32,7 +32,6 @@ Laravel 0.5.0 shipped on 2026-12-22 in both languages. 0.6.0 waits only for the 
 | P82 T82.3 | Go's previous and next record on MySQL and MariaDB | S |
 | P82 T82.5, T82.6 | Halogen's own mails in the reader's language, and no `Locale` of our own on Go's queue | S |
 | P79 T79.11, T79.12 | `halogen::auth` becomes `halogen::accounts`, and unused public functions go | S to M |
-| P56 T56.18 | The assistant's providers match the SDK's, or the page says why not | S |
 | P36 T36.10, T36.11 | One green full round, and the security review of what is left | M |
 | P82 T82.7, T82.8 | The upgrade guide as one account, the release, and the eight plugins after it | M |
 

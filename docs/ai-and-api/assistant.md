@@ -75,6 +75,8 @@ Until a provider is set up, the assistant doesn't appear in the panel. If you ca
 
 You may also [set the provider in code](#setting-the-provider-in-code).
 
+Laravel's own AI features read `AI_PROVIDER` too, and support more names, such as `gemini` and `laravel-cloud`. With one of those, the assistant stays off. If your application needs it, keep the name in your `.env` file and set the assistant's provider in code.
+
 ## Choosing who may use it
 
 By default, everyone who can open the panel can use the assistant. To limit it, pass a rule to the :rust[`visible_for`]:go[`VisibleFor`] method. Here, only admins may use it:
