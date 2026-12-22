@@ -34,6 +34,8 @@ impl halogen::ResourceHooks for BriefingResource {
                     CodeEntry::new(Meetup::cancellation_reason),
                 )),
             )),
+            TextInput::new(Meetup::stream_url).visible_for(PostPolicy::view_fee),
+            TextEntry::new(Meetup::stream_url).url_with(|meetup: &Meetup| meetup.stream_url.clone()),
             Repeater::has_many(Meetup::agenda_items).schema(|slot: Form<AgendaItem>| {
                 slot.components((
                     TextInput::new(AgendaItem::title).required(),
@@ -164,7 +166,12 @@ async fn briefing() -> laravel::Result<Meetup> {
         github: None,
         headshot: None,
     };
-    meetup.update().price(Some(150_000)).speakers(vec![speaker]).await?;
+    meetup
+        .update()
+        .price(Some(150_000))
+        .stream_url(Some("https://stream.example.com/secret".to_owned()))
+        .speakers(vec![speaker])
+        .await?;
     create!(AgendaItem::factory() { meetup_id: meetup.id, title: "Doors open", minutes: 45 }).await?;
     Ok(meetup)
 }
@@ -226,6 +233,11 @@ async fn a_layouts_ability_hides_its_entries_on_each_way_out_of_a_record(app: Ap
                 props["entryUrls"].get("price").is_some(),
                 role == Role::Admin,
                 "the price's link on {role:?}'s {place}"
+            );
+            assert_eq!(
+                props["entryUrls"].get("stream_url").is_some(),
+                role == Role::Admin,
+                "the link of the field that {role:?} doesn't see, on the {place}"
             );
         }
 

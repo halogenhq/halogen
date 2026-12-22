@@ -103,7 +103,7 @@ impl Seen<PageReader> {
             model,
             key,
             mut record,
-            entry_urls,
+            mut entry_urls,
             header_actions,
             action_states,
             action_badges,
@@ -118,6 +118,7 @@ impl Seen<PageReader> {
         };
         if let (None, Some((_, access)), Value::Object(values)) = (&infolist, &form, &mut record) {
             access.unseen().leave_out_of(values);
+            access.unseen().leave_out_of_urls(&mut entry_urls);
         }
         Self {
             read: model,
