@@ -200,6 +200,18 @@ pub enum SchemaError {
         /// The setter that names it, as "only".
         setter: &'static str,
     },
+    /// The phone input's default country is none of those that `only` names.
+    UnofferedCountry {
+        /// The field.
+        field: [&'static str; 1],
+        /// The country.
+        country: String,
+    },
+    /// The phone input's `only` names no country, so that it takes no number.
+    NoCountries {
+        /// The field.
+        field: [&'static str; 1],
+    },
     /// The choice field starts with a value that the user can't choose, so that a create which leaves
     /// the field as it is would fail.
     UnofferedDefault {
@@ -249,6 +261,8 @@ impl SchemaError {
             | Self::UnmatchedOption { field, .. }
             | Self::UnknownCode { field, .. }
             | Self::RepeatedCode { field, .. }
+            | Self::UnofferedCountry { field, .. }
+            | Self::NoCountries { field }
             | Self::UnofferedDefault { field, .. }
             | Self::HiddenButtonLabel { field, .. }
             | Self::EmptySlider { field, .. }
@@ -333,6 +347,18 @@ impl fmt::Display for SchemaError {
             }
             Self::RepeatedCode { field, code, setter } => {
                 write!(f, "`{}` names `{code}` twice in `{setter}`: keep one", field[0])
+            }
+            Self::UnofferedCountry { field, country } => write!(
+                f,
+                "`{}` has the default country `{country}`, which `only` leaves out: add it to `only`, or pick another",
+                field[0]
+            ),
+            Self::NoCountries { field } => {
+                write!(
+                    f,
+                    "`{}` takes no country's numbers: name one in `only`, or drop it",
+                    field[0]
+                )
             }
             Self::UnofferedDefault { field, value } => write!(
                 f,
