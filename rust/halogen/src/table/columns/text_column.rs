@@ -1419,7 +1419,7 @@ mod tests {
         assert_eq!(
             labels(&column),
             json!([{ "value": "calendar", "label": "Lịch" }, { "value": "draft", "label": "In draft" }]),
-            "the catalog's label reads in each request's locale, the words as they are"
+            "the translated label reads in each request's locale, the other as written"
         );
     }
 

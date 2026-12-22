@@ -2057,7 +2057,7 @@ mod tests {
         assert_eq!(
             options(&select),
             json!([{ "value": "calendar", "label": "Lịch" }, { "value": "draft", "label": "Draft" }]),
-            "the catalog's label reads in each request's locale, the words as they are"
+            "the translated label reads in each request's locale, the other as written"
         );
         assert_eq!(
             group(&grouped),
