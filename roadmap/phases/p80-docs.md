@@ -47,3 +47,5 @@
 - Give every builder method a one-line summary and an example in rustdoc and godoc.
 
 **Record**
+
+- 2026-12-22: D90 replaced the page template and the budgets. Every page was written again on the approved menu, in 22 groups, and each group was reviewed against the source.

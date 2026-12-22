@@ -1016,6 +1016,21 @@ Amends:
 
 - **D63:** the source is one tree, rendered as two languages. The URLs, the neutral headings, the shared area, the page types, the language switch and `llms.txt` per language stay.
 
+### D90: The docs explain each method in Laravel's voice, with a demo beside it
+
+On 2026-12-22 the maintainer read D89's pages and found them hard to read: short, but dense, with most options in a table alone. They asked for sentences as plain as Laravel's and for docs detailed enough to use without the source, approved the menu, the layout and Select as the model page, and had every page rewritten on them.
+
+- **Each method an application calls has a sentence and a sample.** What it does, its default and what the user sees. Methods that work alike share a section. The table of every method ends the page and repeats nothing that only it says.
+- **A demo under each method that changes what the user sees.** A frame that can't draw it, such as one that needs a server or a host's component, leaves the sample alone.
+- **The menu follows the reader's words:** Getting started, Tutorial, Panels, Resources, Tables, Forms, Infolists, Actions, Widgets, Users, AI and API, Customization, Plugins, Testing, Production and Reference, with a page for each field and column.
+- **A page has one subject.** Past about 2,500 words, look for a second one. Nothing counts words.
+
+`writing-halogen-docs` holds the voice, the page shapes and the rules for demos.
+
+Amends:
+
+- **D89:** its budgets, its feature-page template, its thirteen sections, its collapsed blocks for edge cases and its refusal of a heading and a demo per setter go. One source per page, no redirects, one upgrade guide per minor, and both branches stay.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
