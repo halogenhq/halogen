@@ -1,4 +1,6 @@
-package panel
+// Package firstuser makes the first administrator on an empty database, which a
+// package that seeds its own cannot hold.
+package firstuser
 
 import (
 	"cmp"
