@@ -19,10 +19,9 @@ use halogen::relation_manager::RelationManagers;
 use halogen::rich_content::Mentions;
 use halogen::schema::PageHeading;
 use halogen::table::{
-    Alignment, Board, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, DateFilter, FiltersGrid,
-    FiltersLayout, FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode,
-    SelectColumn, SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize,
-    ToggleColumn,
+    Alignment, Board, CheckboxColumn, ColumnGroup, ContainerSize, DateFilter, FiltersGrid, FiltersLayout, FontFamily,
+    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectColumn,
+    SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize, ToggleColumn,
 };
 use halogen::widgets::{ListUrl, WidgetPage, Widgets};
 use halogen::{
@@ -827,8 +826,6 @@ impl halogen::ResourceHooks for PostResource {
             .search_language("english_unaccent")
             .search_vector()
             .selectable()
-            .column_manager_layout(ColumnManagerLayout::Modal)
-            .column_manager_columns(2)
             .read_only_for(PostPolicy::read_only)
     }
 

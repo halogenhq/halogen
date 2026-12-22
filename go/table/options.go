@@ -30,8 +30,6 @@ type presentation struct {
 	withoutPersistence     bool
 	withoutSavedViews      bool
 	density                schema.TableDensity
-	managerLayout          schema.ColumnManagerLayout
-	managerColumns         int
 	actionsPosition        schema.RecordActionsPosition
 	clientSide             bool
 }
@@ -151,25 +149,6 @@ func (t *Table) Density(density schema.TableDensity) *Table {
 	return t
 }
 
-// ColumnManagerLayout opens the column manager in a modal rather than a
-// dropdown, for a table with many columns.
-func (t *Table) ColumnManagerLayout(layout schema.ColumnManagerLayout) *Table {
-	t.managerLayout = layout
-
-	return t
-}
-
-// ColumnManagerColumns lists the table's columns in the column manager in
-// columns columns, from 1 to 4.
-func (t *Table) ColumnManagerColumns(columns int) *Table {
-	if columns < 1 || columns > 4 {
-		t.problems = append(t.problems, fmt.Errorf("the table's column manager lists its columns in 1 to 4 columns, not %d", columns))
-	}
-	t.managerColumns = columns
-
-	return t
-}
-
 // RecordActionsPosition moves the row actions between the selection's
 // checkboxes and the other columns, or before every column. They come after
 // the other columns by default.
@@ -203,10 +182,6 @@ func (t *Table) present(table *schema.Table, names map[Column]string) {
 	}
 	table.RecordClick = p.recordClick
 	table.Density = p.density
-	table.ColumnManagerLayout = p.managerLayout
-	if p.managerColumns > 0 {
-		table.ColumnManagerColumns = new(p.managerColumns)
-	}
 	table.RecordActionsPosition = p.actionsPosition
 	for flag, set := range map[**bool]bool{
 		&table.Striped:                 p.striped,

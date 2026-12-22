@@ -10311,13 +10311,6 @@ export type ColumnLayout =
           type: 'panel';
       };
 /**
- * Where a table's column manager opens.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "ColumnManagerLayout".
- */
-export type ColumnManagerLayout = 'dropdown' | 'modal';
-/**
  * How many grid columns a component spans: a number, or `"full"` for every column.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -14283,14 +14276,6 @@ export interface Table {
      * The headings over groups of the columns.
      */
     columnGroups?: ColumnGroup[];
-    /**
-     * How many columns the column manager lists the table's columns in, one without it.
-     */
-    columnManagerColumns?: number;
-    /**
-     * Where the column manager opens, a dropdown without one.
-     */
-    columnManagerLayout?: ColumnManagerLayout;
     /**
      * The columns, in order.
      */

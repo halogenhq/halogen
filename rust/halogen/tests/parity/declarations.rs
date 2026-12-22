@@ -38,12 +38,11 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    Average, Board, Calendar, CalendarView, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup,
-    ColumnManagerLayout, Count, CustomSummary, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily,
-    FontWeight, IconColumn, IconSize, ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range,
-    RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter,
-    SparklineColumn, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint,
-    TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
+    Average, Board, Calendar, CalendarView, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, Count,
+    CustomSummary, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize,
+    ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey,
+    RelationValue, SelectColumn, SelectConstraint, SelectFilter, SparklineColumn, Split, Stack, Sum, Table,
+    TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -2610,12 +2609,7 @@ fn table_layout() -> Vec<Built> {
                 .without_query_persistence()
                 .to_schema(),
         ),
-        Built::table(
-            table()
-                .column_manager_layout(ColumnManagerLayout::Modal)
-                .column_manager_columns(2)
-                .to_schema(),
-        ),
+        Built::table(table().to_schema()),
         Built::table(
             Table::<Post>::new()
                 .columns((TextColumn::new(Post::title),))

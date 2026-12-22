@@ -1069,30 +1069,20 @@ fn a_polling_toggle_needs_a_poll() {
 }
 
 #[test]
-fn selection_persistence_density_and_column_manager_are_in_the_schema_and_survive_a_user_check() {
+fn selection_persistence_and_density_are_in_the_schema_and_survive_a_user_check() {
     let plain = serde_json::to_value(table().to_schema()).unwrap();
-    for key in [
-        "selectable",
-        "withoutQueryPersistence",
-        "density",
-        "columnManagerLayout",
-        "columnManagerColumns",
-    ] {
+    for key in ["selectable", "withoutQueryPersistence", "density"] {
         assert!(plain.get(key).is_none(), "{key}");
     }
     let table = table()
         .selectable()
         .without_query_persistence()
-        .density(TableDensity::Comfortable)
-        .column_manager_layout(ColumnManagerLayout::Modal)
-        .column_manager_columns(2);
+        .density(TableDensity::Comfortable);
     let checked = ready(table.spec.for_user(Some(&Viewer { is_admin: false }))).unwrap();
     let schema = serde_json::to_value(checked.to_schema()).unwrap();
     assert_eq!(schema["selectable"], json!(true));
     assert_eq!(schema["withoutQueryPersistence"], json!(true));
     assert_eq!(schema["density"], json!("comfortable"));
-    assert_eq!(schema["columnManagerLayout"], json!("modal"));
-    assert_eq!(schema["columnManagerColumns"], json!(2));
 }
 
 #[test]

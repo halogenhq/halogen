@@ -466,8 +466,6 @@ func postsTable(p *models.Post) *table.Table {
 			}}).Filters("submitted_at", "has_comments", "reading_time"),
 		).
 		Selectable().
-		ColumnManagerLayout(schema.ColumnManagerLayoutModal).
-		ColumnManagerColumns(2).
 		// Board members read the list, and nothing on it writes for
 		// them.
 		ReadOnlyFor(policies.ReadPostsOnly)

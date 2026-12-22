@@ -112,7 +112,7 @@ func tableLayout(t testing.TB) []conformance.Parts {
 			return toggled(p).Selectable().Density(schema.TableDensityComfortable).WithoutQueryPersistence()
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {
-			return toggled(p).ColumnManagerLayout(schema.ColumnManagerLayoutModal).ColumnManagerColumns(2)
+			return toggled(p)
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }))},
 	}
