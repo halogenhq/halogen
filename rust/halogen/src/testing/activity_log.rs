@@ -158,7 +158,7 @@ async fn logged<U: PanelUser, R: Resource<U> + Default>(
     let key = serde_json::to_value(key).unwrap_or_else(|error| panic!("the record's key doesn't serialize: {error}"));
     let record = format!("the record `{}` of `{slug}`", key_text(&key));
     let mut query = ActivityQuery {
-        panel: panel.path.to_string(),
+        panel: panel.rows_place().key().to_owned(),
         resources: vec![slug],
         record_key: Some(key_text(&key)),
         limit: CHUNK,

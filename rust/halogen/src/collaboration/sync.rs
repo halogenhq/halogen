@@ -43,8 +43,9 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Json<CollaborationSync>> {
     let (drafts, resource, key) = join(&panel, &user, &slug, &record, &field).await?;
+    let place = panel.rows_place();
     let document = Document {
-        panel: &panel.path,
+        panel: place.key(),
         resource: resource.identity().slug(),
         key: &key,
         field: &field,
@@ -78,8 +79,9 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         return Err(invalid());
     }
     yrs::encode_state_vector_from_update_v1(&update).map_err(|_| invalid())?;
+    let place = panel.rows_place();
     let document = Document {
-        panel: &panel.path,
+        panel: place.key(),
         resource: resource.identity().slug(),
         key: &key,
         field: &field,
@@ -268,9 +270,10 @@ pub(crate) async fn settle_attachments<U>(panel: &AnyPanel<U>, resource: &dyn Re
         return;
     };
     let key = key_text(&saved.model_key);
+    let place = panel.rows_place();
     for (field, attachments) in &documents {
         let document = Document {
-            panel: &panel.path,
+            panel: place.key(),
             resource: resource.identity().slug(),
             key: &key,
             field,

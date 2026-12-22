@@ -104,8 +104,9 @@ pub(crate) async fn record_props<U: PanelUser>(
         Arc::clone(&log.store),
     );
     let activity = inertia::scroll_with(async move || {
+        let place = panel.rows_place();
         let record = ActivityRecord {
-            panel: &panel.path,
+            panel: place.key(),
             resource: resource.identity().slug(),
             key: &key,
         };

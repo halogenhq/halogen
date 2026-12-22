@@ -88,7 +88,7 @@ pub use self::notifications::{
 };
 use self::store::UserDiscussions;
 pub use self::store::{ContextRef, NewMessage, StoredMessage};
-use crate::panel::AnyPanel;
+use crate::panel::{AnyPanel, RowsPlace};
 
 pub(crate) struct Discussions<U> {
     pub(crate) store: Arc<dyn UserDiscussions<U>>,
@@ -153,7 +153,7 @@ pub(crate) async fn announce<U>(panel: &AnyPanel<U>, channel: Option<&str>, mess
 
 #[derive(Clone)]
 pub(crate) struct PruneDiscussions {
-    panel: String,
+    place: RowsPlace,
     store: Arc<dyn store::KeepDiscussions>,
     resources: Vec<(String, Arc<dyn ExistingKeys>)>,
 }
@@ -184,7 +184,7 @@ impl PruneDiscussions {
             })
             .collect();
         Some(Self {
-            panel: panel.path.to_string(),
+            place: panel.rows_place(),
             store,
             resources,
         })
@@ -193,12 +193,12 @@ impl PruneDiscussions {
     pub(crate) async fn prune(&self) -> laravel::Result<u64> {
         let mut deleted = 0;
         for (slug, resource) in &self.resources {
-            let keys = self.store.keys(&self.panel, slug).await?;
+            let keys = self.store.keys(self.place.key(), slug).await?;
             for chunk in keys.chunks(PRUNE_CHUNK) {
                 let existing = resource.existing(chunk).await?;
                 let gone: Vec<String> = chunk.iter().filter(|key| !existing.contains(key)).cloned().collect();
                 if !gone.is_empty() {
-                    deleted += self.store.forget(&self.panel, slug, &gone).await?;
+                    deleted += self.store.forget(self.place.key(), slug, &gone).await?;
                 }
             }
         }

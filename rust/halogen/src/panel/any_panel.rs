@@ -6,7 +6,7 @@ use laravel::http::Request;
 use serde_json::Value;
 
 use super::mounted::current_name;
-use super::{AnyPanel, HomeUrl};
+use super::{AnyPanel, HomeUrl, RowsPlace};
 use crate::action::PageActions;
 use crate::console::PanelSsr;
 use crate::form::{Field, item_form_fields};
@@ -30,6 +30,14 @@ impl<U> AnyPanel<U> {
         match &self.domain {
             Some(domain) => format!("{}{}", domain.to_ascii_lowercase(), self.path),
             None => self.path.to_string(),
+        }
+    }
+
+    pub(crate) fn rows_place(&self) -> RowsPlace {
+        RowsPlace {
+            path: self.path.to_string(),
+            channel_path: self.channel_path(),
+            shares_path: Arc::clone(&self.shares_path),
         }
     }
 
@@ -611,6 +619,7 @@ impl<U> AnyPanel<U> {
             bound: self.bound.clone(),
             domain: self.domain.clone(),
             path: self.path.clone(),
+            shares_path: Arc::default(),
             renderer: self.renderer,
             has_ui: self.has_ui,
             resources: self.resources.clone(),

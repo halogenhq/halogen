@@ -1,4 +1,5 @@
 use std::any::{Any, TypeId};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use super::AnyPanel;
@@ -35,6 +36,7 @@ struct Mounted {
     key: PanelKey,
     domain: Option<String>,
     path: String,
+    shares_path: Arc<AtomicBool>,
     panel: Arc<dyn Any + Send + Sync>,
     translator: Arc<Translator>,
     plugins: Vec<InstalledPlugin>,
@@ -85,6 +87,10 @@ impl Panels {
                 ));
             }
         }
+        for other in panels.iter().filter(|other| other.path == path) {
+            other.shares_path.store(true, Ordering::Relaxed);
+            panel.shares_path.store(true, Ordering::Relaxed);
+        }
         panels.push(Mounted {
             user: TypeId::of::<U>(),
             user_type: std::any::type_name::<U>(),
@@ -92,6 +98,7 @@ impl Panels {
             key,
             domain,
             path,
+            shares_path: Arc::clone(&panel.shares_path),
             files: PanelFiles::of(&panel),
             doctor: PanelDoctor::of(&panel),
             discussions: PanelDiscussions::of(&panel),

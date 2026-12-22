@@ -16,8 +16,7 @@ use crate::discussions::PruneDiscussions;
 use crate::export::{DIRECTORY, panel_url};
 use crate::form::{TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, is_older_than};
 use crate::import::import_of;
-use crate::panel::AnyPanel;
-use crate::panel::Panels;
+use crate::panel::{AnyPanel, Panels, RowsPlace};
 use crate::relation_manager::RelationManager;
 use crate::resource::BoxFuture;
 
@@ -43,14 +42,14 @@ pub(crate) struct PanelFiles {
     /// import failed on, and the rows that a batch which never finished left behind.
     retention: i64,
     /// The activity log whose older entries go, with its panel's path and how long they stay.
-    activity_log: Option<(String, ZonedDateTimeArithmetic, Arc<dyn PruneActivity>)>,
+    activity_log: Option<(RowsPlace, ZonedDateTimeArithmetic, Arc<dyn PruneActivity>)>,
     /// The resources with an import of their own or of a relation manager, whose record of the rows
     /// that old imports wrote goes.
     imports: Vec<Arc<dyn PruneImportedRows>>,
     /// The discussions, whose messages of the records that no longer exist go.
     discussions: Option<PruneDiscussions>,
     /// The collaborative fields' drafts, whose idle ones go, with their panel's path and how long they stay.
-    collaboration_drafts: Option<(String, ZonedDateTimeArithmetic, Arc<dyn PanelDrafts>)>,
+    collaboration_drafts: Option<(RowsPlace, ZonedDateTimeArithmetic, Arc<dyn PanelDrafts>)>,
     /// The assistant's conversations, whose idle ones go, with whether the panel's tenants keep theirs under its place,
     /// and how long they stay.
     conversations: Option<(bool, ZonedDateTimeArithmetic, Arc<dyn PruneConversations>)>,
@@ -155,7 +154,7 @@ impl PanelFiles {
         }
         let activity_log = panel.features.activity_log.as_ref().and_then(|log| {
             let store: Arc<dyn PruneActivity> = log.store.clone();
-            Some((panel.path.to_string(), log.retention?, store))
+            Some((panel.rows_place(), log.retention?, store))
         });
         let imports = panel
             .resources
@@ -167,7 +166,7 @@ impl PanelFiles {
             .features
             .collaboration_drafts
             .as_ref()
-            .map(|drafts| (panel.path.to_string(), drafts.retention, Arc::clone(&drafts.store)));
+            .map(|drafts| (panel.rows_place(), drafts.retention, Arc::clone(&drafts.store)));
         Self {
             domain: panel.domain.as_deref().map(str::to_ascii_lowercase),
             path: panel.path.trim_end_matches('/').to_owned(),
@@ -324,10 +323,10 @@ async fn prune_panel(
     } else {
         console.success(format!("Deleted {} stale files.", pruned.deleted));
     }
-    if let Some((panel, retention, store)) = &files.activity_log {
+    if let Some((place, retention, store)) = &files.activity_log {
         let pruned = match retained_since(laravel::now(), *retention, "the activity log's retention") {
             Ok(since) => {
-                let deleted = store.prune(panel, &since).await;
+                let deleted = store.prune(place.key(), &since).await;
                 deleted.map(|deleted| (deleted, since))
             }
             Err(error) => Err(error),
@@ -355,10 +354,10 @@ async fn prune_panel(
             }
         }
     }
-    if let Some((panel, retention, store)) = &files.collaboration_drafts {
+    if let Some((place, retention, store)) = &files.collaboration_drafts {
         let pruned = match retained_since(laravel::now(), *retention, "the collaborative drafts' retention") {
             Ok(since) => {
-                let deleted = store.prune(panel, &since).await;
+                let deleted = store.prune(place.key(), &since).await;
                 deleted.map(|deleted| (deleted, since))
             }
             Err(error) => Err(error),
