@@ -92,13 +92,8 @@ func Restock(*models.Product) auth.Ability[models.User] {
 //#region resources/record-pages/url
 
 // StockURL returns the URL of a product's Stock page.
-func StockURL(ctx context.Context, products *Resource[models.Product], product *models.Product) (string, error) {
-	view, err := products.ViewURL(ctx, product)
-	if err != nil {
-		return "", err
-	}
-
-	return view + "/stock", nil
+func StockURL(ctx context.Context, product *models.Product) (string, error) {
+	return StockPage().URL(ctx, product)
 }
 
 //#endregion resources/record-pages/url
