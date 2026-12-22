@@ -5,7 +5,7 @@ import (
 
 	"go.laravel.com/laraveltest"
 
-	deployment "shop/docs/deployment/deployment/bootstrap"
+	deployment "shop/docs/test-and-deploy/deployment/bootstrap"
 )
 
 func TestShopAnswersItsHostsBehindTheLoadBalancer(t *testing.T) {

@@ -3,7 +3,7 @@
 // moderator works in Vietnamese. The test files three pending comments from readers named for the run.
 import type { Locator, Page } from '@playwright/test';
 
-import { words } from './backend';
+import { words } from './forge';
 import { audit, expect, records, staff, test, toast } from './support';
 
 const vi = words('vi');

@@ -93,7 +93,9 @@ jobs:
               - 'docs/**'
               - '**/README.md'
               - 'CHANGELOG.md'
-              - 'SECURITY.md'
+              - '.changes/**'
+              - '.changie.yaml'
+              - '.github/SECURITY.md'
               - '.github/CONTRIBUTING.md'
               - 'lychee.toml'
               - 'rust/examples/shop/**'
@@ -101,8 +103,6 @@ jobs:
               - 'scripts/docs-pages*.mjs'
               - 'package-lock.json'
 
-  # The npm workspaces' checks, and the copies of the bundle, the catalogs, the stubs and the docs that every backend job
-  # below tests with, built once from this commit's sources.
   # The database images that the jobs' services start, in the Container registry, which they pull from with the run's
   # token. Amazon's public registry and Docker Hub limit anonymous pulls, which the runners share, so this copies an image
   # once, for amd64 and arm64, from the first of them that serves it whole, and a night copies each again whose upstream
@@ -148,6 +148,8 @@ jobs:
             exit 1
           done
 
+  # The npm workspaces' checks, and the copies of the bundle, the catalogs, the stubs and the docs that every backend job
+  # below tests with, built once from this commit's sources.
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -225,7 +227,7 @@ jobs:
           tool: cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - run: cargo fmt --all --check
-      - run: cp ../packages/core/lang/{en,vi}.json halogen/resources/lang/
+      - run: node ../scripts/copies.mjs copy packages/core/lang
       # Two units at a time: Shop's docs crates and the previews' targets expand up to about 20 resources each, and four
       # of them at once could outgrow a hosted runner's memory.
       - run: cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings
@@ -344,9 +346,8 @@ jobs:
       - run: test -z "$(gofmt -l go)"
       # The icon constants, written again from the contract, match the committed ones.
       - run: (cd go && go generate ./schema) && test -z "$(git status --porcelain -- go)"
-      - run: cp packages/core/lang/{en,vi}.json go/internal/lang/
-      # The Forge's catalogs, which the Go Forge embeds, as the copies that the test jobs download write them.
-      - run: rm -rf go/examples/demo/resources/lang && cp -R rust/examples/demo/resources/lang go/examples/demo/resources/lang
+      # The catalogs that the module and the Go Forge embed, as the copies that the test jobs download write them.
+      - run: node scripts/copies.mjs copy packages/core/lang rust/examples/demo/resources/lang
       - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
       # go-test lints Shop.
       - if: ${{ !cancelled() }}
@@ -478,7 +479,7 @@ jobs:
             --config lychee.toml --offline
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
-            'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
+            'docs/**/*.md' README.md CHANGELOG.md .github/SECURITY.md .github/CONTRIBUTING.md
             contract/README.md conformance/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
             rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
@@ -486,6 +487,8 @@ jobs:
       - uses: ./.github/actions/setup-node
       - run: npm ci --ignore-scripts
       - run: npm run test:docs
+      # An entry that Changie can't read, or a line written into CHANGELOG.md, which the next release would drop.
+      - run: npm run changelog:check
 
   e2e:
     needs: [frontend, images]

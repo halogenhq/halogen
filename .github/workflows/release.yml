@@ -1,14 +1,18 @@
 name: release
 
 # One release of every package at one version, with Craft (.craft.yml, D8). The maintainer dispatches this workflow
-# from main, twice; a run dispatched from any other ref does nothing, since a `publish` started on release/X.Y.Z would
-# attach its own check run to the release commit, and Craft would wait for it to finish.
+# from main, for steps 2 and 3. A run dispatched from any other ref does nothing, since a `publish` started on
+# release/X.Y.Z would attach its own check run to the release commit, and Craft would wait for it to finish.
 #
-# 1. `prepare` with the version, once CHANGELOG.md's section for it is on main and the build workflow has committed the
-#    copies of what merged last, which the `copies` job checks: `craft prepare` checks that section, writes the version
+# 1. Gather the changelog's entries in the release's last pull request, and merge it:
+#    `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes the date of that day. A
+#    change that merges between this and `prepare` ships in the release while its entry waits for the next one, so merge
+#    none.
+# 2. `prepare` with the version, once that section is on main and the build workflow, run by hand, has committed the
+#    copies of what merged last, which the `copies` job checks: `craft prepare` checks the section, writes the version
 #    into the npm packages and the crates, commits it on release/X.Y.Z and pushes the branch, whose push runs ci.yml with
 #    the full matrix and the `copies`, `pack` and `module` jobs below.
-# 2. `publish` with the same version, once that CI is green. The job runs in the `release` environment, which waits for
+# 3. `publish` with the same version, once that CI is green. The job runs in the `release` environment, which waits for
 #    a maintainer's approval and admits main alone, with no bypass for administrators. Cargo packages and verifies the
 #    published crates once the release commit's `ci`, `pack` and `module` checks have passed, then publishes each crate
 #    whose version crates.io doesn't have yet. `craft publish` then publishes the npm packages from the `pack` job's
@@ -65,7 +69,8 @@ env:
 
 jobs:
   # The crates and the Go module ship the committed copies of the bundle, the catalogs, the stubs and the docs, which lag
-  # behind a merge until the build workflow has run on main, and behind a commit pushed to the release branch itself.
+  # behind a merge until the build workflow's next run on main, each night or by hand, and behind a commit pushed to the
+  # release branch itself.
   copies:
     if: github.event_name == 'push' || inputs.stage == 'prepare'
     runs-on: ubuntu-latest
@@ -85,7 +90,7 @@ jobs:
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             git status --short | head -20
-            echo "::error::The committed copies are older than their sources. Wait for the build workflow on main, then cut the release from its commit."
+            echo "::error::The committed copies are older than their sources. Run the build workflow on main (gh workflow run build.yml), then cut the release from its commit."
             exit 1
           fi
 

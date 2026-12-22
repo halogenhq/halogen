@@ -15,7 +15,8 @@
         "case": {
             "type": "object",
             "required": ["description", "tool", "arguments"],
-            "additionalProperties": false,
+            "$ref": "#/$defs/languages",
+            "unevaluatedProperties": false,
             "oneOf": [
                 { "required": ["answer"], "properties": { "answer": true } },
                 { "required": ["error"], "properties": { "error": true } }
@@ -36,7 +37,13 @@
                 "error": {
                     "type": "string",
                     "description": "What the tool tells the agent is wrong with the call."
-                },
+                }
+            }
+        },
+        "languages": {
+            "type": "object",
+            "description": "Each language's accepted difference, by the language.",
+            "properties": {
                 "rust": { "$ref": "#/$defs/accepted" },
                 "go": { "$ref": "#/$defs/accepted" }
             }

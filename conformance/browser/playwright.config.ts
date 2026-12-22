@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 
-import { backend } from './backend';
+import { forge } from './forge';
 import type { RendererOptions } from './support';
 
 // Each renderer has its server and its projects, named after its ID. A scenario about one renderer's internals carries
@@ -24,7 +24,7 @@ export const baseURL = (index: number) => server ?? `http://localhost:${port + i
 export const ssrURL = server ? '' : `http://localhost:${port + renderers.length}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
 process.env.SERVER_LOG ??= join(tmpdir(), `halogen-browser-${port}.log`);
-const forge = backend.console;
+const binary = forge.console;
 
 // The panel broadcasts its writes through a Reverb server of the run's own, which the Forge starts with its console's
 // `reverb:start` 2000 ports above it, or on REVERB_PORT. The realtime scenarios need it, and a live list reloads on
@@ -74,8 +74,8 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
     ? []
     : [
           {
-              command: `exec "${forge}" reverb:start`,
-              cwd: backend.app,
+              command: `exec "${binary}" reverb:start`,
+              cwd: forge.app,
               port: reverbPort,
               env: {
                   ...reverb,
@@ -87,8 +87,8 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
               timeout: 60_000,
           },
           ...renderers.map((_, index) => ({
-              command: `"${forge}" migrate:fresh --seed --force && exec "${forge}" serve --port ${port + index} 2> "${process.env.SERVER_LOG}"`,
-              cwd: backend.app,
+              command: `"${binary}" migrate:fresh --seed --force && exec "${binary}" serve --port ${port + index} 2> "${process.env.SERVER_LOG}"`,
+              cwd: forge.app,
               url: `${baseURL(index)}/admin/login`,
               // Without Node on its PATH, which proves that the host needs none. The seed's passwords hash with
               // bcrypt's fewest rounds, as Laravel's own tests hash them, so that a login takes milliseconds rather
@@ -105,15 +105,15 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
               timeout: 180_000,
           })),
           {
-              command: `"${forge}" halogen:ssr && exec "${process.execPath}" bootstrap/ssr/app.js`,
-              cwd: backend.app,
+              command: `"${binary}" halogen:ssr && exec "${process.execPath}" bootstrap/ssr/app.js`,
+              cwd: forge.app,
               url: 'http://127.0.0.1:13714/health',
               env: { DATABASE_URL: database(), PATH: '/usr/bin:/bin' },
               timeout: 60_000,
           },
           {
-              command: `exec "${forge}" serve --port ${port + renderers.length}`,
-              cwd: backend.app,
+              command: `exec "${binary}" serve --port ${port + renderers.length}`,
+              cwd: forge.app,
               url: `${ssrURL}/admin/login`,
               env: {
                   ...reverb,
@@ -127,10 +127,10 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
           },
       ];
 
-// A renderer's projects leave out the other renderers' tags and the scenarios that the backend doesn't serve yet.
+// A renderer's projects leave out the other renderers' tags and the scenarios that the Forge doesn't serve yet.
 const excluded = (renderer: string) => [
     ...renderers.filter((other) => other !== renderer).map((other) => new RegExp(`@${other}\\b`)),
-    ...backend.missing,
+    ...forge.missing,
 ];
 
 export default defineConfig<RendererOptions>({
@@ -138,7 +138,7 @@ export default defineConfig<RendererOptions>({
     workers: 1,
     forbidOnly: !!process.env.CI,
     timeout: 120_000,
-    // CI shards the suite, and the shards' blob reports merge into one HTML report, each test tagged with its backend.
+    // CI shards the suite, and the shards' blob reports merge into one HTML report, each test tagged with its language.
     reporter: process.env.CI ? [['blob'], ['github'], ['list']] : 'list',
     tag: process.env.E2E_TAG,
     use: { browserName: 'chromium', trace: 'retain-on-failure' },

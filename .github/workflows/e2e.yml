@@ -21,14 +21,14 @@ permissions: {}
 jobs:
   # Each Forge's console, built once for its shards and its trace.
   forge:
-    name: forge (${{ matrix.backend }})
+    name: forge (${{ matrix.language }})
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     permissions:
       contents: read
     strategy:
       matrix:
-        backend: [rust, go]
+        language: [rust, go]
     outputs:
       playwright: ${{ steps.playwright.outputs.version }}
     steps:
@@ -41,29 +41,29 @@ jobs:
       # The image's tag is the Playwright release that the lock file installs.
       - id: playwright
         run: echo "version=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
-      - if: matrix.backend == 'rust'
+      - if: matrix.language == 'rust'
         uses: ./.github/actions/setup-rust
         with:
           cache: e2e
-      - if: matrix.backend == 'rust'
+      - if: matrix.language == 'rust'
         run: cargo build -p halogen-demo --profile ci --locked
         working-directory: rust
-      - if: matrix.backend == 'go'
+      - if: matrix.language == 'go'
         uses: ./.github/actions/setup-go
         with:
           cache: ''
-      - if: matrix.backend == 'go'
+      - if: matrix.language == 'go'
         run: go build
         working-directory: go/examples/demo
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: forge-${{ matrix.backend }}
-          path: ${{ matrix.backend == 'rust' && 'rust/target/ci/halogen-demo' || 'go/examples/demo/demo' }}
+          name: forge-${{ matrix.language }}
+          path: ${{ matrix.language == 'rust' && 'rust/target/ci/halogen-demo' || 'go/examples/demo/demo' }}
           if-no-files-found: error
           retention-days: 1
 
   scenarios:
-    name: ${{ matrix.backend }} (shard ${{ matrix.shard }})
+    name: ${{ matrix.language }} (shard ${{ matrix.shard }})
     needs: forge
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
@@ -76,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        backend: [rust, go]
+        language: [rust, go]
         shard: [1, 2, 3, 4]
     # PostgreSQL's Debian image, whose database orders text by its en_US.utf8 locale, as a production server's UTF-8
     # database does and as the Forge's sorts expect (D41); the Alpine image's musl orders it by byte.
@@ -92,11 +92,11 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      HALOGEN_BACKEND: ${{ matrix.backend }}
+      HALOGEN_LANGUAGE: ${{ matrix.language }}
       DATABASE_URL: postgres://postgres:password@postgres:5432/halogen_demo
-      E2E_TAG: '@${{ matrix.backend }}'
-      # Both backends' shards share their numbers, and the report job gathers their blob reports in one directory.
-      PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.backend }}-${{ matrix.shard }}.zip
+      E2E_TAG: '@${{ matrix.language }}'
+      # The languages' shards share their numbers, and the report job gathers their blob reports in one directory.
+      PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.language }}-${{ matrix.shard }}.zip
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,7 +104,7 @@ jobs:
       - uses: ./.github/actions/use-forge
         with:
           copies: ${{ inputs.copies }}
-          backend: ${{ matrix.backend }}
+          language: ${{ matrix.language }}
       - uses: ./.github/actions/setup-node
       - run: npm ci
       - working-directory: conformance/browser
@@ -115,13 +115,13 @@ jobs:
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: blob-${{ matrix.backend }}-${{ matrix.shard }}
+          name: blob-${{ matrix.language }}-${{ matrix.shard }}
           path: conformance/browser/blob-report
           retention-days: 1
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: traces-${{ matrix.backend }}-${{ matrix.shard }}
+          name: traces-${{ matrix.language }}-${{ matrix.shard }}
           path: conformance/browser/test-results
           if-no-files-found: ignore
 
@@ -129,7 +129,7 @@ jobs:
   # the browser and rendered by the server, as a report: the job's summary has the table, and the artifact the same
   # numbers, which compare two commits. A page that the server renders must paint its content with the document.
   trace:
-    name: trace (${{ matrix.backend }})
+    name: trace (${{ matrix.language }})
     needs: forge
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
@@ -142,10 +142,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        backend: [rust, go]
+        language: [rust, go]
     services: *services
     env:
-      HALOGEN_BACKEND: ${{ matrix.backend }}
+      HALOGEN_LANGUAGE: ${{ matrix.language }}
       DATABASE_URL: postgres://postgres:password@postgres:5432/halogen_demo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -154,17 +154,17 @@ jobs:
       - uses: ./.github/actions/use-forge
         with:
           copies: ${{ inputs.copies }}
-          backend: ${{ matrix.backend }}
+          language: ${{ matrix.language }}
       - uses: ./.github/actions/setup-node
       - run: npm ci
       - run: npm run trace --workspace halogen-browser
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: trace-${{ matrix.backend }}
+          name: trace-${{ matrix.language }}
           path: conformance/browser/test-results/trace-*.json
 
-  # One HTML report of every shard, each test tagged with its backend.
+  # One HTML report of every shard, each test tagged with its language.
   report:
     needs: scenarios
     if: ${{ !cancelled() }}

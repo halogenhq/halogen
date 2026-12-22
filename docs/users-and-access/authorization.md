@@ -6,7 +6,7 @@ related:
   - users-and-access/policies
   - users-and-access/tenancy
   - forms/expressions
-  - testing/authorization
+  - test-and-deploy/test-resources
 ---
 
 A resource can let everyone on the team list products while reserving catalog changes for admins.

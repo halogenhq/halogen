@@ -122,7 +122,8 @@
         "response": {
             "type": "object",
             "required": ["status"],
-            "additionalProperties": false,
+            "$ref": "#/$defs/languages",
+            "unevaluatedProperties": false,
             "properties": {
                 "status": { "type": "integer", "minimum": 100, "maximum": 599 },
                 "headers": {
@@ -150,12 +151,18 @@
                     "type": "array",
                     "description": "The chunks of a body of the AI SDK's UI message stream: the JSON of each server-sent `data:` line in order, each a MessageChunk of the contract, matched as json is. The body ends with `data: [DONE]`, which the list leaves out.",
                     "items": {}
-                },
-                "rust": { "$ref": "#/$defs/accepted" },
-                "go": { "$ref": "#/$defs/accepted" }
+                }
             },
             "dependentRequired": { "props": ["component"], "flash": ["component"], "errors": ["component"] },
             "not": { "required": ["json", "stream"] }
+        },
+        "languages": {
+            "type": "object",
+            "description": "Each language's accepted difference, by the language.",
+            "properties": {
+                "rust": { "$ref": "#/$defs/accepted" },
+                "go": { "$ref": "#/$defs/accepted" }
+            }
         },
         "accepted": {
             "type": "object",

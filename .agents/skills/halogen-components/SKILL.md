@@ -19,7 +19,7 @@ Start with the declaration you want a developer to write. Choose a real use in T
 | [Resources](references/resources.md)                   | Macro arguments, hooks, pages, navigation, policies, events and jobs      |
 | [Tenants and panels](references/tenants-and-panels.md) | Ownership, parent scopes and registrations in several panels              |
 
-Use `writing-laravel-rust-packages` for the panel, middleware and engine, and `writing-halogen-go-packages` for Go builders and registration. Read `halogen-frontend` before changing core or the renderer, `ui-sdk` for an interactive control and `table-state` for TanStack Table state. Use `testing-halogen` to place the tests and `writing-halogen-docs` for the guide and its Shop samples.
+Use `writing-halogen-rust-packages` for the panel, middleware and engine, and `writing-halogen-go-packages` for Go builders and registration. Read `halogen-frontend` before changing core or the renderer, `ui-sdk` for an interactive control and `table-state` for TanStack Table state. Use `testing-halogen` to place the tests and `writing-halogen-docs` for the guide and its Shop samples.
 
 ## Where each layer lives
 
@@ -104,7 +104,7 @@ Take `impl Into<Responsive<T>>` for spans, starts and orders, and `impl Into<Col
 
 ## Resources and their readers
 
-A model resource declares `ResourceHooks`. A resource with `store = ...` declares `StoreHooks`. A relation manager uses `RelationManagerHooks`. Keep the concrete type work in the macro and the common behavior in the engine. Use `model_database.rs` for driver-specific operations. The host picks a driver. Follow the Cargo feature boundaries in `writing-laravel-rust-packages` for optional dependencies.
+A model resource declares `ResourceHooks`. A resource with `store = ...` declares `StoreHooks`. A relation manager uses `RelationManagerHooks`. Keep the concrete type work in the macro and the common behavior in the engine. Use `model_database.rs` for driver-specific operations. The host picks a driver. Follow the Cargo feature boundaries in `writing-halogen-rust-packages` for optional dependencies.
 
 ### Find the declaration
 

@@ -6,7 +6,7 @@ related:
   - integrations/resource-access
   - integrations/screens
   - shared/assistant-protocol
-  - testing/assistant
+  - test-and-deploy/test-extensions
 prerequisites:
   - integrations
 api:

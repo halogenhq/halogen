@@ -4,8 +4,8 @@ inputs:
   copies:
     description: The name of this run's artifact of the copies.
     required: true
-  backend:
-    description: The Forge, rust or go.
+  language:
+    description: The Forge's language, rust or go.
     required: true
 runs:
   using: composite
@@ -13,19 +13,19 @@ runs:
     - uses: ./.github/actions/use-copies
       with:
         name: ${{ inputs.copies }}
-    # backend.ts runs the Rust Forge's console from the dev profile's directory.
+    # forge.ts runs the Rust Forge's console from the dev profile's directory.
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
-        name: forge-${{ inputs.backend }}
-        path: ${{ inputs.backend == 'rust' && 'rust/target/debug' || 'go/examples/demo' }}
-    - if: inputs.backend == 'rust'
+        name: forge-${{ inputs.language }}
+        path: ${{ inputs.language == 'rust' && 'rust/target/debug' || 'go/examples/demo' }}
+    - if: inputs.language == 'rust'
       shell: bash
       working-directory: rust/examples/demo
       run: |
         chmod +x ../../target/debug/halogen-demo
         cp .env.example .env
         ../../target/debug/halogen-demo key:generate
-    - if: inputs.backend == 'go'
+    - if: inputs.language == 'go'
       shell: bash
       working-directory: go/examples/demo
       run: |

@@ -4,7 +4,7 @@
 // through the version check like any other and shows in Bao's form. The scenario writes a draft for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { newsroom } from './backend';
+import { newsroom } from './forge';
 import { expect, openDashboard, type Role, sessionFile, test, toast } from './support';
 
 /** A browser of its own, with the session of the seeded staff member who has `role`. */

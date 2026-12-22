@@ -1,0 +1,24 @@
+error[E0277]: a boolean component can't show a column of type `String`
+ --> tests/compile_fail/getting_started/how_it_works/compiler_catches.rs:8:34
+  |
+8 |     form.components((Toggle::new(Product::name),))
+  |                      ----------- ^^^^^^^^^^^^^ this column isn't `bool`
+  |                      |
+  |                      required by a bound introduced by this call
+  |
+  = help: the trait `halogen::Boolean` is not implemented for `String`
+  = note: `Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and `IconColumn::boolean` take a `bool` column
+help: the trait `halogen::Boolean` is implemented for `bool`
+ --> $WORKSPACE/halogen/src/model_column.rs
+  |
+  | impl Boolean for bool {}
+  | ^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::form::Toggle::<M>::new`
+ --> $WORKSPACE/halogen/src/form/fields/toggle.rs
+  |
+  | impl<M> Toggle<M> {
+  |     /// A toggle that writes `column`, labelled from the column's name unless `label` sets another.
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         C::Value: Boolean,
+  |                   ^^^^^^^ required by this bound in `Toggle::<M>::new`

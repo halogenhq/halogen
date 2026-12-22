@@ -9,7 +9,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	performance "shop/docs/deployment/performance/admin"
+	performance "shop/docs/test-and-deploy/performance/admin"
 	"shop/policies"
 )
 

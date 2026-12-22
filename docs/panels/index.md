@@ -7,7 +7,7 @@ related:
   - panels/navigation
   - panels/pages
   - users-and-access
-  - testing/smoke-tests
+  - test-and-deploy/set-up-tests
 filament: Panel
 api:
   rust: halogen::Panel

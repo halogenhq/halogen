@@ -1,15 +1,15 @@
-//! The samples of docs/rust/reference/configuration.md.
+//! The samples of docs/reference/configuration.md.
 
 pub mod plugins_config_section {
     //#region reference/configuration/1
     use laravel::config::Section;
 
-    /// The settings of the shop's reviews plugin.
+    /// The settings of the shop's Stock alerts plugin.
     #[derive(Clone, Section)]
-    pub struct ReviewsConfig {
-        /// How many reviews a product's page lists.
-        #[env("REVIEWS_PER_PAGE", default = 20)]
-        pub per_page: u32,
+    pub struct StockAlertsConfig {
+        /// An active product runs low below this many units.
+        #[env("STOCK_ALERTS_THRESHOLD", default = 10)]
+        pub threshold: i32,
     }
     //#endregion reference/configuration/1
 }

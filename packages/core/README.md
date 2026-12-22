@@ -31,7 +31,7 @@ const price = formatNumber(125050, { locale: 'en-US', currency: 'USD', divideBy:
 // "$1,250.50"
 ```
 
-Find the other exports in the [core reference](https://halogenhq.dev/docs/0.x/shared/javascript-core) or [register a custom component](https://halogenhq.dev/docs/0.x/shared/custom-components).
+Find the other exports in the [core reference](https://halogenhq.dev/docs/0.x/shared/javascript-core) or follow the component registration example for [Rust](https://halogenhq.dev/rust/docs/0.x/extending/custom-components#draw) and [Go](https://halogenhq.dev/go/docs/0.x/extending/custom-components#draw).
 
 ## License
 

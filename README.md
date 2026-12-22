@@ -31,7 +31,7 @@ Bind a resource to a model and use policies to decide who can see and edit its r
 
 In [Shop](rust/examples/shop/README.md), the team manages products by category, price and status. A resource defines the form fields and table columns. The policy controls access to the catalog and its records. The panel sends the schema and authorized data through Inertia to the embedded React renderer.
 
-Both languages include record actions, dashboards, notifications, imports, exports, tenant panels and plugins. You can serve the panel without a frontend build. Try the [magazine demo](https://demo.halogenhq.dev) or build the store in [Rust](https://halogenhq.dev/rust/docs/0.x/tutorial) or [Go](https://halogenhq.dev/go/docs/0.x/tutorial).
+Both languages include record actions, dashboards, notifications, imports, exports, tenant panels and plugins. You can serve the panel without a frontend build. Try the [magazine demo](https://demo.halogenhq.dev) or build the store in [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/tutorial) or [Go](https://halogenhq.dev/go/docs/0.x/getting-started/tutorial).
 
 ## Quick start
 
@@ -43,7 +43,7 @@ Install the panel and renderer in your Laravel Rust 0.4 application.
 cargo add halogen halogen-react
 ```
 
-[Register the command provider](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) and run `laravel halogen:install`. Replace the provider with `admin::panel()`. The generated panel calls `.renderer::<halogen_react::React>()`.
+[Register the command provider](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#add-the-dependencies-and-command-provider) and run `laravel halogen:install`. Replace the provider with `admin::panel()`. The generated panel calls `.renderer::<halogen_react::React>()`.
 
 Here the required input and the searchable, sortable column use `Product::name` from [Shop's product model](rust/examples/shop/src/models/product.rs). `ProductPolicy` controls access.
 
@@ -66,7 +66,7 @@ impl halogen::ResourceHooks for ProductResource {
 fn main() {}
 ```
 
-Add `.resource::<ProductResource>()` to the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) covers the other required fields, including SKU, price and stock.
+Add `.resource::<ProductResource>()` to the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/tutorial#quickstart) covers the other required fields, including SKU, price and stock.
 
 ### Go
 
@@ -100,7 +100,7 @@ List `Products()` in the panel's `Resources`. See the [complete resource](go/exa
 
 ## Resource builders
 
-Look up the Rust builders below or find the constructors in the [Go package map](https://halogenhq.dev/go/docs/0.x/reference/server-api). `Select::tree` builds a `TreeSelect`. Editable columns save through the corresponding form fields.
+Look up the Rust builders below or find the constructors in the [Go package map](https://halogenhq.dev/go/docs/0.x/reference#package-apis). `Select::tree` builds a `TreeSelect`. Editable columns save through the corresponding form fields.
 
 | Fields | `halogen::form` |
 |---|---|
@@ -127,7 +127,7 @@ Look up the Rust builders below or find the constructors in the [Go package map]
 
 Halogen 0.5 runs on Laravel 0.4 in Rust and Go. Use Rust 1.99 or later with `laravel-rust = "0.4.0"`, or Go 1.27 or later with `go.laravel.com v0.4.0`. Your application supplies a PostgreSQL, MySQL, MariaDB or SQLite driver.
 
-Before upgrading, check the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy#laravel-versions) and the requirements for [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) or [Go](https://halogenhq.dev/go/docs/0.x/getting-started/compatibility).
+Before upgrading, check the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy#laravel-versions) and the requirements for [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#requirements) or [Go](https://halogenhq.dev/go/docs/0.x/getting-started/installation#requirements).
 
 ## Contributing
 
@@ -135,7 +135,7 @@ See [Contributing](.github/CONTRIBUTING.md) for bug reports, proposals and pull 
 
 ## Security
 
-[Report vulnerabilities privately](SECURITY.md).
+[Report vulnerabilities privately](.github/SECURITY.md).
 
 ## License
 

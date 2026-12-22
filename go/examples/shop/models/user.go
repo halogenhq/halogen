@@ -17,7 +17,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 )
 
-//#region tutorial/set-up/4
+//#region getting-started/tutorial/set-up-4
 
 // Role is what a member of the shop's team does, which the policies read.
 type Role string
@@ -30,7 +30,7 @@ const (
 	RoleStaff Role = "staff"
 )
 
-//#endregion tutorial/set-up/4
+//#endregion getting-started/tutorial/set-up-4
 
 //#region users-and-access/mfa/2
 

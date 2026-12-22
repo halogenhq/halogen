@@ -6,7 +6,7 @@ related:
   - resources/lifecycle-hooks
   - resources/soft-deletes
   - reference/events
-  - deployment/workers
+  - test-and-deploy/workers
 ---
 
 The activity log shows who changed a record, which values changed and where the write came from.
@@ -125,7 +125,7 @@ A job that writes directly must log its own event. Use :rust[`ActivityLogStore::
 
 ## Prune and verify history
 
-Without retention the log keeps every entry. Run [`halogen:prune`](../rust/deployment/workers.md#schedule-halogenprune) to remove expired entries.
+Without retention the log keeps every entry. Run [`halogen:prune`](../test-and-deploy/workers.md#schedule-halogenprune) to remove expired entries.
 
 :::rust
 Schedule the command hourly.

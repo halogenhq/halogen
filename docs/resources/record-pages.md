@@ -43,7 +43,7 @@ Pass the title to `NewRecordPage` with the form data and model types. Use `Submi
 
 Mount the current stock level before the user edits it. Without a submit handler, or when submission is denied, the form is read-only. A separate submit ability lets staff restock without granting access to the full Edit form.
 
-The page owns its write. The resource's :rust[`before_save`]:go[`BeforeSave`] and :rust[`after_save`]:go[`AfterSave`] hooks belong to Edit and don't run here. A change dispatches [`RecordUpdated`](../rust/reference/events.md). The resource's [:rust[`without_activity_log`]:go[`WithoutActivityLog`]](activity-log.md) applies.
+The page owns its write. The resource's :rust[`before_save`]:go[`BeforeSave`] and :rust[`after_save`]:go[`AfterSave`] hooks belong to Edit and don't run here. A change dispatches [`RecordUpdated`](../reference/events.md). The resource's [:rust[`without_activity_log`]:go[`WithoutActivityLog`]](activity-log.md) applies.
 
 ## Choose related records, check unique values and upload files
 

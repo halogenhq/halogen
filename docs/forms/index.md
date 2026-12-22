@@ -6,7 +6,7 @@ related:
   - forms/field-basics
   - forms/validation
   - forms/expressions
-  - testing/forms
+  - test-and-deploy/test-resources
 ---
 
 A resource form defines what users can enter on Create and change on Edit. Start with the values the record stores. Pick a field for each value, then decide which values a user may change.
@@ -65,4 +65,4 @@ If the user marks an order as shipped, the browser can ask for the shipping date
 
 Like Filament, Halogen puts that condition on the field. A typed expression gives the browser and server the same rule to evaluate. A server callback can read a record or query a database, so the browser sends a request to run it. Choose an expression when the answer is already in the form.
 
-Keep permission decisions in [field authorization](../users-and-access/authorization.md). Verify allowed and rejected submissions with [form tests](../rust/testing/forms.md).
+Keep permission decisions in [field authorization](../users-and-access/authorization.md). Verify allowed and rejected submissions with [form tests](../test-and-deploy/test-resources.md#forms).

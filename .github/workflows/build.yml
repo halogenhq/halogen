@@ -1,27 +1,14 @@
 name: build
 
 # The copies that the repository keeps, so that a clone builds with no Node and the crates and the Go module carry what
-# they embed (`npm run copies`): the renderer's bundle, the catalogs, the icons' drawings, the generators' stubs, The
-# Forge's catalogs and its theme and asset module, and the docs that `halogen:mcp` answers from. Pull requests leave
-# them out. After a push to main that changes what they are built from, this workflow builds them
-# from main's latest commit and commits them as Halogen Bot, with `[skip ci]`. A push that races a merge fails, and the
-# merge's own run builds next.
+# they embed (`npm run copies`): CI's entries of scripts/copies.json, among them the renderer's bundle, the catalogs and
+# the docs that `halogen:mcp` answers from. Pull requests leave them out. Each night, and by hand before a release, this
+# workflow builds them from main's latest commit and commits them as Halogen Bot, with `[skip ci]`. What merges while it
+# builds waits for the next run.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - contract/**
-      - docs/**
-      - scripts/**
-      - packages/**
-      - package.json
-      - package-lock.json
-      - .node-version
-      - rust/examples/demo/**
-      - rust/examples/shop/**
-      - go/examples/shop/**
-      - .github/workflows/build.yml
+  schedule:
+    - cron: '23 1 * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -57,17 +44,12 @@ jobs:
       - run: npm run copies
       - run: npm run copies:check
       - run: |
-          copies=(rust/halogen-react/dist rust/halogen-react/stubs
-            rust/halogen/resources/lang/en.json rust/halogen/resources/lang/vi.json
-            rust/halogen/resources/icon-nodes.json rust/halogen/resources/dev-mcp/docs.json
-            rust/examples/demo/public/build go/react/dist go/react/stubs
-            go/internal/lang/en.json go/internal/lang/vi.json
-            go/internal/icons/icon-nodes.json go/internal/devmcp/resources/docs.json
-            go/examples/demo/resources/lang)
-          git add --all -- "${copies[@]}"
+          node scripts/copies.mjs list | git add --all --pathspec-from-file=-
           if git diff --cached --quiet; then
             echo "The copies already match main's sources."
             exit 0
           fi
           git commit --quiet -m "build: copy the bundle, the catalogs, the drawings, the stubs and the docs" -m "Built from $(git rev-parse HEAD)." -m "[skip ci]"
+          # A merge may have moved main during the build.
+          git pull --quiet --rebase --autostash origin main
           git push origin HEAD:main

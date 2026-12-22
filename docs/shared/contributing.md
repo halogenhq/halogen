@@ -97,4 +97,6 @@ Rewrite each affected page from a blank file. Keep common text together in `docs
 
 Use one logical change per commit with an imperative subject. Include the docs and the example. Describe the behavior, compatibility impact and checks in the pull request. The `e2e` label adds browser coverage.
 
-Maintainers [prepare and publish](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) from one changelog section. Preparation checks copies and writes versions on the release branch. Publication waits for the release checks and approval.
+Run `npx changie new` for each change that a user notices. Pick its section, write one line and commit the file it adds to `.changes/unreleased`. A pull request can hold several entries in different sections. A release writes `CHANGELOG.md` from them, so leave that file alone.
+
+Maintainers [prepare and publish](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) from one changelog section, which Changie gathers from the entries. Preparation checks copies and writes versions on the release branch. Publication waits for the release checks and approval.

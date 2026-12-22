@@ -6,7 +6,7 @@ related:
   - users-and-access
   - users-and-access/authorization
   - users-and-access/profile
-  - testing/accounts
+  - test-and-deploy/test-actions
 ---
 
 Let an admin open the panel as a staff member to reproduce what that colleague sees.

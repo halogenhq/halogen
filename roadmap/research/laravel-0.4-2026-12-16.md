@@ -419,7 +419,7 @@ Paths: `H/` is `rust/halogen/src/`. `F/` is `laravel-rust-framework/`. The datab
 - Two panels with GitHub in Shop's social login page once 2.7 lands, without `*_REDIRECT_URI`.
 - The Redirects plugin ships a `ServiceProvider` (2.2).
 - Docs to write again whole: `upgrade/0-4.md` (it says "Keep Laravel for Rust 0.3"), `users-and-access/social-login.md`, `reference/commands.md`, `deployment/workers.md` (`on_one_runner`, `without_overlapping`, retry from the panel), `testing/forms.md` and `testing/reference.md` (Precognition), the plugin pages, `reference/events.md` (both sets of events), `reference/configuration.md:33`.
-- Skills: `.agents/skills/writing-laravel-rust-packages` is "verified against laravel-rust 0.3.x" and describes the plugin hooks. The vendored framework skills are copied again from the 0.4 skeleton when it exists.
+- Skills: `.agents/skills/writing-halogen-rust-packages` is "verified against laravel-rust 0.3.x" and describes the plugin hooks. The vendored framework skills are copied again from the 0.4 skeleton when it exists.
 
 ### 5. Rejected
 

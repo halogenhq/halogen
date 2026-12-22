@@ -5,7 +5,7 @@ type: how-to
 related:
   - users-and-access/tenancy
   - users-and-access/profile
-  - testing/tenancy
+  - test-and-deploy/test-actions
 ---
 
 Use the tenant menu to switch between [stores](tenancy.md), open store settings and link to the storefront.

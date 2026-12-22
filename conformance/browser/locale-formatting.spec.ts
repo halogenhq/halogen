@@ -7,7 +7,7 @@
 // it had.
 import type { Page } from '@playwright/test';
 
-import { newsroom } from './backend';
+import { newsroom } from './forge';
 import { expect, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });

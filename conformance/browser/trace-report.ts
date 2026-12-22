@@ -1,11 +1,11 @@
-// Gathers what `trace.spec.ts` measured in `test-results/trace-{backend}.json`, for a comparison of two commits, and in
-// a table, in the job's summary or on the terminal.
+// Gathers what `trace.spec.ts` measured in `test-results/trace-{language}.json`, for a comparison of two commits, and
+// in a table, in the job's summary or on the terminal.
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 
-import { backend } from './backend';
+import { forge } from './forge';
 import type { Interaction, PageLoad } from './trace';
 
 const results = fileURLToPath(new URL('test-results/', import.meta.url));
@@ -35,10 +35,10 @@ export default class TraceReport implements Reporter {
         const commit = process.env.GITHUB_SHA;
         mkdirSync(results, { recursive: true });
         writeFileSync(
-            `${results}trace-${backend.name}.json`,
-            `${JSON.stringify({ backend: backend.name, commit, loads, interactions }, null, 4)}\n`,
+            `${results}trace-${forge.language}.json`,
+            `${JSON.stringify({ language: forge.language, commit, loads, interactions }, null, 4)}\n`,
         );
-        const summary = `## The Forge's trace (${backend.name})${commit ? ` at ${commit.slice(0, 9)}` : ''}
+        const summary = `## The Forge's trace (${forge.language})${commit ? ` at ${commit.slice(0, 9)}` : ''}
 
 ${table(
     ['Page', 'Load', 'Rendered by', 'Rounds until shown', 'Until usable', 'In all', 'Requests', 'kB'],

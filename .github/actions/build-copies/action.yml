@@ -12,23 +12,17 @@ runs:
       run: npm ci
     - shell: bash
       run: npm run copies
+    - id: copies
+      shell: bash
+      run: |
+        {
+          echo 'paths<<PATHS'
+          node scripts/copies.mjs list
+          echo PATHS
+        } >> "$GITHUB_OUTPUT"
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ inputs.name }}
-        path: |
-          rust/halogen-react/dist
-          rust/halogen-react/stubs
-          rust/halogen/resources/lang/en.json
-          rust/halogen/resources/lang/vi.json
-          rust/halogen/resources/icon-nodes.json
-          rust/halogen/resources/dev-mcp/docs.json
-          rust/examples/demo/public/build
-          go/react/dist
-          go/react/stubs
-          go/internal/lang/en.json
-          go/internal/lang/vi.json
-          go/internal/icons/icon-nodes.json
-          go/internal/devmcp/resources/docs.json
-          go/examples/demo/resources/lang
+        path: ${{ steps.copies.outputs.paths }}
         if-no-files-found: error
         retention-days: 7

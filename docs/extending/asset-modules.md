@@ -8,7 +8,7 @@ api:
 related:
   - extending/custom-components
   - extending/custom-elements
-  - extending/generators
+  - reference/commands
   - shared/element-contract
   - shared/renderer-contract
 ---
@@ -64,13 +64,13 @@ Run `npm run build:halogen` once or `npm run watch:halogen` during development. 
 :::rust
 Implement `Renderer` in a crate. Set `ID` and the generated Rust `PATH`. Define `BUNDLE` with `laravel::embed!("dist")`. Use it as `ASSETS` and point `DIST` at the development files. Include `app.js`, `app.css`, `fonts.css`, `manifest.json` and `version.json` with the schema version from core.
 
-Set `PACKAGE` and `STYLESHEET` for theme builds. Map shared specifiers to runtime entries in `SHARED_MODULES`. Match `PAGES` and `EXTENSION` to the manifest's source keys so the panel can preload the first page. Define `TEMPLATES` as the six [generator template](generators.md) names paired with their source text. Assign it to `STUBS`.
+Set `PACKAGE` and `STYLESHEET` for theme builds. Map shared specifiers to runtime entries in `SHARED_MODULES`. Match `PAGES` and `EXTENSION` to the manifest's source keys so the panel can preload the first page. Define `TEMPLATES` as the six [generator template](../reference/commands.md#generators) names paired with their source text. Assign it to `STUBS`.
 :::
 
 :::go
 Implement `halogen.Renderer` with matching IDs on the value and `RendererBundle`. Embed the built directory and register its files under `halogen-<id>`. Include `app.js`, `app.css`, `fonts.css`, `manifest.json` and `version.json` with the schema version from core.
 
-Set `Package` and `Stylesheet` for themes. Map shared specifiers to runtime entries in `SharedModules`. Match `Pages` and `Extension` to the manifest's source keys for preloading. Supply six [generator templates](generators.md) in `Stubs`.
+Set `Package` and `Stylesheet` for themes. Map shared specifiers to runtime entries in `SharedModules`. Match `Pages` and `Extension` to the manifest's source keys for preloading. Supply six [generator templates](../reference/commands.md#generators) in `Stubs`.
 :::
 
 ::include[../../rust/examples/shop/docs/extending/tests/samples/asset_modules.rs#extending/asset-modules/renderer-integration-1]{meta='title="crate/src/lib.rs"'}

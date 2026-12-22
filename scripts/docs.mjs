@@ -1,7 +1,7 @@
 // Writes each language's docs, with the shared pages, as the one file that its `halogen:mcp` searches and reads. Each
 // page is what the language reads of it, and the samples that it includes are resolved by Fumadocs, as halogenhq.dev
 // resolves them.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { frontmatter } from 'fumadocs-core/content/md/frontmatter';
@@ -13,10 +13,8 @@ import remarkDirective from 'remark-directive';
 
 import { languages, pages, parse, read, repository } from './docs-pages.mjs';
 
-const copies = {
-    rust: 'rust/halogen/resources/dev-mcp/docs.json',
-    go: 'go/internal/devmcp/resources/docs.json',
-};
+const copies = JSON.parse(await readFile(join(import.meta.dirname, 'copies.json'), 'utf8'));
+const { targets } = copies.find(({ source }) => source === 'docs');
 
 const samples = remark()
     .use(remarkDirective)
@@ -51,7 +49,7 @@ async function page({ page, file }, language) {
 
 for (const { slug } of languages) {
     const listed = [...pages(slug), ...pages('shared')];
-    const target = join(repository, copies[slug]);
+    const target = join(repository, targets[slug]);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(
         target,
