@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use halogen::form::{Form, KeyValue};
 use halogen::{Icon, Input, Panel};
 use laravel::db::Json;
+use laravel::lang;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::resources::StaffResource;
@@ -49,7 +50,7 @@ impl halogen::RecordPage for AccessPage {
             };
             abilities.insert(
                 format!("{} · {}", ability.label(), ability.ability().name()),
-                answer.message(),
+                lang::get!(answer),
             );
         }
         Ok(MemberAccess {

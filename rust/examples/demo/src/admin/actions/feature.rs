@@ -1,5 +1,6 @@
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
+use laravel::lang;
 
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
@@ -36,6 +37,6 @@ impl Action<PostResource> for Feature {
         } else {
             "Taken off the home page."
         };
-        Ok(ActionResult::success(done.message()))
+        Ok(ActionResult::success(lang::get!(done)))
     }
 }
