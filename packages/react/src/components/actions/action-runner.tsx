@@ -71,6 +71,7 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
                 action={opened.action}
                 resourceUrl={resourceUrl}
                 recordKey={opened.options.key ?? ''}
+                record={opened.options.record}
             />
         ) : (
             <ActionModal
