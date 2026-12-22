@@ -167,7 +167,8 @@ func sqlTerms(d db.Dialect, sql string, o ordering, descending bool) []orderTerm
 	switch {
 	case !o.nullable || dialect.NullsFirst(d, descending) == o.nullsFirst:
 	case !dialect.PlacesNulls(d):
-		return []orderTerm{{sql: sql + " is null", descending: o.nullsFirst}, term}
+		// Parenthesized for a comparison, since x = y is null reads as (x = y) is null.
+		return []orderTerm{{sql: "(" + sql + " is null)", descending: o.nullsFirst}, term}
 	case o.nullsFirst:
 		term.nulls = "nulls first"
 	default:
