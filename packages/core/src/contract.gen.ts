@@ -14565,7 +14565,9 @@ export interface Table {
      */
     readOnly?: boolean;
     /**
-     * The actions on each row.
+     * The actions on each row. A resource, a relation manager or a record store that declares none has one
+     * menu, a group without a label, of Edit where its records have a form to edit them in, and Delete where
+     * they can be deleted.
      */
     recordActions: ActionItem[];
     /**

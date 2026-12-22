@@ -242,9 +242,11 @@ fn manager_lists(declaration: &Declaration, uses: &Uses) -> syn::Result<TokenStr
         "Actions",
         "action",
         quote!(
-            ::halogen::action::Actions::<#resource>::new()
-                .add::<::halogen::action::EditAction>()
-                .add::<::halogen::action::DeleteAction>()
+            ::halogen::action::Actions::<#resource>::new().group(
+                ::halogen::action::ActionGroup::new()
+                    .add::<::halogen::action::EditAction>()
+                    .add::<::halogen::action::DeleteAction>()
+            )
         ),
     )?;
     let toolbar_actions = lists(

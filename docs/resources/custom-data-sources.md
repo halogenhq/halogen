@@ -83,9 +83,7 @@ Pass the store and its key to `NewStoreResource`, and register the result on the
 
 ::include[../../go/examples/shop/docs/resources/record-stores/admin/photos.go#resources/record-stores/2]{meta='title="admin/photos.go"'}
 
-:::go
-The list of a store has no button for selected rows by default. This resource adds one to delete them using `ToolbarActions`.
-:::
+By default, each row has a menu with **Edit** and **Delete**, and selected rows have **Delete**. Halogen leaves out what your store or your pages don't support. This resource has no Edit page, so its menu holds **Delete** alone.
 
 A photo arrives through the product form, so this resource has no pages of its own. Use :rust[`without_create_page`]:go[`WithoutCreatePage`], :rust[`without_edit_page`]:go[`WithoutEditPage`] and :rust[`without_view_page`]:go[`WithoutViewPage`] to leave them out.
 

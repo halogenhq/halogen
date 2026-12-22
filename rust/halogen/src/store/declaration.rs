@@ -238,7 +238,11 @@ impl<R: StoreResource> StoreParts<R> {
             if can(Capability::Delete) {
                 group = group.add::<DeleteAction>();
             }
-            Actions::new().group(group)
+            if pages.edit || can(Capability::Delete) {
+                Actions::new().group(group)
+            } else {
+                Actions::new()
+            }
         });
         let toolbar_actions = declaration.toolbar_actions.take().unwrap_or_else(|| {
             if can(Capability::Delete) {
