@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -15,17 +16,12 @@ import (
 // whether it made one: none while another backup command holds the lock, such
 // as the night's.
 func makeBackup(ctx context.Context) (bool, error) {
-	// The lock that backup:run --isolated takes and Run doesn't, until spatie/laravel-backup-go#2.
-	made, err := cache.Lock("spatie.backup", 24*time.Hour).Run(ctx, func(ctx context.Context) error {
-		_, err := spatie.From(ctx).Run(ctx, spatie.RunOptions{})
-
-		return err
-	})
-	if err != nil {
+	_, err := spatie.From(ctx).Run(ctx, spatie.RunOptions{Isolated: true})
+	if err != nil && !errors.Is(err, spatie.ErrBusy) {
 		return false, err
 	}
 
-	return made, forget(ctx)
+	return err == nil, forget(ctx)
 }
 
 // A failure that names no disk is the whole run's.

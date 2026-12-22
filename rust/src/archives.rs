@@ -1,8 +1,8 @@
 use std::cmp::Ordering;
 
-use halogen::i18n::Catalog;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, TableSource};
+use laravel::lang;
 use laravel::storage::Disk;
 use laravel::time::Timestamp;
 use serde::Serialize;
@@ -10,8 +10,8 @@ use spatie_backup::commands::BackupManager;
 use spatie_backup::monitor::BackupDestinationStatus;
 use tokio::sync::Mutex;
 
+use crate::BackupUser;
 use crate::destinations::{self, destinations};
-use crate::{BackupText, BackupUser};
 
 /// An archive on a disk, as it was read.
 #[derive(halogen::Row, Serialize, Clone, Debug)]
@@ -143,7 +143,10 @@ impl<U: BackupUser> RecordStore<U> for Archives {
             return Err(laravel::abort(404));
         };
         if archive.is_newest {
-            return Err(laravel::abort_with(409, BackupText::Newest.message()));
+            return Err(laravel::abort_with(
+                409,
+                lang::get!("It is the newest archive of its destination."),
+            ));
         }
         archive.delete().await?;
         destinations::forget().await

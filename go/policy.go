@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"halogenhq.dev/halogen"
 )
@@ -26,29 +27,29 @@ type User interface {
 
 // View lets the users who see the backups open their page.
 func View[U User]() auth.Ability[U] {
-	return ability(func(user U) bool { return user.CanViewBackups() }, textCantView)
+	return ability(func(user U) bool { return user.CanViewBackups() }, "You can't see the application's backups.")
 }
 
 // Manage lets the users who change the backups make one and delete an
 // archive.
 func Manage[U User]() auth.Ability[U] {
-	return ability(func(user U) bool { return user.CanManageBackups() }, textCantManage)
+	return ability(func(user U) bool { return user.CanManageBackups() }, "You can't change the application's backups.")
 }
 
 // Download lets the users who may have the whole database download an
 // archive.
 func Download[U User]() auth.Ability[U] {
-	return ability(func(user U) bool { return user.CanDownloadBackups() }, textCantDownload)
+	return ability(func(user U) bool { return user.CanDownloadBackups() }, "You can't download the application's backups.")
 }
 
 func nobody[U User]() auth.Ability[U] {
 	return func(context.Context, *U) error { return auth.Allow(false) }
 }
 
-func ability[U User](allowed func(user U) bool, denial text) auth.Ability[U] {
+func ability[U User](allowed func(user U) bool, denial string) auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !allowed(*user) {
-			return auth.Deny(Catalog.Message(ctx, denial))
+			return auth.Deny(lang.Get(ctx, denial))
 		}
 
 		return nil
@@ -67,7 +68,9 @@ func policy[U User]() halogen.Policy[Archive, U] {
 		Update:  func(*Archive) auth.Ability[U] { return nobody[U]() },
 		Delete: func(archive *Archive) auth.Ability[U] {
 			if archive.IsNewest {
-				return func(ctx context.Context, _ *U) error { return auth.Deny(Catalog.Message(ctx, textNewest)) }
+				return func(ctx context.Context, _ *U) error {
+					return auth.Deny(lang.Get(ctx, "It is the newest archive of its destination."))
+				}
 			}
 
 			return Manage[U]()

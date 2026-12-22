@@ -7,9 +7,18 @@ The application's backups on a page of a [Halogen](https://github.com/halogenhq/
 | [Laravel Rust](rust/README.md) | `halogen-backup` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-backup/go` |
 
-Neither package has a release yet. Each language's README has its installation from this repository, its settings and its tests.
+## Installation
 
-The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. Every word that it shows is a key of its catalog, `lang/en.json` and `lang/vi.json`, the same in Rust and Go.
+The plugin requires Halogen 0.6 on Laravel 0.5. The crate takes your database driver's feature.
+
+```shell
+cargo add halogen-backup --features database-postgres
+go get github.com/halogenhq/halogen-backup/go
+```
+
+Each language's README has its settings and its tests.
+
+The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. It speaks English and Vietnamese, the same in Rust and Go.
 
 ## What the page does
 
@@ -41,16 +50,6 @@ The newest archive of a destination stays even for a role granted `BackupPolicy:
 
 In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), the log keeps who started a backup, who downloaded which archive and who deleted one. The entries of a deleted archive show to whoever may list the backups.
 
-## Where Rust and Go differ
-
-laravel-backup's Go port keeps two things to itself that the crate gives, so the Go module does them on Laravel's side. A Rust application can't translate the plugin yet:
-
-| | Rust | Go |
-|---|---|---|
-| The disk of a download and a delete | The one that laravel-backup reads | Laravel's disk of the name, so a disk that a custom `ResolveDisk` makes is listed but not reached ([spatie/laravel-backup-go#3](https://github.com/spatie/laravel-backup-go/issues/3)) |
-| Back up now's lock | laravel-backup's own, through its `isolated` option | The lock that the port's `backup:run --isolated` takes, by its name, since the port's `Run` takes none ([spatie/laravel-backup-go#2](https://github.com/spatie/laravel-backup-go/issues/2)) |
-| Another language than English and Vietnamese | Waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293) | The application gives the plugin's catalog each locale's messages, as the [Go README](go/README.md#languages) shows |
-
 ## What it leaves out
 
 - **A partial backup.** Spatie's monitoring can't tell one from a whole backup, so a card would be green with no whole backup behind it. Give one a backup name and a monitor of its own.
@@ -58,7 +57,7 @@ laravel-backup's Go port keeps two things to itself that the crate gives, so the
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 

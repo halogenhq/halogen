@@ -8,12 +8,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use halogen::action::DeleteAction;
-use halogen::i18n::Catalog;
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureNotification, assert_plugin_conforms, plugin_app};
 use halogen::{AbilitySubject, Cluster, Notification, Panel, Plugin, Status, any_user};
-use halogen_backup::BackupText;
 use halogen_backup::spatie_backup::Config;
 use halogen_backup::spatie_backup::commands::BackupManager;
 use halogen_backup::spatie_backup::events::BackupHasFailed;
@@ -30,6 +28,7 @@ use laravel::db::Json;
 use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::hash::PasswordHash;
 use laravel::http::{Next, Request, Response, header, middleware};
+use laravel::lang;
 use laravel::model::{create, model};
 use laravel::str::Ulid;
 use laravel::stream::StreamExt;
@@ -75,15 +74,6 @@ fn panel() -> Panel<Member> {
 }
 
 // A run reads its user again by key, so its tests run on a model of the staff, with notifications of their own.
-/// The application calls the plugin's page "Snapshots", as it keeps the words in `lang/vendor/backup/en.json`.
-fn reworded() -> Application {
-    application(
-        panel()
-            .plugin::<Backup>()
-            .catalog_translations::<BackupText>("en", r#"{ "backups": "Snapshots" }"#),
-    )
-}
-
 fn create_for_runs() -> Application {
     application(
         Panel::new(any_user::<Staffer>)
@@ -687,17 +677,12 @@ async fn laravel_backup_registers_beside_another_spatie_package(app: Application
         .assert_output_contains(r#""backup_name": "shop""#);
 }
 
-#[laravel::test(app = reworded)]
-async fn the_application_rewords_the_plugins_catalog(app: Application) -> laravel::Result<()> {
-    let reworded = app
-        .halogen::<Member>()
-        .scope(async || Ok(BackupText::Backups.message()))
-        .await?;
-    assert_eq!(reworded, "Snapshots");
-    assert_eq!(
-        BackupText::Backups.message(),
-        "Backups",
-        "outside the panel's work, the plugin's own words"
-    );
-    Ok(())
+#[laravel::test(app = create)]
+async fn the_plugin_brings_its_vietnamese(app: Application) -> laravel::Result<()> {
+    app.scope(async || {
+        lang::set_locale("vi");
+        assert_eq!(lang::get!("Backups"), "Sao lưu");
+        Ok(())
+    })
+    .await
 }

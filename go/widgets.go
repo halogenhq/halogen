@@ -8,6 +8,8 @@ import (
 
 	spatie "github.com/spatie/laravel-backup-go"
 
+	"go.laravel.com/lang"
+
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 )
@@ -23,8 +25,8 @@ func (LastRun[U]) Content(ctx context.Context, _ *widgets.Context[U, struct{}]) 
 		return widgets.NewStatsOverview(), err
 	}
 
-	return widgets.NewStatsOverview(widgets.NewStat(Catalog.Message(ctx, textLastRun), Catalog.Message(ctx, textLastRunFailed)).
-		Description(Catalog.Message(ctx, textLastRunFailure)).
+	return widgets.NewStatsOverview(widgets.NewStat(lang.Get(ctx, "Last run"), lang.Get(ctx, "Failed")).
+		Description(lang.Get(ctx, "It failed :failed. The log has the error.")).
 		DescriptionValue("failed", widgets.Since(*failed)).
 		Icon(schema.IconCircleX).
 		Color(schema.ColorDanger)), nil
@@ -50,8 +52,8 @@ func (DestinationCards[U]) Content(ctx context.Context, _ *widgets.Context[U, st
 	}
 
 	return widgets.NewStatsOverview(cards...).EmptyState(
-		widgets.NewEmptyState(Catalog.Label(textNoDestination)).
-			Description(Catalog.Label(textNoDestinationDescription)).
+		widgets.NewEmptyState("No destination is monitored").
+			Description("Monitor the backup on each disk that it's made to, in laravel-backup's settings.").
 			Icon(schema.IconDatabaseBackup),
 	), nil
 }
@@ -66,27 +68,27 @@ func destinationCard(ctx context.Context, status spatie.Status, failed *time.Tim
 	for _, failure := range status.Failures {
 		switch {
 		case failure.Check == "IsReachable":
-			lines = append(lines, Catalog.Message(ctx, textCantRead))
+			lines = append(lines, lang.Get(ctx, "The disk can't be read."))
 		case failure.Check == maximumAge && len(status.Backups) == 0:
-			lines = append(lines, Catalog.Message(ctx, textNoArchive))
+			lines = append(lines, lang.Get(ctx, "The destination has no archive."))
 		case failure.Check == maximumAge:
-			lines = append(lines, Catalog.Message(ctx, textTooOld))
+			lines = append(lines, lang.Get(ctx, "The newest archive is older than the monitor allows."))
 		case failure.Check == maximumStorage:
-			lines = append(lines, Catalog.Message(ctx, textTooLarge))
+			lines = append(lines, lang.Get(ctx, "The archives take more room than the monitor allows."))
 		default:
 			ownChecks++
 		}
 	}
 	if ownChecks > 0 {
-		lines = append(lines, Catalog.MessageCount(ctx, textOwnChecksFail, ownChecks, nil))
+		lines = append(lines, lang.Choice(ctx, ownChecks, "The destination fails one of the application's own checks.", "The destination fails :count of the application's own checks."))
 	}
 	values := map[string]widgets.Formatted{}
 	if failed != nil {
-		lines = append(lines, Catalog.Message(ctx, textRunFailedOnDisk))
+		lines = append(lines, lang.Get(ctx, "The last run failed :failed."))
 		values["failed"] = widgets.Since(*failed)
 	}
 	if !status.Reachable || ownChecks > 0 || failed != nil {
-		lines = append(lines, Catalog.Message(ctx, textLogged))
+		lines = append(lines, lang.Get(ctx, "The log has the details."))
 	}
 	healthy := status.Healthy() && failed == nil
 	if len(status.Backups) > 0 {
@@ -94,18 +96,18 @@ func destinationCard(ctx context.Context, status spatie.Status, failed *time.Tim
 		for _, backup := range status.Backups {
 			size += backup.Size
 		}
-		lines = append(lines, Catalog.Message(ctx, textUsage))
+		lines = append(lines, lang.Get(ctx, "The newest archive was made :newest, and the archives take :size."))
 		values["newest"], values["size"] = widgets.Since(status.Backups[0].Date), widgets.Bytes(size)
 	}
-	label := Catalog.MessageWith(ctx, textDestination, map[string]string{"backup": status.Name, "disk": status.Disk})
+	label := lang.Get(ctx, ":backup on :disk", "backup", status.Name, "disk", status.Disk)
 	var card *widgets.Stat
 	switch {
 	case !status.Reachable:
-		card = widgets.NewStat(label, Catalog.Message(ctx, textUnreachable)).Icon(schema.IconCircleX).Color(schema.ColorDanger)
+		card = widgets.NewStat(label, lang.Get(ctx, "Unreachable")).Icon(schema.IconCircleX).Color(schema.ColorDanger)
 	case !healthy:
-		card = widgets.NewStat(label, Catalog.Message(ctx, textUnhealthy)).Icon(schema.IconCircleX).Color(schema.ColorDanger)
+		card = widgets.NewStat(label, lang.Get(ctx, "Unhealthy")).Icon(schema.IconCircleX).Color(schema.ColorDanger)
 	default:
-		card = widgets.NewStat(label, Catalog.Message(ctx, textHealthy)).Icon(schema.IconCircleCheck).Color(schema.ColorSuccess)
+		card = widgets.NewStat(label, lang.Get(ctx, "Healthy")).Icon(schema.IconCircleCheck).Color(schema.ColorSuccess)
 	}
 	if len(lines) == 0 {
 		return card

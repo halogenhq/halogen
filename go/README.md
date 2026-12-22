@@ -4,10 +4,10 @@ The application's backups on a page of a [Halogen](https://github.com/halogenhq/
 
 ## Installation
 
-Add the module to your application:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-backup/go@main
+go get github.com/halogenhq/halogen-backup/go
 ```
 
 Install your database's dump tool too, such as `pg_dump`, on the machine that runs the queue.
@@ -51,20 +51,21 @@ halogen.NewPanel("admin", viewPanel).
 | `NavigationGroup("Administration")` | Files the page in your sidebar group |
 | `Cluster(cluster)` | Files it in your cluster instead |
 
-The page downloads and deletes an archive through Laravel's disk of the destination's name, so keep your backups on disks of the application's configuration rather than ones that `cfg.ResolveDisk` makes, until [spatie/laravel-backup-go#3](https://github.com/spatie/laravel-backup-go/issues/3).
+A disk that `cfg.ResolveDisk` makes lists and deletes its archives. To download one, it also needs the `ReadStream` of Laravel's `*storage.Disk`.
 
 **Back up now** runs on the `backups` queue, where a long backup holds up no other job, so run a worker for it beside your others: `laravel queue:work --queue=backups`. The panel and the workers have to share the default cache store, such as `database` or `redis`, which keeps the reading of the disks and the locks.
 
 ## Languages
 
-The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. Give it each other locale of your panel from a file that you keep as `lang/vendor/halogen-backup/<locale>.json`, with the same keys:
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/go/docs/0.x/localization), which come before the plugin's:
 
-```go
-//go:embed lang/vendor/halogen-backup/vi.json
-var backupVi []byte
-
-panel.CatalogTranslations(backup.Catalog, "vi", backupVi)
+```json
+{
+    "Back up now": "Hacer una copia ahora"
+}
 ```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## Schedule the backups
 
@@ -80,7 +81,10 @@ With `--isolated` a scheduled backup and **Back up now** never run at once. `bac
 
 ## Compatibility
 
-The module has no release yet, since it requires a commit of Halogen, which has no Go release yet. Both follow once Halogen tags it.
+| halogen | halogen-backup |
+|---|---|
+| 0.6 | 0.2 |
+| 0.5 | 0.1 |
 
 ## Development
 
