@@ -367,7 +367,7 @@ test('the sidebar opens over the page below 1024 px, the default lg breakpoint',
     await signIn(page, 'admin');
     await openDashboard(page);
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
-    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
+    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' });
 
     await page.setViewportSize({ width: 1024, height: 900 });
     await expect(sidebar.getByRole('navigation', { name: 'Navigation' }), 'docked from lg up').toBeVisible();
@@ -400,7 +400,7 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
     await expect(breadcrumbs).toBeHidden();
 
     // The top bar's toggle stays where it is as the page scrolls under the bar.
-    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
+    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' });
     const top = (await toggle.boundingBox())!.y;
     await page.mouse.wheel(0, 2000);
     await expect
@@ -466,6 +466,40 @@ test("a phone's tab row opens with the selected tab in view after the visit that
         await expect(row.getByRole('tab', { name: tab }), `${tab} shows in its row on ${end}`).toBeInViewport({ ratio: 1 });
     }
     await context.close();
+});
+
+test("a list's main action sits beside a phone's title, and a record's actions fold into one menu", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await signIn(page, 'admin');
+    const middle = async (part: Locator) => {
+        const box = (await part.boundingBox())!;
+        return box.y + box.height / 2;
+    };
+    await page.goto('/admin/forge/posts');
+    const title = page.getByRole('heading', { level: 1 });
+    const create = page.getByRole('main').getByRole('link', { name: 'New post', exact: true });
+    expect(await middle(create), "the list's New button sits on the title's line").toBeCloseTo(await middle(title), 0);
+    await page.goto('/admin/forge/posts/1');
+    const actions = page.getByRole('group', { name: 'Page actions' });
+    await expect(actions.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
+    await actions.getByRole('button', { name: 'More' }).tap();
+    await expect(page.getByRole('menuitem', { name: 'Change author' })).toBeVisible();
+    await context.close();
+});
+
+test("a phone's top bar names the page once its heading has scrolled away", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin/forge/posts');
+    const heading = page.getByRole('heading', { level: 1, name: 'Posts' });
+    const name = page.getByRole('banner').getByText('Posts', { exact: true });
+    await expect(heading).toBeVisible();
+    await expect(name).toHaveCount(0);
+    await page.mouse.wheel(0, 600);
+    await expect(name).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 }), 'it is no second heading').toHaveCount(1);
+    await page.mouse.wheel(0, -600);
+    await expect(name).toHaveCount(0);
 });
 
 test("the comment queue's status and time sit level with each comment", async ({ page }) => {
@@ -946,7 +980,7 @@ test.describe("the panel's details hold (P72)", () => {
             // Audit 8: the sidebar frames the page, every item has an icon and a child's label lines up with its
             // parent's, group labels carry no icon, counts are text, and the tenant's menu names the tenant under its
             // label alone, which tells it from the brand above it.
-            if (variant.touch) await page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).click();
+            if (variant.touch) await page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' }).click();
             const sidebar = page.locator('[data-halogen-sidebar]').or(page.getByRole('dialog', { name: 'Sidebar' })).first();
             const navigation = sidebar.locator('[data-halogen-navigation]');
             await navigation.waitFor();

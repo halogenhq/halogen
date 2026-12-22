@@ -44,6 +44,7 @@ type HeaderProps = {
     breadcrumbs: Crumb[];
     tabs: SubNavigationItem[] | undefined;
     place: NavigationPlace;
+    isHeadingPast: boolean;
     onSearch: () => void;
 };
 
@@ -52,6 +53,7 @@ function sameHeader(before: HeaderProps, after: HeaderProps) {
     return (
         before.title === after.title &&
         before.place === after.place &&
+        before.isHeadingPast === after.isHeadingPast &&
         before.onSearch === after.onSearch &&
         sameJson(before.breadcrumbs, after.breadcrumbs) &&
         sameJson(before.tabs, after.tabs)
@@ -65,13 +67,12 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
     breadcrumbs,
     tabs,
     place,
+    isHeadingPast,
     onSearch,
 }: HeaderProps) {
     const panel = usePanel();
-    const { overPage } = useShellSidebar();
-    // A sidebar that never collapses has its toggle only where it opens over the page.
-    const toggle =
-        place === 'sidebar' ? overPage || panel.sidebar?.collapsible !== 'none' : place === 'topbar' && overPage;
+    const { overPage, collapsed, hasToggle: toggle } = useShellSidebar();
+    const isSidebarHidden = overPage || (collapsed && panel.sidebar?.collapsible === 'offcanvas');
 
     return (
         <header
@@ -109,7 +110,13 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
                     </Suspense>
                 )
             ) : (
-                <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} tabs={tabs} afterToggle={toggle} />
+                <PageBreadcrumbs
+                    title={title}
+                    breadcrumbs={breadcrumbs}
+                    tabs={tabs}
+                    afterToggle={toggle}
+                    withTitle={isHeadingPast && isSidebarHidden}
+                />
             )}
             <div className="ms-auto flex shrink-0 items-center gap-2">
                 <EnvironmentBadge />
@@ -179,52 +186,57 @@ const CRUMB = 'w-20 min-w-auto basis-[max-content]';
 
 // A lone crumb that only repeats the page's heading is left out. Below `sm`, a link back to the page above stands for
 // them, named by that crumb's title alone, which the arrow reads as back, and the toggle's divider goes with them when
-// nothing stands for them there.
+// nothing stands for them there. `withTitle` shows the page's name where no crumb does, for the eye alone, since the
+// heading has it, and leaves the link its arrow.
 export function PageBreadcrumbs({
     title,
     breadcrumbs,
     tabs,
     afterToggle = false,
+    withTitle = false,
 }: {
     title: string;
     breadcrumbs: Crumb[];
     tabs?: SubNavigationItem[];
     afterToggle?: boolean;
+    withTitle?: boolean;
 }) {
     const panel = usePanel();
     const t = useTranslator();
     const crumbs =
         panel.withoutBreadcrumbs || (breadcrumbs.length === 1 && breadcrumbs[0].title === title) ? [] : breadcrumbs;
     const back = backCrumb(crumbs, tabs);
-    if (crumbs.length === 0) return null;
+    if (crumbs.length === 0 && !withTitle) return null;
 
     return (
         <>
-            {afterToggle && <ToggleDivider className={back ? undefined : 'max-sm:hidden'} />}
-            <Breadcrumb
-                data-halogen-breadcrumbs=""
-                aria-label={t('layout.breadcrumbs')}
-                className="hidden min-w-0 flex-1 sm:block"
-            >
-                <BreadcrumbList className="flex-nowrap">
-                    {crumbs.map((crumb, index) => (
-                        <Fragment key={index}>
-                            {index > 0 && <BreadcrumbSeparator />}
-                            <BreadcrumbItem className={CRUMB}>
-                                {index === crumbs.length - 1 ? (
-                                    <BreadcrumbPage className="truncate">{crumb.title}</BreadcrumbPage>
-                                ) : crumb.href ? (
-                                    <BreadcrumbLink className="truncate" render={<PanelLink href={crumb.href} />}>
-                                        {crumb.title}
-                                    </BreadcrumbLink>
-                                ) : (
-                                    <span className="truncate">{crumb.title}</span>
-                                )}
-                            </BreadcrumbItem>
-                        </Fragment>
-                    ))}
-                </BreadcrumbList>
-            </Breadcrumb>
+            {afterToggle && <ToggleDivider className={back || withTitle ? undefined : 'max-sm:hidden'} />}
+            {crumbs.length > 0 && (
+                <Breadcrumb
+                    data-halogen-breadcrumbs=""
+                    aria-label={t('layout.breadcrumbs')}
+                    className="hidden min-w-0 flex-1 sm:block"
+                >
+                    <BreadcrumbList className="flex-nowrap">
+                        {crumbs.map((crumb, index) => (
+                            <Fragment key={index}>
+                                {index > 0 && <BreadcrumbSeparator />}
+                                <BreadcrumbItem className={CRUMB}>
+                                    {index === crumbs.length - 1 ? (
+                                        <BreadcrumbPage className="truncate">{crumb.title}</BreadcrumbPage>
+                                    ) : crumb.href ? (
+                                        <BreadcrumbLink className="truncate" render={<PanelLink href={crumb.href} />}>
+                                            {crumb.title}
+                                        </BreadcrumbLink>
+                                    ) : (
+                                        <span className="truncate">{crumb.title}</span>
+                                    )}
+                                </BreadcrumbItem>
+                            </Fragment>
+                        ))}
+                    </BreadcrumbList>
+                </Breadcrumb>
+            )}
             {back?.href && (
                 // It gives way to the bar's buttons, which the button's own `shrink-0` wouldn't. A title without room for
                 // all of it wraps out of the button's one line, which leaves the arrow.
@@ -238,8 +250,16 @@ export function PageBreadcrumbs({
                     <span className="flex h-full items-center">
                         <ArrowLeftIcon className="rtl:rotate-180" />
                     </span>
-                    <span className="flex h-full items-center">{back.title}</span>
+                    {!withTitle && <span className="flex h-full items-center">{back.title}</span>}
                 </Button>
+            )}
+            {withTitle && (
+                <span
+                    aria-hidden="true"
+                    className={cn('min-w-0 flex-1 truncate text-sm font-medium', crumbs.length > 0 && 'sm:hidden')}
+                >
+                    {title}
+                </span>
             )}
         </>
     );

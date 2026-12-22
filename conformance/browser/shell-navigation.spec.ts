@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { audit, expect, openDashboard, records, signIn, test } from './support';
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' });
-const toggle = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
+const toggle = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' });
 /** The sidebar's width, which its icons alone take when it is collapsed. */
 const width = async (page: Page) => (await sidebar(page).boundingBox())?.width ?? 0;
 const group = (page: Page, name: string) => sidebar(page).getByRole('button', { name, exact: true });

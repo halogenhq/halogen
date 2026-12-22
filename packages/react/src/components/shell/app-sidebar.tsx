@@ -5,6 +5,7 @@ import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { PanelLink } from '@/components/panel-link';
+import { Tip } from '@/components/patterns/tip';
 import { NavMain } from '@/components/shell/nav-main';
 import { NavUser } from '@/components/shell/nav-user';
 import { RenderHook } from '@/components/render-hook';
@@ -23,7 +24,8 @@ import {
 } from '@/components/ui/sidebar';
 import { useCloseOnVisit } from '@/hooks/use-close-on-visit';
 import { useCoversWindowBottom } from '@/hooks/use-covers-window-bottom';
-import { useShellSidebar, useShortcutOverPage } from '@/hooks/use-shell-sidebar';
+import { SIDEBAR_KEYS, useShellSidebar, useShortcutOverPage } from '@/hooks/use-shell-sidebar';
+import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
 import { useDirection, useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -51,18 +53,25 @@ export function SidebarToggle() {
     const t = useTranslator();
     const { overPage, expanded, toggle } = useShellSidebar();
     return (
-        <Button
-            variant="ghost"
-            size="icon-sm"
-            className={disclosureToggle}
-            data-sidebar="trigger"
-            aria-label={t('layout.sidebar.toggle')}
-            aria-expanded={expanded}
-            aria-controls={overPage ? undefined : SIDEBAR_ID}
-            onClick={toggle}
+        <Tip
+            type="label"
+            text={t('layout.sidebar.toggle')}
+            shortcut={SIDEBAR_KEYS}
+            container={body}
+            render={
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className={disclosureToggle}
+                    data-sidebar="trigger"
+                    aria-expanded={expanded}
+                    aria-controls={overPage ? undefined : SIDEBAR_ID}
+                    onClick={toggle}
+                />
+            }
         >
             <PanelLeftIcon aria-hidden="true" className="rtl:rotate-180" />
-        </Button>
+        </Tip>
     );
 }
 
@@ -81,10 +90,10 @@ export const AppSidebar = memo(function AppSidebar() {
     // The sidebar sits at the inline start: the left edge, or the right in a right-to-left page.
     const side = useDirection() === 'rtl' ? 'right' : 'left';
     const collapsible = panel.sidebar?.collapsible ?? 'icon';
-    const body = (
+    const content = (
         <>
-            <SidebarHeader className={cn(overPage && 'pe-10')}>
-                <SidebarMenu>
+            <SidebarHeader>
+                <SidebarMenu className={cn(overPage && 'pe-8')}>
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             size="lg"
@@ -118,12 +127,12 @@ export const AppSidebar = memo(function AppSidebar() {
                     </Suspense>
                 )}
             </SidebarHeader>
-            <SidebarContent>
+            <SidebarContent className="scroll-fade-b">
                 <RenderHook hook="sidebarNavStart" />
                 <NavMain />
                 <RenderHook hook="sidebarNavEnd" />
             </SidebarContent>
-            <SidebarFooter>
+            <SidebarFooter className="empty:hidden">
                 <DatabaseNotificationsTrigger placement="sidebar" />
                 <RenderHook hook="userMenuBefore" />
                 <NavUser placement="sidebar" />
@@ -141,7 +150,7 @@ export const AppSidebar = memo(function AppSidebar() {
                 heading={t('layout.sidebar.heading')}
                 closeLabel={t('layout.close')}
             >
-                {body}
+                {content}
             </SidebarSheet>
         );
     }
@@ -158,10 +167,8 @@ export const AppSidebar = memo(function AppSidebar() {
             role="complementary"
             aria-label={t('layout.sidebar.heading')}
         >
-            {body}
-            {collapsible !== 'none' && (
-                <SidebarRail aria-label={t('layout.sidebar.toggle')} title={t('layout.sidebar.toggle')} />
-            )}
+            {content}
+            {collapsible !== 'none' && <SidebarRail aria-label={t('layout.sidebar.toggle')} title={undefined} />}
         </Sidebar>
     );
 });

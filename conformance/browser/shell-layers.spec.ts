@@ -178,7 +178,7 @@ test.describe('on a phone', () => {
             )
             .toBe('1');
 
-        await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+        await page.getByRole('button', { name: 'Toggle sidebar' }).click();
         const item = page.getByRole('dialog').getByRole('link', { name: /^Comments/ });
         // The navigation's badges arrive after the page, in a reload of their own.
         await expect

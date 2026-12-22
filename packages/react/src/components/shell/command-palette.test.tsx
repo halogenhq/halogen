@@ -202,6 +202,56 @@ describe('CommandPalette', () => {
         expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 
+    it("finds the user's and the tenant's menus once the user types", async () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+        const menus = {
+            userMenu: { groups: [[{ label: 'Profile', url: '/admin/profile' }]] },
+            tenant: {
+                name: 'The Forge',
+                url: '/admin/forge',
+                menu: { profile: { label: 'Masthead', url: '/admin/forge/masthead' } },
+            },
+        };
+        page({}, 1, menus);
+        const { rerender } = render(<CommandPalette open onOpenChange={() => {}} onShowShortcuts={() => {}} />);
+        const names = () => screen.queryAllByRole('option').map((option) => option.textContent);
+        const type = (value: string) => fireEvent.input(screen.getByRole('combobox'), { target: { value } });
+        expect(names()).not.toContain('Log out');
+        type('mast');
+        await waitFor(() => expect(names()).toEqual(['Masthead']));
+        await waitFor(() => expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['tenants'] })));
+        page({ tenants: [{ name: 'The Anvil', url: '/admin/anvil' }] }, 1, menus);
+        rerender(<CommandPalette open onOpenChange={() => {}} onShowShortcuts={() => {}} />);
+        type('anvil');
+        await waitFor(() => expect(names()).toEqual(['The Anvil']));
+        type('dark');
+        await waitFor(() => expect(names()).toEqual(['DarkAppearance']));
+        cleanup();
+
+        function Palette() {
+            const [open, setOpen] = useState(true);
+            return <CommandPalette open={open} onOpenChange={setOpen} onShowShortcuts={() => {}} />;
+        }
+        for (const [query, name] of [
+            ['prof', 'Profile'],
+            ['log out', 'Log out'],
+        ]) {
+            render(<Palette />);
+            type(query);
+            const option = await screen.findByRole('option', { name });
+            await act(async () => {
+                fireEvent.click(option);
+                await settle();
+            });
+            cleanup();
+        }
+        expect(visit).toHaveBeenCalledWith('/admin/profile');
+        expect(post).toHaveBeenCalledWith('/admin/logout', {}, expect.anything());
+        vi.restoreAllMocks();
+    });
+
     describe('global search', () => {
         const groups = [
             {
@@ -306,11 +356,12 @@ describe('CommandPalette', () => {
             expect(onOpenChange).toHaveBeenCalledWith(false);
         });
 
-        it('says that no record matches, that it was throttled, or that it failed', async () => {
+        it('says how many commands match without a record, that it was throttled, or that it failed', async () => {
             searching(async () => ({ data: '[]' }));
             palette();
             await type('releases');
-            expect(document.querySelector('[data-slot="command-status"]')?.textContent).toBe('No records match');
+            expect(document.querySelector('[data-slot="command-status"]')?.textContent).toBe('1 result');
+            expect(document.querySelector('[data-slot="command-status"]')?.className).toContain('sr-only');
             cleanup();
 
             const response = { status: 429, data: '', headers: {} };

@@ -77,7 +77,7 @@ describe('a right-to-left page', () => {
         );
         const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
         expect(sidebar.closest('[data-side]')?.getAttribute('data-side')).toBe('right');
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
         expect(toggle.querySelector('svg')?.getAttribute('class')).toContain('rtl:rotate-180');
     });
 

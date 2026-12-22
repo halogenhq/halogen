@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { HeaderActions, headerSlots, ResourceHeaderActions } from '@/components/actions/header-actions';
+import { PageHeader } from '@/components/patterns/page-header';
 import { DataTableBulkBar } from '@/components/table/data-table-bulk-bar';
 import { english } from '@/test/catalog';
 
@@ -249,6 +250,50 @@ describe("A page header's actions (U8)", () => {
                 .getAllByRole('menuitem')
                 .map((item) => item.textContent),
         ).toEqual(['Delete']);
+    });
+
+    it("keeps a list's main action beside a phone's title, and folds a record's actions into one menu", async () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        const items = [publish, edit];
+        const states = { edit: { url: '/admin/posts/1/edit' }, publish: {} };
+        const record = { id: 1, title: 'Hello' };
+        const { rerender } = render(
+            <PageHeader
+                title="Hello"
+                actions={
+                    <HeaderActions resource={resource} record={record} actions={items} states={states} choice="edit" />
+                }
+            />,
+        );
+        const row = () => screen.getByRole('group', { name: 'Page actions' });
+        const controls = () =>
+            [...row().querySelectorAll('button, a')].filter((control) => !control.closest('[inert]'));
+        expect(controls().map((control) => control.getAttribute('aria-label'))).toEqual(['More']);
+        fireEvent.click(within(row()).getByRole('button', { name: 'More' }));
+        const menu = await screen.findByRole('menu');
+        expect(
+            within(menu)
+                .getAllByRole('menuitem')
+                .map((item) => item.textContent),
+        ).toEqual(['Publish', 'Edit']);
+
+        rerender(
+            <PageHeader
+                title="Posts"
+                actions={
+                    <ResourceHeaderActions
+                        resource={resource}
+                        actions={[sync]}
+                        states={{ 'sync-partner-feed': {} }}
+                        primary={<a href="/admin/posts/create">New post</a>}
+                    />
+                }
+            />,
+        );
+        expect(controls().map((control) => control.getAttribute('aria-label') ?? control.textContent)).toEqual([
+            'More',
+            'New post',
+        ]);
     });
 
     it("folds a group with the default trigger into the one More menu, before the destructive actions, and keeps a labelled group's own", async () => {

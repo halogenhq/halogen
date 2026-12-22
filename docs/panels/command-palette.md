@@ -29,6 +29,8 @@ Type the name of a page or of its group in the sidebar, and press `Enter` to ope
 - **Records** that match, from each resource that allows global search.
 - **Recent records**, up to five. The browser remembers them for each user and tenant, and choosing one opens it again.
 - **Create**, for each resource where the user may create a record. This includes resources that aren't in the sidebar.
+- **The user menu**: your links and actions, light or dark, the language and logging out. The palette finds these once the user types, such as "dark" or "log out".
+- **The tenant menu**, also once the user types: the user's other tenants, your links and actions, and the tenant's profile and billing.
 - **Help**, which opens the [list of keyboard shortcuts](#keyboard-shortcuts).
 
 A resource without a create page isn't under **Create**. You remove the page with :rust[`without_create_page`]:go[`WithoutCreatePage`]. A resource nested under another isn't there either, since its records need a parent first. If a resource creates its records in a dialog, the palette opens that dialog. If the user is on its list already, their search and filters stay.
