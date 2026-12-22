@@ -1,15 +1,20 @@
 //! The "Undo" of an action that changes a field whose form holds another value than its column: a meetup's keywords, tags
 //! in the form and one text in the column. No action of The Forge writes such a field, so the resource is this test's.
 
-use app::models::{Meetup, MeetupPolicy, Role, User};
+use app::models::{Meetup, MeetupPolicy, Role, User, Venue, VenuePolicy};
 use halogen::action::Actions;
-use halogen::form::{Form, TagsInput, TextInput};
+use halogen::ai::AiAccess;
+use halogen::form::{DateTimePicker, Form, TagsInput, TextInput};
+use halogen::relation_manager::RelationManagers;
+use halogen::schema::{ConversationPart, MessageStatus, ToolOutput};
 use halogen::table::{Table, TextColumn};
+use halogen::testing::Reply;
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, Status};
+use halogen::{Action, ActionDefinition, ActionResult, ModelResource, Status};
 use laravel::auth::Access;
 use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
+use serde_json::json;
 
 use crate::meetup;
 use crate::support::{forge, staff};
@@ -29,6 +34,43 @@ impl halogen::ResourceHooks for LeafletResource {
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<Retag>().add::<Shorten>().add::<Lengthen>()
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().action::<Shorten>()
+    }
+}
+
+#[halogen::relation_manager(relationship = Venue::meetups, record_title_attribute = Meetup::title, user = User)]
+impl halogen::RelationManagerHooks for LeafletsRelationManager {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            TextInput::new(Meetup::title).required(),
+            DateTimePicker::new(Meetup::starts_at).required(),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Shorten>().add::<Lengthen>().add::<Unbook>()
+    }
+}
+
+#[halogen::resource(model = Venue, policy = VenuePolicy, without_tenant_scope, user = User, slug = "halls")]
+impl halogen::ResourceHooks for HallResource {
+    fn form(form: Form<Venue>) -> Form<Venue> {
+        form.components((TextInput::new(Venue::name).required(),))
+    }
+
+    fn table(table: Table<Venue>) -> Table<Venue> {
+        table.columns((TextColumn::new(Venue::name),))
+    }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<LeafletsRelationManager>()
     }
 }
 
@@ -55,7 +97,7 @@ impl Action<LeafletResource> for Retag {
 #[derive(Action)]
 struct Shorten;
 
-impl Action<LeafletResource> for Shorten {
+impl<R: ModelResource<Model = Meetup, User = User>> Action<R> for Shorten {
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
@@ -75,7 +117,7 @@ impl Action<LeafletResource> for Shorten {
 #[derive(Action)]
 struct Lengthen;
 
-impl Action<LeafletResource> for Lengthen {
+impl<R: ModelResource<Model = Meetup, User = User>> Action<R> for Lengthen {
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
@@ -91,11 +133,35 @@ impl Action<LeafletResource> for Lengthen {
     }
 }
 
+#[derive(Action)]
+struct Unbook;
+
+impl<R: ModelResource<Model = Meetup, User = User>> Action<R> for Unbook {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
+        definition
+    }
+
+    async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(meetup: &mut Meetup, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        meetup.update().venue_id(None::<i64>).await?;
+        Ok(ActionResult::success("Unbooked.").undo::<Lengthen>())
+    }
+}
+
 fn with_leaflets() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
             *providers = Providers::default();
-            providers.add(app::admin::panel().resource::<LeafletResource>());
+            providers.add(
+                app::admin::panel()
+                    .resource::<LeafletResource>()
+                    .resource::<HallResource>(),
+            );
             providers.add(app::write::panel());
         })
         .create()
@@ -153,5 +219,80 @@ async fn a_runs_own_undo_takes_the_place_of_the_automatic_one(app: Application) 
         undo.ends_with(&format!("/leaflets/{}/actions/lengthen", meetup.id)),
         "{undo}"
     );
+    Ok(())
+}
+
+#[laravel::test(app = with_leaflets)]
+async fn a_relation_managers_run_offers_its_own_undo_on_the_owners_record(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let venue = Venue::factory().create().await?;
+    let mut meetup = meetup("Rust Hanoi").await?;
+    meetup.update().venue_id(Some(venue.id)).await?;
+    let leaflets = app
+        .halogen()
+        .tenant(&forge)
+        .relation_manager::<HallResource, LeafletsRelationManager>(venue.id);
+    let from = leaflets.page_url();
+
+    let undo = leaflets
+        .call_action::<Shorten>(meetup.id, ())
+        .acting_as_past_challenge(&moderator)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .toast_action_url("lengthen");
+    let path = format!("/halls/{}/relations/meetups/{}/actions/lengthen", venue.id, meetup.id);
+    assert!(undo.ends_with(&path), "{undo}");
+
+    app.halogen::<User>()
+        .undo(&undo)
+        .acting_as_past_challenge(&moderator)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Lengthened.");
+
+    // A run that takes the meetup from the venue has no row left to undo it on.
+    leaflets
+        .call_action::<Unbook>(meetup.id, ())
+        .acting_as_past_challenge(&moderator)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Unbooked.");
+    Ok(())
+}
+
+#[laravel::test(app = with_leaflets)]
+async fn the_assistants_run_offers_its_own_undo_too(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let meetup = meetup("Rust Hanoi").await?;
+    let _provider = app.fake_assistant().script([
+        Reply::call(
+            "run-action",
+            json!({ "resource": "leaflets", "action": "shorten", "keys": [meetup.id] }),
+        ),
+        Reply::text("Shortened."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    let asked = assistant.send("Shorten the leaflet").await;
+    asked.assert_status(MessageStatus::AwaitingApproval);
+    let answered = assistant.approve(&asked).await;
+    answered.assert_status(MessageStatus::Completed);
+    let toast = answered.parts().iter().find_map(|part| match part {
+        ConversationPart::Tool(tool) => match &tool.output {
+            Some(ToolOutput::Summary(summary)) => summary.notification.clone(),
+            _ => None,
+        },
+        _ => None,
+    });
+    let actions = toast.expect("the run's toast").actions;
+    assert_eq!(actions.len(), 1, "{actions:?}");
+    assert_eq!(actions[0].name, "lengthen");
     Ok(())
 }

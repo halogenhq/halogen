@@ -10,12 +10,13 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::action::builtin_label_key;
 use crate::events::{ActionRan, BulkActionRan, FieldChange, MASKED};
 use crate::export::owner;
 use crate::form::format_states;
 use crate::i18n;
 use crate::panel::AnyPanel;
-use crate::resource::{Update, Write, WriteKind};
+use crate::resource::{Update, Write, WriteKind, key_segment};
 use crate::schema::Status;
 use crate::table::option_text;
 use crate::{Notification, NotificationAction, PanelUser, Resource};
@@ -74,6 +75,14 @@ pub(crate) fn collect() {
     }
 }
 
+fn forget() {
+    if Context::current().is_some() {
+        context::forget_hidden(COLLECTING);
+        context::forget_hidden(WRITES);
+        context::forget_hidden(VERSIONS);
+    }
+}
+
 fn is_collecting() -> bool {
     Context::current().is_some() && context::get_hidden::<bool>(COLLECTING) == Some(true)
 }
@@ -123,6 +132,25 @@ fn keep(resource: &str, key: &Value, changes: &[FieldChange]) {
     context::add_hidden(WRITES, writes);
 }
 
+// The undo that a run names, on the record of `key` under `path`, in place of the automatic one, whose collected writes
+// the request's next run would otherwise offer to undo.
+pub(crate) async fn offer_own<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    (path, key): (&str, &str),
+    undo: &str,
+) -> laravel::Result<Option<NotificationAction>> {
+    forget();
+    let url = panel.url(&format!("{path}/{}", key_segment(key)));
+    let offered = resource.actions().undo_offer(user, key, &url, undo).await?;
+    // The renderer can't word a built-in action there as it words the action's own trigger.
+    Ok(offered.map(|action| match builtin_label_key(undo) {
+        Some(label) => action.label(panel.trans(label, &[])),
+        None => action,
+    }))
+}
+
 pub(crate) async fn offer<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -135,9 +163,7 @@ pub(crate) async fn offer<U: PanelUser>(
     }
     let writes: Vec<Written> = context::get_hidden(WRITES).unwrap_or_default();
     let versions: Vec<Left> = context::get_hidden(VERSIONS).unwrap_or_default();
-    context::forget_hidden(COLLECTING);
-    context::forget_hidden(WRITES);
-    context::forget_hidden(VERSIONS);
+    forget();
     let mut records = Vec::new();
     let mut seen = BTreeSet::new();
     let declared = resource.navigation().declared_slug();

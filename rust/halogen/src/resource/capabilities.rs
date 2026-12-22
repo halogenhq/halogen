@@ -1353,22 +1353,20 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
     /// running it. An unknown action is a `404`.
     fn check_bulk_action<'a>(&'a self, user: &'a U, action: &'a str, keys: &'a [String]) -> BoxFuture<'a, BulkCheck>;
 
-    /// The run of the record action named `undo` on the record whose route key is `key`, under the
-    /// toast of a run that it undoes (see [`ActionResult::undo`]): none when the record, as the run
-    /// left it, doesn't offer it to `user`.
+    /// The run of the record action named `undo` on the record whose route key is `key` and whose page is
+    /// at `url`, under the toast of a run that it undoes (see [`ActionResult::undo`]): none when the
+    /// record, as the run left it, doesn't offer it to `user`.
     ///
     /// # Errors
     ///
-    /// Fails when the resource has no such record action, or one that a toast can't run, which a
-    /// relation manager's rows can't offer.
-    fn undo_offer<'a>(&'a self, user: &'a U, key: &'a str, undo: &'a str) -> BoxFuture<'a, Option<NotificationAction>> {
-        let _ = (user, key);
-        Box::pin(async move {
-            Err(laravel::Error::msg(format!(
-                "a run offers to undo it with `{undo}`, which only a resource's own record actions can"
-            )))
-        })
-    }
+    /// Fails when the resource has no such record action, or one that a toast can't run.
+    fn undo_offer<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        url: &'a str,
+        undo: &'a str,
+    ) -> BoxFuture<'a, Option<NotificationAction>>;
 
     /// Queues `run`, a queued action's run that the request checked, as a batch of the panel's
     /// notification store's jobs (see [`QueuedActions`](crate::action::QueuedActions)), planned by

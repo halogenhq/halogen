@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use laravel::http::StatusCode;
 use laravel::queue::BatchId;
 use serde_json::{Map, Value};
 
@@ -348,14 +349,13 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         action_page(lists, &parts.toolbar_actions, on, action)
     }
 
-    fn undo_offer<'a>(&'a self, user: &'a U, key: &'a str, undo: &'a str) -> BoxFuture<'a, Option<NotificationAction>> {
-        if self.related_resource().is_some() {
-            return Box::pin(async move {
-                Err(laravel::Error::msg(format!(
-                    "a run offers to undo it with `{undo}`, which only a resource's own record actions can"
-                )))
-            });
-        }
+    fn undo_offer<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        url: &'a str,
+        undo: &'a str,
+    ) -> BoxFuture<'a, Option<NotificationAction>> {
         Box::pin(async move {
             let parts = &self.parts;
             let action = parts
@@ -364,8 +364,16 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
                 .or_else(|_| parts.edit_actions.find(undo))
                 .or_else(|_| parts.view_actions.find(undo))
                 .or_else(|_| parts.hidden_actions.find(undo))?;
-            let record = self.typed.find(&self.parts.labels.slug, user, key, false).await?;
-            action.undo_offer(user, &record).await
+            let found = match self.related_resource() {
+                Some(_) => find(&*self.engine(Some(user)), key).await,
+                None => self.typed.find(&self.parts.labels.slug, user, key, false).await,
+            };
+            match found {
+                Ok(record) => action.undo_offer(user, &record, url).await,
+                // The run took the record out of the user's reach, and has succeeded.
+                Err(error) if error.status() == StatusCode::NOT_FOUND => Ok(None),
+                Err(error) => Err(error),
+            }
         })
     }
 

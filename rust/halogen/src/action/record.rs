@@ -28,7 +28,7 @@ use crate::icon_nodes;
 use crate::panel::{AbilityList, Decider};
 use crate::records::StaleRecord;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, ReplacedDelete, ReplacedSave};
-use crate::{NotificationAction, PanelUser, ResourcePage, schema};
+use crate::{NotificationAction, PanelUser, schema};
 
 /// An action that [`Actions::add`] or [`Actions::add_url`] registered, with its type erased.
 ///
@@ -85,10 +85,7 @@ pub(super) struct Run<U> {
     footers: Vec<Footer<U>>,
     // The page that a built-in action opens in place of a run.
     page: Option<RecordFn<Option<String>>>,
-    view_url: ViewUrlFn,
 }
-
-type ViewUrlFn = fn(&ErasedRecord<'_>) -> laravel::Result<String>;
 
 struct Declared<U> {
     name: &'static str,
@@ -96,7 +93,6 @@ struct Declared<U> {
     action: TypeId,
     resource: TypeId,
     runner: Box<dyn Runner<U>>,
-    view_url: ViewUrlFn,
 }
 
 /// Whether a record offers an action to a user.
@@ -148,7 +144,6 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             action: TypeId::of::<A>(),
             resource: TypeId::of::<R>(),
             runner: Box::new(Typed::<A, R>(PhantomData)),
-            view_url: |record| R::page_url(ResourcePage::View(record.downcast_ref()?)),
         };
         Self::defined(declared, configure(A::definition(ActionDefinition::new())).spec)
     }
@@ -227,7 +222,6 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 form: definition.form,
                 footers,
                 page: definition.url,
-                view_url: declared.view_url,
             })),
             downloads: definition.downloads,
             replica,
@@ -455,27 +449,31 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     }
 
     /// The action under the toast of a run that it undoes (see [`ActionResult::undo`]), which runs it
-    /// on `record` as the record's own trigger does, under its label: none unless `record` offers it
-    /// to `user`.
+    /// on `record`, whose page is at `url`, as the record's own trigger does, under its label: none
+    /// unless `record` offers it to `user`.
     ///
     /// # Errors
     ///
-    /// Fails for an action that collects input or opens a URL, which a toast can't run, and when the
-    /// resource's URLs do.
-    pub async fn undo_offer(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Option<NotificationAction>> {
-        let run = match &self.kind {
-            Kind::Run(run) if self.schema.schema.is_none() && run.page.is_none() => run,
+    /// Fails for an action that collects input or opens a URL, which a toast can't run.
+    pub async fn undo_offer(
+        &self,
+        user: &U,
+        record: &ErasedRecord<'_>,
+        url: &str,
+    ) -> laravel::Result<Option<NotificationAction>> {
+        match &self.kind {
+            Kind::Run(run) if self.schema.schema.is_none() && run.page.is_none() => {}
             _ => {
                 return Err(laravel::Error::msg(format!(
                     "the action `{}` undoes a run from its toast, which can't open a modal or a page",
                     self.name()
                 )));
             }
-        };
+        }
         if self.state(user, record).await? != ActionState::Enabled {
             return Ok(None);
         }
-        let url = format!("{}/actions/{}", (run.view_url)(record)?, self.name());
+        let url = format!("{url}/actions/{}", self.name());
         Ok(Some(NotificationAction::undo_run(self.label_text(), self.name(), url)))
     }
 
