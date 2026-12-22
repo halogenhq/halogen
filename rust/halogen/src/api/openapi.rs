@@ -381,7 +381,7 @@ impl Described<'_> {
                 201,
                 json_response(CREATED, self.record.clone().to_value(), self.is_versioned),
             )],
-            &[401, 403, 404, 422, 429],
+            &[401, 403, 404, 409, 422, 429],
         ));
         operation
     }
@@ -389,7 +389,7 @@ impl Described<'_> {
     fn update(&self, body: Schema) -> Operation {
         let mut operation = self.operation("update", format!("Update one of the {}", self.slug));
         operation.parameters.push(path_parameter("key", "The record's key."));
-        let refusals = self.over_version(&mut operation, IF_MATCH_WRITE, &[401, 403, 404, 422, 429]);
+        let refusals = self.over_version(&mut operation, IF_MATCH_WRITE, &[401, 403, 404, 409, 422, 429]);
         operation.request_body = Some(request_body(body.to_value()));
         operation.responses = Some(responses(
             [
@@ -462,7 +462,7 @@ impl Described<'_> {
             },
             "additionalProperties": false,
         })));
-        let refusals = self.over_version(&mut operation, IF_MATCH_RUN, &[401, 403, 404, 406, 422, 423, 429]);
+        let refusals = self.over_version(&mut operation, IF_MATCH_RUN, &[401, 403, 404, 406, 409, 422, 423, 429]);
         operation.responses = Some(responses(
             [
                 (

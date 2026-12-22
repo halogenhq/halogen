@@ -311,14 +311,14 @@ func (d describedResource) read() map[string]any {
 func (d describedResource) create(body map[string]any) map[string]any {
 	operation := d.operation("create", "Create one of the "+d.slug)
 	operation["requestBody"] = requestBody(body)
-	operation["responses"] = responses(map[int]any{201: jsonResponse("The record, created. A credential or a user who may not read it gets no body and no `ETag`.", d.record, d.versioned)}, 401, 403, 404, 422, 429)
+	operation["responses"] = responses(map[int]any{201: jsonResponse("The record, created. A credential or a user who may not read it gets no body and no `ETag`.", d.record, d.versioned)}, 401, 403, 404, 409, 422, 429)
 
 	return operation
 }
 
 func (d describedResource) update(body map[string]any) map[string]any {
 	operation := d.withParameters(d.operation("update", "Update one of the "+d.slug), pathParameter("key", "The record's key."))
-	refusals := d.overVersion(operation, ifMatchWrite, 401, 403, 404, 422, 429)
+	refusals := d.overVersion(operation, ifMatchWrite, 401, 403, 404, 409, 422, 429)
 	operation["requestBody"] = requestBody(body)
 	operation["responses"] = responses(map[int]any{
 		200: jsonResponse("The record, updated.", d.record, d.versioned),
@@ -372,7 +372,7 @@ func (d describedResource) action(name string, bulk bool) map[string]any {
 		}
 	}
 	operation := d.operation("actions."+name, "Run `"+name+"`")
-	refusals := d.overVersion(operation, ifMatchRun, 401, 403, 404, 406, 422, 423, 429)
+	refusals := d.overVersion(operation, ifMatchRun, 401, 403, 404, 406, 409, 422, 423, 429)
 	operation["requestBody"] = requestBody(map[string]any{
 		"type": "object",
 		"properties": map[string]any{
