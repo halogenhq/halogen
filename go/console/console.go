@@ -93,6 +93,8 @@ func (*Console[U]) Register(app *laravel.Registrar) error {
 		&doctorCommand{},
 		&ssrCommand{},
 		&pruneCommand{},
+		&downCommand{},
+		&upCommand{},
 		&openAPICommand{},
 	)
 	app.Commands(developmentCommands()...)

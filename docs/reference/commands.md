@@ -485,7 +485,6 @@ It writes to `bootstrap/ssr` and keeps an `app.js` of your own. At least one pan
 
 ### Pausing the panel [#halogendown]
 
-:::rust
 The `halogen:down` command shows a maintenance page on every panel, and `halogen:up` brings them back:
 
 ```sh
@@ -501,11 +500,6 @@ laravel halogen:up
 | `--secret` | Choose the secret in that address, from letters, digits, `-` and `_`. |
 
 Opening the address lets that browser through for 12 hours. Your servers need a cache they share, so that all of them see the change. See [releasing a version](../production/deployment.md#pausing-the-panel) for the other steps.
-:::
-
-:::go
-Halogen has no command to show a maintenance page. Take your servers out of the load balancer instead, as described in [releasing a version](../production/deployment.md#pausing-the-panel).
-:::
 
 ## Describing the API [#halogenopenapi]
 

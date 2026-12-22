@@ -16,6 +16,8 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/session"
 	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/maintenance"
 )
 
 // The renderer sends it with a write and with a visit that the user starts on
@@ -195,7 +197,8 @@ type Ended struct {
 func (m Ended) Handle(r *web.Request, next web.Next) *web.Response {
 	isWrite := r.Method != http.MethodGet && r.Method != http.MethodHead
 	keepsPage := r.ExpectsJSON() || isVisit(r) && (isWrite || IsReadOnly(r))
-	if !keepsPage || auth.Check(r) || m.Opens != nil && m.Opens(r) {
+	_, held := maintenance.Held(r)
+	if !keepsPage || held || auth.Check(r) || m.Opens != nil && m.Opens(r) {
 		return next(r)
 	}
 

@@ -72,9 +72,9 @@ func (p *panel) sessionStack() (session web.Stack, csrf web.Middleware) {
 		case *middleware.EncryptCookies:
 			session = append(session, middleware.EncryptCookies{Except: slices.Concat(part.Except, plainCookies)})
 		case middleware.StartSession:
-			session = append(session, writes, panelsession.Start{Session: part})
+			session = append(session, web.MiddlewareFunc(p.holdForMaintenance), writes, panelsession.Start{Session: part})
 		case *middleware.StartSession:
-			session = append(session, writes, panelsession.Start{Session: *part})
+			session = append(session, web.MiddlewareFunc(p.holdForMaintenance), writes, panelsession.Start{Session: *part})
 		case middleware.ValidateCSRFToken, *middleware.ValidateCSRFToken:
 			csrf = part
 		}
@@ -141,6 +141,7 @@ func (p *panel) stack() web.Stack {
 		web.MiddlewareFunc(p.rootView),
 		web.MiddlewareFunc(collectToasts),
 		web.MiddlewareFunc(p.accounts.Scope),
+		web.MiddlewareFunc(p.answerMaintenance),
 	)
 	stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
 

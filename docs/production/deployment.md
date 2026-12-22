@@ -117,11 +117,10 @@ A release usually changes the database, so take the panel out of use while you m
 
 ### Pausing the panel
 
-:::rust
 The `halogen:down` command shows a maintenance page on every panel. You may tell browsers when to try again and how often to refresh the page:
 
 ```sh
-./halogen-shop halogen:down --retry=60 --refresh=15 --with-secret
+./shop halogen:down --retry=60 --refresh=15 --with-secret
 ```
 
 The panels answer `503` until you bring them back, while `/up` keeps answering. These options change what visitors get:
@@ -135,21 +134,15 @@ The panels answer `503` until you bring them back, while `/up` keeps answering. 
 
 If you open the secret address, your browser may use the panel for 12 hours. Share it only with the people who check the release.
 
-The command writes to your cache, so the web server and the console must share one. It refuses the `memory` and `discard` stores.
-:::
-
-:::go
-Halogen for Laravel Go has no maintenance command. Take your servers out of the load balancer, and let your platform show its own maintenance page.
-:::
+The command writes to your cache, so the web server and the console must share one. It refuses the `memory` and `discard` stores. The rest of your application stays up. To pause your own pages too, let your platform show a maintenance page.
 
 ### Checking the release
 
 Then migrate the database once and run the [health checks](health-checks.md):
 
-:::rust
 ```sh
-./halogen-shop migrate --force
-./halogen-shop halogen:doctor --strict
+./shop migrate --force
+./shop halogen:doctor --strict
 ```
 
 If the checks find nothing, bring the panels back and restart your queue workers:
