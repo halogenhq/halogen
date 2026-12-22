@@ -57,6 +57,17 @@ func Whole(d db.Dialect, column, operator string) string {
 	return d.Quote(column) + " " + operator + " " + value
 }
 
+// UnsignedWhole returns the condition that compares column with the whole
+// number past an int64's that it binds as text, and false for an engine whose
+// integers are all signed.
+func UnsignedWhole(d db.Dialect, column, operator string) (string, bool) {
+	if d == db.Postgres || d == db.SQLite {
+		return "", false
+	}
+
+	return d.Quote(column) + " " + operator + " cast(? as unsigned)", true
+}
+
 // Contains returns the condition that column contains term, with the value
 // that it binds. Folded, it ignores case and accents, so that "pho" finds
 // "Phở": unaccent and ilike on PostgreSQL, whose unaccent extension the

@@ -1,6 +1,7 @@
 package events
 
 import (
+	"context"
 	"net/url"
 	"testing"
 	"time"
@@ -121,7 +122,11 @@ func TestANumberRuleComparesAnIntegerColumnExactly(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, renderer, halogen.NewPanel("feed", policies.ViewPanel).
 			Renderer(renderer).
+			// A join has a column of the name.
 			Resources(hiding("bookings").
+				QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+					return query.LeftJoin("meetups as others", "others.id", "=", "meetups.id")
+				}).
 				Table(func(m *models.Meetup) *table.Table {
 					return table.New(table.NewTextColumn(&m.Title)).Filters(table.NewQueryBuilder().Constraints(
 						table.NewNumberConstraint(&m.Price).Nullable(), table.NewNumberConstraint(&m.ReservedSeats)))

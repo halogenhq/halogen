@@ -462,11 +462,11 @@ func (c *NumberConstraint) Nullable() *NumberConstraint {
 }
 
 func (c *NumberConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error) {
-	var whole bool
+	var whole, unsigned bool
 	field, shown, operators, err := c.resolve(probe, schema.QueryConstraintKindNumber,
 		[]schema.QueryOperator{schema.QueryOperatorIsMin, schema.QueryOperatorIsMax, schema.QueryOperatorEquals},
 		func(t reflect.Type) bool {
-			whole = t.Kind() <= reflect.Uintptr
+			whole, unsigned = t.Kind() <= reflect.Uintptr, t.Kind() >= reflect.Uint && t.Kind() <= reflect.Uintptr
 			return t.Kind() >= reflect.Int && t.Kind() <= reflect.Float64
 		})
 	ops := map[schema.QueryOperator]bind.ConstraintOp{
@@ -484,7 +484,7 @@ func (c *NumberConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstr
 			return bind.Constraint{}, false
 		}
 		if whole {
-			return wholeConstraint(field.Column, op, text, number), true
+			return wholeConstraint(field.Column, unsigned, op, text, number), true
 		}
 		compared := any(number)
 		if number == math.Trunc(number) && math.Abs(number) < 1<<53 {
@@ -496,7 +496,7 @@ func (c *NumberConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstr
 
 // wholeConstraint compares an integer column with text, which reads as number: a bound with a fraction moves to the
 // integer inside it, and one past an integer's range leaves every record that holds a value, or none, by its side.
-func wholeConstraint(column string, op bind.ConstraintOp, text string, number float64) bind.Constraint {
+func wholeConstraint(column string, unsigned bool, op bind.ConstraintOp, text string, number float64) bind.Constraint {
 	never, always := bind.Constraint{Op: bind.ConstraintNever, Column: column}, bind.Constraint{Op: bind.ConstraintHeld, Column: column}
 	exact := new(big.Rat)
 	// A float rounds an integer past 2^53. Its exponent also tells a bound out of range without its digits.
@@ -516,6 +516,9 @@ func wholeConstraint(column string, op bind.ConstraintOp, text string, number fl
 		if op == bind.ConstraintGe {
 			bound.Add(bound, big.NewInt(1))
 		}
+	}
+	if unsigned && bound.IsUint64() && !bound.IsInt64() {
+		return bind.Constraint{Column: column, Op: op, Values: []any{bind.UnsignedWhole(bound.Uint64())}}
 	}
 	if !bound.IsInt64() {
 		if op == bind.ConstraintGe && bound.Sign() < 0 || op == bind.ConstraintLe && bound.Sign() > 0 {

@@ -181,8 +181,20 @@ const (
 // width with.
 type Whole int64
 
+// UnsignedWhole is a whole number past a [Whole]'s, which only an unsigned
+// column of an engine that has them holds.
+type UnsignedWhole uint64
+
 var wholeOperators = map[ConstraintOp]string{
 	ConstraintEq: "=", ConstraintNe: "!=", ConstraintGt: ">", ConstraintGe: ">=", ConstraintLt: "<", ConstraintLe: "<=",
+}
+
+func pastEveryValue(op ConstraintOp) ConstraintOp {
+	if op == ConstraintLe || op == ConstraintLt || op == ConstraintNe {
+		return ConstraintHeld
+	}
+
+	return ConstraintNever
 }
 
 // Constrain keeps q's records to those that pass every one of constraints,
@@ -190,9 +202,19 @@ var wholeOperators = map[ConstraintOp]string{
 func Constrain(ctx context.Context, q rows.Rows, constraints []Constraint) rows.Rows {
 	for _, constraint := range constraints {
 		if len(constraint.Values) == 1 {
-			if whole, ok := constraint.Values[0].(Whole); ok {
-				q = q.WhereRaw(dialect.Whole(db.From(ctx).Dialect(), constraint.Column, wholeOperators[constraint.Op]), int64(whole))
+			// A join may have a column of the name.
+			column, engine := TableOf(q.Model())+"."+constraint.Column, db.From(ctx).Dialect()
+			switch whole := constraint.Values[0].(type) {
+			case Whole:
+				q = q.WhereRaw(dialect.Whole(engine, column, wholeOperators[constraint.Op]), int64(whole))
 				continue
+			case UnsignedWhole:
+				if condition, ok := dialect.UnsignedWhole(engine, column, wholeOperators[constraint.Op]); ok {
+					q = q.WhereRaw(condition, strconv.FormatUint(uint64(whole), 10))
+					continue
+				}
+				// The bound is past every value that the column can hold.
+				constraint.Values, constraint.Op = nil, pastEveryValue(constraint.Op)
 			}
 		}
 		switch constraint.Op {
