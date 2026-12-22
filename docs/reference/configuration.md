@@ -169,6 +169,7 @@ You turn most of them on by importing a package:
 | Commands | List `console.New[models.User]()` in `Packages`, in your `laravel.Options`. |
 | Excel exports | Pass `xlsx.Workbook{}` from `export/xlsx` to [`Formats`](../resources/exporting.md#choosing-the-format). An export writes CSV by default, and `Formats` replaces that. To offer both, write `Formats(export.CSV{}, xlsx.Workbook{})`. |
 | Excel imports | Pass `xlsx.Reader{}` from `imports/xlsx` to the panel's [`WorkbookImports`](../resources/importing.md#reading-excel-workbooks). An import reads the first sheet. |
+| Server rendering | Pass `ssr.Module()` from `react/ssr` to the panel's [`SSR`](../production/performance.md#server-rendering). |
 | A search engine | List your model in `Searchable`, in your `laravel.Options`. See [using a search engine](../tables/searching.md#engine). |
 | Coding agents | Build with the `halogen_dev_mcp` tag. See [AI coding agents](../getting-started/ai-coding-agents.md). |
 
