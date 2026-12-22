@@ -4,20 +4,25 @@ package peruser
 //#region integrations/assistant/providers-provider-for-each-user
 import (
 	"context"
+	"errors"
 
 	"halogenhq.dev/halogen/assistant"
 
 	"shop/models"
 )
 
-// Assistant answers the admins with Anthropic, and the rest of the team with the
-// store's own Ollama server, so that their questions stay in the building.
-func Assistant(anthropicKey string) *assistant.Assistant {
-	return assistant.New().ProviderFunc(func(_ context.Context, user *models.User) (assistant.TextProvider, error) {
-		if user.Role != models.RoleAdmin {
-			return assistant.NewOpenAICompatible("http://ollama.internal:11434/v1").DefaultModel("llama3.3"), nil
+// Assistant gives the admins the provider in the environment, and the rest of the
+// team the store's own server, so their questions stay in the building.
+func Assistant() *assistant.Assistant {
+	return assistant.New().ProviderFunc(func(ctx context.Context, user *models.User) (assistant.TextProvider, error) {
+		if user.Role == models.RoleAdmin {
+			if provider := assistant.EnvironmentProvider(ctx); provider != nil {
+				return provider, nil
+			}
+			return nil, errors.New("set AI_PROVIDER")
 		}
-		return assistant.NewAnthropic(anthropicKey), nil
+
+		return assistant.NewOpenAICompatible("http://ollama.internal:11434/v1").DefaultModel("llama3.3"), nil
 	})
 }
 

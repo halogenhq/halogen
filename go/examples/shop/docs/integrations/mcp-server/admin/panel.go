@@ -1,7 +1,6 @@
-// Package admin holds the panel for "Serve an MCP server".
+// Package admin holds the panel for "MCP Server".
 package admin
 
-//#region integrations/mcp-server/1
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/mcp"
@@ -11,15 +10,20 @@ import (
 	"shop/policies"
 )
 
-// Panel lets the team's AI clients call it at /admin/mcp with a personal
-// access token.
-func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel).
-		Renderer(react.New()).
-		AccessTokens(AccessTokens).
-		MCP(mcp.New()).
-		DatabaseNotifications(Notifications).
-		Resources(Orders(), Customers(), OrderItems(), Products(), Categories(), Tags())
+//#region integrations/mcp-server/1
+
+// WithMCP lets the team's AI apps call the panel at /admin/mcp with an access
+// token.
+func WithMCP(panel *halogen.Panel[models.User]) *halogen.Panel[models.User] {
+	return panel.AccessTokens(AccessTokens).MCP(mcp.New())
 }
 
 //#endregion integrations/mcp-server/1
+
+// Panel serves Shop's resources to the AI apps, for the tests that boot it.
+func Panel() *halogen.Panel[models.User] {
+	return WithMCP(halogen.NewPanel("admin", policies.ViewPanel).
+		Renderer(react.New()).
+		DatabaseNotifications(Notifications).
+		Resources(Orders(), Customers(), OrderItems(), Products(), Categories(), Tags()))
+}

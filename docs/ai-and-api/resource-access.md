@@ -1,66 +1,156 @@
 ---
 title: Choosing What AI Can Do
-description: Choose which records, fields and actions the assistant and MCP clients can use.
+description: Choose which records, fields and actions the assistant and AI apps can use.
 type: how-to
 related:
-  - integrations/assistant
-  - integrations/mcp-server
-  - integrations/http-api
-  - test-and-deploy/test-extensions
+  - ai-and-api/assistant
+  - ai-and-api/mcp-server
+  - ai-and-api/http-api
+  - testing/plugins-and-apis
 prerequisites:
-  - integrations
+  - ai-and-api/index
 api:
   rust: halogen::ai::AiAccess
   go: halogenhq.dev/halogen/ai.Access
 ---
 
-Use one declaration to let the assistant and MCP clients ship orders while keeping order notes private.
+## Introduction
+
+By default, the [assistant](assistant.md) and the AI apps that connect to your [MCP server](mcp-server.md) may read every resource. They can't change anything. You may open more, or less, in the resource's :rust[`ai`]:go[`AI`] method:
 
 ::include[../../rust/examples/shop/src/admin/resources/orders.rs#integrations/resource-access/orders]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/admin/orders.go#integrations/resource-access/orders]{meta='title="admin/orders.go"'}
 
-## Options
+With this method, a user may ask the assistant to ship an order or delete one. The order's notes stay private, even if the user can read them on the page.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Resource access | `ResourceHooks::ai`, `StoreHooks::ai` | `Resource.AI`, `StoreResource.AI` | Sets AI access independently of the [HTTP API](http-api.md). |
-| Read access | `AiAccess::read` | `ai.NewReadAccess` | Opens discovery, lists, records and available search. The default. |
-| Closed resource | `AiAccess::none` | `ai.NewAccess` | Starts with no operations. |
-| Writes | `create`, `update`, `delete` | `Create`, `Update`, `Delete` | Enables each operation separately. |
-| Action | `action` | `Action` | Opens a record or resource action. |
-| Custom tool | `action_with` | `ActionWith` | Gives a record action its own description and input. |
-| Bulk action | `bulk_action` | `BulkAction` | Offers a toolbar action on a selection. |
-| Relation manager | `relation_manager` | `RelationManager` | Allows the manager's link and unlink operations. |
-| Description | `description` | `Description` | Tells the model when to use the resource. |
-| Excluded fields | `without_fields` | `WithoutFields` | Keeps model columns out of reads and writes for everyone. |
+One method covers both the assistant and the MCP server. The [HTTP API](http-api.md) has a method of its own. A resource with [data from another source](../resources/custom-data-sources.md) has the same method.
 
-## Keep fields from every AI
+The user's own permissions still apply. Opening an operation here never lets a user do more than your [policies](../users/authorization.md) allow.
 
-Review each resource before enabling either interface. Use the policy's :rust[`view`]:go[`View`] check to restrict access to individual records. Omitting a View page alone leaves records readable.
+## Opening a resource
 
-Entries follow :rust[`visible_for` and `visible_with`]:go[`VisibleFor` and `VisibleFunc`]. A relationship field also checks the related record's visibility. Exclude a column explicitly to remove it from shared context, writes, search, filters, sorting, groups and summaries as well. Excluding a foreign key also hides its relationship.
+### Letting AI write records
 
-Computed columns and entries could reveal the excluded value, so Halogen omits them. Instead of :rust[`record_title`]:go[`RecordTitleFunc`], the tools use :rust[`record_title_attribute`]:go[`RecordTitleAttribute`] or the record key. Search results lose their details and action outcomes lose their titles.
+:rust[`AiAccess::read`]:go[`ai.NewReadAccess`] opens the lists, the records and the search. To let AI write as well, add the :rust[`create`]:go[`Create`], :rust[`update`]:go[`Update`] and :rust[`delete`]:go[`Delete`] methods you need. In this example, AI may add and edit categories, but not delete them:
 
-## Describe an action
+::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/writes]{meta='title="src/admin/resources/categories.rs"'}
 
-Register a record action in :rust[`record_actions`]:go[`RecordActions`] or a record page's header. Register bulk actions in :rust[`toolbar_actions`]:go[`ToolbarActions`]. The panel checks registration at boot. For example, deleting a record requires :rust[`DeleteAction`]:go[`action.NewDeleteAction`] among the record actions or a record page's header actions.
+::include[../../go/examples/shop/docs/integrations/resource-access/admin/resources.go#integrations/resource-access/writes]{meta='title="admin/categories.go"'}
+
+AI writes through the resource's form, so your validation rules check every value. If the form requires something that AI can't send, such as a file, AI can't create the record and is told which field is the reason. To open `delete`, the resource must have a delete button on its rows or in the header of a record's page. The default menu of a row includes one.
+
+### Closing a resource
+
+If AI has no business with a resource, start from :rust[`AiAccess::none`]:go[`ai.NewAccess`] and add nothing:
+
+::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/closed]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/resource-access/admin/resources.go#integrations/resource-access/closed]{meta='title="admin/customers.go"'}
+
+You may also add single operations to it. For example, AI could run an action on a resource whose records it can't list.
+
+:::warning
+Turning off a resource's View page doesn't hide its records from AI. To hide some records, use the policy's :rust[`view`]:go[`View`] method. To hide all of them, close the resource.
+:::
+
+### Describing a resource
+
+The model decides by itself which resource to look at. If the name isn't enough, explain what the resource holds using the :rust[`description`]:go[`Description`] method. The first example on this page does so for orders.
+
+## Hiding fields [#keep-fields-from-every-ai]
+
+AI sees the same fields as the user it works for. A field that a user can't see because of :rust[`visible_for` or `visible_with`]:go[`VisibleFor` or `VisibleFunc`] is hidden from AI too. A field that shows a related record also needs that record to be visible.
+
+To hide a column from AI for everyone, pass it to the :rust[`without_fields`]:go[`WithoutFields`] method, as the orders do with their notes. AI can't read the column, write it, search in it, filter by it or sort by it. It can't group by it or add it up either, and the assistant doesn't receive it when a user [shares a form](assistant.md#sharing-what-is-on-the-page).
+
+Halogen also removes what could give the value away:
+
+- If you exclude a foreign key, its relationship is hidden too.
+- Columns and entries with a computed value are left out.
+- A record is named by its :rust[`record_title_attribute`]:go[`RecordTitleAttribute`] or its key, and never by :rust[`record_title`]:go[`RecordTitleFunc`].
+- Search results have no details, and the outcome of an action doesn't name its records.
+
+:::warning
+The assistant sends what it reads to your AI provider, and an AI app sends it to the company that makes it. Exclude every column that must not leave your application.
+:::
+
+## Opening actions
+
+### Actions on a record or a selection
+
+To let AI run an [action](../actions/index.md), pass it to the :rust[`action`]:go[`Action`] method. For a [bulk action](../actions/bulk-actions.md), use :rust[`bulk_action`]:go[`BulkAction`]. The orders above open one of each, so AI can ship one order or many.
+
+The resource must also show the action to your team. An action goes among the row's actions, in the header of a page or in the toolbar, and a bulk action goes in the toolbar. If you open one that the resource doesn't have, the panel doesn't start and tells you which.
+
+### Explaining an action to the model
+
+The model only knows an action by its label. If that isn't clear, use :rust[`action_with`]:go[`ActionWith`] instead of :rust[`action`]:go[`Action`]. It :rust[passes you a tool, whose `description` method]:go[takes a tool from `ai.NewActionTool`, whose `Description` method] tells the model what the action does and when to run it:
+
+::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/describe-action]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/resource-access/admin/restock.go#integrations/resource-access/describe-action]{meta='title="admin/products.go"'}
+
+This action opens a [modal](../actions/modals.md) that asks for a number of units. By default, the model fills in the same fields as the user. A delivery note counts cartons, so the example gives the model an input of its own with the tool's :rust[`input`]:go[`Input`] method. You write a type for the input and convert it into what the modal takes:
+
+::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/tool-input]{meta='title="src/admin/actions/restock.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/resource-access/admin/restock.go#integrations/resource-access/tool-input]{meta='title="admin/restock.go"'}
+
+After the conversion, the modal's rules check the result. The action still decides who may run it.
 
 :::rust
-Configure `ActionTool::description` in `action_with`. Use `input::<T>()` for a tool input that implements `Input` and converts into the modal input.
+With `#[serde(deny_unknown_fields)]`, the call is refused if the model sends a value that your type doesn't have. Without it, the extra value is ignored.
 :::
 
 :::go
-Set `Description` on `ai.NewActionTool()` and pass the tool to `ActionWith`. Use `Input` with a conversion function. The boot check compares the function's result type with the modal input.
+The call is refused if the model sends a value that your type doesn't have. The function must return the modal's input type. If it returns another one, the panel doesn't start.
 :::
 
-The modal's validation rules apply after conversion. The original action still authorizes and handles the request.
+:::rust
+`action_with` takes an action on a record. For a resource action or a bulk action, use `action` or `bulk_action` and choose a clear label.
+:::
 
-## Change a relationship
+:::go
+`ActionWith` takes an action on a record or on the whole resource. For a bulk action, use `BulkAction` and choose a clear label.
+:::
 
-Register the manager in :rust[`relation_managers` or `record_sub_navigation`]:go[`RelationManagers` or `RecordSubNavigation`]. The [tools](mcp-server.md#ai-tools) describe its supported operations and join row input. Changing a link requires `write`. The manager checks access to the owner and applies the related resource's policy to each key. For an attach, supply the fields from :rust[`join_row_form`]:go[`JoinRowForm`].
+### Linking related records
 
-## Open an action outside a resource
+A [relation manager](../resources/managing-relationships.md) can link records that already exist, such as the tags of a product. Open it to AI using the :rust[`relation_manager`]:go[`RelationManager`] method:
 
-Register the action in exactly one page header or on the panel with :rust[`Panel::action`]:go[`Actions` and `action.NewPanelAction`]. Expose it separately on the MCP server, assistant or API. A panel action with no caller fails the boot check. A page action also requires access to that page.
+::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/relationships]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/resource-access/admin/tags.go#integrations/resource-access/relationships]{meta='title="admin/products.go"'}
+
+The resource must show the manager on its record pages or in their [sub-navigation](../resources/record-pages.md). AI may then attach and detach records, or associate and dissociate them, depending on the relationship. If a link holds values of its own, AI fills in the fields of your :rust[`join_row_form`]:go[`JoinRowForm`].
+
+The user must be allowed to edit the owner, because the manager is part of its edit page. If you show the manager as a [page of its own](../resources/record-pages.md), being allowed to see the owner is enough. The policy of the related resource also checks each record. An access token needs the `write` scope for this.
+
+### Actions outside a resource [#open-an-action-outside-a-resource]
+
+Some actions belong to no resource. One may sit in the header of a [page or dashboard](../panels/custom-pages.md). Another may have no button at all, because only AI and scripts run it.
+
+For an action without a button, add it to the panel with :rust[`Panel::action`]:go[`Actions` and `action.NewPanelAction`]. Then open it on each service that may run it. This panel lets all three cancel the unpaid orders:
+
+::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/panel-action]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/resource-access/admin/panel.go#integrations/resource-access/panel-action]{meta='title="admin/panel.go"'}
+
+You define such an action as you would an action of the [user menu](../panels/navigation.md#user-menu). Neither of them needs a record. For an action in a page's header, leave out the first line and open it on the service alone. The user then needs access to that page too.
+
+Each action must be in one place, either one page or the panel. If you add an action to the panel and open it nowhere, the panel doesn't start.
+
+## Available methods
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Resource access | `ResourceHooks::ai`, `StoreHooks::ai` | `Resource.AI`, `StoreResource.AI` | Sets what the assistant and the MCP server may do. |
+| Starting point | `AiAccess::read`, `AiAccess::none` | `ai.NewReadAccess`, `ai.NewAccess` | Opens reading, which is the default, or nothing. |
+| Writes | `create`, `update`, `delete` | `Create`, `Update`, `Delete` | Opens each operation separately. |
+| Description | `description` | `Description` | Tells the model what the resource holds. |
+| Hidden fields | `without_fields` | `WithoutFields` | Keeps columns out of everything AI reads and writes. |
+| Actions | `action`, `bulk_action` | `Action`, `BulkAction` | Opens an action on a record, on a selection or on no record. |
+| Action tool | `action_with`, with `description` and `input` | `ActionWith`, with `ai.NewActionTool`, `Description` and `Input` | Explains an action, or gives it a simpler input. |
+| Relationships | `relation_manager` | `RelationManager` | Opens linking and unlinking related records. |
+| Panel action | `Panel::action` | `Panel.Actions` | Adds an action that has no button. |

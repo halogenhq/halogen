@@ -49,7 +49,7 @@ func (c *IssuedCoupon) Rules() validation.Rules {
 // Coupons are issued by the marketing platform, and nobody edits one in the
 // panel, so the resource has no pages.
 func Coupons() *Resource[Coupon] {
-	return couponPanels.NewResource[Coupon]().
+	return panels.NewResource[Coupon]().
 		Policy(couponPolicy).
 		Representation(func(c *Coupon) CouponCode {
 			return CouponCode{Code: c.Code, PercentOff: c.PercentOff}
@@ -62,6 +62,6 @@ func Coupons() *Resource[Coupon] {
 
 //#endregion integrations/http-api/10
 
-var couponPanels = halogen.For[models.User]()
+var panels = halogen.For[models.User]()
 
 var couponPolicy = halogen.Policy[Coupon, models.User]{}

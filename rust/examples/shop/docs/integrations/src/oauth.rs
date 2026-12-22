@@ -19,3 +19,15 @@ pub mod enable_authorization_server {
     }
     //#endregion integrations/oauth/1
 }
+
+pub mod dynamic_registration {
+    use halogen::Panel;
+
+    use crate::models::{OauthClient, User};
+
+    //#region integrations/oauth/dynamic-registration
+    pub fn panel(panel: Panel<User>) -> Panel<User> {
+        panel.oauth::<OauthClient>().dynamic_client_registration()
+    }
+    //#endregion integrations/oauth/dynamic-registration
+}

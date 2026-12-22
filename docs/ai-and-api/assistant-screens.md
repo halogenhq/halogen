@@ -1,71 +1,134 @@
 ---
 title: Assistant Screens
-description: Save a screen of queries, add dashboard widgets and let teammates see results under their own permissions.
+description: Let the assistant answer with a screen of tables, figures and charts that users save, pin and share.
 type: how-to
 related:
-  - integrations/assistant
-  - integrations/resource-access
+  - ai-and-api/assistant
+  - ai-and-api/resource-access
   - widgets/dashboards
   - shared/assistant-protocol
 prerequisites:
-  - integrations/assistant
+  - ai-and-api/assistant
 ---
 
-Let staff save a screen of orders and weekly revenue that each teammate can open with their own access.
+## Introduction
+
+Some questions are better answered with a table or a chart than with text. The [assistant](assistant.md) can build a screen for them, such as a table of orders awaiting shipment beside a chart of weekly revenue. Your team may save the screen and open it again later:
 
 ::include[../../rust/examples/shop/docs/integrations/src/screens.rs#integrations/screens/assistant]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/screens/admin/assistant.go#integrations/screens/assistant]{meta='title="admin/assistant.go"'}
 
-## Options
+A saved screen holds the questions, not the answers. Each time someone opens it, the panel reads the records again with that person's own permissions.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Storage | `Panel::screens` | `Panel.Screens` | Enables saved screens alongside the assistant and its conversations. |
-| Sharing | `share_screens_for` | `ShareScreensFor` | Lets users with the ability share their screens. Nobody can share by default. |
-| Widgets | `widget`, `widget_with` | `Widgets` | Offers a widget by name with its dashboard options. |
+The assistant can show screens without any setup. You need the methods on this page to let users save them, share them or see your own widgets on them.
 
-## Keep saved screens
+## Saving screens
 
-Run `laravel halogen:install --assistant` and migrate the screen table alongside the conversation tables. The store encrypts the title and queries. It keeps the owner, panel and tenant with each screen.
+To let users save a screen, give the panel a place to keep them. The assistant's install command writes it along with the tables for conversations:
+
+```sh
+laravel halogen:install --assistant
+```
+
+:::rust
+Run `laravel migrate` and pass the model to the panel's `screens` method:
+:::
+
+:::go
+Add the lines it prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then pass a store with the name of the table to the panel's `Screens` method, as the first example does. This is the migration:
+:::
 
 ::include[../../rust/examples/shop/src/models/screen.rs#integrations/screens/model]{meta='title="src/models/screen.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/screens.go#integrations/screens/model]{meta='title="database/migrations/screens.go"'}
 
-Storage requires the assistant. Sharing requires storage. The panel checks both at boot. Users with assistant access can open **Screens** even when the provider is off.
+The title and the contents are encrypted in the database. A screen belongs to the user who saved it, in one panel and one tenant.
 
-## Choose what a screen shows
+The panel must also have an assistant, or it doesn't start. If the AI provider is turned off, users can still open the screens they saved.
 
-The `show-screen` tool can combine up to 12 parts. Each takes the full width unless `width` requests `half` or `third` and there's room.
+### What users can do with a screen
 
-| Part | Contents |
-|---|---|
-| `table` | Selected columns with `sort`, `group` and `per_page` up to 50. |
-| `stats` | One to six figures using `count`, `sum`, `avg`, `min` or `max`. Set `date` and `days` to compare up to 366 days with the preceding period. |
-| `chart` | A `line`, `bar`, `area` or `pie` chart. Group `by` an option, boolean or relationship, or choose a date range. |
-| `record` | A single record in a modal. |
-| `widget` | A registered widget with its typed filters. |
-| `text` | Up to 5,000 characters of Markdown. |
+Below an answer with a screen, **Open as a page** shows it at full size and **Save** keeps a copy. The copy is private at first. Saved screens are listed under **Screens** in the sidebar, and the owner of a screen has these choices:
 
-For a date chart, supply `date`, `interval` (`day`, `week`, `month` or `year`) and `last` (1 to 366 buckets). For charts grouped by a relationship, the viewer must be able to read the related record to see its title. Unavailable groups count under **Other**.
+- **Refresh** reads the records again.
+- **Pin to the sidebar** adds a link to the screen itself, below **Screens**.
+- **Share with the team** lets others open it, if you allow it.
+- **Rename** and **Delete** do what they say.
 
-A query can select a tab or lens with `read`, apply `filters` and `search`, and identify a nested resource's `parent`.
+If the user asks the assistant to change a saved screen, **Replace** puts the result in its place.
 
-Titles, headings and figure labels allow 120 characters, descriptions 500 and searches 1,000. A rejected query names the offending part and field, such as `parts[1].date`.
+If a user opens a screen that a colleague shared, they can't change it. They may choose **Save a copy** and change their own.
 
-### Offer your widgets
+## Sharing screens with the team
 
-Duplicate widget names fail the boot check. Rename a widget with :rust[`#[widget(name = "weekly-revenue")]`]:go[the widget's `Name` method]. The widget's :rust[`visible_for`]:go[`VisibleFor`] ability applies to each viewer.
+By default, nobody may share a screen. To let some users share theirs, pass a rule to the :rust[`share_screens_for`]:go[`ShareScreensFor`] method. In the first example, only admins may.
 
-## Share, pin and copy a screen
-
-Choose **Open as a page** to inspect the result or **Save** to keep a private, unpinned copy. **Refresh** reruns the queries. From a saved screen, **Replace** adopts another result from the conversation.
-
-Only the owner can rename, replace, share, pin or delete the screen. **Share** makes it available to assistant users in the same panel and tenant. **Pin** puts it under **Screens** in the sidebar for its audience. Another viewer can choose **Save a copy** to keep a private version.
+A shared screen is open to everyone who may use the assistant in the same panel and tenant. If the owner also pins it, it appears in the sidebar for all of them.
 
 :::warning
-Review the title, labels and text before sharing. Everyone sees those words. Only the query results change with the viewer's access.
+Everyone sees the same title, headings, figure labels and text on a shared screen. Only the records depend on who is looking. Read these words before you share, because the assistant may have written a number or a name into them.
 :::
 
-Each part runs under the viewer's [resource access](resource-access.md), policies and record scope. An unavailable part shows a notice while the rest of the screen stays usable. If the owner loses permission to share, they must unshare before renaming, replacing or pinning the screen.
+If a part shows records that a viewer may not see, a short notice takes its place. The other parts still work.
+
+If you later take away someone's right to share, their shared screens stay shared. They can't rename, replace or pin a screen while it is shared.
+
+Sharing needs a place to save screens. If you call :rust[`share_screens_for`]:go[`ShareScreensFor`] without :rust[`screens`]:go[`Screens`], the panel doesn't start.
+
+## Showing your own widgets
+
+The assistant builds its own charts from your records. If your application already calculates something in a [widget](../widgets/index.md), such as weekly revenue, you may offer that widget to the assistant using the :rust[`widget`]:go[`Widgets`] method. The first example does so.
+
+The assistant finds a widget by its name and can fill in its filters. Two widgets can't have the same name. To rename one, use :rust[the `name` argument of `#[widget]`, as in `#[widget(name = "weekly-revenue")]`]:go[the widget's `Name` method].
+
+### Limiting who sees a widget
+
+A widget may have the same options here as on a dashboard. :rust[Use the `widget_with` method, which works like `widget` and also passes you the options to set.]:go[Set them on the widget you pass to `Widgets`.] For example, this one shows the revenue to admins only:
+
+::include[../../rust/examples/shop/docs/integrations/src/screens.rs#integrations/screens/widget-with]{meta='title="src/admin/assistant.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/screens/admin/widget.go#integrations/screens/widget-with]{meta='title="admin/assistant.go"'}
+
+On a shared screen, other users see a notice in its place.
+
+## What a screen can show
+
+You don't build screens yourself, but it helps to know what your team can ask for. A screen has up to 12 parts, and each part is one of these:
+
+| Part | What it shows |
+|---|---|
+| Table | The records of a resource, with chosen columns, an order and a group. Up to 50 rows on a page. |
+| Figures | One to six numbers: a count, a sum, an average, a minimum or a maximum. |
+| Chart | A line, bar, area or pie chart, by date or by group. |
+| Record | One record, which opens over the page. |
+| Widget | One of the widgets you offered. |
+| Text | Up to 5,000 characters of Markdown. |
+
+A figure may be compared with the days before it, over 1 to 366 days. A chart by date counts days, weeks, months or years, and shows up to 366 of them. A chart by group uses an option, a yes or no field, or a related record. If the viewer can't see some of the related records, they count under **Other**.
+
+Tables, figures and charts can use the filters, tabs and search of the resource's own list. Each part takes the full width unless the assistant places it at half or a third. Where there isn't enough room, such as in the side panel, the parts appear below each other.
+
+The assistant can only use the resources and fields you [opened to AI](resource-access.md). A field you hid never appears on a screen.
+
+### What the model sends
+
+You need this section only if you want to know why the assistant couldn't build a screen. The model calls a tool named `show-screen` with a `title`, an optional `description` and a list of `parts`. Each part has a `type`: `table`, `stats`, `chart`, `record`, `widget` or `text`. It may also have a `heading` and a `width` of `full`, `half` or `third`.
+
+A part names its `resource` and the tab or [lens](../resources/lenses.md) in `read`. For a [nested resource](../resources/nested-resources.md), `parent` is the key of the record above it. These limits apply:
+
+| Value | Longest |
+|---|---|
+| Title, heading or label of a figure | 120 characters |
+| Description | 500 characters |
+| Search | 1,000 characters |
+
+If something is wrong, the model learns which part and why, and can try again. This happens when a column doesn't exist, when the user can't read it, or when a chart by date uses a column that isn't a date.
+
+## Available methods
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Saved screens | `Panel::screens` | `Panel.Screens`, `assistant.NewScreens` | Lets users save screens, and sets where they are kept. |
+| Sharing | `Assistant::share_screens_for` | `Assistant.ShareScreensFor` | Lets some users share their screens. Nobody may by default. |
+| Widgets | `Assistant::widget`, `Assistant::widget_with` | `Assistant.Widgets` | Offers your widgets to the assistant. |

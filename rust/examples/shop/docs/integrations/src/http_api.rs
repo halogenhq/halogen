@@ -4,11 +4,9 @@ pub mod orders {
     use halogen::action::{Actions, BulkActions};
     use halogen::api::ApiAccess;
     use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea};
-    use halogen::relation_manager::RelationManagers;
     use halogen::table::{Tab, Table, TextColumn};
 
     use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
-    use crate::admin::relation_managers::ItemsRelationManager;
     use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
 
     #[halogen::resource(
@@ -54,21 +52,47 @@ pub mod orders {
             actions.add::<MarkSelectedAsShipped>()
         }
 
-        fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-            managers.add::<ItemsRelationManager>()
-        }
-
         //#region integrations/http-api/3
         fn api() -> ApiAccess<Self> {
             ApiAccess::read()
                 .update()
                 .action::<MarkAsShipped>()
                 .bulk_action::<MarkSelectedAsShipped>()
-                .relation_manager::<ItemsRelationManager>()
                 .without_fields([Order::user_id])
                 .description("The customers' orders, which the warehouse ships.")
         }
         //#endregion integrations/http-api/3
+    }
+}
+
+pub mod relationships {
+    use halogen::api::ApiAccess;
+    use halogen::form::{Form, TextInput};
+    use halogen::relation_manager::RelationManagers;
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Product, ProductPolicy};
+    use crate::resource_access::TagsRelationManager;
+
+    #[halogen::resource(model = Product, policy = ProductPolicy)]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((TextInput::new(Product::name).required(),))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((TextColumn::new(Product::name),))
+        }
+
+        fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+            managers.add::<TagsRelationManager>()
+        }
+
+        //#region integrations/http-api/relationships
+        fn api() -> ApiAccess<Self> {
+            ApiAccess::read().relation_manager::<TagsRelationManager>()
+        }
+        //#endregion integrations/http-api/relationships
     }
 }
 
@@ -149,7 +173,6 @@ pub mod products {
 }
 
 pub mod enable_api {
-    //#region integrations/http-api/1
     use halogen::Panel;
     use halogen::api::Api;
     use halogen_react::React;
@@ -164,11 +187,16 @@ pub mod enable_api {
     use crate::policies::AdminPolicy;
     use crate::translations::ShopTranslations;
 
+    //#region integrations/http-api/1
+    pub fn with_api(panel: Panel<User>) -> Panel<User> {
+        panel.access_tokens::<AccessToken>().api(Api::new())
+    }
+    //#endregion integrations/http-api/1
+
+    /// Serves the orders to the scripts, for the tests that boot it.
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
+        with_api(Panel::new(AdminPolicy::view_panel))
             .renderer::<React>()
-            .access_tokens::<AccessToken>()
-            .api(Api::new())
             .database_notifications::<DatabaseNotification>()
             .resource::<OrderResource>()
             .resource::<CustomerResource>()
@@ -181,7 +209,6 @@ pub mod enable_api {
             .translation_driver(ShopTranslations)
             .plugin::<StockAlerts>()
     }
-    //#endregion integrations/http-api/1
 }
 
 pub mod api_only {
@@ -262,4 +289,18 @@ pub mod coupons {
         }
     }
     //#endregion integrations/http-api/10
+}
+
+pub mod settings {
+    //#region integrations/http-api/settings
+    use halogen::api::Api;
+    use laravel::rate_limit::Limit;
+
+    pub fn api() -> Api {
+        Api::new()
+            .search()
+            .rate_limit(Limit::per_minute(300))
+            .write_rate_limit(Limit::per_minute(60))
+    }
+    //#endregion integrations/http-api/settings
 }

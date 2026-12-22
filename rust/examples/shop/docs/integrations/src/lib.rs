@@ -1,4 +1,4 @@
-//! The samples of docs/integrations, which the pages include by region.
+//! The samples of docs/ai-and-api, which the pages include by region.
 
 // The samples keep the reader's private items, which nothing calls.
 #![allow(dead_code)]
@@ -12,4 +12,5 @@ pub mod assistant;
 pub mod http_api;
 pub mod mcp_server;
 pub mod oauth;
+pub mod resource_access;
 pub mod screens;

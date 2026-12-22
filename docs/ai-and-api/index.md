@@ -1,45 +1,80 @@
 ---
 title: Introduction
-description: Choose how people, AI clients and scripts work with the same records, and decide which operations each can use.
+description: Let your team ask an assistant about their records, and let AI apps and scripts work with the same data.
 type: explanation
 related:
-  - integrations/resource-access
-  - integrations/mcp-server
-  - integrations/http-api
-  - integrations/assistant
+  - ai-and-api/resource-access
+  - ai-and-api/assistant
+  - ai-and-api/mcp-server
+  - ai-and-api/http-api
 prerequisites:
-  - users-and-access/authorization
+  - users/authorization
 ---
 
-Shop's staff can ship an open order from its page. To let a warehouse script ship orders, expose the action through the [HTTP API](http-api.md). To let staff ask for the same change in words, offer the action to AI.
+## Introduction
 
-## One panel, three interfaces [#three-doors]
+Your team opens the panel in a browser. This section covers the other ways to reach the same records: an assistant beside the page, AI apps such as Claude, and scripts.
 
-The panel serves pages to people, tools to models and JSON to scripts. Choose where the request starts.
+The assistant is the one your team sees. It answers questions about your records and proposes changes for the user to approve. You may add it to a panel in a few lines:
 
-| Caller | Entry point | Identity | Result |
-|---|---|---|---|
-| Panel user | `/admin/orders` | Browser session | Page, field errors or toast |
-| [Assistant](assistant.md) beside the page | `/admin/assistant/conversations` | Same session | Streamed answer, proposed change or [screen](screens.md) |
-| External AI client | [MCP server](mcp-server.md) at `/admin/mcp` | Bearer token | Tool result |
-| Warehouse script | [HTTP API](http-api.md) at `/admin/api/orders` | Bearer token | JSON and HTTP status |
+::include[../../rust/examples/shop/docs/integrations/src/assistant.rs#integrations/assistant/turn-on]{meta='title="src/admin/mod.rs"'}
 
-The assistant and MCP clients share the resource's [AI access](resource-access.md) declaration. Resources allow reads by default. Review every resource before enabling either service. The HTTP API starts with every operation closed.
+::include[../../go/examples/shop/docs/integrations/assistant/admin/turn_on.go#integrations/assistant/turn-on]{meta='title="admin/panel.go"'}
 
-For example, expose the record action `MarkAsShipped` to AI and the bulk action `MarkSelectedAsShipped` to the API. Staff can ask the assistant about one order while a script processes a shipment. Neither declaration changes the buttons on the order page.
+You also need a table for the conversations and a key from an AI provider. The [assistant page](assistant.md) explains both.
 
-## Who can ship an order
+## Choosing what you need [#three-doors]
 
-Start with the [policy](../users-and-access/authorization.md). Shop checks that the order is open when someone tries to ship it. Each interface runs the action as the user, with the same record scope and authorization. A request outside the user's record scope sees a missing order.
+Start from who, or what, will use your records:
 
-For a client, the resource must also expose the action and the credential must grant `actions` on `orders`. Issue a [personal access token](access.md) for a script or let a client ask its user for [OAuth consent](oauth.md). In a [panel with tenants](../users-and-access/tenancy.md), use the tenant's URL and check membership as well as the grant.
+| Who asks | What to add | How they sign in |
+|---|---|---|
+| Your team, inside the panel | The [assistant](assistant.md) | They are already logged in |
+| Your team, from an AI app such as Claude | The [MCP server](mcp-server.md), at `/admin/mcp` | [OAuth](oauth.md) or an [access token](access-tokens.md) |
+| A script or another service | The [HTTP API](http-api.md), at `/admin/api` | An [access token](access-tokens.md) or [OAuth](oauth.md) |
 
-The assistant needs no client token. It asks the user to approve every write. MCP requires confirmation for destructive operations. An HTTP request can commit a change directly, so put any review your script needs before the request.
+You may use one of them or all three in the same panel. None of them is on until you add it.
 
-## Why share the resource
+If you want an AI tool that helps you write code instead, see [AI coding agents](../getting-started/ai-coding-agents.md). That tool reads your project, and never your customers' records.
 
-Shipping changes the order's status and records when it shipped. Keeping that work in the action gives a script and a panel user the same result. A change to the policy reaches both. Form writes also reuse the resource's validation and [write hooks](../getting-started/how-it-works.md#writes).
+## Deciding what each one may do
 
-Each interface can still handle a stale edit in its own terms. A person sees a conflict on the form. A tool returns `stale`. A script gets `412` and the current entity tag. Read the changed values before retrying. The [activity log](../resources/activity-log.md) identifies the actor and the origin of a write.
+You decide on each resource, in two separate places:
 
-[Filament's AI guide](https://github.com/filamentphp/filament/blob/6.x/docs/01-introduction/03-ai.md) covers coding agents that help build a panel. Halogen's [development server](../getting-started/coding-agents.md) serves that purpose. Connect to the panel's MCP endpoint to work with records.
+- The :rust[`ai`]:go[`AI`] method covers the assistant and the MCP server. A resource without it may be read, and nothing else.
+- The :rust[`api`]:go[`API`] method covers the HTTP API. A resource without it is closed.
+
+For example, you may let the assistant ship one order at a time, and let a script ship a whole pallet. Neither choice changes the buttons your team sees on the page.
+
+:::warning
+Every resource of the panel can be read by the assistant and by AI apps as soon as you turn them on. [Choose what AI can do](resource-access.md) first, above all on resources that hold private data.
+:::
+
+## How your rules still apply
+
+Whoever asks, the request runs as one of your users. Halogen checks the same [policies](../users/authorization.md) as it does on the page. If a user may not delete an order, the assistant and their scripts can't delete it for them either.
+
+A few other things also stay the same:
+
+- A record outside the user's reach looks as if it doesn't exist.
+- A form's [validation rules](../forms/validation.md) check what a model or a script sends.
+- An action runs the same code as its button, so an order ships in one way.
+- The [hooks](../resources/lifecycle-hooks.md) around a save run here too.
+- The [activity log](../resources/activity-log.md) records who made a change and where it came from.
+
+With an app or a script, one more rule applies. The user chooses what the token may do, so it often allows less than the user's own account. To ship orders, for example, a token needs the `actions` scope.
+
+In a [panel with tenants](../users/tenancy.md), each tenant has its own address for the MCP server and the HTTP API. The user must also belong to that tenant.
+
+## Who approves a change
+
+The three differ in one way that matters. The assistant asks the user before it writes anything. An AI app asks before it deletes or unlinks a record, or runs an action that asks for confirmation. The HTTP API writes at once, so put any review before your script sends the request.
+
+Two people may change the same record at the same time. Your team sees a conflict on the form, an AI app gets the error `stale`, and a script gets the status `412`. The last two receive the current values and version along with the error, so they can decide what to do.
+
+## Where to go next
+
+1. Read [Choosing What AI Can Do](resource-access.md) and go through your resources.
+2. Add the [assistant](assistant.md), the [MCP server](mcp-server.md) or the [HTTP API](http-api.md).
+3. For the last two, let users connect with [access tokens](access-tokens.md) or [OAuth](oauth.md).
+4. Write a [test](../testing/plugins-and-apis.md) that proves what stays closed.
