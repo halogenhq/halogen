@@ -62,6 +62,7 @@
     "command_palette.placeholder": "Gõ tên trang, thao tác hoặc bản ghi…",
     "command_palette.empty": "Không có kết quả.",
     "command_palette.recent": "Bản ghi gần đây",
+    "command_palette.account": "Tài khoản",
     "command_palette.actions": "Thao tác",
     "command_palette.create": "Tạo :label",
     "command_palette.navigation": "Các trang",
@@ -72,7 +73,6 @@
     "command_palette.keys.escape": "Esc",
 
     "global_search.searching": "Đang tìm trong các bản ghi…",
-    "global_search.empty": "Không có bản ghi nào khớp",
     "global_search.throttled": "Bạn tìm quá nhiều lần. Hãy đợi một phút rồi gõ lại.",
     "global_search.failed": "Không tìm được trong các bản ghi.",
 

@@ -2,6 +2,7 @@ import {
     rememberedUrl,
     startsWords,
     storageOwnerKey,
+    trim,
     type NavigationItem,
     type Translator,
     isPanelUrl,
@@ -24,10 +25,11 @@ import {
     XIcon,
     ZapIcon,
 } from 'lucide-react';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { reachAssistant } from '@/components/assistant/assistant-button';
 import { GlobalSearchResults, RECORD_VALUE } from '@/components/global-search-results';
 import { AliasedIcon, Icon } from '@/components/icon';
+import { useMenuCommands } from '@/components/shell/menu-commands';
 import { Button } from '@/components/ui/button';
 import {
     Command,
@@ -82,9 +84,8 @@ function searchStatus(t: Translator, state: GlobalSearchState, count: number, ot
         case 'failed':
             return t('global_search.failed');
         case 'found':
-            // With no command at all, the list's empty state speaks instead.
-            if (count > 0) return t('controls.results', { count });
-            return others > 0 ? t('global_search.empty') : '';
+            // Heard alone, since the list shows them. With no command at all, its empty state speaks instead.
+            return count + others > 0 ? t('controls.results', { count: count || others }) : '';
         case 'idle':
             return '';
     }
@@ -110,12 +111,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
         pending.current = run;
         onOpenChange(false);
     };
-    const visit = (url: string, newTab = false) =>
-        select(() => {
-            if (newTab) window.open(url, '_blank', 'noopener,noreferrer');
-            else if (isPanelUrl(url, panel.path)) router.visit(rememberedUrl({ auth, panel }, url));
-            else window.location.assign(url);
-        });
+    const go = (url: string, newTab = false) => {
+        if (newTab) window.open(url, '_blank', 'noopener,noreferrer');
+        else if (isPanelUrl(url, panel.path)) router.visit(rememberedUrl({ auth, panel }, url));
+        else window.location.assign(url);
+    };
+    const visit = (url: string, newTab?: boolean) => select(() => go(url, newTab));
     // A simple resource's list opens its create modal over itself, keeping its query, rather than loading again.
     const create = (target: string) =>
         pathnameOf(target) === pathnameOf(url) && new URL(target, 'http://localhost').searchParams.has('create')
@@ -134,6 +135,8 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             {place && <Detail>{place}</Detail>}
         </CommandItem>
     );
+    const [isSearching, setSearching] = useState(false);
+    const menus = useMenuCommands(isSearching, go);
     const creatable = panel.creatableResources ?? [];
     // The records' commands, each result's and its actions', which the status leaves out of the other commands' count.
     const recordCommands = search.groups.reduce(
@@ -143,137 +146,170 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     );
 
     return (
-        <CommandDialog
-            open={open}
-            onOpenChange={onOpenChange}
-            onOpenChangeComplete={(isOpen) => {
-                if (isOpen) return;
-                // The palette opens again on an empty field, so it forgets the last search's records.
-                search.setQuery('');
-                const run = pending.current;
-                pending.current = null;
-                run?.();
-            }}
-            title={t('command_palette.title')}
-            description={t('command_palette.description')}
-            className="command-menu max-sm:top-0 max-sm:max-w-none max-sm:rounded-t-none! sm:max-w-lg"
-        >
-            <Command filter={filter} status={search.status} announcement={announcement} onQueryChange={search.setQuery}>
-                <SearchInput placeholder={t('command_palette.placeholder')} />
-                {search.isEnabled && (
-                    <CommandStatus
-                        className={cn(
-                            'px-3 pt-2 text-xs text-muted-foreground empty:hidden',
-                            search.state === 'found' && search.count > 0 && 'sr-only',
-                        )}
-                    >
-                        {(state) => searchStatus(t, search.state, search.count, state.count - recordCommands)}
-                    </CommandStatus>
-                )}
-                <CommandEmpty>
-                    {(state) => (state.empty && !state.loading ? t('command_palette.empty') : null)}
-                </CommandEmpty>
-                {/* Composed commands keep this order: what a search finds before what it creates. */}
-                <CommandList>
-                    {recent.length > 0 && (
-                        <CommandGroup heading={t('command_palette.recent')}>
-                            {recent.map((record) => (
-                                <CommandItem
-                                    key={`${record.slug}/${record.key}`}
-                                    value={`recent:${record.slug}/${record.key}`}
-                                    label={record.title}
-                                    keywords={[record.label]}
-                                    onSelect={() => visit(recentRecordUrl(panel.path, record))}
-                                >
-                                    <HistoryIcon />
-                                    <Title>{record.title}</Title>
-                                    <Detail>{record.label}</Detail>
-                                </CommandItem>
-                            ))}
-                        </CommandGroup>
-                    )}
-                    <CommandGroup heading={t('command_palette.navigation')}>
-                        {!panel.homeUrl && (
-                            <CommandItem
-                                value={`page:${panel.path}`}
-                                label={t('pages.dashboard.title')}
-                                onSelect={() => visit(panel.path || '/')}
-                            >
-                                <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
-                                <Title>{t('pages.dashboard.title')}</Title>
-                            </CommandItem>
-                        )}
-                        {(panel.navigation ?? []).flatMap((group) =>
-                            group.items.flatMap((item) => [
-                                navigationItem(item, group.label),
-                                ...(item.children ?? []).map((child) => navigationItem(child, item.label)),
-                            ]),
-                        )}
-                    </CommandGroup>
-                    <GlobalSearchResults groups={search.groups} visit={visit} />
-                    {(creatable.length > 0 || actions.length > 0) && (
-                        <CommandGroup heading={t('command_palette.actions')}>
-                            {creatable.map((resource) => {
-                                const label = t('command_palette.create', { label: resource.modelLabel });
-                                return (
-                                    <CommandItem
-                                        key={resource.url}
-                                        value={`create:${resource.url}`}
-                                        label={label}
-                                        onSelect={() => create(resource.url)}
-                                    >
-                                        <PlusIcon />
-                                        <Title>{label}</Title>
-                                    </CommandItem>
-                                );
-                            })}
-                            {actions.map((action) => {
-                                const keys = availableKeys(action.keys);
-                                return (
-                                    <CommandItem
-                                        key={action.id}
-                                        value={`action:${action.id}`}
-                                        label={action.label}
-                                        shortcut={keys || undefined}
-                                        disabled={!(action.isEnabled?.() ?? true)}
-                                        onSelect={() => select(action.run)}
-                                    >
-                                        <ZapIcon />
-                                        <Title>{action.label}</Title>
-                                        {keys && <CommandShortcut />}
-                                    </CommandItem>
-                                );
-                            })}
-                        </CommandGroup>
-                    )}
-                    {panel.assistant && (
-                        <CommandGroup heading={t('assistant.title')}>
-                            <CommandItem
-                                value="assistant"
-                                label={t('assistant.ask')}
-                                onSelect={() => select(reachAssistant)}
-                            >
-                                <MessageSquareTextIcon />
-                                <Title>{t('assistant.ask')}</Title>
-                            </CommandItem>
-                        </CommandGroup>
-                    )}
-                    <CommandGroup heading={t('command_palette.help')}>
-                        <CommandItem
-                            value="shortcuts"
-                            label={t('shortcuts.title')}
-                            shortcut="?"
-                            onSelect={() => select(onShowShortcuts)}
+        <>
+            <CommandDialog
+                open={open}
+                onOpenChange={onOpenChange}
+                onOpenChangeComplete={(isOpen) => {
+                    if (isOpen) return;
+                    // The palette opens again on an empty field, so it forgets the last search's records.
+                    search.setQuery('');
+                    setSearching(false);
+                    const run = pending.current;
+                    pending.current = null;
+                    run?.();
+                }}
+                title={t('command_palette.title')}
+                description={t('command_palette.description')}
+                className="command-menu max-sm:top-0 max-sm:max-w-none max-sm:rounded-t-none! sm:max-w-lg"
+            >
+                <Command
+                    filter={filter}
+                    status={search.status}
+                    announcement={announcement}
+                    onQueryChange={(query, details) => {
+                        setSearching(trim(query) !== '');
+                        search.setQuery(query, details);
+                    }}
+                >
+                    <SearchInput placeholder={t('command_palette.placeholder')} />
+                    {search.isEnabled && (
+                        <CommandStatus
+                            className={cn(
+                                'px-3 pt-2 text-xs text-muted-foreground empty:hidden',
+                                search.state === 'found' && 'sr-only',
+                            )}
                         >
-                            <KeyboardIcon />
-                            <Title>{t('shortcuts.title')}</Title>
-                            <CommandShortcut />
-                        </CommandItem>
-                    </CommandGroup>
-                </CommandList>
-                <KeyHints />
-            </Command>
-        </CommandDialog>
+                            {(state) => searchStatus(t, search.state, search.count, state.count - recordCommands)}
+                        </CommandStatus>
+                    )}
+                    <CommandEmpty>
+                        {(state) => (state.empty && !state.loading ? t('command_palette.empty') : null)}
+                    </CommandEmpty>
+                    {/* Composed commands keep this order: what a search finds before what it creates. */}
+                    <CommandList>
+                        {recent.length > 0 && (
+                            <CommandGroup heading={t('command_palette.recent')}>
+                                {recent.map((record) => (
+                                    <CommandItem
+                                        key={`${record.slug}/${record.key}`}
+                                        value={`recent:${record.slug}/${record.key}`}
+                                        label={record.title}
+                                        keywords={[record.label]}
+                                        onSelect={() => visit(recentRecordUrl(panel.path, record))}
+                                    >
+                                        <HistoryIcon />
+                                        <Title>{record.title}</Title>
+                                        <Detail>{record.label}</Detail>
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
+                        )}
+                        <CommandGroup heading={t('command_palette.navigation')}>
+                            {!panel.homeUrl && (
+                                <CommandItem
+                                    value={`page:${panel.path}`}
+                                    label={t('pages.dashboard.title')}
+                                    onSelect={() => visit(panel.path || '/')}
+                                >
+                                    <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
+                                    <Title>{t('pages.dashboard.title')}</Title>
+                                </CommandItem>
+                            )}
+                            {(panel.navigation ?? []).flatMap((group) =>
+                                group.items.flatMap((item) => [
+                                    navigationItem(item, group.label),
+                                    ...(item.children ?? []).map((child) => navigationItem(child, item.label)),
+                                ]),
+                            )}
+                        </CommandGroup>
+                        <GlobalSearchResults groups={search.groups} visit={visit} />
+                        {(creatable.length > 0 || actions.length > 0) && (
+                            <CommandGroup heading={t('command_palette.actions')}>
+                                {creatable.map((resource) => {
+                                    const label = t('command_palette.create', { label: resource.modelLabel });
+                                    return (
+                                        <CommandItem
+                                            key={resource.url}
+                                            value={`create:${resource.url}`}
+                                            label={label}
+                                            onSelect={() => create(resource.url)}
+                                        >
+                                            <PlusIcon />
+                                            <Title>{label}</Title>
+                                        </CommandItem>
+                                    );
+                                })}
+                                {actions.map((action) => {
+                                    const keys = availableKeys(action.keys);
+                                    return (
+                                        <CommandItem
+                                            key={action.id}
+                                            value={`action:${action.id}`}
+                                            label={action.label}
+                                            shortcut={keys || undefined}
+                                            disabled={!(action.isEnabled?.() ?? true)}
+                                            onSelect={() => select(action.run)}
+                                        >
+                                            <ZapIcon />
+                                            <Title>{action.label}</Title>
+                                            {keys && <CommandShortcut />}
+                                        </CommandItem>
+                                    );
+                                })}
+                            </CommandGroup>
+                        )}
+                        {menus.groups.map(
+                            ({ heading, commands }) =>
+                                commands.length > 0 && (
+                                    <CommandGroup key={heading} heading={heading}>
+                                        {commands.map((command) => (
+                                            <CommandItem
+                                                key={command.value}
+                                                value={command.value}
+                                                label={command.label}
+                                                keywords={command.detail ? [command.detail] : undefined}
+                                                data-checked={command.isCurrent}
+                                                onSelect={() => select(command.run)}
+                                            >
+                                                {command.icon}
+                                                <Title>{command.label}</Title>
+                                                {command.detail && <Detail>{command.detail}</Detail>}
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                ),
+                        )}
+                        {panel.assistant && (
+                            <CommandGroup heading={t('assistant.title')}>
+                                <CommandItem
+                                    value="assistant"
+                                    label={t('assistant.ask')}
+                                    onSelect={() => select(reachAssistant)}
+                                >
+                                    <MessageSquareTextIcon />
+                                    <Title>{t('assistant.ask')}</Title>
+                                </CommandItem>
+                            </CommandGroup>
+                        )}
+                        <CommandGroup heading={t('command_palette.help')}>
+                            <CommandItem
+                                value="shortcuts"
+                                label={t('shortcuts.title')}
+                                shortcut="?"
+                                onSelect={() => select(onShowShortcuts)}
+                            >
+                                <KeyboardIcon />
+                                <Title>{t('shortcuts.title')}</Title>
+                                <CommandShortcut />
+                            </CommandItem>
+                        </CommandGroup>
+                    </CommandList>
+                    <KeyHints />
+                </Command>
+            </CommandDialog>
+            {menus.modals}
+        </>
     );
 }
 
