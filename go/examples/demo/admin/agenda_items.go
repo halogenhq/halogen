@@ -51,10 +51,10 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 		Form(func(a *models.AgendaItem) *form.Form {
 			return form.New(
 				form.NewTextInput(&a.Title).Required().MaxLength(255),
-				form.NewTimePicker(&a.StartsAt).Required().MinutesStep(5),
-				form.NewTextInput(&a.Minutes).MinValue(5).MaxValue(240),
+				form.NewTimePicker(&a.StartsAt).Required().MinutesStep(5).ColumnSpan(1),
+				form.NewTextInput(&a.Minutes).MinValue(5).MaxValue(240).ColumnSpan(1),
 				form.NewToggle(&a.Confirmed).HelperText("Agreed with its speaker: it can move, but not go."),
-			)
+			).Columns(2)
 		}).
 		Table(func(a *models.AgendaItem) *table.Table {
 			return table.New(

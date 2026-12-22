@@ -66,7 +66,8 @@ func Meetups() *Resource[models.Meetup] {
 					EnumColors(models.MeetupKinds...).
 					EnumIcons(models.MeetupKinds...).
 					Default(models.MeetupKindTalk).
-					Grouped(),
+					Grouped().
+					ColumnSpan(1),
 				// Masterclasses are by invitation: the form shows the level but
 				// can't choose it.
 				form.NewSelect(&m.Level).
@@ -75,7 +76,9 @@ func Meetups() *Resource[models.Meetup] {
 						form.NewOptionGroup("Hands-on").EnumOptions(models.LevelBeginner, models.LevelIntermediate),
 						form.NewOptionGroup("Deep dives").EnumOptions(models.LevelAdvanced, models.LevelMasterclass),
 					).
-					DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }),
+					DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }).
+					Default(models.LevelOpen).
+					ColumnSpan(1),
 				form.NewGroup().Columns(2).ColumnSpanFull().Schema(
 					// Venues book their rooms by the quarter hour, and the
 					// registration closes on one too.
@@ -129,13 +132,14 @@ func Meetups() *Resource[models.Meetup] {
 					MaxLength(255).
 					VisibleWhen(form.Field(&m.Online).IsTrue().And(form.Field(&m.StreamURL).Filled())).
 					ColumnSpanFull(),
-				form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited"),
+				form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited").ColumnSpan(1),
 				// Sponsors' seats come out of the room's capacity, which an
 				// unlimited meetup lacks.
 				form.NewTextInput(&m.ReservedSeats).
 					MinValue(0).
 					LTE(&m.Capacity).
-					VisibleWhen(form.Field(&m.Capacity).Filled()),
+					VisibleWhen(form.Field(&m.Capacity).Filled()).
+					ColumnSpan(1),
 				// The organiser sees at once when the sponsors' seats leave none
 				// for public registration.
 				form.NewCallout("Sponsors hold every seat").
@@ -143,14 +147,15 @@ func Meetups() *Resource[models.Meetup] {
 					Status(schema.StatusWarning).
 					VisibleWhen(form.Field(&m.ReservedSeats).GTEField(form.Field(&m.Capacity))).
 					ColumnSpanFull(),
-				form.NewSelect(&m.Paid).Boolean().Label("Paid entry").Default(false),
+				form.NewSelect(&m.Paid).Boolean().Label("Paid entry").Default(false).ColumnStart(schema.Responsive[int]{Default: new(1)}).ColumnSpan(1),
 				form.NewTextInput(&m.Price).
 					Money("VND").
 					MinValue(10_000).
 					MultipleOf(1_000).
 					RequiredWhen(form.Field(&m.Paid).IsTrue()).
 					DisabledWhen(form.Field(&m.Paid).IsTrue().Not()).
-					ProhibitedUnless(&m.Paid, true),
+					ProhibitedUnless(&m.Paid, true).
+					ColumnSpan(1),
 				form.NewFieldset("Discovery").WithoutBorder().ColumnSpanFull().Schema(
 					// The editors' topics in the reader's language, which
 					// the list filters by.

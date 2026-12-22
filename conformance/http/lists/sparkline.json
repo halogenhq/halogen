@@ -73,7 +73,7 @@
                 "props": {
                     "resource": {
                         "infolist": {
-                            "components": { "$contains": [{ "component": "SparklineEntry", "name": "meetups_trend_starts_at", "label": "Meetups per month", "columnSpan": "$any" }] },
+                            "components": { "$contains": [{ "component": "SparklineEntry", "name": "meetups_trend_starts_at", "label": "Meetups per month" }] },
                             "$etc": true
                         },
                         "$etc": true

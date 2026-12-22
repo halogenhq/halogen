@@ -942,7 +942,7 @@ impl halogen::ResourceHooks for PostResource {
 
     /// The editor publishes, hands over and opens the original of the post they're reading or
     /// editing, as from its row, and previews it as the website will show it. The post's tabs lead
-    /// to its View page.
+    /// to its other pages.
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
         Self::post_header(actions).add::<DeleteAction>()
     }

@@ -24,7 +24,6 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
             .past_label("Approved")
             .icon(Icon::Check)
             .color(Color::Success)
-            .icon_button()
             .tooltip("Show on the website")
             .modal_heading_with(|comment| lang::get!("Approve :author's comment?", author = comment.author_name))
             .content(Infolist::new().components((
@@ -68,8 +67,8 @@ impl BulkAction<CommentResource> for ApproveSelected {
 
     fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
         definition
-            .past_label("Approved")
             .label("Approve")
+            .past_label("Approved")
             .visible_with(|comment| comment.status != CommentStatus::Approved)
             .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Approved))
             .undoable()

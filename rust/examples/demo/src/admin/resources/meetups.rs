@@ -162,7 +162,8 @@ impl halogen::ResourceHooks for MeetupResource {
                     .colors(MeetupKind::colors())
                     .icons(MeetupKind::icons())
                     .default(MeetupKind::Talk)
-                    .grouped(),
+                    .grouped()
+                    .column_span(1),
                 // Masterclasses are by invitation: the form shows the level but can't choose it.
                 Select::new(Meetup::level)
                     .options(levels([Level::Open]))
@@ -170,7 +171,9 @@ impl halogen::ResourceHooks for MeetupResource {
                         ("Hands-on", levels([Level::Beginner, Level::Intermediate])),
                         ("Deep dives", levels([Level::Advanced, Level::Masterclass])),
                     ])
-                    .disabled_options_with(|level| level == "masterclass"),
+                    .disabled_options_with(|level| level == "masterclass")
+                    .default(Level::Open)
+                    .column_span(1),
                 Group::new().columns(2).column_span_full().schema((
                     // Venues book their rooms by the quarter hour, and the registration closes on one too.
                     DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
@@ -221,26 +224,36 @@ impl halogen::ResourceHooks for MeetupResource {
                     .max_length(255)
                     .visible_when(field(Meetup::online).is_true().and(field(Meetup::stream_url).filled()))
                     .column_span_full(),
-                TextInput::new(Meetup::capacity).min_value(1).placeholder("Unlimited"),
+                TextInput::new(Meetup::capacity)
+                    .min_value(1)
+                    .placeholder("Unlimited")
+                    .column_span(1),
                 // Sponsors' seats come out of the room's capacity, which an unlimited meetup lacks.
                 TextInput::new(Meetup::reserved_seats)
                     .min_value(0)
                     .lte(Meetup::capacity)
-                    .visible_when(field(Meetup::capacity).filled()),
+                    .visible_when(field(Meetup::capacity).filled())
+                    .column_span(1),
                 // The organiser sees at once when the sponsors' seats leave none for public registration.
                 Callout::new("Sponsors hold every seat")
                     .description("Public registration has no seats left until the capacity grows.")
                     .status(Status::Warning)
                     .visible_when(field(Meetup::reserved_seats).gte(field(Meetup::capacity)))
                     .column_span_full(),
-                Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
+                Select::new(Meetup::paid)
+                    .boolean()
+                    .label("Paid entry")
+                    .default(false)
+                    .column_start(1)
+                    .column_span(1),
                 TextInput::new(Meetup::price)
                     .money("VND")
                     .min_value(10_000)
                     .multiple_of(1_000)
                     .required_when(field(Meetup::paid).is_true())
                     .disabled_when(field(Meetup::paid).is_true().not())
-                    .prohibited_unless(Meetup::paid, true),
+                    .prohibited_unless(Meetup::paid, true)
+                    .column_span(1),
             ))
             .components((
                 Fieldset::new("Discovery").without_border().column_span_full().schema((
