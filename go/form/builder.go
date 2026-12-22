@@ -144,7 +144,7 @@ func (b *Builder) WithoutReordering() *Builder {
 // ReorderableWithButtons gives each block buttons that move it up and down
 // too.
 func (b *Builder) ReorderableWithButtons() *Builder {
-	b.reorderableWithButtons = true
+	b.withoutReordering, b.reorderableWithButtons = false, true
 
 	return b
 }

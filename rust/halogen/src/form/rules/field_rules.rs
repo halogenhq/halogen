@@ -144,7 +144,7 @@ impl FieldRules {
 
     pub(crate) fn add_with_keyword(&mut self, kind: RuleKind, rule: Rule, keyword: &str, value: Value) {
         self.json_keyword(keyword, value);
-        self.add(kind, rule);
+        self.replace(kind, rule);
     }
 
     pub(crate) fn json_keyword(&mut self, keyword: &str, value: Value) {
@@ -221,12 +221,12 @@ impl FieldRules {
 
     pub(crate) fn max_length(&mut self, max: usize) {
         self.max_length = Some(max);
-        self.add(RuleKind::MaxLength, Rule::max_length(max));
+        self.replace(RuleKind::MaxLength, Rule::max_length(max));
     }
 
     pub(crate) fn min_length(&mut self, min: usize) {
         self.min_length = Some(min);
-        self.add(RuleKind::MinLength, Rule::min_length(min));
+        self.replace(RuleKind::MinLength, Rule::min_length(min));
     }
 
     pub(crate) fn regex(&mut self, pattern: &str) {

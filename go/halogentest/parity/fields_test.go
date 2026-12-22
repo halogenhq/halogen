@@ -21,6 +21,7 @@ func init() {
 		"v1/select-choices.json":             selectChoices,
 		"v1/choice-defaults.json":            choiceDefaults,
 		"v1/zero-limits.json":                zeroLimits,
+		"v1/repeated-setters.json":           repeatedSetters,
 		"v1/select-search-results.json":      selectSearchResults,
 		"v1/morph-to-select.json":            morphToSelect,
 		"v1/tree-select.json":                treeSelect,
@@ -239,6 +240,35 @@ func zeroLimits(t testing.TB) []conformance.Parts {
 				form.NewRepeater(&p.Credits).MaxItems(0).Schema(func(c *credit) []form.Component {
 					return []form.Component{form.NewTextInput(&c.Name).Required()}
 				}))
+		}))},
+	}
+}
+
+type repeated struct {
+	ID        int64             `json:"id"`
+	Category  *string           `json:"category"`
+	EmbargoOn *date.Date        `json:"embargo_on"`
+	Tags      db.JSON[[]string] `json:"tags"`
+	Credits   db.JSON[[]credit] `json:"credits"`
+}
+
+func repeatedSetters(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Form: new(formOf(t, func(p *repeated) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Category).MaxLength(40).MaxLength(20).Datalist("Rust").Datalist("Laravel"),
+				form.NewDatePicker(&p.EmbargoOn).
+					MinDate(date.Date{Year: 2026, Month: 1, Day: 1}).
+					MinDate(date.Date{Year: 2025, Month: 1, Day: 1}).
+					MaxDate(date.Date{Year: 2026, Month: 12, Day: 31}).
+					MaxDate(date.Date{Year: 2027, Month: 6, Day: 30}),
+				form.NewTagsInput(&p.Tags).Suggestions("rust").Suggestions("ops").Default("rust"),
+				form.NewRepeater(&p.Credits).
+					WithoutReordering().
+					ReorderableWithButtons().
+					Schema(func(c *credit) []form.Component {
+						return []form.Component{form.NewTextInput(&c.Name).Required()}
+					}))
 		}))},
 	}
 }

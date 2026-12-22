@@ -129,9 +129,9 @@ impl<M> TagsInput<M> {
         }
     }
 
-    /// Offers `suggestions` as the user types. The user may still add other tags.
+    /// Offers `suggestions` as the user types, after those that the input offers. The user may still add other tags.
     pub fn suggestions<S: Into<String>>(mut self, suggestions: impl IntoIterator<Item = S>) -> Self {
-        self.spec.suggestions = suggestions.into_iter().map(Into::into).collect();
+        self.spec.suggestions.extend(suggestions.into_iter().map(Into::into));
         self
     }
 
@@ -150,13 +150,33 @@ impl<M> TagsInput<M> {
     /// Adds the tag typed so far on each of `keys` too, besides Enter, such as
     /// `[SplitKey::Tab, SplitKey::Comma]`.
     pub fn split_keys(mut self, keys: impl IntoIterator<Item = SplitKey>) -> Self {
-        self.spec.split_keys = keys.into_iter().collect();
+        self.spec.split_keys.extend(keys);
         self
     }
 
     /// Colors the tags' chips, such as `Color::Info`. They are neutral by default.
     pub fn color(mut self, color: Color) -> Self {
         self.spec.color = Some(color);
+        self
+    }
+
+    /// Sets the tags the create page starts with. A create also writes them when the input leaves the
+    /// field out, such as `["rust"]`.
+    pub fn default<T: Into<String>>(mut self, tags: impl IntoIterator<Item = T>) -> Self {
+        self.spec.field.set_default(tag_list(tags));
+        self
+    }
+
+    /// Sets the tags the create page starts with for the user who opens it, which `default` gives, as
+    /// in `default_with(|user: &User| [user.team.clone()])`. A create also writes them when the input
+    /// leaves the field out, as with [`default`](Self::default).
+    pub fn default_with<U, I, T>(mut self, default: impl Fn(&U) -> I + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        I: IntoIterator<Item = T>,
+        T: Into<String>,
+    {
+        self.spec.field.set_default_with(default, |tags| Some(tag_list(tags)));
         self
     }
 
@@ -245,6 +265,10 @@ impl TagsInputSpec {
 
 field!(TagsInput, TagsInputSpec);
 trimmed!(TagsInput);
+
+fn tag_list<T: Into<String>>(tags: impl IntoIterator<Item = T>) -> Value {
+    Value::Array(tags.into_iter().map(|tag| Value::String(tag.into())).collect())
+}
 
 fn tags<'a>(text: &'a str, separator: &'a str) -> impl Iterator<Item = &'a str> {
     text.split(separator).map(str::trim).filter(|tag| !tag.is_empty())

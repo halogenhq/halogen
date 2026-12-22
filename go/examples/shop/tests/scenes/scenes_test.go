@@ -316,6 +316,7 @@ var scenes = map[string]func() resource{
 	"forms/tags-input/1":                                    customer(tagsinput.TagsForm),
 	"forms/tags-input/3":                                    product(tagsinput.KeywordsForm),
 	"forms/tags-input/suggestions":                          customer(tagsinput.SuggestedTagsForm),
+	"forms/tags-input/default":                              customer(tagsinput.WholesaleTagsForm),
 	"forms/tags-input/5":                                    customer(tagsinput.HashTagsForm),
 	"forms/tags-input/6":                                    customer(tagsinput.CustomerTagsForm),
 	"forms/tags-input/7":                                    customer(tagsinput.ColoredTagsForm),

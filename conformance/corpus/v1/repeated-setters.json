@@ -1,0 +1,85 @@
+{
+    "description": "Setters called twice: a value's second call replaces the first, a list's adds to it, and the buttons that move an item let the user move it.",
+    "cases": [
+        {
+            "name": "two lengths, two dates, two lists of suggestions and a repeater that moves its items after all",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "category",
+                        "label": "Category",
+                        "required": false,
+                        "maxLength": 20,
+                        "datalist": [
+                            "Rust",
+                            "Laravel"
+                        ]
+                    },
+                    {
+                        "component": "DateTimePicker",
+                        "inputWidth": "11rem",
+                        "name": "embargo_on",
+                        "label": "Embargo on",
+                        "required": false,
+                        "withoutTime": true,
+                        "minDate": "2025-01-01",
+                        "maxDate": "2027-06-30"
+                    },
+                    {
+                        "component": "TagsInput",
+                        "name": "tags",
+                        "label": "Tags",
+                        "required": false,
+                        "default": [
+                            "rust"
+                        ],
+                        "suggestions": [
+                            "rust",
+                            "ops"
+                        ]
+                    },
+                    {
+                        "component": "Repeater",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": true,
+                                "name": "name",
+                                "label": "Name"
+                            }
+                        ],
+                        "name": "credits",
+                        "label": "Credits",
+                        "columns": {
+                            "default": 1
+                        },
+                        "required": false,
+                        "default": [],
+                        "reorderableWithButtons": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Category"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Tags"
+                },
+                {
+                    "text": "Credits"
+                }
+            ]
+        }
+    ]
+}

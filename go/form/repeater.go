@@ -348,7 +348,7 @@ func (r *Repeater) WithoutReordering() *Repeater {
 // ReorderableWithButtons gives each item buttons that move it up and down
 // too.
 func (r *Repeater) ReorderableWithButtons() *Repeater {
-	r.reorderableWithButtons = true
+	r.withoutReordering, r.reorderableWithButtons = false, true
 
 	return r
 }

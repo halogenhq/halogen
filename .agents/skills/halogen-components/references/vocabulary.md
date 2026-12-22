@@ -205,6 +205,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 - **Data and identities** such as option values, storage names, URLs, CSS lengths and formats stay strings. Keep the identity of a translated control stable across locales.
 - **Lengths of time** take `impl Into<laravel::time::ZonedDateTimeArithmetic>`, including a `Span` such as `30.days()` or a `std::time::Duration`, and `time.Duration` in Go. Use `code_expiry` and `CodeExpiry`, `retention` and `Retention`. Leave units out of names.
 - **Other units** belong in the argument too. `min_size`, `max_size` and `file_attachments_max_size` take kilobytes, as do `MinSize`, `MaxSize` and `FileAttachmentsMaxSize`. `daily_token_budget` and `DailyTokenBudget` count tokens.
+- **Called again**, a setter of one value replaces the first, such as `max_length` or `MinDate`, on the page and in the rule that the server runs. A setter of a list adds to it, such as `options`, `swatches` or `DisabledDates`.
 - **Additive settings** collect one contribution at a time, including navigation groups, plugin assets and `content_security_policy(directive, sources)` or `ContentSecurityPolicy(directive, sources...)`. A plugin can't replace a host's single choice such as `content_security_policy_report_to` or `content_security_policy_report_to_panel`.
 - **Only the host** may weaken security or send panel data out. Reject a plugin's `guest_access`, `without_session_lock` or `assistant` at boot with `BootChecks::host_only` or `bootChecks.hostOnly`.
 

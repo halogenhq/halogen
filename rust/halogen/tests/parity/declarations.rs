@@ -3110,6 +3110,33 @@ fn zero_limits() -> Vec<Built> {
     )]
 }
 
+fn repeated_setters() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                TextInput::new(Post::category)
+                    .max_length(40)
+                    .max_length(20)
+                    .datalist(["Rust"])
+                    .datalist(["Laravel"]),
+                DatePicker::new(Post::embargo_on)
+                    .min_date(date(2026, 1, 1))
+                    .min_date(date(2025, 1, 1))
+                    .max_date(date(2026, 12, 31))
+                    .max_date(date(2027, 6, 30)),
+                TagsInput::new(Post::tags)
+                    .suggestions(["rust"])
+                    .suggestions(["ops"])
+                    .default(["rust"]),
+                Repeater::new(Post::credits)
+                    .without_reordering()
+                    .reorderable_with_buttons()
+                    .schema(|item: Form<Credit>| item.components((TextInput::new(Credit::name).required(),))),
+            ))
+            .to_schema(),
+    )]
+}
+
 fn select_search_results() -> Vec<Built> {
     vec![Built::form(
         Form::<Post>::new()
@@ -3591,6 +3618,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("select-choices", select_choices),
         ("choice-defaults", choice_defaults),
         ("zero-limits", zero_limits),
+        ("repeated-setters", repeated_setters),
         ("select-search-results", select_search_results),
         ("codes", codes),
         ("morph-to-select", morph_to_select),

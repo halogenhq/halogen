@@ -602,6 +602,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_rich_fields::tags_input::suggestions::form(Form::new())),
         ),
         (
+            "forms/tags-input/default",
+            form_scene(forms_rich_fields::tags_input::default::form(Form::new())),
+        ),
+        (
             "forms/tags-input/5",
             form_scene(forms_rich_fields::tags_input::tag_prefix::form(Form::new())),
         ),
