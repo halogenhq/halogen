@@ -7,7 +7,16 @@ The application's health checks on a page of a [Halogen](https://github.com/halo
 | [Laravel Rust](rust/README.md) | `halogen-health` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-health/go` |
 
-Neither package has a release yet. Each language's README has its installation from this repository, its settings, its compatibility and its tests.
+## Installation
+
+The plugin requires Halogen 0.6 on Laravel 0.5.
+
+```shell
+cargo add halogen-health
+go get github.com/halogenhq/halogen-health/go
+```
+
+Each language's README has its setup, its settings, its compatibility and its tests.
 
 The plugin draws with Halogen's own pages, widgets and tables, so it has no frontend of its own and runs on every renderer. It speaks English and Vietnamese, the same in Rust and Go. Its checks go by the same names in Rust and Go too, `HealthPolicy::view` and `RunHealthChecks::authorize`, which the panel lists among its abilities and a roles plugin grants.
 
@@ -15,7 +24,7 @@ Rust and Go differ where Spatie's packages do. Each keeps its runs in its own pa
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, the manifest is at it and both build. The first one follows Halogen 0.5.0, which the crate requires.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 

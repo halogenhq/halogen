@@ -4,10 +4,10 @@ The application's health checks on a page of a [Halogen](https://github.com/halo
 
 ## Installation
 
-Add the module to your application:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-health/go@main
+go get github.com/halogenhq/halogen-health/go
 ```
 
 Say who sees the results, which name your services and may quote their errors, and who runs the checks:
@@ -91,9 +91,10 @@ A check that laravel-health builds in, registered under the name that its README
 
 ## Compatibility
 
-| github.com/halogenhq/halogen-health/go | halogenhq.dev/halogen |
+| halogen | halogen-health |
 |---|---|
-| unreleased | v0.0.0-20261218205335-b46086622474 |
+| 0.6 | 0.2 |
+| 0.5 | 0.1 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires. The check signs in `CheckUser`, which sees the results and runs the checks.
 
