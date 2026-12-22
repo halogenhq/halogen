@@ -17,6 +17,7 @@ import { formatDate } from '@halogenhq/core/formatted-date';
 import { router, usePage } from '@inertiajs/react';
 import { BotIcon, CopyIcon, KeyRoundIcon } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { sectionId } from '@/components/fields/section';
 import { RequiredMark } from '@/components/fields/field-label';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Narrowing, RadioChoice, toggled } from '@/components/narrowing';
@@ -88,6 +89,7 @@ export function AiAccess({ state }: { state: AiAccessState }) {
         // A region, which a page reaches among its others.
         // The user's own sits on their profile, beside its heading as the profile's sections do.
         <Section
+            id={sectionId(t('ai.title'))}
             role="region"
             aside={state.isOwn}
             title={t('ai.title')}

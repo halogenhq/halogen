@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/react';
 import { InfoIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
+import { sectionId } from '@/components/fields/section';
 import { Section } from '@/components/patterns/section';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -51,7 +52,12 @@ export function AccountDeletion({ state }: { state: AccountDeletionState }) {
     }, [url, state.denial]);
 
     return (
-        <Section aside title={t('auth.account_deletion.title')} description={t('auth.account_deletion.description')}>
+        <Section
+            id={sectionId(t('auth.account_deletion.title'))}
+            aside
+            title={t('auth.account_deletion.title')}
+            description={t('auth.account_deletion.description')}
+        >
             {state.denial ? (
                 <Alert role="note">
                     <InfoIcon aria-hidden />
