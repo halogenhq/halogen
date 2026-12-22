@@ -22,7 +22,6 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 
 | Feature | Why | Size | Phase |
 |---|---|---|---|
-| A typed URL for a relation's page | Links from a row or a notification join strings by hand | S | P50 |
 | A read and write token for users who can't create records | A moderator who approves comments gets a read-only token | S | P54 |
 | A select in a filter's form that searches the server | A record choice beside other fields in one filter | M | P25 |
 | A phone field from `tel` | Filament's phone plugin has 2.1 million installs | S | P28 |
