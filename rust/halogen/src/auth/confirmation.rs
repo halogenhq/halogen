@@ -191,8 +191,13 @@ fn path_and_query(url: &str) -> &str {
 }
 
 fn is_under(page: &str, panel: &str) -> bool {
-    page.strip_prefix(panel)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?']))
+    // A browser reads `//` and `/\` as the start of another host.
+    page.starts_with('/')
+        && !page.starts_with("//")
+        && !page.contains('\\')
+        && page
+            .strip_prefix(panel.trim_end_matches('/'))
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?']))
 }
 
 #[cfg(test)]
@@ -211,5 +216,10 @@ mod tests {
         assert!(is_under("/admin?tab=all", "/admin"));
         assert!(!is_under("/administrators", "/admin"));
         assert!(!is_under("//evil.test/admin", "/admin"));
+        assert!(is_under("/orders?page=2", "/"));
+        assert!(is_under("/", "/"));
+        for page in ["//evil.test/x", "/\\evil.test/x", "?page=2"] {
+            assert!(!is_under(page, "/"), "{page}");
+        }
     }
 }
