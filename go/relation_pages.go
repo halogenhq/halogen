@@ -618,6 +618,9 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 	if !ok || action.Kind == bind.ActionURL || action.Builtin == bind.BuiltinEdit || action.Builtin == bind.BuiltinView {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
+	if err := mp.authorizeKey(r, action.Builtin); err != nil {
+		return web.Fail(err)
+	}
 	key := r.PathValue("related")
 	message := map[bind.Builtin]string{
 		bind.BuiltinDelete:  "resources.deleted",
@@ -733,6 +736,9 @@ func (pg *resourcePages) relationLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := mp.authorizeKey(r, action.Builtin); err != nil {
+		return web.Fail(err)
+	}
 	var joined db.Values
 	if action.Builtin == bind.BuiltinAttach && mp.manager.joinForm != nil {
 		values, err := validate.Values(r)
@@ -763,6 +769,27 @@ func (pg *resourcePages) relationLink(r *web.Request) *web.Response {
 	NewNotification(pg.panel.trans(r, message, nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Back()
+}
+
+// authorizeKey refuses a link or an unlink that writes the foreign key of the manager's records to a user whose form of
+// their resource locks the key's field. A form without that field leaves the decision to their policy.
+func (pg *resourcePages) authorizeKey(ctx context.Context, builtin bind.Builtin) error {
+	if pg.manager == nil || builtin != bind.BuiltinAssociate && builtin != bind.BuiltinDissociate {
+		return nil
+	}
+	related, ok := pg.panel.resourceOf(pg.manager.relatedModel())
+	if !ok {
+		return nil
+	}
+	access, err := bind.ResolveAccess(ctx, related.formInputs())
+	if err != nil {
+		return err
+	}
+	if access.IsLocked(pg.manager.resolved.ForeignKey) {
+		return web.Errorf(http.StatusForbidden, "Forbidden")
+	}
+
+	return nil
 }
 
 func (mp *managed) linking(r *web.Request) (*bind.Action, error) {

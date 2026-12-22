@@ -135,7 +135,7 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 	var action *bind.Action
 	var joined db.Values
 	if isUnlink(bind.Builtin(asked.Action)) {
-		action, err = mp.unlinker()
+		action, err = mp.unlinker(owned)
 	} else if action, err = mp.linker(owned, asked.Action); err == nil {
 		input, encoded := json.Marshal(asked.Input)
 		if encoded != nil {

@@ -777,6 +777,9 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
+	if err := pg.authorizeKey(r, action.Builtin); err != nil {
+		return web.Fail(err)
+	}
 	if asksOnly(r) {
 		return pg.asked(r, action)
 	}
