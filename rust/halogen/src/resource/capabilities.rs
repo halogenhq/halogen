@@ -799,20 +799,6 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         Box::pin(async move { Ok(keys.to_vec()) })
     }
 
-    /// The options of the relationship select on `field`: at most
-    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of the records of `related`, the related
-    /// model's resource, that the select's [`RecordOptions`] find for `search`, without the record
-    /// whose route key is `record` when the select ignores the record being edited. None when
-    /// `field` isn't a relationship select.
-    fn relationship_options<'a>(
-        &'a self,
-        user: &'a U,
-        field: &'a str,
-        related: &'a dyn Resource<U>,
-        search: Option<&'a str>,
-        record: Option<&'a str>,
-    ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
-
     /// The options of the records of `related` whose keys are `values`, the values of the relationship
     /// field `field`, among those that the field offers to `user`, or to a guest, which one `in (..)` query reads: for
     /// each value, in order, its record's option, or none when there is no such record. Each is none when `field` isn't

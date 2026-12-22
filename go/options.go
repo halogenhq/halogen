@@ -445,12 +445,8 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	if input.Icons != nil {
 		return pg.panel.iconOptions(r, input.Icons)
 	}
-	found, err := input.Options(r, boundQuery(r, query))
-	if err != nil {
-		return web.Fail(err)
-	}
 
-	return web.JSON(nonNil(found))
+	return foundOptions(r, input, query)
 }
 
 func (r *resource) recordOptionsField(field string) (bind.Input, bool) {
@@ -559,12 +555,27 @@ func (p *panel) inputOptions(r *web.Request, input bind.Input) *web.Response {
 		}
 		query.Related = related
 	}
-	options, err := input.Options(r, boundQuery(r, query))
+
+	return foundOptions(r, input, query)
+}
+
+// foundOptions answers the options that query finds: a page of a relationship's records with their total for ?page=,
+// and a list otherwise.
+func foundOptions(r *web.Request, input bind.Input, query optionsQuery) *web.Response {
+	if input.OptionsPage != nil && r.URL.Query().Has("page") {
+		page, err := input.OptionsPage(r, boundQuery(r, query), r.Page(optionsLimit))
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		return web.JSON(page)
+	}
+	found, err := input.Options(r, boundQuery(r, query))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return web.JSON(nonNil(options))
+	return web.JSON(nonNil(found))
 }
 
 func (pg *resourcePages) filterOptions(r *web.Request) *web.Response {

@@ -13,12 +13,12 @@ use super::action_runs::{ModalQuery, sent_version};
 use super::bulk_action_runs::{
     BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
 };
+use super::field_options::options;
 use super::resources::{default_labels, option_labels, respond, respond_with};
 use crate::action::run::RunInput;
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::broadcast::gathered;
-use crate::form::Field;
-use crate::form::options::OptionsQuery;
+use crate::form::options::FieldOptions;
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -639,67 +639,12 @@ fn query_value(request: &Request, name: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-pub(crate) mod field_options {
-    use super::*;
-
-    pub(crate) async fn index<U: PanelUser, I: PanelId>(
-        panel: Inject<Panel<U, I>>,
-        Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, relation, field))): Params<Segments<(String, String, String, String)>>,
-        request: Request,
-    ) -> laravel::Result<Json<Vec<schema::SelectOption>>> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
-        let access = manager.schema().form_access(&user).await?;
-        if access.is_hidden(&field) {
-            return Err(laravel::abort(403));
-        }
-        let morph = manager
-            .schema()
-            .form_fields()
-            .into_iter()
-            .filter(|candidate| candidate.name() == field)
-            .find_map(Field::morph);
-        if let Some(morph) = morph {
-            if access.is_read_only(&field) {
-                return Err(laravel::abort(403));
-            }
-            let Some(options) = morph.of(Some(&OptionsQuery::of(&request).parent)) else {
-                return Ok(Json(Vec::new()));
-            };
-            let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
-                return Err(laravel::abort(403));
-            };
-            if !related.authorization().can_view_any(Some(&user)).await? {
-                return Err(laravel::abort(403));
-            }
-            let mut options = options.clone();
-            options.set_search(query_value(&request, "search").as_deref());
-            let found = related.reads().record_options(&user, &options).await?;
-            return Ok(Json(found.into_items()));
-        }
-        if !manager.schema().relationships().iter().any(|(name, _)| *name == field) {
-            return match manager
-                .reads()
-                .dependent_options(&field, OptionsQuery::of(&request).parent)
-                .await?
-            {
-                Some(options) => Ok(Json(options)),
-                None => Err(laravel::abort(404)),
-            };
-        }
-        // A read-only select shows its choice from the modal's option labels and never searches.
-        if access.is_read_only(&field) {
-            return Err(laravel::abort(403));
-        }
-        let Some(related) = panel.related(Some(&user), &*manager, &field).await? else {
-            return Err(laravel::abort(403));
-        };
-        let (search, record) = (query_value(&request, "search"), query_value(&request, "record"));
-        Ok(Json(
-            manager
-                .reads()
-                .relationship_options(&user, &field, related, search.as_deref(), record.as_deref())
-                .await?,
-        ))
-    }
+pub(crate) async fn field_options<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, key, relation, field))): Params<Segments<(String, String, String, String)>>,
+    request: Request,
+) -> laravel::Result<Json<FieldOptions>> {
+    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    options(&panel, &user, &*manager, &field, &request).await
 }

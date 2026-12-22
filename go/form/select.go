@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -179,6 +180,7 @@ type selectSource struct {
 	related      reflect.Type
 	exists       validation.Rule
 	options      func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error)
+	page         func(ctx context.Context, query bind.OptionsQuery, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error)
 	labels       func(ctx context.Context, base rows.Rows, values []string) ([]schema.SelectOption, error)
 	holds        func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 	records      *bind.Records
@@ -472,6 +474,7 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 			related:      reflect.TypeFor[R](),
 			exists:       model.Exists[R](),
 			options:      records.Options,
+			page:         records.Page,
 			labels:       records.Labels,
 			holds:        records.Holds,
 			records:      &records,
@@ -1081,7 +1084,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	withoutEmptyChoice(&input, column.Type, described.values())
 	input.Related = source.related
 	input.Exists = source.exists
-	input.Options = source.options
+	input.Options, input.OptionsPage = source.options, source.page
 	input.OptionLabels = source.labels
 	input.SearchResults = s.searchResults != nil
 	input.Holds = source.holds

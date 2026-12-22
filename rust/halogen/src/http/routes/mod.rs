@@ -1262,7 +1262,7 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         );
         route.get(
             "/{resource}/{key}/relations/{relation}/fields/{field}/options",
-            relation_managers::field_options::index::<U, I>,
+            relation_managers::field_options::<U, I>,
         );
         route.get(
             "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/table",

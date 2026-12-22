@@ -23,7 +23,7 @@ A relationship select lets your team choose a record of another model, such as t
 
 Your team sees the customers' names, and the chosen customer's key is saved in `customer_id`.
 
-The options load when someone opens the list. As they type, Halogen searches the records on the server, so a relationship select works with large tables too. The list holds up to 50 records at a time. :rust[More load when someone scrolls to the end of it.]:go[To find any other record, your team types part of its name.]
+The options load when someone opens the list. As they type, Halogen searches the records on the server, so a relationship select works with large tables too. The list loads 50 records at a time, and more when someone scrolls to the end of it.
 
 For options that aren't records, use a plain [select](select.md). A relationship select has the same methods for its [placeholder and messages](select.md#customizing-the-empty-state), its [search delay](select.md#changing-the-search-delay) and its [icons and text beside the field](select.md#adding-text-or-an-icon-beside-the-field).
 

@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -26,6 +27,9 @@ type Records struct {
 	// Options finds the records whose searched columns contain the query's
 	// search, in the title's order.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
+	// Page finds the page of those options that page numbers, as many to a
+	// page as Options finds, with the total.
+	Page func(ctx context.Context, query OptionsQuery, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error)
 	// Labels finds the records of base that the keys values name and the
 	// options keep, in the order of values. Base is the related model's query
 	// that the options keep to, as Holds takes it.
@@ -138,6 +142,21 @@ func NewRecords(choices Choices) (Records, error) {
 		}
 		return from
 	}
+	// sorted orders the records that q finds by title, then by key: two that
+	// share a title keep their places from one page to the next.
+	sorted := func(ctx context.Context, q rows.Rows) rows.Rows {
+		return OrderBy(ctx, q, choices.Title, false).OrderByDirection(keyColumn, db.Asc)
+	}
+	// others returns the records of q without the one that query names, for
+	// options that leave it out.
+	others := func(q rows.Rows, query OptionsQuery) rows.Rows {
+		if choices.IgnoreRecord && query.Record != "" {
+			if key, err := ParseKey(query.Record, t.FieldByIndex(routed).Type); err == nil {
+				return q.Where(routeColumn, "!=", key)
+			}
+		}
+		return q
+	}
 
 	records := Records{
 		KeysOf: func(stored jsontext.Value) ([]string, error) {
@@ -174,16 +193,20 @@ func NewRecords(choices Choices) (Records, error) {
 			if err != nil {
 				return nil, err
 			}
-			most := cmp.Or(query.Limit, limit)
-			if !choices.IgnoreRecord || query.Record == "" {
-				found, err := OrderBy(ctx, q, choices.Title, false).Limit(most).Get(ctx)
-				return of(ctx, found), err
+			found, err := sorted(ctx, others(q, query)).Limit(cmp.Or(query.Limit, limit)).Get(ctx)
+			return of(ctx, found), err
+		},
+		Page: func(ctx context.Context, query OptionsQuery, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error) {
+			q, _, err := Search(ctx, base(ctx, query.Base), searched, query.Search)
+			if err != nil {
+				return nil, err
 			}
-			found, err := OrderBy(ctx, q, choices.Title, false).Limit(most + 1).Get(ctx)
-			found = slices.DeleteFunc(found, func(held any) bool {
-				return fmt.Sprint(reflect.ValueOf(held).Elem().FieldByIndex(routed).Interface()) == query.Record
-			})
-			return of(ctx, found[:min(len(found), most)]), err
+			page.Size = cmp.Or(query.Limit, limit)
+			found, err := sorted(ctx, others(q, query)).Paginate(ctx, page)
+			if err != nil {
+				return nil, err
+			}
+			return pagination.New(of(ctx, found.Items()), found.Total(), page), nil
 		},
 		Labels: func(ctx context.Context, from rows.Rows, values []string) ([]schema.SelectOption, error) {
 			if len(values) == 0 {
@@ -205,12 +228,7 @@ func NewRecords(choices Choices) (Records, error) {
 				// An order that the function adds would come before the table's.
 				offered = offered.WhereIn(keyColumn, choices.Narrow(ctx, query.Base).Select(keyColumn))
 			}
-			if choices.IgnoreRecord && query.Record != "" {
-				if key, err := ParseKey(query.Record, t.FieldByIndex(routed).Type); err == nil {
-					offered = offered.Where(routeColumn, "!=", key)
-				}
-			}
-			return offered
+			return others(offered, query)
 		},
 		Of: of,
 	}

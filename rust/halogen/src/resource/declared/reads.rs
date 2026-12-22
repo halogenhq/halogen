@@ -221,22 +221,6 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         self.typed.existing_keys(keys)
     }
 
-    fn relationship_options<'a>(
-        &'a self,
-        user: &'a U,
-        field: &'a str,
-        related: &'a dyn Resource<U>,
-        search: Option<&'a str>,
-        record: Option<&'a str>,
-    ) -> BoxFuture<'a, Vec<schema::SelectOption>> {
-        Box::pin(async move {
-            self.parts
-                .form
-                .relationship_options(user, field, related, search, record)
-                .await
-        })
-    }
-
     fn relationship_options_for<'a>(
         &'a self,
         user: Option<&'a U>,
