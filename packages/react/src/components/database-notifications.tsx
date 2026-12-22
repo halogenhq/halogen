@@ -73,7 +73,7 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
 
     return (
         <>
-            <SheetHeader className="min-h-14 flex-row flex-wrap items-center gap-x-2 border-b py-2 pe-12">
+            <SheetHeader className="min-h-13 flex-row flex-wrap items-center gap-x-2 border-b py-1 pe-12">
                 <SheetTitle className="me-auto">{t('notifications.heading')}</SheetTitle>
                 {notifications && notifications.length > 0 && (
                     <>
