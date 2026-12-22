@@ -328,6 +328,7 @@
     "agenda.model": "tiết mục",
     "agenda.plural": "tiết mục",
     "agenda.confirmed_help": "Đã thống nhất với diễn giả: có thể dời giờ, nhưng không bỏ.",
+    "agenda.export": "Xuất chương trình",
     "settings.title": "Cài đặt",
     "settings.publication_description": "Tên tạp chí, và nơi độc giả gửi thư đến.",
     "settings.contact_email_help": "Nơi độc giả gửi thư đến, và người gửi thư của tạp chí.",

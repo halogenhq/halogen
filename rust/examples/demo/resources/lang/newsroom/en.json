@@ -331,6 +331,7 @@
     "agenda.model": "agenda item",
     "agenda.plural": "agenda items",
     "agenda.confirmed_help": "Agreed with its speaker: it can move, but not go.",
+    "agenda.export": "Export the programme",
     "settings.title": "Settings",
     "settings.publication_description": "The magazine's name, and where readers write to.",
     "settings.contact_email_help": "Where readers write to, and the sender of the magazine's mail.",
