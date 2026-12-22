@@ -83,7 +83,8 @@ async fn a_resource_without_a_view_page_keeps_its_edit_page(app: Application) ->
         .json(json!({ "title": "Go Hanoi" }))
         .acting_as_past_challenge(&editor)
         .await
-        .assert_not_found();
+        .assert_redirect();
+    assert_eq!(Meetup::where_eq(Meetup::title, "Go Hanoi").count().await?, 0);
     app.get(base)
         .acting_as_past_challenge(&editor)
         .await
