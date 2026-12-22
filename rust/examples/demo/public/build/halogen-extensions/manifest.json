@@ -1,8 +1,4 @@
 {
-  "_formatted-date-B7xPvmo8.js": {
-    "file": "formatted-date-B7xPvmo8.js",
-    "name": "formatted-date"
-  },
   "resources/js/halogen-extensions.ts": {
     "file": "extensions.js",
     "name": "halogen-extensions",
@@ -11,8 +7,7 @@
     "dynamicImports": [
       "resources/js/halogen/components/location.tsx",
       "resources/js/halogen/components/map-picker.tsx",
-      "resources/js/halogen/components/next-meetup.tsx",
-      "resources/js/halogen/pages/calendar.tsx"
+      "resources/js/halogen/components/next-meetup.tsx"
     ]
   },
   "resources/js/halogen/components/location.tsx": {
@@ -28,22 +23,12 @@
     "isDynamicEntry": true
   },
   "resources/js/halogen/components/next-meetup.tsx": {
-    "file": "next-meetup-DfmDSXTL.js",
+    "file": "next-meetup-DcwHuFKm.js",
     "name": "next-meetup",
     "src": "resources/js/halogen/components/next-meetup.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_formatted-date-B7xPvmo8.js",
       "resources/js/halogen/components/location.tsx"
-    ]
-  },
-  "resources/js/halogen/pages/calendar.tsx": {
-    "file": "calendar-DLfsMPaq.js",
-    "name": "calendar",
-    "src": "resources/js/halogen/pages/calendar.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_formatted-date-B7xPvmo8.js"
     ]
   }
 }

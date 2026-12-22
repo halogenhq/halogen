@@ -55,6 +55,8 @@
     "refusals.already_in_review": "Bài viết đang được duyệt.",
     "refusals.pitch_commissioned": "Biên tập viên duyệt đề xuất trước khi bài được viết.",
     "refusals.already_reviewed": "Bài viết đã được duyệt.",
+    "refusals.editors_review": "Biên tập viên duyệt bài trước khi bài sẵn sàng.",
+    "refusals.ready_needs_excerpt": "Bài viết sẵn sàng cần có đoạn trích.",
     "refusals.community_organises_meetups": "Nhóm cộng đồng tổ chức các buổi gặp mặt.",
     "refusals.editors_change_settings": "Chỉ biên tập viên mới thay đổi cài đặt.",
     "refusals.confirmed_slot": "Không thể xóa tiết mục đã xác nhận, chỉ có thể dời lịch.",

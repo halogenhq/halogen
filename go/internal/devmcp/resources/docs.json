@@ -1444,7 +1444,7 @@
     {
      "depth": 2,
      "heading": "Fields",
-     "markdown": "- Collect [text, numbers and codes](text-input.md).\n- Choose from a [list](select.md) or find [related records](relationship-select.md).\n- Show [all choices together](checkbox-list.md) or edit a [boolean](toggle.md).\n- Pick [dates and times](date-time-picker.md), [ranges and colors](slider.md).\n- [Upload files](file-upload.md) or [edit formatted content and code](rich-editor.md).\n- Store [tags and key-value pairs](tags-input.md) or [repeat forms and blocks](repeater.md)."
+     "markdown": "- Collect [text, numbers and codes](text-input.md).\n- Choose from a [list](select.md) or find [related records](relationship-select.md).\n- Show [all choices together](checkbox-list.md) or edit a [boolean](toggle.md).\n- Pick [dates and times](date-time-picker.md), [ranges, colors and icons](slider.md).\n- [Upload files](file-upload.md) or [edit formatted content and code](rich-editor.md).\n- Store [tags and key-value pairs](tags-input.md) or [repeat forms and blocks](repeater.md)."
     },
     {
      "depth": 2,
@@ -1862,12 +1862,12 @@
   },
   {
    "page": "forms/slider",
-   "title": "Slider and ColorPicker",
+   "title": "Slider, ColorPicker and IconPicker",
    "sections": [
     {
      "depth": 1,
-     "heading": "Slider and ColorPicker",
-     "markdown": "Choose a number, a range or a CSS color.\n\nUse a slider for a bounded quantity and a picker for a stored color."
+     "heading": "Slider, ColorPicker and IconPicker",
+     "markdown": "Choose a number, a range, a CSS color or an icon.\n\nUse a slider for a bounded quantity and a picker for a stored color or icon."
     },
     {
      "depth": 2,
@@ -1878,6 +1878,11 @@
      "depth": 2,
      "heading": "ColorPicker",
      "markdown": "`ColorPicker` writes CSS color text to a string column.\n\n```go title=\"admin/categories.go\" preview=\"The Headphones category shows #1d4ed8 beside a blue swatch in Color.\"\nimport (\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Categories returns the shop's category resource.\nfunc Categories() *halogen.Resource[models.Category, models.User] {\n\treturn panels.NewResource[models.Category]().\n\t\tSimple().\n\t\tPolicy(halogen.Policy[models.Category, models.User]{\n\t\t\tViewAny: policies.ViewAnyCategories,\n\t\t\tCreate:  policies.CreateCategory,\n\t\t\tUpdate:  policies.UpdateCategory,\n\t\t\tDelete:  policies.DeleteCategory,\n\t\t}).\n\t\tRecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).\n\t\tForm(func(c *models.Category) *form.Form {\n\t\t\treturn form.New(\n\t\t\t\tform.NewTextInput(&c.Name).Required().MaxLength(255),\n\t\t\t\tform.NewTextInput(&c.Slug).DeriveFrom(&c.Name, schema.DeriveTransformSlug).Required().Unique(),\n\t\t\t\tform.NewColorPicker(&c.Color).\n\t\t\t\t\tSwatches(\"#1d4ed8\", \"#0891b2\", \"#7c3aed\", \"#16a34a\", \"#ea580c\", \"#db2777\").\n\t\t\t\t\tHelperText(\"The shelf's accent on the store.\"),\n\t\t\t)\n\t\t}).\n\t\tTable(func(c *models.Category) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&c.Name).Searchable(), table.NewColorColumn(&c.Color).Label(\"Accent\"))\n\t\t})\n}\n\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Notation | `format` | `Format` | Choose a representation in place of hexadecimal. |\n| Opacity | `alpha` | `Alpha` | Allow an alpha channel. |\n| Palette | `swatches` | `Swatches` | Show suggested colors. |\n\n<details>\n<summary>Formats, swatches and initial color</summary>\n\n```go title=\"admin/categories.go\"\n\n// ThemeAccent builds the category form.\nfunc ThemeAccent(c *models.Category) *form.Form {\n\treturn form.New(\n\t\tform.NewColorPicker(&c.Color).Format(schema.ColorFormatOKLCH),\n\t)\n}\n\n```\n\n```go title=\"admin/categories.go\"\n\n// ShelfColors builds the category form.\nfunc ShelfColors(c *models.Category) *form.Form {\n\treturn form.New(\n\t\tform.NewColorPicker(&c.Color).Swatches(\"#1d4ed8\", \"#16a34a\", \"#ea580c\"),\n\t)\n}\n\n```\n\n```go title=\"admin/categories.go\" preview=\"Color starts with #1d4ed8 and a blue swatch on Create.\"\n\n// BlueAccent builds the category form.\nfunc BlueAccent(c *models.Category) *form.Form {\n\treturn form.New(\n\t\tform.NewColorPicker(&c.Color).Default(\"#1d4ed8\"),\n\t)\n}\n\n```\n\n</details>"
+    },
+    {
+     "depth": 2,
+     "heading": "IconPicker",
+     "markdown": "`IconPicker` writes an icon's name to a string column. An [icon column](../tables/icon-column.md#icon-column) or an [icon entry](../infolists/icon-entry.md#icon-entry) without a mapping draws it.\n\n```go title=\"admin/categories.go\" preview=\"The Headphones category shows a headphones icon beside its name in Icon.\"\nimport (\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Categories returns the shop's category resource.\nfunc Categories() *halogen.Resource[models.Category, models.User] {\n\treturn panels.NewResource[models.Category]().\n\t\tSimple().\n\t\tPolicy(halogen.Policy[models.Category, models.User]{\n\t\t\tViewAny: policies.ViewAnyCategories,\n\t\t\tCreate:  policies.CreateCategory,\n\t\t\tUpdate:  policies.UpdateCategory,\n\t\t\tDelete:  policies.DeleteCategory,\n\t\t}).\n\t\tRecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).\n\t\tForm(func(c *models.Category) *form.Form {\n\t\t\treturn form.New(\n\t\t\t\tform.NewTextInput(&c.Name).Required().MaxLength(255),\n\t\t\t\tform.NewTextInput(&c.Slug).Required().Unique(),\n\t\t\t\tform.NewIconPicker(&c.Icon).HelperText(\"The shelf's icon in the store's menu.\"),\n\t\t\t)\n\t\t}).\n\t\tTable(func(c *models.Category) *table.Table {\n\t\t\treturn table.New(table.NewIconColumn(&c.Icon), table.NewTextColumn(&c.Name).Searchable())\n\t\t})\n}\n\n```\n\nThe user searches the panel's [icon sets](../panels/branding.md#icon-sets), then [Lucide](https://lucide.dev/icons/), by the words of an icon's name. The server rejects a name that neither draws.\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Choices | `only` | `Only` | Offer these icons in this order and reject any other. |\n\n```go title=\"admin/categories.go\"\n\n// ShelfIcons builds the category form.\nfunc ShelfIcons(c *models.Category) *form.Form {\n\treturn form.New(\n\t\tform.NewIconPicker(&c.Icon).\n\t\t\tOnly(schema.IconHeadphones, schema.IconSpeaker, schema.IconWatch, schema.IconCamera),\n\t)\n}\n\n```"
     }
    ]
   },
@@ -2288,6 +2293,58 @@
    ]
   },
   {
+   "page": "tables/board",
+   "title": "Board",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Board",
+     "markdown": "Show records as cards in columns by status or relation, and move them by dragging.\n\nGive the warehouse a board of orders by status beside the list. Users pick **Board** under **View**, and saved views remember it.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"context\"\n\n\t\"go.laravel.com/auth\"\n\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n)\n\n// OrdersTable offers the orders on a board by their status.\nfunc OrdersTable(o *models.Order) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&o.Number).CardTitle(),\n\t\ttable.NewTextColumn(&o.ShippingCountry).CardBadge(),\n\t\ttable.NewTextColumn(&o.Total).Money(\"USD\").CardMeta(),\n\t).Board(table.NewBoard(&o.Status).\n\t\tColumns(models.OrderStatuses...).\n\t\tColors(\n\t\t\ttable.ValueColor(models.OrderStatusPending, schema.ColorWarning),\n\t\t\ttable.ValueColor(models.OrderStatusDelivered, schema.ColorSuccess),\n\t\t).\n\t\tIcons(table.ValueIcon(models.OrderStatusShipped, schema.IconTruck)))\n}\n\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Column | `Board::new` | `NewBoard` | Group by a text, number or enum column. |\n| Relation | `Board::relationship` | `Relationship` | Show a column for each of the first 50 related records the user may list. |\n| Columns | `columns` | `Columns` | Choose the values and their order. |\n| Look | `colors`, `icons` | `Colors`, `Icons` | Color a column's heading and give it an icon. |\n| Move rule | `can_move_with` | `CanMoveFunc` | Allow or refuse a move between two values. |\n\nCards use the table's [card roles](column-basics.md#cards). Search, filters and tabs narrow every column. Each column counts its records and loads more as it scrolls. A nullable column starts with the records that have no value."
+    },
+    {
+     "depth": 2,
+     "heading": "Choose the columns",
+     "markdown": "List the values. A board without columns fails at boot. Records with any other value stay off the board.\n\n```go title=\"admin/orders.go\"\n\n// OpenOrdersTable leaves out the orders that are delivered or cancelled.\nfunc OpenOrdersTable(o *models.Order) *table.Table {\n\treturn table.New(table.NewTextColumn(&o.Number)).\n\t\tBoard(table.NewBoard(&o.Status).Columns(\n\t\t\tmodels.OrderStatusPending,\n\t\t\tmodels.OrderStatusProcessing,\n\t\t\tmodels.OrderStatusShipped,\n\t\t))\n}\n\n```\n\nUse a relation to get a column for each category.\n\n```go title=\"admin/products.go\"\n\n// ProductsTable has a column for each category.\nfunc ProductsTable(p *models.Product) *table.Table {\n\treturn table.New(table.NewTextColumn(&p.Name)).\n\t\tBoard(table.NewBoard(&p.CategoryID).Relationship(&p.Category, \"name\"))\n}\n\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Move cards",
+     "markdown": "A move saves through the form's field of the same name, as an [editable cell](editable-cells.md) does. The form needs that field. The server checks the policy's `Update` ability, the field's access and rules, and the record's version. A refused card goes back and the user reads why.\n\nUsers drag a card, or focus its handle and use the keyboard: Space picks it up, the arrow keys move it, Space drops it and Escape puts it back.\n\nRefuse some moves with a rule. It runs after the policy, on the locked record, and also covers a select column of the same attribute. The edit form doesn’t ask it, so keep a rule that must always hold in the policy.\n\n```go title=\"admin/orders.go\"\n\n// GuardedOrdersTable lets only an admin reopen a delivered order.\nfunc GuardedOrdersTable(o *models.Order) *table.Table {\n\treturn table.New(table.NewTextColumn(&o.Number)).\n\t\tBoard(table.NewBoard(&o.Status).\n\t\t\tColumns(models.OrderStatuses...).\n\t\t\tCanMoveFunc(reopen))\n}\n\nfunc reopen(_ context.Context, user *models.User, _ *models.Order, from, _ models.OrderStatus) error {\n\tif from == models.OrderStatusDelivered && user.Role != models.RoleAdmin {\n\t\treturn auth.Deny(\"Only an admin reopens a delivered order.\")\n\t}\n\n\treturn nil\n}\n\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Order cards in a column",
+     "markdown": "Cards follow the list's sort. In a [reorderable](reordering.md) table, users also drag a card up or down its column while the list is in its own order. Such a board needs a column for every value."
+    }
+   ]
+  },
+  {
+   "page": "tables/calendar",
+   "title": "Calendar",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Calendar",
+     "markdown": "Show records by month, week, day or as an agenda, and move them by dragging.\n\nPlan each order's shipment on a calendar beside the list. Users pick **Calendar** under **View**, and saved views remember it.\n\n```go title=\"admin/orders.go\"\n\n// OrdersTable offers the orders on a calendar, by the day that they ship.\nfunc OrdersTable(o *models.Order) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&o.Number),\n\t\ttable.NewTextColumn(&o.ShippedAt).DateTime(),\n\t).Calendar(table.NewCalendar(&o.ShippedAt))\n}\n\n// OrderForm holds the field that a move on the calendar writes.\nfunc OrderForm(o *models.Order) *form.Form {\n\treturn form.New(form.NewDateTimePicker(&o.ShippedAt))\n}\n\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Start | `Calendar::new` | `NewCalendar` | Place a record by a column of dates or timestamps. |\n| End | `end` | `End` | Show how long a record takes. The column holds the same kind of value as the start. |\n| Title | `title` | `Title` | Name records by a column other than the resource's record title. |\n| First view | `default_view` | `DefaultView` | Open on the week, the day or the agenda. |\n| No moves | `without_moves` | `WithoutMoves` | Keep every record in its place. |\n\nSearch, filters and tabs narrow the calendar. The list reads only the records of the visible days, up to the table's `MaxSelectableRecords`, and says when there are more. A record without a start stays off the calendar. A record whose end is a date takes that whole day.\n\nTimestamps follow the user's [time zone](../panels/languages.md). The calendar can't be combined with cursor pagination or infinite scrolling.\n\nThe address keeps the view and the date, as in `?layout=calendar&calendar=week&date=2026-12-24`. Link to a day with it."
+    },
+    {
+     "depth": 2,
+     "heading": "Move and resize records",
+     "markdown": "Users drag a record to another time or drag its end to make it longer. From the keyboard, Space picks up the focused record, the arrow keys move it, Shift with the arrow keys changes its end, Space drops it and Escape puts it back.\n\nA move saves the start and the end through the form's fields of the same names, as an [editable cell](editable-cells.md) does. The form needs those fields. The server checks the policy's `Update` ability, the fields' access and rules, the record's version and that the end follows the start. A refused record goes back and the user reads why.\n\nKeep records in place when the date is a fact, such as when an order was placed.\n\n```go title=\"admin/orders.go\"\n\n// PlacedOrdersTable shows when customers order, by week.\nfunc PlacedOrdersTable(o *models.Order) *table.Table {\n\treturn table.New(table.NewTextColumn(&o.Number)).\n\t\tCalendar(table.NewCalendar(&o.PlacedAt).\n\t\t\tDefaultView(schema.CalendarViewWeek).\n\t\t\tWithoutMoves())\n}\n\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Open and create records",
+     "markdown": "Clicking a record opens what a row's click does. Selecting a day or a range of hours opens the create page with the start and the end filled in. Users who can't create records can't select."
+    },
+    {
+     "depth": 2,
+     "heading": "Put a calendar on a dashboard",
+     "markdown": "A calendar widget shows a resource's calendar over the records the user may list. The table must offer one.\n\n```go title=\"admin/widgets/shipments.go\"\nimport (\n\t\"context\"\n\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/widgets\"\n\n\t\"shop/models\"\n)\n\n// Shipments is the month's shipments, day by day.\ntype Shipments struct{}\n\n// Heading returns the calendar's heading.\nfunc (Shipments) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {\n\treturn \"Shipments\"\n}\n\n// Content returns the orders' calendar.\nfunc (Shipments) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.CalendarWidget[models.Order], error) {\n\treturn widgets.NewCalendarWidget[models.Order]().View(schema.CalendarViewAgenda), nil\n}\n\n```\n\nNarrow it with `QueryFunc` and `filter`, as a [table widget](../widgets/dashboards.md#table-widgets)."
+    }
+   ]
+  },
+  {
    "page": "tables/reordering",
    "title": "Reordering",
    "sections": [
@@ -2356,7 +2413,7 @@
     {
      "depth": 2,
      "heading": "Options",
-     "markdown": "| Option | Rust | Go | Does |\n|---|---|---|---|\n| Heading | `label` | `Label` | Replace the label derived from the field name. |\n| Header help | `header_tooltip`, `wrap_header` | `HeaderTooltip`, `WrapHeader` | Explain a heading on hover or wrap it across lines. |\n| Order | `sortable`, `sort_nulls` | `Sortable`, `SortNulls` | Sort from the header. Nulls come last in both directions unless you put them first. |\n| Search | `searchable` | `Searchable` | Include the values in [search](search.md). |\n| User choice | `toggleable`, `toggleable_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | Let users hide the column or opt into one that starts hidden. |\n| Access | `visible_for`, `hidden` | `VisibleFor`, `Hidden` | Require a policy ability or omit the column entirely. |\n| Container width | `visible_from` | `VisibleFrom` | Show the column from a chosen container size up. |\n| Alignment | `alignment`, `vertical_alignment` | `Alignment`, `VerticalAlignment` | Align the header and values horizontally and position values vertically. |\n| Space | `width`, `grow` | `Width`, `Grow` | Set a CSS width or take the space other columns leave. |\n| Card roles | `card_title`, `card_description`, `card_badge`, `card_meta` | `CardTitle`, `CardDescription`, `CardBadge`, `CardMeta` | Choose the heading, second line, badge and facts at the foot. |\n| Cell link | `url_with`, `open_url_in_new_tab` | `URLFunc`, `OpenURLInNewTab` | Link a text or icon cell per record and optionally open another tab. |\n| Related record | `url_to_related` | `URLToRelated` | Link a relationship’s text to the related resource. |"
+     "markdown": "| Option | Rust | Go | Does |\n|---|---|---|---|\n| Heading | `label` | `Label` | Replace the label derived from the field name. |\n| Header help | `header_tooltip`, `wrap_header` | `HeaderTooltip`, `WrapHeader` | Explain a heading on hover or wrap it across lines. |\n| Order | `sortable`, `sort_nulls` | `Sortable`, `SortNulls` | Sort from the header. Nulls come last in both directions unless you put them first. |\n| Search | `searchable` | `Searchable` | Include the values in [search](search.md). |\n| User choice | `toggleable`, `toggleable_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | Let users hide the column or opt into one that starts hidden. |\n| Access | `visible_for`, `hidden` | `VisibleFor`, `Hidden` | Require a policy ability or omit the column entirely. |\n| Container width | `visible_from` | `VisibleFrom` | Show the column from a chosen container size up. |\n| Alignment | `alignment`, `vertical_alignment` | `Alignment`, `VerticalAlignment` | Align the header and values horizontally and position values vertically. |\n| Space | `width`, `grow` | `Width`, `Grow` | Set a CSS width or take the space other columns leave. |\n| Card roles | `card_title`, `card_description`, `card_badge`, `card_meta` | `CardTitle`, `CardDescription`, `CardBadge`, `CardMeta` | Choose the heading, second line, badge and facts at the foot. |\n| Cell link | `url_with`, `open_url_in_new_tab` | `URLFunc`, `OpenURLInNewTab` | Link a text or icon cell per record and optionally open another tab. |\n| Related record | `url_to_related` | `URLToRelated` | Link a relationship’s text to the related resource. |\n| Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | Show more of a related record in a card beside its text. |"
     },
     {
      "depth": 3,
@@ -2387,6 +2444,11 @@
      "depth": 3,
      "heading": "Link a related record",
      "markdown": "Use a relationship to one record with a registered resource. For a belongs-to relationship, the foreign key must hold its primary key.\n\n```go title=\"admin/orders.go\"\n\n// CustomerTable links each order's customer to their own page.\nfunc CustomerTable(o *models.Order) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&o.Number),\n\t\ttable.NewRelationshipTextColumn(&o.Customer, \"name\").\n\t\t\tLabel(\"Customer\").\n\t\t\tURLToRelated(),\n\t)\n}\n\n```"
+    },
+    {
+     "depth": 3,
+     "heading": "Peek at a related record",
+     "markdown": "A card shows what the reader would otherwise open the related page for. Resting the pointer or the keyboard’s focus on the value opens it, and so does pressing the value or, beside a link, its button.\n\n```go title=\"admin/orders.go\"\n\n// CustomerCardTable opens a card of each order's customer beside their name.\nfunc CustomerCardTable(o *models.Order) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&o.Number),\n\t\ttable.NewRelationshipTextColumn(&o.Customer, \"name\").\n\t\t\tLabel(\"Customer\").\n\t\t\tPeekFunc(func(c *models.Customer) *entries.Peek {\n\t\t\t\treturn entries.NewPeek(&c.Email, &c.Phone, &c.Country)\n\t\t\t}),\n\t)\n}\n\n```\n\nThe card draws entries of the [infolist](../infolists/index.md) on the related resource, with their labels and access. `Peek` takes those outside [lazy sections](../infolists/index.md), and `PeekFunc` names them in order: a field, a `Relationship` or a `Named` computed entry.\n\nIt loads as it first opens and stays until the page’s data changes. The related policy’s `View` and query scope decide each card, so a reader without access sees the text alone."
     }
    ]
   },
@@ -2514,17 +2576,17 @@
   },
   {
    "page": "tables/icon-column",
-   "title": "IconColumn, ImageColumn, ColorColumn and ProgressColumn",
+   "title": "IconColumn, ImageColumn, ColorColumn, ProgressColumn and SparklineColumn",
    "sections": [
     {
      "depth": 1,
-     "heading": "IconColumn, ImageColumn, ColorColumn and ProgressColumn",
-     "markdown": "Show values as icons, images, color swatches or progress bars.\n\nPair a familiar status icon with a readable label.\n\n```go title=\"admin/orders.go\" preview=\"A list of orders: each number beside its status as a colored icon, a truck, a package and a clock.\"\nimport (\n\t\"context\"\n\t\"time\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Orders lists each order's number beside its status, as an icon in the\n// status's color.\nfunc Orders() *halogen.Resource[models.Order, models.User] {\n\treturn panels.NewResource[models.Order]().\n\t\tPolicy(halogen.Policy[models.Order, models.User]{\n\t\t\tViewAny: policies.ViewAnyOrders,\n\t\t\tCreate:  policies.CreateOrder,\n\t\t\tUpdate:  policies.UpdateOrder,\n\t\t\tDelete:  policies.DeleteOrder,\n\t\t}).\n\t\tRecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).\n\t\tForm(func(o *models.Order) *form.Form {\n\t\t\treturn form.New(form.NewTextInput(&o.Number).Required().MaxLength(20))\n\t\t}).\n\t\tTable(func(o *models.Order) *table.Table {\n\t\t\treturn table.New(\n\t\t\t\ttable.NewTextColumn(&o.Number).Searchable(),\n\t\t\t\ttable.NewIconColumn(&o.Status).\n\t\t\t\t\tIcons(orderStatusIcons()...).\n\t\t\t\t\tColors(orderStatusColors()...),\n\t\t\t)\n\t\t})\n}\n\n// orderStatusIcons are the icons of the order's statuses.\nfunc orderStatusIcons() []schema.ValueIcon {\n\ticons := make([]schema.ValueIcon, 0, len(models.OrderStatuses))\n\tfor _, status := range models.OrderStatuses {\n\t\ticons = append(icons, table.ValueIcon(status, status.Icon()))\n\t}\n\n\treturn icons\n}\n\n// orderStatusColors are the colors of the order's statuses.\nfunc orderStatusColors() []schema.ValueColor {\n\tcolors := make([]schema.ValueColor, 0, len(models.OrderStatuses))\n\tfor _, status := range models.OrderStatuses {\n\t\tcolors = append(colors, table.ValueColor(status, status.Color()))\n\t}\n\n\treturn colors\n}\n\n```"
+     "heading": "IconColumn, ImageColumn, ColorColumn, ProgressColumn and SparklineColumn",
+     "markdown": "Show values as icons, images, color swatches, progress bars or sparklines.\n\nPair a familiar status icon with a readable label.\n\n```go title=\"admin/orders.go\" preview=\"A list of orders: each number beside its status as a colored icon, a truck, a package and a clock.\"\nimport (\n\t\"context\"\n\t\"time\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Orders lists each order's number beside its status, as an icon in the\n// status's color.\nfunc Orders() *halogen.Resource[models.Order, models.User] {\n\treturn panels.NewResource[models.Order]().\n\t\tPolicy(halogen.Policy[models.Order, models.User]{\n\t\t\tViewAny: policies.ViewAnyOrders,\n\t\t\tCreate:  policies.CreateOrder,\n\t\t\tUpdate:  policies.UpdateOrder,\n\t\t\tDelete:  policies.DeleteOrder,\n\t\t}).\n\t\tRecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).\n\t\tForm(func(o *models.Order) *form.Form {\n\t\t\treturn form.New(form.NewTextInput(&o.Number).Required().MaxLength(20))\n\t\t}).\n\t\tTable(func(o *models.Order) *table.Table {\n\t\t\treturn table.New(\n\t\t\t\ttable.NewTextColumn(&o.Number).Searchable(),\n\t\t\t\ttable.NewIconColumn(&o.Status).\n\t\t\t\t\tIcons(orderStatusIcons()...).\n\t\t\t\t\tColors(orderStatusColors()...),\n\t\t\t)\n\t\t})\n}\n\n// orderStatusIcons are the icons of the order's statuses.\nfunc orderStatusIcons() []schema.ValueIcon {\n\ticons := make([]schema.ValueIcon, 0, len(models.OrderStatuses))\n\tfor _, status := range models.OrderStatuses {\n\t\ticons = append(icons, table.ValueIcon(status, status.Icon()))\n\t}\n\n\treturn icons\n}\n\n// orderStatusColors are the colors of the order's statuses.\nfunc orderStatusColors() []schema.ValueColor {\n\tcolors := make([]schema.ValueColor, 0, len(models.OrderStatuses))\n\tfor _, status := range models.OrderStatuses {\n\t\tcolors = append(colors, table.ValueColor(status, status.Color()))\n\t}\n\n\treturn colors\n}\n\n```"
     },
     {
      "depth": 2,
      "heading": "IconColumn",
-     "markdown": "| Option | Rust | Go | Does |\n|---|---|---|---|\n| Mapping | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Choose an icon, color and accessible name per value. |\n| Presentation | `icon_only`, `size` | `IconOnly`, `Size` | Keep the label on hover and focus or adjust the icon size. |\n| Boolean | `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` | `Boolean`, `TrueIcon`, `FalseIcon`, `TrueColor`, `FalseColor` | Start with a check and a cross or customize either state. |\n| Per record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` | Choose the icon, color or help from the whole record. |\n| List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` | Map each item to an icon and allow wrapping. |\n| Relationship | `IconColumn::exists` | `NewExistsIconColumn` | Show whether a related record exists. |\n\nSee [Column basics](column-basics.md) for header, sort and link options.\n\n```go title=\"admin/orders.go\" preview=\"A Status column with a truck for Shipped, a package for Processing and a clock for Pending.\"\ntable.NewIconColumn(&o.Status).Icons(\n\ttable.ValueIcon(models.OrderStatusPending, schema.IconClock),\n\ttable.ValueIcon(models.OrderStatusShipped, schema.IconTruck),\n\ttable.ValueIcon(models.OrderStatusProcessing, schema.IconPackage),\n),\n```\n\n```go title=\"admin/orders.go\" preview=\"A Status column with an amber clock for Pending and a truck and package in the text color.\"\ntable.NewIconColumn(&o.Status).\n\tIcons(orderStatusIcons()...).\n\tColors(table.ValueColor(models.OrderStatusPending, schema.ColorWarning)),\n```\n\n```go title=\"admin/orders.go\" preview=\"A Status column of small icons in the text color: a truck, a package and a clock.\"\ntable.NewIconColumn(&o.Status).\n\tIcons(orderStatusIcons()...).\n\tSize(schema.IconSizeSM),\n```"
+     "markdown": "| Option | Rust | Go | Does |\n|---|---|---|---|\n| Mapping | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Choose an icon, color and accessible name per value. |\n| Presentation | `icon_only`, `size` | `IconOnly`, `Size` | Keep the label on hover and focus or adjust the icon size. |\n| Boolean | `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` | `Boolean`, `TrueIcon`, `FalseIcon`, `TrueColor`, `FalseColor` | Start with a check and a cross or customize either state. |\n| Per record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` | Choose the icon, color or help from the whole record. |\n| List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` | Map each item to an icon and allow wrapping. |\n| Relationship | `IconColumn::exists` | `NewExistsIconColumn` | Show whether a related record exists. |\n\nA text column without a mapping shows the icon that its value names, as an [icon picker](../forms/slider.md#icon-picker) stores it.\n\nSee [Column basics](column-basics.md) for header, sort and link options.\n\n```go title=\"admin/orders.go\" preview=\"A Status column with a truck for Shipped, a package for Processing and a clock for Pending.\"\ntable.NewIconColumn(&o.Status).Icons(\n\ttable.ValueIcon(models.OrderStatusPending, schema.IconClock),\n\ttable.ValueIcon(models.OrderStatusShipped, schema.IconTruck),\n\ttable.ValueIcon(models.OrderStatusProcessing, schema.IconPackage),\n),\n```\n\n```go title=\"admin/orders.go\" preview=\"A Status column with an amber clock for Pending and a truck and package in the text color.\"\ntable.NewIconColumn(&o.Status).\n\tIcons(orderStatusIcons()...).\n\tColors(table.ValueColor(models.OrderStatusPending, schema.ColorWarning)),\n```\n\n```go title=\"admin/orders.go\" preview=\"A Status column of small icons in the text color: a truck, a package and a clock.\"\ntable.NewIconColumn(&o.Status).\n\tIcons(orderStatusIcons()...).\n\tSize(schema.IconSizeSM),\n```"
     },
     {
      "depth": 3,
@@ -2585,6 +2647,21 @@
      "depth": 3,
      "heading": "Measure related records",
      "markdown": "```go title=\"admin/customers.go\" preview=\"Customers with a Loyalty column: 7 of 10 for Ethan Carter and 1 of 10 for Poppy Turner, each beside its bar.\"\ntable.NewCountProgressColumn(&c.Orders).Label(\"Loyalty\").MaxValue(10),\n```\n\n```go title=\"admin/customers.go\"\ntable.NewSumProgressColumn(&c.Orders, \"total\").Label(\"Spent\").MaxValue(1_000),\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "SparklineColumn",
+     "markdown": "Draw how a record’s related records come in, or any list of numbers, as a line without axes. Screen readers hear the lowest, the highest and the last value.\n\n```go title=\"admin/customers.go\" preview=\"Customers beside a line of their orders per month: several peaks for Ethan Carter, and one at the end for Poppy Turner.\"\n\n// OrdersPerMonthTable draws how each customer's orders come in.\nfunc OrdersPerMonthTable(c *models.Customer) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&c.Name),\n\t\ttable.NewSparklineColumn(&c.Orders, \"placed_at\").\n\t\t\tPer(schema.IntervalMonth).\n\t\t\tLast(12).\n\t\t\tLabel(\"Orders per month\"),\n\t)\n}\n\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Source | `SparklineColumn::trend`, `SparklineColumn::loaded` | `NewSparklineColumn`, `NewLoadedSparklineColumn` | Bucket related records by a date, or load the numbers by key. |\n| Value | `count`, `sum`, `avg`, `min`, `max` | `Count`, `Sum`, `Avg`, `Min`, `Max` | Compute each bucket. A count is the default. |\n| Buckets | `per`, `last` | `Per`, `Last` | Set the interval and how many buckets to draw, the current one included. The default is the last 30 days. |\n| Color | `color` | `Color` | Replace the primary color. |\n| Missing value | `placeholder` | `Placeholder` | Show text for a record without numbers. |"
+    },
+    {
+     "depth": 3,
+     "heading": "Draw related records over time",
+     "markdown": "One query reads the values of every record on the page. Buckets follow UTC, a week starts on Monday and a bucket without records is 0. Records in the trash stay out. The list can't sort or search the column, and an export leaves it out.\n\nA table takes one trend of a relationship by a date, since the column is named after both, as `orders_trend_placed_at`.\n\n```go title=\"admin/customers.go\"\ntable.NewSparklineColumn(&c.Orders, \"placed_at\").\n\tSum(\"total\").\n\tPer(schema.IntervalMonth).\n\tLast(12).\n\tLabel(\"Spent per month\"),\n```\n\nThe relationship is a `has_many`, a `morph_many` or one through a join table. Another kind fails the boot."
+    },
+    {
+     "depth": 3,
+     "heading": "Load the numbers from a service",
+     "markdown": "The loader takes the page’s keys and returns the numbers of each, in the order of time, as [`TextColumn` loads a value](relationship-columns.md#textcolumnloaded). The cells show a placeholder until the numbers arrive.\n\n```go title=\"admin/products.go\"\ntable.NewLoadedSparklineColumn(\"views\", func(p *models.Product) int64 { return p.ID }, dailyViews).\n\tPlaceholder(\"No visits yet\"),\n```"
     }
    ]
   },
@@ -2762,7 +2839,7 @@
     {
      "depth": 2,
      "heading": "Choose an entry",
-     "markdown": "Start with [Entry basics](entry-basics.md) for layout, access and actions.\n\n- [TextEntry](text-entry.md) formats amounts, dates and lists, including values from related records.\n- Use an [icon](icon-entry.md#icon-entry) for status, a [photo](icon-entry.md#image-entry) for a product, a [swatch](icon-entry.md#color-entry) for a color or a [bar](icon-entry.md#progress-entry) for stock against capacity.\n- Show [source code](icon-entry.md#code-entry) when the text itself matters. Use [key-value pairs](icon-entry.md#key-value-entry) for specifications.\n- [RepeatableEntry](repeatable-entry.md) gives each order or address its own card or table row."
+     "markdown": "Start with [Entry basics](entry-basics.md) for layout, access and actions.\n\n- [TextEntry](text-entry.md) formats amounts, dates and lists, including values from related records.\n- Use an [icon](icon-entry.md#icon-entry) for status, a [photo](icon-entry.md#image-entry) for a product, a [swatch](icon-entry.md#color-entry) for a color, a [bar](icon-entry.md#progress-entry) for stock against capacity or a [sparkline](icon-entry.md#sparkline-entry) for orders over time.\n- Show [source code](icon-entry.md#code-entry) when the text itself matters. Use [key-value pairs](icon-entry.md#key-value-entry) for specifications.\n- [RepeatableEntry](repeatable-entry.md) gives each order or address its own card or table row."
     }
    ]
   },
@@ -2873,6 +2950,11 @@
     },
     {
      "depth": 3,
+     "heading": "Peek at the record",
+     "markdown": "Open the related record’s infolist in a card beside its value. The card follows the rules of a [column’s peek](../tables/column-basics.md#peek), and `PeekFunc` chooses its entries.\n\n```go title=\"admin/orders.go\"\nentries.NewRelationshipTextEntry(&o.Customer, \"name\").\n\tLabel(\"Customer\").\n\tPeek(),\n```"
+    },
+    {
+     "depth": 3,
      "heading": "Summarize related records",
      "markdown": "With no values, the sum is zero and the average is empty. Tag the result fields `model:\"count\"`, `model:\"sum=items.quantity\"`, `model:\"avg=items.unit_price\"` and `model:\"exists=items\"`.\n\n```go title=\"admin/orders.go\"\n\n// LinesInfolist counts an order's lines and units, averages their prices and\n// says whether it has any.\nfunc LinesInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(\n\t\tentries.NewCountTextEntry(&o.Items).Label(\"Order lines\"),\n\t\tentries.NewSumTextEntry(&o.Items, \"quantity\").Label(\"Units\"),\n\t\tentries.NewAvgTextEntry(&o.Items, \"unit_price\").\n\t\t\tLabel(\"Average line price\").\n\t\t\tMoney(\"USD\"),\n\t\tentries.NewExistsTextEntry(&o.Items).Label(\"Has items\"),\n\t)\n}\n\n```"
     },
@@ -2890,17 +2972,17 @@
   },
   {
    "page": "infolists/icon-entry",
-   "title": "Icon, image, color, progress, code and key-value entries",
+   "title": "Icon, image, color, progress, sparkline, code and key-value entries",
    "sections": [
     {
      "depth": 1,
-     "heading": "Icon, image, color, progress, code and key-value entries",
-     "markdown": "Present a status, photo gallery, palette, target, source listing or specification table on a record.\n\nThese entries share the options in [Entry basics](entry-basics.md)."
+     "heading": "Icon, image, color, progress, sparkline, code and key-value entries",
+     "markdown": "Present a status, photo gallery, palette, target, trend, source listing or specification table on a record.\n\nThese entries share the options in [Entry basics](entry-basics.md)."
     },
     {
      "depth": 2,
      "heading": "IconEntry",
-     "markdown": "`IconEntry` pairs a symbol with its meaning.\n\n```go title=\"admin/products.go\" preview=\"Green checks accompany Active and On the home page.\"\nimport (\n\t\"halogenhq.dev/halogen/entries\"\n\t\"halogenhq.dev/halogen/i18n\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n)\n\n// StatusInfolist shows a product's status and whether the home page\n// features it as icons, each named for what it means.\nfunc StatusInfolist(p *models.Product) *entries.Infolist {\n\treturn entries.New(\n\t\tentries.NewIconEntry(&p.Status).\n\t\t\tIcons(statusIcons()...).\n\t\t\tColors(statusColors()...).\n\t\t\tLabels(statusLabels()...),\n\t\tentries.NewIconEntry(&p.Featured).\n\t\t\tBoolean().\n\t\t\tLabels(table.ValueLabel(true, \"On the home page\"), table.ValueLabel(false, \"Not featured\")),\n\t)\n}\n\n// statusIcons are the icons of the product's statuses.\nfunc statusIcons() []schema.ValueIcon {\n\ticons := make([]schema.ValueIcon, 0, len(models.ProductStatuses))\n\tfor _, status := range models.ProductStatuses {\n\t\ticons = append(icons, table.ValueIcon(status, status.Icon()))\n\t}\n\n\treturn icons\n}\n\n// statusColors are the colors of the product's statuses.\nfunc statusColors() []schema.ValueColor {\n\tcolors := make([]schema.ValueColor, 0, len(models.ProductStatuses))\n\tfor _, status := range models.ProductStatuses {\n\t\tcolors = append(colors, table.ValueColor(status, status.Color()))\n\t}\n\n\treturn colors\n}\n\n// statusLabels are the words of the product's statuses.\nfunc statusLabels() []i18n.ValueLabel {\n\tlabels := make([]i18n.ValueLabel, 0, len(models.ProductStatuses))\n\tfor _, status := range models.ProductStatuses {\n\t\tlabels = append(labels, table.ValueLabel(status, status.Label()))\n\t}\n\n\treturn labels\n}\n\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Boolean | `boolean` | `Boolean` | Shows a check for **Yes** and a cross for **No**. |\n| Symbols | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | Enables boolean display and replaces either symbol. |\n| Tones | `true_color`, `false_color` | `TrueColor`, `FalseColor` | Enables boolean display and replaces success or gray. |\n| Values | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Maps each value to a symbol, color and accessible name. |\n| Compact | `icon_only` | `IconOnly` | Shows the name on hover and focus. |\n| Size | `size` | `Size` | Changes the default large icon. |\n| Wrapping | `wrap` | `Wrap` | Allows a list to span lines. |"
+     "markdown": "`IconEntry` pairs a symbol with its meaning.\n\n```go title=\"admin/products.go\" preview=\"Green checks accompany Active and On the home page.\"\nimport (\n\t\"halogenhq.dev/halogen/entries\"\n\t\"halogenhq.dev/halogen/i18n\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n)\n\n// StatusInfolist shows a product's status and whether the home page\n// features it as icons, each named for what it means.\nfunc StatusInfolist(p *models.Product) *entries.Infolist {\n\treturn entries.New(\n\t\tentries.NewIconEntry(&p.Status).\n\t\t\tIcons(statusIcons()...).\n\t\t\tColors(statusColors()...).\n\t\t\tLabels(statusLabels()...),\n\t\tentries.NewIconEntry(&p.Featured).\n\t\t\tBoolean().\n\t\t\tLabels(table.ValueLabel(true, \"On the home page\"), table.ValueLabel(false, \"Not featured\")),\n\t)\n}\n\n// statusIcons are the icons of the product's statuses.\nfunc statusIcons() []schema.ValueIcon {\n\ticons := make([]schema.ValueIcon, 0, len(models.ProductStatuses))\n\tfor _, status := range models.ProductStatuses {\n\t\ticons = append(icons, table.ValueIcon(status, status.Icon()))\n\t}\n\n\treturn icons\n}\n\n// statusColors are the colors of the product's statuses.\nfunc statusColors() []schema.ValueColor {\n\tcolors := make([]schema.ValueColor, 0, len(models.ProductStatuses))\n\tfor _, status := range models.ProductStatuses {\n\t\tcolors = append(colors, table.ValueColor(status, status.Color()))\n\t}\n\n\treturn colors\n}\n\n// statusLabels are the words of the product's statuses.\nfunc statusLabels() []i18n.ValueLabel {\n\tlabels := make([]i18n.ValueLabel, 0, len(models.ProductStatuses))\n\tfor _, status := range models.ProductStatuses {\n\t\tlabels = append(labels, table.ValueLabel(status, status.Label()))\n\t}\n\n\treturn labels\n}\n\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Boolean | `boolean` | `Boolean` | Shows a check for **Yes** and a cross for **No**. |\n| Symbols | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | Enables boolean display and replaces either symbol. |\n| Tones | `true_color`, `false_color` | `TrueColor`, `FalseColor` | Enables boolean display and replaces success or gray. |\n| Values | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Maps each value to a symbol, color and accessible name. |\n| Compact | `icon_only` | `IconOnly` | Shows the name on hover and focus. |\n| Size | `size` | `Size` | Changes the default large icon. |\n| Wrapping | `wrap` | `Wrap` | Allows a list to span lines. |\n\nA text value without a mapping names its own icon, as an [icon picker](../forms/slider.md#icon-picker) stores it."
     },
     {
      "depth": 3,
@@ -2951,6 +3033,11 @@
      "depth": 3,
      "heading": "Measure customer activity",
      "markdown": "Tag the customer’s result fields `model:\"count\"` and `model:\"sum=orders.total\"`.\n\n```go title=\"admin/customers.go\"\nentries.NewCountProgressEntry(&c.Orders).Label(\"Loyalty\").MaxValue(10),\n```\n\n```go title=\"admin/customers.go\"\nentries.NewSumProgressEntry(&c.Orders, \"total\").Label(\"Spent\").MaxValue(1_000),\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "SparklineEntry",
+     "markdown": "`SparklineEntry` draws how a record’s related records come in as a line without axes.\n\n```go title=\"admin/customers.go\" preview=\"An Orders per month entry with a line of several peaks.\"\nentries.NewSparklineEntry(&c.Orders, \"placed_at\").\n\tPer(schema.IntervalMonth).\n\tLast(12).\n\tLabel(\"Orders per month\"),\n```\n\nIt takes the options of [SparklineColumn](../tables/icon-column.md#sparkline-column) and names its result the same way. The related resource’s policy and scope apply: a user who can’t list its records sees the placeholder."
     },
     {
      "depth": 2,
@@ -3425,7 +3512,7 @@
     {
      "depth": 2,
      "heading": "Table widgets",
-     "markdown": "The table keeps the registered resource's scope and requires `ViewAny` alongside widget access. Pack the oldest processing orders first.\n\n```go title=\"admin/widgets/orders_to_pack.go\"\nimport (\n\t\"context\"\n\t\"time\"\n\n\t\"halogenhq.dev/halogen/table\"\n\t\"halogenhq.dev/halogen/widgets\"\n\n\t\"shop/models\"\n)\n\n// OrdersToPack is the paid orders that wait to be packed, oldest first, with\n// the list's row actions.\ntype OrdersToPack struct{}\n\n// Heading returns the table's heading.\nfunc (OrdersToPack) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {\n\treturn \"To pack\"\n}\n\n// Content returns the orders' table.\nfunc (OrdersToPack) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.TableWidget[models.Order], error) {\n\treturn widgets.NewTableWidget[models.Order]().\n\t\tTab(\"processing\").\n\t\tDefaultSort(func(o *models.Order) *time.Time { return &o.PlacedAt }, table.SortDirectionAsc).\n\t\tRecordActions(), nil\n}\n\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Resource table | `TableWidget::new` | `widgets.NewTableWidget` | Omits header and toolbar actions. |\n| Columns | `columns` | `Columns` | Selects visible columns in order. |\n| Query | `query_with` | `QueryFunc` | Restricts records across tabs before search and filters. |\n| Defaults | `tab`, `filter` | `Tab`, `Filter` | Selects a tab or sets a named filter. |\n| Order | `default_sort` | `DefaultSort` | Starts on a sortable column. |\n| Page size | `per_page` | `PerPage` | Selects a size the resource offers. |\n| First page | `without_pagination` | `WithoutPagination` | Hides the pager. |\n| Limit | `limit` | `Limit` | Caps rows without a pager. Summaries still cover all matches. |\n| Row actions | `record_actions` | `RecordActions` | Enables authorized record actions. Inline editing stays off. |"
+     "markdown": "The table keeps the registered resource's scope and requires `ViewAny` alongside widget access. Pack the oldest processing orders first.\n\n```go title=\"admin/widgets/orders_to_pack.go\"\nimport (\n\t\"context\"\n\t\"time\"\n\n\t\"halogenhq.dev/halogen/table\"\n\t\"halogenhq.dev/halogen/widgets\"\n\n\t\"shop/models\"\n)\n\n// OrdersToPack is the paid orders that wait to be packed, oldest first, with\n// the list's row actions.\ntype OrdersToPack struct{}\n\n// Heading returns the table's heading.\nfunc (OrdersToPack) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {\n\treturn \"To pack\"\n}\n\n// Content returns the orders' table.\nfunc (OrdersToPack) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.TableWidget[models.Order], error) {\n\treturn widgets.NewTableWidget[models.Order]().\n\t\tTab(\"processing\").\n\t\tDefaultSort(func(o *models.Order) *time.Time { return &o.PlacedAt }, table.SortDirectionAsc).\n\t\tRecordActions(), nil\n}\n\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Resource table | `TableWidget::new` | `widgets.NewTableWidget` | Omits header and toolbar actions. |\n| Columns | `columns` | `Columns` | Selects visible columns in order. |\n| Query | `query_with` | `QueryFunc` | Restricts records across tabs before search and filters. |\n| Defaults | `tab`, `filter` | `Tab`, `Filter` | Selects a tab or sets a named filter. |\n| Order | `default_sort` | `DefaultSort` | Starts on a sortable column. |\n| Page size | `per_page` | `PerPage` | Selects a size the resource offers. |\n| First page | `without_pagination` | `WithoutPagination` | Hides the pager. |\n| Limit | `limit` | `Limit` | Caps rows without a pager. Summaries still cover all matches. |\n| Row actions | `record_actions` | `RecordActions` | Enables authorized record actions. Inline editing stays off. |\n\nFor records with dates, use a [calendar widget](../tables/calendar.md#put-a-calendar-on-a-dashboard)."
     },
     {
      "depth": 3,
@@ -5613,8 +5700,8 @@
     },
     {
      "depth": 3,
-     "heading": "Links, filters and edits",
-     "markdown": "| Message | Cause and fix |\n|---|---|\n| `relates several records` | Link through a relationship to one record. |\n| `only one nested under a parent record` | Register a standalone resource for the link or build its URL yourself. |\n| `filter out twice` | Place the filter once. |\n| `isn't among its table's filters` | Declare the filter before arranging it. |\n| `isn't one of its tabs` | Set `DefaultTab` to an existing tab. |\n| `writes through the form's field` | Add a writable Edit field for the column. |\n| `no page may hold more` | Lower the page size or raise `MaxSelectableRecords`. |"
+     "heading": "Links, peeks, filters and edits",
+     "markdown": "| Message | Cause and fix |\n|---|---|\n| `relates several records` | Link or peek through a relationship to one record. |\n| `only one nested under a parent record` | Register a standalone resource, build the link's URL yourself or remove `Peek`. |\n| `can't peek at the related record` … `with an infolist` | Add an infolist to the related resource. |\n| `the infolist of the` … `has no entry of` | Choose the entries of `PeekFunc` from that infolist. |\n| `filter out twice` | Place the filter once. |\n| `isn't among its table's filters` | Declare the filter before arranging it. |\n| `isn't one of its tabs` | Set `DefaultTab` to an existing tab. |\n| `writes through the form's field` | Add a writable Edit field for the column. |\n| `no page may hold more` | Lower the page size or raise `MaxSelectableRecords`. |"
     },
     {
      "depth": 3,
@@ -6082,7 +6169,7 @@
     {
      "depth": 3,
      "heading": "Record reads",
-     "markdown": "GET these JSON responses under `{key}`. Each read checks access and uses `no-store`.\n\n| Suffix | Response |\n|---|---|\n| `action-modal?action=…` | `ActionModal` for an allowed action. For `publish.schedule-post`, pass the parent's JSON object as `input`. Malformed input returns `400`, failed validation `422`. |\n| `expansion` | `EntryStates` for a list reader |\n| `record-view` | `RecordView` for a record viewer |"
+     "markdown": "GET these JSON responses under `{key}`. Each read checks access and uses `no-store`.\n\n| Suffix | Response |\n|---|---|\n| `action-modal?action=…` | `ActionModal` for an allowed action. For `publish.schedule-post`, pass the parent's JSON object as `input`. Malformed input returns `400`, failed validation `422`. |\n| `expansion` | `EntryStates` for a list reader |\n| `record-view` | `RecordView` for a record viewer |\n| `peek?entries[]=…` | `RecordPeek` for a record viewer: the named entries of the infolist, or those outside its lazy sections |"
     },
     {
      "depth": 3,
@@ -6512,7 +6599,7 @@
     {
      "depth": 2,
      "heading": "Report a vulnerability",
-     "markdown": "[Report privately on GitHub](https://github.com/halogenhq/halogen/security/advisories/new). Include the package, version or commit, reproduction steps, required access and impact. Keep details out of public discussions. Report dependency defects upstream. If ownership is unclear, Halogen maintainers can forward the report.\n\nMaintainers confirm the report and publish an advisory with the fix. They credit reporters unless they decline. Read the [security policy](https://github.com/halogenhq/halogen/blob/main/SECURITY.md) for coverage."
+     "markdown": "[Report privately on GitHub](https://github.com/halogenhq/halogen/security/advisories/new). Include the package, version or commit, reproduction steps, required access and impact. Keep details out of public discussions. Report dependency defects upstream. If ownership is unclear, Halogen maintainers can forward the report.\n\nMaintainers confirm the report and publish an advisory with the fix. They credit reporters unless they decline. Read the [security policy](https://github.com/halogenhq/halogen/blob/main/.github/SECURITY.md) for coverage."
     }
    ]
   },
@@ -6558,7 +6645,7 @@
     {
      "depth": 2,
      "heading": "Submit the change",
-     "markdown": "Use one logical change per commit with an imperative subject. Include the docs and the example. Describe the behavior, compatibility impact and checks in the pull request. The `e2e` label adds browser coverage.\n\nMaintainers [prepare and publish](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) from one changelog section. Preparation checks copies and writes versions on the release branch. Publication waits for the release checks and approval."
+     "markdown": "Use one logical change per commit with an imperative subject. Include the docs and the example. Describe the behavior, compatibility impact and checks in the pull request. The `e2e` label adds browser coverage.\n\nRun `npx changie new` for each change that a user notices. Pick its section, write one line and commit the file it adds to `.changes/unreleased`. A pull request can hold several entries in different sections. A release writes `CHANGELOG.md` from them, so leave that file alone.\n\nMaintainers [prepare and publish](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) from one changelog section, which Changie gathers from the entries. Preparation checks copies and writes versions on the release branch. Publication waits for the release checks and approval."
     }
    ]
   }
