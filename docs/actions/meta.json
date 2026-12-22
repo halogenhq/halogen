@@ -1,0 +1,14 @@
+{
+  "title": "Actions",
+  "pages": [
+    "index",
+    "---Guides---",
+    "placing-actions",
+    "modals",
+    "results",
+    "bulk-actions",
+    "queued-actions",
+    "---Reference---",
+    "reference"
+  ]
+}

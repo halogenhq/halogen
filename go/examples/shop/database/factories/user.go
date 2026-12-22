@@ -3,7 +3,7 @@
 // Go's factories make them.
 package factories
 
-//#region tutorial/set-up/4
+//#region getting-started/tutorial/set-up-4
 import (
 	"go.laravel.com/factory"
 
@@ -27,4 +27,4 @@ func Staff(_ *factory.Faker, user *models.User) {
 	user.Role = models.RoleStaff
 }
 
-//#endregion tutorial/set-up/4
+//#endregion getting-started/tutorial/set-up-4

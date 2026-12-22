@@ -8,7 +8,7 @@ import (
 
 	"shop/admin"
 	"shop/bootstrap"
-	files "shop/docs/deployment/files/admin"
+	files "shop/docs/test-and-deploy/workers/admin"
 )
 
 func TestFileStorage(t *testing.T) {

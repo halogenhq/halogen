@@ -1,4 +1,7 @@
-//! The samples of docs/rust/forms/relationship-select.md.
+//! The samples of docs/forms/relationship-select.md.
+
+pub mod morph_to_select;
+pub mod tree_selects;
 
 pub mod usage {
     //#region forms/relationship-select/1

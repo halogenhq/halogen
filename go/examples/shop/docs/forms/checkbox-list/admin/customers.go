@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "CheckboxList"
-// (docs/go/forms/checkbox-list.md) that a panel's package holds.
+// (docs/forms/checkbox-list.md) that a panel's package holds.
 package admin
 
 //#region forms/checkbox-list/1

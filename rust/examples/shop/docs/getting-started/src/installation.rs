@@ -1,4 +1,4 @@
-//! The samples of docs/rust/getting-started/installation.md.
+//! The samples of docs/getting-started/installation.md.
 
 pub mod add_dependencies_command_provider {
     //#region getting-started/installation/2
@@ -54,4 +54,16 @@ pub mod define_panel_entry_2 {
         }
     }
     //#endregion getting-started/installation/5
+}
+
+pub mod change_resource {
+    //#region getting-started/installation/development-2
+    use halogen::form::{Form, TextInput};
+
+    use crate::models::Product;
+
+    fn form(form: Form<Product>) -> Form<Product> {
+        form.components((TextInput::new(Product::name).required().max_length(255),))
+    }
+    //#endregion getting-started/installation/development-2
 }

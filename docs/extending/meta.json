@@ -1,0 +1,15 @@
+{
+  "title": "Extend",
+  "pages": [
+    "index",
+    "custom-components",
+    "custom-elements",
+    "render-hooks",
+    "themes",
+    "asset-modules",
+    "---Plugins---",
+    "plugins",
+    "build-a-plugin",
+    "publish-a-plugin"
+  ]
+}

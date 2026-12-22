@@ -1,4 +1,4 @@
-//#region realtime/live-data/2
+//#region panels/realtime/live-data-2
 use laravel::event::Event;
 
 /// A customer placed an order at the storefront's checkout.
@@ -7,4 +7,4 @@ use laravel::event::Event;
 pub struct OrderPlaced {
     pub order_id: i64,
 }
-//#endregion realtime/live-data/2
+//#endregion panels/realtime/live-data-2

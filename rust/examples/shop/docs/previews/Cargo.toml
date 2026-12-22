@@ -26,7 +26,7 @@ halogen-shop-docs-forms-fields = { path = "../forms-fields" }
 halogen-shop-docs-forms-rich-fields = { path = "../forms-rich-fields" }
 halogen-shop-docs-infolists = { path = "../infolists" }
 halogen-shop-docs-layouts = { path = "../layouts" }
-halogen-shop-docs-notifications = { path = "../notifications" }
+halogen-shop-docs-panels = { path = "../panels" }
 halogen-shop-docs-resources = { path = "../resources" }
 halogen-shop-docs-resources-data = { path = "../resources-data" }
 halogen-shop-docs-resources-structure = { path = "../resources-structure" }
@@ -37,8 +37,6 @@ halogen-shop-docs-widgets = { path = "../widgets" }
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
 # The harness that runs each scene as a test of its own.
 libtest-mimic.workspace = true
-# `previewed` reads the pages as CommonMark, as the site does.
-pulldown-cmark.workspace = true
 serde_json.workspace = true
 # The runtime of a resource page's request.
 tokio = { workspace = true, features = ["rt"] }
@@ -64,13 +62,8 @@ path = "tests/infolists_text_entry.rs"
 harness = false
 
 [[test]]
-name = "layouts"
-path = "tests/layouts.rs"
-harness = false
-
-[[test]]
-name = "notifications"
-path = "tests/notifications.rs"
+name = "panels"
+path = "tests/panels.rs"
 harness = false
 
 [[test]]

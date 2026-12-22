@@ -1,5 +1,5 @@
-// Package admin holds the record action of the page "Keep an activity log"
-// (docs/go/resources/activity-log.md) that reports what it changed beyond the
+// Package admin holds the record action of the page "Activity log"
+// (docs/resources/activity-log.md) that reports what it changed beyond the
 // product's columns.
 package admin
 

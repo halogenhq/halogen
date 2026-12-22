@@ -1,6 +1,6 @@
 package plugins
 
-//#region plugins/build/reorder-points
+//#region extending/build-a-plugin/reorder-points
 import (
 	"context"
 
@@ -75,4 +75,4 @@ func (ReorderPoints) Save(ctx context.Context, product *models.Product, value *i
 	return &form.Change{Old: old, New: value}, nil
 }
 
-//#endregion plugins/build/reorder-points
+//#endregion extending/build-a-plugin/reorder-points

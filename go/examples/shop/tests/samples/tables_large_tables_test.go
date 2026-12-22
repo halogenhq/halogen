@@ -10,7 +10,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	large "shop/docs/tables/large-tables/admin"
+	large "shop/docs/test-and-deploy/performance/large-tables/admin"
 	"shop/models"
 	"shop/policies"
 )

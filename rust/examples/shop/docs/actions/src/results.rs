@@ -1,4 +1,4 @@
-//! The samples of docs/rust/actions/results.md.
+//! The samples of docs/actions/results.md.
 
 pub mod write_toast_buttons {
     //#region actions/results/1
@@ -9,7 +9,7 @@ pub mod write_toast_buttons {
     use laravel::auth::Access;
 
     use crate::admin::resources::{CustomerResource, OrderResource};
-    use crate::models::{Order, OrderStatus, User};
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
     pub struct CancelOrder;
@@ -18,10 +18,10 @@ pub mod write_toast_buttons {
         fn definition(
             definition: ActionDefinition<Order, ()>,
         ) -> ActionDefinition<Order, ()> {
-            definition
+            definition.requires_confirmation()
         }
-        async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
-            Ok(Access::allow())
+        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+            Ok(OrderPolicy::update(user, order).into())
         }
         async fn handle(
             order: &mut Order,
@@ -132,4 +132,309 @@ pub mod report_partial_work {
         )
     }
     //#endregion actions/results/4
+}
+
+pub mod make_run_undoable {
+    //#region actions/results/undo-1
+    use halogen::{Action, ActionDefinition, BulkAction, Icon, RowPatch};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    #[derive(Action)]
+    pub struct MarkSelectedAsShipped;
+
+    impl BulkAction<OrderResource> for MarkSelectedAsShipped {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
+            definition
+                .label("Mark as shipped")
+                .icon(Icon::Truck)
+                .deselect_records_after_completion()
+                .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
+                .undoable()
+        }
+
+        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+            Ok(OrderPolicy::ship(user, order))
+        }
+
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            _input: &(),
+        ) -> laravel::Result<()> {
+            order
+                .update()
+                .status(OrderStatus::Shipped)
+                .shipped_at(laravel::now())
+                .await
+        }
+    }
+    //#endregion actions/results/undo-1
+}
+
+pub mod undo_another_action {
+    //#region actions/results/undo-2
+    use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, OrderItem, OrderPolicy, OrderStatus, Product, User};
+
+    /// Calls off a pending order and puts its items back on the shelf.
+    #[derive(Action)]
+    pub struct CancelOrder;
+
+    /// Opens a cancelled order again and takes its items off the shelf.
+    #[derive(Action)]
+    pub struct ReopenOrder;
+
+    impl Action<OrderResource> for CancelOrder {
+        type Input = ();
+
+        fn definition(
+            definition: ActionDefinition<Order, ()>,
+        ) -> ActionDefinition<Order, ()> {
+            definition
+                .icon(Icon::CircleX)
+                .color(Color::Danger)
+                .visible_with(|order: &Order| order.status == OrderStatus::Pending)
+        }
+
+        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+            if order.status != OrderStatus::Pending {
+                return Ok(Access::deny("Only a pending order can be cancelled."));
+            }
+            Ok(OrderPolicy::update(user, order).into())
+        }
+
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            restock(order, 1).await?;
+            order.update().status(OrderStatus::Cancelled).await?;
+            Ok(ActionResult::success("Order cancelled.").undo::<ReopenOrder>())
+        }
+    }
+
+    impl Action<OrderResource> for ReopenOrder {
+        type Input = ();
+
+        fn definition(
+            definition: ActionDefinition<Order, ()>,
+        ) -> ActionDefinition<Order, ()> {
+            definition
+                .label("Reopen")
+                .icon(Icon::RotateCcw)
+                .visible_with(|order: &Order| order.status == OrderStatus::Cancelled)
+        }
+
+        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+            if order.status != OrderStatus::Cancelled {
+                return Ok(Access::deny("Only a cancelled order can be reopened."));
+            }
+            Ok(OrderPolicy::update(user, order).into())
+        }
+
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            restock(order, -1).await?;
+            order.update().status(OrderStatus::Pending).await?;
+            Ok(ActionResult::success("Order reopened."))
+        }
+    }
+
+    /// Puts each item of `order` back in stock, or with `-1` takes it out.
+    async fn restock(order: &Order, sign: i32) -> laravel::Result<()> {
+        let items = OrderItem::query()
+            .filter(OrderItem::order_id.eq(order.id))
+            .order_by(OrderItem::product_id)
+            .get()
+            .await?;
+        for item in items {
+            let mut product = Product::query()
+                .filter(Product::id.eq(item.product_id))
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+            let stock = product.stock + sign * item.quantity;
+            if stock < 0 {
+                laravel::abort!(409, "There isn't enough stock to reopen this order.");
+            }
+            product.update().stock(stock).await?;
+        }
+        Ok(())
+    }
+    //#endregion actions/results/undo-2
+}
+
+pub mod patch_row_once {
+    //#region actions/results/optimistic-1
+    use halogen::{Action, ActionDefinition, ActionResult, Icon, RowPatch};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    #[derive(Action)]
+    pub struct MarkAsShipped;
+
+    impl Action<OrderResource> for MarkAsShipped {
+        type Input = ();
+
+        fn definition(
+            definition: ActionDefinition<Order, ()>,
+        ) -> ActionDefinition<Order, ()> {
+            definition
+                .icon(Icon::Truck)
+                .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
+        }
+
+        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+            Ok(OrderPolicy::ship(user, order))
+        }
+
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            order
+                .update()
+                .status(OrderStatus::Shipped)
+                .shipped_at(laravel::now())
+                .await?;
+            Ok(ActionResult::success(format!(
+                "Order #{} shipped.",
+                order.number
+            )))
+        }
+    }
+    //#endregion actions/results/optimistic-1
+}
+
+pub mod patch_selected_rows {
+    //#region actions/results/optimistic-2
+    use halogen::{Action, ActionDefinition, BulkAction, Icon, RowPatch};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    #[derive(Action)]
+    pub struct MarkSelectedAsShipped;
+
+    impl BulkAction<OrderResource> for MarkSelectedAsShipped {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
+            definition
+                .label("Mark as shipped")
+                .icon(Icon::Truck)
+                .deselect_records_after_completion()
+                .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
+        }
+
+        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+            Ok(OrderPolicy::ship(user, order))
+        }
+
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            _input: &(),
+        ) -> laravel::Result<()> {
+            order
+                .update()
+                .status(OrderStatus::Shipped)
+                .shipped_at(laravel::now())
+                .await
+        }
+    }
+    //#endregion actions/results/optimistic-2
+}
+
+pub mod patch_record {
+    //#region actions/results/optimistic-3
+    use halogen::{Action, ActionDefinition, ActionResult, Icon, RowPatch};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::ProductResource;
+    use crate::models::{Product, ProductPolicy, User};
+
+    #[derive(Action)]
+    pub struct ToggleFeatured;
+
+    impl Action<ProductResource> for ToggleFeatured {
+        type Input = ();
+
+        fn definition(
+            definition: ActionDefinition<Product, ()>,
+        ) -> ActionDefinition<Product, ()> {
+            definition
+                .icon(Icon::Star)
+                .optimistic_with(|product: &Product| {
+                    RowPatch::new().set(Product::featured, !product.featured)
+                })
+        }
+
+        async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
+            Ok(ProductPolicy::update(user, product))
+        }
+
+        async fn handle(
+            product: &mut Product,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            let featured = !product.featured;
+            product.update().featured(featured).await?;
+            Ok(ActionResult::none())
+        }
+    }
+    //#endregion actions/results/optimistic-3
+}
+
+pub mod run_record_user_saw {
+    //#region actions/results/optimistic-4
+    use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
+    use laravel::auth::Access;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, User};
+
+    #[derive(Action)]
+    pub struct RefundOrder;
+    impl Action<OrderResource> for RefundOrder {
+        type Input = ();
+        fn definition(
+            definition: ActionDefinition<Order, ()>,
+        ) -> ActionDefinition<Order, ()> {
+            definition
+                .label("Refund")
+                .icon(Icon::Undo2)
+                .color(Color::Danger)
+                .requires_confirmation()
+                .requires_version()
+        }
+        async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+        async fn handle(
+            _order: &mut Order,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::none())
+        }
+    }
+    //#endregion actions/results/optimistic-4
 }

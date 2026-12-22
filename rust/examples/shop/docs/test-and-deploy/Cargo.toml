@@ -1,0 +1,31 @@
+[package]
+name = "halogen-shop-docs-test-and-deploy"
+version = "0.5.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+name = "test_and_deploy"
+test = false
+doctest = false
+
+[dependencies]
+app = { package = "halogen-shop", path = "../.." }
+halogen = { path = "../../../../halogen" }
+halogen-react = { path = "../../../../halogen-react" }
+laravel-rust.workspace = true
+
+[dev-dependencies]
+halogen-shop-docs-extending = { path = "../extending" }
+halogen-shop-docs-integrations = { path = "../integrations" }
+serde.workspace = true
+# The test samples validate every page, flash and JSON response against Halogen's contract.
+halogen = { path = "../../../../halogen", features = ["contract-checks"] }
+# SQLite beside PostgreSQL, as Shop's own tests have it, for the engine that `DATABASE_URL`
+# names.
+laravel-rust = { workspace = true, features = ["database-sqlite"] }

@@ -16,7 +16,7 @@ import (
 	shop "shop/admin"
 	"shop/bootstrap"
 	"shop/database/factories"
-	nested "shop/docs/resources/nested-resources/admin"
+	nested "shop/docs/resources/relation-managers/nested-resources/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

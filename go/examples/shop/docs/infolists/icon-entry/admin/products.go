@@ -1,5 +1,4 @@
-// Package admin holds the samples of the page "IconEntry"
-// (docs/go/infolists/icon-entry.md) that a panel's package holds.
+// Package admin holds the entry examples for docs/infolists/icon-entry.md.
 package admin
 
 //#region infolists/icon-entry/1

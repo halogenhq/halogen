@@ -20,7 +20,7 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
-	section "shop/docs/layouts/section-and-fieldset/admin"
+	section "shop/docs/forms/sections/admin"
 	"shop/models"
 	"shop/policies"
 )

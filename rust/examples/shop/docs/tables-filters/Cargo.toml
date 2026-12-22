@@ -9,8 +9,6 @@ publish = false
 [lints]
 workspace = true
 
-# The test samples import the library by its group's name. It holds no unit tests or
-# doctests.
 [lib]
 name = "tables_filters"
 test = false
@@ -21,11 +19,3 @@ app = { package = "halogen-shop", path = "../.." }
 halogen = { path = "../../../../halogen" }
 laravel-rust.workspace = true
 serde.workspace = true
-
-[dev-dependencies]
-# The test samples validate every page, flash and JSON response against Halogen's contract.
-halogen = { path = "../../../../halogen", features = ["contract-checks"] }
-halogen-react = { path = "../../../../halogen-react" }
-# SQLite beside PostgreSQL, as Shop's own tests have it, for the engine that `DATABASE_URL`
-# names.
-laravel-rust = { workspace = true, features = ["database-sqlite"] }

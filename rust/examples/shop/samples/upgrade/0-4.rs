@@ -1,4 +1,4 @@
-// The samples of docs/rust/upgrade/0-4.md, which no target compiles.
+// The samples of docs/upgrade/0-4.md, which no target compiles.
 
 //#region upgrade/0-4/lowercase-ulids
 use laravel::db::{AssertSqlSafe, Driver, Transaction};

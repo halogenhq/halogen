@@ -1,6 +1,6 @@
 package models
 
-//#region tenancy/set-up/4
+//#region users-and-access/tenancy/set-up-4
 import (
 	"context"
 
@@ -19,4 +19,4 @@ func CurrentStore(ctx context.Context) (Store, error) {
 	return model.Find[Store](ctx, id)
 }
 
-//#endregion tenancy/set-up/4
+//#endregion users-and-access/tenancy/set-up-4

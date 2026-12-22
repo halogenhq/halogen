@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Lay out a table on every
-// screen" (docs/go/tables/layout.md).
+// screen" (docs/tables/layout.md).
 package admin
 
 //#region tables/layout/1

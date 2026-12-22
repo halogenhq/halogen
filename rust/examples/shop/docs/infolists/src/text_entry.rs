@@ -1,4 +1,4 @@
-//! The samples of docs/rust/infolists/text-entry.md.
+//! The samples of docs/infolists/text-entry.md.
 
 pub mod usage {
     use halogen::entries::{Infolist, TextEntry};
@@ -486,7 +486,7 @@ pub mod loaded {
     }
     //#endregion infolists/text-entry/delivery
 
-    // The loaded column's function on docs/rust/tables/relationship-columns.md, which the
+    // The loaded column's function on docs/tables/relationship-columns.md, which the
     // entry shares.
     async fn deliveries(
         numbers: Vec<String>,

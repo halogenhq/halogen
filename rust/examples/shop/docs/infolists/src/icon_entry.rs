@@ -1,4 +1,9 @@
-//! The samples of docs/rust/infolists/icon-entry.md.
+//! The samples of docs/infolists/icon-entry.md.
+
+pub mod code_entry;
+pub mod color_entry;
+pub mod image_entry;
+pub mod key_value_entry;
 
 pub mod usage {
     //#region infolists/icon-entry/1

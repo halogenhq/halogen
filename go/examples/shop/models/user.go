@@ -17,7 +17,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 )
 
-//#region tutorial/set-up/4
+//#region getting-started/tutorial/set-up-4
 
 // Role is what a member of the shop's team does, which the policies read.
 type Role string
@@ -30,7 +30,7 @@ const (
 	RoleStaff Role = "staff"
 )
 
-//#endregion tutorial/set-up/4
+//#endregion getting-started/tutorial/set-up-4
 
 //#region users-and-access/mfa/2
 
@@ -92,7 +92,7 @@ func (u User) AuthRememberToken() string {
 	return *u.RememberToken
 }
 
-//#region users-and-access/email-verification/2
+//#region users-and-access/registration/email-verification-2
 
 // HasVerifiedEmail reports whether the member opened the link that
 // verifies their address.
@@ -105,9 +105,9 @@ func (u User) EmailForVerification() string {
 	return u.Email
 }
 
-//#endregion users-and-access/email-verification/2
+//#endregion users-and-access/registration/email-verification-2
 
-//#region users-and-access/password-reset/2
+//#region users-and-access/registration/password-reset-2
 
 // MailAddress is where the panel mails the member, such as a password reset
 // or a verification link.
@@ -115,7 +115,7 @@ func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
 }
 
-//#endregion users-and-access/password-reset/2
+//#endregion users-and-access/registration/password-reset-2
 
 //#region users-and-access/social-login/3
 

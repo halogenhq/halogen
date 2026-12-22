@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "TextInput"
-// (docs/go/forms/text-input.md) that a panel's package holds.
+// (docs/forms/text-input.md) that a panel's package holds.
 package admin
 
 //#region forms/text-input/1

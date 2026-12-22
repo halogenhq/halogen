@@ -1,4 +1,4 @@
-// Package admin holds the order list for "Database compatibility and behavior".
+// Package admin holds the order list for "Databases".
 package admin
 
 //#region reference/databases/2

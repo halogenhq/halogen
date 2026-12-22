@@ -1,6 +1,6 @@
 // Package migrations creates the activity log's table as halogen:install
-// --activity-log writes it, of the page "Keep an activity log"
-// (docs/go/resources/activity-log.md).
+// --activity-log writes it, of the page "Activity log"
+// (docs/resources/activity-log.md).
 package migrations
 
 import (

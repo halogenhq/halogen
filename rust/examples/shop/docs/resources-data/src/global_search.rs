@@ -1,4 +1,4 @@
-//! The samples of docs/rust/resources/global-search.md.
+//! The samples of docs/resources/global-search.md.
 
 pub mod choose_searchable_columns {
     //#region resources/global-search/1

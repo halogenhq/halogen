@@ -1,5 +1,5 @@
-// Package admin holds the orders that a customer's page exports of the page "Export records"
-// (docs/go/resources/exports.md).
+// Package admin holds the orders that a customer's page exports of the page
+// "Exports and imports" (docs/resources/exports.md).
 package admin
 
 //#region resources/exports/8

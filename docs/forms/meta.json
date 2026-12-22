@@ -1,0 +1,27 @@
+{
+  "title": "Forms",
+  "pages": [
+    "index",
+    "field-basics",
+    "setters",
+    "validation",
+    "expressions",
+    "drafts-and-autosave",
+    "translatable-fields",
+    "---Fields---",
+    "text-input",
+    "select",
+    "relationship-select",
+    "checkbox-list",
+    "toggle",
+    "date-time-picker",
+    "slider",
+    "file-upload",
+    "rich-editor",
+    "tags-input",
+    "repeater",
+    "---Layout---",
+    "layout",
+    "sections"
+  ]
+}

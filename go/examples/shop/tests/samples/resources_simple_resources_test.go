@@ -11,9 +11,9 @@ import (
 	"halogenhq.dev/halogen/react"
 
 	"shop/database/factories"
-	simple "shop/docs/resources/simple-resources/admin"
-	single "shop/docs/resources/simple-resources/single"
-	slide "shop/docs/resources/simple-resources/slide"
+	simple "shop/docs/resources/pages/simple-resources/admin"
+	single "shop/docs/resources/pages/simple-resources/single"
+	slide "shop/docs/resources/pages/simple-resources/slide"
 	"shop/policies"
 	"shop/tests"
 )

@@ -1,6 +1,6 @@
 package samples
 
-//#region testing/pages-and-widgets/1
+//#region test-and-deploy/test-resources/pages-and-widgets-1
 import (
 	"slices"
 	"testing"
@@ -45,4 +45,4 @@ func TestTheDashboardCountsTheMonthsOrdersByStatus(t *testing.T) {
 	}
 }
 
-//#endregion testing/pages-and-widgets/1
+//#endregion test-and-deploy/test-resources/pages-and-widgets-1

@@ -1,5 +1,5 @@
-// Package admin holds the panel, the filters, the endpoint and the tenant page of "Upgrade to 0.4 from 0.3"
-// (docs/go/upgrade/0-4.md).
+// Package admin holds the panel, the filters, the endpoint and the tenant page of "Upgrade to 0.4"
+// (docs/upgrade/0-4.md).
 package admin
 
 //#region upgrade/0-4/relationship-filter

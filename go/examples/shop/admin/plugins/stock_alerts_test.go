@@ -1,6 +1,6 @@
 package plugins_test
 
-//#region plugins/build/7
+//#region extending/build-a-plugin/7
 import (
 	"os"
 	"testing"
@@ -60,4 +60,4 @@ func TestTheNoticeCountsTheProductsThatRunLow(t *testing.T) {
 	}
 }
 
-//#endregion plugins/build/7
+//#endregion extending/build-a-plugin/7

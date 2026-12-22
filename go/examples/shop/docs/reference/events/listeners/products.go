@@ -1,4 +1,4 @@
-// Package listeners handles the stock change in Server events.
+// Package listeners handles the stock change in Events.
 package listeners
 
 //#region reference/events/1

@@ -1,5 +1,6 @@
 package migrations
 
+//#region integrations/screens/model
 import (
 	"context"
 
@@ -21,3 +22,5 @@ func createScreensTable(ctx context.Context) error {
 		table.Index("panel", "shared")
 	})
 }
+
+//#endregion integrations/screens/model

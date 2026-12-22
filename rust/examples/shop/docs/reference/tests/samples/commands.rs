@@ -1,4 +1,4 @@
-//! The test samples of docs/rust/reference/commands.md.
+//! The test samples of docs/reference/commands.md.
 
 mod halogendoctor {
     //#region reference/commands/17

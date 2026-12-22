@@ -22,7 +22,6 @@ use halogen::{ModelResource, Notification, Panel, Resource, schema};
 use halogen_react::React;
 use laravel::testing::prelude::*;
 use libtest_mimic::{Arguments, Trial};
-use pulldown_cmark::{Event, Parser, Tag};
 use serde_json::{Map, Value, json};
 
 /// What a scene's test compares with the frozen scene, by its key there.
@@ -300,10 +299,9 @@ fn review(region: &str, parts: &Parts) -> PathBuf {
     path
 }
 
-/// The regions that the Rust pages include with a `preview`, which the site draws by
-/// name.
+/// The regions that the pages include with a `preview`, which the site draws by name.
 fn previewed() -> BTreeSet<String> {
-    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../docs/rust");
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../docs");
     let mut pages = Vec::new();
     files(&docs, &mut pages);
     let mut found = BTreeSet::new();
@@ -311,15 +309,13 @@ fn previewed() -> BTreeSet<String> {
         .into_iter()
         .filter(|page| page.extension().is_some_and(|extension| extension == "md"))
     {
-        let markdown = fs::read_to_string(&page).unwrap();
-        for (event, range) in Parser::new(&markdown).into_offset_iter() {
-            let source = markdown[range].trim();
-            if let Event::Start(Tag::Paragraph) = event
-                && let Some(specifier) = source
-                    .strip_prefix("::include[")
-                    .and_then(|rest| rest.split_once(']'))
-                && specifier.1.contains("preview=")
-                && let Some((_, region)) = specifier.0.rsplit_once('#')
+        for line in fs::read_to_string(&page).unwrap().lines() {
+            if let Some((specifier, attributes)) = line
+                .trim_start()
+                .strip_prefix("::include[")
+                .and_then(|rest| rest.split_once(']'))
+                && attributes.contains("preview=")
+                && let Some((_, region)) = specifier.rsplit_once('#')
             {
                 found.insert(region.to_owned());
             }

@@ -1,4 +1,4 @@
-//! The samples of docs/rust/forms/select.md.
+//! The samples of docs/forms/select.md.
 
 pub mod usage {
     //#region forms/select/1

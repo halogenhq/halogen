@@ -1,5 +1,4 @@
-// Package tests holds the tests of the page "Configure multi-factor
-// authentication" (docs/go/users-and-access/mfa.md).
+// Package tests holds the tests for docs/users-and-access/mfa.md.
 package tests
 
 //#region users-and-access/mfa/6

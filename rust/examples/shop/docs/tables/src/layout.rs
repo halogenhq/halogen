@@ -1,4 +1,6 @@
-//! The samples of docs/rust/tables/layout.md.
+//! The samples of docs/tables/layout.md.
+
+pub mod empty_state;
 
 pub mod choose_card_shows {
     //#region tables/layout/1

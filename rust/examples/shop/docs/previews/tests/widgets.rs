@@ -1,4 +1,4 @@
-//! The preview scenes of docs/rust/widgets.
+//! The preview scenes of docs/widgets.
 
 mod common;
 

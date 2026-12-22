@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Field basics"
-// (docs/go/forms/field-basics.md) that a panel's package holds.
+// (docs/forms/field-basics.md) that a panel's package holds.
 package admin
 
 //#region forms/field-basics/1

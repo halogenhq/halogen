@@ -10,7 +10,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-//#region forms/builder/2
+//#region forms/repeater/builder-2
 
 // BannerBlock is a wide picture with a heading, which opens a category's
 // page.
@@ -49,7 +49,7 @@ const (
 	PageBlockProduct = "product"
 )
 
-//#endregion forms/builder/2
+//#endregion forms/repeater/builder-2
 
 // Category is a shelf of the catalog, under another one or at its top.
 type Category struct {
@@ -200,9 +200,9 @@ type Product struct {
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
 	Tags     []Tag     `json:"tags,omitzero" model:"belongs_to_many"`
-	//#region tutorial/orders/5
+	//#region getting-started/tutorial-orders/5
 	OrderItems []OrderItem `json:"order_items,omitzero" model:"has_many"`
-	//#endregion tutorial/orders/5
+	//#endregion getting-started/tutorial-orders/5
 	// OrderItemsExists is whether any order holds the product.
 	OrderItemsExists *bool `json:"order_items_exists,omitzero" model:"exists=order_items"`
 }

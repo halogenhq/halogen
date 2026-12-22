@@ -1,4 +1,4 @@
-//#region tutorial/dashboard/6
+//#region getting-started/tutorial-actions/dashboard-6
 //#region widgets/dashboards/1
 //#region widgets/index/2
 use halogen::widgets::Widgets;
@@ -25,6 +25,6 @@ impl Dashboard for ShopDashboard {
             .add::<OrdersByStatus>()
     }
 }
-//#endregion tutorial/dashboard/6
+//#endregion getting-started/tutorial-actions/dashboard-6
 //#endregion widgets/dashboards/1
 //#endregion widgets/index/2

@@ -1,4 +1,4 @@
-//! The preview scenes of docs/rust/infolists, but its text entry's, which has a target of
+//! The preview scenes of docs/infolists, but its text entry's, which has a target of
 //! its own.
 
 mod common;
@@ -23,12 +23,12 @@ fn main() -> ExitCode {
 fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
-            "infolists/code-entry/1",
-            preview!(infolist: Product, ProductPolicy, infolists::code_entry::usage::infolist),
+            "infolists/icon-entry/code-entry-1",
+            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::code_entry::usage::infolist),
         ),
         (
-            "infolists/color-entry/1",
-            preview!(infolist: Product, ProductPolicy, infolists::color_entry::usage::infolist),
+            "infolists/icon-entry/color-entry-1",
+            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::color_entry::usage::infolist),
         ),
         (
             "infolists/entry-basics/1",
@@ -87,12 +87,12 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(infolist: Product, ProductPolicy, infolists::icon_entry::size::infolist),
         ),
         (
-            "infolists/key-value-entry/1",
-            preview!(infolist: Product, ProductPolicy, infolists::key_value_entry::usage::infolist),
+            "infolists/icon-entry/key-value-entry-1",
+            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::key_value_entry::usage::infolist),
         ),
         (
-            "infolists/key-value-entry/4",
-            preview!(infolist: Product, ProductPolicy, infolists::key_value_entry::value_label::infolist),
+            "infolists/icon-entry/key-value-entry-4",
+            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::key_value_entry::value_label::infolist),
         ),
         (
             "infolists/repeatable-entry/1",

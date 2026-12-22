@@ -1,90 +1,100 @@
 ---
-title: "Contribute to Halogen"
-description: Find the owning package, verify a change against the contract and submit it with focused checks and documentation.
+title: Contributing
+description: Trace a change to its source, update shared cases and run focused checks before submitting a pull request.
 type: how-to
 related:
-  - shared/schema
-  - shared/frontend-conformance
   - shared/support-policy
-prerequisites:
-  - concepts
+  - shared/schema
+  - shared/write-a-renderer
 ---
 
-Start with one behavior a reviewer can reproduce. Trace it to the package that implements it and the contract that defines it.
+Start with a behavior another developer can reproduce. Search existing issues and pull requests. For a bug, give the smallest failing case. For a feature, describe the task and where it belongs in the panel. [Report vulnerabilities privately](support-policy.md#security-policy).
 
-## Choose where to start
+## Find the implementation
 
-- Ask usage questions in [Discussions Q&A](https://github.com/halogenhq/halogen/discussions/categories/q-a).
-- Report reproducible bugs with the [issue form](https://github.com/halogenhq/halogen/issues/new?template=bug-report.yml).
-- Discuss feature proposals in [Discussions Ideas](https://github.com/halogenhq/halogen/discussions/categories/ideas) before implementing them.
-- Follow the [Code of Conduct](https://github.com/halogenhq/halogen/blob/main/CODE_OF_CONDUCT.md).
-- Use [private reporting](security-policy.md) for vulnerabilities.
+Read the [repository guide](https://github.com/halogenhq/halogen/blob/main/AGENTS.md), the skill for the area and the [design decisions](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md). Follow a value from the builder through its serialized form to the control that displays it.
 
-Search open and closed issues and pull requests first. Include a minimal reproduction for a bug. For a feature, describe the use case, phase, name, authorization rules and errors.
-
-## Find the owning boundary
-
-| Path | Responsibility |
+| Directory | Responsibility |
 |---|---|
-| `contract/` | Shared JSON Schema wire definitions |
-| `conformance/` | Corpus, presence cases, vectors, parity cases, HTTP cases and browser scenarios |
-| `packages/core` | Framework-free types, browser logic, registry, catalog and CSS |
-| `packages/react` | React renderer and public frontend components |
-| `packages/conformance` | Framework-free renderer test suites |
-| `rust/`, `go/` | Backend packages and applications |
-| `docs/rust`, `docs/go` | Each language's guides and server declarations |
-| `docs/shared` | Wire, browser, client and project documentation |
-| `roadmap/` | Decisions, phase ownership and acceptance requirements |
+| `contract/v1` | JSON Schema definitions and extension points |
+| `conformance` | Builder output, presence, parity, shared logic, HTTP cases, preview scenes and browser scenarios |
+| `rust/halogen`, `go/` | Panel, resources, builders, requests and test helpers |
+| `rust/halogen-schema`, `go/schema` | Wire types |
+| `rust/halogen-macros` | Declaration macros and derives |
+| `packages/core` | Generated types, browser logic, registry, catalog and tokens |
+| `packages/react` | Renderer, styles and generator templates |
+| `packages/conformance` | Renderer and element suites |
+| `rust/halogen-react`, `go/react` | Embedded renderer packages |
+| `examples/demo` in each implementation | The Forge, its seeded magazine and the Redirects plugin |
+| `examples/shop` in each implementation | Shop, its store and the documentation samples |
 
-Choose an example that belongs in the application. The Forge demonstrates features in a magazine. Shop supplies store data and compiled documentation samples.
+## Develop and check a change [#develop]
 
-Read `AGENTS.md`, the relevant skill and the project's decisions. Verify behavior in source and primary documentation. Use public APIs and standard build tools.
+Work on a lowercase branch. Write the case first. Derive expected results from the [contract rules](https://github.com/halogenhq/halogen/blob/main/contract/README.md). A shared request belongs in `conformance/http`. Use a vector for pure logic and a focused feature test for implementation-specific behavior.
 
-## Keep the contract together
+For a wire change, update the schema, both backend copies, their types and the renderer together. Cover absence and explicit null separately. Add corpus cases and checksums for built-ins. Explain intentional differences in `conformance/parity/accepted.json`.
 
-Update `contract/v1` alongside changes to the JSON a backend emits or a renderer reads. Close objects except at declared extension points. Cover absent and null fields with presence cases. Derive expectations from the contract.
+Regenerate types from the root when definitions change. For icon changes also run `go generate ./schema` in `go/`.
 
-Add the corresponding builder parity, HTTP or renderer cases. Preserve frozen corpus checksums. Keep framework names and imports out of the contract and framework-free packages.
-
-Update both backend copies of the contract. CI checks them with `npm run copies:check`.
-
-## Write documentation as a whole
-
-Read the sources and write each page from a blank file. Describe the resulting behavior and leave history to git and the changelog. Follow the documentation skill for the outline, metadata, headings and sample checks.
-
-Keep server declarations, tests and commands in each language's pages. Compile Rust examples in Shop and verify their Go counterparts under matching headings. Use JSON, browser code and protocol examples for shared behavior.
-
-## Build and verify
-
-Run the frontend checks from the repository root.
-
-```shell
-npm ci
-npm run copies
-npm run check
-npm run types:check
-npm test
+```sh
+npm run contract:types --workspace @halogenhq/core
 ```
 
-Choose checks for the affected areas. See the [server reference](../rust/reference/server-api.md) for backend commands and features and [frontend conformance](frontend-conformance.md) for renderer checks. CI combines the affected jobs into the `ci` check required for merge.
+### Frontend and embedded files
 
-CI commits the bundles, catalogs, documentation for development search and demo build output. If you build those locally with `npm run copies`, run `npm run copies:restore` before submitting.
+Run the relevant checks at the repository root. Use `npm run copies` when local backend tests need rebuilt assets.
 
-## Send a pull request
+```sh
+npm ci
+npm run check
+npm run types:check
+npm run test:docs
+npm run copies
+npm run copies:check
+```
 
-Use a lowercase branch and imperative commit subjects. Give each logical change its own commit. Include the example and coverage with the feature. Link the issue, describe the problem and result, and list checks and limitations so reviewers can reproduce it.
+Run a focused workspace test for changed behavior. For example, the renderer's corpus exercises its production components.
 
-A maintainer can add `e2e` to exercise both backends in the browser.
+```sh
+npm test --workspace @halogenhq/react -- corpus
+```
 
-## Releases
+After local checks, run `npm run copies:restore` to restore CI-managed files. Keep bundles, embedded catalogs, generated documentation indexes and demo build output out of the pull request. Keep manually maintained contract copies in it.
 
-Write one changelog section for all packages before preparing a release. The workflow requires that section and uses it for GitHub release notes. Maintainers publish after the release branch passes the full CI matrix.
+### Workspace checks
 
-The crates, npm packages and Go module share a version. Starting with Halogen 0.5.0, the workflow tags the same commit `vX.Y.Z` and `go/vX.Y.Z`.
+In `rust/`, select the affected crate and test target. The builder parity check uses the shared corpus.
 
-## See also
+```sh
+cargo fmt --all
+cargo clippy -p halogen --all-targets -- -D warnings
+cargo test -p halogen --test parity
+```
 
-- Reference: [Renderer requirements](renderer-contract.md)
-- Reference: [Schema rules](schema.md)
-- Testing: [Frontend conformance](frontend-conformance.md)
-- Reference: [Support policy](support-policy.md)
+Use `cargo test -p halogen-schema --test contract` for wire types. CI also checks documentation, dependency usage with `cargo machete`, and dependency policy with `cargo deny check`.
+
+### Module checks
+
+In `go/`, use the pinned tools in `tools/go.mod`. For example, check the form package with these commands.
+
+```sh
+gofmt -l ./form
+go tool -modfile=tools/go.mod golangci-lint run ./form/...
+go tool -modfile=tools/go.mod govulncheck ./form/...
+go test ./form/...
+go mod tidy -diff
+```
+
+Run checks from the module owning the change. Shop and The Forge use `../../tools/go.mod` and the Redirects plugin uses `../../../../tools/go.mod`. Keep local `go.work` files uncommitted. Use a dedicated test database for application cases.
+
+## Show the result
+
+Place the feature where the magazine needs it. Keep seed data deterministic and identify each persona by role. Update the [coverage map](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#coverage-map) with declarations and tests in both implementations. If the feature has no place in the magazine, record it under **Not placed**.
+
+Rewrite each affected page from a blank file. Keep common text together in `docs/<section>`. Give matching Shop regions the same ID. Register each preview in both scene maps and compare against one frozen scene. Run `npm run test:docs` after editing links or sidebar entries.
+
+## Submit the change
+
+Use one logical change per commit with an imperative subject. Include the docs and the example. Describe the behavior, compatibility impact and checks in the pull request. The `e2e` label adds browser coverage.
+
+Maintainers [prepare and publish](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) from one changelog section. Preparation checks copies and writes versions on the release branch. Publication waits for the release checks and approval.

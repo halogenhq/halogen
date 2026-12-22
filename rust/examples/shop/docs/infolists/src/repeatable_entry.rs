@@ -1,4 +1,4 @@
-//! The samples of docs/rust/infolists/repeatable-entry.md.
+//! The samples of docs/infolists/repeatable-entry.md.
 
 pub mod usage {
     use halogen::entries::{

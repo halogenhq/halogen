@@ -1,4 +1,8 @@
-//! The samples of docs/rust/forms/expressions.md.
+//! The samples of docs/forms/expressions.md.
+
+pub mod dependent_options;
+pub mod live_fields;
+pub mod transforming_values;
 
 pub mod show_field_while_another {
     //#region forms/expressions/1

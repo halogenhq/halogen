@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Entry basics"
-// (docs/go/infolists/entry-basics.md) that a panel's package holds.
+// (docs/infolists/entry-basics.md) that a panel's package holds.
 package admin
 
 //#region infolists/entry-basics/1

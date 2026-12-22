@@ -1,5 +1,5 @@
 // Package admin holds the orders resource of the page "Resource definition"
-// (docs/go/resources/definition.md).
+// (docs/resources/definition.md).
 package admin
 
 //#region resources/definition/1

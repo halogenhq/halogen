@@ -8,7 +8,7 @@ Panel::new(AdminPolicy::view_panel)
     .theme_preset::<halogen_forge_theme::Forge>()
 ```
 
-`dist/theme.css` is the theme, with no build. It targets version 1 of the [theme contract](../../../../../docs/shared/themes.md#the-theme-contract), and sets a token and a rule:
+`dist/theme.css` is the theme, with no build. It targets version 1 of the [theme contract](../../../../../docs/extending/themes.md#the-theme-contract), and sets a token and a rule:
 
 - Corners of 0.375rem, close to the straight edges of the magazine's mark.
 - Figures of one width in tables and stats, so that counts line up down a column.

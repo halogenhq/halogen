@@ -1,4 +1,4 @@
-//! The samples of docs/rust/widgets/stats.md.
+//! The samples of docs/widgets/stats.md.
 
 pub mod usage {
     //#region widgets/stats/1
@@ -53,15 +53,15 @@ pub mod usage {
 }
 
 pub mod cards {
+    //#region widgets/stats/2
     use halogen::widgets::{Stat, StatsOverviewWidget};
     pub fn overview() -> StatsOverviewWidget {
-        //#region widgets/stats/2
         StatsOverviewWidget::new([
             Stat::new("Warehouses", 2),
             Stat::new("Carrier", "Parcelway"),
         ])
-        //#endregion widgets/stats/2
     }
+    //#endregion widgets/stats/2
 }
 
 pub mod empty_content {
@@ -169,9 +169,9 @@ pub mod numeric_aggregates {
         async fn content(
             context: &Context<'_, Self>,
         ) -> laravel::Result<StatsOverviewWidget> {
+            //#region widgets/stats/6
             let orders = || context.scope::<Order>(Order::query());
             Ok(StatsOverviewWidget::new([
-                //#region widgets/stats/6
                 Stat::of(orders())
                     .label("Average order")
                     .avg(Order::total)
@@ -182,8 +182,8 @@ pub mod numeric_aggregates {
                     .max(Order::total)
                     .await?
                     .money("USD"),
-                //#endregion widgets/stats/6
             ]))
+            //#endregion widgets/stats/6
         }
     }
 }

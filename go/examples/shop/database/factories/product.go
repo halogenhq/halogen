@@ -1,6 +1,6 @@
 package factories
 
-//#region tutorial/products/5
+//#region getting-started/tutorial/products-5
 import (
 	"strings"
 
@@ -27,4 +27,4 @@ var Product = factory.New(func(fake *factory.Faker) models.Product {
 	}
 }).For(Category)
 
-//#endregion tutorial/products/5
+//#endregion getting-started/tutorial/products-5

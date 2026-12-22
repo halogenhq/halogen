@@ -1,4 +1,4 @@
-//#region tutorial/set-up/9
+//#region getting-started/tutorial/set-up-9
 use laravel::db::seeder;
 use laravel::model::create;
 
@@ -26,4 +26,4 @@ pub async fn team() -> laravel::Result<()> {
 
     Ok(())
 }
-//#endregion tutorial/set-up/9
+//#endregion getting-started/tutorial/set-up-9

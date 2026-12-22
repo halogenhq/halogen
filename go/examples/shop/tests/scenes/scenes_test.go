@@ -35,89 +35,87 @@ import (
 	"halogenhq.dev/halogen/widgets"
 
 	"shop/database/factories"
-	confirmation "shop/docs/actions/confirmation/admin"
+	writeanaction "shop/docs/actions/index/admin"
 	modals "shop/docs/actions/modals/admin"
+	confirmation "shop/docs/actions/modals/confirmation"
 	modalsfixed "shop/docs/actions/modals/fixed"
 	modalsfooter "shop/docs/actions/modals/footer"
 	placingactions "shop/docs/actions/placing-actions/admin"
-	writeanaction "shop/docs/actions/write-an-action/admin"
-	builder "shop/docs/forms/builder/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
-	checkbox "shop/docs/forms/checkbox/admin"
-	codeeditor "shop/docs/forms/code-editor/admin"
-	colorpicker "shop/docs/forms/color-picker/admin"
-	daterangepicker "shop/docs/forms/date-range-picker/admin"
+	radio "shop/docs/forms/checkbox-list/radio/admin"
+	togglebuttons "shop/docs/forms/checkbox-list/toggle-buttons/admin"
 	datetimepicker "shop/docs/forms/date-time-picker/admin"
+	daterangepicker "shop/docs/forms/date-time-picker/date-range-picker/admin"
+	timepicker "shop/docs/forms/date-time-picker/time-picker/admin"
 	expressions "shop/docs/forms/expressions/admin"
 	fieldbasics "shop/docs/forms/field-basics/admin"
-	formactions "shop/docs/forms/form-actions/admin"
+	formactions "shop/docs/forms/field-basics/form-actions/admin"
 	formsindex "shop/docs/forms/index/admin"
-	keyvalue "shop/docs/forms/key-value/admin"
-	markdowneditor "shop/docs/forms/markdown-editor/admin"
-	phone "shop/docs/forms/one-time-code-input/admin"
-	radio "shop/docs/forms/radio/admin"
+	compose "shop/docs/forms/layout/compose/admin"
+	content "shop/docs/forms/layout/content/admin"
+	fusedgroup "shop/docs/forms/layout/fused-group/admin"
+	gridandflex "shop/docs/forms/layout/grid-and-flex/admin"
 	relationshipselect "shop/docs/forms/relationship-select/admin"
 	repeater "shop/docs/forms/repeater/admin"
+	builder "shop/docs/forms/repeater/builder/admin"
 	richeditor "shop/docs/forms/rich-editor/admin"
 	richeditorblocks "shop/docs/forms/rich-editor/blocks"
+	codeeditor "shop/docs/forms/rich-editor/code-editor/admin"
+	markdowneditor "shop/docs/forms/rich-editor/markdown-editor/admin"
+	sectionandfieldset "shop/docs/forms/sections/admin"
+	layouttabs "shop/docs/forms/sections/tabs/admin"
+	wizard "shop/docs/forms/sections/wizard/admin"
 	selects "shop/docs/forms/select/admin"
 	slider "shop/docs/forms/slider/admin"
+	colorpicker "shop/docs/forms/slider/color-picker/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
+	keyvalue "shop/docs/forms/tags-input/key-value/admin"
 	textinput "shop/docs/forms/text-input/admin"
-	textarea "shop/docs/forms/textarea/admin"
-	timepicker "shop/docs/forms/time-picker/admin"
-	togglebuttons "shop/docs/forms/toggle-buttons/admin"
+	phone "shop/docs/forms/text-input/one-time-code-input/admin"
+	textarea "shop/docs/forms/text-input/textarea/admin"
 	toggle "shop/docs/forms/toggle/admin"
+	checkbox "shop/docs/forms/toggle/checkbox/admin"
 	validation "shop/docs/forms/validation/admin"
-	codeentry "shop/docs/infolists/code-entry/admin"
-	colorentry "shop/docs/infolists/color-entry/admin"
 	entrybasics "shop/docs/infolists/entry-basics/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
-	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	textentry "shop/docs/infolists/text-entry/admin"
-	compose "shop/docs/layouts/compose/admin"
-	content "shop/docs/layouts/content/admin"
-	fusedgroup "shop/docs/layouts/fused-group/admin"
-	gridandflex "shop/docs/layouts/grid-and-flex/admin"
-	sectionandfieldset "shop/docs/layouts/section-and-fieldset/admin"
-	layouttabs "shop/docs/layouts/tabs/admin"
-	wizard "shop/docs/layouts/wizard/admin"
-	broadcast "shop/docs/notifications/broadcast/admin"
-	databasenotifications "shop/docs/notifications/database/admin"
-	cancelled "shop/docs/notifications/database/notifications"
-	notificationoptions "shop/docs/notifications/reference/notifications"
+	broadcast "shop/docs/panels/notifications/broadcast/admin"
+	databasenotifications "shop/docs/panels/notifications/database/admin"
+	cancelled "shop/docs/panels/notifications/database/notifications"
+	notificationoptions "shop/docs/panels/notifications/reference/notifications"
 	definition "shop/docs/resources/definition/admin"
-	editpage "shop/docs/resources/edit-page/admin"
 	resources "shop/docs/resources/index/admin"
-	listpageactions "shop/docs/resources/list-page/actions"
-	listpagetabs "shop/docs/resources/list-page/tabs"
-	simpleresources "shop/docs/resources/simple-resources/admin"
+	listpageactions "shop/docs/resources/pages/actions"
+	editpage "shop/docs/resources/pages/edit-page/admin"
+	simpleresources "shop/docs/resources/pages/simple-resources/admin"
+	listpagetabs "shop/docs/resources/pages/tabs"
+	viewpage "shop/docs/resources/pages/view-page/admin"
+	viewpageheader "shop/docs/resources/pages/view-page/header"
+	viewpagereading "shop/docs/resources/pages/view-page/reading"
 	softdeletes "shop/docs/resources/soft-deletes/admin"
-	viewpage "shop/docs/resources/view-page/admin"
-	viewpageheader "shop/docs/resources/view-page/header"
-	viewpagereading "shop/docs/resources/view-page/reading"
-	checkboxcolumn "shop/docs/tables/checkbox-column/admin"
-	colorcolumn "shop/docs/tables/color-column/admin"
 	columnbasics "shop/docs/tables/column-basics/admin"
 	editablecells "shop/docs/tables/editable-cells/admin"
-	emptystate "shop/docs/tables/empty-state/admin"
-	filterbasics "shop/docs/tables/filter-basics/admin"
+	checkboxcolumn "shop/docs/tables/editable-cells/checkbox-column/admin"
+	selectcolumn "shop/docs/tables/editable-cells/select-column/admin"
+	textinputcolumn "shop/docs/tables/editable-cells/text-input-column/admin"
+	togglecolumn "shop/docs/tables/editable-cells/toggle-column/admin"
+	filterbasics "shop/docs/tables/filters/admin"
+	queryfilter "shop/docs/tables/filters/query-filter/admin"
 	grouping "shop/docs/tables/grouping/admin"
 	iconcolumn "shop/docs/tables/icon-column/admin"
+	colorcolumn "shop/docs/tables/icon-column/color-column/admin"
+
 	tablesindex "shop/docs/tables/index/admin"
 	tablelayout "shop/docs/tables/layout/admin"
-	pagination "shop/docs/tables/pagination/admin"
-	queryfilter "shop/docs/tables/query-filter/admin"
+	emptystate "shop/docs/tables/layout/empty-state/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
+	tabs "shop/docs/tables/saved-views/tabs/admin"
 	tablesearch "shop/docs/tables/search/admin"
-	selectcolumn "shop/docs/tables/select-column/admin"
-	sorts "shop/docs/tables/sort/admin"
-	tabs "shop/docs/tables/tabs/admin"
+	pagination "shop/docs/tables/search/pagination/admin"
+	sorts "shop/docs/tables/search/sort/admin"
 	textcolumn "shop/docs/tables/text-column/admin"
-	textformatting "shop/docs/tables/text-formatting/admin"
-	textinputcolumn "shop/docs/tables/text-input-column/admin"
-	togglecolumn "shop/docs/tables/toggle-column/admin"
+	textformatting "shop/docs/tables/text-column/text-formatting/admin"
 	charts "shop/docs/widgets/charts/widgets"
 	stats "shop/docs/widgets/stats/widgets"
 	"shop/models"
@@ -137,379 +135,380 @@ var previews = filepath.Join("..", "..", "..", "..", "..", "conformance", "previ
 
 // Each previewed Go sample by its ID: the resource whose form, table or infolist it declares, or that lists its action.
 var scenes = map[string]func() resource{
-	"layouts/compose/1":     func() resource { return compose.Products() },
-	"layouts/fused-group/1": func() resource { return fusedgroup.Customers() },
-	"layouts/compose/2":     order(compose.ThreeColumns),
-	"layouts/compose/3":     customer(compose.ResponsiveContact),
-	"layouts/compose/4":     order(compose.ShippingTabs),
-	"layouts/compose/5":     customer(compose.Contact),
-	"layouts/compose/7":     product(compose.Contents),
-	"layouts/tabs/1":        func() resource { return layouttabs.Products() },
-	"layouts/tabs/3":        product(layouttabs.PricingFirstForm),
-	"layouts/tabs/4":        product(layouttabs.UnboxedTabsForm),
-	"layouts/tabs/5":        product(layouttabs.InlineLabelsForm),
-	"layouts/tabs/6":        product(layouttabs.PublicDetailsForm),
-	"layouts/tabs/7":        product(layouttabs.GreenBadgeForm),
-	"layouts/tabs/8":        order(layouttabs.ItemsTabForm),
-	"layouts/wizard/1":      func() resource { return wizard.Orders() },
-	"layouts/wizard/2":      order(wizard.ReviewFirstForm),
-	"layouts/content/1":     func() resource { return content.Orders() },
-	"layouts/content/2":     order(content.AddressCheckForm),
-	"layouts/content/3":     order(content.GiftOrderForm),
-	"layouts/content/4":     order(content.AddressWarningForm),
-	"layouts/content/5":     order(content.GiftIconForm),
-	"layouts/content/6":     order(content.GreenGiftForm),
-	"layouts/content/7":     order(content.CopyBelowForm),
-	"layouts/content/8":     order(content.CopyBesideForm),
-	"layouts/content/9":     customer(content.AddressesForm),
-	"layouts/content/10":    order(content.RefundPolicyForm),
-	"layouts/content/12":    order(content.PackingStepsForm),
+	"forms/layout/compose-1":     func() resource { return compose.Products() },
+	"forms/layout/fused-group-1": func() resource { return fusedgroup.Customers() },
+	"forms/layout/compose-2":     order(compose.ThreeColumns),
+	"forms/layout/compose-3":     customer(compose.ResponsiveContact),
+	"forms/layout/compose-4":     order(compose.ShippingTabs),
+	"forms/layout/compose-5":     customer(compose.Contact),
+	"forms/layout/compose-7":     product(compose.Contents),
+	"forms/sections/tabs-1":      func() resource { return layouttabs.Products() },
+	"forms/sections/tabs-3":      product(layouttabs.PricingFirstForm),
+	"forms/sections/tabs-4":      product(layouttabs.UnboxedTabsForm),
+	"forms/sections/tabs-5":      product(layouttabs.InlineLabelsForm),
+	"forms/sections/tabs-6":      product(layouttabs.PublicDetailsForm),
+	"forms/sections/tabs-7":      product(layouttabs.GreenBadgeForm),
+	"forms/sections/tabs-8":      order(layouttabs.ItemsTabForm),
+	"forms/sections/wizard-1":    func() resource { return wizard.Orders() },
+	"forms/sections/wizard-2":    order(wizard.ReviewFirstForm),
+	"forms/layout/content-1":     func() resource { return content.Orders() },
+	"forms/layout/content-2":     order(content.AddressCheckForm),
+	"forms/layout/content-3":     order(content.GiftOrderForm),
+	"forms/layout/content-4":     order(content.AddressWarningForm),
+	"forms/layout/content-5":     order(content.GiftIconForm),
+	"forms/layout/content-6":     order(content.GreenGiftForm),
+	"forms/layout/content-7":     order(content.CopyBelowForm),
+	"forms/layout/content-8":     order(content.CopyBesideForm),
+	"forms/layout/content-9":     customer(content.AddressesForm),
+	"forms/layout/content-10":    order(content.RefundPolicyForm),
+	"forms/layout/content-12":    order(content.PackingStepsForm),
 
-	"layouts/section-and-fieldset/1":  func() resource { return sectionandfieldset.Orders() },
-	"layouts/section-and-fieldset/2":  customer(sectionandfieldset.DescriptionForm),
-	"layouts/section-and-fieldset/3":  customer(sectionandfieldset.IconForm),
-	"layouts/section-and-fieldset/5":  customer(sectionandfieldset.CompactForm),
-	"layouts/section-and-fieldset/6":  customer(sectionandfieldset.SecondaryForm),
-	"layouts/section-and-fieldset/7":  customer(sectionandfieldset.CollapsibleForm),
-	"layouts/section-and-fieldset/8":  customer(sectionandfieldset.CollapsedForm),
-	"layouts/section-and-fieldset/9":  customer(sectionandfieldset.FieldsetForm),
-	"layouts/section-and-fieldset/10": customer(sectionandfieldset.BorderlessForm),
-	"layouts/section-and-fieldset/11": order(sectionandfieldset.ShipmentForm),
-	"layouts/section-and-fieldset/12": customer(sectionandfieldset.ColumnsForm),
-	"layouts/section-and-fieldset/13": customer(sectionandfieldset.InlineLabelsForm),
+	"forms/sections/1":  func() resource { return sectionandfieldset.Orders() },
+	"forms/sections/2":  customer(sectionandfieldset.DescriptionForm),
+	"forms/sections/3":  customer(sectionandfieldset.IconForm),
+	"forms/sections/5":  customer(sectionandfieldset.CompactForm),
+	"forms/sections/6":  customer(sectionandfieldset.SecondaryForm),
+	"forms/sections/7":  customer(sectionandfieldset.CollapsibleForm),
+	"forms/sections/8":  customer(sectionandfieldset.CollapsedForm),
+	"forms/sections/9":  customer(sectionandfieldset.FieldsetForm),
+	"forms/sections/10": customer(sectionandfieldset.BorderlessForm),
+	"forms/sections/11": order(sectionandfieldset.ShipmentForm),
+	"forms/sections/12": customer(sectionandfieldset.ColumnsForm),
+	"forms/sections/13": customer(sectionandfieldset.InlineLabelsForm),
 
-	"forms/radio/1":           func() resource { return radio.Orders() },
-	"forms/radio/3":           order(radio.Rates),
-	"forms/radio/4":           order(radio.Shipping),
-	"forms/radio/5":           order(radio.Wrapping),
-	"forms/radio/7":           order(radio.DeliveryTimes),
-	"forms/radio/8":           order(radio.DeliveryOnly),
-	"forms/radio/9":           order(radio.SingleRow),
-	"forms/radio/10":          order(radio.StatusColumns),
-	"forms/radio/11":          order(radio.DownColumns),
-	"forms/toggle-buttons/1":  func() resource { return togglebuttons.Products() },
-	"forms/toggle-buttons/3":  order(togglebuttons.OrderStatus),
-	"forms/toggle-buttons/4":  order(togglebuttons.GiftWrap),
-	"forms/toggle-buttons/5":  customer(togglebuttons.Newsletters),
-	"forms/toggle-buttons/6":  product(togglebuttons.ColoredButtons),
-	"forms/toggle-buttons/7":  product(togglebuttons.StatusIcons),
-	"forms/toggle-buttons/8":  customer(togglebuttons.CompactChoices),
-	"forms/toggle-buttons/9":  order(togglebuttons.CarrierUpdates),
-	"forms/toggle-buttons/10": product(togglebuttons.GroupedStatus),
-	"forms/toggle-buttons/11": order(togglebuttons.StatusColumns),
-	"forms/toggle-buttons/12": order(togglebuttons.DownColumns),
-	"forms/toggle-buttons/13": product(togglebuttons.LargeChoices),
-	"forms/toggle-buttons/14": product(togglebuttons.WideChoices),
+	"forms/checkbox-list/radio-1":           func() resource { return radio.Orders() },
+	"forms/checkbox-list/radio-3":           order(radio.Rates),
+	"forms/checkbox-list/radio-4":           order(radio.Shipping),
+	"forms/checkbox-list/radio-5":           order(radio.Wrapping),
+	"forms/checkbox-list/radio-7":           order(radio.DeliveryTimes),
+	"forms/checkbox-list/radio-8":           order(radio.DeliveryOnly),
+	"forms/checkbox-list/radio-9":           order(radio.SingleRow),
+	"forms/checkbox-list/radio-10":          order(radio.StatusColumns),
+	"forms/checkbox-list/radio-11":          order(radio.DownColumns),
+	"forms/checkbox-list/toggle-buttons-1":  func() resource { return togglebuttons.Products() },
+	"forms/checkbox-list/toggle-buttons-3":  order(togglebuttons.OrderStatus),
+	"forms/checkbox-list/toggle-buttons-4":  order(togglebuttons.GiftWrap),
+	"forms/checkbox-list/toggle-buttons-5":  customer(togglebuttons.Newsletters),
+	"forms/checkbox-list/toggle-buttons-6":  product(togglebuttons.ColoredButtons),
+	"forms/checkbox-list/toggle-buttons-7":  product(togglebuttons.StatusIcons),
+	"forms/checkbox-list/toggle-buttons-8":  customer(togglebuttons.CompactChoices),
+	"forms/checkbox-list/toggle-buttons-9":  order(togglebuttons.CarrierUpdates),
+	"forms/checkbox-list/toggle-buttons-10": product(togglebuttons.GroupedStatus),
+	"forms/checkbox-list/toggle-buttons-11": order(togglebuttons.StatusColumns),
+	"forms/checkbox-list/toggle-buttons-12": order(togglebuttons.DownColumns),
+	"forms/checkbox-list/toggle-buttons-13": product(togglebuttons.LargeChoices),
+	"forms/checkbox-list/toggle-buttons-14": product(togglebuttons.WideChoices),
 
-	"forms/builder/1":   func() resource { return builder.Categories() },
-	"forms/repeater/1":  func() resource { return repeater.Customers() },
-	"forms/repeater/7":  customer(repeater.AddressTableForm),
-	"forms/repeater/8":  customer(repeater.AddressGridForm),
-	"forms/repeater/9":  customer(repeater.StreetsForm),
-	"forms/repeater/10": customer(repeater.CompactAddressesForm),
-	"forms/repeater/11": customer(repeater.LabelledAddressesForm),
-	"forms/repeater/12": customer(repeater.NumberedAddressesForm),
-	"forms/repeater/14": customer(repeater.AddAddressForm),
-	"forms/repeater/15": customer(repeater.AddAtTheEndForm),
-	"forms/repeater/16": customer(repeater.InsertAddressForm),
-	"forms/repeater/17": customer(repeater.TwoAddressesForm),
-	"forms/repeater/19": customer(repeater.CopyAddressForm),
-	"forms/repeater/20": customer(repeater.CollapsibleAddressesForm),
-	"forms/repeater/21": customer(repeater.CollapsedAddressesForm),
-	"forms/repeater/22": customer(repeater.KnownAddressesForm),
-	"forms/repeater/23": customer(repeater.KeptAddressesForm),
-	"forms/repeater/25": customer(repeater.CopyStreetForm),
-	"forms/repeater/26": customer(repeater.SettledOrderForm),
-	"forms/repeater/27": customer(repeater.MovableAddressesForm),
-	"forms/repeater/28": order(repeater.ItemsForm),
+	"forms/repeater/builder-1": func() resource { return builder.Categories() },
+	"forms/repeater/1":         func() resource { return repeater.Customers() },
+	"forms/repeater/7":         customer(repeater.AddressTableForm),
+	"forms/repeater/8":         customer(repeater.AddressGridForm),
+	"forms/repeater/9":         customer(repeater.StreetsForm),
+	"forms/repeater/10":        customer(repeater.CompactAddressesForm),
+	"forms/repeater/11":        customer(repeater.LabelledAddressesForm),
+	"forms/repeater/12":        customer(repeater.NumberedAddressesForm),
+	"forms/repeater/14":        customer(repeater.AddAddressForm),
+	"forms/repeater/15":        customer(repeater.AddAtTheEndForm),
+	"forms/repeater/16":        customer(repeater.InsertAddressForm),
+	"forms/repeater/17":        customer(repeater.TwoAddressesForm),
+	"forms/repeater/19":        customer(repeater.CopyAddressForm),
+	"forms/repeater/20":        customer(repeater.CollapsibleAddressesForm),
+	"forms/repeater/21":        customer(repeater.CollapsedAddressesForm),
+	"forms/repeater/22":        customer(repeater.KnownAddressesForm),
+	"forms/repeater/23":        customer(repeater.KeptAddressesForm),
+	"forms/repeater/25":        customer(repeater.CopyStreetForm),
+	"forms/repeater/26":        customer(repeater.SettledOrderForm),
+	"forms/repeater/27":        customer(repeater.MovableAddressesForm),
+	"forms/repeater/28":        order(repeater.ItemsForm),
 
-	"forms/checkbox/1":         func() resource { return checkbox.Orders() },
-	"forms/checkbox/3":         order(checkbox.WrappedByDefault),
-	"forms/color-picker/1":     func() resource { return colorpicker.Categories() },
-	"forms/color-picker/5":     category(colorpicker.BlueAccent),
-	"forms/textarea/1":         func() resource { return textarea.Orders() },
-	"forms/textarea/3":         order(textarea.FiveLines),
-	"forms/textarea/5":         order(textarea.NarrowNotes),
-	"forms/time-picker/1":      func() resource { return timepicker.Orders() },
-	"forms/time-picker/4":      order(timepicker.WholeMinutes),
-	"forms/time-picker/5":      order(timepicker.WithSeconds),
-	"forms/time-picker/7":      order(timepicker.NativeTime),
-	"forms/date-time-picker/1": func() resource { return datetimepicker.Orders() },
-	"forms/date-time-picker/3": customer(datetimepicker.Birthday),
-	"forms/date-time-picker/6": order(datetimepicker.Warehouse),
+	"forms/toggle/checkbox-1":              func() resource { return checkbox.Orders() },
+	"forms/toggle/checkbox-3":              order(checkbox.WrappedByDefault),
+	"forms/slider/color-picker-1":          func() resource { return colorpicker.Categories() },
+	"forms/slider/color-picker-5":          category(colorpicker.BlueAccent),
+	"forms/text-input/textarea-1":          func() resource { return textarea.Orders() },
+	"forms/text-input/textarea-3":          order(textarea.FiveLines),
+	"forms/text-input/textarea-5":          order(textarea.NarrowNotes),
+	"forms/date-time-picker/time-picker-1": func() resource { return timepicker.Orders() },
+	"forms/date-time-picker/time-picker-4": order(timepicker.WholeMinutes),
+	"forms/date-time-picker/time-picker-5": order(timepicker.WithSeconds),
+	"forms/date-time-picker/time-picker-7": order(timepicker.NativeTime),
+	"forms/date-time-picker/1":             func() resource { return datetimepicker.Orders() },
+	"forms/date-time-picker/3":             customer(datetimepicker.Birthday),
+	"forms/date-time-picker/6":             order(datetimepicker.Warehouse),
 
-	"actions/confirmation/1":        orderActions(action.NewRecordAction(confirmation.CancelOrder{})),
-	"actions/confirmation/3":        orderActions(action.NewRecordAction(confirmation.ConfirmCancellation{})),
-	"actions/confirmation/4":        orderActions(action.NewRecordAction(confirmation.RefundOrder{})),
-	"actions/modals/1":              productActions(action.NewRecordAction(modals.Restock{})),
-	"actions/modals/3":              orderActions(action.NewRecordAction(modalsfixed.ChangeCustomer{})),
-	"actions/modals/4":              productActions(action.NewRecordAction(modals.AddPhotos{})),
-	"actions/modals/5":              customerActions(action.NewRecordAction(modals.TakePhoneOrder{})),
-	"actions/modals/6":              productActions(modalsfooter.RestockOrActivate()),
-	"actions/placing-actions/2":     orderToolbar(action.NewResourceAction(placingactions.CancelStaleOrders{})),
-	"actions/write-an-action/2":     orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
-	"forms/checkbox-list/1":         func() resource { return checkboxlist.Customers() },
-	"forms/checkbox-list/3":         customer(checkboxlist.NewslettersForm),
-	"forms/checkbox-list/4":         customer(checkboxlist.EnumNewslettersForm),
-	"forms/checkbox-list/6":         customer(checkboxlist.DescribedNewslettersForm),
-	"forms/checkbox-list/7":         customer(checkboxlist.WishlistNewslettersForm),
-	"forms/checkbox-list/8":         customer(checkboxlist.TwoNewslettersForm),
-	"forms/checkbox-list/9":         customer(checkboxlist.NewsletterColumnsForm),
-	"forms/checkbox-list/10":        product(checkboxlist.TagsForm),
-	"forms/code-editor/1":           func() resource { return codeeditor.Products() },
-	"forms/date-range-picker/1":     func() resource { return daterangepicker.Products() },
-	"forms/date-range-picker/3":     product(daterangepicker.SaleWindowForm),
-	"forms/date-range-picker/4":     product(daterangepicker.SaleForm),
-	"forms/date-range-picker/5":     product(daterangepicker.RequiredSaleForm),
-	"forms/date-range-picker/6":     product(daterangepicker.SaleDaysForm),
-	"forms/date-range-picker/7":     product(daterangepicker.SaleMinutesForm),
-	"forms/date-range-picker/9":     product(daterangepicker.NewYorkSaleForm),
-	"forms/date-range-picker/12":    product(daterangepicker.PricedSaleForm),
-	"forms/expressions/1":           func() resource { return expressions.Orders() },
-	"forms/expressions/2":           product(expressions.FeaturedForm),
-	"forms/expressions/3":           order(expressions.CancelledNotesForm),
-	"forms/expressions/4":           order(expressions.LockedCountryForm),
-	"forms/expressions/5":           func() resource { return expressions.Products() },
-	"forms/expressions/7":           order(expressions.PagesForm),
-	"forms/expressions/8":           order(expressions.ShippedPagesForm),
-	"forms/field-basics/1":          func() resource { return fieldbasics.Products() },
-	"forms/field-basics/2":          order(fieldbasics.OrderNumberForm),
-	"forms/field-basics/3":          product(fieldbasics.NameSectionForm),
-	"forms/field-basics/4":          customer(fieldbasics.InlinePhoneForm),
-	"forms/field-basics/5":          customer(fieldbasics.PhonePlaceholderForm),
-	"forms/field-basics/6":          product(fieldbasics.StockHelpForm),
-	"forms/field-basics/7":          order(fieldbasics.ShippingCountryHintForm),
-	"forms/field-basics/8":          order(fieldbasics.StoreNumberForm),
-	"forms/field-basics/9":          product(fieldbasics.PriceHintForm),
-	"forms/field-basics/11":         product(fieldbasics.PublicNameForm),
-	"forms/field-basics/12":         product(fieldbasics.SKUCountForm),
-	"forms/field-basics/13":         customer(fieldbasics.NameForm),
-	"forms/field-basics/14":         order(fieldbasics.NumberOnCreateForm),
-	"forms/field-basics/15":         category(fieldbasics.UnmarkedNameForm),
-	"forms/field-basics/21":         product(fieldbasics.DisabledSKUForm),
-	"forms/field-basics/22":         order(fieldbasics.CustomerOnCreateForm),
-	"forms/field-basics/23":         order(fieldbasics.PaidTotalForm),
-	"forms/field-basics/25":         order(fieldbasics.SpannedForm),
-	"forms/field-basics/26":         order(fieldbasics.FullRowNotesForm),
-	"forms/field-basics/27":         order(fieldbasics.TotalOnTheRightForm),
-	"forms/field-basics/28":         order(fieldbasics.TotalFirstForm),
-	"forms/field-basics/30":         product(fieldbasics.GeneratedSlugForm),
-	"forms/form-actions/4":          product(formactions.SlugForm),
-	"forms/form-actions/5":          product(formactions.SKUForm),
-	"forms/index/2":                 func() resource { return formsindex.Customers() },
-	"forms/key-value/1":             func() resource { return keyvalue.Products() },
-	"forms/key-value/3":             product(keyvalue.FixedSpecificationsForm),
-	"forms/key-value/support-hours": setting(keyvalue.SupportHoursForm),
-	"forms/markdown-editor/1":       func() resource { return markdowneditor.Orders() },
-	"forms/markdown-editor/3":       order(markdowneditor.NotesWithoutTablesForm),
-	"forms/markdown-editor/5":       order(markdowneditor.PhotographedNotesForm),
-	"forms/rich-editor/1":           func() resource { return richeditor.Products() },
-	"forms/rich-editor/4":           product(richeditor.HeadingMenuForm),
-	"forms/rich-editor/5":           product(richeditor.PlainScriptForm),
-	"forms/rich-editor/8":           product(richeditor.SizedDescriptionForm),
-	"forms/rich-editor/11":          product(richeditorblocks.CardsForm),
-	"forms/relationship-select/1":   func() resource { return relationshipselect.Orders() },
-	"forms/relationship-select/4":   func() resource { return relationshipselect.Products() },
-	"forms/relationship-select/5":   product(relationshipselect.CategoryForm),
-	"forms/select/1":                func() resource { return selects.Customers() },
-	"forms/select/3":                order(selects.StatusStepsForm),
-	"forms/select/4":                order(selects.StatusForm),
-	"forms/select/6":                product(selects.FeaturedForm),
-	"forms/select/11":               customer(selects.NewslettersForm),
-	"forms/select/13":               customer(selects.OrderedNewslettersForm),
-	"forms/select/21":               customer(selects.DiscountPrefixForm),
-	"forms/select/22":               customer(selects.DiscountSuffixForm),
-	"forms/select/23":               order(selects.TruckBeforeStatusForm),
-	"forms/select/24":               order(selects.TruckAfterStatusForm),
-	"forms/slider/1":                func() resource { return slider.Customers() },
-	"forms/slider/4":                product(slider.StockLevelsForm),
-	"forms/tags-input/1":            func() resource { return tagsinput.Customers() },
-	"forms/tags-input/3":            product(tagsinput.KeywordsForm),
-	"forms/tags-input/5":            customer(tagsinput.HashTagsForm),
-	"forms/tags-input/6":            customer(tagsinput.CustomerTagsForm),
-	"forms/tags-input/7":            customer(tagsinput.ColoredTagsForm),
-	"forms/tags-input/9":            customer(tagsinput.OrderedTagsForm),
-	"forms/tags-input/10":           customer(tagsinput.MovableTagsForm),
-	"forms/text-input/1":            func() resource { return textinput.Customers() },
-	"forms/text-input/17":           order(textinput.NumberForm),
-	"forms/text-input/18":           product(textinput.UnitsForm),
-	"forms/text-input/19":           customer(textinput.EmailIconForm),
-	"forms/text-input/20":           customer(textinput.CountryIconForm),
-	"forms/text-input/23":           product(textinput.GeneratedSlugForm),
-	"forms/text-input/24":           product(textinput.DollarsForm),
-	"forms/toggle/1":                func() resource { return toggle.Products() },
-	"forms/toggle/3":                product(toggle.FeaturedForm),
-	"forms/toggle/5":                product(toggle.StarredForm),
-	"forms/toggle/6":                product(toggle.ColoredForm),
-	"forms/toggle/7":                product(toggle.LabelAboveForm),
-	"forms/validation/2":            order(validation.ShippedAtForm),
-	"infolists/code-entry/1":        productInfolist(codeentry.StructuredDataInfolist),
-	"infolists/color-entry/1":       productInfolist(colorentry.ColorsInfolist),
-	"infolists/entry-basics/1":      productInfolist(entrybasics.ProductInfolist),
-	"infolists/entry-basics/2":      productInfolist(entrybasics.SKUInfolist),
-	"infolists/entry-basics/4":      productInfolist(entrybasics.NameBesidePriceInfolist),
-	"infolists/entry-basics/5":      productInfolist(entrybasics.NameInSecondColumnInfolist),
-	"infolists/entry-basics/6":      productInfolist(entrybasics.NameFirstInfolist),
-	"infolists/entry-basics/16":     productInfolist(entrybasics.ThreeColumnsInfolist),
-	"infolists/icon-entry/1":        productInfolist(iconentry.StatusInfolist),
-	"infolists/icon-entry/4":        productInfolist(iconentry.FeaturedInfolist),
-	"infolists/icon-entry/5":        productInfolist(iconentry.StarredInfolist),
-	"infolists/icon-entry/6":        productInfolist(iconentry.InfoFeaturedInfolist),
-	"infolists/icon-entry/7":        customerInfolist(iconentry.AddressesInfolist),
-	"infolists/icon-entry/8":        orderInfolist(iconentry.OrderStatusInfolist),
-	"infolists/icon-entry/9":        productInfolist(iconentry.FeaturedIconInfolist),
-	"infolists/icon-entry/10":       productInfolist(iconentry.MediumFeaturedInfolist),
-	"infolists/key-value-entry/1":   productInfolist(keyvalueentry.SpecificationsInfolist),
-	"infolists/key-value-entry/4":   productInfolist(keyvalueentry.DetailedSpecificationsInfolist),
-	"infolists/repeatable-entry/1":  customerInfolist(repeatableentry.OrdersInfolist),
-	"infolists/repeatable-entry/4":  customerInfolist(repeatableentry.AddressesInfolist),
-	"infolists/repeatable-entry/7":  customerInfolist(repeatableentry.PlainAddressesInfolist),
-	"infolists/text-entry/1":        orderInfolist(textentry.OrderInfolist),
-	"infolists/text-entry/4":        orderInfolist(textentry.NumberInfolist),
-	"infolists/text-entry/5":        productInfolist(textentry.StockInfolist),
-	"infolists/text-entry/6":        productInfolist(textentry.ShortNameInfolist),
-	"infolists/text-entry/7":        productInfolist(textentry.TwoWordsInfolist),
-	"infolists/text-entry/8":        orderInfolist(textentry.NotesLineInfolist),
-	"infolists/text-entry/9":        productInfolist(textentry.HeadlineInfolist),
-	"infolists/text-entry/10":       productInfolist(textentry.SKUInfolist),
-	"infolists/text-entry/11":       orderInfolist(textentry.ShipsToInfolist),
-	"infolists/text-entry/12":       orderInfolist(textentry.GreenPinInfolist),
-	"infolists/text-entry/13":       orderInfolist(textentry.PinAfterInfolist),
-	"infolists/text-entry/14":       orderInfolist(textentry.StatusInfolist),
-	"infolists/text-entry/15":       productInfolist(textentry.GreenNameInfolist),
-	"infolists/text-entry/16":       orderInfolist(textentry.PlacedDayInfolist),
-	"infolists/text-entry/17":       orderInfolist(textentry.ShippedInfolist),
-	"infolists/text-entry/18":       orderInfolist(textentry.PlacedTimeInfolist),
-	"infolists/text-entry/19":       orderInfolist(textentry.LongDateInfolist),
-	"infolists/text-entry/20":       orderInfolist(textentry.SecondsInfolist),
-	"infolists/text-entry/22":       orderInfolist(textentry.WarehouseTimeInfolist),
-	"infolists/text-entry/24":       productInfolist(textentry.PriceInfolist),
-	"infolists/text-entry/25":       orderInfolist(textentry.TotalInfolist),
-	"infolists/text-entry/27":       customerInfolist(textentry.TagLinesInfolist),
-	"infolists/text-entry/28":       customerInfolist(textentry.TagBulletsInfolist),
-	"infolists/text-entry/29":       customerInfolist(textentry.OrderNumbersInfolist),
-	"infolists/text-entry/30":       productInfolist(textentry.KeywordsInfolist),
-	"infolists/text-entry/32":       productInfolist(textentry.DescriptionInfolist),
-	"infolists/text-entry/33":       productInfolist(textentry.CategoryInfolist),
-	"layouts/grid-and-flex/1":       func() resource { return gridandflex.Products() },
-	"layouts/grid-and-flex/2":       product(gridandflex.NameAndSKUForm),
-	"layouts/grid-and-flex/3":       customer(gridandflex.CustomerForm),
-	"layouts/grid-and-flex/4":       product(gridandflex.DetailsBesideStatusForm),
-	"tables/checkbox-column/1":      func() resource { return checkboxcolumn.Products() },
-	"tables/color-column/1":         func() resource { return colorcolumn.Products() },
-	"tables/column-basics/1":        func() resource { return columnbasics.Customers() },
-	"tables/column-basics/2":        customerTable(columnbasics.OrdersTable),
-	"tables/column-basics/3":        orderTable(columnbasics.TotalTable),
-	"tables/column-basics/4":        customerTable(columnbasics.YearTable),
-	"tables/column-basics/5":        orderTable(columnbasics.PlacedTable),
-	"tables/column-basics/6":        customerTable(columnbasics.EmailTable),
-	"tables/column-basics/12":       customerTable(columnbasics.AlignedOrdersTable),
-	"tables/filter-basics/1":        orderTable(filterbasics.OrdersTable),
-	"tables/grouping/1":             orderTable(grouping.OrdersTable),
-	"tables/grouping/3":             orderTable(grouping.ByDay),
-	"tables/icon-column/1":          func() resource { return iconcolumn.Orders() },
-	"tables/icon-column/3":          orderTable(iconcolumn.ThreeStatusesTable),
-	"tables/icon-column/4":          orderTable(iconcolumn.PendingInAmberTable),
-	"tables/icon-column/5":          orderTable(iconcolumn.SmallIconsTable),
-	"tables/icon-column/6":          productTable(iconcolumn.FeaturedTable),
-	"tables/icon-column/7":          productTable(iconcolumn.StarredTable),
-	"tables/icon-column/8":          productTable(iconcolumn.MinusTable),
-	"tables/icon-column/9":          productTable(iconcolumn.AmberCheckTable),
-	"tables/icon-column/10":         productTable(iconcolumn.GrayCrossTable),
-	"tables/icon-column/14":         orderTable(iconcolumn.SortableStatusTable),
-	"tables/icon-column/15":         func() resource { return iconcolumn.Customers() },
-	"tables/icon-column/16":         customerTable(iconcolumn.ViaTable),
-	"tables/icon-column/17":         customerTable(iconcolumn.OrderedTable),
-	"tables/index/2":                productTable(tablesindex.ProductsTable),
-	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
-	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
-	"tables/empty-state/1":          func() resource { return emptystate.Products() },
-	"tables/layout/3":               orderTable(tablelayout.FulfilmentTable),
-	"tables/layout/4":               orderTable(tablelayout.ArrangedTable),
-	"tables/search/1":               orderTable(tablesearch.OrdersTable),
-	"tables/search/3":               orderTable(tablesearch.WordedTable),
-	"tables/search/6":               customerTable(tablesearch.ContactsTable),
-	"tables/sort/1":                 orderTable(sorts.OrdersTable),
-	"tables/sort/2":                 customerTable(sorts.CustomersTable),
-	"tables/sort/4":                 orderTable(sorts.ShippedFirst),
-	"tables/relationship-columns/2": orderTable(relationshipcolumns.CustomerTable),
-	"tables/relationship-columns/3": customerTable(relationshipcolumns.OrdersTable),
-	"tables/relationship-columns/4": productTable(relationshipcolumns.EverSoldTable),
-	"tables/relationship-columns/5": customerTable(relationshipcolumns.SpentTable),
-	"tables/relationship-columns/6": customerTable(relationshipcolumns.AverageOrderTable),
-	"tables/tabs/1":                 func() resource { return tabs.Orders() },
-	"tables/tabs/4":                 orderTable(tabs.AllFirstTable),
-	"tables/text-column/1":          orderTable(textcolumn.OrdersTable),
-	"tables/text-column/5":          customerTable(textcolumn.FindNames),
-	"tables/text-column/7":          customerTable(textcolumn.FindEmails),
-	"tables/text-column/8":          customerTable(textcolumn.FindPhones),
-	"tables/text-column/9":          orderTable(textcolumn.Destination),
-	"tables/text-column/10":         orderTable(textcolumn.OrderNumber),
-	"tables/text-column/11":         productTable(textcolumn.Units),
-	"tables/text-column/12":         orderTable(textcolumn.Shipment),
-	"tables/text-column/13":         customerTable(textcolumn.Contact),
-	"tables/text-column/16":         orderTable(textcolumn.FullNote),
-	"tables/text-column/17":         orderTable(textcolumn.TwoLines),
-	"tables/text-column/18":         productTable(textcolumn.SmallCode),
-	"tables/text-column/19":         productTable(textcolumn.ProductName),
-	"tables/text-column/20":         productTable(textcolumn.FixedWidth),
-	"tables/text-column/21":         orderTable(textcolumn.Country),
-	"tables/text-column/22":         productTable(textcolumn.CopyCode),
-	"tables/text-column/24":         productTable(textcolumn.Status),
-	"tables/text-column/25":         customerTable(textcolumn.Market),
-	"tables/text-column/26":         orderTable(textcolumn.Stages),
-	"tables/text-column/27":         productTable(textcolumn.Featured),
-	"tables/text-formatting/1":      productTable(textformatting.PriceTable),
-	"tables/text-formatting/2":      customerTable(textformatting.CustomerSinceTable),
-	"tables/text-formatting/3":      orderTable(textformatting.PlacedTable),
-	"tables/text-formatting/4":      orderTable(textformatting.PlacedTimeTable),
-	"tables/text-formatting/5":      orderTable(textformatting.PlacedAgoTable),
-	"tables/text-formatting/6":      orderTable(textformatting.PlacedLongTable),
-	"tables/text-formatting/7":      orderTable(textformatting.PlacedSecondsTable),
-	"tables/text-formatting/12":     orderTable(textformatting.ShippedInBerlinTable),
-	"tables/text-formatting/14":     productTable(textformatting.DollarsTable),
-	"tables/text-formatting/15":     productTable(textformatting.DozensTable),
-	"tables/text-formatting/16":     orderTable(textformatting.EurosTable),
-	"tables/text-formatting/18":     productTable(textformatting.FilesTable),
-	"tables/text-formatting/19":     productTable(textformatting.BulletedFilesTable),
-	"tables/text-formatting/20":     productTable(textformatting.FirstFilesTable),
-	"tables/text-formatting/21":     productTable(textformatting.ExpandableFilesTable),
-	"tables/text-formatting/22":     orderTable(textformatting.NoteBadgesTable),
-	"tables/text-formatting/24":     productTable(textformatting.DescriptionTable),
-	"tables/toggle-column/1":        func() resource { return togglecolumn.Products() },
-	"tables/toggle-column/4": func() resource {
+	"actions/modals/1":                            productActions(action.NewRecordAction(modals.Restock{})),
+	"actions/modals/3":                            orderActions(action.NewRecordAction(modalsfixed.ChangeCustomer{})),
+	"actions/modals/4":                            productActions(action.NewRecordAction(modals.AddPhotos{})),
+	"actions/modals/5":                            customerActions(action.NewRecordAction(modals.TakePhoneOrder{})),
+	"actions/modals/6":                            productActions(modalsfooter.RestockOrActivate()),
+	"actions/placing-actions/2":                   orderToolbar(action.NewResourceAction(placingactions.CancelStaleOrders{})),
+	"forms/checkbox-list/1":                       func() resource { return checkboxlist.Customers() },
+	"forms/checkbox-list/3":                       customer(checkboxlist.NewslettersForm),
+	"forms/checkbox-list/4":                       customer(checkboxlist.EnumNewslettersForm),
+	"forms/checkbox-list/6":                       customer(checkboxlist.DescribedNewslettersForm),
+	"forms/checkbox-list/7":                       customer(checkboxlist.WishlistNewslettersForm),
+	"forms/checkbox-list/8":                       customer(checkboxlist.TwoNewslettersForm),
+	"forms/checkbox-list/9":                       customer(checkboxlist.NewsletterColumnsForm),
+	"forms/checkbox-list/10":                      product(checkboxlist.TagsForm),
+	"forms/expressions/1":                         func() resource { return expressions.Orders() },
+	"forms/expressions/2":                         product(expressions.FeaturedForm),
+	"forms/expressions/3":                         order(expressions.CancelledNotesForm),
+	"forms/expressions/4":                         order(expressions.LockedCountryForm),
+	"forms/expressions/5":                         func() resource { return expressions.Products() },
+	"forms/expressions/7":                         order(expressions.PagesForm),
+	"forms/expressions/8":                         order(expressions.ShippedPagesForm),
+	"forms/field-basics/1":                        func() resource { return fieldbasics.Products() },
+	"forms/field-basics/2":                        order(fieldbasics.OrderNumberForm),
+	"forms/field-basics/3":                        product(fieldbasics.NameSectionForm),
+	"forms/field-basics/4":                        customer(fieldbasics.InlinePhoneForm),
+	"forms/field-basics/5":                        customer(fieldbasics.PhonePlaceholderForm),
+	"forms/field-basics/6":                        product(fieldbasics.StockHelpForm),
+	"forms/field-basics/7":                        order(fieldbasics.ShippingCountryHintForm),
+	"forms/field-basics/8":                        order(fieldbasics.StoreNumberForm),
+	"forms/field-basics/9":                        product(fieldbasics.PriceHintForm),
+	"forms/field-basics/11":                       product(fieldbasics.PublicNameForm),
+	"forms/field-basics/12":                       product(fieldbasics.SKUCountForm),
+	"forms/field-basics/13":                       customer(fieldbasics.NameForm),
+	"forms/field-basics/14":                       order(fieldbasics.NumberOnCreateForm),
+	"forms/field-basics/15":                       category(fieldbasics.UnmarkedNameForm),
+	"forms/field-basics/21":                       product(fieldbasics.DisabledSKUForm),
+	"forms/field-basics/22":                       order(fieldbasics.CustomerOnCreateForm),
+	"forms/field-basics/23":                       order(fieldbasics.PaidTotalForm),
+	"forms/field-basics/25":                       order(fieldbasics.SpannedForm),
+	"forms/field-basics/26":                       order(fieldbasics.FullRowNotesForm),
+	"forms/field-basics/27":                       order(fieldbasics.TotalOnTheRightForm),
+	"forms/field-basics/28":                       order(fieldbasics.TotalFirstForm),
+	"forms/field-basics/30":                       product(fieldbasics.GeneratedSlugForm),
+	"forms/index/2":                               func() resource { return formsindex.Customers() },
+	"forms/rich-editor/1":                         func() resource { return richeditor.Products() },
+	"forms/rich-editor/4":                         product(richeditor.HeadingMenuForm),
+	"forms/rich-editor/5":                         product(richeditor.PlainScriptForm),
+	"forms/rich-editor/8":                         product(richeditor.SizedDescriptionForm),
+	"forms/rich-editor/11":                        product(richeditorblocks.CardsForm),
+	"forms/relationship-select/1":                 func() resource { return relationshipselect.Orders() },
+	"forms/relationship-select/4":                 func() resource { return relationshipselect.Products() },
+	"forms/relationship-select/5":                 product(relationshipselect.CategoryForm),
+	"forms/select/1":                              func() resource { return selects.Customers() },
+	"forms/select/3":                              order(selects.StatusStepsForm),
+	"forms/select/4":                              order(selects.StatusForm),
+	"forms/select/6":                              product(selects.FeaturedForm),
+	"forms/select/11":                             customer(selects.NewslettersForm),
+	"forms/select/13":                             customer(selects.OrderedNewslettersForm),
+	"forms/select/21":                             customer(selects.DiscountPrefixForm),
+	"forms/select/22":                             customer(selects.DiscountSuffixForm),
+	"forms/select/23":                             order(selects.TruckBeforeStatusForm),
+	"forms/select/24":                             order(selects.TruckAfterStatusForm),
+	"forms/slider/1":                              func() resource { return slider.Customers() },
+	"forms/slider/4":                              product(slider.StockLevelsForm),
+	"forms/tags-input/1":                          func() resource { return tagsinput.Customers() },
+	"forms/tags-input/3":                          product(tagsinput.KeywordsForm),
+	"forms/tags-input/5":                          customer(tagsinput.HashTagsForm),
+	"forms/tags-input/6":                          customer(tagsinput.CustomerTagsForm),
+	"forms/tags-input/7":                          customer(tagsinput.ColoredTagsForm),
+	"forms/tags-input/9":                          customer(tagsinput.OrderedTagsForm),
+	"forms/tags-input/10":                         customer(tagsinput.MovableTagsForm),
+	"forms/text-input/1":                          func() resource { return textinput.Customers() },
+	"forms/text-input/17":                         order(textinput.NumberForm),
+	"forms/text-input/18":                         product(textinput.UnitsForm),
+	"forms/text-input/19":                         customer(textinput.EmailIconForm),
+	"forms/text-input/20":                         customer(textinput.CountryIconForm),
+	"forms/text-input/23":                         product(textinput.GeneratedSlugForm),
+	"forms/text-input/24":                         product(textinput.DollarsForm),
+	"forms/toggle/1":                              func() resource { return toggle.Products() },
+	"forms/toggle/3":                              product(toggle.FeaturedForm),
+	"forms/toggle/5":                              product(toggle.StarredForm),
+	"forms/toggle/6":                              product(toggle.ColoredForm),
+	"forms/toggle/7":                              product(toggle.LabelAboveForm),
+	"forms/validation/2":                          order(validation.ShippedAtForm),
+	"infolists/entry-basics/1":                    productInfolist(entrybasics.ProductInfolist),
+	"infolists/entry-basics/2":                    productInfolist(entrybasics.SKUInfolist),
+	"infolists/entry-basics/4":                    productInfolist(entrybasics.NameBesidePriceInfolist),
+	"infolists/entry-basics/5":                    productInfolist(entrybasics.NameInSecondColumnInfolist),
+	"infolists/entry-basics/6":                    productInfolist(entrybasics.NameFirstInfolist),
+	"infolists/entry-basics/16":                   productInfolist(entrybasics.ThreeColumnsInfolist),
+	"infolists/icon-entry/1":                      productInfolist(iconentry.StatusInfolist),
+	"infolists/icon-entry/4":                      productInfolist(iconentry.FeaturedInfolist),
+	"infolists/icon-entry/5":                      productInfolist(iconentry.StarredInfolist),
+	"infolists/icon-entry/6":                      productInfolist(iconentry.InfoFeaturedInfolist),
+	"infolists/icon-entry/7":                      customerInfolist(iconentry.AddressesInfolist),
+	"infolists/icon-entry/8":                      orderInfolist(iconentry.OrderStatusInfolist),
+	"infolists/icon-entry/9":                      productInfolist(iconentry.FeaturedIconInfolist),
+	"infolists/icon-entry/10":                     productInfolist(iconentry.MediumFeaturedInfolist),
+	"infolists/repeatable-entry/1":                customerInfolist(repeatableentry.OrdersInfolist),
+	"infolists/repeatable-entry/4":                customerInfolist(repeatableentry.AddressesInfolist),
+	"infolists/repeatable-entry/7":                customerInfolist(repeatableentry.PlainAddressesInfolist),
+	"infolists/text-entry/1":                      orderInfolist(textentry.OrderInfolist),
+	"infolists/text-entry/4":                      orderInfolist(textentry.NumberInfolist),
+	"infolists/text-entry/5":                      productInfolist(textentry.StockInfolist),
+	"infolists/text-entry/6":                      productInfolist(textentry.ShortNameInfolist),
+	"infolists/text-entry/7":                      productInfolist(textentry.TwoWordsInfolist),
+	"infolists/text-entry/8":                      orderInfolist(textentry.NotesLineInfolist),
+	"infolists/text-entry/9":                      productInfolist(textentry.HeadlineInfolist),
+	"infolists/text-entry/10":                     productInfolist(textentry.SKUInfolist),
+	"infolists/text-entry/11":                     orderInfolist(textentry.ShipsToInfolist),
+	"infolists/text-entry/12":                     orderInfolist(textentry.GreenPinInfolist),
+	"infolists/text-entry/13":                     orderInfolist(textentry.PinAfterInfolist),
+	"infolists/text-entry/14":                     orderInfolist(textentry.StatusInfolist),
+	"infolists/text-entry/15":                     productInfolist(textentry.GreenNameInfolist),
+	"infolists/text-entry/16":                     orderInfolist(textentry.PlacedDayInfolist),
+	"infolists/text-entry/17":                     orderInfolist(textentry.ShippedInfolist),
+	"infolists/text-entry/18":                     orderInfolist(textentry.PlacedTimeInfolist),
+	"infolists/text-entry/19":                     orderInfolist(textentry.LongDateInfolist),
+	"infolists/text-entry/20":                     orderInfolist(textentry.SecondsInfolist),
+	"infolists/text-entry/22":                     orderInfolist(textentry.WarehouseTimeInfolist),
+	"infolists/text-entry/24":                     productInfolist(textentry.PriceInfolist),
+	"infolists/text-entry/25":                     orderInfolist(textentry.TotalInfolist),
+	"infolists/text-entry/27":                     customerInfolist(textentry.TagLinesInfolist),
+	"infolists/text-entry/28":                     customerInfolist(textentry.TagBulletsInfolist),
+	"infolists/text-entry/29":                     customerInfolist(textentry.OrderNumbersInfolist),
+	"infolists/text-entry/30":                     productInfolist(textentry.KeywordsInfolist),
+	"infolists/text-entry/32":                     productInfolist(textentry.DescriptionInfolist),
+	"infolists/text-entry/33":                     productInfolist(textentry.CategoryInfolist),
+	"tables/column-basics/1":                      func() resource { return columnbasics.Customers() },
+	"tables/column-basics/2":                      customerTable(columnbasics.OrdersTable),
+	"tables/column-basics/3":                      orderTable(columnbasics.TotalTable),
+	"tables/column-basics/4":                      customerTable(columnbasics.YearTable),
+	"tables/column-basics/5":                      orderTable(columnbasics.PlacedTable),
+	"tables/column-basics/6":                      customerTable(columnbasics.EmailTable),
+	"tables/column-basics/12":                     customerTable(columnbasics.AlignedOrdersTable),
+	"tables/grouping/1":                           orderTable(grouping.OrdersTable),
+	"tables/grouping/3":                           orderTable(grouping.ByDay),
+	"tables/icon-column/1":                        func() resource { return iconcolumn.Orders() },
+	"tables/icon-column/3":                        orderTable(iconcolumn.ThreeStatusesTable),
+	"tables/icon-column/4":                        orderTable(iconcolumn.PendingInAmberTable),
+	"tables/icon-column/5":                        orderTable(iconcolumn.SmallIconsTable),
+	"tables/icon-column/6":                        productTable(iconcolumn.FeaturedTable),
+	"tables/icon-column/7":                        productTable(iconcolumn.StarredTable),
+	"tables/icon-column/8":                        productTable(iconcolumn.MinusTable),
+	"tables/icon-column/9":                        productTable(iconcolumn.AmberCheckTable),
+	"tables/icon-column/10":                       productTable(iconcolumn.GrayCrossTable),
+	"tables/icon-column/14":                       orderTable(iconcolumn.SortableStatusTable),
+	"tables/icon-column/15":                       func() resource { return iconcolumn.Customers() },
+	"tables/icon-column/16":                       customerTable(iconcolumn.ViaTable),
+	"tables/icon-column/17":                       customerTable(iconcolumn.OrderedTable),
+	"tables/index/2":                              productTable(tablesindex.ProductsTable),
+	"tables/relationship-columns/1":               func() resource { return relationshipcolumns.Orders() },
+	"tables/layout/3":                             orderTable(tablelayout.FulfilmentTable),
+	"tables/layout/4":                             orderTable(tablelayout.ArrangedTable),
+	"tables/search/1":                             orderTable(tablesearch.OrdersTable),
+	"tables/search/3":                             orderTable(tablesearch.WordedTable),
+	"tables/search/6":                             customerTable(tablesearch.ContactsTable),
+	"tables/relationship-columns/2":               orderTable(relationshipcolumns.CustomerTable),
+	"tables/relationship-columns/3":               customerTable(relationshipcolumns.OrdersTable),
+	"tables/relationship-columns/4":               productTable(relationshipcolumns.EverSoldTable),
+	"tables/relationship-columns/5":               customerTable(relationshipcolumns.SpentTable),
+	"tables/relationship-columns/6":               customerTable(relationshipcolumns.AverageOrderTable),
+	"tables/text-column/1":                        orderTable(textcolumn.OrdersTable),
+	"tables/text-column/5":                        customerTable(textcolumn.FindNames),
+	"tables/text-column/7":                        customerTable(textcolumn.FindEmails),
+	"tables/text-column/8":                        customerTable(textcolumn.FindPhones),
+	"tables/text-column/9":                        orderTable(textcolumn.Destination),
+	"tables/text-column/10":                       orderTable(textcolumn.OrderNumber),
+	"tables/text-column/11":                       productTable(textcolumn.Units),
+	"tables/text-column/12":                       orderTable(textcolumn.Shipment),
+	"tables/text-column/13":                       customerTable(textcolumn.Contact),
+	"tables/text-column/16":                       orderTable(textcolumn.FullNote),
+	"tables/text-column/17":                       orderTable(textcolumn.TwoLines),
+	"tables/text-column/18":                       productTable(textcolumn.SmallCode),
+	"tables/text-column/19":                       productTable(textcolumn.ProductName),
+	"tables/text-column/20":                       productTable(textcolumn.FixedWidth),
+	"tables/text-column/21":                       orderTable(textcolumn.Country),
+	"tables/text-column/22":                       productTable(textcolumn.CopyCode),
+	"tables/text-column/24":                       productTable(textcolumn.Status),
+	"tables/text-column/25":                       customerTable(textcolumn.Market),
+	"tables/text-column/26":                       orderTable(textcolumn.Stages),
+	"tables/text-column/27":                       productTable(textcolumn.Featured),
+	"actions/modals/confirmation-1":               orderActions(action.NewRecordAction(confirmation.CancelOrder{})),
+	"actions/modals/confirmation-3":               orderActions(action.NewRecordAction(confirmation.ConfirmCancellation{})),
+	"actions/modals/confirmation-4":               orderActions(action.NewRecordAction(confirmation.RefundOrder{})),
+	"actions/index/write-an-action-2":             orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
+	"forms/rich-editor/code-editor-1":             func() resource { return codeeditor.Products() },
+	"forms/date-time-picker/date-range-picker-1":  func() resource { return daterangepicker.Products() },
+	"forms/date-time-picker/date-range-picker-3":  product(daterangepicker.SaleWindowForm),
+	"forms/date-time-picker/date-range-picker-4":  product(daterangepicker.SaleForm),
+	"forms/date-time-picker/date-range-picker-5":  product(daterangepicker.RequiredSaleForm),
+	"forms/date-time-picker/date-range-picker-6":  product(daterangepicker.SaleDaysForm),
+	"forms/date-time-picker/date-range-picker-7":  product(daterangepicker.SaleMinutesForm),
+	"forms/date-time-picker/date-range-picker-9":  product(daterangepicker.NewYorkSaleForm),
+	"forms/date-time-picker/date-range-picker-12": product(daterangepicker.PricedSaleForm),
+	"forms/field-basics/form-actions-4":           product(formactions.SlugForm),
+	"forms/field-basics/form-actions-5":           product(formactions.SKUForm),
+	"forms/tags-input/key-value-1":                func() resource { return keyvalue.Products() },
+	"forms/tags-input/key-value-3":                product(keyvalue.FixedSpecificationsForm),
+	"forms/tags-input/key-value-support-hours":    setting(keyvalue.SupportHoursForm),
+	"forms/rich-editor/markdown-editor-1":         func() resource { return markdowneditor.Orders() },
+	"forms/rich-editor/markdown-editor-3":         order(markdowneditor.NotesWithoutTablesForm),
+	"forms/rich-editor/markdown-editor-5":         order(markdowneditor.PhotographedNotesForm),
+	"forms/layout/grid-and-flex-1":                func() resource { return gridandflex.Products() },
+	"forms/layout/grid-and-flex-2":                product(gridandflex.NameAndSKUForm),
+	"forms/layout/grid-and-flex-3":                customer(gridandflex.CustomerForm),
+	"forms/layout/grid-and-flex-4":                product(gridandflex.DetailsBesideStatusForm),
+	"tables/editable-cells/checkbox-column-1":     func() resource { return checkboxcolumn.Products() },
+	"tables/icon-column/color-column-1":           func() resource { return colorcolumn.Products() },
+	"tables/filters/1":                            orderTable(filterbasics.OrdersTable),
+	"tables/filters/query-filter-4":               orderTable(queryfilter.OrdersTable),
+	"tables/layout/empty-state-1":                 func() resource { return emptystate.Products() },
+	"tables/search/sort-1":                        orderTable(sorts.OrdersTable),
+	"tables/search/sort-2":                        customerTable(sorts.CustomersTable),
+	"tables/search/sort-4":                        orderTable(sorts.ShippedFirst),
+	"tables/saved-views/tabs-1":                   func() resource { return tabs.Orders() },
+	"tables/saved-views/tabs-4":                   orderTable(tabs.AllFirstTable),
+	"tables/text-column/text-formatting-1":        productTable(textformatting.PriceTable),
+	"tables/text-column/text-formatting-2":        customerTable(textformatting.CustomerSinceTable),
+	"tables/text-column/text-formatting-3":        orderTable(textformatting.PlacedTable),
+	"tables/text-column/text-formatting-4":        orderTable(textformatting.PlacedTimeTable),
+	"tables/text-column/text-formatting-5":        orderTable(textformatting.PlacedAgoTable),
+	"tables/text-column/text-formatting-6":        orderTable(textformatting.PlacedLongTable),
+	"tables/text-column/text-formatting-7":        orderTable(textformatting.PlacedSecondsTable),
+	"tables/text-column/text-formatting-12":       orderTable(textformatting.ShippedInBerlinTable),
+	"tables/text-column/text-formatting-14":       productTable(textformatting.DollarsTable),
+	"tables/text-column/text-formatting-15":       productTable(textformatting.DozensTable),
+	"tables/text-column/text-formatting-16":       orderTable(textformatting.EurosTable),
+	"tables/text-column/text-formatting-18":       productTable(textformatting.FilesTable),
+	"tables/text-column/text-formatting-19":       productTable(textformatting.BulletedFilesTable),
+	"tables/text-column/text-formatting-20":       productTable(textformatting.FirstFilesTable),
+	"tables/text-column/text-formatting-21":       productTable(textformatting.ExpandableFilesTable),
+	"tables/text-column/text-formatting-22":       orderTable(textformatting.NoteBadgesTable),
+	"tables/text-column/text-formatting-24":       productTable(textformatting.DescriptionTable),
+	"tables/editable-cells/toggle-column-1":       func() resource { return togglecolumn.Products() },
+	"tables/editable-cells/toggle-column-4": func() resource {
 		return togglecolumn.Products().Table(func(p *models.Product) *table.Table { return table.New(togglecolumn.Featured(p)) })
 	},
+
+	"infolists/icon-entry/code-entry-1":      productInfolist(iconentry.StructuredDataInfolist),
+	"infolists/icon-entry/color-entry-1":     productInfolist(iconentry.ColorsInfolist),
+	"infolists/icon-entry/key-value-entry-1": productInfolist(iconentry.SpecificationsInfolist),
+	"infolists/icon-entry/key-value-entry-4": productInfolist(iconentry.DetailedSpecificationsInfolist),
 
 	"tables/editable-cells/1": func() resource {
 		return products().Form(editablecells.ProductForm).Table(editablecells.ProductsTable)
 	},
-	"tables/pagination/1": orderTable(pagination.OrdersTable),
-	"tables/pagination/6": func() resource {
+	"tables/search/pagination-1": orderTable(pagination.OrdersTable),
+	"tables/search/pagination-6": func() resource {
 		return panels.NewResource[models.Category]().Policy(Policy[models.Category]{
 			ViewAny: policies.ViewAnyCategories, Create: policies.CreateCategory, Update: policies.UpdateCategory, Delete: policies.DeleteCategory,
 		}).Form(func(c *models.Category) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).Table(pagination.CategoriesTable)
 	},
-	"tables/text-input-column/1": func() resource { return textinputcolumn.Products() },
-	"tables/text-input-column/5": func() resource {
+	"tables/editable-cells/text-input-column-1": func() resource { return textinputcolumn.Products() },
+	"tables/editable-cells/text-input-column-5": func() resource {
 		return customers().
 			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Phone).Tel()) }).
 			Table(func(c *models.Customer) *table.Table { return table.New(textinputcolumn.Phone(c)) })
 	},
-	"tables/text-input-column/7": func() resource {
+	"tables/editable-cells/text-input-column-7": func() resource {
 		return products().
 			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Price)) }).
 			Table(func(p *models.Product) *table.Table { return table.New(textinputcolumn.Price(p)) })
 	},
-	"tables/text-input-column/8": func() resource {
+	"tables/editable-cells/text-input-column-8": func() resource {
 		return customers().
 			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Email).Email()) }).
 			Table(func(c *models.Customer) *table.Table { return table.New(textinputcolumn.EmailWithIcon(c)) })
 	},
-	"tables/select-column/1": func() resource {
+	"tables/editable-cells/select-column-1": func() resource {
 		return orders().Form(selectcolumn.OrderForm).Table(selectcolumn.OrdersTable)
 	},
-	"tables/select-column/4": func() resource {
+	"tables/editable-cells/select-column-4": func() resource {
 		return orders().Form(selectcolumn.OrderForm).Table(func(o *models.Order) *table.Table { return table.New(selectcolumn.ShippingStages(o)) })
 	},
 }
@@ -519,24 +518,24 @@ var staffScenes = []string{"tables/column-basics/1"}
 
 // The modal of an action on orders holds the fields.
 var inputScenes = map[string]func() resource{
-	"forms/one-time-code-input/1": inputForm(phone.PhoneFields),
-	"forms/one-time-code-input/2": inputForm(phone.EightDigits),
-	"forms/rich-editor/13":        inputForm(richeditor.OrderEmailFields),
-	"forms/text-input/7":          inputForm(textinput.RevealableFields),
+	"forms/text-input/one-time-code-input-1": inputForm(phone.PhoneFields),
+	"forms/text-input/one-time-code-input-2": inputForm(phone.EightDigits),
+	"forms/rich-editor/13":                   inputForm(richeditor.OrderEmailFields),
+	"forms/text-input/7":                     inputForm(textinput.RevealableFields),
 }
 
 var pageScenes = map[string]pageScene{
-	"resources/definition/1":       {func() resource { return definition.Orders() }, "orders", "number"},
-	"resources/edit-page/5":        {func() resource { return editpage.Orders() }, "orders", "number"},
-	"resources/edit-page/7":        {func() resource { return editpage.SectionedProducts() }, "products", "slug"},
-	"resources/index/2":            {func() resource { return resources.Customers() }, "customers", ""},
-	"resources/list-page/1":        {func() resource { return listpageactions.Orders() }, "orders", ""},
-	"resources/list-page/3":        {func() resource { return listpagetabs.Orders() }, "orders", ""},
-	"resources/simple-resources/1": {func() resource { return simpleresources.Categories() }, "categories", ""},
-	"resources/soft-deletes/3":     {func() resource { return softdeletes.Customers() }, "customers", ""},
-	"resources/view-page/1":        {func() resource { return viewpage.Orders() }, "orders", "number"},
-	"resources/view-page/3":        {func() resource { return viewpagereading.Orders() }, "orders", "number"},
-	"resources/view-page/4":        {func() resource { return viewpageheader.Orders() }, "orders", "number"},
+	"resources/definition/1":             {func() resource { return definition.Orders() }, "orders", "number"},
+	"resources/pages/edit-page-5":        {func() resource { return editpage.Orders() }, "orders", "number"},
+	"resources/pages/edit-page-7":        {func() resource { return editpage.SectionedProducts() }, "products", "slug"},
+	"resources/index/2":                  {func() resource { return resources.Customers() }, "customers", ""},
+	"resources/pages/1":                  {func() resource { return listpageactions.Orders() }, "orders", ""},
+	"resources/pages/3":                  {func() resource { return listpagetabs.Orders() }, "orders", ""},
+	"resources/pages/simple-resources-1": {func() resource { return simpleresources.Categories() }, "categories", ""},
+	"resources/soft-deletes/3":           {func() resource { return softdeletes.Customers() }, "customers", ""},
+	"resources/pages/view-page-1":        {func() resource { return viewpage.Orders() }, "orders", "number"},
+	"resources/pages/view-page-3":        {func() resource { return viewpagereading.Orders() }, "orders", "number"},
+	"resources/pages/view-page-4":        {func() resource { return viewpageheader.Orders() }, "orders", "number"},
 }
 
 // A stats overview, which holds a sample's lone stat, or a chart.
@@ -562,21 +561,21 @@ func overview(stat func() *widgets.Stat) func() any {
 
 // The Rust scene draws it as its one toast.
 var toastScenes = map[string]func() *halogen.Notification{
-	"notifications/broadcast/3":  broadcast.LowStockNotification,
-	"notifications/broadcast/5":  broadcast.SoldOutNotification,
-	"notifications/database/5":   databasenotifications.LowStockNotification,
-	"notifications/database/7":   databasenotifications.SoldOutNotification,
-	"notifications/database/9":   cancelled.CancelledNotification,
-	"notifications/reference/1":  notificationoptions.SavedNotification,
-	"notifications/reference/2":  notificationoptions.ShippedNotification,
-	"notifications/reference/3":  notificationoptions.OutOfStockNotification,
-	"notifications/reference/4":  notificationoptions.ShippingFailedNotification,
-	"notifications/reference/5":  notificationoptions.StockNotification,
-	"notifications/reference/6":  notificationoptions.GiftNotification,
-	"notifications/reference/7":  notificationoptions.ShippingNotification,
-	"notifications/reference/8":  notificationoptions.ColoredShippingNotification,
-	"notifications/reference/9":  notificationoptions.OrderNotification,
-	"notifications/reference/12": notificationoptions.PriceListNotification,
+	"panels/notifications/broadcast-3":  broadcast.LowStockNotification,
+	"panels/notifications/broadcast-5":  broadcast.SoldOutNotification,
+	"panels/notifications/database-5":   databasenotifications.LowStockNotification,
+	"panels/notifications/database-7":   databasenotifications.SoldOutNotification,
+	"panels/notifications/database-9":   cancelled.CancelledNotification,
+	"panels/notifications/reference-1":  notificationoptions.SavedNotification,
+	"panels/notifications/reference-2":  notificationoptions.ShippedNotification,
+	"panels/notifications/reference-3":  notificationoptions.OutOfStockNotification,
+	"panels/notifications/reference-4":  notificationoptions.ShippingFailedNotification,
+	"panels/notifications/reference-5":  notificationoptions.StockNotification,
+	"panels/notifications/reference-6":  notificationoptions.GiftNotification,
+	"panels/notifications/reference-7":  notificationoptions.ShippingNotification,
+	"panels/notifications/reference-8":  notificationoptions.ColoredShippingNotification,
+	"panels/notifications/reference-9":  notificationoptions.OrderNotification,
+	"panels/notifications/reference-12": notificationoptions.PriceListNotification,
 }
 
 // The test registers it alone in Shop's panel, to serve its page on Shop's seed.

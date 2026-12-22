@@ -1,4 +1,4 @@
-//! The samples of docs/rust/getting-started/index.md.
+//! The samples of docs/getting-started/index.md.
 
 pub mod choose_starting_point {
     //#region getting-started/index/1

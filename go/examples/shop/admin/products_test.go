@@ -1,6 +1,6 @@
 package admin_test
 
-//#region getting-started/quickstart/7
+//#region getting-started/tutorial/quickstart-7
 import (
 	"context"
 	"testing"
@@ -34,4 +34,4 @@ func TestProductsKeepTheirSchema(t *testing.T) {
 	halogentest.AssertSchemaSnapshot(t, client, "admin", admin.Products(), &user, "user")
 }
 
-//#endregion getting-started/quickstart/7
+//#endregion getting-started/tutorial/quickstart-7

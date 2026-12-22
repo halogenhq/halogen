@@ -198,7 +198,7 @@ jobs:
       webkit: true
 
   # The application of laravel-rust's skeleton at Halogen's floor, with Halogen installed as
-  # docs/rust/getting-started/installation.md says and a resource generated for its `User`: what a newcomer compiles
+  # docs/getting-started/installation.md says and a resource generated for its `User`: what a newcomer compiles
   # first. The other generators then write beside it, so that a compiler reads what their templates give.
   skeleton-rust:
     needs: copies
@@ -248,7 +248,7 @@ jobs:
       - run: cp .env.example .env && cargo run -- key:generate
       - run: cargo run -- halogen:install
       - run: cargo run -- make:halogen-resource User --generate
-      # What `halogen:install --ai` asks of the application, as docs/rust/users-and-access/email-verification.md says.
+      # What `halogen:install --ai` asks of the application, as docs/users-and-access/registration.md#email-verification says.
       - run: |
           sed -i -e 's/^use laravel::auth::{Authenticatable, /&MustVerifyEmail, /' -e 's/^#\[derive(Authenticatable)\]$/#[derive(Authenticatable, MustVerifyEmail)]/' src/models/user.rs
           grep 'derive(Authenticatable, MustVerifyEmail)' src/models/user.rs
@@ -295,7 +295,7 @@ jobs:
       - run: cargo test || test -s tests/snapshots/users.user.json
       - run: cargo test
 
-  # The same for Laravel Go's skeleton and docs/go/getting-started/installation.md, up to a user who can log in. The
+  # The same for Laravel Go's skeleton and docs/getting-started/installation.md, up to a user who can log in. The
   # themes, the icon sets and the tenant pages are compiled beside their generators, in go/console.
   skeleton-go:
     needs: copies
@@ -441,9 +441,9 @@ jobs:
             --config lychee.toml
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
-            --remap 'https://halogenhq.dev/rust/docs/0.x/upgrade/([0-9-]+) file://${{ github.workspace }}/docs/rust/upgrade/$1.md'
-            --remap '^https://halogenhq.dev/(rust|go)/docs/main/([a-z0-9-]+)$ file://${{ github.workspace }}/docs/$1/$2/index.md'
-            --remap '^https://halogenhq.dev/(rust|go)/docs/main/([a-z0-9-]+)/([a-z0-9-]+)$ file://${{ github.workspace }}/docs/$1/$2/$3.md'
+            --remap '^https://halogenhq\.dev/(?:rust|go)/docs/0\.x/upgrade/([0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/upgrade/$1.md'
+            --remap '^https://halogenhq\.dev/(?:(?:rust|go)/)?docs/main/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/index.md'
+            --remap '^https://halogenhq\.dev/(?:(?:rust|go)/)?docs/main/([a-z0-9-]+)/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/$2.md'
             'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
             contract/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md

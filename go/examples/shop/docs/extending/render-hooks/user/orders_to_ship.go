@@ -1,5 +1,4 @@
-// Package admin holds the count of orders to ship in the topbar of the page
-// "Insert content with render hooks" (docs/go/extending/render-hooks.md).
+// Package admin contains the examples for docs/extending/render-hooks.md.
 package admin
 
 import (

@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Let users reorder records"
-// (docs/go/tables/reordering.md).
+// (docs/tables/reordering.md).
 package admin
 
 //#region tables/reordering/1

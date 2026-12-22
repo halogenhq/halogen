@@ -15,7 +15,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	extra "shop/docs/forms/extra-inputs/admin"
+	extra "shop/docs/forms/field-basics/extra-inputs/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"

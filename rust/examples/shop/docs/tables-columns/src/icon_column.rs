@@ -1,4 +1,7 @@
-//! The samples of docs/rust/tables/icon-column.md.
+//! The samples of docs/tables/icon-column.md.
+
+pub mod color_column;
+pub mod image_column;
 
 pub mod usage {
     //#region tables/icon-column/1
