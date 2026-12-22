@@ -54,6 +54,7 @@ func atOnePath(t *testing.T, writers halogen.PanelResource[models.User]) (*larav
 func hostedPosts() *halogen.Resource[models.Post, models.User] {
 	return halogen.For[models.User]().NewResource[models.Post]().
 		Discussions().
+		Restorable().
 		Policy(halogen.Policy[models.Post, models.User]{ViewAny: policies.ViewAnyPosts, View: policies.ViewPost, Create: policies.CreatePost, Update: policies.UpdatePost, Delete: policies.DeletePost}).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(form.NewTextInput(&p.Title).Required(), form.NewRichEditor(&p.Content).Collaborative())
