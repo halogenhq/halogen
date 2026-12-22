@@ -1,13 +1,14 @@
 import type { AppAuthenticationSecret, AppAuthenticationState } from '@halogenhq/core';
 import { qrCode } from '@halogenhq/core/multi-factor-authentication';
 import { Form, router } from '@inertiajs/react';
-import { CopyIcon, LoaderCircleIcon, SmartphoneIcon, TriangleAlertIcon } from 'lucide-react';
+import { CopyIcon, SmartphoneIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { CodeField } from '@/components/multi-factor/code-fields';
 import { Factor, useSetUp, VISIT } from '@/components/multi-factor/factor';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { Spinner } from '@/components/patterns/spinner';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -146,7 +147,7 @@ function AppSetUp({
                 </p>
             ) : !secret ? (
                 <div className="flex justify-center py-6" aria-busy>
-                    <LoaderCircleIcon className="animate-spin text-muted-foreground" />
+                    <Spinner className="text-muted-foreground" />
                 </div>
             ) : (
                 <div className="flex flex-col items-center gap-4">

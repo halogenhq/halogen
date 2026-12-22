@@ -37,7 +37,7 @@ export function WidgetSelect({ label, reload, queryKey, value, items, className 
             <SelectTrigger aria-label={label} size="sm" className={cn('w-auto', fieldSurface, className)}>
                 <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="p-1">
                 {items.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                         {item.label}

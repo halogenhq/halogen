@@ -111,7 +111,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                 >
                                     <SelectValue />
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent className="p-1">
                                     {items.map((item) => (
                                         <SelectItem key={item.value} value={item.value}>
                                             {item.label}

@@ -260,7 +260,7 @@ function Step({
                 className="group/step flex w-full items-center gap-2 text-start text-muted-foreground"
                 aria-describedby={part.state === 'output-error' ? error : undefined}
             >
-                <Icon aria-hidden="true" className={cn('size-4 shrink-0', working && 'motion-safe:animate-spin')} />
+                <Icon aria-hidden="true" className={cn('size-4 shrink-0', working && 'animate-spin')} />
                 <span className="min-w-0 flex-1">{line}</span>
                 <Chevron />
             </CollapsibleTrigger>

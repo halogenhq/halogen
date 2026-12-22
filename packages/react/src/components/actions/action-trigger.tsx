@@ -13,11 +13,11 @@ import {
     pathOf,
 } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
-import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, type ReactNode } from 'react';
 import { startsAction } from '@/components/actions/action-chunks';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
+import { Spinner } from '@/components/patterns/spinner';
 import { Reason, Tip } from '@/components/patterns/tip';
 import { PendingLabel } from '@/components/submit-button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -286,11 +286,7 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
     const action = onRecord(schema, state);
     const content = (
         <>
-            {running ? (
-                <LoaderCircleIcon className="animate-spin motion-reduce:animate-none" />
-            ) : (
-                <ActionIcon action={action} />
-            )}
+            {running ? <Spinner /> : <ActionIcon action={action} />}
             <span className="flex flex-col">
                 {actionLabel(action, t, bulk)}
                 {state.disabled && state.tooltip && (

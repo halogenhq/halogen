@@ -48,7 +48,7 @@ export function FailedNotice({ children, retry }: { children: ReactNode; retry: 
     return (
         <div
             role="alert"
-            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed p-3 text-start text-sm text-muted-foreground"
+            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-3 text-start text-sm text-muted-foreground"
         >
             <div className="min-w-0 wrap-anywhere">{children}</div>
             <Button

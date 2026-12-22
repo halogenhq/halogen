@@ -87,7 +87,7 @@ export function FilterSelect({
         onOpenChangeComplete: popup.onOpenChangeComplete,
     };
     // As wide as its options rather than a small button.
-    const place = popup && ({ align: 'start', alignItemWithTrigger: false, className: 'w-auto min-w-48' } as const);
+    const place = popup && ({ align: 'start', alignItemWithTrigger: false } as const);
 
     if (filter.component === 'SelectFilter' && filter.multiple === true)
         return (
@@ -100,7 +100,7 @@ export function FilterSelect({
                 onValueChange={(next) => onChange(next.length ? next : undefined)}
             >
                 {trigger}
-                <SelectContent {...place}>
+                <SelectContent {...place} className={cn('p-1', popup && 'w-auto min-w-48')}>
                     {options.map((option) => (
                         <SelectItem key={option.value} value={option.value} className={CHECKBOX_ITEM}>
                             <CheckboxMark />
@@ -121,7 +121,7 @@ export function FilterSelect({
             onValueChange={(next) => onChange(next || undefined)}
         >
             {trigger}
-            <SelectContent {...place}>
+            <SelectContent {...place} className={cn('p-1', popup && 'w-auto min-w-48')}>
                 {items.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                         {item.label}

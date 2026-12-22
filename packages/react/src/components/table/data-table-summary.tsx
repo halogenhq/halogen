@@ -117,7 +117,7 @@ export function CardsSummary({ columns, heading, headingShown = true, values }: 
         <section
             aria-label={heading}
             aria-busy={values ? undefined : true}
-            className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md border border-dashed px-3 py-2 text-sm"
+            className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm"
         >
             {headingShown && (
                 <span aria-hidden="true" className="text-muted-foreground">

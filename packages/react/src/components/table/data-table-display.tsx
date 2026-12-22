@@ -114,7 +114,7 @@ function LabelledSelect({
                 <SelectTrigger id={id} className={cn('w-full', fieldSurface)}>
                     <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="p-1">
                     {items.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
                             {item.label}

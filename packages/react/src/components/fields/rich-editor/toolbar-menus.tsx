@@ -119,7 +119,7 @@ export function ColorMenu() {
                     <ToolbarButton
                         render={<DropdownMenuTrigger />}
                         data-active={states.textColor?.active || undefined}
-                        className={cn(toolClassName, 'data-active:bg-muted')}
+                        className={cn(toolClassName, 'data-active:bg-accent')}
                         onMouseDown={keepSelection}
                     />
                 }

@@ -139,7 +139,7 @@ const appearance: CalendarOptions = {
     columnEventAfterClass: ({ isEndResizable }) =>
         isEndResizable ? 'inset-x-0 bottom-0 h-1.5 cursor-ns-resize' : undefined,
     rowEventAfterClass: ({ isEndResizable }) => (isEndResizable ? 'inset-y-0 end-0 w-1.5 cursor-ew-resize' : undefined),
-    listItemEventClass: 'flex items-center gap-3 px-3 py-2 hover:bg-muted',
+    listItemEventClass: 'flex items-center gap-3 px-3 py-2 hover:bg-accent',
     listItemEventInnerClass: 'flex min-w-0 flex-row-reverse items-baseline justify-end gap-3 text-sm',
     listItemEventTimeClass: 'order-2 w-32 shrink-0 text-muted-foreground tabular-nums max-sm:w-24',
     listItemEventTitleClass: 'min-w-0 font-medium',

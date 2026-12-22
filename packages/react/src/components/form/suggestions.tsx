@@ -97,7 +97,7 @@ export function FieldSuggestion({ store, component, id }: { store: FormStore; co
         <div
             data-halogen-suggestion=""
             id={`${id}-suggestion`}
-            className="mt-2 flex flex-col gap-2 rounded-md border border-dashed p-3 text-sm"
+            className="mt-2 flex flex-col gap-2 rounded-md border p-3 text-sm"
         >
             <p className="text-muted-foreground">{t('forms.suggestion.label')}</p>
             <SuggestedValue component={component} value={value} />

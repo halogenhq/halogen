@@ -234,7 +234,7 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
     const add = () =>
         changeAndFocus(() => onChange({ or: [...groups.or, [newRule(first)]] }), list.current, groups.or.length);
     return (
-        <div ref={list} data-query-item="" className="flex flex-col gap-2 rounded-md border border-dashed p-2">
+        <div ref={list} data-query-item="" className="flex flex-col gap-2 rounded-md border p-2">
             {groups.or.map((group, index) => (
                 <div key={keyOf(group)} data-query-item="" className="flex flex-col gap-2">
                     {index > 0 && (
@@ -308,7 +308,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                 >
                     <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="p-1">
                     {constraintItems.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
                             {item.label}
@@ -332,7 +332,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                 >
                     <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="p-1">
                     {operatorItems.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
                             {item.label}
@@ -400,7 +400,7 @@ function OptionsValue({
                     )}
                 </SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="p-1">
                 {options.map((option) => (
                     <SelectItem key={option.value} value={option.value} className={CHECKBOX_ITEM}>
                         <CheckboxMark />

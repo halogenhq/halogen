@@ -73,10 +73,10 @@ function Choice({ of: Select, label }: { of: typeof CalendarMonthSelect; label: 
             aria-label={label}
             className="absolute inset-0 cursor-pointer appearance-none bg-popover opacity-0"
             render={(props, state) => (
-                <span className="relative rounded-(--cell-radius) hover:bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+                <span className="relative rounded-(--cell-radius) border border-transparent hover:bg-accent has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
                     <span
                         aria-hidden="true"
-                        className="flex h-(--cell-size) items-center ps-0.5 text-sm font-medium select-none"
+                        className="flex h-[calc(var(--cell-size)-2px)] items-center ps-0.5 text-sm font-medium select-none"
                     >
                         {state.options.find((option) => option.value === state.value)?.label ?? state.value}
                         <ChevronDownIcon className="size-3 text-muted-foreground" />

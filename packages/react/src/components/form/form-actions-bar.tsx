@@ -1,8 +1,9 @@
 import type { SaveFailure } from '@halogenhq/core';
-import { CircleAlertIcon, CircleCheckIcon, LoaderCircleIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { StickyActionBar } from '@/components/patterns/sticky-action-bar';
+import { Spinner } from '@/components/patterns/spinner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -43,7 +44,7 @@ export function FormStatus({ saving, failure, errors, isDirty, saved, onRetry, o
         if (saving) {
             return (
                 <>
-                    <LoaderCircleIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+                    <Spinner />
                     {t('resources.form.saving')}
                 </>
             );

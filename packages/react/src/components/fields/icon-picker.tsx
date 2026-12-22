@@ -191,7 +191,7 @@ function Picker({
                                                         col={col}
                                                         selected={icon === chosen}
                                                         style={{ width: `${100 / COLUMNS}%`, height: CELL_SIZE }}
-                                                        className="flex cursor-pointer items-center justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-accent aria-selected:text-accent-foreground"
+                                                        className="flex cursor-pointer items-center justify-center rounded-md border border-transparent outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-selected:bg-accent aria-selected:text-accent-foreground"
                                                     />
                                                 }
                                             >

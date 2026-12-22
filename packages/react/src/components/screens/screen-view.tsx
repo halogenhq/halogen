@@ -56,7 +56,7 @@ function Part({ part, index, place }: PartProps) {
             return <Text text={part.text ?? ''} />;
         case 'notice':
             return (
-                <p className="flex items-start gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                <p className="flex items-start gap-2 rounded-lg border p-4 text-sm text-muted-foreground">
                     <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                     {part.text}
                 </p>
