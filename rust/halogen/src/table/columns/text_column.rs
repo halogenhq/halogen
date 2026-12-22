@@ -11,10 +11,10 @@ use crate::action::ActionName;
 use crate::entries::{Peek, PeekSpec};
 use crate::form::fields::rich_editor::sanitize_html;
 use crate::form::{self, List, RelatedValue};
-use crate::i18n::{self, CatalogLabels, Label};
+use crate::i18n::{self, KeyLabels, Label};
 use crate::model_column::{
-    DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable,
-    StandardCode, Text, TimeOfDay,
+    DateTime, HasRelation, LocaleMap, MappedValue, Marker, ModelColumn, Numeric, RelationSource, RelationValue,
+    Searchable, StandardCode, Text, TimeOfDay,
 };
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
@@ -85,7 +85,7 @@ struct Words {
     suffix: Option<Label>,
     placeholder: Option<Label>,
     tooltip: Option<Label>,
-    labels: CatalogLabels<Value>,
+    labels: KeyLabels<Value>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -588,12 +588,9 @@ impl<M, V, S> TextColumn<M, V, S> {
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn colors<K: Into<V>>(mut self, colors: impl IntoIterator<Item = (K, Color)>) -> Self
-    where
-        V: Serialize,
-    {
+    pub fn colors<K: MappedValue<V, Kind>, Kind>(mut self, colors: impl IntoIterator<Item = (K, Color)>) -> Self {
         for (value, color) in colors {
-            let value = self.spec.column.value(value.into());
+            let value = self.spec.column.value(value.into_mapped());
             self.spec.builtin.colors.retain(|entry| entry.value != value);
             self.spec.builtin.colors.push(ValueColor { value, color });
         }
@@ -601,20 +598,19 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     /// Shows each value as a label, as in `[("draft", "Draft"), ("review", "In review")]`, or
-    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A catalog's key
-    /// reads in the request's locale. A value without one shows as it is. A later label for the same
-    /// value replaces the earlier one.
+    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A value
+    /// without one shows as it is. A later label for the same value replaces the earlier one.
     ///
     /// # Panics
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn labels<K: Into<V>, L: Into<Label>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
-    where
-        V: Serialize,
-    {
+    pub fn labels<K: MappedValue<V, Kind>, L: Into<Label>, Kind>(
+        mut self,
+        labels: impl IntoIterator<Item = (K, L)>,
+    ) -> Self {
         for (value, label) in labels {
-            let value = self.spec.column.value(value.into());
+            let value = self.spec.column.value(value.into_mapped());
             self.spec.builtin.labels.retain(|entry| entry.value != value);
             let label = self.spec.words.labels.add(value.clone(), label.into());
             self.spec.builtin.labels.push(ValueLabel { value, label });
@@ -1213,7 +1209,7 @@ mod tests {
     use super::*;
     use crate::HasOptions;
     use crate::entries::tests::record;
-    use crate::i18n::TestCatalog;
+    use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::{Comment, Post, Tag, User};
     use crate::options::fixtures::Status;
     use crate::schema::ContainerSize;
@@ -1407,19 +1403,10 @@ mod tests {
         assert_eq!(status["default"], json!("draft"));
     }
 
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
     #[laravel::test(app = application)]
-    fn a_catalogs_labels_read_in_the_requests_locale(_app: laravel::Application) {
+    fn labels_read_in_the_requests_locale(_app: laravel::Application) {
         let column = TextColumn::new(Post::TITLE)
-            .labels([
-                ("calendar", Label::from(TestCatalog::Calendar)),
-                ("draft", Label::from("Draft")),
-            ])
+            .labels([("calendar", Label::from("Calendar")), ("draft", Label::from("Draft"))])
             .labels([("draft", "In draft")]);
         let labels = |column: &TextColumn<Post, String>| {
             serde_json::to_value(column.spec.to_schema()).unwrap()["labels"].clone()
@@ -1432,7 +1419,7 @@ mod tests {
         assert_eq!(
             labels(&column),
             json!([{ "value": "calendar", "label": "Lịch" }, { "value": "draft", "label": "In draft" }]),
-            "the catalog's label reads in each request's locale, the words as they are"
+            "the translated label reads in each request's locale, the other as written"
         );
     }
 

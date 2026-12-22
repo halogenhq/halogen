@@ -8,9 +8,9 @@
 
     {{ mail.button(action, url) }}
 
-    <p>You get this email because you can read this discussion in {{ app_name }}.</p>
+    <p>{{ reason }}</p>
 {% endblock %}
 
 {% block subcopy %}
-    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+    {% call mail.subcopy() %}{{ link_hint }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
 {% endblock %}

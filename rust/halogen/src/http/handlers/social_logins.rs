@@ -3,8 +3,8 @@ use laravel::config::social::Credentials;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
-use crate::auth::social::Provider;
-use crate::auth::{HasSocialLogin, confirmation, multi_factor_authentication};
+use crate::accounts::social::Provider;
+use crate::accounts::{HasSocialLogin, confirmation, multi_factor_authentication};
 use crate::events::{LoggedIn, LoginFailure, dispatch_security};
 use crate::http::handlers::auth::Attempt;
 use crate::http::handlers::{dashboard, multi_factor_challenge};

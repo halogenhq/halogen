@@ -5,7 +5,7 @@ import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { calendarProps, DateTimePickerField } from '@/components/fields/date-time-picker';
+import { DateTimePickerField } from '@/components/fields/date-time-picker';
 import { base, classes, controlled, field, native, picker } from '@/test/fields';
 
 afterEach(cleanup);
@@ -133,11 +133,6 @@ describe('DateTimePickerField, designed', () => {
         expect(screen.getByLabelText('Title').getAttribute('aria-describedby')).toBe('title-time-zone');
     });
 
-    it('closes the calendar on selection unless the picker opts out', () => {
-        expect(calendarProps(picker, 'UTC').closeOnSelect).toBe(true);
-        expect(calendarProps({ ...picker, withoutClosingOnDateSelection: true }, 'UTC').closeOnSelect).toBe(false);
-    });
-
     it('picks a date in the calendar, which opens on the stored month and offers no disabled date', async () => {
         const component = { ...picker, withoutTime: true, disabledDates: ['2026-12-25'], firstDayOfWeek: 1 };
         const { onChange } = controlled('2026-12-02', (props) => (
@@ -151,13 +146,6 @@ describe('DateTimePickerField, designed', () => {
         expect(screen.getByRole('gridcell', { name: /December 25, 2026/ }).getAttribute('aria-disabled')).toBe('true');
         fireEvent.click(screen.getByRole('gridcell', { name: /December 4, 2026/ }));
         expect(onChange).toHaveBeenLastCalledWith('2026-12-04');
-    });
-
-    it('opens an empty calendar on its default focused date', async () => {
-        const component = { ...picker, withoutTime: true, defaultFocusedDate: '2027-03-15' };
-        controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Title' }));
-        expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();
     });
 
     it("lists the times that its minutes step allows on the locale's clock and writes the one picked, as a wall time", async () => {

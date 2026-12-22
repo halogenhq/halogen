@@ -42,8 +42,8 @@ type Content interface {
 //	func (PostsPerWeek) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error)
 //
 // A widget may also have a Heading(ctx context.Context, c *Context[U, F])
-// string method, its heading for the request, which reads the request's
-// locale from ctx as a catalog's Message does, a Description() string
+// string method, its heading for the request, in its language, as
+// lang.Get gives it, a Description() string
 // method, and a
 // Name() string method, its name in place of its type's, which keeps its
 // prop and its query string when the type is renamed, or tells apart two
@@ -126,8 +126,7 @@ func (c *Context[U, F]) ChartFilter[V Option[T], T i18n.Words](options ...V) V {
 }
 
 // Option is an option of a chart's filter: a constant of an enum type, whose
-// text is the value that the query string carries, and its label, words or a
-// catalog's label, which reads in the request's locale.
+// text is the value that the query string carries, and its label,.
 type Option[T i18n.Words] interface {
 	comparable
 	Label() T

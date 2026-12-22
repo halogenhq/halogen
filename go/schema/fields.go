@@ -70,7 +70,8 @@ type CheckboxList struct {
 	GridDirection GridDirection `json:"gridDirection,omitzero"`
 	// MaxItems is the most options that may be checked.
 	MaxItems *int `json:"maxItems,omitzero"`
-	// MinItems is the fewest options that may be checked, when any is.
+	// MinItems is the fewest options to check. An empty list falls short of it
+	// too.
 	MinItems *int `json:"minItems,omitzero"`
 	// OptionGroups is the options shown under a heading, after Options, in the order they are shown.
 	OptionGroups []OptionGroup `json:"optionGroups,omitzero"`
@@ -206,18 +207,11 @@ type DateRangePicker struct {
 type DateTimePicker struct {
 	FieldBase
 
-	// WithoutClosingOnDateSelection keeps the calendar open after the user picks a date.
-	WithoutClosingOnDateSelection *bool `json:"withoutClosingOnDateSelection,omitzero"`
-	// DefaultFocusedDate is the date the calendar opens on while the input is empty, as `YYYY-MM-DD`,
-	// rather than today.
-	DefaultFocusedDate *string `json:"defaultFocusedDate,omitzero"`
 	// DisabledDates is the dates that can't be picked, as `YYYY-MM-DD`.
 	DisabledDates []string `json:"disabledDates,omitzero"`
 	// FirstDayOfWeek is the day the calendar's weeks start on, from 0 for Sunday to 6 for Saturday,
 	// or the locale's.
 	FirstDayOfWeek *int `json:"firstDayOfWeek,omitzero"`
-	// HoursStep is the step of the hours: the time's hour is a multiple of it.
-	HoursStep *int `json:"hoursStep,omitzero"`
 	// InputWidth is how wide the date's input is at most, a CSS length that fits a date rather than
 	// the whole column.
 	InputWidth string `json:"inputWidth"`
@@ -231,8 +225,6 @@ type DateTimePicker struct {
 	Native *bool `json:"native,omitzero"`
 	// PrefixIcon is the icon before the input.
 	PrefixIcon Icon `json:"prefixIcon,omitzero"`
-	// SecondsStep is the step of the seconds: the time's second is a multiple of it.
-	SecondsStep *int `json:"secondsStep,omitzero"`
 	// SuffixIcon is the icon after the input.
 	SuffixIcon Icon `json:"suffixIcon,omitzero"`
 	// Timezone is the IANA time zone, such as `Asia/Ho_Chi_Minh`, that the input shows an instant in,
@@ -660,20 +652,15 @@ type Select struct {
 	// EditOptionForm is whether the user may edit the chosen related record in a modal, through the
 	// related resource's form.
 	EditOptionForm *bool `json:"editOptionForm,omitzero"`
-	// LoadingMessage is the text shown while the first options load, in place of the catalog's.
-	LoadingMessage *string `json:"loadingMessage,omitzero"`
+	// EmptyMessage is the text shown when there is no option to choose, or a search finds none, in
+	// place of the catalog's.
+	EmptyMessage *string `json:"emptyMessage,omitzero"`
 	// MaxItems is the most options that a multiple select takes.
 	MaxItems *int `json:"maxItems,omitzero"`
 	// MinItems is the fewest options that a multiple select takes.
 	MinItems *int `json:"minItems,omitzero"`
 	// Multiple is whether the user chooses several options, which the field writes as a list.
 	Multiple *bool `json:"multiple,omitzero"`
-	// NoOptionsMessage is the text shown when there is no option to choose at all, in place of the
-	// catalog's.
-	NoOptionsMessage *string `json:"noOptionsMessage,omitzero"`
-	// NoSearchResultsMessage is the text shown when a search finds no option, in place of the
-	// catalog's.
-	NoSearchResultsMessage *string `json:"noSearchResultsMessage,omitzero"`
 	// Nullable is whether the column takes `null`, which the renderer sends when the choice is
 	// cleared.
 	Nullable *bool `json:"nullable,omitzero"`
@@ -701,9 +688,6 @@ type Select struct {
 	// SearchDebounce is how long, in milliseconds, the user's typing pauses before a search goes to
 	// the server.
 	SearchDebounce *int64 `json:"searchDebounce,omitzero"`
-	// SearchPrompt is the text that invites the user to type, shown while the search is empty, in
-	// place of the catalog's.
-	SearchPrompt *string `json:"searchPrompt,omitzero"`
 	// SearchResults is whether the server finds the options as the user types, from the
 	// field-options endpoint's `?search=`. With OptionsFrom, each search carries the values of those
 	// fields as `parent`, the select offers nothing while one of them has no value, and a change of
@@ -711,8 +695,6 @@ type Select struct {
 	SearchResults *bool `json:"searchResults,omitzero"`
 	// Searchable is whether the user can filter the options by typing.
 	Searchable *bool `json:"searchable,omitzero"`
-	// SearchingMessage is the text shown while a search runs, in place of the catalog's.
-	SearchingMessage *string `json:"searchingMessage,omitzero"`
 	// Suffix is text shown after the select.
 	Suffix *string `json:"suffix,omitzero"`
 	// SuffixIcon is an icon shown after the select, before the suffix.
@@ -725,9 +707,6 @@ type Select struct {
 	// and its option-form and table endpoints take the type as `parent`. A type that offers the user
 	// none is left out.
 	TypeModals map[string]OptionModals `json:"typeModals,omitzero"`
-	// WithoutOptionLabelWrapping is whether an option's label that is wider than the list is cut short
-	// rather than wrapped.
-	WithoutOptionLabelWrapping *bool `json:"withoutOptionLabelWrapping,omitzero"`
 	// WithoutSelectablePlaceholder is whether the user can't go back to no choice once one is made,
 	// even on a nullable column.
 	WithoutSelectablePlaceholder *bool `json:"withoutSelectablePlaceholder,omitzero"`
@@ -787,7 +766,7 @@ type TagsInput struct {
 	Color Color `json:"color,omitzero"`
 	// MaxItems is the most tags that may be added.
 	MaxItems *int `json:"maxItems,omitzero"`
-	// MinItems is the fewest tags that may be added, when any is.
+	// MinItems is the fewest tags to add. An empty list falls short of it too.
 	MinItems *int `json:"minItems,omitzero"`
 	// Reorderable is whether the user may reorder the tags, by dragging their chips or with the
 	// keyboard.

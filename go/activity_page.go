@@ -87,7 +87,7 @@ func (p *panel) activityIndex(r *web.Request) *web.Response {
 			narrowActivity(&asked, constraint)
 		}
 	}
-	records, links, err := listing.records(r, asked, *query.Page, *query.PerPage)
+	records, links, err := listing.records(r, asked, max(1, optional.Value(query.Page)), int64(list.PageSize(query)))
 	if err != nil {
 		return web.Fail(err)
 	}

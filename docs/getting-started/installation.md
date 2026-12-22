@@ -13,23 +13,23 @@ related:
 ## Introduction
 
 :::rust
-You install Halogen in an existing Laravel Rust application that has a `User` model and a database. An application from `laravel new` has both.
+You install Halogen in an existing Laravel Rust application that has a `User` model and a database. An application from `laravel new` has both, and runs on the version of Laravel that Halogen needs.
 :::
 
 :::go
-You install Halogen in an existing Laravel Go application that has a `models.User` and a database. An application from `laravel new --go` has both.
+You install Halogen in an existing Laravel Go application that has a `models.User` and a database. An application from `laravel new --go` has both, and runs on the version of Laravel that Halogen needs.
 :::
 
 The installer writes the panel for you, and the panel's frontend is already built. Run every command on this page from the root of your application.
 
 ## Requirements
 
-Halogen 0.5 needs:
+Halogen 0.6 needs:
 
 :::rust
 - Rust 1.99 or later
 - A C compiler, for the TLS dependencies
-- `laravel-rust` 0.4, with the feature of your [database](../reference/databases.md)
+- `laravel-rust` 0.5, with the feature of your [database](../reference/databases.md)
 - PostgreSQL, MySQL, MariaDB or SQLite
 
 The database features are `database-postgres`, `database-mysql` for MySQL and MariaDB, and `database-sqlite`. Set `DB_CONNECTION` and `DATABASE_URL` to match.
@@ -37,13 +37,13 @@ The database features are `database-postgres`, `database-mysql` for MySQL and Ma
 
 :::go
 - Go 1.27 or later
-- `go.laravel.com` v0.4.0 or a later 0.4 patch
+- `go.laravel.com` v0.5.0 or a later 0.5 patch
 - PostgreSQL, MySQL, MariaDB or SQLite
 
 List the driver of your [database](../reference/databases.md) in `laravel.Options.Drivers`. The drivers are `postgres.Driver`, `mysql.Driver` for MySQL and MariaDB, and `sqlite.Driver`. Set `DATABASE_URL` to match, and start it with `mariadb://` for MariaDB.
 :::
 
-Each Halogen minor supports one Laravel minor, so stay on Laravel 0.4 while you use Halogen 0.5. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.6. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 
 You don't need Node to run a panel. Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).
 
@@ -55,7 +55,7 @@ In production, serve the panel over HTTPS. Browsers only allow the encryption th
 Add Halogen and its React renderer, which draws the panel in the browser:
 
 ```sh
-cargo add halogen@0.5 halogen-react@0.5
+cargo add halogen@0.6 halogen-react@0.6
 ```
 
 Next, register the provider that adds Halogen's commands. Its type, `React`, is the renderer that the installer gives your panel. Keep your other providers beside it:
@@ -65,7 +65,7 @@ Next, register the provider that adds Halogen's commands. Its type, `React`, is 
 Add the module, which also holds the React renderer that draws the panel in the browser:
 
 ```sh
-go get halogenhq.dev/halogen@v0.5.0
+go get halogenhq.dev/halogen@v0.6.0
 ```
 
 Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer:

@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -127,7 +128,7 @@ func (w worded) Toast(ctx context.Context) schema.Notification {
 
 func TestANotificationReadsInTheLocaleOfTheRunsRequest(t *testing.T) {
 	published := Notify(worded{"en": "Published.", "vi": "Đã xuất bản."})
-	if bound := published.bound(i18n.WithLocale(t.Context(), "vi")); bound.Notification == nil || bound.Notification.Title != "Đã xuất bản." {
+	if bound := published.bound(langtest.Words{}.In(t, "vi")); bound.Notification == nil || bound.Notification.Title != "Đã xuất bản." {
 		t.Errorf("a run in vi shows %+v", bound.Notification)
 	}
 	if bound := published.bound(t.Context()); bound.Notification == nil || bound.Notification.Title != "Published." {

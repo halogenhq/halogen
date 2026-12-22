@@ -8,7 +8,7 @@ Halogen is the admin panel framework for Laravel, in every language that Laravel
 - Every backend and renderer must pass the cases in `conformance/`. The data is independent of the language and renderer.
 - Each backend embeds a renderer's prebuilt npm bundle so the host can serve the panel without Node. The panel selects and registers its renderer. React (`@halogenhq/react`) is the only one shipped. Put framework-independent code in `@halogenhq/core` (D57).
 
-Rust sets the schedule for 1.0. P70 brings Go to parity alongside the 1.0 gate, and Laravel PHP is next (P78). `roadmap/decisions.md` is the authority for decisions (D-numbers) and `roadmap/README.md` for phases (P-numbers).
+Rust and Go ship together, and Laravel PHP is next (P78). `roadmap/README.md` says what comes in which order, `roadmap/phases/README.md` lists the phases (P-numbers), and `roadmap/decisions.md` is the authority for decisions (D-numbers).
 
 ## Languages
 
@@ -18,6 +18,7 @@ Each implementation has its own directory, toolchain and guide. **Read a languag
 |---|---|---|---|---|
 | [Laravel Rust](https://laravel.com/rust) | [`rust/AGENTS.md`](rust/AGENTS.md) | `rust` | The crate `laravel-rust` | The crates `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react` |
 | [Laravel Go](https://laravel.com/go) | [`go/AGENTS.md`](go/AGENTS.md) | `go` | The module `go.laravel.com` | The module `halogenhq.dev/halogen` |
+| [Laravel PHP](https://laravel.com/php), unpublished | [`php/AGENTS.md`](php/AGENTS.md) | `php` | The package `laravel/framework` | The package `halogenhq/halogen` |
 
 Another language joins with a row here and a directory that holds its `AGENTS.md` and a `CLAUDE.md` of one line, `@AGENTS.md`. Claude Code reads a nested guide through that import, once it opens a file beside it. Codex joins the guides from the root to the directory it starts in and drops what passes 32 KiB, so keep this file and any one language's under that together.
 
@@ -62,11 +63,11 @@ Published packages contain only their own directories. Each backend therefore ke
 
 | Source | Who writes its copies |
 |---|---|
-| `packages/react/dist/panel` and `packages/react/stubs` | CI |
+| `packages/react/dist/panel`, `packages/react/dist/ssr` and `packages/react/stubs` | CI |
 | `packages/core/lang/en.json` and `packages/core/lang/vi.json` | CI |
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | CI |
 | `docs`, each language's rendering of its pages with the shared ones as Markdown with their samples (`scripts/docs.mjs`) | CI |
-| `rust/examples/demo/resources`: The Forge's catalogs, its theme and its asset module | CI |
+| `rust/examples/demo`'s `lang` and `resources`: The Forge's translations, its theme and its asset module | CI |
 | `contract/v1` | You |
 | `conformance/vectors/codes.json`, `conformance/dev-mcp/server.json` and `conformance/assistant/script.json` | You |
 | `packages/core/css/contrast.json` and `packages/core/css/theme-contract.json` | You |
@@ -98,7 +99,7 @@ Check formatting, lints and types for the areas you touched. Catching a failure 
 
 The only required check is `ci`. Auto-merge lands the pull request when it passes (D72, D73).
 
-- **Each language's jobs** are in a workflow of its name, such as `rust.yml`, which the workflows below call with a round: `lint`, `test`, `full`, `laravel` or `bench`. Another language adds its file and a call for each round.
+- **Each language's jobs** are in a workflow of its name, such as `rust.yml`, which the workflows below call with a round: `lint`, `test`, `full`, `laravel` or `bench`. PHP has the first three. Another language adds its file and a call for each round.
 - **Pull requests** run the jobs for the affected areas. The frontend job builds the copies used by every backend job. Each language runs its lints and its tests, with its Forge on the engines that its guide names. The docs job checks links and pages.
 - **Pushes to `main`** run every job, one run at a time. Never cancel a run on `main`. Let it finish so its result tells us whether `main` is sound. The most recent push runs next.
 - **The `e2e` label** adds the browser suite and a trace against every Forge on PostgreSQL.
@@ -116,7 +117,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 - **Derive expected values from the contract and its rules.** Never take them from one language's output. Record each intentional difference in the data with its reason.
 - **Stay out of framework internals.** Use only what the framework documents as public. Each language's guide names what that rules out.
 - **Each Halogen minor names the Laravel minor it requires (D75, D83).** Support exactly one Laravel minor per Halogen minor and name it in the upgrade guide and compatibility pages. Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.5.0 ships from `release/0.5`. Halogen 0.6.0 moves to Laravel 0.5.
-  - `main` builds on Laravel's `0.x`, at the commit that each language's lock or manifest pins. Use Laravel's release tags for the version you ship. If `main` has moved ahead, pin those tags on the release branch and leave `main` on `0.x`. Pull requests test the minimum, the full matrix tests the latest patch and `laravel.yml` tests `0.x` weekly.
+  - `main` builds on the release tags of the Laravel minor that the next Halogen minor requires. To build on a Laravel minor before its tag, pin a commit of `0.x`, and take the tag once it is out. A release always builds on tags, from its release branch if `main` has moved ahead. Pull requests test the minimum, the full matrix tests the latest patch and `laravel.yml` tests `0.x` weekly.
   - Moving to another Laravel minor starts a Halogen minor. Set its development version in the same commit (D81). Keep patches compatible. When Laravel adds a facility, remove Halogen's equivalent in the first minor that requires that Laravel release. Keep the user-facing parts Laravel lacks.
 - **One version for every package (D8).** Each release tags the crates and npm packages with `vX.Y.Z` and the Go module with `go/vX.Y.Z` on the same commit, from 0.5.0 on.
 - **Use the newest stable release of everything else (D76)** once it's a week old. Never fall back to an older release.
@@ -171,7 +172,7 @@ Write common prose once. Use a block such as `:::rust` for a language's own proc
 
 - The Forge is a software magazine and its community. Every implementation shares the domain and seed (P43, D59). Put each feature where the magazine needs it. Never invent a model, field or resource to demonstrate a feature.
 - Maintain one [coverage map](rust/examples/demo/README.md#coverage-map) in the Rust Forge's README. Each row gives the feature's place and purpose and points to its declaration and tests in each implementation. Update the row in the same commit that places, moves or removes the feature. Use the "Not placed" list when a feature has no honest place.
-- If the magazine needs something Halogen can't do, never fake it. Record the need and where it belongs in the owning phase's spec as a task, under Backlog in `roadmap/README.md` or as an upstream ask.
+- If the magazine needs something Halogen can't do, never fake it. Record the need and where it belongs in the owning phase's spec as a task, in `roadmap/backlog.md` or as an upstream ask.
 - Identify each persona by the `Role` its policies read. Never use an email address. Keep the seed deterministic and cover every HTTP case and browser scenario.
 - The public demo resets when a visitor chooses "Reset the demo" from the user menu and when the daily deployment replaces it. Keep its login form free of text.
 
@@ -213,5 +214,5 @@ Load the relevant skill before working in an area. The root skills cover Halogen
 | `table-state` | TanStack Table's state. Linked from `@tanstack/react-table`; `halogen-frontend` says where Halogen differs |
 | `cf-cli` | The deploy in `rust/examples/demo/deploy/cloudflare`, with the `cf` that its `package.json` pins. From cloudflare/skills, at the commit in `skills-lock.json` |
 
-- Each implementation carries an unchanged copy of the skills from its Laravel application skeleton (MIT). Match them to the framework version that its lock or manifest resolves. When raising that version, copy the whole directory from the matching skeleton commit in the same change. Never take the skeleton's latest commit independently. While `main` builds on Laravel's `0.x`, use the skeleton's `0.x`.
+- Each implementation carries an unchanged copy of the skills from its Laravel application skeleton (MIT). Match them to the framework version that its lock or manifest resolves. When raising that version, copy the whole directory from the matching skeleton commit in the same change. Never take the skeleton's latest commit independently. The skeleton has a tag for each Laravel release, and its `0.x` goes with the framework's.
 - The root `prepare` script runs `skills sync` to link skills shipped by npm dependencies and record them in `skills-lock.json`. Bump the package, run `npm install` and commit the lock. Never edit a linked or copied skill. Add only skills published by the project's own maintainers.

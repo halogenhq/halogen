@@ -113,19 +113,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_key_needs_the_labels_that_would_follow_from_it() {
-        let key: Option<Expr> = Some(syn::parse_quote!(Portal::Draft));
-        let words: Option<Expr> = Some(syn::parse_quote!("bài viết"));
-        let error = crate::args::check_labels(&key, &None, Some(&None)).expect_err("no plural");
-        assert!(error.to_string().contains("give `plural_model_label` too"), "{error}");
-        let error = crate::args::check_labels(&words, &key, Some(&None)).expect_err("no navigation label");
-        assert!(error.to_string().contains("give `navigation_label` too"), "{error}");
-        assert!(crate::args::check_labels(&key, &key, Some(&words)).is_ok());
-        assert!(crate::args::check_labels(&key, &key, None).is_ok());
-        assert!(crate::args::check_labels(&words, &None, Some(&None)).is_ok());
-    }
-
-    #[test]
     fn a_slug_outside_kebab_case_is_an_error() {
         let span = proc_macro2::Span::call_site();
         let error = |slug: Option<&str>, model: &str| {

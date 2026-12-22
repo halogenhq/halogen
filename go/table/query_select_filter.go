@@ -128,8 +128,7 @@ func (f *QuerySelectFilter) AlwaysVisible() *QuerySelectFilter {
 	return f
 }
 
-// Label sets the filter's label in place of the one its name gives: words,
-// or a catalog's label, which reads in the request's locale.
+// Label sets the filter's label in place of the one its name gives.
 func (f *QuerySelectFilter) Label[T i18n.Words](label T) *QuerySelectFilter {
 	f.label, f.labelKey = messages.WordsOf(label)
 

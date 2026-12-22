@@ -177,7 +177,7 @@ func TestTheAPITakesAWorkingPersonalAccessTokenAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, token := range tokens {
-		if _, err := admin.AccessTokens.Revoke(ctx, "/admin", author.AuthIdentifier(), token.ID); err != nil {
+		if _, err := admin.AccessTokens.Revoke(ctx, "/admin", author.AuthIdentifier(), author.AuthIdentifier(), token.ID); err != nil {
 			t.Fatal(err)
 		}
 	}

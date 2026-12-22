@@ -1,6 +1,7 @@
 /*
  * Parts of the fields that the registry doesn't draw: the key-value field's columns, a key and a value beside the row's
- * remove button, after the handle and before the move buttons of pairs that reorder; a colour picker's swatch without a
+ * remove button, after the handle and before the move buttons of pairs that reorder, which go under them where the field is
+ * narrow; a colour picker's swatch without a
  * colour, struck through, and its transparency slider's gradient over a checkerboard, which shows what the colour lets
  * through; the rich editor's placeholder in its empty first paragraph, as Tiptap's placeholder extension marks it, the
  * marker of a collapsible section's toggle, and what the editor draws beyond its content; a field's label beside its
@@ -14,6 +15,10 @@
 
 @utility grid-cols-key-value-sortable {
     grid-template-columns: auto 1fr 1fr auto;
+}
+
+@utility grid-cols-key-value-stacked {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
 }
 
 @utility swatch-none {
@@ -67,6 +72,10 @@
     /* A time's select takes its width as an important utility, so the cell's minimum is what widens it. */
     & [data-slot='select-trigger'] {
         @apply min-w-full;
+    }
+    /* A toggle or a checkbox sits on the middle of the inputs beside it. */
+    & [data-slot='field'][data-orientation='horizontal'] {
+        @apply min-h-control items-center;
     }
 }
 

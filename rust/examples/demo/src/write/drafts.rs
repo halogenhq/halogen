@@ -1,11 +1,10 @@
 use halogen::action::{Actions, DeleteAction};
 use halogen::form::{Form, Hidden, Operation, RichEditor, TextInput, Textarea, ToggleButtons};
-use halogen::i18n::Catalog;
 use halogen::table::{Sort, Table, TextColumn};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
 use laravel::db::Builder;
+use laravel::lang;
 
-use super::Portal;
 use crate::admin::actions::SubmitForReview;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Publication, Stage, User};
@@ -13,16 +12,16 @@ use crate::models::{Post, PostPolicy, Publication, Stage, User};
 /// A contributor's own pitches and drafts in the portal, under the publication they write for: the posts that the
 /// editors haven't published yet, from the idea they pitch to the draft that the editors review. A draft goes to the
 /// editors from the primary button of its edit page. Its labels, its fields', its columns' and its button's come from
-/// the [`Portal`] catalog, in the writer's language.
+/// the Forge's `lang` files, in the writer's language.
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
     tenant = Publication,
     tenant_ownership_relationship = Post::publication_id,
     slug = "drafts",
-    model_label = Portal::Post,
-    plural_model_label = Portal::Posts,
-    navigation_label = Portal::MyPosts,
+    model_label = "post",
+    plural_model_label = "posts",
+    navigation_label = "My posts",
     navigation_icon = Icon::PenLine,
     // The portal opens on the drafts, so their item leads its top bar, before the meetups.
     navigation_sort = 1,
@@ -50,7 +49,10 @@ impl halogen::ResourceHooks for DraftResource {
         if drafts >= PostResource::MAX_DRAFTS {
             return Err(laravel::abort_with(
                 409,
-                Portal::TooManyDrafts.message_with(&[("count", &drafts)]),
+                lang::get!(
+                    "You have :count unpublished posts. Finish or delete one before starting another.",
+                    count = drafts
+                ),
             ));
         }
         Ok(())
@@ -77,7 +79,7 @@ impl halogen::ResourceHooks for DraftResource {
                 .grouped()
                 .hidden_on(Operation::Edit),
             Textarea::new(Post::excerpt)
-                .label(Portal::Excerpt)
+                .label("Excerpt")
                 .rows(3)
                 .autosize()
                 .max_length(500),
@@ -102,7 +104,7 @@ impl halogen::ResourceHooks for DraftResource {
                     .colors(Stage::colors())
                     .card_badge(),
                 TextColumn::new(Post::updated_at)
-                    .label(Portal::Updated)
+                    .label("Updated")
                     .since()
                     .sortable()
                     .card_meta(),
@@ -116,7 +118,7 @@ impl halogen::ResourceHooks for DraftResource {
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
             .add::<DeleteAction>()
-            .add_with::<SubmitForReview>(|action| action.label(Portal::SubmitForReview).button().color(Color::Primary))
+            .add_with::<SubmitForReview>(|action| action.label("Send to the editors").button().color(Color::Primary))
     }
 }
 
@@ -134,7 +136,10 @@ async fn unique_slug(post: &Post) -> laravel::Result<()> {
     if taken {
         return Err(laravel::abort_with(
             409,
-            Portal::SlugTaken.message_with(&[("slug", &post.slug)]),
+            lang::get!(
+                "Another post already has the address \":slug\". Choose another title.",
+                slug = post.slug
+            ),
         ));
     }
     Ok(())

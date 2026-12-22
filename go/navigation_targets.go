@@ -41,7 +41,7 @@ func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder) *Pane
 				return nil
 			}
 
-			return &builtNavigation{groups: builder.Groups(), items: builder.BindItems()}
+			return &builtNavigation{groups: builder.BindGroups(), items: builder.BindItems()}
 		}
 	}
 
@@ -49,7 +49,7 @@ func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder) *Pane
 }
 
 type builtNavigation struct {
-	groups []*navigation.Group
+	groups []*bind.NavigationGroup
 	items  iter.Seq2[i18n.Label, *bind.NavigationItem]
 }
 
@@ -148,7 +148,7 @@ func (s *panelShell) targets(base string, resources []*resource, sidebar func(*s
 	return targets
 }
 
-func (s *panelShell) entries(ctx context.Context, user auth.Authenticatable, targets []navigationTarget) ([]navigationEntry, []*navigation.Group, error) {
+func (s *panelShell) entries(ctx context.Context, user auth.Authenticatable, targets []navigationTarget) ([]navigationEntry, []*bind.NavigationGroup, error) {
 	var entries []navigationEntry
 	add := func(entry navigationEntry, ok bool, err error) error {
 		if ok {
@@ -283,7 +283,7 @@ func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 				problems = append(problems, fmt.Errorf("halogen: two navigation items name %s: keep one", targets[found].name))
 			}
 			what = targets[found].name + "'s item"
-			if group.Key() == "" {
+			if group.English() == "" {
 				group = targets[found].group
 			}
 		}
@@ -297,7 +297,7 @@ func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 			continue
 		}
 		group := target.group
-		if own != nil && own.Group.Key() != "" {
+		if own != nil && own.Group.English() != "" {
 			group = own.Group
 		}
 		children = append(children, child{target.name + "'s item", target.value, group, target.parent})
@@ -320,7 +320,7 @@ func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 		parent := targets[index]
 		group, grandparent := parent.group, parent.parent
 		if own := s.ownItem(parent.value); own != nil {
-			if own.Group.Key() != "" {
+			if own.Group.English() != "" {
 				group = own.Group
 			}
 			if parent := engineOf(own.Parent); parent != nil {
@@ -328,7 +328,7 @@ func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 			}
 		}
 		switch {
-		case !group.Equal(child.group):
+		case group.English() != child.group.English():
 			problems = append(problems, fmt.Errorf("halogen: %s is under %s's, which is in another group: give both one NavigationGroup", child.what, parent.name))
 		case grandparent != nil:
 			problems = append(problems, fmt.Errorf("halogen: %s is under %s's, which is itself under another: nest one level deep", child.what, parent.name))

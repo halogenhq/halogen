@@ -58,11 +58,13 @@ func TestTheSystemChoiceFollowsTheHintUnlessThePanelForcesAMode(t *testing.T) {
 	if body := system.WithHeader("Sec-CH-Prefers-Color-Scheme", `"dark"`).Get("/admin/login").Body; !strings.Contains(body, `class="h-full dark" data-appearance="system"`) {
 		t.Errorf("the system's dark scheme doesn't paint the page dark:\n%s", body)
 	}
-	forced := brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] { return panel.WithoutDarkMode() })
+	forced := brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] {
+		return panel.DefaultThemeMode(schema.ThemeModeLight).WithoutThemeSwitcher()
+	})
 	forced.SetCookie("appearance", "dark")
 	page := forced.Get("/admin/login").Body
 	if !strings.Contains(page, `class="h-full" data-appearance="light"`) {
-		t.Errorf("a panel without dark mode paints a page dark:\n%s", page)
+		t.Errorf("a panel of one light theme paints a page dark:\n%s", page)
 	}
 	if !strings.Contains(page, `"defaultThemeMode":"light"`) || !strings.Contains(page, `"withoutThemeSwitcher":true`) {
 		t.Errorf("the panel prop doesn't say the page is light without a choice:\n%s", page)

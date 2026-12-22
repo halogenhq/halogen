@@ -86,6 +86,13 @@ A scope covers every resource unless the user limits it to some. A program that 
 
 A scope never gives a user more than they already have. If staff may not delete orders, a token with `delete` can't delete them either. Your resources must also [open the operation to AI](resource-access.md) or [to scripts](http-api.md#opening-a-resource).
 
+The profile page offers `write`, `delete` and `actions` when the user may use them:
+
+- A user who may create records in a resource gets each of these scopes that the resource opens.
+- For any other user, Halogen asks your policy about the 100 latest records that they can reach. They get `write` if they may update one of them, `delete` if they may delete one, and `actions` if they may run an opened action.
+
+In a panel with tenants, a record of any of the user's tenants counts. A user who may do none of this gets `read`.
+
 ### Creating a token in code [#creating-a-token-in-code]
 
 You may also create a token without the profile page, for example in a command that sets up the warehouse script:
@@ -224,9 +231,7 @@ Halogen dispatches an event when someone creates or revokes a token, or connects
 
 None of them holds the token itself.
 
-:::go
-The events come from the panel. If you call `Create` or `Revoke` on the store yourself, no event is dispatched.
-:::
+Creating or revoking a token in your own code dispatches the same events.
 
 See [events](../reference/events.md) for how to listen.
 

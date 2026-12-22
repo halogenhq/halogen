@@ -29,7 +29,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | page | What the panel serves through Inertia at a URL, including resource pages, record pages, schema pages, custom pages, dashboards and screens | view, route |
 | cluster | Resources and pages that share a path prefix, a navigation item and a sub-navigation | group, module |
 | navigation item | A destination in the sidebar, top bar or sub-navigation | menu item, link |
-| navigation group | Items grouped by their label's catalog key, or by the words of a plain label | section, category, menu |
+| navigation group | Items grouped by their label's English text | section, category, menu |
 | navigation parent | A resource or page whose navigation item holds another item | parent resource, group |
 | navigation badge | A count or label beside a navigation item. Live badges share the panel's navigation channel within a tenant | counter, pill |
 | active icon | The icon shown while a navigation item is active | selected icon, current icon |
@@ -56,7 +56,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | infolist | The entries and layouts on a record's View page | detail view, show page |
 | column | A value a table shows for each record | field, cell, attribute |
 | table column | A heading and presentation in a repeater or repeatable entry, declared with `TableColumn` | repeater column |
-| model column | A typed model member such as `Post::title` or a pointer to a probe's field such as `&p.Title` | attribute, property, key |
+| model column | A typed model member such as `Post::title` or a pointer to a probe's field such as `&p.Title`. In PHP, a property read from `Columns`, such as `$post->title` | attribute, property, key |
 | probe | The zero value whose field addresses identify Go model columns or input members | template, dummy, instance |
 | option group | A heading and the choices under it in a select or checkbox list | category, section |
 | filter | A table control that narrows the matching records | scope, condition |
@@ -137,7 +137,7 @@ A secret stays plain text in memory and JSON. A page store or action handler enc
 |---|---|---|
 | interface locale | The language of the panel's controls and messages. Core supplies English (`en`) and Vietnamese (`vi`) | content locale, region |
 | catalog | Messages indexed by key for each locale the catalog supplies | translations, lang file, dictionary |
-| label | Words or a catalog key read in the request's locale | title, caption, name |
+| label | English words, read in the request's locale | title, caption, name |
 | preferred locale | The recipient's language for a database or broadcast notification | sender's locale, content locale |
 | content locale | The language a user reads or edits a record's translated values in, selected by `?locale=vi` for Vietnamese | interface locale, panel language |
 | translation driver | The implementation that reads, sets and forgets translations on the record and declares its fallback locale | catalog, translator |
@@ -182,17 +182,17 @@ A secret stays plain text in memory and JSON. A page store or action handler enc
 
 Name the setter for what it takes. A caller should be able to tell where a rule runs.
 
-| Rust | Go | Meaning |
-|---|---|---|
-| `x(value)` | `X(value)` | Sets fixed data, as in `max_length(120)` |
-| `x()` | `X()` | Turns a setting on, as in `searchable()` |
-| `without_x()` | `WithoutX()` | Turns a default off, as in `without_grammarly()` |
-| `x_on(operation)` | `XOn(operation)` | Applies on the server for an `Operation`, as in `hidden_on(Operation::Edit)` |
-| `x_when(expression)` | `XWhen(expression)` | Evaluates form state in the browser and on the server, as in `visible_when` |
-| `x_with(closure)` | `XFunc(function)` | Runs on the server, as in `label_with`, `default_with`, `query_with` and `provider_with` |
-| `x_with_options(closure)` | `XOptionsFunc(function)` | Passes export or import dialog options last, as in `state_with_options` and `StateOptionsFunc` |
-| `x_for(ability)` | `XFor(ability)` | Asks a plain or named ability on the server, as in `visible_for(ability!(ProductPolicy::view_cost))`, `VisibleFor(ViewCost)` and `share_screens_for` |
-| `x_from(size)` | `XFrom(size)` | Applies from a container width upwards, as in `visible_from` |
+| Rust | Go | PHP | Meaning |
+|---|---|---|---|
+| `x(value)` | `X(value)` | `x($value)` | Sets fixed data, as in `max_length(120)` |
+| `x()` | `X()` | `x()` | Turns a setting on, as in `searchable()` |
+| `without_x()` | `WithoutX()` | `withoutX()` | Turns a default off, as in `without_grammarly()` |
+| `x_on(operation)` | `XOn(operation)` | `xOn($operation)` | Applies on the server for an `Operation`, as in `hidden_on(Operation::Edit)` |
+| `x_when(expression)` | `XWhen(expression)` | `xWhen($expression)` | Evaluates form state in the browser and on the server, as in `visible_when` |
+| `x_with(closure)` | `XFunc(function)` | `xUsing($closure)` | Runs on the server, as in `label_with`, `default_with`, `query_with` and `provider_with` |
+| `x_with_options(closure)` | `XOptionsFunc(function)` | `xWithOptionsUsing($closure)` | Passes export or import dialog options last, as in `state_with_options` and `StateOptionsFunc` |
+| `x_for(ability)` | `XFor(ability)` | `xFor('ability')` | Asks a plain or named ability on the server, as in `visible_for(ability!(ProductPolicy::view_cost))`, `VisibleFor(ViewCost)` and `share_screens_for` |
+| `x_from(size)` | `XFrom(size)` | `xFrom($size)` | Applies from a container width upwards, as in `visible_from` |
 
 A flag takes no boolean. Offer both choices when the panel sets a default, as with `trim()` and `without_trim()`. Use an enum for several choices. A macro argument may be a literal boolean.
 
@@ -205,6 +205,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 - **Data and identities** such as option values, storage names, URLs, CSS lengths and formats stay strings. Keep the identity of a translated control stable across locales.
 - **Lengths of time** take `impl Into<laravel::time::ZonedDateTimeArithmetic>`, including a `Span` such as `30.days()` or a `std::time::Duration`, and `time.Duration` in Go. Use `code_expiry` and `CodeExpiry`, `retention` and `Retention`. Leave units out of names.
 - **Other units** belong in the argument too. `min_size`, `max_size` and `file_attachments_max_size` take kilobytes, as do `MinSize`, `MaxSize` and `FileAttachmentsMaxSize`. `daily_token_budget` and `DailyTokenBudget` count tokens.
+- **Called again**, a setter of one value replaces the first, such as `max_length` or `MinDate`, on the page and in the rule that the server runs. A setter of a list adds to it, such as `options`, `swatches` or `DisabledDates`.
 - **Additive settings** collect one contribution at a time, including navigation groups, plugin assets and `content_security_policy(directive, sources)` or `ContentSecurityPolicy(directive, sources...)`. A plugin can't replace a host's single choice such as `content_security_policy_report_to` or `content_security_policy_report_to_panel`.
 - **Only the host** may weaken security or send panel data out. Reject a plugin's `guest_access`, `without_session_lock` or `assistant` at boot with `BootChecks::host_only` or `bootChecks.hostOnly`.
 
@@ -214,7 +215,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 - Name a getter for its result. Start a predicate with `is_`, `has_`, `can_` or `should_`, or `Is`, `Has`, `Can` or `Should`. A comparison can use a verb such as `contains`. Reserve `get` and `Get` for maps. Rust's `FormData::insert` changes borrowed data and `set` chains on owned data.
 - Name a hook for its moment with `on_`, `before_` or `after_`, or `On`, `Before` or `After`. Use `mutate_before_save` or `MutateBeforeSave` to change data before a save and `format_state_with` or `FormatStateFunc` to format state.
 - A replaced write on a resource takes `create_record`, `save_record` or `delete_record`, or `CreateRecordFunc`, `SaveRecordFunc` or `DeleteRecordFunc`. On one action use `create_with`, `save_with` or `delete_with`, or `CreateFunc`, `SaveFunc` or `DeleteFunc`.
-- Keep Laravel rule names such as `required_if`, `required_with`, `starts_with` and `unique_where`. A test kit or catalog can name extra arguments in `export_with`, `message_with`, `ImportWith`, `ImportRowWith` and `MessageWith`. A select filter offers an empty choice with `empty_option()` or `EmptyOption()`.
+- Keep Laravel rule names such as `required_if`, `required_with`, `starts_with` and `unique_where`. A test kit can name extra arguments in `export_with`, `ImportWith` and `ImportRowWith`. A select filter offers an empty choice with `empty_option()` or `EmptyOption()`.
 - A Rust page or cluster returns `Label` or `Option<Label>` from `title()`, `navigation_label()` and `navigation_group()`. Keep `SLUG`, `NAVIGATION_ICON` and `NAVIGATION_SORT` constant. Go uses `Title`, `NavigationLabel`, `NavigationGroup`, `NavigationIcon` and `NavigationSort`.
 - Use kebab-case for tool names across interfaces, including `list-records`, `run-action` and `suggest-edits`.
 
@@ -222,7 +223,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 
 | Concept | Rust | Go |
 |---|---|---|
-| Core messages and catalog overrides | `Panel::translations(locale, json)` changes core messages. `Panel::catalog_translations::<C>(locale, json)` adds or overrides a locale for a registered catalog | `Translations` and `CatalogTranslations(catalog, locale, messages)` take JSON bytes. Both implementations use `validation.attributes.<column>` for a shared column label and `activity.event.<event>` for an event that the application writes in the activity log |
+| Core messages | `Panel::translations(locale, json)` changes core messages | `Translations(locale, messages)` takes JSON bytes. Both implementations use `validation.attributes.<column>` for a shared column label and `activity.event.<event>` for an event that the application writes in the activity log |
 | Notification language | `Panel::preferred_locale_with` selects the recipient's locale for `send_to_database`, `queue_to_database` and `broadcast` | `PreferredLocaleFunc`, `SendToDatabase`, `QueueToDatabase` and `Broadcast` |
 | Content languages | `content_locale` names each choice. `translation_driver` supplies the record's translations and `fallback_locale` | `ContentLocale`, `TranslationDriver` and `FallbackLocale` |
 | Translated values | `translatable()` on a field, `TextColumn` or `TextEntry`. `UntranslatedFilter::new` finds missing values and `required_locales` names required languages | `Translatable()`, `table.NewUntranslatedFilter` and `RequiredLocales` |
@@ -255,7 +256,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 | Panel action available to the assistant | `Assistant::action::<A>()` opens an action on no record | `Action[A]()` on the assistant |
 | Run limits and conversation retention | `rate_limit`, `daily_token_budget`, `without_daily_token_budget`, `max_steps` and `retention` | `RateLimit`, `DailyTokenBudget`, `WithoutDailyTokenBudget`, `MaxSteps` and `Retention` |
 
-An application supplies each panel locale in its catalogs. A plugin must supply English and can fall back to it for an omitted locale. Boot checks every key in every supplied locale, including those outside the panel's menu.
+An application and a plugin translate their own words in Laravel's `lang/<locale>.json` files, by the English text. The application's file wins over a plugin's. A word without a translation shows in English, and `halogen:doctor` lists it.
 
 ## Where Go's shape differs
 
@@ -277,8 +278,8 @@ Rust checks typed paths and trait bounds at compile time. Go checks probe addres
 | One item per join row | `Repeater::belongs_to_many(User::categories, Category::name)` takes a relation and title column. `related_label` names the related record selector. The item form edits that link's columns | `form.NewBelongsToManyRepeater(&u.Categories, "name")` takes a slice pointer and title column name. `RelatedLabel` names the selector and `Schema` takes a join row probe |
 | List table headers | `form::TableColumn` and `entries::TableColumn` | `form.NewTableColumn` and `entries.NewTableColumn` return their own package's type |
 | Nested data | Input keys and block variants come from derives | `Schema[I]`, `Simple[I]` and `form.NewBuilderBlock[B]` use probes over plain structs. A string names each block. Repeatable entries and filter forms also use probes |
-| Options | `HasOptions` and `enum_options`. Each `options` pair takes a label. Request callbacks return labels convertible to strings | `EnumOptions` reads `Label()` from constants implementing `form.Labeled[T]`. Go infers `T` from the method. `form.Option` pairs a value with words or an `i18n.Label`. Request callbacks return `schema.SelectOption` values with resolved words |
-| Typed group names | `NavigationGroup::new(Department::Sales)` converts a `HasLabel` variant to a `Label` | `NavigationGroup(sales)` takes a constant or catalog label because Go has no conversion trait |
+| Options | `HasOptions` and `enum_options`. Each `options` pair takes a label. Request callbacks return labels convertible to strings | `EnumOptions` reads `Label()` from constants implementing `i18n.Labeled[T]`. Go infers `T` from the method. `form.Option` pairs a value with words or an `i18n.Label`. Request callbacks return `schema.SelectOption` values with resolved words |
+| Typed group names | `NavigationGroup::new(Department::Sales)` converts a `HasLabel` variant to a `Label` | `NavigationGroup(sales)` takes a constant or a label because Go has no conversion trait |
 | Pairs | Tuples in `colors`, `labels`, `icons`, `thresholds` and `floating_toolbars` | `table.ValueColor`, `table.ValueLabel` and `table.ValueIcon` pair an `any` value with its presentation. `table.ValueLabel` returns an `i18n.ValueLabel` for the request to resolve. `table.ProgressThreshold` pairs a share with its color. `FloatingToolbar` takes one node per call |
 | Choices with data | `Is::Above(100)`, `Sort::asc` and `Sort::named` | `table.IsAbove(100)` builds the constraint. `table.NewSort` and `table.NewNamedSort` take the direction explicitly because constants can't carry arguments |
 | One setting with two shapes | `columns`, `column_span` and `toolbar_buttons` take conversions | `Columns` and `ResponsiveColumns`, `ColumnSpan` and `ResponsiveColumnSpan`, `ToolbarButtons` and `ToolbarItems` name both shapes. Responsive values use `from` or `From` |
@@ -312,3 +313,16 @@ These declarations belong to the named branches. Check the target branch before 
 | Manager over a nested resource (`feat/nested-resource-manager`) | `RelationManagers::resource::<AgendaItemResource>()` reuses the nested resource. `resource_with` configures its manager | `halogen.NewResourceRelationManager(agenda)` takes the nested resource value |
 | Manager visibility (`feat/nested-resource-manager`) | `RelationManager::hidden_on(Operation::Edit)` omits the manager on Edit. Only Edit and View have managers | `HiddenOn(schema.OperationEdit)` applies to ordinary and resource managers |
 | Shared join-row values (`p28/pivot-data`) | `Select::pivot_data` takes values convertible to `JoinValues<J>` for the relation's join row | `PivotData` takes a struct of columns. Both implementations write the same values on every added or retained link |
+
+## Where PHP's shape differs
+
+An Eloquent model declares no columns, and PHP has no reference to a property. PHPStan checks a declaration through Halogen's extension, and the boot check lists what the models and the tables contradict.
+
+| Concept | Rust | PHP and reason |
+|---|---|---|
+| Panel registration | `Panel::new` in the application's packages | A provider that extends `PanelProvider`, whose `panel()` returns `Panel::make('admin')`. A Laravel PHP host registers everything through providers |
+| Constructors | `TextInput::new`, `Select::relationship` | `TextInput::make`, as Laravel's `Validator::make`. A named constructor keeps its name |
+| Model column | `TextInput::new(Product::name)` | `TextInput::make($product->name)`. `form` and `table` take a `Columns` of the model, which reads no record |
+| Related column | `TextColumn::relationship(Order::customer, Customer::name)` | `TextColumn::relationship($order->customer->name)`. One path names both, so the relation and the column can't disagree |
+| Server closures | `label_with` | `labelUsing`, Laravel PHP's suffix |
+| Enums | `Operation::Edit` | `Operation::Edit`, a backed enum in `Halogen\Schema` |

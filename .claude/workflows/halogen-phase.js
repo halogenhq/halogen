@@ -43,7 +43,7 @@ const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts
 // Cargo runs in rust/, the workspace's root, and npm at the repository's root.
 const FULL_CHECKS = 'npm run build && npm --prefix rust/examples/demo run build:theme && npm --prefix rust/examples/demo run build:halogen; (cd rust && cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo machete; cargo check -p halogen --features laravel-rust/database-postgres; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react --features laravel-rust/database-postgres); npm run check; npm run types:check; npm test'
 const CHECKS = codeOnly ? "(cd rust && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings); npm run types:check" : FULL_CHECKS
-const OUTPUT = 'rust/halogen-react/dist rust/examples/demo/public/build'
+const OUTPUT = 'rust/halogen-react/dist rust/halogen-react/ssr rust/examples/demo/public/build'
 const RULES_BASE = `
 Follow AGENTS.md. In particular:
 - Repository: ${REPO}. In your worktree root, before any cargo or npm command, run: ${SETUP}
@@ -350,12 +350,12 @@ You are in a fresh git worktree. Run: git switch ${branch}
 ${review.findings.length ? JSON.stringify(review.findings, null, 2) : 'none'}
 2. Remove any leftovers the phase superseded (D36). Lane gaps to close when they are part of the acceptance criteria:
 ${gaps}
-3. Gaps the lanes found. Fix a Halogen bug here when it is small and in scope. Record every other gap, with its place in the demo, as AGENTS.md says: a task in the spec of the phase that owns the area, or a row under Backlog in roadmap/README.md when no phase owns it, plus a row in the Upstream table when laravel-rust is what's missing. Never record the same gap twice:
+3. Gaps the lanes found. Fix a Halogen bug here when it is small and in scope. Record every other gap, with its place in the demo, as AGENTS.md says: a task in the spec of the phase that owns the area, or a row in roadmap/backlog.md when no phase owns it, plus a row in the Upstream table when laravel-rust is what's missing. Never record the same gap twice:
 ${demoGaps}
 4. Run the full checks once, after all fixes: ${CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files).${fast ? '' : ' If your fixes touched packages/core, packages/react or rust/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.'}
 5. Record the status:
    - in each spec (${specs}), mark a task done when it is merged and the checks pass (lanes reported ${JSON.stringify(doneTasks)}), otherwise blocked with a one-line reason;
-   - set each phase's status, in its spec header and in roadmap/README.md, to review when all its tasks are done, otherwise in progress.
+   - set each phase's status, in its spec header and in roadmap/phases/README.md, to review when all its tasks are done, otherwise in progress.
 Commit on ${branch}.`,
   { label: `fix:${P}`, phase: 'Fix', schema: FINISH, isolation: 'worktree' },
 )

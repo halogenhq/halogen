@@ -11,7 +11,7 @@
 // Chi read the panel in Vietnamese, whose missing messages are Halogen's English.
 import type { Locator, Page } from '@playwright/test';
 
-import { fill, newsroom, words } from './forge';
+import { fill, translated, words } from './forge';
 import {
     answers,
     ask,
@@ -29,7 +29,7 @@ import {
 
 const vi = words('vi');
 /** The title of the script's screen of the posts in review, in Vietnamese. */
-const REVIEW_DESK = newsroom('vi')['assistant.review_screen'];
+const REVIEW_DESK = translated('vi', 'Review desk');
 const en = words('en');
 const PHONE = { width: 390, height: 800 };
 
@@ -58,7 +58,7 @@ async function pendingComment(page: Page, name: string) {
         .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
     await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
     await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
-    await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
+    await page.getByRole('option', { name: 'Đang chờ', exact: true }).click();
     await page.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 }
@@ -66,7 +66,7 @@ async function pendingComment(page: Page, name: string) {
 const titlesOf = (table: Locator) => records(table).getByRole('cell').first().allInnerTexts();
 // The number on a badge, which a count of none hides.
 const count = (text: string) => Number(text.match(/\d+/)?.[0] ?? 0);
-const pendingTab = async (page: Page) => count(await page.getByRole('tab', { name: /^Chờ duyệt/ }).innerText());
+const pendingTab = async (page: Page) => count(await page.getByRole('tab', { name: /^Đang chờ/ }).innerText());
 const sidebarBadge = async (page: Page) => {
     // `has` looks inside each item, so the link's locator starts from the page.
     const link = page.getByRole('link', { name: 'Bình luận', exact: true });
@@ -259,12 +259,12 @@ test('a viewer is offered the question that shows a refusal, and one that the sc
     ]);
 
     const refused = await ask(panel, en, offered);
-    await expect(refused).toContainText(newsroom('en')[script.failed.forbidden]);
+    await expect(refused).toContainText(script.failed.forbidden);
     await expect(refused.getByRole('region', { name: en['assistant.proposal.heading'] })).toHaveCount(0);
 
     // The script's answer to any other question lists the one that the viewer is offered alone.
     const other = await ask(panel, en, 'What is the weather in Hanoi?');
-    await expect(other).toContainText(newsroom('en')[script.otherwise].split(':questions')[0].trim());
+    await expect(other).toContainText(script.otherwise.split(':questions')[0].trim());
     for (const { ask: question } of script.questions) {
         if (question === offered) await expect(other).toContainText(question);
         else await expect(other).not.toContainText(question);

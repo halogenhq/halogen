@@ -10,11 +10,16 @@
 // which the renderer picks with Intl.PluralRules and the server with the
 // same rules, and which falls back to its other form.
 //
-// Halogen ships en and vi. Every locale falls back to en key by key.
-// A panel adds a locale, or rewords some of Halogen's messages, with
-// Panel.Translations, and the request's locale comes from Panel.Locale or
-// Panel.LocaleFunc. Laravel Go has no translation package, so Halogen
-// keeps its own.
+// Halogen ships en and vi. A panel adds a language, or rewords some of
+// Halogen's messages, with Panel.Translations. A message that a language
+// lacks is looked up by its English text in the application's lang files,
+// where halogen:lang writes them, and else reads in English.
+//
+// The request's language is Laravel's, which Panel.Locale or
+// Panel.LocaleFunc sets, so lang.Get, mail and the jobs that the request
+// dispatches read in it too. The words that a host gives a builder are
+// [Label]s, which each request reads from the lang files, and
+// halogen:doctor lists those that one of the panel's languages lacks.
 package i18n
 
 // English is the default locale and the fallback for every other locale.

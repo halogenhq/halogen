@@ -113,7 +113,7 @@ struct Sourced<U, S: TableSource<U>> {
 
 impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
     fn problems(&self, owner: &str) -> Vec<String> {
-        let mut problems = SourceOffer::of::<U, S>().problems(owner, &self.table);
+        let mut problems = SourceOffer::of::<U, S>().source_table_problems(owner, &self.table);
         if self.table.is_expandable() {
             problems.push(format!(
                 "{owner} expands its rows, which a page's source table has no endpoint to read, so remove `expand`"

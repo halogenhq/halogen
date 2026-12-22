@@ -49,9 +49,7 @@ pub(super) struct DateTimePickerSpec {
     native: bool,
     first_day_of_week: Option<Weekday>,
     disabled_dates: Vec<civil::Date>,
-    steps: Arc<Steps>,
-    without_closing_on_date_selection: bool,
-    default_focused_date: Option<civil::Date>,
+    minutes_step: MinutesStep,
 }
 
 impl<M, V> std::fmt::Debug for DateTimePicker<M, V> {
@@ -62,10 +60,6 @@ impl<M, V> std::fmt::Debug for DateTimePicker<M, V> {
             .field("without_timezone", &self.spec.without_timezone)
             .field("seconds", &self.spec.seconds)
             .field("native", &self.spec.native)
-            .field(
-                "without_closing_on_date_selection",
-                &self.spec.without_closing_on_date_selection,
-            )
             .finish_non_exhaustive()
     }
 }
@@ -132,9 +126,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
                 native: false,
                 first_day_of_week: None,
                 disabled_dates: Vec::new(),
-                steps: Arc::default(),
-                without_closing_on_date_selection: false,
-                default_focused_date: None,
+                minutes_step: MinutesStep::default(),
             },
             model: PhantomData,
         }
@@ -247,20 +239,25 @@ impl<M, V> DateTimePicker<M, V> {
     /// Rejects dates before `date`. The browser's picker doesn't offer them either. An instant's date
     /// is its date in the picker's [`timezone`](Self::timezone), or else in the panel's, a wall
     /// time's date is its own, and after [`without_time`](Self::without_time), the instant's date
-    /// is its date in UTC, which is the date picked. Each call adds a bound, so the latest of them holds.
+    /// is its date in UTC, which is the date picked.
     pub fn min_date(mut self, date: civil::Date) -> Self {
-        self.spec.min_date = self.spec.min_date.max(Some(date));
+        self.spec.min_date = Some(date);
         let bound = Bound::new(Limit::Min(date), &self.spec.zone);
-        self.spec.field.rules_mut().add(RuleKind::MinDate, Rule::custom(bound));
+        self.spec
+            .field
+            .rules_mut()
+            .replace(RuleKind::MinDate, Rule::custom(bound));
         self
     }
 
-    /// Rejects dates after `date`, as [`min_date`](Self::min_date) rejects dates before it. Each call
-    /// adds a bound, so the earliest of them holds.
+    /// Rejects dates after `date`, as [`min_date`](Self::min_date) rejects dates before it.
     pub fn max_date(mut self, date: civil::Date) -> Self {
-        self.spec.max_date = Some(self.spec.max_date.map_or(date, |max| max.min(date)));
+        self.spec.max_date = Some(date);
         let bound = Bound::new(Limit::Max(date), &self.spec.zone);
-        self.spec.field.rules_mut().add(RuleKind::MaxDate, Rule::custom(bound));
+        self.spec
+            .field
+            .rules_mut()
+            .replace(RuleKind::MaxDate, Rule::custom(bound));
         self
     }
 
@@ -295,7 +292,7 @@ impl<M, V> DateTimePicker<M, V> {
 
     /// Shows the browser's own date and time input rather than the calendar and the time input,
     /// which the browser draws and words in its own way. It takes the bounds, but neither the
-    /// calendar's options nor the steps' list, which the server still checks.
+    /// calendar's options nor the step's list, which the server still checks.
     pub fn native(mut self) -> Self {
         self.spec.native = true;
         self
@@ -325,79 +322,25 @@ impl<M, V> DateTimePicker<M, V> {
         self
     }
 
-    /// Lets the time's hour be a multiple of `step` only, such as every second hour with `2`. The
-    /// time input then lists the times that its steps allow, and the server rejects any other. A
-    /// picker with an hours or minutes step picks whole minutes, unless
-    /// [`seconds_step`](Self::seconds_step) steps the seconds too.
-    ///
-    /// # Panics
-    ///
-    /// When `step` isn't from 1 to 23, so that the panel fails to boot.
-    #[track_caller]
-    pub fn hours_step(mut self, step: u8) -> Self {
-        self.spec.steps.set(Unit::Hours, &self.spec.field, step);
-        self.spec.add_steps_rule();
-        self
-    }
-
-    /// Lets the time's minute be a multiple of `step` only, such as a quarter of an hour with `15`,
-    /// as [`hours_step`](Self::hours_step) does the hour.
+    /// Lets the time's minute be a multiple of `step` only, such as a quarter of an hour with `15`.
+    /// The time input then lists the times that the step allows, in whole minutes, and the server
+    /// rejects any other.
     ///
     /// # Panics
     ///
     /// When `step` isn't from 1 to 59, so that the panel fails to boot.
     #[track_caller]
     pub fn minutes_step(mut self, step: u8) -> Self {
-        self.spec.steps.set(Unit::Minutes, &self.spec.field, step);
-        self.spec.add_steps_rule();
-        self
-    }
-
-    /// Lets the time's second be a multiple of `step` only, and shows the seconds, as
-    /// [`hours_step`](Self::hours_step) does the hour.
-    ///
-    /// # Panics
-    ///
-    /// When `step` isn't from 1 to 59, so that the panel fails to boot.
-    #[track_caller]
-    pub fn seconds_step(mut self, step: u8) -> Self {
-        self.spec.steps.set(Unit::Seconds, &self.spec.field, step);
-        self.spec.seconds = Some(true);
-        self.spec.add_steps_rule();
-        self
-    }
-
-    /// Keeps the calendar open once a date is picked, where picking a date closes it by default: the
-    /// time has an input of its own beside the date's, so the calendar has nothing more to pick.
-    pub fn without_closing_on_date_selection(mut self) -> Self {
-        self.spec.without_closing_on_date_selection = true;
-        self
-    }
-
-    /// Opens the calendar on `date` while the input is empty, rather than on today, such as the day
-    /// of an event that most entries belong to.
-    pub fn default_focused_date(mut self, date: civil::Date) -> Self {
-        self.spec.default_focused_date = Some(date);
+        let zone = Arc::clone(&self.spec.zone);
+        self.spec.minutes_step.set(&mut self.spec.field, step, Some(zone));
         self
     }
 }
 
 impl DateTimePickerSpec {
-    // Shares the steps with the picker, whose later modifiers set them too.
-    fn add_steps_rule(&mut self) {
-        if Arc::strong_count(&self.steps) == 1 {
-            let rule = OnSteps {
-                steps: Arc::clone(&self.steps),
-                zone: Some(Arc::clone(&self.zone)),
-            };
-            self.field.rules_mut().add_own(RuleKind::MultipleOf, Rule::custom(rule));
-        }
-    }
-
     pub(super) fn to_builtin(&self) -> schema::DateTimePicker {
-        let seconds = self
-            .steps
-            .shows_seconds(self.seconds.unwrap_or_else(|| FormDefaults::current().has_seconds()));
+        let seconds =
+            self.minutes_step.get().is_none() && self.seconds.unwrap_or_else(|| FormDefaults::current().has_seconds());
         schema::DateTimePicker {
             field: self.field.base(),
             without_time: self.without_time,
@@ -414,11 +357,7 @@ impl DateTimePickerSpec {
             native: self.native,
             first_day_of_week: self.first_day_of_week.map(|day| day.to_sunday_zero_offset() as u8),
             disabled_dates: self.disabled_dates.iter().map(ToString::to_string).collect(),
-            hours_step: self.steps.get(Unit::Hours),
-            minutes_step: self.steps.get(Unit::Minutes),
-            seconds_step: self.steps.get(Unit::Seconds),
-            without_closing_on_date_selection: self.without_closing_on_date_selection,
-            default_focused_date: self.default_focused_date.map(|date| date.to_string()),
+            minutes_step: self.minutes_step.get(),
         }
     }
 }
@@ -596,103 +535,41 @@ impl ValidationRule for Unavailable {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Unit {
-    Hours,
-    Minutes,
-    Seconds,
-}
+// Shared with the picker's rule, which a later call changes too.
+#[derive(Debug, Clone, Default)]
+pub(super) struct MinutesStep(Arc<AtomicU8>);
 
-impl Unit {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Hours => "hours",
-            Self::Minutes => "minutes",
-            Self::Seconds => "seconds",
-        }
+impl MinutesStep {
+    pub(super) fn get(&self) -> Option<u8> {
+        Some(self.0.load(Ordering::Relaxed)).filter(|step| *step > 0)
     }
 
-    // The key of core's catalog that words a value off this unit's step.
-    fn key(self) -> &'static str {
-        match self {
-            Self::Hours => "validation.step.hours",
-            Self::Minutes => "validation.step.minutes",
-            Self::Seconds => "validation.step.seconds",
-        }
-    }
-
-    fn max_step(self) -> u8 {
-        match self {
-            Self::Hours => 23,
-            Self::Minutes | Self::Seconds => 59,
-        }
-    }
-}
-
-#[derive(Debug, Default)]
-pub(super) struct Steps {
-    hours: AtomicU8,
-    minutes: AtomicU8,
-    seconds: AtomicU8,
-}
-
-impl Steps {
-    fn of(&self, unit: Unit) -> &AtomicU8 {
-        match unit {
-            Unit::Hours => &self.hours,
-            Unit::Minutes => &self.minutes,
-            Unit::Seconds => &self.seconds,
-        }
-    }
-
-    pub(super) fn get(&self, unit: Unit) -> Option<u8> {
-        Some(self.of(unit).load(Ordering::Relaxed)).filter(|step| *step > 0)
-    }
-
+    // `zone` is a picker of a moment's, and `None` a picker of a time's.
     #[track_caller]
-    pub(super) fn set(&self, unit: Unit, field: &Field, step: u8) {
-        let (name, max) = (unit.name(), unit.max_step());
+    pub(super) fn set(&self, field: &mut Field, step: u8, zone: Option<Arc<BoundZone>>) {
         assert!(
-            (1..=max).contains(&step),
-            "the `{}` picker's {name} step is {step}, which isn't from 1 to {max}",
+            (1..=59).contains(&step),
+            "the `{}` picker's minutes step is {step}, which isn't from 1 to 59",
             field.name()
         );
-        self.of(unit).store(step, Ordering::Relaxed);
-    }
-
-    pub(super) fn shows_seconds(&self, seconds: bool) -> bool {
-        match (self.get(Unit::Hours), self.get(Unit::Minutes), self.get(Unit::Seconds)) {
-            (_, _, Some(_)) => true,
-            (None, None, None) => seconds,
-            _ => false,
+        if self.0.swap(step, Ordering::Relaxed) == 0 {
+            let rule = OnMinutes {
+                step: self.clone(),
+                zone,
+            };
+            field.rules_mut().add_own(RuleKind::MultipleOf, Rule::custom(rule));
         }
-    }
-
-    fn off_step(&self, time: civil::Time) -> Option<(Unit, u8)> {
-        let whole_minutes = self.get(Unit::Hours).or(self.get(Unit::Minutes)).is_some();
-        let seconds = self.get(Unit::Seconds).or(whole_minutes.then_some(60));
-        [
-            (Unit::Hours, self.get(Unit::Hours), time.hour()),
-            (Unit::Minutes, self.get(Unit::Minutes), time.minute()),
-            (Unit::Seconds, seconds, time.second()),
-        ]
-        .into_iter()
-        .find_map(|(unit, step, value)| {
-            let step = step?;
-            (!(value as u8).is_multiple_of(step) || (unit == Unit::Seconds && time.subsec_nanosecond() != 0))
-                .then_some((unit, step))
-        })
     }
 }
 
 // An instant's time is read in the zone that the picker shows. Input that is no time is left for the column to reject.
 #[derive(Debug, Clone)]
-pub(super) struct OnSteps {
-    pub(super) steps: Arc<Steps>,
-    pub(super) zone: Option<Arc<BoundZone>>,
+struct OnMinutes {
+    step: MinutesStep,
+    zone: Option<Arc<BoundZone>>,
 }
 
-impl OnSteps {
+impl OnMinutes {
     fn time_of(&self, text: &str) -> Option<civil::Time> {
         if let Some(zone) = &self.zone {
             if is_date(text) || zone.date_only.load(Ordering::Relaxed) {
@@ -708,17 +585,20 @@ impl OnSteps {
     }
 }
 
-impl ValidationRule for OnSteps {
+impl ValidationRule for OnMinutes {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
         let Some(text) = field.value.and_then(InputValue::as_str) else {
             return Ok(());
         };
-        let Some((unit, step)) = self.time_of(text).and_then(|time| self.steps.off_step(time)) else {
+        let (Some(time), Some(step)) = (self.time_of(text), self.step.get()) else {
             return Ok(());
         };
-        let message = match (unit, step) {
-            (Unit::Seconds, 60) => Message::new(word("validation.whole_minutes").await),
-            _ => Message::new(word(unit.key()).await).with("step", step.to_string()),
+        let message = if !(time.minute() as u8).is_multiple_of(step) {
+            Message::new(word("validation.step.minutes").await).with("step", step.to_string())
+        } else if time.second() != 0 || time.subsec_nanosecond() != 0 {
+            Message::new(word("validation.whole_minutes").await)
+        } else {
+            return Ok(());
         };
         Err(field.reject(message))
     }
@@ -931,15 +811,15 @@ mod tests {
     }
 
     #[test]
-    fn bounds_hint_the_strictest_dates() {
+    fn a_bound_set_again_replaces_the_first() {
         let picker = DatePicker::new(Post::EXPIRES_ON)
             .min_date(civil::date(2026, 1, 1))
             .min_date(civil::date(2025, 1, 1))
             .max_date(civil::date(2026, 12, 31))
             .max_date(civil::date(2027, 6, 30));
         let picker = schema(picker);
-        assert_eq!(picker["minDate"], json!("2026-01-01"));
-        assert_eq!(picker["maxDate"], json!("2026-12-31"));
+        assert_eq!(picker["minDate"], json!("2025-01-01"));
+        assert_eq!(picker["maxDate"], json!("2027-06-30"));
     }
 
     #[test]
@@ -1060,24 +940,14 @@ mod tests {
         let picker = schema(
             DateTimePicker::new(Post::PUBLISHED_AT)
                 .native()
-                .first_day_of_week(Weekday::Monday)
-                .without_closing_on_date_selection()
-                .default_focused_date(civil::date(2026, 9, 1)),
+                .first_day_of_week(Weekday::Monday),
         );
         assert_eq!(
             (&picker["native"], &picker["firstDayOfWeek"]),
             (&json!(true), &json!(1))
         );
-        assert_eq!(picker["withoutClosingOnDateSelection"], json!(true));
-        assert_eq!(picker["defaultFocusedDate"], json!("2026-09-01"));
         let plain = schema(DateTimePicker::new(Post::PUBLISHED_AT));
-        for absent in [
-            "native",
-            "firstDayOfWeek",
-            "disabledDates",
-            "minutesStep",
-            "withoutClosingOnDateSelection",
-        ] {
+        for absent in ["native", "firstDayOfWeek", "disabledDates", "minutesStep"] {
             assert!(plain.get(absent).is_none(), "{absent}");
         }
     }
@@ -1103,18 +973,17 @@ mod tests {
     }
 
     #[test]
-    fn steps_list_their_times_and_reject_the_others_in_the_pickers_zone() {
+    fn a_minutes_step_lists_its_times_and_rejects_the_others_in_the_pickers_zone() {
         let picker = DateTimePicker::new(Post::PUBLISHED_AT)
             .label("Start")
             .timezone("Asia/Ho_Chi_Minh")
             .seconds()
             .minutes_step(15);
-        let stepped = schema(DateTimePicker::new(Post::PUBLISHED_AT).hours_step(2).minutes_step(15));
+        let stepped = schema(DateTimePicker::new(Post::PUBLISHED_AT).minutes_step(15));
         assert_eq!(
-            (&stepped["hoursStep"], &stepped["minutesStep"]),
-            (&json!(2), &json!(15))
+            (&stepped["minutesStep"], &stepped["withoutSeconds"]),
+            (&json!(15), &json!(true))
         );
-        assert_eq!(stepped["withoutSeconds"], json!(true));
 
         let form = Form::<Post>::new().components((picker,));
         for valid in ["2026-12-06T11:45:00Z", "2026-12-06T18:30:00+07:00"] {
@@ -1137,18 +1006,11 @@ mod tests {
             errors(&form, json!({ "published_at": "2026-12-06T11:45:30Z" })),
             ["The start field must be a time in whole minutes."]
         );
-
-        let seconds = Form::<Post>::new().components((DateTimePicker::new(Post::REMIND_AT).seconds_step(10),));
-        assert_eq!(
-            errors(&seconds, json!({ "remind_at": "2026-12-06T10:00:20" })),
-            Vec::<String>::new()
-        );
-        assert_eq!(errors(&seconds, json!({ "remind_at": "2026-12-06T10:00:25" })).len(), 1);
     }
 
     #[test]
-    #[should_panic(expected = "the `published_at` picker's hours step is 24, which isn't from 1 to 23")]
-    fn an_hours_step_is_less_than_a_day() {
-        let _ = DateTimePicker::new(Post::PUBLISHED_AT).hours_step(24);
+    #[should_panic(expected = "the `published_at` picker's minutes step is 60, which isn't from 1 to 59")]
+    fn a_minutes_step_is_less_than_an_hour() {
+        let _ = DateTimePicker::new(Post::PUBLISHED_AT).minutes_step(60);
     }
 }

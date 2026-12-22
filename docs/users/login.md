@@ -9,7 +9,7 @@ related:
   - users/social-login
   - reference/events
 api:
-  rust: halogen::auth::Login
+  rust: halogen::accounts::Login
   go: halogenhq.dev/halogen/accounts.NewLogin
 ---
 
@@ -58,16 +58,6 @@ Set `RememberFor` on `auth.Session` in `bootstrap/app.go`, as in `RememberFor: 3
 :::
 
 Remembering a user doesn't skip their [second factor](multi-factor-authentication.md). To leave, they choose "Log out" in the user menu, which sends a `POST` request to `/admin/logout`.
-
-## Changing the address
-
-You may rename the last part of the login page's address using the :rust[`login_route_slug`]:go[`LoginRouteSlug`] method. This panel logs users in at `/admin/sign-in`:
-
-::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/login-route-slug]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/login/slug/panel.go#users-and-access/login/login-route-slug]{meta='title="admin/panel.go"'}
-
-The name is a single part, made of letters, digits, `-` and `_`. Halogen rejects an empty name or any other character when your application starts.
 
 ## Hiding what is typed
 
@@ -196,7 +186,6 @@ These are the methods of the panel:
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Login column | `#[auth(username)]` | `LoginField` | Choose the column users log in with. |
-| Address | `login_route_slug` | `LoginRouteSlug` | Rename the last part of the address. |
 | Reveal button | `without_revealable_passwords` | `WithoutRevealablePasswords` | Remove the button that shows a password. |
 | Network limit | `login_rate_limit` | `LoginRateLimit` | Set how many logins may fail from one network. |
 | Answer time | `timebox` | `Timebox` | Set the least time a login takes. |

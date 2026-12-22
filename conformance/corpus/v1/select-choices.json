@@ -2,7 +2,7 @@
     "description": "Select: rich options, messages, affixes, position, reordering and option forms.",
     "cases": [
         {
-            "name": "options with descriptions and icons, its own messages, affixes and a list above it",
+            "name": "options with descriptions and icons, its own empty message, affixes and a list above it",
             "operation": "create",
             "form": {
                 "columns": {
@@ -29,10 +29,8 @@
                             }
                         ],
                         "searchable": true,
-                        "noSearchResultsMessage": "No such status.",
-                        "searchPrompt": "Type a status",
+                        "emptyMessage": "No such status.",
                         "position": "top",
-                        "withoutOptionLabelWrapping": true,
                         "prefix": "Now"
                     }
                 ]

@@ -1,0 +1,3 @@
+kind: Removed
+body: '**Breaking:** Rust: the readers of fields, columns, actions and relation managers, and the constants, that only the panel used are private. The upgrade guide lists each.'
+time: 2026-12-23T00:43:44.336887+07:00

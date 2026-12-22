@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/urls"
@@ -24,7 +25,6 @@ import (
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -58,9 +58,9 @@ type SubscriberImportOptions struct {
 // since the double opt-in mail that a create sends mustn't wait on one.
 func Subscribers() *Resource[models.Subscriber] {
 	return panels.NewResource[models.Subscriber]().
-		ModelLabel(newsroom.Words.Label("subscribers.model")).
-		PluralModelLabel(newsroom.Words.Label("subscribers.plural")).
-		NavigationLabel(newsroom.Words.Label("subscribers.navigation")).
+		ModelLabel("subscriber").
+		PluralModelLabel("subscribers").
+		NavigationLabel("Subscribers").
 		TenantOwnershipRelationship(func(s *models.Subscriber) *int64 { return &s.PublicationID }).
 		WithoutDatabaseTransactions().
 		GloballySearchableAttributes(func(p *models.Subscriber) []any { return []any{&p.Email, &p.FirstName, &p.LastName} }).
@@ -94,12 +94,12 @@ func Subscribers() *Resource[models.Subscriber] {
 				form.NewTextInput(&s.FirstName).Required().MaxLength(100),
 				form.NewTextInput(&s.LastName).MaxLength(100),
 				form.NewSelect(&s.Status).Options(subscriberStatuses...).Required().Default(models.SubscriberStatusPending),
-				form.NewLanguageSelect(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).Only("en", "vi").Default("en"),
-				form.NewCheckboxList(&s.Interests).Label(newsroom.Words.Label("subscribers.editions")).Options(editions()...).Columns(2).ColumnSpanFull(),
+				form.NewLanguageSelect(&s.Locale).Label("Language").Only("en", "vi").Default("en"),
+				form.NewCheckboxList(&s.Interests).Label("Editions").Options(editions()...).Columns(2).ColumnSpanFull(),
 				form.NewHidden(&s.Source).Default("panel"),
 				form.NewToggle(&in.SendConfirmation).
-					Label(newsroom.Words.Label("subscribers.send_confirmation")).
-					HelperText(newsroom.Words.Label("subscribers.send_confirmation_help")).
+					Label("Send confirmation email").
+					HelperText("Mails the link that confirms the address, as the website does.").
 					Default(true).
 					VisibleOn(schema.OperationCreate).
 					VisibleWhen(form.Field(&s.Status).Eq(models.SubscriberStatusPending)).
@@ -118,10 +118,10 @@ func Subscribers() *Resource[models.Subscriber] {
 						names[i] = edition(key)
 					}
 					return names
-				}).List().Bulleted().Placeholder(newsroom.Words.Label("subscribers.no_edition")),
-				entries.NewTextEntry(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).LanguageName(),
-				entries.NewTextEntry(&s.Source).Label(newsroom.Words.Label("subscribers.subscribed_from")).EnumLabels(models.SubscriberSources...),
-				entries.NewTextEntry(&s.ConfirmedAt).Label(newsroom.Words.Label("subscribers.confirmed")).Since().DateTimeTooltip().Placeholder(newsroom.Words.Label("subscribers.not_yet")),
+				}).List().Bulleted().Placeholder("No edition"),
+				entries.NewTextEntry(&s.Locale).Label("Language").LanguageName(),
+				entries.NewTextEntry(&s.Source).Label("Subscribed from").EnumLabels(models.SubscriberSources...),
+				entries.NewTextEntry(&s.ConfirmedAt).Label("Confirmed").Since().DateTimeTooltip().Placeholder("Not yet"),
 			)
 		}).
 		Table(func(s *models.Subscriber) *table.Table {
@@ -131,7 +131,7 @@ func Subscribers() *Resource[models.Subscriber] {
 				// desk reads in how many languages the readers that it lists
 				// read, before it decides on an edition of each.
 				table.NewTextColumn(&s.Email).Sortable().SearchableIndividually().
-					Summarize(table.NewCustomSummary[int64]("languages", db.Raw("count(distinct locale)")).Label(newsroom.Words.Label("subscribers.languages"))),
+					Summarize(table.NewCustomSummary[int64]("languages", db.Raw("count(distinct locale)")).Label("Languages")),
 				// It sorts by the first name, which every reader has.
 				table.NewComputedTextColumn("name", func(_ context.Context, s *models.Subscriber) string {
 					if s.LastName == nil {
@@ -139,12 +139,12 @@ func Subscribers() *Resource[models.Subscriber] {
 					}
 					return s.FirstName + " " + *s.LastName
 				}).
-					Label(newsroom.Words.Label("subscribers.name")).
+					Label("Full name").
 					SortableBy(&s.FirstName, &s.Email).
 					SearchableBy(&s.FirstName, &s.LastName).
 					SearchableIndividually(),
 				table.NewTextColumn(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
-				table.NewTextColumn(&s.CreatedAt).Label(newsroom.Words.Label("subscribers.subscribed")).Date().Sortable(),
+				table.NewTextColumn(&s.CreatedAt).Label("Subscribed").Date().Sortable(),
 			).
 				// A sponsor's report or a cleanup starts from a segment that
 				// the query builder puts together, such as the readers who
@@ -155,27 +155,27 @@ func Subscribers() *Resource[models.Subscriber] {
 				Filters(
 					table.NewSelectFilter(&s.Status).Options(subscriberStatuses...).
 						Default(models.SubscriberStatusSubscribed).AlwaysVisible(),
-					table.NewTernaryFilter(&s.ConfirmedAt).Label(newsroom.Words.Label("subscribers.confirmed")).Default(true),
-					table.NewDateFilter(&s.CreatedAt).Label(newsroom.Words.Label("subscribers.subscribed")),
+					table.NewTernaryFilter(&s.ConfirmedAt).Label("Confirmed").Default(true),
+					table.NewDateFilter(&s.CreatedAt).Label("Subscribed"),
 					// The section heads the segment; the builder under it
 					// names what it holds.
-					table.NewQueryBuilder().Label(newsroom.Words.Label("subscribers.rules")).AlwaysVisible().Constraints(
+					table.NewQueryBuilder().Label("Rules").AlwaysVisible().Constraints(
 						table.NewTextConstraint(&s.Email),
 						table.NewTextConstraint(&s.FirstName),
 						table.NewTextConstraint(&s.LastName),
 						table.NewSelectConstraint(&s.Status).Options(subscriberStatuses...),
-						table.NewSelectConstraint(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).Options(locales...),
-						table.NewSelectConstraint(&s.Source).Label(newsroom.Words.Label("subscribers.subscribed_from")).EnumOptions(models.SubscriberSources...),
-						table.NewDateConstraint(&s.CreatedAt).Label(newsroom.Words.Label("subscribers.subscribed")),
-						table.NewDateConstraint(&s.ConfirmedAt).Label(newsroom.Words.Label("subscribers.confirmed")),
+						table.NewSelectConstraint(&s.Locale).Label("Language").Options(locales...),
+						table.NewSelectConstraint(&s.Source).Label("Subscribed from").EnumOptions(models.SubscriberSources...),
+						table.NewDateConstraint(&s.CreatedAt).Label("Subscribed"),
+						table.NewDateConstraint(&s.ConfirmedAt).Label("Confirmed"),
 					),
 				).
 				FiltersLayout(schema.FiltersLayoutBeforeContentCollapsible).
 				DeferFilters().
 				FiltersFormSchema(
-					table.NewFiltersSection(newsroom.Words.Label("subscribers.subscription")).Filters("status", "confirmed_at", "created_at"),
-					table.NewFiltersSection(newsroom.Words.Label("subscribers.segment")).
-						Description(newsroom.Words.Label("subscribers.segment_help")).
+					table.NewFiltersSection("Subscription").Filters("status", "confirmed_at", "created_at"),
+					table.NewFiltersSection("Segment").
+						Description("Readers who match every rule, or any rule of an Or group.").
 						Collapsible().
 						Filters("builder"),
 				).
@@ -216,8 +216,8 @@ func Subscribers() *Resource[models.Subscriber] {
 			).Formats(xlsx.Workbook{}, export.CSV{}).Options(func(in *SubscriberExportOptions) []form.Component {
 				return []form.Component{
 					form.NewToggle(&in.MaskAddresses).
-						Label(newsroom.Words.Label("subscribers.mask")).
-						HelperText(newsroom.Words.Label("subscribers.mask_help")),
+						Label("Mask the addresses").
+						HelperText("For a sponsor's report. The mailing service needs the whole addresses."),
 				}
 			})
 		}).
@@ -233,8 +233,8 @@ func Subscribers() *Resource[models.Subscriber] {
 				imports.NewColumn(&s.Email).RequiredMapping().Guess("E-mail", "Email address").Example("ann@example.com"),
 				imports.NewColumn(&s.FirstName).RequiredMapping().Guess("First name").Example("Ann"),
 				imports.NewColumn(&s.LastName).IgnoreBlankState().Guess("Last name").Example("Lee"),
-				imports.NewColumn(&s.Interests).Label(newsroom.Words.Label("subscribers.editions")).Guess("Editions").Example("weekly, events"),
-				imports.NewColumn(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).Guess("Language").Example("en"),
+				imports.NewColumn(&s.Interests).Label("Editions").Guess("Editions").Example("weekly, events"),
+				imports.NewColumn(&s.Locale).Label("Language").Guess("Language").Example("en"),
 			).
 				ResolveRecord(&s.Email).
 				FillOnCreate(&s.Source, "import").
@@ -243,8 +243,8 @@ func Subscribers() *Resource[models.Subscriber] {
 				Options(func(in *SubscriberImportOptions) []form.Component {
 					return []form.Component{
 						form.NewToggle(&in.SendConfirmation).
-							Label(newsroom.Words.Label("subscribers.send_the_confirmation")).
-							HelperText(newsroom.Words.Label("subscribers.send_the_confirmation_help")),
+							Label("Send the confirmation email").
+							HelperText("Each new address in the file gets an email, and its reader gets the newsletter once they follow the link in it."),
 					}
 				})
 		}).
@@ -286,10 +286,10 @@ type RemindPendingReaders struct{}
 
 // Definition queues the reminder on the mail queue, one at a time.
 func (RemindPendingReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label(newsroom.Words.Label("subscribers.remind_pending_readers")).
+	return d.Label("Remind pending readers").
 		Icon(schema.IconMailCheck).
 		RequiresConfirmation().
-		ModalDescription(newsroom.Words.Label("subscribers.remind_description")).
+		ModalDescription("Each reader who hasn't confirmed their address gets the link again.").
 		Queue("mail").
 		WithoutOverlapping()
 }
@@ -314,7 +314,7 @@ func (RemindPendingReaders) Handle(ctx context.Context, _ *models.User, _ struct
 			return nil, err
 		}
 	}
-	return action.Success(newsroom.Words.MessageCount(ctx, "subscribers.reminded", len(pending), nil)), nil
+	return action.Success(lang.Choice(ctx, len(pending), "One pending reader was reminded.", ":count pending readers were reminded.")), nil
 }
 
 func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error {
@@ -325,8 +325,8 @@ func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error 
 		return err
 	}
 
-	return halogen.NewNotification(newsroom.Words.Label("subscribers.confirmation_sent")).
-		MarkdownBody(newsroom.Words.MessageWith(ctx, "subscribers.confirmation_link", map[string]string{"email": subscriber.Email})).
+	return halogen.NewNotification("Confirmation email sent").
+		MarkdownBody(lang.Get(ctx, "The link in it confirms **:email**.", "email", subscriber.Email)).
 		Status(schema.StatusInfo).
 		Color(schema.ColorInfo).
 		Send(ctx)
@@ -342,7 +342,7 @@ type UnsubscribeSelected struct{}
 // Definition asks the editor to confirm, and offers the readers who still
 // get the newsletter.
 func (UnsubscribeSelected) Definition(d *action.Definition[models.Subscriber, struct{}]) *action.Definition[models.Subscriber, struct{}] {
-	return d.Label(newsroom.Words.Label("subscribers.unsubscribe")).
+	return d.Label("Unsubscribe").
 		RequiresConfirmation().
 		VisibleFunc(func(s *models.Subscriber) bool { return s.Status != models.SubscriberStatusUnsubscribed }).
 		Queued()
@@ -360,13 +360,13 @@ func (UnsubscribeSelected) Handle(ctx context.Context, subscriber *models.Subscr
 
 // In the order of the double opt-in.
 var subscriberStatuses = []form.SelectOption{
-	form.Option(string(models.SubscriberStatusPending), models.Records.Label("subscribers.statuses.pending")),
-	form.Option(string(models.SubscriberStatusSubscribed), models.Records.Label("subscribers.statuses.subscribed")),
-	form.Option(string(models.SubscriberStatusUnsubscribed), models.Records.Label("subscribers.statuses.unsubscribed")),
-	form.Option(string(models.SubscriberStatusBounced), models.Records.Label("subscribers.statuses.bounced")),
+	form.Option(string(models.SubscriberStatusPending), "Pending"),
+	form.Option(string(models.SubscriberStatusSubscribed), "Subscribed"),
+	form.Option(string(models.SubscriberStatusUnsubscribed), "Unsubscribed"),
+	form.Option(string(models.SubscriberStatusBounced), "Bounced"),
 }
 
-var locales = []form.SelectOption{languageOption("en"), languageOption("vi")}
+var locales = []form.SelectOption{form.Option("en", "English"), form.Option("vi", "Vietnamese")}
 
 func editions() []form.SelectOption {
 	options := make([]form.SelectOption, len(models.Editions))

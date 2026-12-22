@@ -466,6 +466,56 @@ describe('RecordActions', () => {
         expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/delete', {}, expect.anything());
     });
 
+    it('asks in the words of a built-in that the resource words itself', async () => {
+        const discard: Action = { ...destroy, label: 'Discard', icon: 'archive' };
+        renderActions([discard], { delete: {} });
+        const trigger = screen.getByRole('button', { name: 'Discard' });
+        await act(async () => {
+            fireEvent.click(trigger);
+        });
+        const dialog = await screen.findByRole('alertdialog', { name: 'Discard “Hello”' });
+        expect(within(dialog).getByRole('button', { name: 'Discard' })).not.toBeNull();
+        cleanup();
+
+        renderActions([{ ...discard, modalHeading: 'Discard this post?', modalDescription: 'Its comments stay.' }], {
+            delete: {},
+        });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+        });
+        expect((await screen.findByRole('alertdialog', { name: 'Discard this post?' })).textContent).toContain(
+            'Its comments stay.',
+        );
+    });
+
+    it("gives a view in a modal the action's heading and description", async () => {
+        const request = vi.fn().mockResolvedValue({
+            data: JSON.stringify({
+                resource: { ...resource, form: { columns: {}, components: [] } },
+                record: { id: 1, title: 'Hello' },
+                optionLabels: {},
+                entryUrls: {},
+            }),
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const view: Action = {
+            name: 'view',
+            label: 'Look inside',
+            requiresConfirmation: false,
+            inModal: true,
+            slideOver: true,
+            modalHeading: 'The post',
+            modalDescription: 'As readers see it.',
+        };
+        renderActions([view], { view: { url: 'https://app.test/admin/posts/1' } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Look inside' }));
+        });
+        const dialog = await screen.findByRole('dialog', { name: 'The post' });
+        expect(dialog.textContent).toContain('As readers see it.');
+        expect(dialog.getAttribute('data-side')).toBe('right');
+    });
+
     it("shows the built-in View in a modal from the resource's record view", async () => {
         const request = vi.fn().mockResolvedValue({
             data: JSON.stringify({
@@ -548,11 +598,6 @@ describe('RecordActions', () => {
     });
 
     it('asks before it drops a change that was made right before the modal closes', async () => {
-        const page = usePage();
-        vi.mocked(usePage).mockReturnValue({
-            ...page,
-            props: { ...page.props, panel: { ...page.props.panel, unsavedChangesAlerts: true } },
-        });
         renderActions([changeAuthor], { 'change-author': {} });
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
@@ -566,22 +611,17 @@ describe('RecordActions', () => {
         expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeTruthy();
     });
 
-    it("keeps the line above a form modal's buttons while its body scrolls on its own", async () => {
-        const sticky = { ...changeAuthor, slideOver: false, stickyModalFooter: true };
-        renderActions([sticky], { 'change-author': {} });
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
-        });
-        const dialog = await screen.findByRole('dialog');
-        expect(dialog.classList).toContain('modal');
-        expect(dialog.hasAttribute('data-body-scrolls')).toBe(true);
-        cleanup();
-
+    it("keeps a form modal's buttons outside the body that scrolls", async () => {
         renderActions([{ ...changeAuthor, slideOver: false }], { 'change-author': {} });
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
         });
-        expect((await screen.findByRole('dialog')).hasAttribute('data-body-scrolls')).toBe(false);
+        const dialog = await screen.findByRole('dialog');
+        const body = within(dialog)
+            .getByLabelText(/Reason/)
+            .closest('.modal-body');
+        expect(body).not.toBeNull();
+        expect(body?.contains(within(dialog).getByRole('button', { name: 'Cancel' }))).toBe(false);
     });
 
     it("shows an action's form in a dialog from sm up and in a bottom sheet below it (U16)", async () => {
@@ -985,18 +1025,21 @@ describe('ActionTrigger', () => {
     });
 
     it("names a relation manager's create by the model it makes", () => {
-        const create: Action = { name: 'create', label: 'New post', requiresConfirmation: false, icon: 'plus' };
-        render(
+        const create: Action = { name: 'create', label: 'New review', requiresConfirmation: false, icon: 'plus' };
+        const trigger = (action: Action) => (
             <ActionTrigger
-                action={create}
+                action={action}
                 state={{}}
                 view="button"
                 running={false}
                 modelLabel="review"
                 onRun={() => {}}
-            />,
+            />
         );
+        const { rerender } = render(trigger(create));
         expect(screen.getByRole('button', { name: 'New review' })).toBeDefined();
+        rerender(trigger({ ...create, label: 'Write a review' }));
+        expect(screen.getByRole('button', { name: 'Write a review' })).toBeDefined();
     });
 });
 
@@ -1007,7 +1050,6 @@ describe('ActionGroupMenu', () => {
                 group={{
                     group: [archive, { group: [publish], label: 'Review' }, destroy],
                     dropdownPlacement: 'top-start',
-                    dropdownWidth: 'sm',
                     maxHeight: 200,
                 }}
                 states={{ archive: {}, publish: {}, delete: {} }}
@@ -1016,7 +1058,6 @@ describe('ActionGroupMenu', () => {
         );
         await openMenu(screen.getByRole('button', { name: 'Open actions' }));
         const menu = await screen.findByRole('menu');
-        expect(menu.className).toContain('w-sm!');
         expect(menu.style.maxHeight).toBe('min(200px, var(--available-height))');
         expect(menu.getAttribute('data-side')).toBe('top');
         expect(menu.getAttribute('data-align')).toBe('start');

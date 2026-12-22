@@ -98,17 +98,11 @@ Icons are large by default, which is 20 pixels. You may choose another size usin
 
 ## Showing a list of values
 
-:::rust
-If the field holds a list of icon names, the entry draws the icons side by side. The `icons` method only accepts values of the column's own type, so you can't give an icon to each item of another list. For a list of statuses or channels, use a [text entry](text-entry.md) with badges.
-:::
-
-:::go
-If the field holds a list, the entry shows an icon for each item. An item without an icon shows a dash. If you don't call `Icons`, each item names its own icon.
-:::
+If the field holds a list, the entry shows an icon for each item. An item without an icon shows a dash. If you don't call :rust[`icons`]:go[`Icons`], each item names its own icon.
 
 By default, the items stay on one line. The :rust[`wrap`]:go[`Wrap`] method lets them continue on another:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/11]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/11]{meta='title="src/admin/resources/customers.rs" preview="A mail icon beside Email and a speech bubble beside SMS."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/customers.go#infolists/icon-entry/11]{meta='title="admin/customers.go"'}
 

@@ -86,9 +86,8 @@ func NewBelongsToManyRepeater[R any](relation *[]R, titleColumn string) *Repeate
 	return r
 }
 
-// RelatedLabel labels the select that chooses each item's related record of
-// a [NewBelongsToManyRepeater]: words, or a catalog's label, which reads in
-// the request's locale. The related model's name labels it unless set.
+// RelatedLabel labels the select that chooses each item's related record of a
+// [NewBelongsToManyRepeater]. The related model's name labels it unless set.
 func (r *Repeater) RelatedLabel[T i18n.Words](label T) *Repeater {
 	if r.joinRows == nil {
 		r.problems = append(r.problems, fmt.Errorf("its RelatedLabel labels the select of a repeater of join rows: drop it, or use NewBelongsToManyRepeater"))
@@ -135,6 +134,7 @@ func (j *joinRows) select_(key any) *Select {
 			related:      j.related.Type(),
 			exists:       j.exists,
 			options:      records.Options,
+			page:         records.Page,
 			labels:       records.Labels,
 			holds:        records.Holds,
 			records:      &records,

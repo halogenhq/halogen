@@ -4,7 +4,6 @@ use halogen::table::{IconColumn, ProgressColumn, SortDirection, Table, TextColum
 use halogen::{Color, Icon};
 
 use crate::admin::actions::CancelMeetup;
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Meetup, MeetupKind, Venue};
 
 /// The meetups held at a venue, which is what a venue's page is about. Its View page shows them
@@ -13,7 +12,7 @@ use crate::models::{Meetup, MeetupKind, Venue};
 #[halogen::relation_manager(
     relationship = Venue::meetups,
     record_title_attribute = Meetup::title,
-    title = Newsroom::VenuesMeetups,
+    title = "Meetups",
     icon = Icon::CalendarDays
 )]
 impl halogen::RelationManagerHooks for MeetupsRelationManager {
@@ -44,7 +43,7 @@ impl halogen::RelationManagerHooks for MeetupsRelationManager {
                 TextColumn::new(Meetup::title).searchable(),
                 TextColumn::new(Meetup::starts_at).date_time().sortable(),
                 ProgressColumn::new(Meetup::reserved_seats)
-                    .label(Newsroom::VenuesReserved)
+                    .label("Reserved")
                     .max(Meetup::capacity)
                     .thresholds([(50, Color::Warning), (100, Color::Danger)]),
             ))

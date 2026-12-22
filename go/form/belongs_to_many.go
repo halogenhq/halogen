@@ -50,7 +50,7 @@ func (l linked) input(input bind.Input) bind.Input {
 	input.Wire = l.field.Type
 	input.Related = l.related
 	input.Exists = l.exists
-	input.Options = l.records.Options
+	input.Options, input.OptionsPage = l.records.Options, l.records.Page
 	input.OptionLabels = l.records.Labels
 	input.Link = &bind.Link{Relation: l.field.Column, Keys: l.records.Parse}
 	input.Format = func(stored jsontext.Value) (jsontext.Value, error) {

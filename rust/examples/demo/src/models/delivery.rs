@@ -1,9 +1,9 @@
-use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
+use laravel::lang;
 use laravel::model::{BelongsTo, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Issue, Records, User};
+use crate::models::{Issue, User};
 
 /// How an issue of the newsletter reached its readers, as the newsletter's provider reports it: once it's sent, and
 /// again as its readers open it. Nobody types it in the panel.
@@ -54,6 +54,6 @@ fn reports(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny(Records::EditorsWriteNewsletter.message())
+        Access::deny(lang::get!("The editors write the newsletter."))
     }
 }

@@ -101,7 +101,7 @@ func Orders() *Resource[models.Order] {
 					IconFunc(func(o *models.Order) schema.Icon { return o.Status.Icon() }).
 					Sortable(),
 				table.NewCountTextColumn(&o.Items).Label("Items"),
-				table.NewTextColumn(&o.Total).Money("USD").Sortable(),
+				table.NewTextColumn(&o.Total).Money("USD").Sortable().Summarize(table.NewSum(), table.NewAverage()),
 				table.NewTextColumn(&o.PlacedAt).Label("Placed").DateTime().Sortable(),
 			).Tabs(
 				table.NewTab("all"),

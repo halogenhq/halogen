@@ -103,7 +103,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `two panels` … `have the ID` | Give each panel an ID of its own. |
 | `are both at` | Give one of the panels another path or domain. |
 | `domain` … `isn't a host` | Write only the host, without `https://` or a path. |
-| `login page's slug` … `isn't one path segment` | Remove the slash. Use `sign-in` rather than `sign/in`. |
 | `both claim the panel's own path` | Give the home dashboard a slug, or remove the home URL. |
 
 :::rust
@@ -123,7 +122,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `renderer` … `was built for schema version` | Use the version of the renderer that belongs to your version of Halogen. |
 | `version.json` … `isn't` | Build the renderer again, with the matching version of `@halogenhq/core`. |
 | `bundle has no` … `app.css` | Embed everything the build wrote, with the styles and fonts. |
-| `bundle has no` … `ssr.js` | Build the file for the server too, or turn off :rust[`ssr`]:go[`SSR`]. |
+| :rust[`has no module to render the pages on the server with`]:go[`SSR has no module`] | :rust[Turn on the `ssr` feature of `halogen-react`, or turn off `ssr`]:go[Pass `ssr.Module()` to `SSR`, or remove the call]. |
 | `but the panel's renderer is` | Build the module for the renderer you use, or write it with custom elements. |
 | :rust[`whose ID isn't a plain name`]:go[`isn't a renderer's ID`] | Give the renderer's ID, not the name of its package. |
 | `asset module` … `lists schema version` | Build the module again, with the matching version of `@halogenhq/core`. |
@@ -209,9 +208,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `a public disk` | Choose a private disk. If anyone may download the files, call :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`]. |
 | `locale` … `has no messages` | Add the language with :rust[`translations`]:go[`Translations`]. |
 | `translations name messages` | Remove or correct the keys that Halogen doesn't have. |
-| `catalog has no` … `messages` | Translate your catalog into that language too. |
-| `messages lack` | Translate the missing keys. |
-| `messages name keys` | Remove the keys that the first language doesn't have. |
 | `isn't a time zone` | Use a name such as `Asia/Ho_Chi_Minh`. |
 | `isn't a BCP 47 language tag` | Use a dash, as in `vi-VN`. |
 | `ISO 4217` | Use the three letters of a currency, such as `EUR`. |
@@ -260,8 +256,13 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | Message | What to do |
 |---|---|
 | `so only one would be reachable` | Give the page or the resource another slug. |
-| `model label from a catalog derives no plural` | Add `PluralModelLabel` as well. |
 :::
+
+### Pages that a resource leaves out
+
+| Message | What to do |
+|---|---|
+| :rust[`which opens the page that` … `leaves out`]:go[`which opens the View page that WithoutViewPage leaves out`] | Remove the action from the list of buttons, or keep the page. |
 
 ### Related records
 
@@ -446,6 +447,16 @@ One mistake has no message. If your panel has no home dashboard, it starts but s
 
 `read one another in a cycle` means that two fields wait for each other. For example, each is visible only when the other is filled. Remove one of the two [conditions](../forms/conditional-fields.md).
 
+A slider's :rust[`set a min_value below its max_value`]:go[`lowest value` … `isn't below its highest`] means that it has no room to move. Remember that it ends at 100 unless you change it.
+
+## Infolists
+
+| Message | What to do |
+|---|---|
+| `isn't one of` … `record actions` | Add the action to :rust[`record_actions` or `view_header_actions`]:go[`RecordActions` or `ViewHeaderActions`] as well. |
+| `reads from no disk` | Call :rust[`disk`]:go[`Disk`] before you check that the files exist. |
+| `two sparklines of` | Keep one line for each relationship and date. For another, load the numbers with :rust[`SparklineEntry::loaded`]:go[`NewLoadedSparklineEntry`] under a name of its own. |
+
 ## Tables
 
 ### Columns, filters and actions
@@ -454,11 +465,14 @@ One mistake has no message. If your panel has no home dashboard, it starts but s
 |---|---|
 | `filter out twice` | Place the filter once. |
 | `isn't among its table's filters` | Add the filter to the table before you arrange it. |
+| `filter offers no option` | Give the select filter its options, or load them with :rust[`options_with`]:go[`OptionsFunc`]. |
 | `isn't one of its tabs` | Give :rust[`default_tab`]:go[`DefaultTab`] the name of a tab that exists. |
 | `writes through the form's field` | Add a field for this column to the form, since an editable column uses its rules. |
 | `no page may hold more` | Choose smaller pages, or raise :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]. |
 | `relates several records` | Link or peek through a relationship that leads to one record. |
 | `only one nested under a parent record` | Add a resource for that model that isn't nested. For a link, you may also write it yourself. |
+| `two columns` … `keep one` | Show each column once. For the same value in another form, use a calculated column with a name of its own. |
+| :rust[`can't poll more often than once a second`]:go[`more often than once a second`] | Choose a longer interval for the list. |
 | `can't peek at the related record` … `with an infolist` | Add an infolist to the resource of the related model. |
 | `has no entry of` | Choose the entries of :rust[`peek_with`]:go[`PeekFunc`] from the infolist of the related resource. |
 | `chooses no entry` | Choose an entry, or use :rust[`peek`]:go[`Peek`] to show them all. |
@@ -556,9 +570,15 @@ A table with [data of its own](../tables/custom-data.md) may offer only what the
 | :rust[`doesn't apply`]:go[`source cannot apply filter`] | Apply the filter in the source, or remove it. |
 | `source table has no endpoint` | Don't let rows expand. |
 | `tabs, which narrow a model's query` | Use a filter in place of the tabs. |
+| `groups, which order a model's query` | Remove the groups. |
+| `which writes the positions through a model's query` | Don't let your team reorder the rows. |
 
 :::go
 `a table source takes numbered pages` means that this table can't use cursor pagination.
+:::
+
+:::rust
+`cursor pagination, which reads a model's query after a cursor` means that this table needs numbered pages.
 :::
 
 ## Imports

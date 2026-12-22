@@ -2,7 +2,6 @@ use halogen::custom::{CustomColumn, CustomEntry};
 use halogen::i18n::Label;
 use serde::Serialize;
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::Location;
 
 /// What the `LocationColumn` and `LocationEntry` components receive besides their own props, which
@@ -23,8 +22,8 @@ impl LocationProps {
     pub fn at(zoom: u8) -> Self {
         Self {
             zoom,
-            open_map: Newsroom::OpenMap.into(),
-            no_location: Newsroom::NoLocation.into(),
+            open_map: "Open the map at :place".into(),
+            no_location: "No location".into(),
         }
     }
 }

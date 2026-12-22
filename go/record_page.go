@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/auth"
@@ -56,8 +57,8 @@ type recordPage struct {
 	visibleFor, submitFor *users.Named
 }
 
-// NewRecordPage returns the record page titled title, words or a catalog's
-// label, at the slug that the naming rule gives the title's words.
+// NewRecordPage returns the record page titled title, at the slug that the
+// naming rule gives the title's words.
 func (Typed[U]) NewRecordPage[D, M any, T i18n.Words](title T) *RecordPage[D, M, U] {
 	page := NewPage[D](title, func() auth.Ability[U] {
 		return func(context.Context, *U) error { return nil }
@@ -76,7 +77,7 @@ func (rp *RecordPage[D, M, U]) Slug(slug string) *RecordPage[D, M, U] {
 }
 
 // NavigationLabel sets the text of the page's item in the record's
-// sub-navigation, in place of its title: words, or a catalog's label.
+// sub-navigation, in place of its title.
 func (rp *RecordPage[D, M, U]) NavigationLabel[T i18n.Words](label T) *RecordPage[D, M, U] {
 	rp.engine.label, rp.engine.labelKey = messages.WordsOf(label)
 
@@ -98,8 +99,7 @@ func (rp *RecordPage[D, M, U]) MaxContentWidth(width schema.Width) *RecordPage[D
 	return rp
 }
 
-// SubmitLabel sets the text of the form's submit button: words, or a
-// catalog's label.
+// SubmitLabel sets the text of the form's submit button.
 func (rp *RecordPage[D, M, U]) SubmitLabel[T i18n.Words](label T) *RecordPage[D, M, U] {
 	rp.page.SubmitLabel(label)
 
@@ -186,6 +186,35 @@ func onHeldRecord[M any, U auth.Authenticatable, A ~func(record *M) auth.Ability
 
 func recordOnPage(ctx context.Context) any {
 	return ctx.Value(bind.RecordOnPage{})
+}
+
+// URL returns the URL of the page on record in the panel of the request on
+// ctx, under its tenant.
+func (rp *RecordPage[D, M, U]) URL(ctx context.Context, record *M) (string, error) {
+	panel, ok := ctx.Value(panelKey{}).(*panel)
+	if !ok {
+		return "", errors.New("halogen: a URL of the panel is in the panel of the request it serves, and the context carries none")
+	}
+	for _, resource := range panel.resources {
+		if resource.modelType() == reflect.TypeFor[M]() && slices.ContainsFunc(resource.recordPages(), func(page *recordPage) bool { return page.slug == rp.engine.slug }) {
+			return resource.recordPageURL(ctx, record, rp.engine.slug)
+		}
+	}
+
+	return "", fmt.Errorf("halogen: the %s record page is on no resource of the panel: list it in a resource's RecordSubNavigation", rp.engine.slug)
+}
+
+func (r *resource) recordPageURL(ctx context.Context, record any, slug string) (string, error) {
+	key, err := r.bootedKey(record)
+	if err != nil {
+		return "", err
+	}
+	list, err := pageURL(ctx, r, "index", "")
+	if err != nil {
+		return "", err
+	}
+
+	return list + "/" + url.PathEscape(key) + "/" + slug, nil
 }
 
 func (rp *recordPage) allowsOn(ctx context.Context, record any) (bool, error) {
@@ -343,7 +372,7 @@ func (pg *resourcePages) recordPage(r *web.Request, record, slug string, update 
 	if !update {
 		pg = pg.reading()
 	}
-	if manager := pg.relationPage(slug); manager != nil && !update {
+	if manager := pg.relationPageAt(slug); manager != nil && !update {
 		return pg.relatedPage(r, manager, record)
 	}
 	page := pg.recordPageAt(slug)

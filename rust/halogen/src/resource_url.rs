@@ -89,24 +89,6 @@ impl<'a, K: ?Sized> ResourcePage<'a, K> {
         }
     }
 
-    /// The same page of the record that `map` gives from this page's record, or the error that it
-    /// returns.
-    ///
-    /// # Errors
-    ///
-    /// Fails as `map` fails.
-    pub fn try_map<'b, T: ?Sized>(
-        self,
-        map: impl FnOnce(&'a K) -> laravel::Result<&'b T>,
-    ) -> laravel::Result<ResourcePage<'b, T>> {
-        Ok(match self {
-            Self::Index => ResourcePage::Index,
-            Self::Create => ResourcePage::Create,
-            Self::Edit(record) => ResourcePage::Edit(map(record)?),
-            Self::View(record) => ResourcePage::View(map(record)?),
-        })
-    }
-
     pub(crate) fn by_route_key<'k>(
         self,
         key: &'k mut String,

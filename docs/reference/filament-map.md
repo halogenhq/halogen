@@ -90,7 +90,7 @@ These methods change how the panel looks and what its menu shows:
 | In Filament | In Halogen |
 |---|---|
 | `colors` | :rust[`colors`, `primary`]:go[`Colors`, `Primary`] |
-| `darkMode(false)`, `defaultThemeMode` | :rust[`without_dark_mode`, `default_theme_mode`]:go[`WithoutDarkMode`, `DefaultThemeMode`] |
+| `darkMode(false)`, `defaultThemeMode` | :rust[`default_theme_mode`, `without_theme_switcher`]:go[`DefaultThemeMode`, `WithoutThemeSwitcher`] |
 | `brandName`, `brandLogo`, `brandLogoHeight` | :rust[`brand_name`, `brand_logo`, `brand_logo_height`]:go[`BrandName`, `BrandLogo`, `BrandLogoHeight`] |
 | `darkModeBrandLogo`, `favicon` | :rust[`dark_mode_brand_logo`, `favicon`]:go[`DarkModeBrandLogo`, `Favicon`] |
 | `font` | :rust[`font`, `Font::new`, `url`]:go[`Font`, `NewFont`, `URL`] |
@@ -114,7 +114,7 @@ These methods change how the panel works for everyone:
 
 | In Filament | In Halogen |
 |---|---|
-| `unsavedChangesAlerts` | :rust[`unsaved_changes_alerts`]:go[`UnsavedChangesAlerts`] |
+| `unsavedChangesAlerts` | On by default. :rust[`without_unsaved_changes_alerts`]:go[`WithoutUnsavedChangesAlerts`] turns it off |
 | `databaseTransactions` | :rust[`database_transactions`]:go[`DatabaseTransactions`] |
 | `databaseNotifications` | :rust[`database_notifications`]:go[`DatabaseNotifications`] |
 | `globalSearch(false)`, `globalSearchKeyBindings` | :rust[`without_global_search`, `global_search_key_bindings`]:go[`WithoutGlobalSearch`, `GlobalSearchKeyBindings`] |

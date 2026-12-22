@@ -514,7 +514,7 @@ pub trait RelationManagerHooks: ModelResource + Sized {
         action
     }
 
-    /// The actions of each row. Without it, a row shows Edit and Delete.
+    /// The actions of each row. Without it, a row's menu shows Edit and Delete.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
     }
@@ -536,7 +536,7 @@ pub trait RelationManagerHooks: ModelResource + Sized {
         async { Ok(None) }
     }
 
-    /// Whether the tab shows for `owner`. Always by default.
+    /// Whether the tab, or the relation's page, shows for `owner`. Always by default.
     fn is_visible(owner: &Self::Owner) -> bool {
         let _ = owner;
         true
@@ -726,7 +726,7 @@ pub trait StoreHooks: StoreResource {
         Rules::new()
     }
 
-    /// The actions of each row. Without it, Edit and Delete, as far as the store writes.
+    /// The actions of each row. Without it, a row's menu shows Edit and Delete, as far as the store writes.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
     }

@@ -21,7 +21,7 @@
 //! - its header's `typ` is `oauth-id-jag+jwt`;
 //! - its signature verifies against the issuer's JWK set with one of the issuer's allowed algorithms,
 //!   RS256 and ES256 unless set, never `none` nor a shared secret: the hardened client of
-//!   [`client_metadata`] fetches the set, and the cache keeps it;
+//!   `client_metadata` fetches the set, and the cache keeps it;
 //! - `iss` is the trusted issuer, with its `tenant` for a multi-tenant one;
 //! - `aud` is this panel's authorization server's issuer identifier, alone;
 //! - `client_id` is the client that authenticated at the token endpoint;
@@ -61,7 +61,7 @@ pub const JWT_BEARER: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
 
 /// The ID-JAG's grant profile, which the server's metadata lists in
 /// `authorization_grant_profiles_supported` while the grant is on (the extension's section 6).
-pub const ID_JAG_PROFILE: &str = "urn:ietf:params:oauth:grant-profile:id-jag";
+pub(crate) const ID_JAG_PROFILE: &str = "urn:ietf:params:oauth:grant-profile:id-jag";
 
 const ID_JAG_TYPE: &str = "oauth-id-jag+jwt";
 

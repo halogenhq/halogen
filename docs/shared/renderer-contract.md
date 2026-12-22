@@ -31,7 +31,7 @@ These files must be in it:
 
 Take the number in `version.json` from `VERSION` in `@halogenhq/core`. If it isn't the version of the server, the application doesn't start. It doesn't start either when one of these files or a [shared module](#the-import-map) is missing.
 
-If your renderer also [draws on the server](#render-on-the-server), add `ssr.js`.
+If your renderer also [draws on the server](#render-on-the-server), build that script into another folder.
 
 ### Page files
 
@@ -89,7 +89,9 @@ The map is only on a page when the panel has modules. It must come before every 
 
 ## Rendering on the server [#render-on-the-server]
 
-By default, the browser draws every page. A panel may also draw the first page on the server, if your bundle has an `ssr.js`. This is one file for Node, which needs no other package. It exports two functions, `serve` and `render`.
+By default, the browser draws every page. A panel may also draw the first page on the server, if your renderer has a script for it. This is one file for Node, such as `ssr.js`, which needs no other package. It exports two functions, `serve` and `render`.
+
+The file is large, and most panels don't use it. Keep it out of the folder that the server embeds. An application that wants it then asks for it, through a feature or a package of its own.
 
 `serve` starts Inertia's server, which the application asks for each page:
 
@@ -169,6 +171,7 @@ Your renderer must draw every built-in component in each of its states. The [tes
 
 - **Follow the container, not the window.** A form may sit in a narrow modal on a wide screen.
 - **Respect how props arrive.** Some are [sent once, late or on request](page-props.md#when-the-props-arrive). Show a placeholder until they come.
+- **Keep the rest working.** If the content of a page throws an error, show a message in its place, with a button to try again. The menu around it stays. A component of the application gets a [notice](element-contract.md#failure-behavior) of its own.
 - **Show that something happens.** If another page takes longer than 300 milliseconds, show its outline. `watchSlowVisits` tells you when.
 - **Write the text in the user's language** from the first moment. Follow a change of language as well.
 - **Only show what the server sent.** If a column is missing from a record, the user may not see it.

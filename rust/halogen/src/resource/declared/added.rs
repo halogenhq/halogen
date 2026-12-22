@@ -21,7 +21,8 @@ use crate::resource::{
     ErasedRecord, FormRecord, IndexRecords, PageHeader, PageHeaders, RecordAbility, ResourceActions as _,
     ResourceAuthorization as _, RunsOn, SchemaAnswer, TableActions, TableAnswer,
 };
-use crate::{PanelUser, schema};
+use crate::resource_url::current_url;
+use crate::{PanelUser, ResourcePage, schema};
 
 /// The actions and the columns that the panel added to a resource.
 pub(crate) struct Additions<U> {
@@ -175,6 +176,29 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                     .map(|action| action.localized_schema().into()),
             );
         }
+    }
+
+    // A row leads to the edit page of a record that the user may update, or else to its View page: without either page,
+    // to the other or nowhere.
+    pub(super) fn link_to_pages(&self, index: &mut IndexRecords) -> laravel::Result<()> {
+        let (pages, is_simple) = (self.parts.facts.record_pages, self.parts.facts.is_simple);
+        if !pages.edit {
+            for (key, abilities) in &index.can {
+                if !abilities.contains(&schema::props::RecordAbility::Update) || index.record_urls.contains_key(key) {
+                    continue;
+                }
+                let url = (pages.view && abilities.contains(&schema::props::RecordAbility::View))
+                    .then(|| current_url::<U, str>(ResourcePage::View(key), self.slug(), is_simple))
+                    .transpose()?;
+                index.record_urls.insert(key.clone(), url);
+            }
+        }
+        if !pages.view {
+            for abilities in index.can.values_mut() {
+                abilities.retain(|ability| *ability != schema::props::RecordAbility::View);
+            }
+        }
+        Ok(())
     }
 
     // The added actions' states in each row of the list, by what the resource's policy lets the user do with the

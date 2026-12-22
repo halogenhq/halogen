@@ -2,15 +2,14 @@ package admin
 
 import (
 	"context"
-	"strconv"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -25,8 +24,8 @@ type CopyCategoryInput struct {
 
 // Definition offers the action on posts with a category.
 func (CopyCategoryToSelected) Definition(d *action.Definition[models.Post, CopyCategoryInput]) *action.Definition[models.Post, CopyCategoryInput] {
-	return d.Label(newsroom.Words.Label("posts.copy_category")).Icon(schema.IconFolderInput).RequiresConfirmation().
-		ModalDescription(newsroom.Words.Label("posts.copy_category_description")).ModalSubmitActionLabel(newsroom.Words.Label("posts.copy_category_submit")).
+	return d.Label("Copy category to selected").Icon(schema.IconFolderInput).RequiresConfirmation().
+		ModalDescription("The selected posts take this post's category and subcategory.").ModalSubmitActionLabel("Copy category").
 		AccessSelectedRecords(func(in *CopyCategoryInput) *[]int64 { return &in.Posts }).
 		VisibleFunc(func(p *models.Post) bool { return p.CategoryID != nil })
 }
@@ -57,9 +56,8 @@ func (CopyCategoryToSelected) Handle(ctx context.Context, p *models.Post, u *mod
 		}
 		copied++
 	}
-	counts := map[string]string{"copied": strconv.Itoa(copied), "skipped": strconv.Itoa(skipped)}
 	if skipped > 0 {
-		return action.Success(newsroom.Words.MessageWith(ctx, "posts.category_copied_skipping", counts)), nil
+		return action.Success(lang.Get(ctx, "Copied the category to :copied posts; you may not edit :skipped.", "copied", copied, "skipped", skipped)), nil
 	}
-	return action.Success(newsroom.Words.MessageWith(ctx, "posts.category_copied", counts)), nil
+	return action.Success(lang.Get(ctx, "Copied the category to :copied posts.", "copied", copied)), nil
 }

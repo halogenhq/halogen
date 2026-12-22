@@ -71,7 +71,7 @@ type Props = Omit<CardProps, 'state' | 'as' | 'footer'> & {
 };
 
 function cell(column: Column, record: ResourceRecord, truncate?: boolean) {
-    return <DataCell column={column} value={record[column.name]} truncate={truncate} />;
+    return <DataCell column={column} value={record[column.name]} truncate={truncate} card />;
 }
 
 export function DataTableCards({ label, cards, grid, loading, ...card }: Props) {
@@ -98,11 +98,7 @@ export const RecordCard = memo(
         const rows = use(RowsContext)!;
         const { record } = state;
         const byName = new Map(columns.map((column) => [column.name, column]));
-        const image = layout?.length
-            ? undefined
-            : columns.find(
-                  (column): column is ImageColumn => column.card === 'image' && column.component === 'ImageColumn',
-              );
+        const image = layout?.length ? undefined : cardImage(columns, linkColumn);
         const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, state);
         const checkbox = state.canSelect ? (
             <SelectRowCheckbox />
@@ -164,7 +160,7 @@ export const RecordCard = memo(
                             onMouseUp={click}
                             onClick={click}
                             className={cn(
-                                '@container flex min-w-0 flex-col gap-2 rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-inset data-[state=selected]:border-primary',
+                                '@container flex min-w-0 flex-col gap-2 [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-inset data-[state=selected]:border-primary',
                                 rows.tint(record, 0),
                                 state.clicks && 'cursor-pointer',
                             )}
@@ -184,6 +180,15 @@ export const RecordCard = memo(
         previous.footer === next.footer &&
         sameRow(previous.state, next.state),
 );
+
+// An image that titles its card, as its only column does, holds the card's link and shows there alone.
+function cardImage(columns: Column[], linkColumn: string | undefined) {
+    const image = columns.find(
+        (column): column is ImageColumn => column.card === 'image' && column.component === 'ImageColumn',
+    );
+    const titles = image?.name === linkColumn && !columns.some((column) => column.card === 'title');
+    return titles ? undefined : image;
+}
 
 // The card's image keeps its box whether its record has one, it loads or it fails, so that the lines of every card
 // start at one place, with no broken image's glyph.

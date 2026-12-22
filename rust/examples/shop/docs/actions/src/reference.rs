@@ -54,6 +54,7 @@ pub mod adjust_built_action {
 
 pub mod name_delete_button {
     //#region actions/built-in-actions/customize
+    use halogen::Icon;
     use halogen::action::{Actions, DeleteAction};
 
     use crate::admin::resources::OrderResource;
@@ -62,10 +63,30 @@ pub mod name_delete_button {
         actions: Actions<OrderResource>,
     ) -> Actions<OrderResource> {
         actions.add_with::<DeleteAction>(|action| {
-            action.modal_submit_action_label("Yes, delete it")
+            action
+                .label("Discard")
+                .icon(Icon::PackageX)
+                .modal_heading("Discard this order?")
+                .modal_description("Its invoice stays with your accountant.")
+                .modal_submit_action_label("Yes, discard it")
         })
     }
     //#endregion actions/built-in-actions/customize
+}
+
+pub mod delete_drafts {
+    //#region actions/built-in-actions/visibility
+    use halogen::action::{Actions, DeleteAction};
+
+    use crate::admin::resources::ProductResource;
+    use crate::models::ProductStatus;
+
+    pub fn record_actions(actions: Actions<ProductResource>) -> Actions<ProductResource> {
+        actions.add_with::<DeleteAction>(|action| {
+            action.visible_with(|product| product.status == ProductStatus::Draft)
+        })
+    }
+    //#endregion actions/built-in-actions/visibility
 }
 
 pub mod copy_record {

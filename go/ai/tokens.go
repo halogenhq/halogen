@@ -7,17 +7,21 @@ import (
 	"fmt"
 	"hash/crc32"
 	"net/http"
+	"strings"
 	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/str"
 	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/credentials"
 )
 
-// MaxTokenLifetime is the longest that a personal access token lasts unless
-// [AccessTokens.MaxLifetime] lowers or raises it.
-const MaxTokenLifetime = 90 * 24 * time.Hour
+const defaultMaxLifetime = 90 * 24 * time.Hour
+
+type tokensBinding = credentials.TokensBinding
 
 // AccessTokens keeps the users' personal access tokens in a table of the
 // application's database, which a panel takes with AccessTokens. Several
@@ -28,6 +32,8 @@ const MaxTokenLifetime = 90 * 24 * time.Hour
 // CRC32 of both, by which a secret scanner checks a leaked one offline. The
 // table holds the SHA-256 of the random part.
 type AccessTokens struct {
+	tokensBinding
+
 	table       string
 	prefix      string
 	maxLifetime time.Duration
@@ -38,12 +44,12 @@ type AccessTokens struct {
 // name, token_hash, scopes (JSON), expires_at, last_used_at, revoked_at and
 // created_at.
 func NewAccessTokens(table string) *AccessTokens {
-	return &AccessTokens{table: table, prefix: "halogen_", maxLifetime: MaxTokenLifetime}
-}
+	t := &AccessTokens{table: table, prefix: "halogen_", maxLifetime: defaultMaxLifetime}
+	t.tokensBinding = func() credentials.Tokens {
+		return credentials.Tokens{Table: t.table, MaxLifetime: t.maxLifetime}
+	}
 
-// Table returns the name of the tokens' table.
-func (t *AccessTokens) Table() string {
-	return t.table
+	return t
 }
 
 // Prefix starts the tokens with prefix, such as "shop_", in place of
@@ -61,11 +67,6 @@ func (t *AccessTokens) MaxLifetime(lifetime time.Duration) *AccessTokens {
 	t.maxLifetime = lifetime
 
 	return t
-}
-
-// LongestLifetime returns the longest that a token lasts.
-func (t *AccessTokens) LongestLifetime() time.Duration {
-	return t.maxLifetime
 }
 
 // AccessToken is a user's personal access token as its table keeps it, without
@@ -153,22 +154,10 @@ func (t *AccessTokens) mine(panel, user string) *db.Query {
 	return db.Table(t.table).WhereEq("user_id", user).WhereEq("panel", panel).WhereNull("revoked_at")
 }
 
-// HasTable reports whether the database has the tokens' table.
-func (t *AccessTokens) HasTable(ctx context.Context) (bool, error) {
-	return db.From(ctx).Schema().HasTable(ctx, t.table)
-}
-
-// CountWithoutPanel returns how many tokens that are neither revoked nor
-// expired have no panel, which every panel refuses, and which halogen:doctor
-// counts.
-func (t *AccessTokens) CountWithoutPanel(ctx context.Context) (int, error) {
-	return db.Table(t.table).WhereEq("panel", "").WhereNull("revoked_at").WhereGt("expires_at", now(ctx)).Count(ctx)
-}
-
 // Create stores token as one of the tokens of the user whose key is user, which
 // the panel at panel, its path after its domain, alone accepts. It refuses a
 // token without a scope, and one that would outlast the longest lifetime, with
-// a 422.
+// a 422. It dispatches [AccessTokenCreated].
 func (t *AccessTokens) Create(ctx context.Context, panel, user string, token TokenOptions) (CreatedAccessToken, error) {
 	if token.Grant.IsEmpty() {
 		return CreatedAccessToken{}, web.Errorf(http.StatusUnprocessableEntity, "An access token needs at least one scope.")
@@ -199,6 +188,9 @@ func (t *AccessTokens) Create(ctx context.Context, panel, user string, token Tok
 	if err != nil {
 		return CreatedAccessToken{}, err
 	}
+	dispatch(ctx, AccessTokenCreated{
+		Panel: panelPath(panel), Actor: user, Token: created.ID, Name: created.Name, Grant: created.Grant, ExpiresAt: created.ExpiresAt,
+	})
 
 	return CreatedAccessToken{AccessToken: created, plainText: plainText(t.prefix, created.ID, secret)}, nil
 }
@@ -256,13 +248,30 @@ func (t *AccessTokens) List(ctx context.Context, panel, user string) ([]AccessTo
 	return tokens, nil
 }
 
-// Revoke stops user's token id of the panel at panel at its next request, and
-// reports whether they had it: another user's token, another panel's, or one
-// revoked already, isn't theirs.
-func (t *AccessTokens) Revoke(ctx context.Context, panel, user, id string) (bool, error) {
+// Revoke stops user's token id of the panel at panel at its next request, on
+// behalf of the user whose key is actor, and reports whether user had it:
+// another user's token, another panel's, or one revoked already, isn't theirs.
+// It dispatches [AccessTokenRevoked] for one that they had.
+func (t *AccessTokens) Revoke(ctx context.Context, panel, actor, user, id string) (bool, error) {
 	revoked, err := t.mine(panel, user).WhereEq("id", id).Update(ctx, db.Values{"revoked_at": now(ctx)})
+	if err != nil || revoked == 0 {
+		return false, err
+	}
+	dispatch(ctx, AccessTokenRevoked{Panel: panelPath(panel), Actor: actor, User: user, Token: id})
 
-	return revoked > 0, err
+	return true, nil
+}
+
+// The events name a panel by its path alone, and the table by its domain too.
+func panelPath(panel string) string {
+	return panel[max(0, strings.Index(panel, "/")):]
+}
+
+func dispatch(ctx context.Context, e interface{ log(ctx context.Context) }) {
+	e.log(ctx)
+	if err := event.Dispatch(ctx, e); err != nil {
+		laravel.Report(ctx, err)
+	}
 }
 
 // Prune deletes the tokens that expired or were revoked more than a day ago,

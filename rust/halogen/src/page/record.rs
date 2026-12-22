@@ -72,7 +72,7 @@ pub trait RecordPage: Send + Sync + 'static {
     /// The page's path segment under its record, such as `seo-preview`.
     const SLUG: &'static str;
 
-    /// The page's heading: words, or a key of a [`Catalog`](crate::i18n::Catalog), which resolves in
+    /// The page's heading, which resolves in
     /// the request's locale.
     fn title() -> Label;
 
@@ -153,6 +153,17 @@ pub trait RecordPage: Send + Sync + 'static {
     ) -> String {
         let _ = (user, record, data);
         Self::title().text()
+    }
+
+    /// The label of the form's submit button for `user` on `record`, which says what submitting does, such as "Save the
+    /// count": "Save changes" by default.
+    fn submit_label(
+        user: &<Self::Resource as ModelResource>::User,
+        record: &<Self::Resource as ModelResource>::Model,
+        data: &Self::Data,
+    ) -> Option<String> {
+        let _ = (user, record, data);
+        None
     }
 
     /// The page's URL on `record`, as in `SeoPreviewPage::url(&post)`.
@@ -277,7 +288,7 @@ where
             subheading: None,
             form,
             submit,
-            submit_label: None,
+            submit_label: P::submit_label(user, &record, &data),
             submit_denial,
             header_actions: Vec::new(),
             max_content_width: P::MAX_CONTENT_WIDTH,

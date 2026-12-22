@@ -37,6 +37,24 @@ const (
 	RuleKindMaxItems         RuleKind = "max"
 	RuleKindMinItems         RuleKind = "min"
 	RuleKindRegex            RuleKind = "regex"
+	RuleKindAlpha            RuleKind = "alpha"
+	RuleKindAlphaNum         RuleKind = "alpha_num"
+	RuleKindAlphaDash        RuleKind = "alpha_dash"
+	RuleKindASCII            RuleKind = "ascii"
+	RuleKindNotRegex         RuleKind = "not_regex"
+	RuleKindStartsWith       RuleKind = "starts_with"
+	RuleKindEndsWith         RuleKind = "ends_with"
+	RuleKindDoesntStartWith  RuleKind = "doesnt_start_with"
+	RuleKindDoesntEndWith    RuleKind = "doesnt_end_with"
+	RuleKindUUID             RuleKind = "uuid"
+	RuleKindULID             RuleKind = "ulid"
+	RuleKindMACAddress       RuleKind = "mac_address"
+	RuleKindIP               RuleKind = "ip"
+	RuleKindIPv4             RuleKind = "ipv4"
+	RuleKindIPv6             RuleKind = "ipv6"
+	RuleKindJSON             RuleKind = "json"
+	RuleKindHexColor         RuleKind = "hex_color"
+	RuleKindColor            RuleKind = "color"
 	RuleKindEmail            RuleKind = "email"
 	RuleKindURL              RuleKind = "url"
 	RuleKindNumeric          RuleKind = "numeric"
@@ -66,17 +84,15 @@ const (
 	RuleKindCurrentPassword  RuleKind = "current_password"
 )
 
-// ValidationAttribute names the field attribute, words or a catalog's
-// label, in its validation messages, rather than by its label, as in "The
-// post title field is required."
+// ValidationAttribute names the field attribute, in its validation messages,
+// rather than by its label, as in "The post title field is required."
 func (f *field[F]) ValidationAttribute[T i18n.Words](attribute T) F {
 	f.attribute = new(i18n.LabelOf(attribute))
 
 	return f.self
 }
 
-// ValidationMessage replaces the message of the field's rules of kind with
-// message, words or a catalog's label, which may name the field as
+// ValidationMessage replaces the message of the field's rules of kind with message, which may name the field as
 // :attribute:
 //
 //	form.NewTextInput(&c.Name).Unique().ValidationMessage(form.RuleKindUnique, "Another section already has this :attribute.")

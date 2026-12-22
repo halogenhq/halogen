@@ -124,6 +124,8 @@ If your panel has no socket server, you may reload the list at intervals using :
 
 ::include[../../go/examples/shop/docs/panels/realtime/live-data/admin/products.go#panels/realtime/live-data-5]{meta='title="admin/products.go"'}
 
+The shortest interval is one second.
+
 The :rust[`polling_toggle`]:go[`PollingToggle`] method adds a button, so that a user may pause it while they read. The browser remembers it. It only works together with :rust[`poll`]:go[`Poll`].
 
 :::go

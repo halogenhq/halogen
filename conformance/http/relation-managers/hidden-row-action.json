@@ -1,0 +1,56 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A sent issue keeps the lead it went out with, so a meetup's tab hides Dissociate on it alone: an editor finds it on the scheduled issue of the WebAssembly meetup and misses it on the sent issue of the PostgreSQL workshop. A direct run on the sent issue is refused, and its lead stays.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/edit", "query": { "relation": "issues" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:issues": {
+                        "recordActions": { "5": { "edit": { "$etc": true }, "dissociate": { "$etc": true } } },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/2/edit", "query": { "relation": "issues" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:issues": {
+                        "records": { "data": [{ "number": 2, "$etc": true }], "$etc": true },
+                        "recordActions": { "2": { "edit": { "$etc": true }, "dissociate": "$absent" } },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/2/relations/issues/2/actions/dissociate",
+                "from": "/admin/forge/meetups/2/edit?relation=issues",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/2/edit?relation=issues" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/2/edit", "query": { "relation": "issues" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:issues": { "records": { "data": [{ "number": 2, "$etc": true }], "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

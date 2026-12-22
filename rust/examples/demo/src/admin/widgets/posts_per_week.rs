@@ -1,7 +1,6 @@
-use halogen::i18n::Catalog;
 use halogen::widgets::{ChartWidget, Context, Interval, Trend, Widget};
+use laravel::lang;
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Category, Post, User};
 
 /// The posts published in each of the last eight weeks, stacked by section, above the posts: those
@@ -15,7 +14,7 @@ impl Widget for PostsPerWeek {
     type Content = ChartWidget;
 
     fn heading(_context: &Context<'_, Self>) -> Option<String> {
-        Some(Newsroom::PublishedPerWeek.message())
+        Some(lang::get!("Published per week"))
     }
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
@@ -41,7 +40,7 @@ impl Widget for PostsPerWeek {
         // A post filed in no section yet shows apart, once there is one.
         let unfiled = weekly(posts.filter(Post::category_id.is_null())).await?;
         if unfiled.iter().any(|week| week.aggregate > 0.0) {
-            chart = chart.trend(Newsroom::NoSection.message(), &unfiled);
+            chart = chart.trend(lang::get!("No section"), &unfiled);
         }
         Ok(chart)
     }

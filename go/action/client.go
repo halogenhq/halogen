@@ -26,9 +26,8 @@ type ClientAction struct {
 	using     schema.DeriveTransform
 }
 
-// NewSetClientAction returns an action labelled label, words or a catalog's
-// label, which reads in the request's locale, that sets field from from's
-// value as using turns it, as if the user had typed it:
+// NewSetClientAction returns an action labelled label,, that sets field from from's value as using turns it, as if the
+// user had typed it:
 //
 //	action.NewSetClientAction("Generate from title", &p.Slug, &p.Title, schema.DeriveTransformSlug)
 func NewSetClientAction[L i18n.Words, V, F any](label L, field *V, from *F, using schema.DeriveTransform) *ClientAction {
@@ -39,9 +38,8 @@ func NewSetClientAction[L i18n.Words, V, F any](label L, field *V, from *F, usin
 	return a
 }
 
-// NewCopyClientAction returns an action labelled label, words or a catalog's
-// label, which reads in the request's locale, that copies field's value to
-// the clipboard.
+// NewCopyClientAction returns an action labelled label,, that copies field's
+// value to the clipboard.
 func NewCopyClientAction[L i18n.Words, V any](label L, field *V) *ClientAction {
 	a := &ClientAction{transform: schema.FormTransformTypeCopy, field: field}
 	a.labelText, a.labelKey = messages.WordsOf(label)

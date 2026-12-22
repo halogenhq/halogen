@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/credentials"
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/oauth"
 	"halogenhq.dev/halogen/internal/providers"
@@ -81,13 +82,13 @@ type PanelAction interface {
 }
 
 // Actions adds actions to the panel that no menu and no page shows, for its
-// HTTP API and its MCP server to run on no record:
+// HTTP API, its MCP server and its assistant to run on no record:
 //
 //	panel.Actions(action.NewPanelAction(RebuildIndex{})).API(api.New().Action[RebuildIndex]())
 //
 // A panel WithoutUI has no other action than its resources'. One with pages
 // opens a page's header action the same way, without adding it here. The
-// panel fails to boot when neither interface opens one of actions, and when
+// panel fails to boot when none of the three opens one of actions, and when
 // it adds one twice.
 func (p *Panel[U]) Actions(actions ...PanelAction) *Panel[U] {
 	p.engine.ai.actions = append(p.engine.ai.actions, actions...)
@@ -546,10 +547,10 @@ func (p *panel) openActionProblems(opens string, refs []bind.ActionRef) []error 
 func (p *panel) credentialTables() []string {
 	var tables []string
 	if p.ai.tokens != nil {
-		tables = append(tables, p.ai.tokens.Table())
+		tables = append(tables, p.ai.tokens.BindAccessTokens().Table)
 	}
 	if p.ai.declared != nil {
-		tables = append(tables, p.ai.declared.TablePrefix())
+		tables = append(tables, p.ai.declared.BindOAuthServer().TablePrefix)
 	}
 
 	return tables
@@ -573,10 +574,11 @@ func (p *panel) pruneCredentials(ctx context.Context) error {
 func (p *panel) credentialFindings(ctx context.Context) []doctor.Finding {
 	var findings []doctor.Finding
 	if p.ai.tokens != nil {
-		missing := tableFinding(ctx, p.ai.tokens.HasTable, "personal access tokens", "the MCP server checks")
+		tokens := p.ai.tokens.BindAccessTokens()
+		missing := tableFinding(ctx, tokens.HasTable, "personal access tokens", "the MCP server checks")
 		findings = append(findings, missing...)
 		if missing == nil {
-			findings = append(findings, tokensWithoutPanel(ctx, p.ai.tokens)...)
+			findings = append(findings, tokensWithoutPanel(ctx, tokens)...)
 		}
 	}
 	if p.ai.oauth != nil {
@@ -586,7 +588,7 @@ func (p *panel) credentialFindings(ctx context.Context) []doctor.Finding {
 	return findings
 }
 
-func tokensWithoutPanel(ctx context.Context, tokens *ai.AccessTokens) []doctor.Finding {
+func tokensWithoutPanel(ctx context.Context, tokens credentials.Tokens) []doctor.Finding {
 	count, err := tokens.CountWithoutPanel(ctx)
 	switch {
 	case err != nil:

@@ -245,7 +245,6 @@ pub struct TableSpec {
     pub(super) without_stacked_on_mobile: bool,
     pub(super) read_only: ReadOnly,
     pub(super) record_click: Option<RecordClick>,
-    pub(super) open_record_url_in_new_tab: bool,
     pub(super) record_color: Option<RecordFn<Option<Color>>>,
     pub(super) expansion: Option<Arc<InfolistSpec>>,
     pub(super) expansion_access: Option<InfolistAccess>,
@@ -316,7 +315,6 @@ impl Default for TableSpec {
             without_stacked_on_mobile: false,
             read_only: ReadOnly::Never,
             record_click: None,
-            open_record_url_in_new_tab: false,
             record_color: None,
             expansion: None,
             expansion_access: None,
@@ -390,7 +388,6 @@ impl Clone for TableSpec {
             without_stacked_on_mobile: self.without_stacked_on_mobile,
             read_only: self.read_only.clone(),
             record_click: self.record_click,
-            open_record_url_in_new_tab: self.open_record_url_in_new_tab,
             record_color: self.record_color.clone(),
             expansion: self.expansion.clone(),
             expansion_access: self.expansion_access.clone(),
@@ -424,7 +421,6 @@ impl std::fmt::Debug for TableSpec {
             .field("striped", &self.striped)
             .field("column_borders", &self.column_borders)
             .field("without_stacked_on_mobile", &self.without_stacked_on_mobile)
-            .field("open_record_url_in_new_tab", &self.open_record_url_in_new_tab)
             .field("expand_single", &self.expand_single)
             .finish_non_exhaustive()
     }
@@ -434,10 +430,6 @@ impl TableSpec {
     /// `labels` with the words that the table gives its records, for a relation manager's tab.
     pub fn relation_labels(&self, mut labels: Labels) -> Labels {
         if let Some(label) = &self.model_label {
-            assert!(
-                label.words().is_some() || self.plural_model_label.is_some(),
-                "give `plural_model_label` too for a translated model label"
-            );
             labels = labels.model_label(label.clone());
         }
         if let Some(label) = &self.plural_model_label {

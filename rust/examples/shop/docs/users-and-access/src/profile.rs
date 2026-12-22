@@ -113,7 +113,7 @@ pub mod generate_account_page {
                     .field("email", [Rule::unique(User::email).ignore(user.id)])
                     .validate(&input)
                     .await?;
-                halogen::auth::request_email_change(user, &profile.email).await?;
+                halogen::accounts::request_email_change(user, &profile.email).await?;
             }
 
             user.clone().update().name(profile.name).await?;
@@ -197,7 +197,7 @@ pub mod enable_flow_model_contract_2 {
     }
 
     //#region users-and-access/profile/email-change-2
-    use halogen::auth::HasEmailChangeVerification;
+    use halogen::accounts::HasEmailChangeVerification;
 
     impl HasEmailChangeVerification for User {
         async fn change_email(&mut self, email: &str) -> laravel::Result<()> {
@@ -317,7 +317,7 @@ pub mod hand_over_orders {
     }
 
     //#region users-and-access/profile/hand-over-orders
-    use halogen::auth::HasAccountDeletion;
+    use halogen::accounts::HasAccountDeletion;
 
     use crate::models::{Order, Role};
 
@@ -342,7 +342,7 @@ pub mod hand_over_orders {
 
 pub mod check_password_in_own_code {
     //#region users-and-access/profile/own-code
-    use halogen::auth::check_current_password;
+    use halogen::accounts::check_current_password;
 
     use crate::models::{Order, OrderStatus, User};
 

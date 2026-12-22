@@ -50,14 +50,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
-            "forms/repeater/13",
-            form_scene(
-                forms_rich_fields::repeater::options::without_item_label_truncation(
-                    Form::new(),
-                ),
-            ),
-        ),
-        (
             "forms/repeater/14",
             form_scene(forms_rich_fields::repeater::options::add_action(Form::new())),
         ),
@@ -170,22 +162,8 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
-            "forms/repeater/builder-numbers",
-            form_scene(
-                forms_rich_fields::repeater::builder::options::without_block_numbers(
-                    Form::new(),
-                ),
-            ),
-        ),
-        (
             "forms/repeater/builder-previews",
             form_scene(forms_rich_fields::repeater::builder::options::previews(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/repeater/builder-5",
-            form_scene(forms_rich_fields::repeater::builder::options::picker(
                 Form::new(),
             )),
         ),
@@ -386,12 +364,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/date-time-picker/12",
             form_scene(forms_fields::date_time_picker::first_day_week::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/date-time-picker/focused-date",
-            form_scene(forms_fields::date_time_picker::focused_date::form(
                 Form::new(),
             )),
         ),
@@ -600,6 +572,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/tags-input/suggestions",
             form_scene(forms_rich_fields::tags_input::suggestions::form(Form::new())),
+        ),
+        (
+            "forms/tags-input/default",
+            form_scene(forms_rich_fields::tags_input::default::form(Form::new())),
         ),
         (
             "forms/tags-input/5",
@@ -1034,6 +1010,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::relationship_select::usage::form(Form::new())),
         ),
         (
+            "forms/relationship-select/default",
+            form_scene(forms_fields::relationship_select::default::form(Form::new())),
+        ),
+        (
             "forms/relationship-select/4",
             form_scene(forms_fields::relationship_select::selectbelongs_many::form(
                 Form::new(),
@@ -1158,12 +1138,8 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::select::placeholder::form(Form::new())),
         ),
         (
-            "forms/select/messages",
-            form_scene(forms_fields::select::search_results::messages(Form::new())),
-        ),
-        (
-            "forms/select/no-options-message",
-            form_scene(forms_fields::select::no_options_message::form(Form::new())),
+            "forms/select/empty-message",
+            form_scene(forms_fields::select::empty_message::form(Form::new())),
         ),
         (
             "forms/select/distinct-sibling-options",
@@ -1400,6 +1376,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/validation/required-if-accepted",
             form_scene(forms::validation::require_if_accepted::form(Form::new())),
+        ),
+        (
+            "forms/validation/characters",
+            form_scene(forms::validation::characters::form(Form::new())),
         ),
         (
             "forms/validation/4",

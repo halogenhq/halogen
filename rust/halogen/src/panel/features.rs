@@ -53,6 +53,7 @@ impl<U> Clone for Features<U> {
 
 pub(crate) struct GlobalSearchOptions<U> {
     pub(crate) debounce: Duration,
+    pub(crate) is_phrase: bool,
     pub(crate) key_bindings: Vec<KeyBinding>,
     pub(crate) providers: Vec<Arc<dyn GlobalSearchProvider<U>>>,
 }
@@ -61,6 +62,7 @@ impl<U> Clone for GlobalSearchOptions<U> {
     fn clone(&self) -> Self {
         Self {
             debounce: self.debounce,
+            is_phrase: self.is_phrase,
             key_bindings: self.key_bindings.clone(),
             providers: self.providers.clone(),
         }
@@ -71,6 +73,7 @@ impl<U> Default for GlobalSearchOptions<U> {
     fn default() -> Self {
         Self {
             debounce: GLOBAL_SEARCH_DEBOUNCE,
+            is_phrase: false,
             key_bindings: vec![KeyBinding::primary(Key::K)],
             providers: Vec::new(),
         }
@@ -159,6 +162,15 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// `globalSearch(false)`.
     pub fn without_global_search(mut self) -> Self {
         self.features.global_search = None;
+        self
+    }
+
+    /// Searches every resource's records for the whole text that the user types, rather than for each of its words. A
+    /// resource's own `split_global_search_terms` says otherwise for its records.
+    pub fn without_split_global_search_terms(mut self) -> Self {
+        if let Some(search) = &mut self.features.global_search {
+            search.is_phrase = true;
+        }
         self
     }
 
@@ -325,6 +337,7 @@ impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
                         .await
                 })
             }),
+            preferred_locale: <U as Receives<DiscussionChannel>>::preferred_locale,
             mail: self
                 .features
                 .discussions

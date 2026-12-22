@@ -43,7 +43,7 @@ impl<U> Clone for MenuTarget<U> {
 ///     .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
 /// ```
 pub struct MenuItem<U> {
-    label: Label,
+    pub(crate) label: Label,
     target: MenuTarget<U>,
     icon: Option<Icon>,
     color: Option<Color>,
@@ -64,8 +64,7 @@ impl<U: PanelUser> MenuItem<U> {
         }
     }
 
-    /// A link that the panel needs a [`url`](Self::url) for, labelled in words, or by a catalog's key,
-    /// which reads in the request's locale.
+    /// A link that the panel needs a [`url`](Self::url) for.
     pub fn new(label: impl Into<Label>) -> Self {
         Self {
             label: label.into(),

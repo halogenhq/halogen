@@ -49,8 +49,7 @@ pub trait Cluster: Send + Sync + 'static {
     /// such as `website`.
     const SLUG: &'static str;
 
-    /// The cluster's name, such as "Website": words, or a key of a
-    /// [`Catalog`](crate::i18n::Catalog), which resolves in the request's locale.
+    /// The cluster's name, such as "Website", which resolves in the request's locale.
     fn title() -> Label;
 
     /// The label of its navigation item, its title unless set.

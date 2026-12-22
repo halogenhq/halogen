@@ -33,28 +33,10 @@ pub mod give_mail_address {
     //#endregion users-and-access/password-reset/mail-address
 }
 
-pub mod choose_recovery_paths {
-    //#region users-and-access/password-reset/route-slugs
-    use halogen::Panel;
-    use halogen_react::React;
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .password_reset()
-            .request_password_reset_route_slug("lost-password")
-            .reset_password_route_slug("new-password")
-    }
-    //#endregion users-and-access/password-reset/route-slugs
-}
-
 pub mod customize_request_page {
     //#region users-and-access/password-reset/request-page
     use halogen::Status;
-    use halogen::auth::{RequestPasswordReset, RequestPasswordResetFields};
+    use halogen::accounts::{RequestPasswordReset, RequestPasswordResetFields};
     use halogen::form::{Callout, Form};
 
     use crate::models::User;
@@ -77,7 +59,7 @@ pub mod customize_request_page {
 
 pub mod customize_reset_page {
     //#region users-and-access/password-reset/reset-page
-    use halogen::auth::{ResetPassword, ResetPasswordFields};
+    use halogen::accounts::{ResetPassword, ResetPasswordFields};
     use halogen::form::Form;
 
     use crate::models::User;
@@ -129,7 +111,7 @@ pub mod check_reset_request {
     //#region users-and-access/password-reset/request-check
     use std::net::{IpAddr, Ipv4Addr};
 
-    use halogen::auth::RequestPasswordReset;
+    use halogen::accounts::RequestPasswordReset;
     use laravel::http::Request;
     use laravel::validation::InvalidInput;
 

@@ -14,7 +14,7 @@ import (
 // user type at compile time.
 type PanelResource[U auth.Authenticatable] interface {
 	// Labels returns the resource's slug, the segment of its URLs, and its
-	// labels, whose In reads a catalog's in a request's locale.
+	// labels, whose In reads them in a request's language.
 	Labels() Labels
 	declared() any
 	panelResource(*Panel[U]) *resource

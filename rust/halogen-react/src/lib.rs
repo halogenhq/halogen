@@ -33,6 +33,8 @@ impl Renderer for React {
     const STYLESHEET: &'static str = "@halogenhq/react/app.css";
     const ASSETS: Embedded = laravel::embed!("dist");
     const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/dist");
+    #[cfg(feature = "ssr")]
+    const SSR: Option<&'static [u8]> = Some(include_bytes!("../ssr/ssr.js"));
     // UI SDK isn't among them: a host composes the primitives that `@halogenhq/react` exports, which run on the
     // panel's one copy of UI SDK's core, as UI SDK requires, and keep the host on Halogen's API rather than a beta's.
     const SHARED_MODULES: &'static [(&'static str, &'static str)] = &[

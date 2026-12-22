@@ -11,7 +11,6 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -32,11 +31,11 @@ func resetDemo() (ResetDemo, bool) {
 
 // Definition asks the visitor to confirm, and says what they lose.
 func (ResetDemo) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label(newsroom.Words.Label("menu.reset_demo")).
+	return d.Label("Reset the demo").
 		Icon(schema.IconRotateCcw).
 		Color(schema.ColorDanger).
 		RequiresConfirmation().
-		ModalDescription(newsroom.Words.Label("menu.reset_demo_description")).
+		ModalDescription("Every visitor's changes and uploads are deleted, the sample data comes back, and everyone signs in again.").
 		RateLimit(rate.PerMinute(1))
 }
 

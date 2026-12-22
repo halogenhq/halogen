@@ -1,0 +1,23 @@
+# Backlog
+
+Bugs and features that no release has yet. Take a bug before a feature, and the first row before the next. When a phase takes a row, move it into that phase's spec. Add a gap here with who meets it, how, and where The Forge would use it.
+
+## Bugs
+
+| Bug | Who meets it | Size | Phase |
+|---|---|---|---|
+| A shared draft whose images can't be settled refuses later saves, in Rust | Editors of one text, very rarely | M | P61 |
+| A custom field in a filter's form gets text where its type says number. Send the list the values that the server decoded, as a dashboard does | A developer of host components | M | P34 |
+
+## Features
+
+| Feature | Why | Size | Phase |
+|---|---|---|---|
+| A select in a filter's form that searches the server | A record choice beside other fields in one filter | M | P25 |
+| A phone field from `tel` | Filament's phone plugin has 2.1 million installs | S | P28 |
+| The assistant in a record's discussion | D55 keeps it for 1.0 | L | P56 |
+| Screens inside Claude, ChatGPT and VS Code, through MCP Apps | D50 | L | P55 |
+
+## Refused
+
+A PWA, chunked uploads, camera capture, a page builder, SQL Server, an HTML source button and replacing the layout's markup. Codemods, an LTS line, a metrics API and an eject command.

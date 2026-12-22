@@ -110,7 +110,7 @@ impl Summary {
     }
 
     /// Whether the summary counts each icon of an [`IconColumn`](super::IconColumn) apart.
-    pub fn counts_icons(&self) -> bool {
+    pub(crate) fn counts_icons(&self) -> bool {
         self.icons
     }
 

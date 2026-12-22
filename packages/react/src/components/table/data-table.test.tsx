@@ -391,6 +391,22 @@ describe('cards', () => {
         expect([shown.style.width, shown.style.height]).toEqual(['40px', '40px']);
     });
 
+    it('shows an image that is the only column once, as the title that links to the record', async () => {
+        onPhone();
+        renderTable(
+            undefined,
+            {
+                columns: [{ ...column('cover', 'Cover'), component: 'ImageColumn', decorative: true, card: 'image' }],
+            } as Partial<Resource['table']>,
+            {
+                records: { ...records, data: [{ ...data[0], cover: '/covers/rust.png' }] } as unknown as Records,
+            },
+        );
+        const card = within(await screen.findByRole('list', { name: 'Posts' })).getByRole('listitem');
+        expect(card.querySelectorAll('img')).toHaveLength(1);
+        expect(card.querySelector('a[data-row-link] img')).not.toBeNull();
+    });
+
     it("keeps the checkbox's room on a card that can't be selected, so that its lines start where the others' do", async () => {
         onPhone();
         renderTable(
@@ -1413,9 +1429,10 @@ describe('the selection bar', () => {
     // User report: the Comments' Pending tab, which holds no deleted comment, offered to restore and delete for good.
     it('offers the built-in restore and delete for good only while a record of the page allows them', async () => {
         const trash = {
-            toolbarActions: ['delete', 'restore', 'force-delete'].map((name) => ({
+            toolbarActions: ['Delete', 'Restore', 'Force delete'].map((label) => ({
                 type: 'action',
-                name,
+                name: label.toLowerCase().replace(' ', '-'),
+                label,
                 isBuiltin: true,
             })),
         } as unknown as Partial<Resource['table']>;

@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"html"
 	"net/http"
 	"strings"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -138,6 +140,12 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 				return entries.New(entries.NewTextEntry(&p.Content).Markdown().FileAttachmentsDisk("public"))
 			},
 			"the content entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML",
+		},
+		"a custom block of Markdown": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewTextEntry(&p.Content).Markdown().CustomBlock(quote))
+			},
+			"the content entry's CustomBlock shows a block of HTML, which it doesn't render: add HTML",
 		},
 		"Markdown of a related number": {
 			func(p *post) *entries.Infolist {
@@ -273,7 +281,7 @@ func TestImagesAndRepeatedItemsShowOnTheViewPageAlone(t *testing.T) {
 	).BindForm(probe)
 
 	wantProblem(t, err, "shows images on the View page")
-	wantProblem(t, err, "repeats its items on the View page")
+	wantProblem(t, err, "the comments entry shows related records, which the View page loads with its record")
 }
 
 func TestALazySectionIsAnInfolists(t *testing.T) {
@@ -409,8 +417,33 @@ func TestMarkdownAndHTMLRenderSanitizedOnTheServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if html := value.(string); strings.Contains(html, "script") || strings.Contains(html, "onclick") {
-			t.Errorf("the %s entry shows %s", entry.Name, html)
+		if shown := value.(string); strings.Contains(shown, "script") || strings.Contains(shown, "onclick") {
+			t.Errorf("the %s entry shows %s", entry.Name, shown)
+		}
+	}
+}
+
+type quoteConfig struct {
+	Source string `json:"source"`
+}
+
+var quote = form.NewCustomBlock("quote", "Quote", func(context.Context, *quoteConfig) ([]form.Component, error) {
+	return nil, nil
+}).RenderFunc(func(_ context.Context, c *quoteConfig) (string, error) {
+	return "<aside>" + html.EscapeString(c.Source) + "</aside>", nil
+})
+
+func TestHTMLShowsTheCustomBlocksThatTheEntryDeclares(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewTextEntry(&p.Content).HTML().CustomBlock(quote), entries.NewTextEntry(&p.Title).HTML())
+	})
+
+	content := []byte(`"<p>Hi</p><div data-type=\"customBlock\" data-id=\"quote\" data-config=\"{&quot;source&quot;:&quot;<Ada>&quot;}\"></div>"`)
+	attributes := schema.ResourceRecord{"content": content, "title": content}
+	for i, want := range []string{"<p>Hi</p><aside>&lt;Ada&gt;</aside>", "<p>Hi</p>"} {
+		value, err := shown.Entries[i].State(context.Background(), &post{}, attributes)
+		if err != nil || value != want {
+			t.Errorf("the %s entry shows %v (%v), want %s", shown.Entries[i].Name, value, err, want)
 		}
 	}
 }
@@ -553,18 +586,16 @@ func TestAnEntrysLocaleIsALanguageTag(t *testing.T) {
 }
 
 func TestARepeatableEntrysChildrenAndHeadersReadInTheRequestsLocale(t *testing.T) {
-	catalog := i18n.NewCatalog("forge", "comment").
-		Messages("en", []byte(`{"comment": "Comment"}`)).
-		Messages("vi", []byte(`{"comment": "Bình luận"}`))
+	catalog := langtest.Words{"Comment": "Bình luận"}
 	shown := bound(t, func(p *post) *entries.Infolist {
 		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
 			Schema(func(c *comment) []form.Component {
-				return []form.Component{entries.NewTextEntry(&c.Body).Label(catalog.Label("comment"))}
+				return []form.Component{entries.NewTextEntry(&c.Body).Label("Comment")}
 			}).
-			Table(entries.NewTableColumn(catalog.Label("comment"))))
+			Table(entries.NewTableColumn("Comment")))
 	})
 
-	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+	adjusted, err := bind.Adjust(catalog.In(t, "vi"), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -584,17 +615,15 @@ func TestARepeatableEntrysChildrenAndHeadersReadInTheRequestsLocale(t *testing.T
 }
 
 func TestAnEntrysValueLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
-	catalog := i18n.NewCatalog("forge", "draft").
-		Messages("en", []byte(`{"draft": "Draft"}`)).
-		Messages("vi", []byte(`{"draft": "Bản nháp"}`))
+	catalog := langtest.Words{"Draft": "Bản nháp"}
 	shown := bound(t, func(p *post) *entries.Infolist {
 		return entries.New(
-			entries.NewTextEntry(&p.Slug).Badge().Labels(table.ValueLabel("draft", catalog.Label("draft")), table.ValueLabel("live", "Live")),
-			entries.NewIconEntry(&p.Title).Labels(table.ValueLabel("draft", catalog.Label("draft"))),
+			entries.NewTextEntry(&p.Slug).Badge().Labels(table.ValueLabel("draft", i18n.LabelOf("Draft")), table.ValueLabel("live", "Live")),
+			entries.NewIconEntry(&p.Title).Labels(table.ValueLabel("draft", i18n.LabelOf("Draft"))),
 		)
 	})
 	labels := func(locale string) []string {
-		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+		adjusted, err := bind.Adjust(catalog.In(t, locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -711,6 +740,9 @@ func TestAnAggregateEntryShowsTheFieldThatItsRelationshipFills(t *testing.T) {
 	_, err = form.New(entries.NewCountTextEntry(&d.Posts)).BindForm(probe)
 	wantProblem(t, err, "the posts_count entry aggregates related records, which the View page loads with its record")
 	probe, d = bind.NewProbe[desk]()
+	_, err = form.New(entries.NewRelationshipTextEntry(&d.Posts, "title")).BindForm(probe)
+	wantProblem(t, err, "the posts entry shows related records, which the View page loads with its record")
+	probe, d = bind.NewProbe[desk]()
 	_, err = entries.New(entries.NewAvgTextEntry(&d.Posts, "rating")).BindInfolist(probe)
 	wantProblem(t, err, "rating")
 }
@@ -750,17 +782,15 @@ func TestALayoutShownByTheRecordHidesItsEntriesOnTheOthers(t *testing.T) {
 }
 
 func TestACustomEntrysPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("tags", "heading", "count").
-		Messages("en", []byte(`{"heading": "Tags", "count": ":count tags"}`)).
-		Messages("vi", []byte(`{"heading": "Thẻ", "count": ":count thẻ"}`))
+	catalog := langtest.Words{"Tags": "Thẻ", ":count tags": ":count thẻ"}
 	shown := bound(t, func(p *post) *entries.Infolist {
 		return entries.New(
-			entries.NewCustomEntry(&p.Title, "TagsList").Label(catalog.Label("heading")).
-				Props(map[string]any{"heading": catalog.Label("heading"), "count": catalog.Label("count")}),
+			entries.NewCustomEntry(&p.Title, "TagsList").Label("Tags").
+				Props(map[string]any{"heading": i18n.LabelOf("Tags"), "count": i18n.LabelOf(":count tags")}),
 		)
 	})
 	for locale, want := range map[string]string{"en": "Tags", "vi": "Thẻ"} {
-		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+		adjusted, err := bind.Adjust(catalog.In(t, locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
 		if err != nil {
 			t.Fatal(err)
 		}

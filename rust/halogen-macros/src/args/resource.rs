@@ -4,7 +4,7 @@ use darling::util::{Flag, PreservedStrExpr};
 use proc_macro2::Span;
 use syn::{Expr, Ident, LitInt, LitStr, Path, Type};
 
-use super::{Labels, Navigation, Tenancy, check_labels, expr, navigation_structure, read};
+use super::{Labels, Navigation, Tenancy, expr, navigation_structure, read};
 use crate::columns::RelatedColumn;
 
 pub(crate) struct Args {
@@ -40,6 +40,9 @@ pub(crate) struct Args {
     pub parent_relationship: Option<Ident>,
     pub soft_deletes: Option<Ident>,
     pub simple: bool,
+    pub without_create_page: bool,
+    pub without_edit_page: bool,
+    pub without_view_page: bool,
     pub cluster: Option<Path>,
     pub configuration: Option<Path>,
     pub global_search: Option<GlobalSearchArgs>,
@@ -97,6 +100,9 @@ struct ResourceArgs {
     without_record_navigation: Flag,
     discussions: Flag,
     simple: Flag,
+    without_create_page: Flag,
+    without_edit_page: Flag,
+    without_view_page: Flag,
     #[darling(flatten)]
     labels: Labels<Navigation<Tenancy>>,
 }
@@ -137,6 +143,9 @@ impl Args {
             without_record_navigation,
             discussions,
             simple,
+            without_create_page,
+            without_edit_page,
+            without_view_page,
             labels,
         } = read(items)?;
         let Labels {
@@ -162,7 +171,6 @@ impl Args {
         }
         let (model_label, plural_model_label, navigation_label) =
             (expr(model_label), expr(plural_model_label), expr(navigation_label));
-        check_labels(&model_label, &plural_model_label, Some(&navigation_label))?;
         let record_title_attribute = expr(record_title_attribute)
             .map(|column| title_column(column, &model))
             .transpose()?;
@@ -275,6 +283,9 @@ impl Args {
             parent_relationship,
             soft_deletes,
             simple: simple.is_present(),
+            without_create_page: without_create_page.is_present(),
+            without_edit_page: without_edit_page.is_present(),
+            without_view_page: without_view_page.is_present(),
             cluster,
             configuration,
             global_search,
@@ -654,7 +665,7 @@ mod tests {
     }
 
     #[test]
-    fn a_label_keeps_its_string_and_a_catalog_key_needs_its_plural() {
+    fn a_label_keeps_its_string() {
         let args = parse(quote!(model = Post, policy = PostPolicy, model_label = "Article")).unwrap();
         assert!(matches!(
             args.model_label,
@@ -663,8 +674,6 @@ mod tests {
                 ..
             }))
         ));
-        let error = refused(quote!(model = Post, policy = PostPolicy, model_label = Forge::Article));
-        assert!(error.contains("derives no plural"), "{error}");
     }
 
     #[test]

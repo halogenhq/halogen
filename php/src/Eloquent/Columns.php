@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Eloquent;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
+use ReflectionMethod;
+use ReflectionNamedType;
+
+/**
+ * @template-covariant TModel of Model
+ */
+final class Columns
+{
+    // A property here hides the model's column of the same name, from PHPStan too.
+    /** @var class-string<TModel> */
+    private readonly string $_model;
+
+    /** @param class-string<TModel> $model */
+    public function __construct(string $model)
+    {
+        $this->_model = $model;
+    }
+
+    /** @return Column<TModel, mixed>|Relation<EloquentRelation<Model, Model, mixed>> */
+    public function __get(string $name): Column|Relation
+    {
+        $relation = self::relationType($this->_model, $name);
+
+        if ($relation === null) {
+            return new Column($this->_model, $name);
+        }
+
+        return new Relation($this->_model, $name, $relation);
+    }
+
+    /**
+     * Reads the declared return type, since calling a method that isn't a relation could do anything.
+     *
+     * @param  class-string<Model>  $model
+     * @return class-string<EloquentRelation<Model, Model, mixed>>|null
+     */
+    private static function relationType(string $model, string $name): ?string
+    {
+        if (! method_exists($model, $name)) {
+            return null;
+        }
+        $type = (new ReflectionMethod($model, $name))->getReturnType();
+
+        return $type instanceof ReflectionNamedType && is_a($type->getName(), EloquentRelation::class, true) ? $type->getName() : null;
+    }
+}

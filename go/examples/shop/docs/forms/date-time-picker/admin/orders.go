@@ -179,28 +179,6 @@ func QuarterHoursForm(p *models.Product) *form.Form {
 
 //#endregion forms/date-time-picker/11
 
-//#region forms/date-time-picker/hours-step
-
-// CollectionTimesForm picks one of the carrier's collection times.
-func CollectionTimesForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewDateTimePicker(&o.ShippedAt).HoursStep(2).MinutesStep(30),
-	)
-}
-
-//#endregion forms/date-time-picker/hours-step
-
-//#region forms/date-time-picker/seconds-step
-
-// QuarterMinutesForm takes a quarter of a minute.
-func QuarterMinutesForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewDateTimePicker(&o.ShippedAt).SecondsStep(15),
-	)
-}
-
-//#endregion forms/date-time-picker/seconds-step
-
 //#region forms/date-time-picker/12
 
 // WorkingWeekForm starts the calendar's weeks on Monday.
@@ -211,29 +189,6 @@ func WorkingWeekForm(o *models.Order) *form.Form {
 }
 
 //#endregion forms/date-time-picker/12
-
-//#region forms/date-time-picker/focused-date
-
-// BlackFridayForm opens an empty calendar on Black Friday.
-func BlackFridayForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewDateTimePicker(&p.SaleStartsAt).
-			DefaultFocusedDate(date.Date{Year: 2026, Month: time.November, Day: 27}),
-	)
-}
-
-//#endregion forms/date-time-picker/focused-date
-
-//#region forms/date-time-picker/without-closing
-
-// OpenCalendarForm keeps the calendar open after a choice.
-func OpenCalendarForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewDateTimePicker(&o.ShippedAt).WithoutClosingOnDateSelection(),
-	)
-}
-
-//#endregion forms/date-time-picker/without-closing
 
 //#region forms/date-time-picker/prefix-icon
 

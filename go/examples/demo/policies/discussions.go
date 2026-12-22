@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"demo/models"
 
@@ -18,5 +19,5 @@ var DiscussPost = ability.NewRecord("PostPolicy", "discuss", func(ctx context.Co
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.writer_and_editors_discuss"))
+	return auth.Deny(lang.Get(ctx, "The post's writer and the editors discuss it."))
 })

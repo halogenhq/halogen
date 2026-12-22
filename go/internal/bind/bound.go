@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -90,15 +91,17 @@ func FieldsOf(inputs []Input, prefix string) iter.Seq2[string, Input] {
 // under the column's name.
 type Input struct {
 	Field Field
-	// Label is the field's label, and LabelKey the catalog's label that gives
-	// it in each request's locale, when one does.
+	// Choice is whether the field chooses among options, whose values are text.
+	Choice bool
+	// Label is the field's label, and LabelKey reads it in each
+	// request's language.
 	Label    string
 	LabelKey *i18n.Label
 	// Attribute is what the validation messages name the field by: its
 	// ValidationAttribute, or else its label with a lower-case first letter.
 	Attribute string
-	// AttributeFunc, when set, gives Attribute for the request on ctx, as a
-	// catalog's label reads in the request's locale.
+	// AttributeFunc, when set, gives Attribute in the language of the
+	// request on ctx.
 	AttributeFunc func(ctx context.Context) string
 	// Clean, when set, is what the field makes of its submitted value before
 	// it is validated, for the request on ctx, such as a text without the
@@ -178,6 +181,8 @@ type Input struct {
 	// Options, when set, finds the options of a select that loads them from
 	// the field-options endpoint.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
+	// OptionsPage, for the records of a relationship, finds a page of them.
+	OptionsPage func(ctx context.Context, query OptionsQuery, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error)
 	// NarrowsFor is the user type that a relationship select's function
 	// over the related model's query takes, which the form's resource, page
 	// or dashboard checks when it boots.
@@ -340,7 +345,8 @@ func (i Input) OfMorph(name string) Input {
 	}
 	for _, of := range i.Morph.Types {
 		if of.Name == name {
-			i.Related, i.Options, i.OptionLabels = of.Related, of.Records.Options, of.Records.Labels
+			i.Related, i.OptionLabels = of.Related, of.Records.Labels
+			i.Options, i.OptionsPage = of.Records.Options, of.Records.Page
 			i.Holds, i.NarrowsFor, i.Morph, i.Modals = of.Records.Holds, of.NarrowsFor, nil, of.Modals
 			i.Records = &of.Records
 			return i
@@ -1024,8 +1030,8 @@ type Editable struct {
 	// End is the column that a move on the calendar writes beside this one,
 	// "" for none.
 	End string
-	// Label is the column's header, or Message its catalog's label in a
-	// request's locale.
+	// Label is the column's header, or Message its label in a
+	// request's language.
 	Label   string
 	Message func(ctx context.Context) string
 }
@@ -1099,8 +1105,7 @@ type Computed struct {
 
 // TableLabels are the words that a relation manager's table names one
 // record and several with, in place of the related resource's: each the
-// words as they read at boot and, for a catalog's label, the label that each
-// request reads.
+// words as they read at boot and the label that each request reads.
 type TableLabels struct {
 	Model, Plural       string
 	ModelKey, PluralKey *i18n.Label
@@ -1139,7 +1144,7 @@ type Summary struct {
 	// over the columns of the summed records.
 	Name      string
 	Aggregate db.Expr
-	// Label, when set, returns the label that a catalog gives the summary for
+	// Label, when set, returns the summary's label for
 	// the request on ctx.
 	Label func(ctx context.Context) string
 	// Icons, for a count of an icon column's icons, is the values whose

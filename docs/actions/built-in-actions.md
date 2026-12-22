@@ -99,13 +99,33 @@ In a row, both appear only on deleted records, so add the [filter that finds the
 
 ## Customizing a built-in action
 
-A built-in action has the same methods as [your own](index.md#customizing-the-button). :rust[Pass a function to `add_with` to call them.]:go[Call them on the value the function returns.] For example, you may change the button that confirms a delete:
+A built-in action has the same methods as [your own](index.md#customizing-the-button). :rust[Pass a function to `add_with` to call them.]:go[Call them on the value the function returns.] For example, you may give a delete your own words and icon:
 
-::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/built-in-actions/customize]{meta='title="src/admin/resources/orders.rs" preview="A confirmation to delete order 10265 with a red Yes, delete it button beside Cancel."'}
+::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/built-in-actions/customize]{meta='title="src/admin/resources/orders.rs" preview="A confirmation titled Discard this order, which says that its invoice stays, with a red Yes, discard it button beside Cancel."'}
 
 ::include[../../go/examples/shop/docs/actions/reference/builtinactions/customize.go#actions/built-in-actions/customize]{meta='title="admin/orders.go"'}
 
-Some texts are fixed. The panel writes the heading and description of a delete itself, so the ones you set there don't show. It also draws its own label and icon for every built-in action except the copy, impersonation and section actions. To change the words in the whole panel, use its [translations](../panels/languages.md).
+A built-in action has a label, an icon and a question of its own. What you don't set stays in the language of the user. If you only set a label, the modal uses it too, as in “Discard “10265””.
+
+These words also work for an export and an import. :rust[Pass a function to `add_export_with` or `add_import_with` to set them.]:go[Call the methods on `NewExportAction` or `NewImportAction`.] An edit or a view that opens a page has no modal, so only its label and icon show.
+
+To change the words of an action in the whole panel, use its [translations](../panels/languages.md).
+
+### Showing it on some records
+
+A built-in action may suit only some records. For example, your team may delete a product while it's a draft, but keep the ones that were on sale. Pass a check of the record to :rust[`visible_with`]:go[`VisibleFunc`]:
+
+::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/built-in-actions/visibility]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/actions/reference/builtinactions/customize.go#actions/built-in-actions/visibility]{meta='title="admin/products.go"'}
+
+The server checks the record again when the action runs. It refuses a hidden action, and a bulk action skips the records you hide it on.
+
+**View** and **Edit** open a page, which asks your [policy](../users/authorization.md) alone. To keep someone out of the page, answer in the policy.
+
+:::go
+An action that has no record yet has no `VisibleFunc`: creating, attaching, associating, importing and exporting. Your policy decides who sees those. No built-in action has a `DisabledFunc`.
+:::
 
 ### Replacing how it saves
 

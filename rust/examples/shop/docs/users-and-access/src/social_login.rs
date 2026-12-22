@@ -3,7 +3,7 @@
 pub mod offer_providers {
     //#region users-and-access/social-login/1
     use halogen::Panel;
-    use halogen::auth::social::Provider;
+    use halogen::accounts::social::Provider;
     use halogen_react::React;
 
     use crate::models::User;
@@ -34,7 +34,7 @@ pub mod match_returned_profile {
     }
 
     //#region users-and-access/social-login/3
-    use halogen::auth::HasSocialLogin;
+    use halogen::accounts::HasSocialLogin;
     use laravel::auth::social;
 
     impl HasSocialLogin for User {
@@ -52,7 +52,7 @@ pub mod match_returned_profile {
 
 pub mod customize_offered_button {
     //#region users-and-access/social-login/4
-    use halogen::auth::social::Provider;
+    use halogen::accounts::social::Provider;
     use halogen::{Icon, Panel};
     use halogen_react::React;
 

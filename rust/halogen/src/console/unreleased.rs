@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 use super::project::Note;
 
-// On a Halogen between two releases, such as `0.5.0-dev.0`, a generated crate names the renderer of its tests itself,
+// On a Halogen between two releases, such as `0.6.0-dev.0`, a generated crate names the renderer of its tests itself,
 // since `cargo add` takes crates.io's release, and patches both from the commit that the application's lock holds.
 pub(super) struct Unreleased {
     version: &'static str,
@@ -125,12 +125,12 @@ mod tests {
 
 [[package]]
 name = "halogen"
-version = "0.5.0-dev.0"
+version = "0.6.0-dev.0"
 source = "git+https://github.com/halogenhq/halogen?branch=main#0123456789abcdef0123456789abcdef01234567"
 
 [[package]]
 name = "halogen-renderer"
-version = "0.5.0-dev.0"
+version = "0.6.0-dev.0"
 source = "git+https://github.com/halogenhq/halogen#0123456789abcdef0123456789abcdef01234567"
 
 [[package]]
@@ -141,8 +141,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
         )
         .unwrap();
 
-        let unreleased = Unreleased::at("0.5.0-dev.0", &application, "halogen_renderer");
-        assert_eq!(unreleased.renderer, "\nhalogen-renderer = \"0.5.0-dev.0\"");
+        let unreleased = Unreleased::at("0.6.0-dev.0", &application, "halogen_renderer");
+        assert_eq!(unreleased.renderer, "\nhalogen-renderer = \"0.6.0-dev.0\"");
         assert!(
             unreleased.patch.ends_with(
                 "[patch.crates-io]\nhalogen = { git = \"https://github.com/halogenhq/halogen\", rev = \
@@ -174,7 +174,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 
         // An application on a checkout of Halogen gives no commit, which the crate's author picks.
         fs::write(base.join("Cargo.lock"), "version = 4\n").unwrap();
-        let unreleased = Unreleased::at("0.5.0-dev.0", &application, "halogen_renderer");
+        let unreleased = Unreleased::at("0.6.0-dev.0", &application, "halogen_renderer");
         assert_eq!(unreleased.patch, "");
         let mut notes = Vec::new();
         unreleased.notes(
@@ -184,12 +184,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
             &mut notes,
         );
         assert!(
-            matches!(&notes[0], Note::Warn(warning) if warning.starts_with("Halogen 0.5.0-dev.0 is a commit") && warning.ends_with("the same for `halogen-renderer`.")),
+            matches!(&notes[0], Note::Warn(warning) if warning.starts_with("Halogen 0.6.0-dev.0 is a commit") && warning.ends_with("the same for `halogen-renderer`.")),
             "{notes:?}"
         );
 
         // A release is on crates.io, as its renderer is, which `cargo add` takes.
-        let released = Unreleased::at("0.5.0", &application, "halogen_renderer");
+        let released = Unreleased::at("0.6.0", &application, "halogen_renderer");
         assert_eq!((released.renderer.as_str(), released.patch.as_str()), ("", ""));
         let mut notes = Vec::new();
         released.notes(

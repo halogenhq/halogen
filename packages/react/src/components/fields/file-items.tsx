@@ -74,23 +74,28 @@ export function FileItem({ item, layout, component, handle, children }: ItemProp
             'flex min-w-0 flex-col overflow-hidden rounded-md border bg-background',
             <>
                 <Thumbnail preview={item.preview} className="aspect-square size-auto w-full rounded-none" />
-                <div className={cn('flex items-center gap-1 p-1', handle ? 'ps-1' : 'ps-2')}>
+                <div className={cn('flex flex-wrap items-center gap-1 p-1', handle ? 'ps-1' : 'ps-2')}>
                     {handle}
-                    <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
-                    {links}
-                    {children}
+                    <span className="min-w-0 flex-[1_1_5rem] truncate text-sm">{item.label}</span>
+                    <div className="ms-auto flex items-center gap-1 empty:hidden">
+                        {links}
+                        {children}
+                    </div>
                 </div>
             </>,
         );
     }
     return row(
-        'flex items-center gap-3 rounded-md border bg-background p-2',
+        // The buttons go under a name that they would leave too little room.
+        'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-background p-2',
         <>
             {handle}
             <Thumbnail preview={item.preview} />
-            <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
-            {links}
-            {children}
+            <span className="min-w-0 flex-[1_1_10rem] truncate text-sm">{item.label}</span>
+            <div className="ms-auto flex items-center gap-3 empty:hidden">
+                {links}
+                {children}
+            </div>
         </>,
     );
 }

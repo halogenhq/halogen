@@ -1,5 +1,5 @@
 name: Build the copies
-description: Builds the npm workspaces, copies the bundle, the catalogs, the icons' drawings, the stubs and the docs into both backends, and uploads them.
+description: Builds the npm workspaces, copies the bundle, the catalogs, the icons' drawings, the stubs and the docs into every backend, and uploads them.
 inputs:
   name:
     description: The artifact's name.

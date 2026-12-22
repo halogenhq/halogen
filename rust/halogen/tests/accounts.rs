@@ -7,9 +7,9 @@
 use std::borrow::Cow;
 use std::sync::{Mutex, PoisonError};
 
+use halogen::accounts::social::Provider;
+use halogen::accounts::{HasSocialLogin, NewAccount, Registration};
 use halogen::action::PanelAction;
-use halogen::auth::social::Provider;
-use halogen::auth::{HasSocialLogin, NewAccount, Registration};
 use halogen::events::{
     AuthorizationDenied, LoggedIn, LoginFailed, LoginFailure, PasswordConfirmationFailed, PasswordConfirmed,
     PasswordResetRequested,
@@ -209,7 +209,7 @@ impl PanelAction<Member> for LogOutOtherDevices {
 /// The application's single sign-on.
 async fn single_sign_on(auth: Auth<Member>, session: Session) -> laravel::Result<Redirect> {
     auth.login(&sam()).await?;
-    halogen::auth::record_login(&session, &sam())?;
+    halogen::accounts::record_login(&session, &sam())?;
     Ok(Redirect::to("/admin"))
 }
 

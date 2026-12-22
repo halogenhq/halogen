@@ -48,8 +48,6 @@ type StoreResource[R any, U auth.Authenticatable] struct {
 func NewStoreResource[R any, U auth.Authenticatable, K any](store TableSource[R, U], key func(p *R) *K) *StoreResource[R, U] {
 	r := For[U]().NewResource[R]()
 	r.engine.records = storeOf(store, func(probe *bind.Probe, p *R) (bind.Field, error) { return probe.Resolve(key(p)) })
-	// The list offers the bulk actions that the host gives it alone.
-	r.engine.placeActions(placeToolbar, nil)
 
 	return &StoreResource[R, U]{r.resourceMember, r}
 }
@@ -235,7 +233,8 @@ func (s *StoreResource[R, U]) Infolist(build func(p *R) *entries.Infolist) *Stor
 }
 
 // RecordActions sets the actions of the list's rows, as
-// [Resource.RecordActions] does.
+// [Resource.RecordActions] does. By default a menu holds Edit, for a resource
+// with an edit page, and Delete, for a store that deletes records.
 func (s *StoreResource[R, U]) RecordActions(items ...action.Item) *StoreResource[R, U] {
 	s.resource.RecordActions(items...)
 
@@ -243,7 +242,8 @@ func (s *StoreResource[R, U]) RecordActions(items ...action.Item) *StoreResource
 }
 
 // ToolbarActions sets the bulk actions of the list's toolbar, as
-// [Resource.ToolbarActions] does.
+// [Resource.ToolbarActions] does. By default a store that deletes records has
+// Delete.
 func (s *StoreResource[R, U]) ToolbarActions(items ...action.Item) *StoreResource[R, U] {
 	s.resource.ToolbarActions(items...)
 

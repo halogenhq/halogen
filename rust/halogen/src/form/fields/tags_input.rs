@@ -110,7 +110,7 @@ impl<M> TagsInput<M> {
     }
 
     fn with_field(mut field: Field, separator: Option<String>) -> Self {
-        field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
+        field.set_max_items_for_processing(MAX_ITEMS_FOR_PROCESSING);
         Self {
             spec: TagsInputSpec {
                 field,
@@ -129,9 +129,9 @@ impl<M> TagsInput<M> {
         }
     }
 
-    /// Offers `suggestions` as the user types. The user may still add other tags.
+    /// Offers `suggestions` as the user types, after those that the input offers. The user may still add other tags.
     pub fn suggestions<S: Into<String>>(mut self, suggestions: impl IntoIterator<Item = S>) -> Self {
-        self.spec.suggestions = suggestions.into_iter().map(Into::into).collect();
+        self.spec.suggestions.extend(suggestions.into_iter().map(Into::into));
         self
     }
 
@@ -150,7 +150,7 @@ impl<M> TagsInput<M> {
     /// Adds the tag typed so far on each of `keys` too, besides Enter, such as
     /// `[SplitKey::Tab, SplitKey::Comma]`.
     pub fn split_keys(mut self, keys: impl IntoIterator<Item = SplitKey>) -> Self {
-        self.spec.split_keys = keys.into_iter().collect();
+        self.spec.split_keys.extend(keys);
         self
     }
 
@@ -160,7 +160,27 @@ impl<M> TagsInput<M> {
         self
     }
 
-    /// Requires at least `count` tags when any is, with the `min_items` rule.
+    /// Sets the tags the create page starts with. A create also writes them when the input leaves the
+    /// field out, such as `["rust"]`.
+    pub fn default<T: Into<String>>(mut self, tags: impl IntoIterator<Item = T>) -> Self {
+        self.spec.field.set_default(tag_list(tags));
+        self
+    }
+
+    /// Sets the tags the create page starts with for the user who opens it, which `default` gives, as
+    /// in `default_with(|user: &User| [user.team.clone()])`. A create also writes them when the input
+    /// leaves the field out, as with [`default`](Self::default).
+    pub fn default_with<U, I, T>(mut self, default: impl Fn(&U) -> I + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        I: IntoIterator<Item = T>,
+        T: Into<String>,
+    {
+        self.spec.field.set_default_with(default, |tags| Some(tag_list(tags)));
+        self
+    }
+
+    /// Requires at least `count` tags, with the `min_items` rule.
     pub fn min_items(mut self, count: u32) -> Self {
         self.spec.min_items = Some(count);
         self.spec.field.rules_mut().add_with_keyword(
@@ -200,13 +220,7 @@ impl<M> TagsInput<M> {
     /// Sets how many tags the input may hold, rather than [`MAX_ITEMS_FOR_PROCESSING`]: a write that
     /// sends more is a `422` on the field before anything reads them.
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.spec.field.set_max_items_for_processing(Some(items));
-        self
-    }
-
-    /// Processes every tag that the input holds, however many there are.
-    pub fn without_max_items_for_processing(mut self) -> Self {
-        self.spec.field.set_max_items_for_processing(None);
+        self.spec.field.set_max_items_for_processing(items);
         self
     }
 
@@ -245,6 +259,10 @@ impl TagsInputSpec {
 
 field!(TagsInput, TagsInputSpec);
 trimmed!(TagsInput);
+
+fn tag_list<T: Into<String>>(tags: impl IntoIterator<Item = T>) -> Value {
+    Value::Array(tags.into_iter().map(|tag| Value::String(tag.into())).collect())
+}
 
 fn tags<'a>(text: &'a str, separator: &'a str) -> impl Iterator<Item = &'a str> {
     text.split(separator).map(str::trim).filter(|tag| !tag.is_empty())
@@ -341,13 +359,6 @@ mod tests {
         let error = write(TagsInput::separated(Post::BODY, ","), MAX_ITEMS_FOR_PROCESSING + 1).unwrap_err();
         assert_eq!(error.status().as_u16(), 422);
         assert!(write(TagsInput::separated(Post::BODY, ",").max_items_for_processing(1), 2).is_err());
-        assert!(
-            write(
-                TagsInput::separated(Post::BODY, ",").without_max_items_for_processing(),
-                MAX_ITEMS_FOR_PROCESSING + 1
-            )
-            .is_ok()
-        );
     }
 
     #[test]

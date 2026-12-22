@@ -10,7 +10,6 @@ use super::*;
 use crate::form::{
     Checkbox, DateTimePicker, Form, IconPicker, Operation, Radio, Select, TextInput, Textarea, Toggle, field,
 };
-use crate::i18n::TestCatalog;
 use crate::model_column::ModelColumn;
 use crate::model_column::fixtures::Post;
 
@@ -998,10 +997,10 @@ fn text_rules_check_the_format_and_give_the_browser_their_patterns() {
         TextInput::new(Post::BODY).hex_color(),
     ));
     let schema = serde_json::to_value(form.to_schema()).unwrap();
-    assert_eq!(schema["components"][0]["pattern"], json!(r"[\p{L}\p{M}\p{N}_\-]+"));
+    assert_eq!(schema["components"][0]["pattern"], json!(r"^[\p{L}\p{M}\p{N}_\-]+$"));
     assert_eq!(
         schema["components"][1]["pattern"],
-        json!("#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+        json!("^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
     );
     assert_eq!(
         errors(&form, Operation::Create, json!({ "title": "é_3", "body": "#f59e0b" })).len(),
@@ -1096,14 +1095,12 @@ fn validation_messages_and_attributes_replace_the_rules_own() {
 }
 
 #[test]
-fn validation_messages_and_attributes_may_be_a_catalogs_keys() {
+fn validation_messages_and_attributes_may_be_the_applications() {
     let form = Form::<Post>::new().components((
-        TextInput::new(Post::TITLE)
-            .required()
-            .validation_attribute(TestCatalog::Calendar),
+        TextInput::new(Post::TITLE).required().validation_attribute("Calendar"),
         Checkbox::new(Post::PUBLISHED)
             .accepted()
-            .validation_message(RuleKind::Accepted, TestCatalog::Calendar),
+            .validation_message(RuleKind::Accepted, "Calendar"),
     ));
     assert_eq!(
         errors(&form, Operation::Create, json!({ "published": false })),

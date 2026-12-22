@@ -31,7 +31,7 @@ pub mod save_anywhere_long_form {
     //#endregion forms/drafts-and-autosave/1
 }
 
-pub mod ask_leaving_unsaved_changes {
+pub mod leave_unsaved_changes_without_asking {
     //#region forms/drafts-and-autosave/2
     use halogen::Panel;
     use halogen_react::React;
@@ -42,7 +42,7 @@ pub mod ask_leaving_unsaved_changes {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .unsaved_changes_alerts()
+            .without_unsaved_changes_alerts()
     }
     //#endregion forms/drafts-and-autosave/2
 }

@@ -625,11 +625,11 @@ mod tests {
 
     struct PasswordAlone;
 
-    impl crate::auth::Login for PasswordAlone {
+    impl crate::accounts::Login for PasswordAlone {
         type User = User;
         type Data = ();
 
-        fn form(form: crate::form::Form<()>, fields: crate::auth::LoginFields<()>) -> crate::form::Form<()> {
+        fn form(form: crate::form::Form<()>, fields: crate::accounts::LoginFields<()>) -> crate::form::Form<()> {
             form.components((fields.login.disabled(), fields.password))
         }
     }

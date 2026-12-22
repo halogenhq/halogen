@@ -1,0 +1,18 @@
+name: Set up PHP
+description: Installs PHP and the versions that php/composer.lock holds.
+inputs:
+  php:
+    description: The PHP release. The oldest that the package supports, by default.
+    default: '8.4'
+runs:
+  using: composite
+  steps:
+    - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      with:
+        php-version: ${{ inputs.php }}
+        extensions: pdo_sqlite
+        coverage: none
+        tools: composer:v2
+    - shell: bash
+      run: composer install --no-interaction --no-progress
+      working-directory: php

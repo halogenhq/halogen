@@ -3,6 +3,7 @@ package events
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,10 +24,11 @@ import (
 )
 
 // A fixture panel whose meetups have no View page: their programme is a page of theirs, and nests under them too. The
-// meetups online are kept from everyone.
+// meetups online are kept from everyone, and a social has no programme of its own page.
 func programmes() *halogen.Panel[models.User] {
 	titles := func(a *models.AgendaItem) *table.Table { return table.New(table.NewTextColumn(&a.Title)) }
-	slots := panels.NewRelationManager(func(m *models.Meetup) *[]models.AgendaItem { return &m.AgendaItems }).Table(titles)
+	slots := panels.NewRelationManager(func(m *models.Meetup) *[]models.AgendaItem { return &m.AgendaItems }).Table(titles).
+		VisibleFunc(func(m *models.Meetup) bool { return m.Kind != models.MeetupKindSocial })
 	meetups := panels.NewResource[models.Meetup]().WithoutCreatePage().WithoutViewPage().WithoutTenantScope().
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Policy(Policy[models.Meetup]{
@@ -37,7 +39,7 @@ func programmes() *halogen.Panel[models.User] {
 		}).
 		Form(func(m *models.Meetup) *form.Form { return form.New(form.NewTextInput(&m.Title).Required()) }).
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })
-	agenda := panels.NewResource[models.AgendaItem]().WithoutCreatePage().WithoutTenantScope().
+	agenda := panels.NewResource[models.AgendaItem]().Slug("slots").WithoutCreatePage().WithoutTenantScope().
 		ParentResource(meetups, func(a *models.AgendaItem) **models.Meetup { return &a.Meetup }).
 		Policy(Policy[models.AgendaItem]{
 			ViewAny: policies.ViewAnyAgendaItems, Create: policies.CreateAgendaItem, Update: policies.UpdateAgendaItem, Delete: policies.DeleteAgendaItem,
@@ -56,8 +58,9 @@ func TestAMeetupsProgrammeOpensWithoutItsViewPage(t *testing.T) {
 		options.Packages = append(options.Packages, programmes())
 	}))
 	inTown := models.Meetup{Title: "In town", StartsAt: time.Now().Add(7 * 24 * time.Hour)}
+	social := models.Meetup{Title: "Drinks", StartsAt: inTown.StartsAt, Kind: models.MeetupKindSocial}
 	online := models.Meetup{Title: "From home", StartsAt: inTown.StartsAt, Online: true}
-	for _, meetup := range []*models.Meetup{&inTown, &online} {
+	for _, meetup := range []*models.Meetup{&inTown, &social, &online} {
 		if err := model.Create(client.Context(), meetup); err != nil {
 			t.Fatal(err)
 		}
@@ -67,7 +70,7 @@ func TestAMeetupsProgrammeOpensWithoutItsViewPage(t *testing.T) {
 	base := "/programmes/forge/meetups/"
 
 	author.Get(base + itoa(inTown.ID)).AssertNotFound()
-	list := author.Get(base + itoa(inTown.ID) + "/agenda-items").AssertOK()
+	list := author.Get(base + itoa(inTown.ID) + "/slots").AssertOK()
 	crumbs := list.Prop[[]schema.Breadcrumb]("resource.breadcrumbs")
 	if at := slices.IndexFunc(crumbs, func(crumb schema.Breadcrumb) bool { return crumb.Title == "In town" }); at < 0 || crumbs[at].URL != nil {
 		t.Errorf("the programme's breadcrumbs are %+v, want the meetup's without a link", crumbs)
@@ -76,8 +79,15 @@ func TestAMeetupsProgrammeOpensWithoutItsViewPage(t *testing.T) {
 	if len(pages) != 2 {
 		t.Fatalf("the author sees %+v, want the meetup's two pages of its programme", pages)
 	}
-	for _, page := range pages {
-		author.Get(page.URL).AssertOK()
+	for i, slug := range []string{"agenda-items", "slots"} {
+		if want := base + itoa(inTown.ID) + "/" + slug; !strings.HasSuffix(pages[i].URL, want) {
+			t.Errorf("a page of the programme is at %q, want %q", pages[i].URL, want)
+		}
+		author.Get(pages[i].URL).AssertOK()
 	}
-	author.Get(base + itoa(online.ID) + "/agenda-items").AssertForbidden()
+	if pages := author.Get(base + itoa(social.ID) + "/slots").AssertOK().Prop[[]schema.SubNavigationItem]("subNavigation"); len(pages) != 1 {
+		t.Errorf("the social shows %+v, want its nested programme alone", pages)
+	}
+	author.Get(base + itoa(social.ID) + "/agenda-items").AssertNotFound()
+	author.Get(base + itoa(online.ID) + "/slots").AssertForbidden()
 }

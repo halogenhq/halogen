@@ -157,12 +157,12 @@ pub(crate) fn parse_level(value: &str) -> SortLevel {
 }
 
 /// `levels` as the query string writes them, as in `-published_at,title`.
-pub fn sort_param(levels: &[SortLevel]) -> String {
+pub(crate) fn sort_param(levels: &[SortLevel]) -> String {
     levels.iter().map(level_param).collect::<Vec<_>>().join(",")
 }
 
 /// One level as the query string writes it: `name`, or `-name` from the highest value down.
-pub fn level_param(level: &SortLevel) -> String {
+pub(crate) fn level_param(level: &SortLevel) -> String {
     if level.descending {
         format!("-{}", level.name)
     } else {

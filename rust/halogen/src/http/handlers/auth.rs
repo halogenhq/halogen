@@ -12,8 +12,11 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::PanelId;
-use crate::auth::timebox::Timebox;
-use crate::auth::{AuthSlugs, Login, LoginFields, confirmation, login_key, multi_factor_authentication, validate};
+use crate::accounts::timebox::Timebox;
+use crate::accounts::{
+    LOGIN_PATH, Login, LoginFields, REQUEST_PASSWORD_RESET_PATH, confirmation, login_key, multi_factor_authentication,
+    validate,
+};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, LoginFailure, dispatch_reported, dispatch_security};
 use crate::form::{Form, FormSpec};
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
@@ -28,10 +31,9 @@ const LOGIN_LIMIT: Limit = Limit::per_minute(5);
 
 pub(crate) const TURN_SECONDS: i64 = 10;
 
-pub(crate) fn routes<P: Login, I: PanelId>(route: &mut Router, slugs: &AuthSlugs) {
-    let path = format!("/{}", slugs.login);
-    route.get(&path, show_login::<P, I>);
-    route.post(&path, login::<P, I>);
+pub(crate) fn routes<P: Login, I: PanelId>(route: &mut Router) {
+    route.get(LOGIN_PATH, show_login::<P, I>);
+    route.post(LOGIN_PATH, login::<P, I>);
 }
 
 #[laravel::input]
@@ -60,7 +62,7 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
             url => panel.login_url(),
             requestPasswordResetUrl => panel
                 .auth.password_reset
-                .map(|_| panel.url(&format!("/{}", panel.auth.slugs.request_password_reset))),
+                .map(|_| panel.url(REQUEST_PASSWORD_RESET_PATH)),
             passkeyLoginUrl => passkey_login_url(&panel),
             registrationUrl => panel.auth.registration.map(|_| registrations::url(&panel)),
             socialProviders => social_providers,

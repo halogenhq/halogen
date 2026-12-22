@@ -70,7 +70,7 @@ func VerificationLink(t testing.TB, emails *mailtest.Fake, email string) string 
 func EmailChangeLinks(t testing.TB, emails *mailtest.Fake, old, email string) (string, string) {
 	t.Helper()
 	var verify, revert string
-	for _, item := range emails.Queued[accounts.EmailChangeLink]() {
+	for _, item := range emails.Queued[accounts.EmailChangeVerification]() {
 		if item.HasTo(email) && item.Mailable.Email == email {
 			verify = item.Mailable.URL
 		}

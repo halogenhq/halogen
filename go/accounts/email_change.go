@@ -3,11 +3,16 @@ package accounts
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/mail"
 
 	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/internal/messages"
 )
 
 // HasEmailChangeVerification saves an address once its link passes, which
@@ -27,20 +32,47 @@ type EmailChanged struct{ Panel, Actor, IP string }
 // EmailChangeReverted records a cancelled or reversed change.
 type EmailChangeReverted struct{ Panel, Actor, IP string }
 
-// EmailChangeLink asks the proposed address to verify itself.
-type EmailChangeLink struct{ URL, Email string }
+// EmailChangeVerification asks the proposed address to verify itself, in the
+// language of the user who asked for the change.
+type EmailChangeVerification struct{ URL, Email string }
 
 // Build returns the verification mail.
-func (link EmailChangeLink) Build() mail.Message {
-	return mail.Message{Subject: "Verify your new email address", Text: "Verify " + link.Email + " within 60 minutes by opening this link:\n" + link.URL}
+func (verification EmailChangeVerification) Build(ctx context.Context) mail.Message {
+	return mail.Message{
+		Subject: messages.Message(ctx, "mail.email_change.subject"),
+		Text: paragraphs(
+			mailText(ctx, "mail.email_change.intro", verification.Email),
+			verification.URL,
+			mailExpiry(ctx, "mail.email_change.expiry", 60)+" "+messages.Message(ctx, "mail.email_change.unexpected"),
+		),
+	}
 }
 
-// EmailChangeNotice lets the original address cancel or undo a change.
+// EmailChangeNotice lets the original address cancel or undo a change, in
+// the user's language.
 type EmailChangeNotice struct{ URL, Email string }
 
 // Build returns the security notice.
-func (notice EmailChangeNotice) Build() mail.Message {
-	return mail.Message{Subject: "Your email address is changing", Text: "A change to " + notice.Email + " was requested. Keep your original address by opening this link within 24 hours:\n" + notice.URL}
+func (notice EmailChangeNotice) Build(ctx context.Context) mail.Message {
+	return mail.Message{
+		Subject: messages.Message(ctx, "mail.email_change_notice.subject"),
+		Text: paragraphs(
+			mailText(ctx, "mail.email_change_notice.intro", notice.Email),
+			messages.Message(ctx, "mail.email_change_notice.unexpected"),
+			notice.URL,
+			mailExpiry(ctx, "mail.email_change_notice.expiry", 24),
+		),
+	}
+}
+
+func paragraphs(text ...string) string { return strings.Join(text, "\n\n") }
+
+func mailText(ctx context.Context, key, email string) string {
+	return localize.Replace(messages.Message(ctx, key), map[string]string{"app": config.From(ctx).App.Name, "email": email})
+}
+
+func mailExpiry(ctx context.Context, key string, count int) string {
+	return localize.Replace(messages.Choice(ctx, key, count), map[string]string{"count": strconv.Itoa(count)})
 }
 
 // RequestEmailChange keeps the signed-in user's address until they follow

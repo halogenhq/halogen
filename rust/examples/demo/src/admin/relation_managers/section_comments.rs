@@ -4,7 +4,6 @@ use halogen::table::{SelectFilter, SortDirection, Table, TextColumn};
 use halogen::{HasColor, HasOptions, Icon};
 
 use crate::admin::actions::{Approve, MarkAsSpam};
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Category, Comment, CommentStatus, Post};
 
 /// The readers' comments on a section's posts, on the section's Comments page, where the section's
@@ -12,7 +11,7 @@ use crate::models::{Category, Comment, CommentStatus, Post};
 /// creates none: a `#[has_many_through]` relation only reads, and its header stays empty.
 #[halogen::relation_manager(
     relationship = Category::comments,
-    title = Newsroom::CommentsNavigation,
+    title = "Comments",
     record_title_attribute = Comment::author_name,
     icon = Icon::MessageSquare
 )]
@@ -20,7 +19,7 @@ impl halogen::RelationManagerHooks for SectionCommentsRelationManager {
     fn form(form: Form<Comment>) -> Form<Comment> {
         form.components((
             TextInput::new(Comment::author_name)
-                .label(Newsroom::CommentAuthor)
+                .label("Author")
                 .required()
                 .max_length(255),
             MarkdownEditor::new(Comment::body).required(),
@@ -30,11 +29,9 @@ impl halogen::RelationManagerHooks for SectionCommentsRelationManager {
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((
-                TextColumn::new(Comment::author_name)
-                    .label(Newsroom::CommentAuthor)
-                    .searchable(),
+                TextColumn::new(Comment::author_name).label("Author").searchable(),
                 TextColumn::relationship(Comment::post, Post::title)
-                    .label(Newsroom::CommentPost)
+                    .label("Post")
                     .limit(40),
                 TextColumn::new(Comment::body)
                     .searchable()
@@ -46,7 +43,7 @@ impl halogen::RelationManagerHooks for SectionCommentsRelationManager {
                     .labels(CommentStatus::options())
                     .colors(CommentStatus::colors()),
                 TextColumn::new(Comment::created_at)
-                    .label(Newsroom::CommentReceived)
+                    .label("Received")
                     .since()
                     .sortable(),
             ))

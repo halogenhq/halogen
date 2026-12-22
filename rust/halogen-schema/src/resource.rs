@@ -137,8 +137,8 @@ pub struct Page {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Form {
-    /// The columns that the form lays its components out in. Each spans all of them unless it sets
-    /// its `columnSpan`.
+    /// The columns that the form lays its components out in, as many of two as its container fits
+    /// unless it sets them. Each component spans all of them unless it sets its `columnSpan`.
     pub columns: Responsive<u8>,
     /// How wide the form is at most. Without it, the form fills the page's content width.
     pub max_width: Option<Width>,

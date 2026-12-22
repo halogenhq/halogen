@@ -278,16 +278,9 @@ export interface AssistantPanel {
     /**
      * The questions to start with, as the user would ask them.
      *
-     * @maxItems 6
+     * @maxItems 4
      */
-    suggestions?:
-        | []
-        | [string]
-        | [string, string]
-        | [string, string, string]
-        | [string, string, string, string]
-        | [string, string, string, string, string]
-        | [string, string, string, string, string, string];
+    suggestions?: [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
 }
 /**
  * A conversation of the user, in one panel and tenant.
@@ -683,7 +676,7 @@ export interface ConversationMessageWrite {
               SharedContext
           ];
     /**
-     * The message.
+     * The message, which isn't blank. The server drops the spaces at its ends first.
      */
     text: string;
 }
@@ -6630,11 +6623,11 @@ export interface TableQuery {
      */
     locale?: string;
     /**
-     * The page, `?page=..`.
+     * The page that the query string asks for, `?page=..`, or `null` when it asks for none: the paginator holds the one shown.
      */
     page: number | null;
     /**
-     * The page size, `?per_page=..`.
+     * The page size that the query string asks for, `?per_page=..`, or the table's default for one that it doesn't offer; `null` when it asks for none, unless a table widget sets its own.
      */
     perPage: number | null;
     /**
@@ -6775,9 +6768,9 @@ export type BulkSelection =
            */
           all: true;
           /**
-           * The route keys of the records deselected since.
+           * The route keys of the records deselected since. Without it, none was.
            */
-          except: string[];
+          except?: string[];
       };
 /**
  * What a bulk action's run did with one selected record.
@@ -6856,8 +6849,8 @@ export interface RecordVersions {
 }
 /**
  * The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an
- * average or a count as a number, or as text for a `Decimal` or a whole number past what a
- * JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`. A
+ * average or a count as a number, or as text for a `Decimal`, whose average has the sum's scale with a tie
+ * rounded away from zero, or a whole number past what a JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`. A
  * count of an `IconColumn`'s icons carries each value's count under `icons` beside its own.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
@@ -7013,7 +7006,8 @@ export interface RecordOutcome {
 }
 /**
  * The URLs that a table's `record_url` gives its rows, by route key: none for a row that isn't a
- * link. A row the table gives no URL links to its record's page.
+ * link. A row the table gives no URL links to its record's page. A resource without
+ * an edit page gives a row that the user may update the View page's URL, or none without that page either.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
  * via the `definition` "RecordUrls".
@@ -7219,10 +7213,6 @@ export type Autocomplete =
  */
 export type Builder = FieldBase & {
     /**
-     * Where the button that adds a block sits under the list: at its start unless set.
-     */
-    addActionAlignment?: Alignment;
-    /**
      * The label of the button that adds a block. The renderer's default is the catalog's.
      */
     addActionLabel?: string;
@@ -7234,14 +7224,6 @@ export type Builder = FieldBase & {
      * Whether each block's heading carries its type's icon, which the picker shows anyway.
      */
     blockIcons?: boolean;
-    /**
-     * The columns that the picker of the types of block lays them out in, one when unset.
-     */
-    blockPickerColumns?: ResponsiveCount;
-    /**
-     * How wide the picker of the types of block is at most.
-     */
-    blockPickerWidth?: Width;
     /**
      * Whether each block shows its values as a View page would, and its form only once the user
      * edits it.
@@ -7287,14 +7269,6 @@ export type Builder = FieldBase & {
      * Prevents adding to the list.
      */
     withoutAdding?: boolean;
-    /**
-     * Lets long block headings wrap.
-     */
-    withoutBlockLabelTruncation?: boolean;
-    /**
-     * Omits the block number from each heading.
-     */
-    withoutBlockNumbers?: boolean;
     /**
      * Prevents deleting from the list.
      */
@@ -7973,7 +7947,8 @@ export type TextInput = FieldBase & {
      */
     nullable?: boolean;
     /**
-     * A regex that the whole value must match, as the input's `pattern` checks it.
+     * A regex that the whole value must match, as the input's `pattern` checks it. A built-in rule's is anchored at
+     * both ends, such as `^[\p{L}\p{M}\p{N}_\-]+$` for letters, digits, dashes and underscores.
      */
     pattern?: string;
     /**
@@ -8074,9 +8049,10 @@ export type Select = FieldBase & {
      */
     editOptionForm?: boolean;
     /**
-     * The text shown while the first options load, in place of the catalog's.
+     * The text shown when there is no option to choose, or a search finds none, in place of the
+     * catalog's.
      */
-    loadingMessage?: string;
+    emptyMessage?: string;
     /**
      * The most options that a multiple select takes.
      */
@@ -8089,14 +8065,6 @@ export type Select = FieldBase & {
      * Whether the user chooses several options, which the field writes as a list.
      */
     multiple?: boolean;
-    /**
-     * The text shown when there is no option to choose at all, in place of the catalog's.
-     */
-    noOptionsMessage?: string;
-    /**
-     * The text shown when a search finds no option, in place of the catalog's.
-     */
-    noSearchResultsMessage?: string;
     /**
      * Whether the column takes `null`, which the renderer sends when the choice is cleared.
      */
@@ -8145,11 +8113,6 @@ export type Select = FieldBase & {
      */
     searchDebounce?: number;
     /**
-     * The text that invites the user to type, shown while the search is empty, in place of the
-     * catalog's.
-     */
-    searchPrompt?: string;
-    /**
      * Whether the server finds the options as the user types, from the field-options endpoint's
      * `?search=`, rather than the select holding them. With `optionsFrom`, each search carries the
      * values of those fields as `parent`, the select offers nothing while one of them has no value,
@@ -8160,10 +8123,6 @@ export type Select = FieldBase & {
      * Whether the user can filter the options by typing.
      */
     searchable?: boolean;
-    /**
-     * The text shown while a search runs, in place of the catalog's.
-     */
-    searchingMessage?: string;
     /**
      * Text shown after the select.
      */
@@ -8186,10 +8145,6 @@ export type Select = FieldBase & {
     typeModals?: {
         [k: string]: OptionModals;
     };
-    /**
-     * Whether an option's label that is wider than the list is cut short rather than wrapped.
-     */
-    withoutOptionLabelWrapping?: boolean;
     /**
      * Whether the user can't go back to no choice once one is made, even on a nullable column.
      */
@@ -8238,10 +8193,6 @@ export type Toggle = FieldBase & {
  */
 export type DateTimePicker = FieldBase & {
     /**
-     * The date the calendar opens on while the input is empty, as `YYYY-MM-DD`, rather than today.
-     */
-    defaultFocusedDate?: string;
-    /**
      * The dates that can't be picked, as `YYYY-MM-DD`.
      */
     disabledDates?: string[];
@@ -8249,10 +8200,6 @@ export type DateTimePicker = FieldBase & {
      * The day the calendar's weeks start on, from 0 for Sunday to 6 for Saturday, or the locale's.
      */
     firstDayOfWeek?: number;
-    /**
-     * The step of the hours: the time's hour is a multiple of it.
-     */
-    hoursStep?: number;
     /**
      * How wide the date's input is at most, a CSS length that fits a date rather than the whole
      * column: `10rem`, or `11rem` with a suffix icon. A narrower container narrows it.
@@ -8279,10 +8226,6 @@ export type DateTimePicker = FieldBase & {
      */
     prefixIcon?: Icon;
     /**
-     * The step of the seconds: the time's second is a multiple of it.
-     */
-    secondsStep?: number;
-    /**
      * The icon after the input.
      */
     suffixIcon?: Icon;
@@ -8291,10 +8234,6 @@ export type DateTimePicker = FieldBase & {
      * than the browser's. The wire still carries the instant in UTC.
      */
     timezone?: string;
-    /**
-     * Keeps the calendar open after the user picks a date.
-     */
-    withoutClosingOnDateSelection?: boolean;
     /**
      * Whether the input picks hours and minutes only, without seconds.
      */
@@ -8405,7 +8344,7 @@ export type TextEntry = EntryBase &
  */
 export type Section = Visibility & {
     /**
-     * Whether the heading and the description sit beside the components, from the `md`
+     * Whether the heading and the description sit beside the components, from the `3xl`
      * container size up, rather than above them.
      */
     aside?: boolean;
@@ -8616,7 +8555,7 @@ export type TagsInput = FieldBase & {
      */
     maxItems?: number;
     /**
-     * The fewest tags that may be added, when any is.
+     * The fewest tags to add. An empty list falls short of it too.
      */
     minItems?: number;
     /**
@@ -8805,7 +8744,7 @@ export type CheckboxList = FieldBase & {
      */
     maxItems?: number;
     /**
-     * The fewest options that may be checked, when any is.
+     * The fewest options to check. An empty list falls short of it too.
      */
     minItems?: number;
     /**
@@ -9576,10 +9515,6 @@ export type MarkdownEditor = FieldBase & {
  */
 export type Repeater = FieldBase & {
     /**
-     * Where the button that adds an item sits under the list: at its start unless set.
-     */
-    addActionAlignment?: Alignment;
-    /**
      * The label of the button that adds an item. The renderer's default is the catalog's.
      */
     addActionLabel?: string;
@@ -9632,7 +9567,7 @@ export type Repeater = FieldBase & {
      */
     itemNumbers?: boolean;
     /**
-     * The most items the list takes, past which it can't add one.
+     * The most items the list takes, past which it can't add one. As every limit of a list, zero takes none.
      */
     maxItems?: number;
     /**
@@ -9664,10 +9599,6 @@ export type Repeater = FieldBase & {
      * Prevents deleting from the list.
      */
     withoutDeleting?: boolean;
-    /**
-     * Lets long item headings wrap.
-     */
-    withoutItemLabelTruncation?: boolean;
     /**
      * Keeps the list in its original order.
      */
@@ -11176,14 +11107,6 @@ export type SectionHeaderAction = FormAction | EntryAction;
  */
 export type SelectPosition = 'top' | 'bottom';
 /**
- * The side of the page that a slide-over enters from: its start, the left in a left-to-right
- * language, or its end.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "SlideOverPosition".
- */
-export type SlideOverPosition = 'start' | 'end';
-/**
  * A key that adds the tag typed so far, written as the `KeyboardEvent.key` it matches.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -11328,7 +11251,8 @@ export interface Action {
      */
     keyBindings?: string;
     /**
-     * The trigger's text, and the modal's heading unless `modalHeading` sets another.
+     * The trigger's text, and the modal's heading unless `modalHeading` sets another. The default
+     * of a built-in action, such as `Delete`, or `New post` for a create, shows in the panel's own words.
      */
     label: string;
     /**
@@ -11344,11 +11268,6 @@ export interface Action {
      * Whether a notification's action marks the notification as unread.
      */
     markAsUnread?: boolean;
-    /**
-     * How the modal aligns its heading, description and content: at the start, or for a modal of
-     * `sm` width or less, in its center.
-     */
-    modalAlignment?: Alignment;
     /**
      * The entries that the modal shows of the record, above its fields, with their states in the
      * record's `ActionModal`.
@@ -11455,18 +11374,6 @@ export interface Action {
      * Whether the modal slides over from the side of the page, rather than opening in its middle.
      */
     slideOver?: boolean;
-    /**
-     * The side of the page that a slide-over enters from, which defaults to its end.
-     */
-    slideOverPosition?: SlideOverPosition;
-    /**
-     * Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.
-     */
-    stickyModalFooter?: boolean;
-    /**
-     * Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
-     */
-    stickyModalHeader?: boolean;
     /**
      * The trigger's tooltip. An icon button shows its label there unless this sets another.
      */
@@ -11617,7 +11524,8 @@ export interface FieldBase {
      */
     columnStart?: ResponsiveCount;
     /**
-     * The value the create page starts with.
+     * The value the create page starts with. A field that chooses among options starts with the value of one,
+     * which is text on a column of numbers too, or with a list of them. A yes or no choice starts with a boolean.
      */
     default?: unknown;
     /**
@@ -12754,10 +12662,6 @@ export interface ActionGroup {
      */
     dropdownPlacement?: DropdownPlacement;
     /**
-     * How wide the menu is, which defaults to its longest label.
-     */
-    dropdownWidth?: Width;
-    /**
      * The actions in the menu, and its sections, in order.
      */
     group: ActionItem[];
@@ -13094,8 +12998,8 @@ export interface FilterRelationship {
  */
 export interface Form {
     /**
-     * The columns that the form lays its components out in. Each spans all of them unless it sets
-     * its `columnSpan`.
+     * The columns that the form lays its components out in, as many of two as its container fits
+     * unless it sets them. Each component spans all of them unless it sets its `columnSpan`.
      */
     columns: ResponsiveCount;
     /**
@@ -14554,15 +14458,11 @@ export interface Table {
      */
     maxSelectableRecords: number;
     /**
-     * Whether a row's URL opens in a new tab.
-     */
-    openRecordUrlInNewTab?: boolean;
-    /**
      * The page sizes that the per-page selector offers, the only ones a request may ask for.
      */
     paginationPageOptions: number[];
     /**
-     * How often the list reloads its records, in milliseconds.
+     * How often the list reloads its records, in milliseconds: once a second at most.
      */
     pollingInterval?: number;
     /**
@@ -14576,7 +14476,9 @@ export interface Table {
      */
     readOnly?: boolean;
     /**
-     * The actions on each row.
+     * The actions on each row. A resource, a relation manager or a record store that declares none has one
+     * menu, a group without a label, of Edit where its records have a form to edit them in, and Delete where
+     * they can be deleted.
      */
     recordActions: ActionItem[];
     /**
@@ -16251,10 +16153,6 @@ export interface Panel {
      */
     topNavigation?: boolean;
     /**
-     * Whether leaving a form with unsaved changes asks first.
-     */
-    unsavedChangesAlerts?: boolean;
-    /**
      * The user menu of a logged-in member, or none when the panel has none.
      */
     userMenu?: UserMenu;
@@ -16284,6 +16182,10 @@ export interface Panel {
      * Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.
      */
     withoutTopbar?: boolean;
+    /**
+     * Whether leaving a form with unsaved changes asks nothing first.
+     */
+    withoutUnsavedChangesAlerts?: boolean;
 }
 /**
  * A component that a `RenderHook` renders, by the name its asset module registers it under, and
@@ -16557,7 +16459,8 @@ export interface TenantItem {
 /**
  * An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,
  * its edit page, a page of its own or a page of its related records, or one of a cluster's members
- * that the user may open, a resource's list or a page.
+ * that the user may open, a resource's list or a page. A relation page whose manager is hidden for the
+ * record has no item, and its URL answers `404`.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "SubNavigationItem".
@@ -16576,7 +16479,8 @@ export interface SubNavigationItem {
      */
     label: string;
     /**
-     * The page's URL.
+     * The page's URL. A relation page is at its relation's name in kebab-case under the record,
+     * such as `posts/12/post-tags`.
      */
     url: string;
 }

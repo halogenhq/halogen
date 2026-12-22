@@ -207,7 +207,7 @@ impl Panels {
 
 // The message of `key` in the catalogs of the request's panel, whatever its users' type, or in Halogen's own outside one.
 pub(crate) async fn message(key: &'static str) -> laravel::Result<String> {
-    Ok(translator().await?.message(&i18n::locale(), key).to_owned())
+    Ok(translator().await?.message(&i18n::locale(), key))
 }
 
 // The catalogs of the request's panel, whatever its users' type, or Halogen's own outside one, as in a unit test.

@@ -105,8 +105,7 @@ impl<M, V, S> ProgressColumn<M, V, S> {
         }
     }
 
-    /// The text of a cell without a value, as words or a key of the application's
-    /// [`Catalog`](crate::i18n::Catalog).
+    /// The text of a cell without a value.
     pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
         self.spec.placeholder = Some(placeholder.into());
         self

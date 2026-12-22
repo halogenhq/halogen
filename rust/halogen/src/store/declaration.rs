@@ -239,7 +239,11 @@ impl<R: StoreResource> StoreParts<R> {
             if can(Capability::Delete) {
                 group = group.add::<DeleteAction>();
             }
-            Actions::new().group(group)
+            if pages.edit || can(Capability::Delete) {
+                Actions::new().group(group)
+            } else {
+                Actions::new()
+            }
         });
         let toolbar_actions = declaration.toolbar_actions.take().unwrap_or_else(|| {
             if can(Capability::Delete) {
@@ -330,6 +334,7 @@ impl<R: StoreResource> StoreParts<R> {
             record_pages: RecordPages {
                 view: pages.view,
                 edit: pages.edit,
+                update: can(Capability::Update),
                 delete: can(Capability::Delete),
             },
             has_pages: true,
@@ -415,19 +420,7 @@ fn problems<R: StoreResource>(
     parts: &ResourceParts<R::User>,
 ) -> Vec<String> {
     let record_lists = [&parts.record_actions, &parts.edit_actions, &parts.view_actions];
-    let lists = |builtin: BuiltinActionName| record_lists.iter().any(|actions| actions.has_builtin(builtin));
     let mut problems = Vec::new();
-    for (builtin, action, page, opt_out) in [
-        (BuiltinActionName::Edit, "EditAction", pages.edit, "without_edit_page"),
-        (BuiltinActionName::View, "ViewAction", pages.view, "without_view_page"),
-    ] {
-        if lists(builtin) && !page {
-            problems.push(format!(
-                "{name} lists `{action}`, which opens the page that `{opt_out}` leaves out: remove the action, or \
-                 the opt-out"
-            ));
-        }
-    }
     let uses = StoreUse {
         view: pages.view,
         create: pages.create,
@@ -491,39 +484,8 @@ fn problems<R: StoreResource>(
             ));
         }
     }
-    let table = &parts.table;
-    let model_only = [
-        (!table.to_schema().tabs.is_empty(), "tabs, which narrow a model's query"),
-        (table.has_groups(), "groups, which order a model's query"),
-        (table.board.is_some(), "a board, which groups a model's query"),
-        (table.calendar.is_some(), "a calendar, which narrows a model's query"),
-        (
-            table.is_reorderable(),
-            "`reorderable(..)`, which writes the positions through a model's query",
-        ),
-        (
-            table.pagination_mode().is_cursor(),
-            "cursor pagination, which reads a model's query after a cursor",
-        ),
-        (
-            !table.query_filters().is_empty() || table.has_query_callbacks(),
-            "a filter whose `query_with` narrows a model's query",
-        ),
-        (
-            table.has_search_callback(),
-            "a `search_with` that narrows a model's query",
-        ),
-        (
-            !table.named_sorts().is_empty(),
-            "a named sort, whose `query_with` orders a model's query",
-        ),
-    ];
-    for (_, what) in model_only.into_iter().filter(|(has, _)| *has) {
-        problems.push(format!(
-            "{name}'s table has {what}: its store lists the records itself, from the list's query"
-        ));
-    }
-    problems.extend(table.list_problems(name));
+    problems.extend(parts.table.model_only_problems(name, "store"));
+    problems.extend(parts.table.list_problems(name));
     problems
 }
 

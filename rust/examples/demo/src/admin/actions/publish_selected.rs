@@ -1,10 +1,9 @@
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, BulkAction, Skip};
 use laravel::auth::Access;
+use laravel::lang;
 use laravel::rate_limit::Limit;
 use laravel::time::Timestamp;
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
@@ -22,9 +21,9 @@ impl BulkAction<PostResource> for PublishSelected {
 
     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
         definition
-            .label(Newsroom::PublishSelected)
+            .label("Publish")
             .requires_confirmation()
-            .modal_description(Newsroom::PublishSelectedDescription)
+            .modal_description("Readers see the selected posts that are ready at once.")
             .deselect_records_after_completion()
             .rate_limit(Limit::per_minute(10))
             .visible_with(|post| !post.published)
@@ -37,7 +36,7 @@ impl BulkAction<PostResource> for PublishSelected {
 
     async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
         if post.stage != Stage::Ready {
-            return Err(Skip(Newsroom::NotReady.message()).into());
+            return Err(Skip(lang::get!("not ready")).into());
         }
         let lock_version = post.lock_version + 1;
         post.update()

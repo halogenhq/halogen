@@ -64,8 +64,7 @@ func (r *Radio) Boolean() *Radio {
 	return r
 }
 
-// Descriptions shows a line under the labels of the options of their
-// values: words, or a catalog's label, which reads in the request's locale.
+// Descriptions shows a line under the labels of the options of their values.
 func (r *Radio) Descriptions[T i18n.Words](given map[string]T) *Radio {
 	r.descriptions = optionTextsOf("descriptions", given)
 
@@ -147,6 +146,9 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	if err != nil {
 		problems = append(problems, err)
 	}
+	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
+		problems = append(problems, err)
+	}
 	problems = append(problems, defaultProblem(column.Column, resolved.base.Default, r.allowed()))
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
@@ -161,6 +163,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	}
 	setFlags(map[**bool]bool{&radio.Boolean: r.boolean, &radio.Inline: r.inline, &radio.Nullable: isNullable(column.Type)})
 	input := resolved.input
+	input.Choice = true
 	withoutEmptyChoice(&input, column.Type, r.values())
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Radio: radio})
 

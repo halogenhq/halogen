@@ -82,9 +82,7 @@ If a user may open the page but not save it, they see the form read-only.
 
 This page opens at `/admin/products/{slug}/seo`. The slug can't be one that the record already uses, such as `edit`.
 
-:::go
-You may also change the text of the save button using `SubmitLabel("Save the count")`.
-:::
+To change the text of the save button, :rust[return it from `submit_label`, which receives the user, the record and the form's data]:go[call `SubmitLabel("Save the count")`].
 
 ### Writing the heading
 
@@ -96,13 +94,7 @@ By default, the heading is the page's title. You may write one from the record a
 
 ### Linking to the page
 
-:::rust
-Pass the record to the page's `url` to link to it from an action or a notification:
-:::
-
-:::go
-Add the page's slug to the record's View URL to link to it from an action or a notification:
-:::
+:rust[Pass the record to the page's `url`]:go[Pass the record to the page's `URL`] to link to it from an action or a notification:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/url]{meta='title="src/admin/links.rs"'}
 
@@ -137,14 +129,22 @@ A [relation manager](managing-relationships.md) usually sits below the record's 
 
 ::include[../../go/examples/shop/docs/resources/record-pages/relation/customers.go#resources/record-pages/4]{meta='title="admin/customers.go"'}
 
-The orders of customer 12 are then at `/admin/customers/12/orders`. To open the page, a user needs permission to view the customer and to list orders. The orders' policy decides what they can change there.
+The orders of customer 12 are then at `/admin/customers/12/orders`. The last part is the relation's name with dashes, so `support_tickets` becomes `support-tickets`. To open the page, a user needs permission to view the customer and to list orders. The orders' policy decides what they can change there.
 
-:::rust
-A manager with `is_visible` can't have its own page. Remove the hook, or keep the manager below the form.
-:::
+If the manager has :rust[`is_visible`]:go[`VisibleFunc`], the page follows it. A customer without the manager has no link to the page, and opening its address answers `404`.
+
+### Linking to the related records
+
+Use the resource's :rust[`relation_url`]:go[`RelationURL`] to link to this page from an action or a notification. Pass :rust[the manager as a type and the customer's route key]:go[the customer and the manager]:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/relation-url]{meta='title="src/admin/links.rs"'}
+
+::include[../../go/examples/shop/docs/resources/record-pages/relation/customers.go#resources/record-pages/relation-url]{meta='title="admin/links.go"'}
+
+:rust[This links to the `Admin` panel. Use `relation_url_in::<Support, OrdersRelationManager>` to choose another one.]:go[This links to the request's panel. Use `RelationURLIn` to choose another one.]
 
 :::go
-If the manager has `VisibleFunc`, the page follows it.
+If the resource has no page for the manager, you get an error.
 :::
 
 ## Moving the sub-navigation
@@ -173,8 +173,9 @@ These methods build a record's pages and arrange their links.
 | Save | `submit` | `SubmitFunc` | Write the validated data. |
 | Permission to open | `policy`, `authorize` | `VisibleFor` | Check another ability than the resource's View. |
 | Permission to save | `authorize_submit` | `SubmitFor` | Check another ability than the resource's Update. |
-| URL | `slug`, `url` | `Slug` | Change the path or link to the page. |
+| URL | `slug`, `url` | `Slug`, `URL` | Change the path or link to the page. |
+| Related records' URL | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | Link to a manager's page. |
 | Link | `navigation_label`, `navigation_icon` | `NavigationLabel`, `NavigationIcon` | Change the link's text and icon. |
 | Heading | `heading` | `HeadingFunc` | Write the heading from the record. |
 | Width | `max_content_width` | `MaxContentWidth` | Limit the width of the content. |
-| Button | Not available | `SubmitLabel` | Change the text of the button. |
+| Button | `submit_label` | `SubmitLabel` | Change the text of the button. |

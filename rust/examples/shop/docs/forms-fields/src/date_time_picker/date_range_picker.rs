@@ -162,30 +162,15 @@ pub mod minutes_step {
     }
 }
 
-pub mod seconds_step {
-    use crate::models::Product;
-    use halogen::form::{DateRangePicker, Form};
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            //#region forms/date-time-picker/date-range-picker-11
-            DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
-                .hours_step(6)
-                .seconds_step(15),
-            //#endregion forms/date-time-picker/date-range-picker-11
-        ))
-    }
-}
-
 pub mod calendar {
     use crate::models::Product;
     use halogen::form::{DateRangePicker, Form};
-    use laravel::time::{Weekday, civil};
+    use laravel::time::Weekday;
     pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/date-time-picker/date-range-picker-calendar
             DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
-                .first_day_of_week(Weekday::Monday)
-                .default_focused_date(civil::date(2027, 2, 14)),
+                .first_day_of_week(Weekday::Monday),
             //#endregion forms/date-time-picker/date-range-picker-calendar
         ))
     }

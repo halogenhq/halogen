@@ -7,6 +7,7 @@
 //! the generated code lives in the application's crate, and they change with the macros, outside the
 //! stability promise of the rest of the crate.
 
+pub use crate::accounts::app_authentication::remaining_recovery_codes;
 pub use crate::action::actions::ActionsSpec;
 pub use crate::action::bulk::{BulkActionsSpec, BulkOutcome};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
@@ -17,7 +18,6 @@ pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::activity_log::page::ActivityReach;
 pub use crate::activity_log::store::key_text;
 pub use crate::activity_log::timeline::opened_pages;
-pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::default_order::default_order;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection, relation_keys};
 #[cfg(feature = "dev-mcp")]
@@ -68,8 +68,8 @@ pub use crate::resource::engine::links::{JoinRowValues, LinkFact};
 pub use crate::resource::engine::list::Listed;
 pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 pub use crate::resource::engine::managers::{
-    BoundRelation, LINKED, ManagesRelation, add_join_rows, exchange_actions, join_row_problems, join_row_schema,
-    link_actions, link_problems, needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
+    BoundRelation, LINKED, ManagesRelation, add_join_rows, join_row_problems, join_row_schema, link_actions,
+    link_problems, needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
 };
 pub use crate::resource::engine::model::ModelFacts;
 pub use crate::resource::engine::options::{
@@ -666,6 +666,12 @@ pub fn action_url(url: String, action: &str, key: &(impl laravel::url::RoutePara
         .append_pair("record", &key.to_route_param())
         .finish();
     format!("{url}?{query}")
+}
+
+/// The URL of a record's relation page: `view`, the URL of its View page, then the slug of the relation
+/// named `relationship`.
+pub fn relation_url(view: &str, relationship: &str) -> String {
+    format!("{view}/{}", crate::page::relation_slug(relationship))
 }
 
 /// A JSON value as a query string's text.

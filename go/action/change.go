@@ -20,9 +20,8 @@ type Change struct {
 	secret        bool
 }
 
-// NewChange returns the change of name, labelled label, words or a catalog's
-// label, from before to after, each a value that encodes as JSON, nil for
-// none:
+// NewChange returns the change of name, labelled label, from before to after,
+// each a value that encodes as JSON, nil for none:
 //
 //	action.NewChange("roles", "Roles", had, has)
 func NewChange[L i18n.Words](name string, label L, before, after any) *Change {

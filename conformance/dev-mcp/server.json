@@ -33,7 +33,7 @@
                             "properties": {
                                 "page": {
                                     "type": "string",
-                                    "description": "The page's path in the docs, such as `forms/text-input` or `shared/glossary`."
+                                    "description": "The page's path in the docs, such as `forms/text-input` or `reference/glossary`."
                                 },
                                 "title": { "type": "string", "description": "The page's title." },
                                 "heading": {
@@ -68,7 +68,7 @@
                 "properties": {
                     "page": {
                         "type": "string",
-                        "description": "The page's path in the docs, such as `forms/text-input` or `shared/glossary`."
+                        "description": "The page's path in the docs, such as `forms/text-input` or `reference/glossary`."
                     },
                     "heading": {
                         "type": "string",
@@ -84,7 +84,7 @@
                 "properties": {
                     "page": {
                         "type": "string",
-                        "description": "The page's path in the docs, such as `forms/text-input` or `shared/glossary`."
+                        "description": "The page's path in the docs, such as `forms/text-input` or `reference/glossary`."
                     },
                     "title": { "type": "string", "description": "The page's title." },
                     "markdown": { "type": "string", "description": "The page or the section." }
@@ -550,6 +550,19 @@
                                             "id": { "type": "string", "description": "The icon set's ID." }
                                         },
                                         "required": ["id"],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "untranslated": {
+                                    "type": "array",
+                                    "description": "The words that have no translation, by the locale that they lack it in. They are advice, and no problem.",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "locale": { "type": "string", "description": "The locale, such as `vi`." },
+                                            "words": { "type": "array", "items": { "type": "string" } }
+                                        },
+                                        "required": ["locale", "words"],
                                         "additionalProperties": false
                                     }
                                 },

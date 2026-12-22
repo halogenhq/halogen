@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use laravel::cache::{self, Lock};
+use laravel::context;
 use laravel::db::{self, Connection};
 use laravel::queue::{self, BatchId};
 use laravel::time::ToSpan;
@@ -80,7 +81,7 @@ pub struct ImportedRow<'a> {
 
 /// How long a row of an import that resolves its record waits for another row of the same record,
 /// and holds the record's lock at most.
-pub const RECORD_LOCK_SECONDS: i64 = 60;
+pub(crate) const RECORD_LOCK_SECONDS: i64 = 60;
 
 /// The lock of the record whose `column` holds `value` among the records of the resource at `slug`,
 /// which a row of an import holds while it finds that record and updates or creates it: the rows of
@@ -305,7 +306,19 @@ impl QueuedImport {
             Ok(())
         })
         .await?;
-        run.step("forget", self.discard()).await
+        run.step("forget", self.discard()).await?;
+        // The run has ended for the panel's pages once its store says so, after this returns.
+        let (import, user) = (self.clone(), user.clone());
+        context::on_finish(move || async move { import.tell_progress(&user).await });
+        Ok(())
+    }
+
+    // The last chunk's progress comes before the run ends.
+    pub(super) async fn tell_progress<U: PanelUser>(&self, user: &U) -> laravel::Result<()> {
+        self.workplace.enter();
+        let panel = crate::panel::current::<U>().await?;
+        crate::action::queued::progressed(&panel, user, &self.id).await;
+        Ok(())
     }
 
     /// Deletes the import's work files and the record of its rows, as a run that finished, that was

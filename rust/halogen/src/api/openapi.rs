@@ -24,14 +24,19 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -
     let json = match panel.ai.openapi.get() {
         Some(json) => json.clone(),
         None => {
-            let json = serde_json::to_string(&crate::i18n::in_fallback_locale(|| document(&panel))?)?;
+            let json = serde_json::to_string(&document(&panel)?)?;
             panel.ai.openapi.get_or_init(|| json).clone()
         }
     };
     Ok(([(header::CONTENT_TYPE, "application/json")], json).into_response())
 }
 
+/// The API's document, in English whatever the reader's locale, as it answers every client.
 pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<OpenApi> {
+    crate::i18n::in_locale(crate::i18n::FALLBACK, || describe(panel))
+}
+
+fn describe<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<OpenApi> {
     let mut components = Components::default();
     components.security_schemes.insert(
         BEARER.to_owned(),

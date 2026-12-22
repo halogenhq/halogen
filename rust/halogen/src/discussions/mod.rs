@@ -93,6 +93,7 @@ use crate::panel::{AnyPanel, RowsPlace};
 pub(crate) struct Discussions<U> {
     pub(crate) store: Arc<dyn UserDiscussions<U>>,
     pub(crate) notify: Arc<dyn Fn(Vec<U>, DiscussionDelivery) -> crate::resource::BoxFuture<'static, ()> + Send + Sync>,
+    pub(crate) preferred_locale: fn(&U) -> Option<String>,
     pub(crate) mail: Option<DiscussionMail<U>>,
 }
 
@@ -101,6 +102,7 @@ impl<U> Clone for Discussions<U> {
         Self {
             store: Arc::clone(&self.store),
             notify: Arc::clone(&self.notify),
+            preferred_locale: self.preferred_locale,
             mail: self.mail.clone(),
         }
     }

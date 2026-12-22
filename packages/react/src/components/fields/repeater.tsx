@@ -111,11 +111,7 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
             <div role="group" aria-labelledby={`${id}-legend`} className="grid grid-cols-1 gap-3">
                 {count > 0 && body}
                 {can.add && (
-                    <AddButton
-                        id={count === 0 ? id : undefined}
-                        alignment={component.addActionAlignment}
-                        onClick={() => add(count)}
-                    >
+                    <AddButton id={count === 0 ? id : undefined} onClick={() => add(count)}>
                         {addActionLabel ?? t('forms.fields.repeater.add', { label })}
                     </AddButton>
                 )}
@@ -186,7 +182,6 @@ function CardItem({ collapsed, addsBetween, ...props }: RowProps & { collapsed: 
                     collapsible={!!component.collapsible}
                     collapsed={collapsed}
                     compact={!!component.compact}
-                    truncate={!component.withoutItemLabelTruncation}
                     invalid={invalid}
                 >
                     {content}
@@ -218,7 +213,14 @@ function TableItem(props: RowProps) {
                 </TableCell>
             )}
             {cells.map((cell, column) => (
-                <TableCell key={column} className={cn('align-top', component.compact ? 'p-1' : 'px-2 py-2')}>
+                <TableCell
+                    key={column}
+                    className={cn(
+                        'align-top',
+                        component.compact ? 'p-1' : 'px-2 py-2',
+                        CELL_ALIGNMENTS[component.table?.[column]?.alignment ?? 'start'],
+                    )}
+                >
                     {context.renderItems(cell, columns, context)}
                 </TableCell>
             ))}
@@ -266,6 +268,13 @@ function RepeaterTable({
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
+// A text is aligned within its input, and a toggle or a checkbox within the cell.
+const CELL_ALIGNMENTS: Record<Alignment, string> = {
+    start: '',
+    center: 'text-center [&_input]:text-center [&_[data-orientation=horizontal]]:justify-center [&_[data-slot=field-content]]:flex-none',
+    end: 'text-end [&_input]:text-end [&_[data-orientation=horizontal]]:justify-end [&_[data-slot=field-content]]:flex-none',
+};
+
 const CONTROL_ROW = 'flex h-control items-center';
 
 // The width is the column's minimum too, so that a narrow form scrolls the table sideways rather than squeeze a
@@ -300,7 +309,6 @@ type ItemProps = {
     collapsible: boolean;
     collapsed: boolean;
     compact?: boolean;
-    truncate?: boolean;
     // One of the item's fields has an error, which expands it.
     invalid: boolean;
     // The error of the item itself, such as one that isn't an object.
@@ -317,7 +325,6 @@ export function RepeaterItem({
     collapsible,
     collapsed,
     compact,
-    truncate = true,
     invalid,
     error,
     errorId,
@@ -360,10 +367,7 @@ export function RepeaterItem({
             >
                 {handle}
                 {icon}
-                <span
-                    id={headingId}
-                    className={cn('min-w-0 flex-1 text-sm font-medium', truncate ? 'truncate' : 'break-words')}
-                >
+                <span id={headingId} className="min-w-0 flex-1 truncate text-sm font-medium">
                     {heading}
                 </span>
                 {actions}

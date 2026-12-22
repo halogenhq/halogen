@@ -30,8 +30,8 @@ func ItemsForProcessing(inputs []bind.Input, values map[string]any) error {
 			continue
 		}
 		list, _ := values[input.Field.Column].([]any)
-		if most := input.Items.MaxItemsForProcessing; most > 0 && len(list) > most {
-			return web.Errorf(http.StatusRequestEntityTooLarge, "The `%s` field processes at most %d items.", input.Field.Column, most)
+		if most := input.Items.MaxItemsForProcessing; most != nil && len(list) > *most {
+			return web.Errorf(http.StatusRequestEntityTooLarge, "The `%s` field processes at most %d items.", input.Field.Column, *most)
 		}
 		for _, value := range input.Items.In(input.Field.Column, values[input.Field.Column]) {
 			item, _ := value.(map[string]any)
@@ -221,9 +221,9 @@ func validateList(ctx context.Context, field bind.Input, list []any, operation s
 		list[index] = item
 	}
 	for _, kind := range items.Kinds {
-		if kind.MaxItems > 0 && counts[kind.Block] > kind.MaxItems {
-			message := strings.NewReplacer(":max", strconv.Itoa(kind.MaxItems), ":label", kind.Label.Message(ctx))
-			invalid.Add(column, messages.Attribute(message.Replace(messages.Choice(ctx, "validation.max_blocks", kind.MaxItems)), attribute))
+		if most := kind.MaxItems; most != nil && counts[kind.Block] > *most {
+			message := strings.NewReplacer(":max", strconv.Itoa(*most), ":label", kind.Label.Message(ctx))
+			invalid.Add(column, messages.Attribute(message.Replace(messages.Choice(ctx, "validation.max_blocks", *most)), attribute))
 		}
 	}
 	for _, failure := range distinct(ctx, column, items, list) {

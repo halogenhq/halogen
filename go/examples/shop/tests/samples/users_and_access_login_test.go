@@ -10,7 +10,6 @@ import (
 
 	limit "shop/docs/users-and-access/login/limit"
 	timebox "shop/docs/users-and-access/login/timebox"
-	"shop/models"
 	"shop/policies"
 )
 
@@ -19,18 +18,9 @@ func TestTheLoginPanelsBoot(t *testing.T) {
 	halogentest.AssertPanelBoots(t, timebox.Panel().Renderer(react.New()))
 }
 
-func TestTheBootRefusesASlugOfTwoSegmentsAndAnEmptyTimebox(t *testing.T) {
-	for _, tc := range []struct {
-		panel *halogen.Panel[models.User]
-		want  string
-	}{
-		{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).LoginRouteSlug("sign/in"), "isn't one path segment"},
-		{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Timebox(0), "isn't positive"},
-	} {
-		err := tc.panel.Check()
-		if err == nil || !strings.Contains(err.Error(), tc.want) {
-			t.Errorf("the boot error %v doesn't say %q", err, tc.want)
-		}
-		t.Log(err)
+func TestTheBootRefusesAnEmptyTimebox(t *testing.T) {
+	err := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Timebox(0).Check()
+	if err == nil || !strings.Contains(err.Error(), "isn't positive") {
+		t.Errorf("the boot error is %v", err)
 	}
 }

@@ -7,10 +7,12 @@ package richcontent
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"strings"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -22,8 +24,7 @@ type Block interface {
 	// BlockID is what the content stores as the block's type, unique among
 	// an editor's blocks.
 	BlockID() string
-	// BlockLabel is what the custom blocks tool and the block's modal call
-	// it, words or a catalog's label, which reads in the request's locale.
+	// BlockLabel is what the custom blocks tool and the block's modal call it,.
 	BlockLabel() i18n.Label
 	// BlockIcon is the icon beside its label in the custom blocks tool.
 	BlockIcon() schema.Icon
@@ -54,10 +55,14 @@ type Extension struct {
 	Marks    map[string][]string
 }
 
+type textColorBinding = richtext.TextColorBinding
+
 // TextColor is a color of a rich editor's text color tool: the key that the
 // content stores in data-color, the tool's label, and the CSS color of the
 // text in light mode and, unless Dark sets another, in dark mode.
 type TextColor struct {
+	textColorBinding
+
 	name      string
 	label     string
 	color     string
@@ -70,7 +75,7 @@ type TextColor struct {
 //
 //	richcontent.NewTextColor("brand", "Brand", "#0369a1").Dark("#7dd3fc")
 func NewTextColor(name, label, color string) *TextColor {
-	c := &TextColor{name: name, label: label, color: color, darkColor: color}
+	c := newTextColor(name, label, color, color)
 	if name == "" || strings.Trim(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") != "" {
 		c.problems = append(c.problems, fmt.Errorf("the text color %q needs a name of ASCII letters, digits, - and _", name))
 	}
@@ -87,31 +92,18 @@ func (c *TextColor) Dark(color string) *TextColor {
 	return c
 }
 
-// Name returns the key that the content stores.
-func (c *TextColor) Name() string {
-	return c.name
-}
-
-// Problems returns what is wrong with the color, nil when nothing is.
-func (c *TextColor) Problems() []error {
-	var problems []error
-	for _, problem := range c.problems {
-		if problem != nil {
-			problems = append(problems, problem)
+func newTextColor(name, label, color, darkColor string) *TextColor {
+	c := &TextColor{name: name, label: label, color: color, darkColor: darkColor}
+	c.textColorBinding = func() (schema.TextColor, error) {
+		offered := schema.TextColor{Name: c.name, Color: c.color, DarkColor: c.darkColor}
+		if c.label != "" {
+			offered.Label = &c.label
 		}
+
+		return offered, errors.Join(c.problems...)
 	}
 
-	return problems
-}
-
-// Schema returns the color as an editor's schema offers it.
-func (c *TextColor) Schema() schema.TextColor {
-	color := schema.TextColor{Name: c.name, Color: c.color, DarkColor: c.darkColor}
-	if c.label != "" {
-		color.Label = &c.label
-	}
-
-	return color
+	return c
 }
 
 // The editor styles the text the same in either mode.
@@ -143,7 +135,7 @@ func DefaultTextColors() []*TextColor {
 		{"violet", "#7c3aed", "#a78bfa"},
 		{"pink", "#db2777", "#f472b6"},
 	} {
-		colors = append(colors, &TextColor{name: c[0], color: c[1], darkColor: c[2]})
+		colors = append(colors, newTextColor(c[0], "", c[1], c[2]))
 	}
 
 	return colors

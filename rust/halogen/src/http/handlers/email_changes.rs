@@ -3,8 +3,8 @@ use laravel::mail::Address;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
-use crate::auth::email_change::{Link, REVERT_HOURS, VERIFICATION_MINUTES, block, in_turn, is_blocked};
-use crate::auth::{HasEmailChangeVerification, user_param};
+use crate::accounts::email_change::{Link, REVERT_HOURS, VERIFICATION_MINUTES, block, in_turn, is_blocked};
+use crate::accounts::{HasEmailChangeVerification, user_param};
 use crate::events::{EmailChangeReverted, EmailChanged, dispatch_security};
 use crate::http::handlers::dashboard;
 use crate::http::throttle;

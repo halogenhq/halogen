@@ -10,16 +10,10 @@ import {
     zoneNote,
     type Parts,
 } from '@halogenhq/core/date-time';
-import {
-    createDatePickerController,
-    DatePicker,
-    DatePickerContent,
-    DatePickerInput,
-    DatePickerTrigger,
-} from '@ui-sdk/react/date-picker';
+import { DatePicker, DatePickerContent, DatePickerInput, DatePickerTrigger } from '@ui-sdk/react/date-picker';
 import { TimeInput } from '@ui-sdk/react/time-input';
 import { CalendarIcon } from 'lucide-react';
-import { useMemo, useState, type ChangeEvent, type CSSProperties } from 'react';
+import { useState, type ChangeEvent, type CSSProperties } from 'react';
 import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
@@ -133,8 +127,7 @@ function CalendarPicker(props: CalendarPickerProps) {
     const { component, id, label, value, onChange, onBlur, describedBy, invalid, disabled, zone } = props;
     const t = useTranslator();
     const locale = useFormattingLocale();
-    const controller = useMemo(() => createDatePickerController(), []);
-    const { defaultFocusedDate: focused, prefixIcon, suffixIcon } = component;
+    const { prefixIcon, suffixIcon } = component;
 
     return (
         <DatePicker
@@ -142,9 +135,7 @@ function CalendarPicker(props: CalendarPickerProps) {
             value={value}
             onValueChange={(next) => onChange(typeof next === 'string' ? next : null)}
             {...calendarProps(component, zone)}
-            defaultMonth={(value ?? focused)?.slice(0, 7)}
-            controller={controller}
-            onOpenChangeComplete={(open) => open && value === null && focused && controller.focus(focused)}
+            defaultMonth={value?.slice(0, 7)}
             disabled={disabled}
             readOnly={component.readOnly ?? undefined}
         >
@@ -191,7 +182,7 @@ export function calendarProps(component: DateTimePicker, zone: string) {
         max: component.maxDate ?? undefined,
         unavailable: component.disabledDates?.length ? component.disabledDates : undefined,
         weekStartsOn: component.firstDayOfWeek ?? undefined,
-        closeOnSelect: !component.withoutClosingOnDateSelection,
+        closeOnSelect: true,
         timeZone: component.withoutTime || component.withoutTimezone ? undefined : zone,
     };
 }
@@ -217,20 +208,17 @@ type TimeControlProps = {
     disabled: boolean;
 };
 
-// A seconds step keeps the segments rather than list every second, and the server checks it.
 export function TimeControl(props: TimeControlProps) {
     const { component, label, id, value, onChange, onBlur, describedBy, invalid, disabled } = props;
     const t = useTranslator();
     const locale = useFormattingLocale();
     const name = id ? undefined : t('forms.fields.date.time', { label });
     const readOnly = component.readOnly ?? undefined;
-    const hoursStep = 'hoursStep' in component ? component.hoursStep : null;
     const { minutesStep, withoutSeconds } = component;
     const bounds = 'minTime' in component ? { min: component.minTime, max: component.maxTime } : {};
-    const secondsStep = 'secondsStep' in component ? component.secondsStep : null;
 
-    if ((hoursStep || minutesStep) && !secondsStep) {
-        const times = steppedTimes(hoursStep ?? 1, minutesStep ?? 1, bounds.min, bounds.max);
+    if (minutesStep) {
+        const times = steppedTimes(minutesStep, bounds.min, bounds.max);
         const current = value === null ? null : withSeconds(value);
         const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
         const items = (current === null || times.includes(current) ? times : [current, ...times].sort()).map(

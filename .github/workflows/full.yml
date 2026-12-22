@@ -47,6 +47,15 @@ jobs:
       round: full
       copies: full-copies
 
+  php:
+    needs: copies
+    permissions:
+      contents: read
+    uses: ./.github/workflows/php.yml
+    with:
+      round: full
+      copies: full-copies
+
   e2e:
     needs: copies
     permissions:
@@ -82,7 +91,7 @@ jobs:
             --remap '^https://halogenhq\.dev/(?:(?:rust|go)/)?docs/main/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/index.md'
             --remap '^https://halogenhq\.dev/(?:(?:rust|go)/)?docs/main/([a-z0-9-]+)/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/$2.md'
             'docs/**/*.md' README.md CHANGELOG.md .github/SECURITY.md .github/CONTRIBUTING.md
-            contract/README.md conformance/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
+            contract/README.md conformance/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md php/README.md
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
             rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
             go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
@@ -115,7 +124,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: laravel/rust
-          ref: v0.4.0
+          ref: v0.5.0
           path: skeleton
           sparse-checkout: /rustfmt.toml
           sparse-checkout-cone-mode: false
@@ -163,8 +172,6 @@ jobs:
           npm install --save-dev "$RUNNER_TEMP"/halogenhq-*.tgz @inertiajs/core vitest @testing-library/dom axe-core jsdom
           npm test
       - run: cp rust/rust-toolchain.toml plugin-rust/rust/
-      # Laravel's 0.x, until 0.5 is tagged (D75).
-      - run: mkdir plugin-rust/rust/.cargo && cp .github/laravel-rust-0.x.toml plugin-rust/rust/.cargo/config.toml
       - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
         working-directory: plugin-rust/rust
       - run: cargo fmt --all --check

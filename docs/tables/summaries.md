@@ -42,9 +42,7 @@ error[E0277]: a stat or a trend can't add up a column of type `String`
 ```
 :::
 
-:::go
-A column that holds a `numeric.Decimal` doesn't take a sum or an average either. Use an integer or a floating-point column.
-:::
+On a decimal column, such as a price, both are exact. The average has as many decimals as the prices, so 10.10 and 10.15 average 10.13.
 
 ## Showing a range or a count
 

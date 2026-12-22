@@ -6,8 +6,6 @@ import (
 	translatable "github.com/spatie/laravel-translatable-go"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-
-	"halogenhq.dev/halogen/i18n"
 )
 
 // Edition is one of the newsletter's editions, which a reader subscribes to.
@@ -54,8 +52,17 @@ const (
 var SubscriberSources = []SubscriberSource{SubscriberSourceWebsite, SubscriberSourcePanel, SubscriberSourceImport}
 
 // Label names the source in the staff member's language.
-func (s SubscriberSource) Label() i18n.Label {
-	return Records.Label("subscribers.sources." + string(s))
+func (s SubscriberSource) Label() string {
+	switch s {
+	case SubscriberSourceWebsite:
+		return "Website"
+	case SubscriberSourcePanel:
+		return "Panel"
+	case SubscriberSourceImport:
+		return "Import"
+	}
+
+	return string(s)
 }
 
 // SubscriberTag is what an issue's editor's note fills in for each reader it

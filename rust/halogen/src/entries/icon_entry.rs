@@ -4,8 +4,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{EntryBase, EntrySpec, entry, entry_component, form_entry};
-use crate::i18n::{CatalogLabels, Label};
-use crate::model_column::{Boolean, ModelColumn};
+use crate::i18n::{KeyLabels, Label};
+use crate::model_column::{Boolean, MappedValue, ModelColumn};
 use crate::schema::{self, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
 
 /// Shows the record's value of a column as an icon, as an [`IconColumn`](crate::table::IconColumn)
@@ -31,7 +31,7 @@ pub struct IconEntry<M, V> {
 struct IconEntrySpec {
     entry: EntryBase,
     builtin: schema::IconEntry,
-    labels: CatalogLabels<Value>,
+    labels: KeyLabels<Value>,
 }
 
 impl<M, V> std::fmt::Debug for IconEntry<M, V> {
@@ -47,7 +47,7 @@ impl<M, V> IconEntry<M, V> {
             spec: IconEntrySpec {
                 entry: EntryBase::new(column.name()),
                 builtin: schema::IconEntry::default(),
-                labels: CatalogLabels::default(),
+                labels: KeyLabels::default(),
             },
             model: PhantomData,
         }
@@ -105,12 +105,9 @@ impl<M, V> IconEntry<M, V> {
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn icons<K: Into<V>>(mut self, icons: impl IntoIterator<Item = (K, Icon)>) -> Self
-    where
-        V: Serialize,
-    {
+    pub fn icons<K: MappedValue<V, Kind>, Kind>(mut self, icons: impl IntoIterator<Item = (K, Icon)>) -> Self {
         for (value, icon) in icons {
-            let value = self.spec.json(value.into());
+            let value = self.spec.json(value.into_mapped());
             self.spec.builtin.icons.retain(|entry| entry.value != value);
             self.spec.builtin.icons.push(ValueIcon { value, icon });
         }
@@ -124,12 +121,9 @@ impl<M, V> IconEntry<M, V> {
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn colors<K: Into<V>>(mut self, colors: impl IntoIterator<Item = (K, Color)>) -> Self
-    where
-        V: Serialize,
-    {
+    pub fn colors<K: MappedValue<V, Kind>, Kind>(mut self, colors: impl IntoIterator<Item = (K, Color)>) -> Self {
         for (value, color) in colors {
-            let value = self.spec.json(value.into());
+            let value = self.spec.json(value.into_mapped());
             self.spec.builtin.colors.retain(|entry| entry.value != value);
             self.spec.builtin.colors.push(ValueColor { value, color });
         }
@@ -137,20 +131,19 @@ impl<M, V> IconEntry<M, V> {
     }
 
     /// Names each value's icon, as in `Status::options()`: the label shows beside the icon, or on
-    /// hover and focus of it with [`icon_only`](Self::icon_only), and assistive technology reads it.
-    /// A catalog's key reads in the request's locale. A later label for the same value replaces the
-    /// earlier one.
+    /// hover and focus of it with [`icon_only`](Self::icon_only), and assistive technology reads
+    /// it. A later label for the same value replaces the earlier one.
     ///
     /// # Panics
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn labels<K: Into<V>, L: Into<Label>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
-    where
-        V: Serialize,
-    {
+    pub fn labels<K: MappedValue<V, Kind>, L: Into<Label>, Kind>(
+        mut self,
+        labels: impl IntoIterator<Item = (K, L)>,
+    ) -> Self {
         for (value, label) in labels {
-            let value = self.spec.json(value.into());
+            let value = self.spec.json(value.into_mapped());
             self.spec.builtin.labels.retain(|entry| entry.value != value);
             let label = self.spec.labels.add(value.clone(), label.into());
             self.spec.builtin.labels.push(ValueLabel { value, label });
@@ -259,6 +252,19 @@ mod tests {
         assert!(title.get("boolean").is_none());
         assert_eq!(title["icons"], json!([{ "value": "draft", "icon": "eye" }]));
         assert_eq!(title["colors"], json!([{ "value": "draft", "color": "gray" }]));
+    }
+
+    #[test]
+    fn a_lists_items_have_their_own_icons_colors_and_labels() {
+        let tags = schema(
+            &IconEntry::new(Post::TAGS)
+                .icons([("rust", Icon::Code)])
+                .colors([("rust", Color::Info)])
+                .labels([("rust", "Rust")]),
+        );
+        assert_eq!(tags["icons"], json!([{ "value": "rust", "icon": "code" }]));
+        assert_eq!(tags["colors"], json!([{ "value": "rust", "color": "info" }]));
+        assert_eq!(tags["labels"], json!([{ "value": "rust", "label": "Rust" }]));
     }
 
     #[test]

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 
 	"go.laravel.com/auth"
@@ -16,7 +17,7 @@ func TestTheEmailLeadsToThePageTheUserReachesTheDiscussionThrough(t *testing.T) 
 	if email.Title != "Ann mentioned you" || email.Action != "Open" || email.URL != "/admin/posts/1/edit" {
 		t.Errorf("the email reads %+v", email)
 	}
-	if message := email.Build(); message.Subject != "Ann mentioned you" || message.View != "halogen-admin::mail.discussion" {
+	if message := email.Build(langtest.Words{}.In(t, "en")); message.Subject != "Ann mentioned you" || message.View != "halogen-admin::mail.discussion" {
 		t.Errorf("the email builds %+v", message)
 	}
 }

@@ -458,7 +458,7 @@ impl BulkOutcome {
     /// Counts a [`BulkCollectionAction`]'s run whose `handle` failed with `error` on the records of
     /// `keys`, which it rolled back: each failed, for `error`'s reason when it is a [`Fail`] or a
     /// client error, such as `abort_with(409, "..")`.
-    pub fn fail_all(&mut self, keys: &[String], error: &laravel::Error) {
+    pub(crate) fn fail_all(&mut self, keys: &[String], error: &laravel::Error) {
         let reason = reason_of(error);
         for key in keys {
             self.set(key, None, RecordOutcome::Failed(reason.clone()));
@@ -469,7 +469,7 @@ impl BulkOutcome {
     /// key is `failed`, which `error` came from, failed for its reason, and the run's other records
     /// of `keys`, those it ran on and those it didn't get to, weren't attempted, for that reason. The
     /// records it skipped stay rejected.
-    pub fn roll_back(&mut self, keys: &[String], failed: Option<&str>, error: &laravel::Error) {
+    pub(crate) fn roll_back(&mut self, keys: &[String], failed: Option<&str>, error: &laravel::Error) {
         let reason = reason_of(error);
         for key in keys {
             let outcome = match (Some(key.as_str()) == failed, self.outcome(key)) {
@@ -657,7 +657,17 @@ impl<R: ModelResource> BulkActions<R> {
     ///
     /// When the toolbar shows the export already.
     pub fn add_export(self) -> Self {
-        self.add_record_less(RecordLessAction::builtin(BuiltinActionName::Export))
+        self.add_export_with(|definition| definition)
+    }
+
+    /// Adds the export as [`add_export`](Self::add_export) does, with its trigger and its dialog's words as `configure`
+    /// changes them: `actions.add_export_with(|definition| definition.label("Download the list"))`.
+    ///
+    /// # Panics
+    ///
+    /// When the toolbar shows the export already.
+    pub fn add_export_with(self, configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>) -> Self {
+        self.add_record_less(RecordLessAction::builtin_with(BuiltinActionName::Export, configure))
     }
 
     /// Adds the import that the resource's `fn import` configures, as
@@ -667,7 +677,17 @@ impl<R: ModelResource> BulkActions<R> {
     ///
     /// When the toolbar shows the import already.
     pub fn add_import(self) -> Self {
-        self.add_record_less(RecordLessAction::builtin(BuiltinActionName::Import))
+        self.add_import_with(|definition| definition)
+    }
+
+    /// Adds the import as [`add_import`](Self::add_import) does, with its trigger and its dialog's words as `configure`
+    /// changes them: `actions.add_import_with(|definition| definition.label("Add from a file"))`.
+    ///
+    /// # Panics
+    ///
+    /// When the toolbar shows the import already.
+    pub fn add_import_with(self, configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>) -> Self {
+        self.add_record_less(RecordLessAction::builtin_with(BuiltinActionName::Import, configure))
     }
 
     fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
@@ -1122,12 +1142,12 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
 
     /// Whether the action destroys or unlinks the records it runs on (see
     /// [`ActionDefinition::destructive`]).
-    pub fn is_destructive(&self) -> bool {
+    pub(crate) fn is_destructive(&self) -> bool {
         self.destructive
     }
 
     /// Whether a run offers to put back the fields that it changed (see [`ActionDefinition::undoable`]).
-    pub fn is_undoable(&self) -> bool {
+    pub(crate) fn is_undoable(&self) -> bool {
         self.undoable
     }
 
@@ -1149,7 +1169,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
 
     /// Whether the action is a [`BulkCollectionAction`], whose `handle` takes every allowed record at
     /// once.
-    pub fn is_all_records(&self) -> bool {
+    pub(crate) fn is_all_records(&self) -> bool {
         self.all_records
     }
 
@@ -1173,10 +1193,19 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         Ok(self.is_offered(record) && self.runner.authorize(user, record).await?.allowed())
     }
 
+    // What `authorize` answers alone, whether or not the record shows the action.
+    pub(crate) async fn is_authorized(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        Ok(self.runner.authorize(user, record).await?.allowed())
+    }
+
     /// Why `user` may not run the action on `record`, as its outcome: rejected when its `visible`
     /// closure hides it or its `disabled` closure disables it, or with the denial's message when
     /// `authorize` denies it. None when the user may run it.
-    pub async fn rejection(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Option<RecordOutcome>> {
+    pub(crate) async fn rejection(
+        &self,
+        user: &U,
+        record: &ErasedRecord<'_>,
+    ) -> laravel::Result<Option<RecordOutcome>> {
         if !self.is_offered(record) {
             return Ok(Some(RecordOutcome::Rejected(None)));
         }
@@ -1230,7 +1259,7 @@ impl<U: PanelUser> BulkRecordAction<U> {
     /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
     /// hasn't given recently is a `423`.
     pub(crate) async fn throttle(&self, user: &U, slug: &str, check: Option<&Precognition>) -> laravel::Result<()> {
-        crate::auth::confirmation::require::<U>(&self.schema, None, check).await?;
+        crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
         if self.queued && super::queued::is_running() {
             return Ok(());
         }

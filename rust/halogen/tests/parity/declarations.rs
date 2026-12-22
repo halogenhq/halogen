@@ -1016,9 +1016,7 @@ fn date_time_picker_calendar() -> Vec<Built> {
                         .prefix_icon(Icon::Calendar),
                     DatePicker::new(Post::embargo_on)
                         .first_day_of_week(Weekday::Monday)
-                        .disabled_dates([civil::date(2026, 12, 25)])
-                        .default_focused_date(civil::date(2026, 12, 1))
-                        .without_closing_on_date_selection(),
+                        .disabled_dates([civil::date(2026, 12, 25)]),
                     DateTimePicker::new(Post::created_at).native().disabled(),
                 ))
                 .to_schema(),
@@ -1291,11 +1289,8 @@ fn list_items() -> Vec<Built> {
                     .block(ContentBlock::figure.icon(Icon::Image).group("Media"), |block| {
                         block.components((TextInput::new(Figure::caption),))
                     })
-                    .block_picker_columns(2)
-                    .block_picker_width(Width::Large)
                     .searchable()
                     .block_icons()
-                    .without_block_numbers()
                     .add_action_label("Add a block"),))
                 .to_schema(),
         ),
@@ -1352,11 +1347,9 @@ fn list_modes() -> Vec<Built> {
                     .grid(2)
                     .item_label(Credit::name)
                     .item_numbers()
-                    .without_item_label_truncation()
                     .reorderable_with_buttons()
                     .requires_delete_confirmation()
-                    .extra_item_actions([ClientAction::copy("Copy name", Credit::name)])
-                    .add_action_alignment(Alignment::End),))
+                    .extra_item_actions([ClientAction::copy("Copy name", Credit::name)]),))
                 .to_schema(),
         ),
         Built::form(
@@ -1382,10 +1375,8 @@ fn list_modes() -> Vec<Built> {
                         block.components((TextInput::new(Quote::text),))
                     })
                     .add_between()
-                    .add_action_alignment(Alignment::Center)
                     .reorderable_with_buttons()
-                    .requires_delete_confirmation()
-                    .without_block_label_truncation(),))
+                    .requires_delete_confirmation(),))
                 .to_schema(),
         ),
         Built::form(
@@ -2573,7 +2564,6 @@ fn action_presentation() -> Vec<Built> {
                     .add::<Duplicate>()
                     .group(ActionGroup::new().label("Danger zone").add::<Unpublish>())
                     .dropdown_placement(DropdownPlacement::TopStart)
-                    .dropdown_width(Width::Small)
                     .max_height(240),
             ),
         )),
@@ -3055,10 +3045,8 @@ fn select_choices() -> Vec<Built> {
                     .descriptions([("draft", "Only the staff can read it.")])
                     .icons([("published", Icon::Globe)])
                     .searchable()
-                    .search_prompt("Type a status")
-                    .no_search_results_message("No such status.")
+                    .empty_message("No such status.")
                     .position(SelectPosition::Top)
-                    .without_option_label_wrapping()
                     .prefix("Now")
                     .suffix_icon(Icon::Info),))
                 .to_schema(),
@@ -3082,6 +3070,62 @@ fn select_choices() -> Vec<Built> {
                 .to_schema(),
         ),
     ]
+}
+
+fn choice_defaults() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                Select::new(Post::author_id)
+                    .label("Author")
+                    .options([(1, "Ada"), (2, "Grace")])
+                    .default(2),
+                Radio::new(Post::reading_time)
+                    .options([(5, "Five minutes"), (10, "Ten minutes")])
+                    .default(5),
+            ))
+            .to_schema(),
+    )]
+}
+
+fn zero_limits() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                TagsInput::new(Post::tags).max_items(0),
+                Repeater::new(Post::credits)
+                    .max_items(0)
+                    .schema(|item: Form<Credit>| item.components((TextInput::new(Credit::name).required(),))),
+            ))
+            .to_schema(),
+    )]
+}
+
+fn repeated_setters() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                TextInput::new(Post::category)
+                    .max_length(40)
+                    .max_length(20)
+                    .datalist(["Rust"])
+                    .datalist(["Laravel"]),
+                DatePicker::new(Post::embargo_on)
+                    .min_date(civil::date(2026, 1, 1))
+                    .min_date(civil::date(2025, 1, 1))
+                    .max_date(civil::date(2026, 12, 31))
+                    .max_date(civil::date(2027, 6, 30)),
+                TagsInput::new(Post::tags)
+                    .suggestions(["rust"])
+                    .suggestions(["ops"])
+                    .default(["rust"]),
+                Repeater::new(Post::credits)
+                    .without_reordering()
+                    .reorderable_with_buttons()
+                    .schema(|item: Form<Credit>| item.components((TextInput::new(Credit::name).required(),))),
+            ))
+            .to_schema(),
+    )]
 }
 
 fn select_search_results() -> Vec<Built> {
@@ -3563,6 +3607,9 @@ pub fn declarations() -> Vec<Declaration> {
         ("table-options", table_options),
         ("relation-manager-actions", relation_manager_actions),
         ("select-choices", select_choices),
+        ("choice-defaults", choice_defaults),
+        ("zero-limits", zero_limits),
+        ("repeated-setters", repeated_setters),
         ("select-search-results", select_search_results),
         ("codes", codes),
         ("morph-to-select", morph_to_select),

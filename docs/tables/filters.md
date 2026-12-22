@@ -214,7 +214,7 @@ The form checks its values like any other [form](../forms/validation.md). If one
 
 By default, only the filter's label appears above the table. To show the chosen values, use the :rust[`indicators_with`]:go[`IndicatorsFunc`] method. It returns a list of labels, each made with :rust[`Indicator::new`]:go[`table.NewIndicator`]:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/indicators]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/indicators]{meta='title="src/admin/resources/products.rs" preview="The labels From $50 and Up to $200 above the table, each with a remove button."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-filter/price/products.go#tables/filters/indicators]{meta='title="admin/products.go"'}
 
@@ -222,7 +222,7 @@ Here each price gets its own label. A label has no remove button unless you add 
 
 To clear the whole filter with one button, use :rust[`removable`]:go[`Removable`] instead:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/indicator-removable]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/indicator-removable]{meta='title="src/admin/resources/products.rs" preview="One label, In the price range, with a remove button above the table."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-filter/price/products.go#tables/filters/indicator-removable]{meta='title="admin/products.go"'}
 

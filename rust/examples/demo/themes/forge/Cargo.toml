@@ -1,6 +1,6 @@
 [package]
 name = "halogen-forge-theme"
-version = "0.5.0-dev.0"
+version = "0.6.0-dev.0"
 description = "The Forge's house style, the theme that its Halogen panels share."
 readme = "README.md"
 edition = "2024"
@@ -17,13 +17,13 @@ publish = false
 workspace = true
 
 [dependencies]
-halogen = { path = "../../../../halogen", version = "0.5.0-dev.0", default-features = false }
-laravel-rust = { version = "0.4.0", default-features = false }
+halogen = { path = "../../../../halogen", version = "0.6.0-dev.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false }
 
 [dev-dependencies]
-halogen-react = { path = "../../../../halogen-react", version = "0.5.0-dev.0" }
+halogen-react = { path = "../../../../halogen-react", version = "0.6.0-dev.0" }
 # The driver of the tests' application, which runs on an in-memory SQLite database.
-laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite"] }
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite"] }
 
 # halogen leaves the database driver to the application, and laravel-rust's database needs one to compile.
 [package.metadata.docs.rs]

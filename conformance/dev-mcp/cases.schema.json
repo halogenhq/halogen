@@ -45,7 +45,8 @@
             "description": "Each language's accepted difference, by the language.",
             "properties": {
                 "rust": { "$ref": "#/$defs/accepted" },
-                "go": { "$ref": "#/$defs/accepted" }
+                "go": { "$ref": "#/$defs/accepted" },
+                "php": { "$ref": "#/$defs/accepted" }
             }
         },
         "accepted": {

@@ -10,7 +10,7 @@ import (
 type trigger[T any] struct {
 	self         T
 	label        string
-	catalogLabel *i18n.Label
+	labelKey     *i18n.Label
 	icon         schema.Icon
 	color        schema.Color
 	view         schema.ActionView
@@ -23,12 +23,11 @@ type trigger[T any] struct {
 	badge        *schema.NavigationBadge
 }
 
-// Label sets the trigger's label in place of the one its name gives: words,
-// or a catalog's label, which reads in the request's locale:
+// Label sets the trigger's label in place of the one its name gives:
 //
-//	action.NewRecordAction(SubmitForReview{}).Label(portal.Label(PortalSubmitForReview))
+//	action.NewRecordAction(SubmitForReview{}).Label("Submit for review")
 func (t *trigger[T]) Label[L i18n.Words](label L) T {
-	t.label, t.catalogLabel = messages.WordsOf(label)
+	t.label, t.labelKey = messages.WordsOf(label)
 
 	return t.self
 }
@@ -76,8 +75,7 @@ func (t *trigger[T]) Badge() T {
 	return t.self
 }
 
-// Tooltip sets the text that shows as the pointer rests on the trigger:
-// words, or a catalog's label, which reads in the request's locale.
+// Tooltip sets the text that shows as the pointer rests on the trigger.
 func (t *trigger[T]) Tooltip[L i18n.Words](tooltip L) T {
 	t.tooltip, t.tooltipKey = messages.WordsOf(tooltip)
 
@@ -143,8 +141,8 @@ func (t *trigger[T]) apply(action *schema.Action, label string) {
 }
 
 func (t *trigger[T]) bindLabel(action *bind.Action) {
-	if t.catalogLabel != nil {
-		action.LabelKey, action.LabelFunc = "", t.catalogLabel.Message
+	if t.labelKey != nil {
+		action.LabelKey, action.LabelFunc = "", t.labelKey.Message
 	}
 	if t.tooltip != "" {
 		action.SetText("tooltip", bind.MessageOf(t.tooltipKey))
@@ -175,24 +173,18 @@ type modal[T any] struct {
 	icon                         schema.Icon
 	iconColor                    schema.Color
 	width                        schema.Width
-	alignment                    schema.Alignment
-	stickyHeader                 bool
-	stickyFooter                 bool
 	withoutClosingByClickingAway bool
 	slideOver                    bool
-	slideOverPosition            schema.SlideOverPosition
 }
 
-// ModalHeading sets the modal's heading in place of the action's label:
-// words, or a catalog's label, which reads in the request's locale.
+// ModalHeading sets the modal's heading in place of the action's label.
 func (m *modal[T]) ModalHeading[L i18n.Words](heading L) T {
 	m.heading, m.headingKey = messages.WordsOf(heading)
 
 	return m.self
 }
 
-// ModalDescription sets the text under the modal's heading: words, or a
-// catalog's label.
+// ModalDescription sets the text under the modal's heading.
 func (m *modal[T]) ModalDescription[L i18n.Words](description L) T {
 	m.description, m.descriptionKey = messages.WordsOf(description)
 
@@ -200,7 +192,7 @@ func (m *modal[T]) ModalDescription[L i18n.Words](description L) T {
 }
 
 // ModalSubmitActionLabel sets the label of the modal's button that runs the
-// action: words, or a catalog's label.
+// action.
 func (m *modal[T]) ModalSubmitActionLabel[L i18n.Words](label L) T {
 	m.submitLabel, m.submitLabelKey = messages.WordsOf(label)
 
@@ -228,27 +220,6 @@ func (m *modal[T]) ModalWidth(width schema.Width) T {
 	return m.self
 }
 
-// ModalAlignment aligns the modal's heading, description and buttons.
-func (m *modal[T]) ModalAlignment(alignment schema.Alignment) T {
-	m.alignment = alignment
-
-	return m.self
-}
-
-// StickyModalHeader keeps the modal's header in view as its content scrolls.
-func (m *modal[T]) StickyModalHeader() T {
-	m.stickyHeader = true
-
-	return m.self
-}
-
-// StickyModalFooter keeps the modal's footer in view as its content scrolls.
-func (m *modal[T]) StickyModalFooter() T {
-	m.stickyFooter = true
-
-	return m.self
-}
-
 // WithoutClosingByClickingAway keeps the modal open when the user clicks
 // outside it.
 func (m *modal[T]) WithoutClosingByClickingAway() T {
@@ -260,14 +231,6 @@ func (m *modal[T]) WithoutClosingByClickingAway() T {
 // SlideOver opens the modal as a panel that slides in from the page's side.
 func (m *modal[T]) SlideOver() T {
 	m.slideOver = true
-
-	return m.self
-}
-
-// SlideOverPosition sets the side of the page that the slide-over enters
-// from.
-func (m *modal[T]) SlideOverPosition(position schema.SlideOverPosition) T {
-	m.slideOverPosition = position
 
 	return m.self
 }
@@ -299,10 +262,6 @@ func (m *modal[T]) apply(bound *bind.Action) {
 	set(&action.ModalIcon, m.icon)
 	set(&action.ModalIconColor, m.iconColor)
 	set(&action.ModalWidth, m.width)
-	set(&action.ModalAlignment, m.alignment)
-	set(&action.SlideOverPosition, m.slideOverPosition)
-	flag(&action.StickyModalHeader, m.stickyHeader)
-	flag(&action.StickyModalFooter, m.stickyFooter)
 	flag(&action.WithoutClosingByClickingAway, m.withoutClosingByClickingAway)
 	flag(&action.SlideOver, m.slideOver)
 	if action.ModalWidth != "" {

@@ -2,11 +2,16 @@
 # development server's tools, which pull requests commit with their sources.
 /rust/halogen-react/dist/** binary linguist-generated
 /go/react/dist/** binary linguist-generated
+/php/react/dist/** binary linguist-generated
+/rust/halogen-react/ssr/** binary linguist-generated
+/go/react/ssr/dist/** binary linguist-generated
 /rust/examples/demo/public/build/** binary linguist-generated
 /rust/halogen/resources/lang/en.json linguist-generated
 /rust/halogen/resources/lang/vi.json linguist-generated
 /go/internal/lang/en.json linguist-generated
 /go/internal/lang/vi.json linguist-generated
+/php/resources/lang/en.json linguist-generated
+/php/resources/lang/vi.json linguist-generated
 /rust/halogen/resources/icon-nodes.json linguist-generated
 /go/internal/icons/icon-nodes.json linguist-generated
 /rust/halogen/resources/codes.json linguist-generated
@@ -15,6 +20,7 @@
 /go/internal/devmcp/resources/*.json linguist-generated
 /rust/halogen-react/stubs/** linguist-generated
 /go/react/stubs/** linguist-generated
+/go/examples/demo/lang/vi.json linguist-generated
 /go/examples/demo/resources/lang/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated

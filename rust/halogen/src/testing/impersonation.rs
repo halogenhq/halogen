@@ -2,7 +2,7 @@ use laravel::auth::Authenticatable;
 use laravel::testing::{TestRequest, TestResponse};
 use serde_json::Map;
 
-use crate::auth::impersonation::{IMPERSONATION, IMPERSONATOR, Impersonation};
+use crate::accounts::impersonation::{IMPERSONATION, IMPERSONATOR, Impersonation};
 
 /// Sends a request in an impersonation, as the session of a user whom another acts as holds it:
 /// `app.get("/admin").acting_as(&writer).impersonated_by(&admin)`. The impersonation's

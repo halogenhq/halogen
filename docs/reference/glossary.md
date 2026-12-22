@@ -145,7 +145,7 @@ These words matter when you extend the panel or connect something to it:
 | Custom element | A component made with the browser's own standard, for any frontend framework. |
 | Render hook | A place in the panel where you may add content. |
 | Catalog | The texts of the panel in one language. |
-| Label | The text that names something, or its key in a catalog. |
+| Label | The text that names something. Halogen shows its translation if you have one. |
 | Icon alias | The name of a place that shows an icon, so that you can replace it. |
 | Icon set | A package of icons. |
 | Theme | A stylesheet that changes how the panel looks. |

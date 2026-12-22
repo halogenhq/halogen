@@ -1,9 +1,8 @@
-use halogen::i18n::Catalog;
 use halogen::table::SortDirection;
 use halogen::widgets::{Context, TableWidget, Widget};
+use laravel::lang;
 
 use crate::admin::dashboard::DashboardFilters;
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, User};
 
@@ -18,7 +17,7 @@ impl Widget for PendingComments {
     type Content = TableWidget<CommentResource>;
 
     fn heading(_context: &Context<'_, Self>) -> Option<String> {
-        Some(Newsroom::PendingComments.message())
+        Some(lang::get!("Pending comments"))
     }
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<TableWidget<CommentResource>> {

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"demo/models"
 
@@ -32,7 +33,7 @@ func manages(ctx context.Context, user *models.User) error {
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.addresses_private"))
+	return auth.Deny(lang.Get(ctx, "Readers' addresses are private."))
 }
 
 // ExportSubscribers lets the admins and the moderators export the mailing
@@ -42,5 +43,5 @@ var ExportSubscribers = ability.New("SubscriberPolicy", "export", func(ctx conte
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.export_mailing_list"))
+	return auth.Deny(lang.Get(ctx, "Only admins and moderators export the mailing list."))
 })

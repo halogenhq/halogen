@@ -10,8 +10,8 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -164,19 +164,13 @@ func TestAListsItemsHoldOneWithoutTheModalsOfItsTypes(t *testing.T) {
 	}
 }
 
-type leadKind string
-
-const leadStream leadKind = "stream"
-
-var leadKinds = i18n.NewCatalog("lead-kinds", leadStream).
-	Messages("en", []byte(`{"stream": "Stream"}`)).
-	Messages("vi", []byte(`{"stream": "Phát trực tiếp"}`))
+var leadKinds = langtest.Words{"Stream": "Phát trực tiếp"}
 
 func TestAMorphToSelectTypesLabelFromACatalogReadsInEachRequest(t *testing.T) {
 	bound, err := bindBulletin(func(b *bulletin) form.Component {
 		return form.NewMorphToSelect(&b.Lead,
 			form.NewMorphToSelectType[clip]("title"),
-			form.NewMorphToSelectType[liveStream]("name").Label(leadKinds.Label(leadStream)),
+			form.NewMorphToSelectType[liveStream]("name").Label("Stream"),
 		)
 	})
 	if err != nil {
@@ -200,7 +194,7 @@ func TestAMorphToSelectTypesLabelFromACatalogReadsInEachRequest(t *testing.T) {
 	if got := types(bound.Schema.Components); !slices.Equal(got, []string{"Clip", "Stream"}) {
 		t.Errorf("the types at boot are %q", got)
 	}
-	adjusted, err := bind.Adjust(i18n.WithLocale(t.Context(), "vi"), bound.Adjustments, bound.Schema)
+	adjusted, err := bind.Adjust(leadKinds.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}

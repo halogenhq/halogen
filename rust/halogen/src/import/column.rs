@@ -110,8 +110,7 @@ impl<M> ImportColumn<M> {
         }
     }
 
-    /// Sets the label that the import's dialog shows, and that it matches the file's headers with,
-    /// words or a catalog's key in the request's locale, which defaults to the form field's.
+    /// Sets the label that the import's dialog shows, and that it matches the file's headers with, which defaults to the form field's.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.column.label = Some(label.into());
         self

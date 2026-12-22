@@ -13,7 +13,7 @@ func TestACommentIsTitledByItsReaderAndItsPost(t *testing.T) {
 	client := tests.New(t)
 	moderator := tests.As(t, client, models.RoleModerator)
 	comment := client.Find[models.Comment](1)
-	// The seeded moderator reads the newsroom's catalog in Vietnamese.
+	// The seeded moderator reads Vietnamese.
 	title := "Bình luận của " + comment.AuthorName + " về " + client.Find[models.Post](comment.PostID).Title
 
 	moderator.Get(fmt.Sprintf("%s/%d/edit", queue, comment.ID)).AssertOK().AssertProp("record.$title", title)

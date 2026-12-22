@@ -92,8 +92,7 @@ impl<M> Lens<M> {
         }
     }
 
-    /// The lens's name in the sub-navigation and over its table, as words or a key of the
-    /// application's [`Catalog`](crate::i18n::Catalog).
+    /// The lens's name in the sub-navigation and over its table.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into());
         self

@@ -103,8 +103,7 @@ func StoreTable(p *models.Product) *table.Table {
 				return ""
 			}
 			return "/products/" + product.Slug
-		}).
-		OpenRecordURLInNewTab()
+		})
 }
 
 //#endregion tables/layout/record-url

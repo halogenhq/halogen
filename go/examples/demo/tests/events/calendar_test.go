@@ -60,7 +60,7 @@ func TestTheMeetupsOfTheWeekCountInTheBadgeOfEachPanel(t *testing.T) {
 		AssertProp("navigationBadges./admin/forge/meetups", map[string]any{"label": "2", "tooltip": "Meetups this week"})
 	tests.As(t, client, models.RoleContributor).Get("/write/forge/drafts").AssertOK().
 		ReloadOnly("navigationBadges").
-		AssertProp("navigationBadges./write/forge/meetups", map[string]any{"label": "2", "tooltip": "Gặp mặt tuần này"})
+		AssertProp("navigationBadges./write/forge/meetups", map[string]any{"label": "2", "tooltip": "Buổi gặp mặt tuần này"})
 }
 
 type meetupAgenda struct{}

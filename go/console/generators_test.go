@@ -421,3 +421,24 @@ func TestMakePanelWritesAnotherPanelAndTheTestThatItBoots(t *testing.T) {
 		AssertErrorOutputContains("halogen:install writes the admin panel")
 	client.Command("make:halogen-panel Write").AssertFailed().AssertErrorOutputContains("--renderer names the import path")
 }
+
+func TestLangAddsHalogensMessagesAndKeepsTheTranslations(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("halogen:lang vi").AssertSuccessful().AssertErrorOutputContains("Halogen has its own messages for `vi`.")
+	client.Command("halogen:lang ru").AssertSuccessful().
+		AssertErrorOutputContains("messages added to `lang/ru.json`.").
+		AssertErrorOutputContains("Register your translations with `Translations: lang.Files`")
+	assertHolds(t, read(t, base, "lang/lang.go"), "//go:embed *.json")
+	written := read(t, base, "lang/ru.json")
+	assertHolds(t, written, `"Save": ""`, "\"one\": \"\",\n        \"few\": \"\",\n        \"many\": \"\",\n        \"other\": \"\"")
+
+	translated := strings.Replace(written, `"Save": ""`, `"Save": "Сохранить"`, 1)
+	if err := os.WriteFile(filepath.Join(base, "lang/ru.json"), []byte(translated), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("halogen:lang ru").AssertSuccessful().AssertErrorOutputContains("No messages to add to `lang/ru.json`.")
+	if got := read(t, base, "lang/ru.json"); got != translated {
+		t.Errorf("the file was rewritten:\n%s", got)
+	}
+}

@@ -24,7 +24,7 @@ export function HostElement({ name, props, onLayout, children }: Props) {
     const element = registeredElement(name);
     const isDefined = !onLayout && element !== undefined && customElements.get(element.tag) !== undefined;
     const tag = isDefined ? element.tag : use(defineHalogenElement(name));
-    if (!tag) return <UnknownComponent name={name} />;
+    if (!tag) return <UnknownComponent name={name} isBroken={element !== undefined} />;
     const { id, title, ariaDescribedBy, onChange, onBlur, ...properties } = props as Record<string, unknown>;
     return createElement(
         tag,

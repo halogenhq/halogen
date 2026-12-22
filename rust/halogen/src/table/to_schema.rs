@@ -106,7 +106,6 @@ impl TableSpec {
                 empty_state_actions: self.empty_state.actions.iter().map(|&name| name.to_owned()).collect(),
                 empty_state_component: self.empty_state.component.clone(),
                 record_click: self.record_click,
-                open_record_url_in_new_tab: self.open_record_url_in_new_tab,
                 expansion: self.expansion.as_ref().map(|infolist| match &self.expansion_access {
                     Some(access) => infolist.to_schema_for(access),
                     None => infolist.to_schema(),
@@ -136,6 +135,12 @@ impl TableSpec {
         for (index, tab) in self.tabs.iter().enumerate() {
             if self.tabs[..index].iter().any(|other| other.name() == tab.name()) {
                 problems.push(format!("{owner}'s table has two tabs named `{}`: keep one", tab.name()));
+            }
+        }
+        for (index, column) in self.columns.iter().enumerate() {
+            let name = column.column().name();
+            if self.columns[..index].iter().any(|other| other.column().name() == name) {
+                problems.push(format!("{owner}'s table has two columns named `{name}`: keep one"));
             }
         }
         problems.extend(self.closure_problems(owner));

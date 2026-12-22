@@ -15,7 +15,7 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
-use halogen::{Notification, Status};
+use halogen::{Action, Notification, Status};
 use laravel::broadcast;
 use laravel::db::Json;
 use laravel::foundation::Providers;
@@ -814,6 +814,38 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         "{refused}"
     );
     mail.assert_sent_times::<Message>(2);
+    Ok(())
+}
+
+/// Two editors press Send on one issue at once, each run having read it before the other's write.
+#[laravel::test]
+async fn two_sends_of_one_issue_reach_each_reader_once(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let mail = mail::fake();
+    create!(Subscriber::factory() { email: "ada@example.com", status: SubscriberStatus::Subscribed })
+        .recycle(&forge)
+        .await?;
+    let issue = create!(Issue::factory() { number: 1, sections: Json(vec![heading("This week")]) })
+        .recycle(&forge)
+        .await?;
+    let (mut first, mut second) = (issue.clone(), issue);
+
+    let refused = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .scope(async || {
+            <SendIssue as Action<IssueResource>>::handle(&mut first, &editor, ()).await?;
+            laravel::Result::Ok(<SendIssue as Action<IssueResource>>::handle(&mut second, &editor, ()).await)
+        })
+        .await?;
+    assert_eq!(
+        refused.err().map(|error| error.status().as_u16()),
+        Some(403),
+        "the second send finds the issue sent"
+    );
+    assert_eq!(first.status, IssueStatus::Sent);
+    mail.assert_sent_times::<Message>(1);
     Ok(())
 }
 

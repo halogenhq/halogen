@@ -39,6 +39,24 @@ describe('NotificationActions', () => {
         expect(spam.classList).not.toContain('text-primary-text');
     });
 
+    it('fills a button in its colour, or outlines it', () => {
+        const track = { ...action('track', 'Track', '/admin/orders/1'), view: 'button' as const };
+        render(
+            <NotificationActions
+                actions={[
+                    { ...track, color: 'danger' },
+                    { ...track, name: 'later', label: 'Later', color: 'danger', outlined: true },
+                    { ...track, name: 'plain', label: 'Plain' },
+                ]}
+            />,
+        );
+        const classes = (name: string) => screen.getByRole('link', { name }).classList;
+        expect(classes('Track')).toContain('bg-(--tone)');
+        expect(classes('Later')).not.toContain('bg-(--tone)');
+        expect(classes('Later')).toContain('color-danger');
+        expect(classes('Plain')).not.toContain('color-danger');
+    });
+
     it("visits the panel's own pages, those of a panel at the root too, and follows any other link", () => {
         const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
         try {

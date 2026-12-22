@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -29,19 +30,17 @@ import (
 type SelectOption struct {
 	// Value is the text that the option writes.
 	Value string
-	// Label is what the option shows: words, or a catalog's label, which
-	// reads in the request's locale.
+	// Label is what the option shows.
 	Label i18n.Label
 }
 
-// Option returns the option that writes value and shows label, words or a
-// catalog's label, which reads in the request's locale.
+// Option returns the option that writes value and shows label.
 func Option[T i18n.Words](value string, label T) SelectOption {
 	return SelectOption{Value: value, Label: i18n.LabelOf(label)}
 }
 
-// shownOptions returns options as they read at boot, and keeps a catalog's
-// labels in keys for each request to read in its locale.
+// shownOptions returns options as they read at boot, and keeps
+// their labels in keys for each request to read in its language.
 func shownOptions(options []SelectOption, keys *messages.Labels) []schema.SelectOption {
 	shown := make([]schema.SelectOption, len(options))
 	for i, option := range options {
@@ -59,10 +58,9 @@ type OptionGroup struct {
 	keys    messages.Labels
 }
 
-// NewOptionGroup returns options under label, words or a catalog's label,
-// which reads in the request's locale:
+// NewOptionGroup returns options under label:
 //
-//	form.NewOptionGroup(catalog.Label("levels.hands_on")).EnumOptions(models.LevelBeginner, models.LevelIntermediate)
+//	form.NewOptionGroup("Hands-on").EnumOptions(models.LevelBeginner, models.LevelIntermediate)
 func NewOptionGroup[T i18n.Words](label T, options ...SelectOption) *OptionGroup {
 	g := &OptionGroup{label: i18n.LabelOf(label)}
 	g.options = shownOptions(options, &g.keys)
@@ -101,8 +99,8 @@ type Select struct {
 	searchable         bool
 	preload            bool
 	ignoreRecord       bool
-	minItems           int
-	maxItems           int
+	minItems           *int
+	maxItems           *int
 	relationship       func(probe *bind.Probe, column bind.Field) (selectSource, error)
 	link               func(probe *bind.Probe) (linked, error)
 	pivot              db.Values
@@ -120,7 +118,6 @@ type Select struct {
 	optionLabel        *decorator
 	optionsLimit       int
 	reorderable        bool
-	withoutWrapping    bool
 	withoutPlaceholder bool
 	// The records of the model that another field of the form names.
 	morph                  *bind.Morph
@@ -130,7 +127,7 @@ type Select struct {
 	suffix                 string
 	suffixIcon             schema.Icon
 	searchDebounce         time.Duration
-	messages               map[string]string
+	emptyMessage           string
 	processing             int
 	createOptionForm       bool
 	createForm             *ownForm
@@ -164,6 +161,7 @@ type selectSource struct {
 	related      reflect.Type
 	exists       validation.Rule
 	options      func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error)
+	page         func(ctx context.Context, query bind.OptionsQuery, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error)
 	labels       func(ctx context.Context, base rows.Rows, values []string) ([]schema.SelectOption, error)
 	holds        func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 	records      *bind.Records
@@ -270,8 +268,7 @@ func (s *Select) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *Sele
 
 // OptionGroups adds options in groups under their headings, as
 // NewOptionGroup("Engineering", form.Option("go", "Go")) gives them, after
-// the groups that the select has. A catalog's heading and enum options read
-// in the request's locale.
+// the groups that the select has.
 func (s *Select) OptionGroups(groups ...*OptionGroup) *Select {
 	for _, group := range groups {
 		label := s.groupKeys.Add(strconv.Itoa(len(s.groups)), group.label)
@@ -335,14 +332,14 @@ func (s *Select) Preload() *Select {
 
 // MinItems requires a multiple select to choose at least count options.
 func (s *Select) MinItems(count int) *Select {
-	s.minItems = count
+	s.minItems = new(count)
 
 	return s
 }
 
 // MaxItems lets a multiple select choose at most count options.
 func (s *Select) MaxItems(count int) *Select {
-	s.maxItems = count
+	s.maxItems = new(count)
 
 	return s
 }
@@ -352,14 +349,6 @@ func (s *Select) MaxItems(count int) *Select {
 // select that chooses several.
 func (s *Select) MaxItemsForProcessing(count int) *Select {
 	s.processing = count
-
-	return s
-}
-
-// WithoutMaxItemsForProcessing reads a request however many options it
-// chooses.
-func (s *Select) WithoutMaxItemsForProcessing() *Select {
-	s.processing = 0
 
 	return s
 }
@@ -457,6 +446,7 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 			related:      reflect.TypeFor[R](),
 			exists:       model.Exists[R](),
 			options:      records.Options,
+			page:         records.Page,
 			labels:       records.Labels,
 			holds:        records.Holds,
 			records:      &records,
@@ -531,7 +521,7 @@ func (s *Select) PivotData[J any](row J) *Select {
 }
 
 // Descriptions shows a line under the labels of the fixed options of their
-// values: words, or a catalog's label, which reads in the request's locale.
+// values.
 func (s *Select) Descriptions[T i18n.Words](given map[string]T) *Select {
 	s.descriptions = optionTextsOf("descriptions", given)
 
@@ -633,52 +623,12 @@ func (s *Select) Reorderable() *Select {
 	return s
 }
 
-// SearchPrompt sets the text that a searchable select shows before the user
-// types.
-func (s *Select) SearchPrompt[T i18n.Words](text T) *Select {
+// EmptyMessage sets the text shown when there is no option to choose, or a
+// search finds none.
+func (s *Select) EmptyMessage[T i18n.Words](text T) *Select {
 	words, key := messages.WordsOf(text)
-	s.set("searchPrompt", key)
-
-	return s.message("searchPrompt", words)
-}
-
-// NoSearchResultsMessage sets the text shown when a search finds nothing.
-func (s *Select) NoSearchResultsMessage[T i18n.Words](text T) *Select {
-	words, key := messages.WordsOf(text)
-	s.set("noSearchResultsMessage", key)
-
-	return s.message("noSearchResults", words)
-}
-
-// NoOptionsMessage sets the text shown when the select has no options.
-func (s *Select) NoOptionsMessage[T i18n.Words](text T) *Select {
-	words, key := messages.WordsOf(text)
-	s.set("noOptionsMessage", key)
-
-	return s.message("noOptions", words)
-}
-
-// LoadingMessage sets the text shown while the options load.
-func (s *Select) LoadingMessage[T i18n.Words](text T) *Select {
-	words, key := messages.WordsOf(text)
-	s.set("loadingMessage", key)
-
-	return s.message("loading", words)
-}
-
-// SearchingMessage sets the text shown while a search runs.
-func (s *Select) SearchingMessage[T i18n.Words](text T) *Select {
-	words, key := messages.WordsOf(text)
-	s.set("searchingMessage", key)
-
-	return s.message("searching", words)
-}
-
-func (s *Select) message(key, text string) *Select {
-	if s.messages == nil {
-		s.messages = map[string]string{}
-	}
-	s.messages[key] = text
+	s.emptyMessage = words
+	s.set("emptyMessage", key)
 
 	return s
 }
@@ -687,13 +637,6 @@ func (s *Select) message(key, text string) *Select {
 // schema.SelectPositionTop, or below it, rather than where it fits.
 func (s *Select) Position(position schema.SelectPosition) *Select {
 	s.position = position
-
-	return s
-}
-
-// WithoutOptionLabelWrapping keeps each option's label on one line.
-func (s *Select) WithoutOptionLabelWrapping() *Select {
-	s.withoutWrapping = true
 
 	return s
 }
@@ -820,7 +763,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.boolean && kind != reflect.Bool {
 		problems = append(problems, fmt.Errorf("the %s select chooses Yes or No, which its column, of type %s, can't hold: use a bool column", column.Column, column.Type))
 	}
-	if (s.minItems > 0 || s.maxItems > 0) && !multiple {
+	if (s.minItems != nil || s.maxItems != nil) && !multiple {
 		problems = append(problems, fmt.Errorf("the %s select bounds how many options it chooses, which needs a list column", column.Column))
 	}
 
@@ -952,15 +895,12 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	var own []validation.Rule
 	switch {
 	case multiple:
-		if s.processing > 0 {
-			own = append(own, itemsCap{max: s.processing})
+		own = append(own, itemsCap{max: s.processing}, rule.List)
+		if s.minItems != nil {
+			own = append(own, rule.Min(*s.minItems))
 		}
-		own = append(own, rule.List)
-		if s.minItems > 0 {
-			own = append(own, rule.Min(s.minItems))
-		}
-		if s.maxItems > 0 {
-			own = append(own, rule.Max(s.maxItems))
+		if s.maxItems != nil {
+			own = append(own, rule.Max(*s.maxItems))
 		}
 	case s.boolean:
 		own = append(own, sentBoolean)
@@ -979,6 +919,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	resolved, err := s.resolve(probe, own...)
 	if err != nil {
+		problems = append(problems, err)
+	}
+	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
 		problems = append(problems, err)
 	}
 	if s.fixed {
@@ -1017,12 +960,8 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		if sel.Default == nil {
 			sel.Default = []byte("[]")
 		}
-		if s.minItems > 0 {
-			sel.MinItems = new(s.minItems)
-		}
-		if s.maxItems > 0 {
-			sel.MaxItems = new(s.maxItems)
-		}
+		sel.MinItems = s.minItems
+		sel.MaxItems = s.maxItems
 	}
 	setFlags(map[**bool]bool{
 		&sel.Boolean:                      s.boolean,
@@ -1032,17 +971,12 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		&sel.Nullable:                     isNullable(column.Type) && s.link == nil,
 		&sel.Reorderable:                  s.reorderable,
 		&sel.DistinctSiblingOptions:       s.distinctSiblingOptions,
-		&sel.WithoutOptionLabelWrapping:   s.withoutWrapping,
 		&sel.WithoutSelectablePlaceholder: s.withoutPlaceholder,
 	})
 	for value, text := range map[**string]string{
-		&sel.SearchPrompt:           s.messages["searchPrompt"],
-		&sel.NoSearchResultsMessage: s.messages["noSearchResults"],
-		&sel.NoOptionsMessage:       s.messages["noOptions"],
-		&sel.LoadingMessage:         s.messages["loading"],
-		&sel.SearchingMessage:       s.messages["searching"],
-		&sel.Prefix:                 s.prefix,
-		&sel.Suffix:                 s.suffix,
+		&sel.EmptyMessage: s.emptyMessage,
+		&sel.Prefix:       s.prefix,
+		&sel.Suffix:       s.suffix,
 	} {
 		if text != "" {
 			*value = new(text)
@@ -1052,6 +986,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		sel.SearchDebounce = new(s.searchDebounce.Milliseconds())
 	}
 	input := resolved.input
+	input.Choice = true
 	if s.narrow != nil {
 		input.NarrowsFor = s.narrow.user
 	}
@@ -1072,7 +1007,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	withoutEmptyChoice(&input, column.Type, described.values())
 	input.Related = source.related
 	input.Exists = source.exists
-	input.Options = source.options
+	input.Options, input.OptionsPage = source.options, source.page
 	input.OptionLabels = source.labels
 	input.SearchResults = s.searchResults != nil
 	input.Holds = source.holds
@@ -1175,8 +1110,7 @@ func (s *Select) optionDescriptions() messages.Labels {
 	return s.descriptions.keys
 }
 
-// The groups' headings and options in a request's locale, where a catalog
-// gives some.
+// The groups' headings and options in a request's language.
 func (s *Select) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
 	if len(s.groups) == 0 || len(s.groupKeys) == 0 && len(s.optionKeys) == 0 {
 		return nil

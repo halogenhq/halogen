@@ -28,7 +28,7 @@
 //! panel moves to it and this module goes.
 
 mod authorization;
-pub mod client_metadata;
+mod client_metadata;
 pub mod enterprise;
 mod metadata;
 pub(crate) mod servers;

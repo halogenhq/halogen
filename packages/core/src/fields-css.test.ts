@@ -4,8 +4,9 @@ import { expect, it } from 'vitest';
 
 async function built(candidate: string) {
     const theme = readFileSync(new URL(import.meta.resolve('tailwindcss/theme.css')), 'utf8');
+    const preset = readFileSync(new URL('../css/preset.css', import.meta.url), 'utf8').replaceAll(/^@import .*$/gm, '');
     const fields = readFileSync(new URL('../css/patterns/fields.css', import.meta.url), 'utf8');
-    return (await compile(`${theme}\n${fields}\n@tailwind utilities;`)).build([candidate]);
+    return (await compile(`${theme}\n${preset}\n${fields}\n@tailwind utilities;`)).build([candidate]);
 }
 
 it("puts an inline label's heading and control in three columns once the field's grid is sm wide", async () => {

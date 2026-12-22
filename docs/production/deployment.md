@@ -26,7 +26,7 @@ npm run build
 cargo build --release --locked
 ```
 
-Copy the binary, such as `target/release/shop`, to the server. Send the files your application reads with it, such as `public` and your views.
+Copy the binary, such as `target/release/shop`, to the server. Send the files your application reads with it, such as `public`, your views and the translations in `lang`.
 :::
 
 :::go

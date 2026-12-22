@@ -715,7 +715,7 @@ impl Stat {
 }
 
 impl<M: Aggregates> StatAggregate<M> {
-    /// The stat's label, words or a catalog's key in the request's locale, which defaults to the
+    /// The stat's label in the request's locale, which defaults to the
     /// column's name, or for a count, the model's in plural.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into().text());
@@ -1534,7 +1534,7 @@ fn options_as_json<T: HasOptions + Serialize>() -> Vec<(Value, String)> {
 
 /// The most groups that a partition by a column's values shows, the last of them "Other" when the
 /// rows hold more values.
-pub const MAX_GROUPS: usize = 50;
+pub(crate) const MAX_GROUPS: usize = 50;
 
 /// The key of the label of the group of the rows that no other group of a partition holds.
 pub(crate) const OTHER: &str = "widgets.chart.other";

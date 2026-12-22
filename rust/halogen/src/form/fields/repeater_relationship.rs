@@ -408,7 +408,7 @@ impl HasMany {
 
     /// Whether the field edits the one record of its relation, whose values are an object rather than a
     /// list of items.
-    pub fn is_one(&self) -> bool {
+    pub(crate) fn is_one(&self) -> bool {
         self.is_one
     }
 
@@ -428,7 +428,7 @@ impl HasMany {
     }
 
     /// Whether a save deletes the related records that it leaves out.
-    pub fn is_deletable(&self) -> bool {
+    pub(crate) fn is_deletable(&self) -> bool {
         self.is_deletable
     }
 
@@ -461,7 +461,7 @@ impl HasMany {
 
     /// Runs the repeater's hook of `moment`, if it has one, on `record`, one of its related records,
     /// for `user`.
-    pub async fn run_hook(
+    pub(crate) async fn run_hook(
         &self,
         moment: ChildMoment,
         record: &(dyn Any + Send + Sync),
@@ -1073,11 +1073,11 @@ mod tests {
     fn an_order_column_lets_the_user_reorder_the_items() {
         let repeater = comments().order_column(Comment::VOTES).without_deleting();
         assert!(schema(&repeater).get("withoutReordering").is_none());
-        let form = Form::<Post>::new().components((repeater.without_max_items_for_processing(),));
+        let form = Form::<Post>::new().components((repeater.max_items_for_processing(1000),));
         let has_many = form.spec.has_many("comments").unwrap();
         assert_eq!(has_many.order_column(), Some("votes"));
         assert!(!has_many.is_deletable());
-        assert_eq!(has_many.limit(), None);
+        assert_eq!(has_many.limit(), Some(1001));
     }
 
     #[test]

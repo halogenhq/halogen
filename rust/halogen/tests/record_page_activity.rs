@@ -122,6 +122,10 @@ impl halogen::RecordPage for CaptionPage {
         })
     }
 
+    fn submit_label(_user: &User, clipping: &Clipping, _caption: &Caption) -> Option<String> {
+        Some(format!("Caption {}", clipping.name))
+    }
+
     async fn submit(_user: &User, clipping: &Clipping, caption: Caption) -> laravel::Result<ActionResult> {
         let store = laravel::resolve::<Clippings>().await?;
         for row in store.rows.lock().unwrap().iter_mut() {
@@ -332,6 +336,11 @@ async fn a_record_pages_save_is_its_records_update_which_each_reader_sees_as_its
             note: "As it came".to_owned(),
         })
         .to_vec();
+    app.get("/admin/clippings/hanoi.png/caption")
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .equals("page.submitLabel", "Caption hanoi.png");
     for name in ["hanoi.png", "hue.png"] {
         app.patch(format!("/admin/clippings/{name}/caption"))
             .json(json!({ "note": format!("{name} at dusk"), "credit": "Lan" }))

@@ -6,8 +6,8 @@ use laravel::testing::TestRequest;
 use serde::Serialize;
 use serde_json::Map;
 
-use crate::auth::multi_factor_authentication::PASSED;
-use crate::auth::{
+use crate::accounts::multi_factor_authentication::PASSED;
+use crate::accounts::{
     AppAuthentication, Challenge, ChallengeInput, HasAppAuthentication, MultiFactorAuthenticationProvider, Prepared,
     marks,
 };

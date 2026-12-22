@@ -39,6 +39,18 @@ pub mod suggestions {
     }
 }
 
+pub mod default {
+    use crate::models::Customer;
+    use halogen::form::{Form, TagsInput};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/tags-input/default
+            TagsInput::new(Customer::tags).default(["wholesale"]),
+            //#endregion forms/tags-input/default
+        ))
+    }
+}
+
 pub mod split_keys {
     use crate::models::Customer;
     use halogen::form::{Form, SplitKey, TagsInput};

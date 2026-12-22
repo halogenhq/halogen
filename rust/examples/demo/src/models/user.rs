@@ -1,14 +1,14 @@
 use halogen::HasTenants;
-use halogen::auth::{
+use halogen::accounts::{
     AppAuthentication, HasAccountDeletion, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
     HasEmailChangeVerification, HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
 };
-use halogen::i18n::Catalog;
 use laravel::auth::social;
 use laravel::auth::{Access, Authenticatable, MustVerifyEmail, RememberToken, policy};
 use laravel::crypt::Encrypted;
 use laravel::db::{Builder, Json};
 use laravel::hash::PasswordHash;
+use laravel::lang;
 use laravel::mail::Address;
 use laravel::model::{BelongsToMany, Changes, Faker, HasMany, Hooks, IntoCreate, create, factory, join_row, model};
 use laravel::time::{Timestamp, civil};
@@ -16,7 +16,7 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::auth::shared_account;
-use crate::models::{Category, Post, Publication, Records};
+use crate::models::{Category, Post, Publication};
 
 /// What a staff member does at the magazine, which decides what the panel lets them do.
 #[derive(
@@ -26,23 +26,23 @@ use crate::models::{Category, Post, Publication, Records};
 pub enum Role {
     /// The editor-in-chief and the publisher: everything, and the only ones who see writers' fees
     /// and manage other staff.
-    #[label(Records::RoleAdmin)]
+    #[label("Admin")]
     Admin,
     /// Section editors: every post, the taxonomy, issues and settings.
-    #[label(Records::RoleEditor)]
+    #[label("Editor")]
     Editor,
     /// Staff writers, who reach only their own posts.
-    #[label(Records::RoleAuthor)]
+    #[label("Author")]
     Author,
     /// Freelance writers: as authors, but an editor publishes their posts and their licensed covers
     /// stay private.
-    #[label(Records::RoleContributor)]
+    #[label("Contributor")]
     Contributor,
     /// Community managers: comments, meetups, venues and subscribers.
-    #[label(Records::RoleModerator)]
+    #[label("Moderator")]
     Moderator,
     /// Board members and analysts, who read everything but subscribers and write nothing.
-    #[label(Records::RoleViewer)]
+    #[label("Viewer")]
     Viewer,
 }
 
@@ -328,7 +328,7 @@ pub struct UserPolicy;
 impl UserPolicy {
     pub fn view_any(user: &User) -> Access {
         match user.role {
-            Role::Moderator => Access::deny(Records::NoStaffList.message()),
+            Role::Moderator => Access::deny(lang::get!("Moderators have no staff list.")),
             _ => Access::allow(),
         }
     }
@@ -342,7 +342,7 @@ impl UserPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(Records::AdminsInvite.message())
+            Access::deny(lang::get!("Only admins invite staff."))
         }
     }
 
@@ -351,19 +351,19 @@ impl UserPolicy {
         match user.role {
             Role::Admin => Access::allow(),
             Role::Editor if record.role != Role::Admin => Access::allow(),
-            Role::Editor => Access::deny(Records::AdminsEditAdmins.message()),
+            Role::Editor => Access::deny(lang::get!("Only admins edit another admin.")),
             Role::Author | Role::Contributor if record.id == user.id => Access::allow(),
-            _ => Access::deny(Records::CantEditStaff.message()),
+            _ => Access::deny(lang::get!("You can't edit staff.")),
         }
     }
 
     pub fn delete(user: &User, record: &User) -> Access {
         if user.id == record.id {
-            Access::deny(Records::CantDeleteYourself.message())
+            Access::deny(lang::get!("You can't delete yourself."))
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(Records::AdminsDeleteStaff.message())
+            Access::deny(lang::get!("Only admins delete staff."))
         }
     }
 
@@ -376,11 +376,11 @@ impl UserPolicy {
     /// always keeps an admin.
     pub fn change_role(user: &User, member: &User) -> Access {
         if user.id == member.id {
-            Access::deny(Records::OwnRole.message())
+            Access::deny(lang::get!("You can't change your own role."))
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(Records::AdminsChangeRoles.message())
+            Access::deny(lang::get!("Only admins change roles."))
         }
     }
 
@@ -388,11 +388,11 @@ impl UserPolicy {
     /// codes. Staff manage their own on their profile.
     pub fn reset_multi_factor_authentication(user: &User, member: &User) -> Access {
         if user.id == member.id {
-            Access::deny(Records::ManageOnProfile.message())
+            Access::deny(lang::get!("Manage your own on your profile."))
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(Records::AdminsResetMfa.message())
+            Access::deny(lang::get!("Only admins reset multi-factor authentication."))
         }
     }
 
@@ -401,11 +401,11 @@ impl UserPolicy {
     /// their profile.
     pub fn revoke_ai_access(user: &User, member: &User) -> Access {
         if user.id == member.id {
-            Access::deny(Records::ManageOnProfile.message())
+            Access::deny(lang::get!("Manage your own on your profile."))
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(Records::AdminsRevokeAi.message())
+            Access::deny(lang::get!("Only admins revoke a colleague's AI access."))
         }
     }
 
@@ -415,7 +415,7 @@ impl UserPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(Records::AdminsSeeAccess.message())
+            Access::deny(lang::get!("Only admins see what a role may do."))
         }
     }
 
@@ -424,7 +424,7 @@ impl UserPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(Records::AdminsManageTokens.message())
+            Access::deny(lang::get!("Only admins manage API tokens."))
         }
     }
 }

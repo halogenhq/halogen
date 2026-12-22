@@ -3,7 +3,7 @@ use darling::ast::NestedMeta;
 use darling::util::{Flag, PreservedStrExpr};
 use syn::{Expr, LitInt, LitStr, Path, Type};
 
-use super::{Labels, Navigation, check_labels, expr, navigation_structure, read};
+use super::{Labels, Navigation, expr, navigation_structure, read};
 
 pub(crate) struct StoreArgs {
     pub store: Path,
@@ -124,7 +124,6 @@ impl StoreArgs {
         let (navigation, ()) = navigation.split()?;
         let (model_label, plural_model_label, navigation_label) =
             (expr(model_label), expr(plural_model_label), expr(navigation_label));
-        check_labels(&model_label, &plural_model_label, Some(&navigation_label))?;
         navigation_structure(
             navigation.parent_item.as_ref(),
             navigation.active_icon.as_ref(),

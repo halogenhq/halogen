@@ -1,7 +1,12 @@
 [
     {
         "source": "packages/react/dist/panel",
-        "targets": { "rust": "rust/halogen-react/dist", "go": "go/react/dist" },
+        "targets": { "rust": "rust/halogen-react/dist", "go": "go/react/dist", "php": "php/react/dist" },
+        "writer": "ci"
+    },
+    {
+        "source": "packages/react/dist/ssr",
+        "targets": { "rust": "rust/halogen-react/ssr", "go": "go/react/ssr/dist" },
         "writer": "ci"
     },
     {
@@ -11,17 +16,30 @@
     },
     {
         "source": "packages/core/lang/en.json",
-        "targets": { "rust": "rust/halogen/resources/lang/en.json", "go": "go/internal/lang/en.json" },
+        "targets": {
+            "rust": "rust/halogen/resources/lang/en.json",
+            "go": "go/internal/lang/en.json",
+            "php": "php/resources/lang/en.json"
+        },
         "writer": "ci"
     },
     {
         "source": "packages/core/lang/vi.json",
-        "targets": { "rust": "rust/halogen/resources/lang/vi.json", "go": "go/internal/lang/vi.json" },
+        "targets": {
+            "rust": "rust/halogen/resources/lang/vi.json",
+            "go": "go/internal/lang/vi.json",
+            "php": "php/resources/lang/vi.json"
+        },
         "writer": "ci"
     },
     {
         "source": "node_modules/lucide-static/icon-nodes.json",
         "targets": { "rust": "rust/halogen/resources/icon-nodes.json", "go": "go/internal/icons/icon-nodes.json" },
+        "writer": "ci"
+    },
+    {
+        "source": "rust/examples/demo/lang/vi.json",
+        "targets": { "go": "go/examples/demo/lang/vi.json" },
         "writer": "ci"
     },
     {

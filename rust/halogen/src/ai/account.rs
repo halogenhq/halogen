@@ -10,12 +10,13 @@ use super::oauth::servers::Server;
 use super::{Grant, Operation, PersonalAccessToken, Scope};
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
-use crate::resource::{PageReader, Seen};
+use crate::resource::{Exposure, PageReader, Seen};
 use crate::schema::props::{
     AccessTokenItem, AiAccessState, AiClientItem, AiClientServer, AiGrantSummary, AiResourceOption, AiTenantOption,
     NewAccessTokenOptions,
 };
 use crate::tenancy::Membership;
+use crate::workplace::Workplace;
 use crate::{PanelUser, Resource};
 
 pub(crate) const TOKENS: &str = "/access-tokens";
@@ -77,6 +78,7 @@ impl Offer {
     ) -> laravel::Result<Self> {
         let mut scopes = BTreeSet::new();
         let mut resources = Vec::new();
+        let mut undecided = Vec::new();
         for resource in panel
             .resources
             .iter()
@@ -98,24 +100,33 @@ impl Offer {
             if opens(Operation::List) {
                 scopes.insert(Scope::Read);
             }
-            let writes = [
+            let on_records: BTreeSet<Scope> = [
                 (
                     Scope::Write,
-                    opens(Operation::Create)
-                        || opens(Operation::Update)
-                        || accesses.iter().any(|access| !access.relation_managers().is_empty()),
+                    opens(Operation::Update) || accesses.iter().any(|access| !access.relation_managers().is_empty()),
                 ),
                 (Scope::Delete, opens(Operation::Delete)),
                 (Scope::Actions, accesses.iter().any(|access| access.has_actions())),
-            ];
-            if writes.iter().any(|(_, opens)| *opens) && resource.authorization().can_create(user).await? {
-                scopes.extend(writes.into_iter().filter(|(_, opens)| *opens).map(|(scope, _)| scope));
+            ]
+            .into_iter()
+            .filter_map(|(scope, opens)| opens.then_some(scope))
+            .collect();
+            if (opens(Operation::Create) || !on_records.is_empty()) && resource.authorization().can_create(user).await?
+            {
+                // The records that they have yet to create are theirs to work on.
+                scopes.extend(&on_records);
+                if opens(Operation::Create) {
+                    scopes.insert(Scope::Write);
+                }
+            } else if !on_records.is_empty() {
+                undecided.push((resource, accesses, on_records));
             }
             resources.push(AiResourceOption {
                 value: resource.identity().slug().to_owned(),
                 label: resource.navigation().navigation_label(),
             });
         }
+        extend_by_records(panel, user, tenants.as_deref(), &undecided, &mut scopes).await?;
         Ok(Self {
             scopes,
             resources,
@@ -209,6 +220,45 @@ impl Offer {
     }
 }
 
+type Undecided<'a, U> = (&'a Arc<dyn Resource<U>>, Vec<&'a Exposure>, BTreeSet<Scope>);
+
+// Adds the scopes that the policies let `user` use on a record of one of their tenants, or of a panel without any.
+async fn extend_by_records<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    tenants: Option<&[Membership]>,
+    undecided: &[Undecided<'_, U>],
+    scopes: &mut BTreeSet<Scope>,
+) -> laravel::Result<()> {
+    let (Some(members), Some(tenants)) = (panel.tenancy.members(), tenants) else {
+        return extend_here(user, undecided, scopes).await;
+    };
+    for tenant in tenants {
+        if undecided.iter().all(|(_, _, opened)| opened.is_subset(scopes)) {
+            break;
+        }
+        if let Some(tenant) = members.membership(user, &tenant.key, panel.tenancy.attribute()).await? {
+            let work = extend_here(user, undecided, scopes);
+            Workplace::of(panel, Some(tenant)).scope(work).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn extend_here<U: PanelUser>(
+    user: &U,
+    undecided: &[Undecided<'_, U>],
+    scopes: &mut BTreeSet<Scope>,
+) -> laravel::Result<()> {
+    for (resource, accesses, opened) in undecided {
+        let left = opened - &*scopes;
+        if !left.is_empty() {
+            scopes.extend(resource.authorization().usable_scopes(user, accesses, left).await?);
+        }
+    }
+    Ok(())
+}
+
 pub(crate) async fn memberships<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -270,7 +320,7 @@ pub(crate) async fn state<U: PanelUser>(
         state.clients_url = Some(panel.url(&format!("{base}{CLIENTS}")));
     }
     if state.is_own && panel.ai.access_tokens.is_some() {
-        let confirm_url = panel.root_url(crate::auth::confirmation::PATH);
+        let confirm_url = panel.root_url(crate::accounts::confirmation::PATH);
         let servers = (panel.ai.mcp.is_some(), panel.ai.api.is_some());
         let offer = Offer::reaching(panel, user, servers, memberships).await?;
         state.new_token = Some(offer.options(confirm_url));

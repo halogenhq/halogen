@@ -107,7 +107,7 @@ By default, a repeatable entry shows up to 1,000 items. You may set another limi
 
 If an order has more items than that, the View page fails with a 413 error. Your team never sees part of an order without knowing it.
 
-To remove the limit, use :rust[`without_max_items_for_processing`]:go[`WithoutMaxItemsForProcessing`]. If the list can keep growing, show the records in a [table below the page](../resources/managing-relationships.md) instead, which loads them a page at a time.
+If the list can keep growing, show the records in a [table below the page](../resources/managing-relationships.md) instead, which loads them a page at a time.
 
 ## Available methods
 
@@ -123,4 +123,4 @@ A repeatable entry also has the [methods that entries share](entries.md).
 | Table | `table`, `TableColumn::new` | `Table`, `NewTableColumn` | Show the items as rows under headings. |
 | Heading | `hidden_header_label`, `wrap_header` | `HiddenHeaderLabel`, `WrapHeader` | Hide a heading from view or let it wrap. |
 | Column | `alignment`, `width` | `Alignment`, `Width` | Align a column or fix its width. |
-| Limit | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the limit on items. |
+| Limit | `max_items_for_processing` | `MaxItemsForProcessing` | Change the limit on items. |

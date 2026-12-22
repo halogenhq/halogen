@@ -2,10 +2,9 @@ use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditActi
 use halogen::form::{ColorPicker, Derive, Form, IconPicker, RuleKind, Select, TextInput};
 use halogen::table::{ColorColumn, IconColumn, SortDirection, SparklineColumn, Table, TextColumn};
 use halogen::widgets::Interval;
-use halogen::{Icon, ResourcePage, SubNavigation};
+use halogen::{Icon, SubNavigation};
 
 use crate::admin::navigation::Desk;
-use crate::admin::newsroom::Newsroom;
 use crate::admin::relation_managers::SectionCommentsRelationManager;
 use crate::admin::resources::PostResource;
 use crate::models::{Category, CategoryPolicy, Post, Publication};
@@ -16,9 +15,9 @@ use crate::models::{Category, CategoryPolicy, Post, Publication};
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
-    model_label = Newsroom::CategoriesModel,
-    plural_model_label = Newsroom::CategoriesPlural,
-    navigation_label = Newsroom::CategoriesNavigation,
+    model_label = "category",
+    plural_model_label = "categories",
+    navigation_label = "Categories",
     tenant = Publication,
     tenant_ownership_relationship = Category::publication_id,
     simple,
@@ -38,13 +37,13 @@ impl halogen::ResourceHooks for CategoryResource {
                 .required()
                 .max_length(255)
                 .unique_where(|rule| rule.filter(Category::parent_id.is_null()))
-                .validation_message(RuleKind::Unique, Newsroom::CategoryNameTaken),
+                .validation_message(RuleKind::Unique, "A top-level category already has this :attribute."),
             TextInput::new(Category::slug)
                 .derive_from(Category::name, Derive::Slug)
-                .hint(Newsroom::CategorySlugHint)
+                .hint("Follows the name until you edit it")
                 // A renamed section takes a slug of its new name again.
                 .hint_client_action(ClientAction::set(
-                    Newsroom::GenerateSlug,
+                    "Generate from name",
                     Category::slug,
                     Category::name,
                     Derive::Slug,
@@ -60,15 +59,15 @@ impl halogen::ResourceHooks for CategoryResource {
             // Sections nest, so an editor picks the parent in the tree of the sections, which leaves out
             // the category itself and those under it.
             Select::tree(Category::parent_id, Category::name, Category::parent_id)
-                .label(Newsroom::CategoryParent)
+                .label("Parent")
                 .ignore_record(),
             // The website's theme holds a palette of accents, which a new section picks from.
             ColorPicker::new(Category::color)
                 .swatches([
                     "#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777",
                 ])
-                .helper_text(Newsroom::CategoryColorHelp),
-            IconPicker::new(Category::icon).helper_text(Newsroom::CategoryIconHelp),
+                .helper_text("The section's accent on the website."),
+            IconPicker::new(Category::icon).helper_text("Shown beside the section in the website's menu."),
         ))
     }
 
@@ -83,16 +82,12 @@ impl halogen::ResourceHooks for CategoryResource {
                 IconColumn::new(Category::icon),
                 TextColumn::new(Category::name).sortable().searchable(),
                 TextColumn::new(Category::slug),
-                ColorColumn::new(Category::color)
-                    .label(Newsroom::CategoryAccent)
-                    .copyable(),
-                TextColumn::count(Category::posts)
-                    .label(Newsroom::CategoryPosts)
-                    .sortable(),
+                ColorColumn::new(Category::color).label("Accent").copyable(),
+                TextColumn::count(Category::posts).label("Posts").sortable(),
                 SparklineColumn::trend(Category::posts, Post::published_at)
                     .per(Interval::Week)
                     .last(12)
-                    .label(Newsroom::CategoryPostsPerWeek),
+                    .label("Posts per week"),
             ))
             .client_side()
             .default_sort(Category::position, SortDirection::Asc)
@@ -107,11 +102,10 @@ impl halogen::ResourceHooks for CategoryResource {
                 .add_with::<ViewAction>(|definition| definition.in_modal())
                 .add_url(
                     UrlAction::new("Comments")
-                        .label(Newsroom::CommentsNavigation)
+                        .label("Comments")
                         .icon(Icon::MessageSquare)
                         .url_with(|category: &Category| {
-                            let section = CategoryResource::url(ResourcePage::View(&category.slug)).ok()?;
-                            Some(format!("{section}/comments"))
+                            CategoryResource::relation_url::<SectionCommentsRelationManager>(&category.slug).ok()
                         }),
                 )
                 .add::<EditAction>()

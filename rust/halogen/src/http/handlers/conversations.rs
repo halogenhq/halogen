@@ -7,8 +7,8 @@ use laravel::session::Session;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
+use crate::accounts::impersonation;
 use crate::assistant::conversation::Assisted;
-use crate::auth::impersonation;
 use crate::schema::{Conversation, ConversationMessages, ConversationPage, ToolCallRecord};
 use crate::tenancy::Segments;
 use crate::{Panel, PanelId, PanelUser};

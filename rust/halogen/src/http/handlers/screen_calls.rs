@@ -5,10 +5,10 @@ use laravel::inertia::{self, Page, Props};
 use laravel::prelude::*;
 use laravel::session::Session;
 
+use crate::accounts::impersonation;
 use crate::ai::tools::Toolbox;
 use crate::ai::{Grant, Scope};
 use crate::assistant::conversation::Assisted;
-use crate::auth::impersonation;
 use crate::resource::key_segment;
 use crate::schema::{PageComponent, Screen, ScreenPartData, ScreenSource};
 use crate::screens::{Resolved, UNAVAILABLE, resolve, resolve_part, view};

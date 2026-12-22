@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"demo/models"
 
@@ -13,7 +14,7 @@ import (
 // ViewAnyStaff lets the staff but moderators list their colleagues.
 var ViewAnyStaff = ability.New("UserPolicy", "view_any", func(ctx context.Context, user *models.User) error {
 	if user.Role == models.RoleModerator {
-		return auth.Deny(models.Records.Message(ctx, "refusals.no_staff_list"))
+		return auth.Deny(lang.Get(ctx, "Moderators have no staff list."))
 	}
 
 	return nil
@@ -29,10 +30,10 @@ var ViewStaffMember = ability.NewRecord("UserPolicy", "view", func(_ context.Con
 // freelance writer deletes theirs in the portal.
 var DeleteOwnAccount = ability.New("AdminPolicy", "delete_own_account", func(ctx context.Context, user *models.User) error {
 	if user.Role == models.RoleContributor {
-		return auth.Deny(models.Records.Message(ctx, "refusals.delete_account_in_portal"))
+		return auth.Deny(lang.Get(ctx, "A freelance writer deletes their account in the writers' portal."))
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.admins_close_staff_accounts"))
+	return auth.Deny(lang.Get(ctx, "An admin closes a staff account from the Staff list."))
 })
 
 // InviteStaff lets admins add a colleague, whom the panel invites to set
@@ -46,7 +47,7 @@ var AssignRole = ability.New("UserPolicy", "assign_role", func(ctx context.Conte
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.admins_choose_role"))
+	return auth.Deny(lang.Get(ctx, "Only admins choose a role."))
 })
 
 // UpdateStaffMember lets admins edit anyone, editors anyone but an admin,
@@ -58,12 +59,12 @@ var UpdateStaffMember = ability.NewRecord("UserPolicy", "update", func(ctx conte
 	case user.Role == models.RoleEditor && member.Role != models.RoleAdmin:
 		return nil
 	case user.Role == models.RoleEditor:
-		return auth.Deny(models.Records.Message(ctx, "refusals.admins_edit_admins"))
+		return auth.Deny(lang.Get(ctx, "Only admins edit another admin."))
 	case user.Role.IsWriter() && member.ID == user.ID:
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.cant_edit_staff"))
+	return auth.Deny(lang.Get(ctx, "You can't edit staff."))
 })
 
 // RevokeAIAccess lets admins see and revoke a colleague's AI access from
@@ -73,12 +74,12 @@ var UpdateStaffMember = ability.NewRecord("UserPolicy", "update", func(ctx conte
 var RevokeAIAccess = ability.NewRecord("UserPolicy", "revoke_ai_access", func(ctx context.Context, user *models.User, member *models.User) error {
 	switch {
 	case member.ID == user.ID:
-		return auth.Deny(models.Records.Message(ctx, "refusals.manage_on_profile"))
+		return auth.Deny(lang.Get(ctx, "Manage your own on your profile."))
 	case user.IsAdmin():
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.admins_revoke_ai"))
+	return auth.Deny(lang.Get(ctx, "Only admins revoke a colleague's AI access."))
 })
 
 // ViewAccess lets the admins, who change roles, see what a colleague's role
@@ -88,7 +89,7 @@ var ViewAccess = ability.NewRecord("UserPolicy", "view_access", func(ctx context
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.admins_see_access"))
+	return auth.Deny(lang.Get(ctx, "Only admins see what a role may do."))
 })
 
 // ManageAPITokens lets admins see and rotate the staff's tokens of the
@@ -98,17 +99,17 @@ var ManageAPITokens = ability.New("UserPolicy", "manage_api_tokens", func(ctx co
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.admins_manage_tokens"))
+	return auth.Deny(lang.Get(ctx, "Only admins manage API tokens."))
 })
 
 // DeleteStaffMember lets admins delete a colleague, never themselves.
 var DeleteStaffMember = ability.NewRecord("UserPolicy", "delete", func(ctx context.Context, user *models.User, member *models.User) error {
 	switch {
 	case member.ID == user.ID:
-		return auth.Deny(models.Records.Message(ctx, "refusals.cant_delete_yourself"))
+		return auth.Deny(lang.Get(ctx, "You can't delete yourself."))
 	case user.Role == models.RoleAdmin:
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.admins_delete_staff"))
+	return auth.Deny(lang.Get(ctx, "Only admins delete staff."))
 })

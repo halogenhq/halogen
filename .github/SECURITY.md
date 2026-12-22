@@ -4,7 +4,7 @@
 
 Before 1.0, security fixes go to the minor line of the [latest release](https://github.com/halogenhq/halogen/releases/latest) alone. This covers Rust and Go starting with Halogen 0.5.0, the first Go release.
 
-Check the [support policy](https://halogenhq.dev/docs/0.x/prologue/support-policy) for coverage by release and the [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#requirements) and [Go](https://halogenhq.dev/go/docs/0.x/getting-started/installation#requirements) references for supported frameworks and databases.
+Check the [support policy](https://halogenhq.dev/rust/docs/0.x/prologue/support-policy) for coverage by release and the [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#requirements) and [Go](https://halogenhq.dev/go/docs/0.x/getting-started/installation#requirements) references for supported frameworks and databases.
 
 ## Report a vulnerability
 

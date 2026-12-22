@@ -11,8 +11,6 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/development"
-	"halogenhq.dev/halogen/internal/localize"
-	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/schema"
 )
@@ -52,7 +50,7 @@ func (p *panel) developmentOrigin() origin {
 }
 
 func (p *panel) developing(ctx context.Context) context.Context {
-	ctx = messages.With(localize.WithTranslations(p.developmentOrigin().enter(ctx), p.languages.translated), p.languages.translator)
+	ctx = p.languages.carry(p.developmentOrigin().enter(ctx))
 
 	return context.WithValue(p.forms(ctx, ""), panelKey{}, p)
 }

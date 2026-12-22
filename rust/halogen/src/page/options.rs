@@ -72,14 +72,13 @@ impl<U> PageOptions<U> {
     }
 
     /// The page's heading and the title of its browser tab in this panel, in place of its own and
-    /// of its heading for the user: words, or a key of a [`Catalog`](crate::i18n::Catalog).
+    /// of its heading for the user:.
     pub fn title(mut self, title: impl Into<Label>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// The label of its sidebar item in this panel: words, or a key of a
-    /// [`Catalog`](crate::i18n::Catalog).
+    /// The label of its sidebar item in this panel:.
     pub fn navigation_label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into());
         self

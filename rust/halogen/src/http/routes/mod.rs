@@ -321,7 +321,6 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .as_ref()
         .zip(panel.auth.profile)
         .map(|(deletion, profile)| (deletion.routes, profile.page));
-    let slugs = panel.auth.slugs.clone();
     let has_database_notifications = panel.notifications.database.is_some();
     let has_servers = panel.ai.mcp.is_some() || panel.ai.api.is_some();
     let has_oauth = has_servers && panel.ai.oauth.is_some();
@@ -490,7 +489,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                         .into_iter()
                         .flatten()
                     {
-                        routes(route, &slugs);
+                        routes(route);
                     }
                     if let Some(routes) = social_login {
                         routes(route);
@@ -1274,7 +1273,7 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         );
         route.get(
             "/{resource}/{key}/relations/{relation}/fields/{field}/options",
-            relation_managers::field_options::index::<U, I>,
+            relation_managers::field_options::<U, I>,
         );
         route.get(
             "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/table",

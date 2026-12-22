@@ -4,10 +4,11 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/lang"
+
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -18,7 +19,7 @@ type PendingComments struct{}
 
 // Heading titles the table, whose own heading is the comments resource's.
 func (PendingComments) Heading(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) string {
-	return newsroom.Words.Message(ctx, "widgets.pending_comments")
+	return lang.Get(ctx, "Pending comments")
 }
 
 // Content opens the comments resource's table on its Pending tab, newest

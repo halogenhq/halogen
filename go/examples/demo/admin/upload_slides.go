@@ -5,12 +5,12 @@ import (
 	"maps"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -29,7 +29,7 @@ type UploadSlides struct{}
 
 // Definition is the modal's decks.
 func (UploadSlides) Definition(d *action.Definition[models.Meetup, UploadSlidesInput]) *action.Definition[models.Meetup, UploadSlidesInput] {
-	return d.Label(newsroom.Words.Label("meetups.upload_slides")).Schema(func(in *UploadSlidesInput) []form.Component {
+	return d.Label("Upload slides").Schema(func(in *UploadSlidesInput) []form.Component {
 		return []form.Component{
 			form.NewFileUpload(&in.Slides).
 				Disk("public").
@@ -61,5 +61,5 @@ func (UploadSlides) Handle(ctx context.Context, meetup *models.Meetup, _ *models
 		return nil, err
 	}
 
-	return action.Success(newsroom.Words.Message(ctx, "meetups.slides_uploaded")), nil
+	return action.Success(lang.Get(ctx, "Slides uploaded.")), nil
 }

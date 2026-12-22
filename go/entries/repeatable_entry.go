@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -141,14 +142,6 @@ func (e *RepeatableEntry) MaxItemsForProcessing(items int) *RepeatableEntry {
 	return e
 }
 
-// WithoutMaxItemsForProcessing shows every item, however many the record
-// has.
-func (e *RepeatableEntry) WithoutMaxItemsForProcessing() *RepeatableEntry {
-	e.maxItems = 0
-
-	return e
-}
-
 func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bindItems(probe, place)
 	if err != nil && b.entry.Name == "" {
@@ -232,7 +225,7 @@ func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		if err != nil {
 			return nil, err
 		}
-		if maxItems > 0 && len(list) > maxItems {
+		if len(list) > maxItems {
 			return nil, web.Errorf(http.StatusRequestEntityTooLarge, "The %s entry processes at most %d items.", name, maxItems)
 		}
 		denied, err := deniedEntries(ctx, items.Entries)
@@ -377,14 +370,11 @@ type TableColumn struct {
 	labelKey *i18n.Label
 }
 
-// NewTableColumn returns a column headed by label, words or a catalog's key,
-// which reads in the request's locale.
+// NewTableColumn returns a column headed by label.
 func NewTableColumn[T i18n.Words](label T) *TableColumn {
-	if key, ok := any(label).(i18n.Label); ok {
-		return &TableColumn{column: schema.RepeatableEntryColumn{Label: key.Message(context.Background())}, labelKey: &key}
-	}
+	words, key := messages.WordsOf(label)
 
-	return &TableColumn{column: schema.RepeatableEntryColumn{Label: any(label).(string)}}
+	return &TableColumn{column: schema.RepeatableEntryColumn{Label: words}, labelKey: key}
 }
 
 func (c *TableColumn) schema(ctx context.Context) schema.RepeatableEntryColumn {

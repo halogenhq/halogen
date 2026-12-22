@@ -7,9 +7,11 @@ use serde_json::Value;
 
 use super::mounted::current_name;
 use super::{AnyPanel, HomeUrl, RowsPlace};
+use crate::accounts::LOGIN_PATH;
 use crate::action::PageActions;
 use crate::console::PanelSsr;
 use crate::form::{Field, item_form_fields};
+use crate::global_search::SearchText;
 use crate::hash::content_hash;
 use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
@@ -61,7 +63,10 @@ impl<U> AnyPanel<U> {
     }
 
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
-        i18n::replace(self.localization.translator.message(&i18n::locale(), key), replacements)
+        i18n::replace(
+            &self.localization.translator.message(&i18n::locale(), key),
+            replacements,
+        )
     }
 
     pub(crate) fn trans_choice(&self, key: &str, count: usize) -> String {
@@ -70,7 +75,7 @@ impl<U> AnyPanel<U> {
             .localization
             .translator
             .plural_message(&i18n::locale(), key, counted);
-        i18n::replace(message, &[("count", &count)])
+        i18n::replace(&message, &[("count", &count)])
     }
 
     // Where the browser loads the messages of the request's locale, at their hash. The panel's path holds no tenant, so
@@ -351,6 +356,15 @@ impl<U: PanelUser> AnyPanel<U> {
         )
     }
 
+    pub(crate) fn search_text<'a>(&self, text: &'a str) -> SearchText<'a> {
+        let is_phrase = self
+            .features
+            .global_search
+            .as_ref()
+            .is_some_and(|search| search.is_phrase);
+        SearchText { text, is_phrase }
+    }
+
     pub(crate) fn brand(&self) -> &str {
         self.branding.name.as_deref().unwrap_or_default()
     }
@@ -405,7 +419,7 @@ impl<U: PanelUser> AnyPanel<U> {
 
     pub(crate) fn login_url(&self) -> String {
         match self.auth.login {
-            Some(_) => self.root_url(&format!("/{}", self.auth.slugs.login)),
+            Some(_) => self.root_url(LOGIN_PATH),
             None => self.root_url(""),
         }
     }

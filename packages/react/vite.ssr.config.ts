@@ -6,6 +6,7 @@ const path = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
 // What the server's markup holds the place of until the browser draws it (`BrowserSuspense`), and what opens on use.
 const browserOnly = [
+    'components/loaded-icon',
     'components/discussions/discussion-sheet',
     'components/entries/(?:code-entry|rich-text)',
     'components/fields/(?:code-editor|markdown-editor|rich-editor)',
@@ -14,9 +15,9 @@ const browserOnly = [
     'components/widgets/chart-drawing',
 ];
 
-// `ssr.js`, the panel's pages for Inertia's server-side rendering: one file beside the panel's bundle, with every
-// package it needs, which `halogen:ssr` writes into the application and Node runs there. `npm run build` adds it to what
-// `vite build` wrote.
+// `ssr.js`, the panel's pages for Inertia's server-side rendering: one file with every package it needs, which
+// `halogen:ssr` writes into the application and Node runs there. It has a directory of its own, since only an application
+// that renders on the server embeds it.
 export default defineConfig({
     publicDir: false,
     plugins: [react()],
@@ -25,7 +26,7 @@ export default defineConfig({
     resolve: {
         alias: [
             { find: new RegExp(`^@/(?:${browserOnly.join('|')})$`), replacement: path('./src/lib/browser-only.ts') },
-            { find: /^(?:lucide-react\/dynamic|pusher-js)$/, replacement: path('./src/lib/browser-only.ts') },
+            { find: 'pusher-js', replacement: path('./src/lib/browser-only.ts') },
             { find: '@', replacement: path('./src') },
             { find: /^cn$/, replacement: path('./src/lib/cn.ts') },
         ],
@@ -36,8 +37,7 @@ export default defineConfig({
     },
     build: {
         ssr: 'src/ssr.ts',
-        outDir: 'dist/panel',
-        emptyOutDir: false,
+        outDir: 'dist/ssr',
         minify: true,
         rolldownOptions: { output: { entryFileNames: 'ssr.js', codeSplitting: false } },
     },

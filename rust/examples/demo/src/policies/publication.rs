@@ -1,7 +1,7 @@
-use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
+use laravel::lang;
 
-use crate::models::{Records, User};
+use crate::models::User;
 
 /// The publisher's titles, which the admins launch and keep: a title's name, tagline, logo and accent
 /// are the publisher's, not a section editor's.
@@ -24,6 +24,6 @@ fn publishes(user: &User) -> Access {
     if user.is_admin() {
         Access::allow()
     } else {
-        Access::deny(Records::PublisherAdmins.message())
+        Access::deny(lang::get!("The publisher's admins look after its titles."))
     }
 }

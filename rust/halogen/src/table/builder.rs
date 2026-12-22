@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use laravel::broadcast::Broadcast;
 use laravel::time::ZonedDateTimeArithmetic;
@@ -193,12 +194,6 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Opens each row's URL in a new tab, for a table whose rows lead outside the panel.
-    pub fn open_record_url_in_new_tab(mut self) -> Self {
-        self.spec.open_record_url_in_new_tab = true;
-        self
-    }
-
     /// Tints the row of each record in the color that `color` gives it, or leaves it as it is for
     /// `None`, as spam comments show in danger. The color is one of the design system's, so that the
     /// tint holds its contrast in both themes.
@@ -378,13 +373,13 @@ impl<M: 'static> Table<M> {
     ///
     /// # Panics
     ///
-    /// When `interval` is shorter than a millisecond.
+    /// When `interval` is shorter than a second.
     #[track_caller]
     pub fn poll(mut self, interval: impl Into<ZonedDateTimeArithmetic>) -> Self {
         let interval = crate::time::exact(interval);
         assert!(
-            interval.as_millis() > 0,
-            "a table can't poll more often than every millisecond"
+            interval >= Duration::from_secs(1),
+            "a table can't poll more often than once a second"
         );
         self.spec.poll = Some(interval);
         self

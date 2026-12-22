@@ -62,7 +62,7 @@ test('a writer logs in at /login and finds their own pitches and drafts alone', 
 test("a writer finds the month's meetups on the portal's calendar", async ({ page }) => {
     await logInToThePortal(page, 'contributor@example.com');
 
-    await page.getByRole('link', { name: 'Gặp mặt' }).first().click();
+    await page.getByRole('link', { name: 'Buổi gặp mặt' }).first().click();
     await page.waitForURL('/write/forge/meetups');
     await page.getByRole('button', { name: words('vi')['table.view'], exact: true }).click();
     await page.getByRole('button', { name: words('vi')['table.list_layout.calendar'], exact: true }).click();

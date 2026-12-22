@@ -10,9 +10,9 @@ use laravel::session::Session;
 use laravel::validation::{InvalidInput, Rule, Rules};
 
 use crate::PanelId;
-use crate::auth::confirmation::{self, PATH};
-use crate::auth::multi_factor_authentication as mfa;
-use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
+use crate::accounts::confirmation::{self, PATH};
+use crate::accounts::multi_factor_authentication as mfa;
+use crate::accounts::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
 use crate::events::{PasswordConfirmationFailed, PasswordConfirmed, dispatch_security};
 use crate::form::Wording;
 use crate::http::handlers::auth::{TURN_SECONDS, throttled};

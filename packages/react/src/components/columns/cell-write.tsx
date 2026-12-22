@@ -1,6 +1,7 @@
 import { afterVisits, resourceCacheTag, withRecordPatch, type Column, type Records } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
+import { cn } from '@/lib/cn';
 import { useState, type ReactNode } from 'react';
 
 // Calls `onError` with the field's error when the server refuses the value. A cell without a write shows its value
@@ -57,9 +58,23 @@ export function useCellWrite(write: CellWrite | null | undefined) {
     return { error, save, disabled: !write };
 }
 
-export function CellControl({ error, children }: { error: string | undefined; children: ReactNode }) {
+// A control that `fills` its cell takes a width that the column sets, or its own in a column that its content sizes.
+export function CellControl({
+    error,
+    fills,
+    children,
+}: {
+    error: string | undefined;
+    fills?: boolean;
+    children: ReactNode;
+}) {
     return (
-        <span className="inline-flex flex-col gap-1">
+        <span
+            className={cn(
+                'inline-flex max-w-full min-w-0 flex-col gap-1',
+                fills && 'group-[:not([data-fluid])]/cell:w-full',
+            )}
+        >
             {children}
             {error && (
                 <span role="alert" className="text-xs text-danger">

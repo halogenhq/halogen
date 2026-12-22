@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use super::{editable, editable_cell_state};
 use crate::PanelUser;
 use crate::form::{FormValue, OPTIONS_LIMIT};
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{HasKey, KeyOf, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::{ErasedRecord, RecordFn, RecordOptions};
@@ -33,7 +33,7 @@ pub struct SelectColumn<M, V> {
 pub(crate) struct SelectColumnSpec {
     column: Column,
     builtin: schema::SelectColumn,
-    option_labels: CatalogLabels<String>,
+    option_labels: KeyLabels<String>,
     placeholder: Option<Label>,
     relationship: Option<RecordOptions>,
     disabled_options: Option<Box<DisabledOptionFn>>,
@@ -61,7 +61,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
                     nullable: V::NULLABLE,
                     ..schema::SelectColumn::default()
                 },
-                option_labels: CatalogLabels::default(),
+                option_labels: KeyLabels::default(),
                 placeholder: None,
                 relationship: None,
                 disabled_options: None,
@@ -73,7 +73,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
 
     /// Sets the options as `(value, label)` pairs, shown in this order. A value serializes to a
     /// string or a number of the column's type, as in `[(Status::Draft, "Draft")]` or
-    /// `[(1, "Low"), (2, "High")]`. A label is words or a catalog's key, which reads in the request's
+    /// `[(1, "Low"), (2, "High")]`. A label reads in the request's
     /// locale.
     ///
     /// # Panics
@@ -83,7 +83,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
     pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.column.name();
         let mut choices: Vec<SelectOption> = Vec::new();
-        self.spec.option_labels = CatalogLabels::default();
+        self.spec.option_labels = KeyLabels::default();
         for (value, label) in options {
             let value = match serde_json::to_value(value) {
                 Ok(Value::String(text)) => text,

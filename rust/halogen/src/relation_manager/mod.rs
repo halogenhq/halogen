@@ -49,6 +49,7 @@ use std::sync::Arc;
 use laravel::str::Str;
 use serde::{Deserialize, Serialize};
 
+use crate::action::RecordLessAction;
 use crate::form::{OPTIONS_LIMIT, Operation};
 use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
@@ -72,6 +73,9 @@ pub(crate) const RELATION: &str = "relation";
 pub trait OwnedBy<M> {
     /// The related model, whose records the manager's form writes.
     type Related: 'static;
+
+    /// The relation's name, such as `posts` for `User::posts`.
+    const RELATIONSHIP: &'static str;
 }
 
 /// The relation manager of work that runs off the request, such as a queued action's run or a queued
@@ -258,7 +262,7 @@ impl<U> RelationManager<U> {
 
     /// Whether the manager is a relation page, whose table shows on a page of its own rather than in
     /// a tab, and whose writes need the owner's `view` alone.
-    pub fn is_page(&self) -> bool {
+    pub(crate) fn is_page(&self) -> bool {
         self.page
     }
 
@@ -269,7 +273,7 @@ impl<U> RelationManager<U> {
     }
 
     /// Whether the manager's table comes with the page.
-    pub fn is_eager(&self) -> bool {
+    pub(crate) fn is_eager(&self) -> bool {
         self.eager
     }
 
@@ -291,7 +295,7 @@ impl<U> RelationManager<U> {
     }
 
     /// Whether the manager shows on the record's `page`, [`Operation::Edit`] or [`Operation::View`].
-    pub fn is_shown_on(&self, page: Operation) -> bool {
+    pub(crate) fn is_shown_on(&self, page: Operation) -> bool {
         self.hidden_on != Some(page)
     }
 
@@ -306,7 +310,7 @@ impl<U> RelationManager<U> {
 
     /// Whether the managers' tabs follow the form's, in one row of tabs
     /// ([`RelationManagers::combine_with_form_tabs`]).
-    pub fn is_combined_with_form_tabs(&self) -> bool {
+    pub(crate) fn is_combined_with_form_tabs(&self) -> bool {
         self.combined
     }
 }
@@ -489,13 +493,12 @@ impl<R: ModelResource> std::fmt::Debug for RelationGroup<R> {
 }
 
 impl<R: ModelResource> RelationGroup<R> {
-    /// A group whose tab says `label`, words or a catalog's key, which reads in the request's locale, and is
-    /// named for its `en` words in kebab case by the contract's naming rule, as "Writing work" is `writing-work`.
+    /// A group whose tab says `label`, and is named for its `en` words in kebab case by the contract's naming rule, as "Writing work" is `writing-work`.
     pub fn new(label: impl Into<Label>) -> Self {
         let label = label.into();
         Self {
             group: Arc::new(Group {
-                name: names::kebab(&label.text_in(crate::i18n::FALLBACK)),
+                name: names::kebab(&label.english()),
                 label,
                 icon: None,
             }),
@@ -544,6 +547,10 @@ pub enum ManagerAction {
     /// Links existing records to the owner, by setting their foreign key, or the type and the key of
     /// their `#[morph_to]` relation.
     Associate,
+    /// Writes the owner's related records to a file, as the manager's `fn export` configures.
+    Export,
+    /// Writes related records from a CSV file, as the manager's `fn import` configures.
+    Import,
 }
 
 impl ManagerAction {
@@ -553,6 +560,8 @@ impl ManagerAction {
             Self::Create => BuiltinActionName::Create.as_str(),
             Self::Attach => BuiltinActionName::Attach.as_str(),
             Self::Associate => BuiltinActionName::Associate.as_str(),
+            Self::Export => BuiltinActionName::Export.as_str(),
+            Self::Import => BuiltinActionName::Import.as_str(),
         }
     }
 
@@ -563,6 +572,8 @@ impl ManagerAction {
             Self::Create => (format!("New {model_label}"), Icon::Plus),
             Self::Attach => ("Attach".to_owned(), Icon::Link),
             Self::Associate => ("Associate".to_owned(), Icon::Link),
+            Self::Export => return RecordLessAction::<()>::builtin_schema(BuiltinActionName::Export),
+            Self::Import => return RecordLessAction::<()>::builtin_schema(BuiltinActionName::Import),
         };
         schema::Action {
             name: self.name().to_owned(),
@@ -842,7 +853,7 @@ impl ManagerHeaderAction for AssociateAction {
 /// The actions of the table header of the relation manager `M`, which its
 /// `fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self>` lists, as
 /// `actions.add::<CreateAction>().add::<AttachAction>()`, in the shape of every action list. Without
-/// it, the header has `CreateAction`. The rows' actions are an [`Actions<M>`](crate::action::Actions)
+/// it, the header has `CreateAction`, and the export and the import that the manager configures. The rows' actions are an [`Actions<M>`](crate::action::Actions)
 /// and the toolbar's a [`BulkActions<M>`](crate::action::BulkActions), as a resource's are.
 pub struct HeaderActions<M>(Vec<HeaderAction>, PhantomData<fn() -> M>);
 
@@ -882,15 +893,10 @@ impl<M: ModelResource> HeaderActions<M> {
     /// `AttachAction` and `AssociateAction` pick, and when the modal of an action other than
     /// `AttachAction` allows duplicates, which only a join table holds.
     pub fn add_with<A: ManagerHeaderAction>(
-        mut self,
+        self,
         configure: impl FnOnce(ManagerModal<M::Model>) -> ManagerModal<M::Model>,
     ) -> Self {
         let action = A::ACTION;
-        assert!(
-            self.0.iter().all(|other| other.action != action),
-            "the action `{}` is added twice",
-            action.name()
-        );
         let ManagerModal { modal, .. } = configure(ManagerModal {
             modal: Modal::default(),
             model: PhantomData,
@@ -915,6 +921,31 @@ impl<M: ModelResource> HeaderActions<M> {
             "the action `{}` sets a foreign key, which holds one owner, so it can't allow duplicates",
             action.name()
         );
+        self.push(action, modal)
+    }
+
+    /// Adds the export that the manager's `fn export` configures, whose dialog writes the owner's related records to a
+    /// file.
+    ///
+    /// # Panics
+    ///
+    /// When the header shows the export already.
+    pub fn add_export(self) -> Self {
+        self.push(ManagerAction::Export, Modal::default())
+    }
+
+    /// Adds the import that the manager's `fn import` configures, whose dialog writes the owner's related records from a
+    /// CSV file.
+    ///
+    /// # Panics
+    ///
+    /// When the header shows the import already.
+    pub fn add_import(self) -> Self {
+        self.push(ManagerAction::Import, Modal::default())
+    }
+
+    fn push(mut self, action: ManagerAction, modal: Modal) -> Self {
+        assert!(!self.contains(action), "the action `{}` is added twice", action.name());
         self.0.push(HeaderAction { action, modal });
         self
     }
@@ -1101,6 +1132,7 @@ mod tests {
 
     impl<const N: usize> OwnedBy<Tag> for Manager<N> {
         type Related = Tag;
+        const RELATIONSHIP: &'static str = ["posts", "reviews", "tags"][N];
     }
 
     #[test]
@@ -1194,6 +1226,12 @@ mod tests {
         assert_eq!(options.search_columns(), ["handle", "name"]);
         assert_eq!((options.title(), options.search()), ("name", Some("rust")));
         assert!(!attach.allows_duplicates());
+        let transfers = HeaderActions::<Tags>::new().add_import().add_export();
+        let names: Vec<_> = transfers
+            .iter()
+            .map(|entry| entry.to_schema("tag", "tags", None).name)
+            .collect();
+        assert_eq!(names, ["import", "export"]);
     }
 
     #[test]

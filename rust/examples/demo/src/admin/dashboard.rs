@@ -2,17 +2,16 @@ use std::time::Duration;
 
 use halogen::action::{PageAction, PageActions};
 use halogen::form::{DateRangePicker, Form, Select};
-use halogen::i18n::Catalog;
 use halogen::i18n::Label;
 use halogen::widgets::{ContainerSize, Widgets};
 use halogen::{Action, ActionDefinition, ActionResult, Dashboard, Icon, PanelPage, ability};
 use halogen_health::HealthSummary;
 use laravel::auth::Access;
+use laravel::lang;
 use laravel::time::{ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
 
 use crate::admin::navigation::Desk;
-use crate::admin::newsroom::Newsroom;
 use crate::admin::widgets::{
     AudienceOverview, NewSubscribers, NextMeetup, PendingComments, PostsByCategory, WriterFees,
 };
@@ -47,9 +46,9 @@ impl DashboardFilters {
 /// The days on one calendar, from and to, which ends no earlier than it starts.
 fn days() -> DateRangePicker<DashboardFilters, Option<civil::Date>, Option<civil::Date>> {
     DateRangePicker::new(DashboardFilters::from, DashboardFilters::to)
-        .label(Newsroom::Days)
-        .start_label(Newsroom::From)
-        .end_label(Newsroom::To)
+        .label("Days")
+        .start_label("From")
+        .end_label("To")
 }
 
 /// The panel's home page: the editor-in-chief's morning.
@@ -71,8 +70,8 @@ impl Dashboard for AdminDashboard {
         form.columns(2).components((
             days(),
             Select::relationship(DashboardFilters::category_id, Category::name)
-                .label(Newsroom::DashboardSection)
-                .placeholder(Newsroom::DashboardEverySection)
+                .label("Section")
+                .placeholder("Every section")
                 .visible_for(ability!(CategoryPolicy::view_any)),
         ))
     }
@@ -120,7 +119,7 @@ impl PanelPage for AudienceDashboard {
 
     // The item leads its desk, whose name it would repeat.
     fn navigation_label() -> Label {
-        Newsroom::Overview.into()
+        "Overview".into()
     }
 }
 
@@ -162,9 +161,9 @@ impl PageAction<AudienceDashboard> for RemoveBouncedReaders {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label(Newsroom::RemoveBounced)
+            .label("Remove bounced readers")
             .requires_confirmation()
-            .modal_description(Newsroom::RemoveBouncedDescription)
+            .modal_description("The readers whose address bounced leave the mailing list for good.")
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
@@ -177,8 +176,10 @@ impl PageAction<AudienceDashboard> for RemoveBouncedReaders {
             .filter(Subscriber::status.eq(SubscriberStatus::Bounced))
             .delete()
             .await?;
-        Ok(ActionResult::success(
-            Newsroom::BouncedRemoved.message_count(removed, &[]),
-        ))
+        Ok(ActionResult::success(lang::choice!(
+            removed,
+            "One bounced reader was removed.",
+            ":count bounced readers were removed."
+        )))
     }
 }

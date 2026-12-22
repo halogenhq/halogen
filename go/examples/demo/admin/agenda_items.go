@@ -13,7 +13,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -26,9 +25,9 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 	return panels.NewResource[models.AgendaItem]().
 		WithoutTenantScope().
 		ParentResource(meetups, func(a *models.AgendaItem) **models.Meetup { return &a.Meetup }).
-		ModelLabel(newsroom.Words.Label("agenda.model")).
-		PluralModelLabel(newsroom.Words.Label("agenda.plural")).
-		NavigationLabel(newsroom.Words.Label("meetups.agenda")).
+		ModelLabel("agenda item").
+		PluralModelLabel("agenda items").
+		NavigationLabel("Agenda").
 		ParentNavigationBadgeFunc(func(ctx context.Context, _ *models.User, m *models.Meetup) (*schema.NavigationBadge, error) {
 			n, err := model.Related[models.AgendaItem](m).WhereEq("confirmed", false).Count(ctx)
 			if err != nil || n == 0 {
@@ -54,7 +53,7 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 				form.NewTextInput(&a.Title).Required().MaxLength(255),
 				form.NewTimePicker(&a.StartsAt).Required().MinutesStep(5),
 				form.NewTextInput(&a.Minutes).MinValue(5).MaxValue(240),
-				form.NewToggle(&a.Confirmed).HelperText(newsroom.Words.Label("agenda.confirmed_help")),
+				form.NewToggle(&a.Confirmed).HelperText("Agreed with its speaker: it can move, but not go."),
 			)
 		}).
 		Table(func(a *models.AgendaItem) *table.Table {
@@ -74,5 +73,8 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 		Export(func(*models.AgendaItem) *export.Exporter { return export.New() }).
 		// The editors clear the slots that fell through in one go; the
 		// policy keeps each confirmed one.
-		ToolbarActions(action.NewExportAction(), action.NewDeleteBulkAction())
+		ToolbarActions(
+			action.NewExportAction().Label("Export the programme").Icon(schema.IconPrinter),
+			action.NewDeleteBulkAction(),
+		)
 }

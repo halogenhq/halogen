@@ -221,7 +221,7 @@ In a one-to-many relationship, the related record holds the owner's key. :rust[`
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/phone-orders/teammates.go#resources/managing-relationships/associate]{meta='title="admin/phone_orders.go"'}
 
-:rust[`DissociateAction`]:go[`NewDissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`] clear the key and keep the order. The column must accept null for that.
+:rust[`DissociateAction`]:go[`NewDissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`] clear the key and keep the order. The column must accept null for that. To keep some records with their owner, [show the action on the others only](../actions/built-in-actions.md#showing-it-on-some-records).
 
 :::rust
 Set `foreign_key` to `Order::user_id`, the column that stores the teammate's key. The record's title is required here too.
@@ -289,12 +289,10 @@ The create, edit, attach and associate dialogs open in the middle of the page. Y
 
 A manager has its own :rust[`export`]:go[`Export`] and :rust[`import`]:go[`Import`]. A file then holds only this owner's records. See [exporting](exporting.md) and [importing](importing.md) for their options.
 
-:::rust
-Halogen adds the two buttons to the header after your own.
-:::
+The default header includes the two buttons. If you set :rust[`header_actions`]:go[`HeaderActions`], add :rust[`add_export` and `add_import`]:go[`NewExportAction` and `NewImportAction`] to it.
 
 :::go
-The default header includes the two buttons. If you set `HeaderActions`, add `NewExportAction` and `NewImportAction` to it. Use `ImportWithExtra` if the import [fills fields](importing.md#asking-for-the-value) that the model doesn't have.
+Use `ImportWithExtra` if the import [fills fields](importing.md#asking-for-the-value) that the model doesn't have.
 :::
 
 ## Running code around a write

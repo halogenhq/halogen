@@ -1,10 +1,9 @@
 use halogen::form::Select;
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Width};
 use laravel::auth::Access;
+use laravel::lang;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::StaffResource;
 use crate::models::{Role, User, UserPolicy};
 
@@ -28,9 +27,9 @@ impl Action<StaffResource> for ChangeRole {
             .icon(Icon::ShieldUser)
             .schema((Select::new(ChangeRoleInput::role).enum_options().required(),))
             .fill_with(|member, _: &User| ChangeRoleInput { role: member.role })
-            .modal_heading(Newsroom::StaffChangeRoleHeading)
-            .modal_description(Newsroom::StaffChangeRoleDescription)
-            .modal_submit_action_label(Newsroom::StaffChangeRole)
+            .modal_heading("Change their role")
+            .modal_description("Their role decides what they can open and change in the panel.")
+            .modal_submit_action_label("Change role")
             .modal_icon(Icon::ShieldUser)
             .modal_width(Width::Medium)
             .requires_password_confirmation()
@@ -44,10 +43,10 @@ impl Action<StaffResource> for ChangeRole {
         if member.role == input.role {
             return Err(laravel::abort_with(
                 409,
-                Newsroom::StaffAlreadyHasRole.message_with(&[("name", &member.name)]),
+                lang::get!(":name already has this role.", name = member.name),
             ));
         }
         member.update().role(input.role).await?;
-        Ok(ActionResult::success(Newsroom::StaffRoleChanged.message()))
+        Ok(ActionResult::success(lang::get!("Role changed.")))
     }
 }

@@ -217,7 +217,7 @@ For a profile picture, you may use the :rust[`avatar`]:go[`Avatar`] method. It c
 
 By default, each file has a row. If you upload photos, you may show them side by side using :rust[`panel_layout`]:go[`PanelLayout`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/grid]{meta='title="src/admin/resources/products.rs" preview="Three files side by side in a grid, each with an icon, its name and a delete button."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/grid]{meta='title="src/admin/resources/products.rs" preview="Three pictures side by side in a grid, each with its name and a delete button."'}
 
 ::include[../../go/examples/shop/docs/forms/file-upload/admin/products.go#forms/file-upload/grid]{meta='title="admin/products.go"'}
 
@@ -283,7 +283,9 @@ You don't need to clean up after your team. When someone replaces or removes a f
 
 A file that was uploaded but never saved is deleted after a day. You need the [scheduled cleanup](../production/queues-and-files.md) for this.
 
-Halogen also deletes the files when their record is permanently deleted, unless another record's file field still uses them. If something outside the panel links to them, you may keep them using :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:
+Halogen also deletes the files when their record is permanently deleted. Before it does, it searches the forms of the resources in the same panel, and keeps a file that another record still uses.
+
+It doesn't search other panels, custom pages, other relation managers or your own tables. If one of them uses the same files, you may keep them using :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/8]{meta='title="src/admin/resources/products.rs"'}
 

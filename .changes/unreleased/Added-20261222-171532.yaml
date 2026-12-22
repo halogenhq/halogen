@@ -1,0 +1,3 @@
+kind: Added
+body: A label, heading or button that the application words in English shows its translation from Laravel's `lang` files, and a panel's language may take Halogen's own messages from the same file.
+time: 2026-12-22T17:15:32.11962+07:00

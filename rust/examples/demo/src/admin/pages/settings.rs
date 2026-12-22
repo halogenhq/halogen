@@ -1,12 +1,12 @@
 use halogen::action::{FormAction, PageAction, PageActionGroup, PageActions};
 use halogen::form::{CodeEditor, Form, FormState, Language, Repeater, Section, Select, TextInput, Toggle};
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
 use halogen_settings::{Group, Store};
 use laravel::auth::Access;
 use laravel::cache;
 use laravel::db;
 use laravel::db::Json;
+use laravel::lang;
 use laravel::mail::{self, Message};
 use laravel::rate_limit::Limit;
 use laravel::time::ToSpan;
@@ -15,8 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::admin::navigation::WebsiteCluster;
-use crate::admin::newsroom::Newsroom;
-use crate::models::{Post, Publication, Records, Role, User};
+use crate::models::{Post, Publication, Role, User};
 use crate::policies::AdminPolicy;
 use crate::{invitations, jobs};
 
@@ -54,7 +53,7 @@ impl Group for Settings {
 /// tools that keep the website and its staff working in its header, and a test of the mail beside the
 /// address it goes out from.
 #[halogen::page(
-    title = Newsroom::SettingsTitle,
+    title = "Settings",
     policy = AdminPolicy::view_settings,
     store = Store<Settings>,
     navigation_icon = Icon::Settings,
@@ -65,8 +64,8 @@ impl halogen::Page for SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
         form.components((
             // A settings page reads down its headings, each beside the fields it describes.
-            Section::new(Newsroom::SettingsPublication)
-                .description(Newsroom::SettingsPublicationDescription)
+            Section::new("Publication")
+                .description("The magazine's name, and where readers write to.")
                 .aside()
                 .inline_label()
                 .schema((
@@ -75,12 +74,12 @@ impl halogen::Page for SettingsPage {
                     TextInput::new(Settings::contact_email)
                         .email()
                         .required()
-                        .helper_text(Newsroom::SettingsContactEmailHelp)
+                        .helper_text("Where readers write to, and the sender of the magazine's mail.")
                         .hint_action::<SendTestEmail>(),
-                    Toggle::new(Settings::comments_enabled_by_default).label(Newsroom::SettingsCommentsEnabled),
+                    Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
                 )),
-            Section::new(Newsroom::SettingsSearchEngines)
-                .description(Newsroom::SettingsSearchEnginesDescription)
+            Section::new("Search engines")
+                .description("The publisher's JSON-LD, which the website embeds in every page.")
                 .aside()
                 .schema((CodeEditor::new(Settings::structured_data).language(Language::Json),)),
         ))
@@ -90,7 +89,7 @@ impl halogen::Page for SettingsPage {
     fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
         actions.group(
             PageActionGroup::new()
-                .label(Newsroom::SettingsTools)
+                .label("Tools")
                 .icon(Icon::Wrench)
                 .button()
                 .outlined()
@@ -119,10 +118,10 @@ impl PageAction<SettingsPage> for PurgeCache {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label(Newsroom::SettingsPurgeCache)
+            .label("Purge the website's cache")
             .icon(Icon::RefreshCw)
             .requires_confirmation()
-            .modal_description(Newsroom::SettingsPurgeCacheDescription)
+            .modal_description("Every page renders afresh on its next visit, which slows the website for a while.")
             .authorization_tooltip()
     }
 
@@ -132,7 +131,7 @@ impl PageAction<SettingsPage> for PurgeCache {
 
     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
         cache::increment_or_add(PAGE_CACHE_GENERATION, 1, 365.days()).await?;
-        Ok(ActionResult::success(Newsroom::SettingsCachePurged.message()))
+        Ok(ActionResult::success(lang::get!("The website's cache was purged.")))
     }
 }
 
@@ -147,10 +146,10 @@ impl PageAction<SettingsPage> for RebuildSearchIndex {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label(Newsroom::RebuildSearchIndex)
+            .label("Rebuild the search index")
             .icon(Icon::ScanSearch)
             .requires_confirmation()
-            .modal_description(Newsroom::SettingsReindexDescription)
+            .modal_description("Every post of the title goes into the website's search again, in the background.")
             .queue("search")
             .timeout(30.minutes())
             .without_overlapping()
@@ -169,9 +168,11 @@ impl PageAction<SettingsPage> for RebuildSearchIndex {
         for post in &posts {
             jobs::reindex(*post).await?;
         }
-        Ok(ActionResult::success(
-            Newsroom::SettingsReindexed.message_count(posts.len() as u64, &[]),
-        ))
+        Ok(ActionResult::success(lang::choice!(
+            posts.len(),
+            "The search index holds the title's one post.",
+            "The search index holds the title's :count posts."
+        )))
     }
 }
 
@@ -186,14 +187,14 @@ impl FormAction<Settings> for SendTestEmail {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label(Newsroom::SettingsSendTestEmail)
+            .label("Send a test email")
             .rate_limit(Limit::per_hour(5))
             .rate_limited_notification_with(|wait| {
-                Notification::new(Newsroom::SettingsTestEmailLimit.message())
-                    .body(
-                        Newsroom::SettingsTestEmailWait
-                            .message_with(&[("minutes", &wait.as_millis().div_ceil(60_000))]),
-                    )
+                Notification::new(lang::get!("Five test emails an hour"))
+                    .body(lang::get!(
+                        "Send the next one in :minutes minutes.",
+                        minutes = wait.as_millis().div_ceil(60_000)
+                    ))
                     .status(Status::Warning)
             })
     }
@@ -208,8 +209,8 @@ impl FormAction<Settings> for SendTestEmail {
             .field(
                 "contact_email",
                 [
-                    Rule::required().message(Newsroom::SettingsContactAddressRequired.message()),
-                    Rule::email().message(Newsroom::SettingsContactAddressInvalid.message()),
+                    Rule::required().message(lang::get!("The contact address field is required.")),
+                    Rule::email().message(lang::get!("The contact address field must be a valid email address.")),
                 ],
             )
             .validate(&Map::from_iter([(
@@ -220,12 +221,13 @@ impl FormAction<Settings> for SendTestEmail {
         let site_name = state.get(Settings::site_name).unwrap_or_default();
         let message = Message::new()
             .from(from.as_str())
-            .subject(Newsroom::SettingsTestEmailSubject.message_with(&[("site", &site_name)]))
-            .text(Newsroom::SettingsTestEmailText.message());
+            .subject(lang::get!("A test email from :site", site = site_name))
+            .text(lang::get!("The publication's mail settings work."));
         mail::to(user).send(message).await?;
-        Ok(ActionResult::success(
-            Newsroom::SettingsTestEmailSent.message_with(&[("email", &user.email)]),
-        ))
+        Ok(ActionResult::success(lang::get!(
+            "Test email sent to :email.",
+            email = user.email
+        )))
     }
 }
 
@@ -233,7 +235,7 @@ fn editors(user: &User) -> Access {
     if AdminPolicy::update_settings(user) {
         Access::allow()
     } else {
-        Access::deny(Records::EditorsChangeSettings.message())
+        Access::deny(lang::get!("Only editors change the settings."))
     }
 }
 
@@ -263,10 +265,10 @@ impl PageAction<SettingsPage> for InviteStaff {
 
     fn definition(definition: ActionDefinition<(), InviteStaffInput>) -> ActionDefinition<(), InviteStaffInput> {
         definition
-            .label(Newsroom::SettingsInviteStaff)
+            .label("Invite staff")
             .icon(Icon::UserPlus)
             .slide_over()
-            .modal_submit_action_label(Newsroom::StaffSendInvitations)
+            .modal_submit_action_label("Send invitations")
             .schema((Repeater::new(InviteStaffInput::staff)
                 .schema(|invitee: Form<Invitee>| {
                     invitee.columns(2).components((
@@ -279,7 +281,7 @@ impl PageAction<SettingsPage> for InviteStaff {
                     ))
                 })
                 .item_label(Invitee::name)
-                .add_action_label(Newsroom::StaffAddColleague)
+                .add_action_label("Add a colleague")
                 .min_items(1)
                 .max_items(10),))
             .requires_password_confirmation()
@@ -300,7 +302,7 @@ impl PageAction<SettingsPage> for InviteStaff {
             if repeated || User::query().filter(User::email.eq(email.as_str())).exists().await? {
                 errors.add(
                     format!("staff.{index}.email"),
-                    Newsroom::StaffAlreadyHasAccount.message(),
+                    lang::get!("This colleague already has an account."),
                 );
             }
         }
@@ -315,8 +317,10 @@ impl PageAction<SettingsPage> for InviteStaff {
             Ok(())
         })
         .await?;
-        Ok(ActionResult::success(
-            Newsroom::StaffInvited.message_count(invitees.len() as u64, &[]),
-        ))
+        Ok(ActionResult::success(lang::choice!(
+            invitees.len(),
+            ":count colleague invited.",
+            ":count colleagues invited."
+        )))
     }
 }

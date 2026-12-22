@@ -33,9 +33,9 @@ export function withSeconds(time: string) {
     return time.length === 5 ? `${time}:00` : time.slice(0, 8);
 }
 
-export function steppedTimes(hoursStep: number, minutesStep: number, min?: string | null, max?: string | null) {
+export function steppedTimes(minutesStep: number, min?: string | null, max?: string | null) {
     const times: string[] = [];
-    for (let hour = 0; hour < 24; hour += hoursStep) {
+    for (let hour = 0; hour < 24; hour++) {
         for (let minute = 0; minute < 60; minute += minutesStep) {
             const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`;
             if ((!min || time >= min) && (!max || time <= max)) times.push(time);

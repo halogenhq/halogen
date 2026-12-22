@@ -187,8 +187,6 @@ To protect your server, Halogen refuses a request that selects more than 500 opt
 
 ::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/max-items-for-processing]{meta='title="admin/customers.go"'}
 
-If your list can really be larger than that, you may remove the limit using :rust[`without_max_items_for_processing`]:go[`WithoutMaxItemsForProcessing`].
-
 ## Setting a default option
 
 You may select an option in advance on the create page using the :rust[`default`]:go[`Default`] method:
@@ -247,14 +245,6 @@ You may show an icon beside each option. The :rust[`icons`]:go[`EnumIcons`] meth
 
 ::include[../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/17]{meta='title="admin/order_forms.go"'}
 
-### Keeping long labels on one line
-
-By default, a long label wraps onto the next line. You may cut it short instead using the :rust[`without_option_label_wrapping`]:go[`WithoutOptionLabelWrapping`] method:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/wrapping]{meta='title="src/admin/resources/customers.rs"'}
-
-::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/wrapping]{meta='title="admin/customers.go"'}
-
 ### Opening the list above the field
 
 The list opens below the field, or above it when there isn't enough room. To always open it above, use the :rust[`position`]:go[`Position`] method:
@@ -273,13 +263,13 @@ If your column is nullable and the field isn't required, users may clear their s
 
 ::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/placeholder]{meta='title="admin/customers.go"'}
 
-### Customizing the search messages
+### Changing the empty message
 
-You may change what the list says while someone is searching. The :rust[`search_prompt`]:go[`SearchPrompt`] appears before they type, the :rust[`searching_message`]:go[`SearchingMessage`] while the search is running, and the :rust[`no_search_results_message`]:go[`NoSearchResultsMessage`] when nothing matches:
+When a list has no options, or a search finds none, it says "No options found." You may change this text using the :rust[`empty_message`]:go[`EmptyMessage`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/messages]{meta='title="src/admin/resources/orders.rs" preview="An open Shipping country select reading Type the name of a country."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/empty-message]{meta='title="src/admin/resources/customers.rs" preview="An open Region select saying Addresses in this country have no region."'}
 
-::include[../../go/examples/shop/docs/forms/select/admin/shipping_countries.go#forms/select/messages]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/empty-message]{meta='title="admin/customers.go"'}
 
 A good message tells your team what to do next. In this example, it sends them to the page where they can add the missing customer:
 
@@ -287,13 +277,7 @@ A good message tells your team what to do next. In this example, it sends them t
 
 ::include[../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/19]{meta='title="admin/order_forms.go"'}
 
-### Customizing the loading and empty messages
-
-If the options depend on another field, you may also change the text shown while they load using the :rust[`loading_message`]:go[`LoadingMessage`] method, and the text shown when there are none using the :rust[`no_options_message`]:go[`NoOptionsMessage`] method:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/no-options-message]{meta='title="src/admin/resources/customers.rs" preview="An open Region select saying Addresses in this country have no region."'}
-
-::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/no-options-message]{meta='title="admin/customers.go"'}
+To change the text for every select in the panel, [change the panel's own text](../panels/languages.md#reword-english-messages) instead.
 
 ## Adding text or an icon beside the field
 
@@ -323,13 +307,12 @@ This table lists every method on this page. A select also has the [methods that 
 | Code lists | `only`, `preferred` | `Only`, `Preferred` | Restrict accepted codes or put favourites first. |
 | List column | `multiple`, `min_items`, `max_items` | `Multiple`, `MinItems`, `MaxItems` | Declare multiple selection explicitly and bound the count. |
 | Order | `reorderable` | `Reorderable` | Save the order the user chooses. |
-| Request limit | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the 500-value processing limit. |
+| Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | Change the 500-value processing limit. |
 | Repeater | `distinct_sibling_options` | `DistinctSiblingOptions` | Disable choices taken by siblings and reject duplicates. |
 | Search | `searchable`, `search_debounce` | `Searchable`, `SearchDebounce` | Filter labels or set the delay before a search. |
 | Details | `descriptions`, `icons` | `Descriptions`, `Icons`, `EnumIcons` | Explain or illustrate choices. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc`, `DisabledOptions` | Show options the user can't select or save. |
-| Progress | `loading_message`, `searching_message`, `search_prompt` | `LoadingMessage`, `SearchingMessage`, `SearchPrompt` | Set loading, searching and prompt text. |
-| Empty results | `no_options_message`, `no_search_results_message` | `NoOptionsMessage`, `NoSearchResultsMessage` | Distinguish an empty list from a search without matches. |
+| Empty message | `empty_message` | `EmptyMessage` | Set the text shown when there is nothing to choose. |
 | Clearing | `without_selectable_placeholder` | `WithoutSelectablePlaceholder` | Remove the empty choice and clear button. |
-| Menu | `position`, `without_option_label_wrapping` | `Position`, `WithoutOptionLabelWrapping` | Choose the opening side or truncate labels. |
+| Menu | `position` | `Position` | Choose the opening side. |
 | Affixes | `prefix`, `suffix`, `prefix_icon`, `suffix_icon` | `Prefix`, `Suffix`, `PrefixIcon`, `SuffixIcon` | Put text or icons beside the control. |

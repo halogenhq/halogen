@@ -13,7 +13,7 @@ use halogen::form::{
     Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool, Section, Select,
     Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
-use halogen::i18n::{Catalog, Label};
+use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::rich_content::Mentions;
@@ -32,6 +32,7 @@ use halogen::{
 use laravel::auth::Access;
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
+use laravel::lang;
 use laravel::time::{Dates, Timestamp, ToSpan, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -42,15 +43,14 @@ use crate::admin::actions::{
 };
 use crate::admin::blocks::MeetupCard;
 use crate::admin::navigation::Desk;
-use crate::admin::newsroom::Newsroom;
 use crate::admin::pages::SeoPreviewPage;
 use crate::admin::relation_managers::{CommentsRelationManager, PostIssuesRelationManager, TagsRelationManager};
 use crate::admin::resources::TagResource;
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
 use crate::models::{
-    Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, PostTagPolicy, Publication, Records, Role, Stage, Tag,
-    User, Visibility,
+    Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, PostTagPolicy, Publication, Role, Stage, Tag, User,
+    Visibility,
 };
 
 /// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor
@@ -84,7 +84,7 @@ impl ResourceConfiguration for Shelf {
     fn plural_model_label(&self) -> Option<Label> {
         match self {
             Self::All => None,
-            Self::Archived => Some(Newsroom::ArchivedPosts.into()),
+            Self::Archived => Some("Archived posts".into()),
         }
     }
 
@@ -113,9 +113,9 @@ impl ResourceConfiguration for Shelf {
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
-    model_label = Newsroom::PostsModel,
-    plural_model_label = Newsroom::PostsPlural,
-    navigation_label = Newsroom::PostsNavigation,
+    model_label = "post",
+    plural_model_label = "posts",
+    navigation_label = "Posts",
     tenant = Publication,
     tenant_ownership_relationship = Post::publication_id,
     discussions,
@@ -151,8 +151,12 @@ impl halogen::ResourceHooks for PostResource {
     /// View pages keep their default heading and load no post for it.
     async fn page_heading(page: RecordLessPage, _user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
         let subheading = match (page, shelf) {
-            (RecordLessPage::Index, Shelf::All) => Some(Newsroom::PostsSubheading.message()),
-            (RecordLessPage::Index, Shelf::Archived) => Some(Newsroom::ArchivedPostsSubheading.message()),
+            (RecordLessPage::Index, Shelf::All) => {
+                Some(lang::get!("Every post of the title, from pitch to publication."))
+            }
+            (RecordLessPage::Index, Shelf::Archived) => Some(lang::get!(
+                "Posts published more than 90 days ago, for corrections and search updates."
+            )),
             (RecordLessPage::Create, _) => None,
         };
         Ok(PageHeading {
@@ -171,11 +175,8 @@ impl halogen::ResourceHooks for PostResource {
         let category = post
             .category
             .as_ref()
-            .map_or_else(|| Newsroom::Uncategorized.message(), |category| category.name.clone());
-        vec![
-            (Newsroom::Author.into(), post.user.name.clone()),
-            (Newsroom::Category.into(), category),
-        ]
+            .map_or_else(|| lang::get!("Uncategorized"), |category| category.name.clone());
+        vec![("Author".into(), post.user.name.clone()), ("Category".into(), category)]
     }
 
     /// A writer starts no draft past their `MAX_DRAFTS`; the editors' drafts are the magazine's own.
@@ -191,7 +192,10 @@ impl halogen::ResourceHooks for PostResource {
         if drafts >= Self::MAX_DRAFTS {
             return Err(laravel::abort_with(
                 409,
-                Newsroom::TooManyDrafts.message_with(&[("count", &drafts)]),
+                lang::get!(
+                    "You have :count drafts. Publish or delete one before starting another.",
+                    count = drafts
+                ),
             ));
         }
         Ok(())
@@ -204,7 +208,10 @@ impl halogen::ResourceHooks for PostResource {
     /// Sees the post as it was before the save.
     async fn before_save(post: &Post, _input: &(), user: &User) -> laravel::Result<()> {
         if user.role.is_writer() && post.published {
-            return Err(laravel::abort_with(409, Records::EditorChangesPublished.message()));
+            return Err(laravel::abort_with(
+                409,
+                lang::get!("An editor changes a post once it's published."),
+            ));
         }
         Ok(())
     }
@@ -245,15 +252,15 @@ impl halogen::ResourceHooks for PostResource {
     /// A save of a live post tells whoever saved it that readers see it at once.
     fn saved_notification(post: &Post) -> Option<Notification> {
         let body = if post.published {
-            Newsroom::PostSavedLive.message_with(&[("title", &post.title)])
+            lang::get!(":title is live: readers see this version now.", title = post.title)
         } else {
             post.title.clone()
         };
-        let toast = Notification::new(Newsroom::PostSaved.message())
+        let toast = Notification::new(lang::get!("Post saved"))
             .status(Status::Success)
             .body(body);
         Some(match Self::url(ResourcePage::View(&post.id)) {
-            Ok(view) => toast.actions([NotificationAction::new("View").label(Newsroom::PostSavedView).url(view)]),
+            Ok(view) => toast.actions([NotificationAction::new("View").label("View").url(view)]),
             Err(_) => toast,
         })
     }
@@ -269,9 +276,9 @@ impl halogen::ResourceHooks for PostResource {
             // Side by side once the form has 48 rem: the aside's 320 px leave the writing column a readable
             // measure of about 66 characters, as on a desk's 1440 px screen beside the sidebar.
             Flex::new().from(ContainerSize::Xl3).schema((
-                Section::new(Newsroom::PostContent).schema((
+                Section::new("Content").schema((
                     Select::relationship(Post::user_id, User::name)
-                        .label(Newsroom::PostAuthor)
+                        .label("Author")
                         .hidden_on(Operation::Create)
                         .read_only(),
                     TextInput::new(Post::title).required().max_length(255).autofocus(),
@@ -284,23 +291,23 @@ impl halogen::ResourceHooks for PostResource {
                             .grouped(),
                         // An editor tags a post with a topic the magazine hasn't covered yet without leaving it.
                         Select::belongs_to_many(Post::tags, Tag::name)
-                            .label(Newsroom::PostTags)
+                            .label("Tags")
                             .create_option_form(),
                     )),
                     // An editor files a contributor's post: they see its category but list none to choose.
                     Grid::new().schema((
                         Select::relationship(Post::category_id, Category::name)
-                            .label(Newsroom::PostCategory)
+                            .label("Category")
                             .editable_for(ability!(CategoryPolicy::view_any)),
                         Select::new(Post::subcategory_id)
-                            .label(Newsroom::PostSubcategory)
+                            .label("Subcategory")
                             .options_with(Post::category_id, subcategories)
                             .editable_for(ability!(CategoryPolicy::view_any)),
                     )),
                     // Writers see the reviewer an editor chose but can't change it. Only verified staff
                     // review, found by name or email, and the editor tells them apart by their portraits.
                     Select::relationship(Post::reviewer_id, User::name)
-                        .label(Newsroom::PostReviewer)
+                        .label("Reviewer")
                         .editable_for(ability!(PostPolicy::assign_reviewer))
                         .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
                         .searchable_columns([User::name, User::email])
@@ -312,7 +319,7 @@ impl halogen::ResourceHooks for PostResource {
                         .autosize()
                         .max_length(500)
                         .required_if(Post::stage, Stage::Ready)
-                        .helper_text(Newsroom::PostExcerptHelp)
+                        .helper_text("The teaser under the headline, which a post needs before it's ready.")
                         .below_content(Slot::character_count())
                         .column_span_full(),
                     // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
@@ -325,7 +332,7 @@ impl halogen::ResourceHooks for PostResource {
                     RichEditor::new(Post::content)
                         .collaborative()
                         .disabled_when(field(Post::stage).eq("ready"))
-                        .hint(Newsroom::PostContentLocked)
+                        .hint("Locked while the post is Ready.")
                         .toolbar_buttons::<ToolbarItem>(&[
                             &[
                                 RichEditorTool::Bold.into(),
@@ -338,7 +345,7 @@ impl halogen::ResourceHooks for PostResource {
                             ],
                             &[
                                 ToolbarButtonGroup::new(
-                                    Newsroom::PostHeadingTools,
+                                    "Heading",
                                     [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4],
                                 )
                                 .textual_buttons()
@@ -404,33 +411,33 @@ impl halogen::ResourceHooks for PostResource {
                         .image_dimensions(ImageDimensions::new().min_width(640))
                         .column_span_full(),
                     Checkbox::new(Post::cover_licensed)
-                        .label(Newsroom::PostCoverLicensed)
-                        .helper_text(Newsroom::PostCoverLicensedHelp)
+                        .label("Licensed cover")
+                        .helper_text("The magazine holds the rights to this cover.")
                         .accepted()
                         .visible_when(field(Post::cover).filled()),
                     TextInput::new(Post::reading_time)
                         .min_value(1)
                         .max_value(600)
-                        .suffix(Newsroom::Minutes),
+                        .suffix("min"),
                     // Đồng, read and grouped as the staff member's language writes them.
                     TextInput::new(Post::fee)
                         .money("VND")
                         .min_value(0)
-                        .helper_text(Newsroom::PostFeeHelp)
+                        .helper_text("What the magazine pays a freelance writer.")
                         .visible_for(ability!(PostPolicy::view_fee)),
                     TextEntry::new(Post::created_at)
-                        .label(Newsroom::PostCreated)
+                        .label("Created")
                         .date_time()
                         .hidden_on(Operation::Create),
                     TextEntry::computed("word_count", word_count)
-                        .label(Newsroom::PostWords)
+                        .label("Words")
                         .hidden_on(Operation::Create),
                 )),
                 Group::new().without_grow().schema((
                     // A contributor sees whether and when the post is out, and an editor publishes it, at
                     // once from the section's header.
-                    Section::new(Newsroom::PostPublishing)
-                        .description(Newsroom::PublishingDescription)
+                    Section::new("Publishing")
+                        .description("When and to whom readers see the post.")
                         .icon(Icon::Send)
                         .compact()
                         .collapsible()
@@ -445,7 +452,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .min_date(Self::FOUNDED_ON)
                                 .visible_when(field(Post::published).is_true())
                                 .editable_for(ability!(PostPolicy::publish_posts)),
-                            DatePicker::new(Post::expires_on).helper_text(Newsroom::PostExpiresOnHelp),
+                            DatePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
                             Radio::new(Post::visibility)
                                 .enum_options()
                                 .descriptions(Visibility::descriptions())
@@ -454,29 +461,31 @@ impl halogen::ResourceHooks for PostResource {
                             Radio::new(Post::comments_enabled)
                                 .boolean()
                                 .default(true)
-                                .label(Newsroom::PostComments),
+                                .label("Comments"),
                             Checkbox::new(Post::featured)
-                                .helper_text(Newsroom::PostFeaturedHelp)
+                                .helper_text("Pin the post to the top of the home page.")
                                 .visible_for(ability!(PostPolicy::feature)),
                         )),
-                    Section::new(Newsroom::PostSearchEngines)
+                    Section::new("Search engines")
                         .icon(Icon::Search)
                         .compact()
                         .collapsed()
                         .schema((
                             TextInput::new(Post::seo_title)
-                                .label(Newsroom::SeoTitle)
+                                .label("SEO title")
                                 .derive_from(Post::title, Derive::Copy)
                                 .max_length(255)
-                                .helper_text(Newsroom::SeoTitleHelp),
+                                .helper_text("Follows the title until edited."),
                             TextInput::new(Post::canonical_url)
-                                .label(Newsroom::CanonicalUrl)
+                                .label("Canonical URL")
                                 .url()
                                 .disabled()
-                                .hint(Text::markdown(Newsroom::CanonicalUrlHint))
+                                .hint(Text::markdown("Set on **import**"))
                                 .hint_color(Color::Info)
                                 .hint_icon(Icon::Lock)
-                                .hint_icon_tooltip(Newsroom::CanonicalUrlTooltip),
+                                .hint_icon_tooltip(
+                                    "An imported post points search engines at the address where it first ran.",
+                                ),
                         )),
                 )),
             )),
@@ -496,19 +505,19 @@ impl halogen::ResourceHooks for PostResource {
             // The post's short facts read across the page, as a property list, rather than down it.
             Grid::new().columns(3).column_span_full().schema((
                 TextEntry::relationship(Post::user, User::name)
-                    .label(Newsroom::PostAuthor)
+                    .label("Author")
                     .suffix_action::<ChangeAuthor>(),
                 TextEntry::new(Post::stage)
                     .badge()
                     .labels(Stage::options())
                     .colors(Stage::colors()),
                 TextEntry::relationship(Post::tags, Tag::handle)
-                    .label(Newsroom::PostTags)
+                    .label("Tags")
                     .badge()
                     .prefix("#")
                     .limit_list(5)
                     .expandable_limited_list()
-                    .placeholder(Newsroom::NoTags),
+                    .placeholder("No tags"),
                 IconEntry::new(Post::published).boolean(),
                 // The lock or the globe beside Private or Public.
                 IconEntry::new(Post::visibility)
@@ -518,7 +527,7 @@ impl halogen::ResourceHooks for PostResource {
             )),
             TextEntry::new(Post::excerpt)
                 .line_clamp(3)
-                .placeholder(Newsroom::NoExcerpt)
+                .placeholder("No excerpt yet")
                 .column_span_full(),
             // The server sanitizes the article with the rich editor's allow-list, so a `<script>` that
             // reached the database never runs on the page.
@@ -526,75 +535,69 @@ impl halogen::ResourceHooks for PostResource {
             // signed URL.
             TextEntry::new(Post::content)
                 .html()
+                .custom_block::<MeetupCard>()
                 .file_attachments_disk("local")
-                .label(Newsroom::Article)
-                .placeholder(Newsroom::NotWritten)
+                .label("Article")
+                .placeholder("Not written yet")
                 .column_span_full(),
             // The `local` disk is private: the cover shows by a signed URL that expires, and a cover
             // that a storage cleanup removed shows as no cover.
             ImageEntry::new(Post::cover)
-                .alt(Newsroom::PostCover)
+                .alt("Cover")
                 .disk("local")
                 .check_file_existence()
-                .placeholder(Newsroom::NoCover)
+                .placeholder("No cover")
                 .column_span_full(),
             Grid::new().columns(3).column_span_full().schema((
                 TextEntry::new(Post::seo_title)
-                    .label(Newsroom::SeoTitle)
+                    .label("SEO title")
                     .limit(60)
-                    .placeholder(Newsroom::SeoTitlePlaceholder),
+                    .placeholder("The title"),
                 TextEntry::new(Post::slug).font_family(FontFamily::Mono).copyable(),
                 TextEntry::new(Post::canonical_url)
-                    .label(Newsroom::CanonicalUrl)
-                    .placeholder(Newsroom::WrittenHere)
+                    .label("Canonical URL")
+                    .placeholder("Written here")
                     .copyable()
                     .suffix_url_action(open_original()),
             )),
             // Only the admins who pay the writers see what a post earns, and the others never receive it.
-            Section::new(Newsroom::PostFee)
-                .description(Newsroom::FeeDescription)
+            Section::new("Fee")
+                .description("What the magazine pays the writer, in đồng.")
                 .visible_for(ability!(PostPolicy::view_fee))
                 .schema((TextEntry::new(Post::fee)
                     .money("VND")
                     .locale("vi-VN")
-                    .placeholder(Newsroom::NoFee),)),
-            Section::new(Newsroom::PostPublishing)
+                    .placeholder("No fee"),)),
+            Section::new("Publishing")
                 .header_actions(InfolistActions::new().add::<Publish>())
                 .columns(3)
                 .schema((
                     TextEntry::new(Post::published_at)
                         .since()
                         .date_time_tooltip()
-                        .placeholder(Newsroom::NotPublished),
-                    TextEntry::new(Post::expires_on).date().placeholder(Newsroom::Never),
+                        .placeholder("Not published"),
+                    TextEntry::new(Post::expires_on).date().placeholder("No expiry"),
                     TextEntry::new(Post::reading_time)
                         .numeric(0)
-                        .suffix(Newsroom::MinutesAfter)
-                        .placeholder(Newsroom::NotTimed),
+                        .suffix(" min")
+                        .placeholder("Not timed"),
                 )),
             // Named apart from the activity log's card, which the View page shows under it.
-            Section::new(Newsroom::PostDatesWordsComments)
-                .lazy()
-                .collapsible()
-                .schema((
-                    TextEntry::new(Post::created_at).label(Newsroom::PostCreated).since(),
-                    TextEntry::new(Post::updated_at)
-                        .label(Newsroom::PostUpdated)
-                        .date_time(),
-                    TextEntry::computed("word_count", word_count)
-                        .label(Newsroom::PostWords)
-                        .tooltip(Newsroom::PostWordsTooltip),
-                    RepeatableEntry::relationship(Post::comments)
-                        .label(Newsroom::PostComments)
-                        .placeholder(Newsroom::NoComments)
-                        .schema((
-                            TextEntry::new(Comment::body).hidden_label().column_span_full(),
-                            TextEntry::new(Comment::created_at)
-                                .label(Newsroom::CommentWritten)
-                                .since(),
-                        ))
-                        .column_span_full(),
-                )),
+            Section::new("Dates, words and comments").lazy().collapsible().schema((
+                TextEntry::new(Post::created_at).label("Created").since(),
+                TextEntry::new(Post::updated_at).label("Updated").date_time(),
+                TextEntry::computed("word_count", word_count)
+                    .label("Words")
+                    .tooltip("Counted from the content"),
+                RepeatableEntry::relationship(Post::comments)
+                    .label("Comments")
+                    .placeholder("No comments yet")
+                    .schema((
+                        TextEntry::new(Comment::body).hidden_label().column_span_full(),
+                        TextEntry::new(Comment::created_at).label("Written").since(),
+                    ))
+                    .column_span_full(),
+            )),
         ))
     }
 
@@ -625,7 +628,7 @@ impl halogen::ResourceHooks for PostResource {
                     .toggleable()
                     .card_badge(),
                 TextColumn::relationship(Post::user, User::name)
-                    .label(Newsroom::PostAuthor)
+                    .label("Author")
                     .url_to_related()
                     .sortable()
                     .searchable()
@@ -633,13 +636,13 @@ impl halogen::ResourceHooks for PostResource {
                 // The desk files a post under a section from the list, searching the sections by name.
                 // A contributor, whom an editor files, sees no section to choose.
                 SelectColumn::relationship(Post::category_id, Category::name)
-                    .label(Newsroom::PostCategory)
-                    .placeholder(Newsroom::Uncategorized)
+                    .label("Category")
+                    .placeholder("Uncategorized")
                     .searchable_options()
                     .visible_for(ability!(CategoryPolicy::view_any)),
             ))
             .column_group(ColumnGroup::new(
-                Newsroom::PostPublishing,
+                "Publishing",
                 (
                     IconColumn::new(Post::published).boolean().alignment(Alignment::Center),
                     TextColumn::new(Post::published_at)
@@ -659,11 +662,11 @@ impl halogen::ResourceHooks for PostResource {
             .columns((
                 // A writer corrects the counted reading time in the row, under the form's rules.
                 TextInputColumn::new(Post::reading_time)
-                    .suffix(Newsroom::Minutes)
+                    .suffix("min")
                     .visible_from(ContainerSize::Xl3)
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Post::submitted_at)
-                    .label(Newsroom::Submitted)
+                    .label("Submitted")
                     .since()
                     .sortable()
                     .toggleable_hidden_by_default(),
@@ -673,84 +676,82 @@ impl halogen::ResourceHooks for PostResource {
                 TextColumn::new(Post::fee)
                     .money("VND")
                     .default(0)
-                    .summarize(Sum::new().label(Newsroom::Fees))
+                    .summarize(Sum::new().label("Fees"))
                     .visible_for(ability!(PostPolicy::view_fee))
                     .toggleable_hidden_by_default(),
-                TextColumn::count(Post::comments)
-                    .label(Newsroom::PostComments)
-                    .numeric(0),
+                TextColumn::count(Post::comments).label("Comments").numeric(0),
                 // A post that draws abuse closes its comments from the list.
                 CheckboxColumn::new(Post::comments_enabled)
-                    .label(Newsroom::CommentsOpen)
+                    .label("Comments open")
                     .toggleable_hidden_by_default(),
                 // Covers are landscape, as the website crops them.
                 ImageColumn::new(Post::cover)
-                    .alt(Newsroom::PostCover)
+                    .alt("Cover")
                     .disk("local")
                     .image_width(48)
                     .image_height(32)
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Post::created_at)
                     .date_time()
-                    .label(Newsroom::PostCreated)
+                    .label("Created")
                     .sortable()
                     .toggleable_hidden_by_default(),
             ))
             .filters((
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::cover)
-                    .placeholder(Newsroom::WithOrWithoutCover)
-                    .true_label(Newsroom::WithCover)
-                    .false_label(Newsroom::WithoutCover),
+                    .placeholder("With or without a cover")
+                    .true_label("With a cover")
+                    .false_label("Without a cover"),
                 SelectFilter::new(Post::stage)
                     .enum_options()
                     .multiple()
-                    .placeholder(Newsroom::AnyStage),
+                    .placeholder("Any stage"),
                 // Only writers sign posts, and the desk tells the freelancers from the staff writers.
                 SelectFilter::relationship(Post::user, User::name)
-                    .label(Newsroom::PostAuthor)
+                    .label("Author")
                     .query_with(|query, _user: &User| query.filter(User::role.is_in([Role::Author, Role::Contributor])))
                     .option_label_with(|writer: &User| match writer.role {
-                        Role::Contributor => Newsroom::Freelance.message_with(&[("name", &writer.name)]),
+                        Role::Contributor => lang::get!(":name (freelance)", name = writer.name),
                         _ => writer.name.clone(),
                     }),
                 SelectFilter::relationship(Post::category, Category::name)
-                    .label(Newsroom::PostCategory)
+                    .label("Category")
                     .preload()
                     .empty_option()
-                    .empty_option_label(Newsroom::Uncategorized),
+                    .empty_option_label("Uncategorized"),
                 QueryFilter::new("mine")
-                    .label(Newsroom::MyPosts)
+                    .label("My posts")
                     .toggle()
                     .query_with(|query: Builder<Post>, user: &User| query.filter(Post::user_id.eq(user.id))),
                 // The desk finds the posts that have waited in review since before a day.
-                DateFilter::new(Post::submitted_at).label(Newsroom::ReviewSubmitted),
+                DateFilter::new(Post::submitted_at).label("Submitted for review"),
                 // The comments in the trash don't count as answers.
-                TernaryFilter::query("has_comments")
-                    .label(Newsroom::HasComments)
-                    .query_with(|query: Builder<Post>, _user: &User, value| {
+                TernaryFilter::query("has_comments").label("Has comments").query_with(
+                    |query: Builder<Post>, _user: &User, value| {
                         if value {
                             query.has_where(Post::comments, Comment::deleted_at.is_null())
                         } else {
                             query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null())
                         }
-                    }),
+                    },
+                ),
                 QueryFilter::new("reading_time")
-                    .label(Newsroom::PostReadingTime)
+                    .label("Reading time")
                     // Two narrow number fields fit side by side at every width, a filter's column included.
                     .schema(|form: Form<ReadingTime>| {
                         form.columns(Responsive::new(2)).components((
                             TextInput::new(ReadingTime::min)
-                                .label(Newsroom::From)
+                                .label("From")
                                 .integer()
                                 .min_value(1)
-                                .suffix(Newsroom::Minutes)
+                                .suffix("min")
                                 .column_span(1),
                             TextInput::new(ReadingTime::max)
-                                .label(Newsroom::To)
+                                .label("To")
                                 .integer()
                                 .min_value(1)
-                                .suffix(Newsroom::Minutes)
+                                .suffix("min")
                                 .column_span(1),
                         ))
                     })
@@ -762,11 +763,11 @@ impl halogen::ResourceHooks for PostResource {
                     .indicators_with(|input: &ReadingTime| {
                         let mut chips = Vec::new();
                         if let Some(min) = input.min {
-                            let reads = Newsroom::ReadsAtLeast.message_with(&[("minutes", &min)]);
+                            let reads = lang::get!("Reads in :minutes min or more", minutes = min);
                             chips.push(Indicator::new(reads).removing(ReadingTime::min));
                         }
                         if let Some(max) = input.max {
-                            let reads = Newsroom::ReadsAtMost.message_with(&[("minutes", &max)]);
+                            let reads = lang::get!("Reads in :minutes min or less", minutes = max);
                             chips.push(Indicator::new(reads).removing(ReadingTime::max));
                         }
                         chips
@@ -779,7 +780,7 @@ impl halogen::ResourceHooks for PostResource {
                     .labels(Stage::options())
                     .collapsible(),
                 halogen::table::Group::relationship(Post::category, Category::name)
-                    .label(Newsroom::PostSection)
+                    .label("Section")
                     .collapsed(),
             ))
             // The desk's planning meeting moves the posts from an idea to ready, and a writer hands their
@@ -791,7 +792,7 @@ impl halogen::ResourceHooks for PostResource {
                     .can_move_with(|post: &Post, _from, to, user: &User| may_move(user, post, to)),
             )
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
-            .search_placeholder(Newsroom::PostsSearch)
+            .search_placeholder("Search text, author, slug or ID")
             // Editors combine several of the nine filters at once, in a modal wide enough for them that
             // keeps the weekly chart and the list above the fold: the six choices three to a row, and the
             // review's date, "Has comments" and the reading time's two fields on a row below. A phone
@@ -839,10 +840,10 @@ impl halogen::ResourceHooks for PostResource {
         match shelf {
             Shelf::All => table
                 .tabs([
-                    Tab::new("all").label(Newsroom::PostsTabAll).icon(Icon::List),
+                    Tab::new("all").label("All").icon(Icon::List),
                     // The editors' queue: posts in review that no editor took on yet.
                     Tab::new("needs_review")
-                        .label(Newsroom::PostsTabNeedsReview)
+                        .label("No reviewer")
                         .icon(Icon::ScanEye)
                         .filter(Post::stage, Stage::InReview)
                         .constraint(Post::reviewer_id, Is::Null)
@@ -850,7 +851,7 @@ impl halogen::ResourceHooks for PostResource {
                         .badge_color(Color::Warning),
                     // A publication time still to come, which no column's value holds.
                     Tab::new("scheduled")
-                        .label(Newsroom::PostsTabScheduled)
+                        .label("Scheduled")
                         .icon(Icon::Clock)
                         .query_with(|query: Builder<Post>, _user: &User| {
                             query.filter(Post::published_at.gt(Timestamp::now()))
@@ -867,9 +868,9 @@ impl halogen::ResourceHooks for PostResource {
     /// among them, with each syndicated post's original URL and its tags.
     fn export(action: ExportAction<Post>) -> ExportAction<Post> {
         action.columns((
-            ExportColumn::new(Post::canonical_url).label(Newsroom::OriginalUrl),
+            ExportColumn::new(Post::canonical_url).label("Original URL"),
             ExportColumn::relationship(Post::tags, Tag::name)
-                .label(Newsroom::PostTags)
+                .label("Tags")
                 .separator("; "),
         ))
     }
@@ -885,18 +886,18 @@ impl halogen::ResourceHooks for PostResource {
                     .required_mapping()
                     .example("Async traits land"),
                 ImportColumn::new(Post::canonical_url)
-                    .label(Newsroom::OriginalUrl)
+                    .label("Original URL")
                     .guess(["Original URL"])
                     .required_mapping()
                     .example("https://partner.example/async-traits"),
                 ImportColumn::new(Post::excerpt).example("What changes for libraries"),
                 ImportColumn::relationship(Post::category_id, Category::name)
-                    .label(Newsroom::Category)
+                    .label("Category")
                     .guess(["Category"])
                     .fallback("News")
                     .example("Rust"),
                 ImportColumn::new(Post::expires_on)
-                    .label(Newsroom::LicenceEnds)
+                    .label("Licence ends")
                     .guess(["Licence ends"])
                     .cast_with(day_first)
                     .example("31/12/2026"),
@@ -910,7 +911,7 @@ impl halogen::ResourceHooks for PostResource {
             ActionGroup::new()
                 .group(
                     ActionGroup::new()
-                        .label(Newsroom::Editorial)
+                        .label("Editorial")
                         .add::<Feature>()
                         .add::<ChangeAuthor>()
                         .add::<CopyCategoryToSelected>(),
@@ -931,7 +932,7 @@ impl halogen::ResourceHooks for PostResource {
                 .add_import()
                 .add_resource_url(
                     ResourceUrlAction::new("Tags")
-                        .label(Newsroom::PostTags)
+                        .label("Tags")
                         .url_with(|_user: &User| ListUrl::<TagResource>::new().url())
                         .visible_for(ability!(PostTagPolicy::view_any)),
                 ),
@@ -1058,18 +1059,19 @@ fn may_move(user: &User, post: &Post, to: Stage) -> Access {
     let ready = to == Stage::Ready;
     if user.role.is_writer() {
         return if ready {
-            Access::deny(Records::EditorsReview.message())
+            Access::deny(lang::get!("The editors review a post before it's ready."))
         } else {
             SubmitForReview::access(user, post)
         };
     }
     if ready && post.excerpt.as_deref().is_none_or(|excerpt| excerpt.trim().is_empty()) {
-        return Access::deny(Records::ReadyNeedsExcerpt.message());
+        return Access::deny(lang::get!("A ready post needs an excerpt."));
     }
     Access::allow()
 }
 
-async fn unique_slug(post: &Post) -> laravel::Result<()> {
+/// The website addresses a post by its slug, so another post of its title never has it.
+pub(crate) async fn unique_slug(post: &Post) -> laravel::Result<()> {
     let taken = Post::query()
         .filter(Post::publication_id.eq(post.publication_id))
         .filter(Post::slug.eq(post.slug.as_str()))
@@ -1079,7 +1081,10 @@ async fn unique_slug(post: &Post) -> laravel::Result<()> {
     if taken {
         return Err(laravel::abort_with(
             409,
-            Newsroom::PostSlugTaken.message_with(&[("slug", &post.slug)]),
+            lang::get!(
+                "Another post already has the address \":slug\". Choose another title.",
+                slug = post.slug
+            ),
         ));
     }
     Ok(())
@@ -1116,11 +1121,11 @@ async fn notify_reviewer(reviewer: &Value, key: &Value, actor: &Value) -> larave
     };
     // "Review now" opens Publish's modal on the post, on the list, once the list authorizes it.
     let review = NotificationAction::new("Review now")
-        .label(Newsroom::ReviewNow)
+        .label("Review now")
         .url(PostResource::action_url::<Publish>(&post.id)?)
         .mark_as_read();
     // Queued, so that the reviewer hears of the review once the save commits.
-    PostResource::open_the_post(Notification::new(Newsroom::YouReviewAPost), &post, [review])?
+    PostResource::open_the_post(Notification::new("You review a post"), &post, [review])?
         .queue_to_database(&[reviewer])
         .await
 }
@@ -1150,7 +1155,7 @@ impl PostResource {
     ) -> laravel::Result<Notification> {
         let url = Self::url(ResourcePage::Edit(&post.id))?;
         let open = NotificationAction::new("Open the post")
-            .label(Newsroom::OpenThePost)
+            .label("Open the post")
             .url(url)
             .mark_as_read();
         Ok(notification

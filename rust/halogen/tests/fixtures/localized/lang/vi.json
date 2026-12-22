@@ -1,0 +1,9 @@
+{
+    ":count meetups at :venue": {
+        "other": ":count buổi gặp tại :venue"
+    },
+    ":count meetups this week": ":count buổi gặp tuần này",
+    "Calendar": "Lịch",
+    "Starts at": "Bắt đầu",
+    "last name": "họ"
+}

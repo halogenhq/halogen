@@ -84,7 +84,7 @@ type entry[C any] struct {
 	placeholder  string
 	helperText   string
 	tooltip      string
-	// The catalog's labels of the entry's texts by their prop, which each request reads in its locale.
+	// The labels of the entry's texts by their prop, which each request reads in its locale.
 	texts           map[string]*i18n.Label
 	alignment       schema.Alignment
 	url             func(record any) string
@@ -148,8 +148,7 @@ func ofComputed[M, V, C any](e *entry[C], self C, binding binds, name string, st
 	e.compute = func(ctx context.Context, record any) any { return state(ctx, rows.As[M](record)) }
 }
 
-// Label sets the label, words or a catalog's key, which defaults to the
-// entry's name in words.
+// Label sets the label, which defaults to the entry's name in words.
 func (e *entry[C]) Label[T i18n.Words](label T) C {
 	e.label, e.labelKey = messages.WordsOf(label)
 
@@ -214,8 +213,7 @@ func (e *entry[C]) VisibleFunc[M any](visible func(record *M) bool) C {
 	return e.self
 }
 
-// Placeholder sets the text shown when the entry has no value: words, or a
-// catalog's label, which reads in the request's locale.
+// Placeholder sets the text shown when the entry has no value.
 func (e *entry[C]) Placeholder[T i18n.Words](placeholder T) C {
 	var key *i18n.Label
 	e.placeholder, key = messages.WordsOf(placeholder)
@@ -224,8 +222,7 @@ func (e *entry[C]) Placeholder[T i18n.Words](placeholder T) C {
 	return e.self
 }
 
-// HelperText sets the text shown under the value: words, or a catalog's
-// label.
+// HelperText sets the text shown under the value.
 func (e *entry[C]) HelperText[T i18n.Words](text T) C {
 	var key *i18n.Label
 	e.helperText, key = messages.WordsOf(text)
@@ -234,8 +231,7 @@ func (e *entry[C]) HelperText[T i18n.Words](text T) C {
 	return e.self
 }
 
-// Tooltip sets the text shown on hover or focus of the value: words, or a
-// catalog's label.
+// Tooltip sets the text shown on hover or focus of the value.
 func (e *entry[C]) Tooltip[T i18n.Words](tooltip T) C {
 	var key *i18n.Label
 	e.tooltip, key = messages.WordsOf(tooltip)
@@ -355,6 +351,9 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 			return b, err
 		}
 		b.relation, b.entry.Relations = &relation, []bind.Relation{relation}
+		if !place.Infolist {
+			return b, fmt.Errorf("the %s entry shows related records, which the View page loads with its record: put it in the resource's Infolist", relation.Name)
+		}
 		// A repeatable entry repeats the related records themselves.
 		if e.column == "" {
 			b.entry.Name = relation.Name
@@ -522,8 +521,8 @@ func (e *entry[C]) props() func(ctx context.Context) (map[string]any, error) {
 	}
 }
 
-// withLabels returns props with the entry's labels, shown, in which those of
-// a catalog, keys, read in the request's locale.
+// withLabels returns props with the entry's labels, shown, in the request's
+// language, by keys.
 func withLabels(props func(ctx context.Context) (map[string]any, error), shown []schema.ValueLabel, keys messages.Labels) func(ctx context.Context) (map[string]any, error) {
 	if len(keys) == 0 {
 		return props

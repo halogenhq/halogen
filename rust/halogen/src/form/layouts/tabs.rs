@@ -223,14 +223,14 @@ impl<C: LayoutChild + ?Sized> std::fmt::Debug for Tab<C> {
 }
 
 impl<C: LayoutChild + ?Sized> Tab<C> {
-    /// A tab labelled `label`, words or a catalog's key, which reads in the request's locale. Its key
+    /// A tab labelled `label`, which reads in the request's locale. Its key
     /// in the `tab` query string is the label in `en` in kebab case, as `Search engines` is
     /// `search-engines`.
     pub fn new(label: impl Into<Label>) -> Self {
         let label = label.into();
         Self {
             spec: TabSpec {
-                name: label.text_in(crate::i18n::FALLBACK),
+                name: label.english(),
                 label,
                 icon: None,
                 badge: None,
@@ -249,7 +249,7 @@ impl<C: LayoutChild + ?Sized> Tab<C> {
         self
     }
 
-    /// Shows `badge`, words or a catalog's key, after the label, such as "New".
+    /// Shows `badge`, after the label, such as "New".
     pub fn badge(mut self, badge: impl Into<Label>) -> Self {
         self.spec.badge = Some(badge.into());
         self

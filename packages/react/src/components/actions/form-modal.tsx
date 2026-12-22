@@ -41,16 +41,6 @@ import {
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -59,6 +49,7 @@ import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
+import { DiscardDialog } from '@/components/actions/discard-dialog';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -70,7 +61,7 @@ import { toast } from '@/lib/toast';
 export function FormModal(props: ModalProps) {
     const { action, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
-    const alerts = usePage().props.panel.unsavedChangesAlerts ?? false;
+    const alerts = !usePage().props.panel.withoutUnsavedChangesAlerts;
     const narrow = useIsBelow('sm');
     const store = useRef<FormStore>(null);
     const [asking, setAsking] = useState(false);
@@ -134,7 +125,7 @@ export function FormModal(props: ModalProps) {
 
     if (action.slideOver) {
         const rtl = document.documentElement.dir === 'rtl';
-        const side = (action.slideOverPosition === 'start') !== rtl ? 'left' : 'right';
+        const side = rtl ? 'left' : 'right';
         return (
             <Sheet {...root}>
                 <SheetContent
@@ -158,12 +149,10 @@ export function FormModal(props: ModalProps) {
             </Sheet>
         );
     }
-    const sticky = action.stickyModalHeader || action.stickyModalFooter;
     return (
         <ResponsiveDialog {...root}>
             <ResponsiveDialogContent
                 className={cn('@container', modalWidth(action.modalWidth, '2xl'))}
-                data-body-scrolls={sticky ? '' : undefined}
                 initialFocus={initialFocus}
                 finalFocus={finalFocus}
             >
@@ -175,7 +164,7 @@ export function FormModal(props: ModalProps) {
                     {text.description && <DialogDescription>{text.description}</DialogDescription>}
                 </DialogHeader>
                 {content(
-                    sticky ? DIALOG_BODY : '',
+                    DIALOG_BODY,
                     (buttons) => (
                         <DialogFooter>{buttons}</DialogFooter>
                     ),
@@ -184,28 +173,6 @@ export function FormModal(props: ModalProps) {
                 {discard}
             </ResponsiveDialogContent>
         </ResponsiveDialog>
-    );
-}
-
-function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () => void; onDiscard: () => void }) {
-    const t = useTranslator();
-    return (
-        <AlertDialog open={open} onOpenChange={(next) => !next && onKeep()}>
-            <AlertDialogContent data-halogen-modal="" className="modal">
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{t('actions.modal.unsaved.heading')}</AlertDialogTitle>
-                    <AlertDialogDescription>{t('actions.modal.unsaved.description')}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                        {t('actions.modal.unsaved.keep')}
-                    </AlertDialogCancel>
-                    <AlertDialogAction variant="destructive" className="h-control" onClick={onDiscard}>
-                        {t('actions.modal.unsaved.discard')}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
     );
 }
 

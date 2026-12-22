@@ -1,9 +1,8 @@
 use halogen::form::{AiAccess, Form, TextInput};
-use halogen::i18n::Catalog;
 use halogen::{ActionResult, Input};
+use laravel::lang;
 use serde::{Deserialize, Serialize};
 
-use super::Portal;
 use crate::models::User;
 use crate::policies::PortalPolicy;
 
@@ -17,14 +16,14 @@ pub struct Byline {
 /// which an AI client such as Claude Code reads their drafts as them through the portal's MCP server. A token of the
 /// portal reaches their drafts alone: the newsroom's MCP server and API refuse it, as the portal refuses the
 /// newsroom's.
-#[halogen::page(slug = "profile", title = Portal::Profile, policy = PortalPolicy::view_portal)]
+#[halogen::page(slug = "profile", title = "Profile", policy = PortalPolicy::view_portal)]
 impl halogen::Page for PortalProfilePage {
     fn components(form: Form<Byline>) -> Form<Byline> {
         form.components((
             TextInput::new(Byline::name)
                 .required()
                 .max_length(255)
-                .helper_text(Portal::SignUpByline),
+                .helper_text("Printed under your articles."),
             AiAccess::new(),
         ))
     }
@@ -37,6 +36,6 @@ impl halogen::Page for PortalProfilePage {
 
     async fn submit(user: &User, byline: Byline) -> laravel::Result<ActionResult> {
         user.clone().update().name(byline.name).await?;
-        Ok(ActionResult::success(Portal::ProfileSaved.message()))
+        Ok(ActionResult::success(lang::get!("Profile saved.")))
     }
 }

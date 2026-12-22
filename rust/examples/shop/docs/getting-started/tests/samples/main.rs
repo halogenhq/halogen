@@ -6,6 +6,7 @@
 
 use app::models;
 
+mod beside_laravel_php;
 mod how_it_works;
 mod tutorial;
 mod tutorial_orders;

@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Schema;
+
+final readonly class ActivityPage extends WireObject
+{
+    /** @param  list<ActivityEntry>  $data */
+    public function __construct(
+        public array $data,
+    ) {}
+}

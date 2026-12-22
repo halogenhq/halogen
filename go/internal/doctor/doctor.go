@@ -35,13 +35,24 @@ func (f Finding) MarshalText() ([]byte, error) {
 }
 
 // Report is what halogen:doctor found of a panel: its own problems, its
-// plugins, themes and icon sets, and each resource's problems.
+// plugins, themes and icon sets, each resource's problems, and the words that
+// its languages read in English.
 type Report struct {
 	Findings  []Finding  `json:"findings"`
 	Plugins   []Plugin   `json:"plugins"`
 	Themes    []Theme    `json:"themes"`
 	IconSets  []IconSet  `json:"iconSets"`
 	Resources []Resource `json:"resources"`
+	// Untranslated are advice, which counts as no problem.
+	Untranslated []Locale `json:"untranslated,omitempty"`
+}
+
+// Locale is the words of the labels that a panel declares and one of its
+// languages reads in English, which the application's lang file of the
+// language lacks.
+type Locale struct {
+	Locale string   `json:"locale"`
+	Words  []string `json:"words"`
 }
 
 // PanelReport is the report of the panel whose ID is ID.

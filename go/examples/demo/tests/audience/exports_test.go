@@ -104,7 +104,7 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 		t.Fatal(err)
 	}
 	_, domain, _ := strings.Cut(ann.Email, "@")
-	if want := [][]string{{"Email", "Name"}, {ann.Email[:1] + "•••@" + domain, ann.FirstName}}; !reflect.DeepEqual(rows, want) {
+	if want := [][]string{{"Email", "Full name"}, {ann.Email[:1] + "•••@" + domain, ann.FirstName}}; !reflect.DeepEqual(rows, want) {
 		t.Errorf("the workbook holds %q, want %q", rows, want)
 	}
 

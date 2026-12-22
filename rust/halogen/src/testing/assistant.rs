@@ -4,9 +4,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::Application;
-use laravel::ai::{
-    FinishReason, StepEvent, StepRequest, StepResponse, StepStream, TextProvider, ToolCall, Usage, custom_provider,
-};
 use laravel::http::StatusCode;
 use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
 use serde::Serialize;
@@ -15,8 +12,12 @@ use tokio::sync::Notify;
 
 use super::{PassesMultiFactorChallenges, TestPanel};
 use crate::ai::Tool;
+use crate::assistant::provider::ProviderError;
 use crate::assistant::transcript::Transcript;
-use crate::assistant::{Answering, Provider};
+use crate::assistant::{
+    Answering, BoxTextProvider, FinishReason, StepEvent, StepRequest, StepResponse, StepStream, TextProvider, ToolCall,
+    Usage,
+};
 use crate::resource::key_segment;
 use crate::schema::{
     ConversationPart, MessageChunk, MessageStatus, SharedContext, SharedForm, SharedList, SharedRecord,
@@ -36,9 +37,7 @@ pub trait FakesAssistant {
 impl FakesAssistant for Application {
     fn fake_assistant(&self) -> FakeAssistant {
         let script = Arc::new(Script::default());
-        self.swap(Answering(Some(Provider::new(custom_provider(Scripted(Arc::clone(
-            &script,
-        )))))));
+        self.swap(Answering(Some(BoxTextProvider::new(Scripted(Arc::clone(&script))))));
         FakeAssistant {
             script: Arc::clone(&script),
             _strays: Arc::new(Strays(script)),
@@ -230,7 +229,8 @@ impl Reply {
         }
     }
 
-    /// The tokens that the step read and wrote, for the budget, which count once it ends.
+    /// The tokens that the step read and wrote, for the budget, which the step counts before its calls, as a provider
+    /// counts them while it writes.
     #[must_use]
     pub fn usage(mut self, input: u64, output: u64) -> Self {
         self.usage = Usage {
@@ -263,7 +263,7 @@ impl TextProvider for Scripted {
         };
         if let Some(failure) = reply.failure {
             return Err(match reply.status {
-                Some(status) => laravel::ai::ProviderError::new("fake", Some(status), failure, false).into(),
+                Some(status) => ProviderError::new(Some(status), failure).into(),
                 None => laravel::Error::msg(failure),
             });
         }
@@ -276,7 +276,6 @@ impl TextProvider for Scripted {
                 id: format!("call_{index}"),
                 name,
                 arguments,
-                result_id: None,
             })
             .collect();
         let response = StepResponse {
@@ -288,15 +287,17 @@ impl TextProvider for Scripted {
                 FinishReason::ToolCalls
             },
             usage: reply.usage,
-            provider: request.provider.clone(),
-            model: request.model.clone(),
             ..StepResponse::default()
         };
         let held = reply.held;
         let text = reply.text;
+        let usage = reply.usage;
         Ok(Box::pin(laravel::stream::stream! {
             if !text.is_empty() {
-                yield laravel::Result::Ok(StepEvent::TextDelta { id: "text".to_owned(), delta: text });
+                yield laravel::Result::Ok(StepEvent::TextDelta { delta: text });
+            }
+            if usage != Usage::default() {
+                yield laravel::Result::Ok(StepEvent::Usage(usage));
             }
             if held {
                 script.released.notified().await;

@@ -66,7 +66,7 @@ func TestTheFormGroupsTheLevelsAndOrdersTheLanguages(t *testing.T) {
 	for _, group := range level["optionGroups"].([]any) {
 		groups = append(groups, group.(map[string]any)["label"].(string))
 	}
-	// The seeded moderator reads the magazine's catalog in Vietnamese.
+	// The seeded moderator reads Vietnamese.
 	if !slices.Equal(groups, []string{"Thực hành", "Chuyên sâu"}) {
 		t.Errorf("the levels are grouped under %v", groups)
 	}

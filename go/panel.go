@@ -76,7 +76,7 @@ type panel struct {
 	tenantOptions         tenantOptions
 	encryptHistory        bool
 	readiness             bool
-	ssr                   bool
+	ssr                   []byte
 	databaseTransactions  bool
 	createPageRedirect    RedirectPage
 	editPageRedirect      RedirectPage
@@ -637,10 +637,10 @@ func (p *Panel[U]) SimplePageMaxContentWidth(width schema.Width) *Panel[U] {
 	return p
 }
 
-// UnsavedChangesAlerts asks the user before they leave a form with changes
-// they haven't saved.
-func (p *Panel[U]) UnsavedChangesAlerts() *Panel[U] {
-	p.engine.shell.brand.UnsavedChangesAlerts = new(true)
+// WithoutUnsavedChangesAlerts lets the user leave a form with changes they
+// haven't saved without asking first.
+func (p *Panel[U]) WithoutUnsavedChangesAlerts() *Panel[U] {
+	p.engine.shell.brand.WithoutUnsavedChangesAlerts = new(true)
 
 	return p
 }
@@ -699,11 +699,13 @@ func (p *Panel[U]) UserMenuPosition(position schema.UserMenuPosition) *Panel[U] 
 // by the host and a plugin, keeps its first place and settings and takes
 // from the second those that the first leaves unset.
 func (p *Panel[U]) NavigationGroups(groups ...*navigation.Group) *Panel[U] {
-	merged := navigation.NewBuilder()
-	for _, group := range append(p.engine.shell.groups, groups...) {
-		merged.Group(group)
+	if p.engine.shell.declaredGroups == nil {
+		p.engine.shell.declaredGroups = navigation.NewBuilder()
 	}
-	p.engine.shell.groups = merged.Groups()
+	for _, group := range groups {
+		p.engine.shell.declaredGroups.Group(group)
+	}
+	p.engine.shell.groups = p.engine.shell.declaredGroups.BindGroups()
 
 	return p
 }

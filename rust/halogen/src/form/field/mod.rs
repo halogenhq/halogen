@@ -256,7 +256,7 @@ impl Field {
 
     /// Whether `operation`'s page requires a value: the field says so, or its column takes no empty
     /// value, as a number that isn't an `Option`, and the page writes it without a `default`.
-    pub fn is_required_on(&self, operation: Operation) -> bool {
+    pub(crate) fn is_required_on(&self, operation: Operation) -> bool {
         self.rules.is_required_on(operation)
             || (self.needs_value && self.is_writable_on(operation) && !self.has_default())
     }
@@ -273,7 +273,7 @@ impl Field {
 
     /// Whether no two items of the repeater or builder that holds the field may have the same value
     /// in it.
-    pub fn is_distinct(&self) -> bool {
+    pub(crate) fn is_distinct(&self) -> bool {
         self.rules.is_distinct()
     }
 
@@ -290,7 +290,7 @@ impl Field {
     /// The `unique` rule of the column that the field's `unique_in` names, as its `unique_in_where`
     /// changes it, which ignores `record`, the record that the form edits, when it is a record of the
     /// column's model. None for a field without `unique_in`.
-    pub fn unique_in_rule(&self, record: Option<&(dyn Any + Send + Sync)>) -> Option<Rule> {
+    pub(crate) fn unique_in_rule(&self, record: Option<&(dyn Any + Send + Sync)>) -> Option<Rule> {
         self.unique_in.as_ref().map(|rule| (rule.0)(record))
     }
 
@@ -360,7 +360,7 @@ impl Field {
 
     /// The column's `unique` rule as the field's `unique_where` changes it, or else `rule` as it is.
     /// `U` is laravel-rust's `Unique` builder, which `#[halogen::resource]` builds for the column.
-    pub fn modify_unique<U: 'static>(&self, rule: U) -> U {
+    pub(crate) fn modify_unique<U: 'static>(&self, rule: U) -> U {
         match self
             .unique_where
             .as_ref()
@@ -372,12 +372,12 @@ impl Field {
     }
 
     /// Whether `operation`'s page leaves the field out, through `hidden_on` or `visible_on`.
-    pub fn is_hidden_on(&self, operation: Operation) -> bool {
+    pub(crate) fn is_hidden_on(&self, operation: Operation) -> bool {
         self.hidden_on.contains(&operation) || (!self.visible_on.is_empty() && !self.visible_on.contains(&operation))
     }
 
     /// Whether `operation`'s page shows the field disabled, through `disabled` or `disabled_on`.
-    pub fn is_disabled_on(&self, operation: Operation) -> bool {
+    pub(crate) fn is_disabled_on(&self, operation: Operation) -> bool {
         self.disabled_on.contains(&operation)
     }
 
@@ -389,7 +389,7 @@ impl Field {
     /// Whether `operation` may write the field: its page shows it, and neither disabled nor
     /// read-only. A field that the user may not change, or that an expression hides or disables, is
     /// still left out on the request (see [`FieldAccess`](super::FieldAccess)).
-    pub fn is_writable_on(&self, operation: Operation) -> bool {
+    pub(crate) fn is_writable_on(&self, operation: Operation) -> bool {
         !self.is_hidden_on(operation) && !self.is_disabled_on(operation) && !self.read_only
     }
 
@@ -426,7 +426,7 @@ impl Field {
 
     /// Whether the field writes `value`. A password is only written when filled, so it keeps the
     /// record's value when its input is blank.
-    pub fn is_dehydrated(&self, value: &Value) -> bool {
+    pub(crate) fn is_dehydrated(&self, value: &Value) -> bool {
         // A layout whose related record is `null`, as in the edit page's record without one, writes none.
         let names_no_record = self.edits_related_record() && value.is_null();
         (!self.password || !is_blank(value)) && !names_no_record
@@ -494,7 +494,7 @@ impl Field {
 
     /// Whether the field uploads files, which a client that writes without the panel's pages can't
     /// send: a [`FileUpload`](crate::form::FileUpload), but not an editor, whose content it can.
-    pub fn is_file_upload(&self) -> bool {
+    pub(crate) fn is_file_upload(&self) -> bool {
         self.upload.as_ref().is_some_and(|upload| upload.content().is_none())
     }
 
@@ -525,13 +525,13 @@ impl Field {
     }
 
     /// Whether the field is a password, whose value no page receives.
-    pub fn is_password(&self) -> bool {
+    pub(crate) fn is_password(&self) -> bool {
         self.password
     }
 
     /// Whether the field takes the acting user's current password, which the form checks against
     /// their hash.
-    pub fn is_current_password(&self) -> bool {
+    pub(crate) fn is_current_password(&self) -> bool {
         self.current_password
     }
 
@@ -574,7 +574,7 @@ impl Field {
 
     /// Whether the field trims its text: a text field does unless its `without_trim`, or the panel's
     /// [`FormDefaults`](super::FormDefaults), says otherwise, and a password never does.
-    pub fn is_trimmed(&self) -> bool {
+    pub(crate) fn is_trimmed(&self) -> bool {
         self.trims && !self.password && self.trim.unwrap_or_else(|| FormDefaults::current().is_trimmed())
     }
 
@@ -624,7 +624,7 @@ impl Field {
 
     /// The value the edit and View pages show for the record's `value`, after its `format_state`
     /// hooks.
-    pub fn format_state(&self, value: Value) -> Value {
+    pub(crate) fn format_state(&self, value: Value) -> Value {
         if self.translatable {
             return self.each_locale(value, |value| {
                 self.format.iter().fold(value, |value, hook| (hook.0)(value))
@@ -643,7 +643,7 @@ impl Field {
     /// # Errors
     ///
     /// A `500` when a hook can't read the value as its column's.
-    pub fn hydrate_state(&self, value: Value) -> laravel::Result<Value> {
+    pub(crate) fn hydrate_state(&self, value: Value) -> laravel::Result<Value> {
         let value = self.hydrated.iter().try_fold(value, |value, hook| (hook.0)(value))?;
         Ok(self.format_state(value))
     }
@@ -669,7 +669,7 @@ impl Field {
     /// # Errors
     ///
     /// A `500` when a hook can't read the value as its column's.
-    pub fn mutate_dehydrated_state(&self, value: Value) -> laravel::Result<Value> {
+    pub(crate) fn mutate_dehydrated_state(&self, value: Value) -> laravel::Result<Value> {
         self.mutate_dehydrated
             .iter()
             .try_fold(value, |value, hook| (hook.0)(value))
@@ -677,7 +677,7 @@ impl Field {
 
     /// Whether an expression that hides the field keeps its value: the form submits it, and the
     /// server validates and writes it.
-    pub fn is_dehydrated_when_hidden(&self) -> bool {
+    pub(crate) fn is_dehydrated_when_hidden(&self) -> bool {
         self.dehydrated_when_hidden
     }
 
@@ -880,7 +880,7 @@ impl Field {
     /// Whether the server validates the field as the user leaves it: as its `live_validation` or
     /// `without_live_validation` says, or else as the panel's
     /// [`FormDefaults`](super::FormDefaults) do.
-    pub fn has_live_validation(&self) -> bool {
+    pub(crate) fn has_live_validation(&self) -> bool {
         self.live_validation
             .unwrap_or_else(|| FormDefaults::current().has_live_validation())
     }
@@ -1286,8 +1286,8 @@ impl Field {
         self.max_items_for_processing
     }
 
-    pub(crate) fn set_max_items_for_processing(&mut self, items: Option<usize>) {
-        self.max_items_for_processing = items;
+    pub(crate) fn set_max_items_for_processing(&mut self, items: usize) {
+        self.max_items_for_processing = Some(items);
     }
 
     pub(crate) fn state_hook(&self) -> Option<&StateHook> {

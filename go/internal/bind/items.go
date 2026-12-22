@@ -31,8 +31,8 @@ type Items struct {
 	// whose data the form of its type fills.
 	Blocks bool
 	// MaxItemsForProcessing is how many items a write reads at most, past
-	// which it fails with a 413 before any item is read, or 0 for any.
-	MaxItemsForProcessing int
+	// which it fails with a 413 before any item is read, or nil for any.
+	MaxItemsForProcessing *int
 }
 
 // ItemKind is a kind of item of a list: the form that its values fill.
@@ -42,9 +42,9 @@ type ItemKind struct {
 	// Label is the block's label, which an error over the list names in the
 	// request's locale.
 	Label i18n.Label
-	// MaxItems is how many blocks of the type the list takes at most, or 0
+	// MaxItems is how many blocks of the type the list takes at most, or nil
 	// for any.
-	MaxItems int
+	MaxItems *int
 	// Inputs are the fields of the kind's form.
 	Inputs []Input
 }

@@ -9,9 +9,8 @@ use crate::i18n::Label;
 use crate::schema::{Color, Icon};
 
 /// A value with a label, such as an enum's variant that shows as words. `#[derive(HasLabel)]` labels
-/// each variant of a unit-only enum by its name, as "In review" for `InReview`, by its
-/// `#[label("..")]`, or by a catalog's key, `#[label(Forge::InReview)]`, which reads in the request's
-/// locale wherever the panel shows it, and turns each value into its [`Label`], which a setter of
+/// each variant of a unit-only enum by its name, as "In review" for `InReview`, or by its
+/// `#[label("..")]`, and turns each value into its [`Label`], which a setter of
 /// shown words takes, as a navigation group does.
 ///
 /// ```ignore
@@ -25,7 +24,7 @@ use crate::schema::{Color, Icon};
 /// }
 /// ```
 pub trait HasLabel {
-    /// What shows for the value: words, or a catalog's key, whose [`text`](Label::text) reads in the
+    /// What shows for the value, whose [`text`](Label::text) reads in the
     /// request's locale.
     fn label(&self) -> Label;
 }
@@ -45,8 +44,7 @@ pub trait HasOptions: HasLabel + Clone + Sized + 'static {
     /// Every value of the type, in the order the inputs show them.
     const VALUES: &'static [Self];
 
-    /// Each value with its label, as `options(..)` and `TextColumn::labels` take them, which a
-    /// catalog's key words in each request's locale.
+    /// Each value with its label, as `options(..)` and `TextColumn::labels` take them.
     fn options() -> Vec<(Self, Label)> {
         Self::VALUES
             .iter()
@@ -112,9 +110,9 @@ pub trait HasIcon {
 
 /// A value with a sentence that tells what it means, such as the text under a radio's option.
 /// `#[derive(HasDescription)]` describes each variant of a unit-only enum by its
-/// `#[description("..")]`, words or a catalog's key, and leaves a variant without one undescribed.
+/// `#[description("..")]`, and leaves a variant without one undescribed.
 pub trait HasDescription {
-    /// The value's description, if it has one: words, or a catalog's key, whose
+    /// The value's description, if it has one, whose
     /// [`text`](Label::text) reads in the request's locale.
     fn description(&self) -> Option<Label>;
 

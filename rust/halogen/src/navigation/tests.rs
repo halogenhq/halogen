@@ -3,6 +3,7 @@ use std::any::TypeId;
 use super::build::{Entry, group};
 use super::*;
 use crate::Panel;
+use crate::i18n::tests::localized as application;
 use crate::schema::Color;
 
 #[derive(Clone, Copy)]
@@ -527,13 +528,7 @@ async fn an_items_own_badge_shows_only_with_its_item() {
     );
 }
 
-fn application() -> laravel::Application {
-    laravel::Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .create()
-}
-
-fn catalog_group(group: Option<Label>) -> Entry {
+fn labelled_group(group: Option<Label>) -> Entry {
     Entry {
         group,
         ..entry(None, "Posts", None)
@@ -541,28 +536,16 @@ fn catalog_group(group: Option<Label>) -> Entry {
 }
 
 #[laravel::test(app = application)]
-fn a_catalogs_group_is_one_group_in_every_locale(_app: laravel::Application) {
+fn a_translated_group_is_one_group_in_every_locale(_app: laravel::Application) {
     crate::i18n::set_locale("vi");
-    let declared = [NavigationGroup::new(crate::i18n::TestCatalog::Calendar).icon(Icon::Calendar)];
-    let groups = group(
-        &declared,
-        vec![catalog_group(Some(crate::i18n::TestCatalog::Calendar.into()))],
-    );
+    let declared = [NavigationGroup::new("Calendar").icon(Icon::Calendar)];
+    let groups = group(&declared, vec![labelled_group(Some("Calendar".into()))]);
     assert_eq!(labels(&groups), [(Some("Lịch"), vec!["Posts"])]);
     assert_eq!(groups[0].icon, Some(Icon::Calendar));
-    let undeclared = group(
-        &[],
-        vec![catalog_group(Some(crate::i18n::TestCatalog::Calendar.into()))],
-    );
+    let undeclared = group(&[], vec![labelled_group(Some("Calendar".into()))]);
     assert_eq!(
         labels(&undeclared),
         [(Some("Lịch"), vec!["Posts"])],
         "a group that the panel doesn't declare is headed in the request's locale too"
-    );
-    let words = group(&declared, vec![catalog_group(Some("Calendar".into()))]);
-    assert_eq!(
-        labels(&words),
-        [(Some("Calendar"), vec!["Posts"])],
-        "words that read as a key's message are another group"
     );
 }

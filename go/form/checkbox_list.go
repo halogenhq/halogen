@@ -31,8 +31,8 @@ type CheckboxList struct {
 	disabledFor    func(ctx context.Context, value string) bool
 	bulkToggleable bool
 	searchable     bool
-	minItems       int
-	maxItems       int
+	minItems       *int
+	maxItems       *int
 	processing     int
 	relationship   func(probe *bind.Probe) (linked, error)
 	titleColumn    string
@@ -135,8 +135,7 @@ func (c *CheckboxList) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E)
 // OptionGroups adds options in groups under their headings, as
 // NewOptionGroup("Email", form.Option("newsletter", "Newsletter")) gives
 // them, after the groups that the list has and shown after its options
-// without a group, as [Select.OptionGroups] does. A catalog's heading and
-// enum options read in the request's locale.
+// without a group, as [Select.OptionGroups] does.
 func (c *CheckboxList) OptionGroups(groups ...*OptionGroup) *CheckboxList {
 	for _, group := range groups {
 		label := c.groupKeys.Add(strconv.Itoa(len(c.groups)), group.label)
@@ -150,8 +149,7 @@ func (c *CheckboxList) OptionGroups(groups ...*OptionGroup) *CheckboxList {
 	return c
 }
 
-// Descriptions shows a line under the labels of the options of their
-// values: words, or a catalog's label, which reads in the request's locale.
+// Descriptions shows a line under the labels of the options of their values.
 func (c *CheckboxList) Descriptions[T i18n.Words](given map[string]T) *CheckboxList {
 	c.descriptions = optionTextsOf("descriptions", given)
 
@@ -282,16 +280,16 @@ func (c *CheckboxList) DisabledOptionsFunc(disabled func(ctx context.Context, va
 	return c
 }
 
-// MinItems requires at least count options checked, when any is.
+// MinItems requires at least count options checked.
 func (c *CheckboxList) MinItems(count int) *CheckboxList {
-	c.minItems = count
+	c.minItems = new(count)
 
 	return c
 }
 
 // MaxItems lets the user check at most count options.
 func (c *CheckboxList) MaxItems(count int) *CheckboxList {
-	c.maxItems = count
+	c.maxItems = new(count)
 
 	return c
 }
@@ -300,14 +298,6 @@ func (c *CheckboxList) MaxItems(count int) *CheckboxList {
 // options before any other rule reads them, in place of 500.
 func (c *CheckboxList) MaxItemsForProcessing(count int) *CheckboxList {
 	c.processing = count
-
-	return c
-}
-
-// WithoutMaxItemsForProcessing reads a request however many options it
-// checks.
-func (c *CheckboxList) WithoutMaxItemsForProcessing() *CheckboxList {
-	c.processing = 0
 
 	return c
 }
@@ -358,15 +348,13 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	offered := choices{options: fixed}
 	problems = append(problems, offered.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(c.descriptions.words)})...)
 	var own []validation.Rule
-	if c.processing > 0 {
-		own = append(own, itemsCap{max: c.processing})
-	}
+	own = append(own, itemsCap{max: c.processing})
 	own = append(own, rule.List)
-	if c.minItems > 0 {
-		own = append(own, rule.Min(c.minItems))
+	if c.minItems != nil {
+		own = append(own, rule.Min(*c.minItems))
 	}
-	if c.maxItems > 0 {
-		own = append(own, rule.Max(c.maxItems))
+	if c.maxItems != nil {
+		own = append(own, rule.Max(*c.maxItems))
 	}
 	switch {
 	case loads:
@@ -380,6 +368,9 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	}
 	resolved, err := c.resolve(probe, own...)
 	if err != nil {
+		problems = append(problems, err)
+	}
+	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
 		problems = append(problems, err)
 	}
 	if !loads {
@@ -396,14 +387,11 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 		OptionGroups:  c.groups,
 		Options:       c.options,
 	}
-	if c.minItems > 0 {
-		list.MinItems = new(c.minItems)
-	}
-	if c.maxItems > 0 {
-		list.MaxItems = new(c.maxItems)
-	}
+	list.MinItems = c.minItems
+	list.MaxItems = c.maxItems
 	setFlags(map[**bool]bool{&list.BulkToggleable: c.bulkToggleable, &list.Searchable: c.searchable, &list.RecordOptions: c.related != nil})
 	input := resolved.input
+	input.Choice = true
 	switch {
 	case c.relationship != nil:
 		link, _ := c.relationship(probe)

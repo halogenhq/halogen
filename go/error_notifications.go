@@ -24,7 +24,7 @@ type wording struct {
 
 // ErrorNotification words the toast of a request that fails with status,
 // in place of Halogen's own, as Filament's registerErrorNotification does,
-// with words or with a catalog's labels:
+// in the request's language:
 //
 //	panel.ErrorNotification(http.StatusRequestEntityTooLarge, "Too large to save", "Attach files under 16 MB.")
 //

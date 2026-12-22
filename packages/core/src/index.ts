@@ -1,4 +1,5 @@
 export type * from './contract.gen';
+export { builtinLabel, builtinName, hasOwnIcon } from './builtin-actions';
 
 // What a host's code and a plugin's components read.
 export type {

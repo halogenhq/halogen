@@ -21,7 +21,7 @@ use super::json_schema::{ULID, array_of, nullable, schema, string_matching, stri
 use super::state::Reach;
 use super::{Field, FormData, FormSpec, Operation, Written};
 use crate::Resource;
-use crate::auth::current_password::CurrentPasswordCheck;
+use crate::accounts::current_password::CurrentPasswordCheck;
 use crate::form::Wording;
 use crate::form::with_attribute;
 use crate::form::word;

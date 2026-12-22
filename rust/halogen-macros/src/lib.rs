@@ -31,7 +31,6 @@ mod action;
 mod activity_log;
 mod args;
 mod blocks;
-mod catalog;
 mod cluster;
 mod collaboration_draft;
 mod columns;
@@ -56,9 +55,8 @@ mod widget;
 use proc_macro::TokenStream;
 
 /// Labels each variant of a unit-only enum: `#[derive(halogen::HasLabel)]` implements
-/// `halogen::HasLabel` with the variant's `#[label("In review")]`, its `#[label(Portal::InReview)]`, a
-/// key of a `halogen::i18n::Catalog`, which reads in each request's locale, or else its name in
-/// sentence case, as "In review" for `InReview`.
+/// `halogen::HasLabel` with the variant's `#[label("In review")]`, which
+/// reads in each request's locale, or else its name in sentence case, as "In review" for `InReview`.
 #[proc_macro_derive(HasLabel, attributes(label))]
 pub fn has_label(item: TokenStream) -> TokenStream {
     options::expand_label(item.into())
@@ -89,24 +87,11 @@ pub fn has_icon(item: TokenStream) -> TokenStream {
 }
 
 /// Describes the variants of a unit-only enum: `#[derive(halogen::HasDescription)]` implements
-/// `halogen::HasDescription` with the variant's `#[description(..)]`, words or a catalog's key, if
-/// it has one. With
+/// `halogen::HasDescription` with the variant's `#[description(..)]`, if it has one. With
 /// `HasOptions`, `Visibility::descriptions()` lists them for a radio's `descriptions(..)`.
 #[proc_macro_derive(HasDescription, attributes(description))]
 pub fn has_description(item: TokenStream) -> TokenStream {
     options::expand_description(item.into())
-        .unwrap_or_else(syn::Error::into_compile_error)
-        .into()
-}
-
-/// Makes each variant of a unit-only enum a key of the application's messages:
-/// `#[derive(halogen::i18n::Catalog)]` implements `halogen::i18n::Catalog` with the messages of each
-/// locale that `#[catalog(en = include_str!("../lang/forge/en.json"), vi = ..)]` names, and
-/// `Display` with the key's message in the request's locale. A variant's key is its
-/// `#[key("meetups.this_week")]`, or else its name in snake case, as `starts_at` for `StartsAt`.
-#[proc_macro_derive(Catalog, attributes(catalog, key))]
-pub fn catalog(item: TokenStream) -> TokenStream {
-    catalog::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
@@ -289,7 +274,7 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// `#[cluster(..)]` takes:
 ///
 /// - `slug`, derived from the type's name without `Cluster` (`website`) unless given;
-/// - `title`, words or a catalog key, derived from the name ("Website") unless given, and
+/// - `title`, derived from the name ("Website") unless given, and
 ///   `navigation_label` and `breadcrumb`, the title unless given;
 /// - `navigation_icon`, an `Icon`, `navigation_group`, a value of the panel's type of groups such as
 ///   `Desk::Administration`, and `navigation_sort`, of the cluster's item in the navigation.
@@ -504,7 +489,7 @@ pub fn oauth_store(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Implements `halogen::auth::HasAppAuthentication` on a `#[model]` user, whose authenticator app
+/// Implements `halogen::accounts::HasAppAuthentication` on a `#[model]` user, whose authenticator app
 /// a panel's app authentication checks codes against. The model needs
 /// `app_authentication_secret: Option<Encrypted<String>>` and `app_authentication_last_step:
 /// Option<i64>`, both `#[serde(skip)]`, and an `email`, which names the account in the app.
@@ -516,7 +501,7 @@ pub fn has_app_authentication(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Implements `halogen::auth::HasAppAuthenticationRecovery` on a `#[model]` user, whose recovery
+/// Implements `halogen::accounts::HasAppAuthenticationRecovery` on a `#[model]` user, whose recovery
 /// codes stand in for the authenticator app once each. The model needs
 /// `app_authentication_recovery_codes: Option<Encrypted<Vec<String>>>`, `#[serde(skip)]`.
 #[proc_macro_derive(HasAppAuthenticationRecovery)]
@@ -527,7 +512,7 @@ pub fn has_app_authentication_recovery(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Implements `halogen::auth::HasEmailAuthentication` on a `#[model]` user, who receives codes by
+/// Implements `halogen::accounts::HasEmailAuthentication` on a `#[model]` user, who receives codes by
 /// email. The model needs `has_email_authentication: bool`.
 #[proc_macro_derive(HasEmailAuthentication)]
 pub fn has_email_authentication(item: TokenStream) -> TokenStream {
@@ -537,8 +522,8 @@ pub fn has_email_authentication(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Implements `halogen::auth::HasPasskeys` on a `#[model]` user, who passes the second factor with
-/// a passkey. The model needs `passkeys: Option<Json<Vec<halogen::auth::Passkey>>>`, `#[serde(skip)]`.
+/// Implements `halogen::accounts::HasPasskeys` on a `#[model]` user, who passes the second factor with
+/// a passkey. The model needs `passkeys: Option<Json<Vec<halogen::accounts::Passkey>>>`, `#[serde(skip)]`.
 #[proc_macro_derive(HasPasskeys)]
 pub fn has_passkeys(item: TokenStream) -> TokenStream {
     syn::parse(item)

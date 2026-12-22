@@ -46,7 +46,6 @@ pub mod usage_2 {
 pub mod options {
     use halogen::action::ClientAction;
     use halogen::form::*;
-    use halogen::schema::Alignment;
 
     use super::usage::address_fields;
     use crate::models::{Address, Customer};
@@ -103,25 +102,13 @@ pub mod options {
         ))
     }
 
-    pub fn without_item_label_truncation(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            //#region forms/repeater/13
-            Repeater::new(Customer::addresses)
-                .schema(address_fields)
-                .item_label(Address::street)
-                .without_item_label_truncation(),
-            //#endregion forms/repeater/13
-        ))
-    }
-
     pub fn add_action(form: Form<Customer>) -> Form<Customer> {
         form.components((
             //#region forms/repeater/14
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
-                .add_action_label("Add address")
-                .add_action_alignment(Alignment::Center),
+                .add_action_label("Add address"),
             //#endregion forms/repeater/14
         ))
     }

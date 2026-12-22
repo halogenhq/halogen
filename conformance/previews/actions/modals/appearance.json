@@ -9,8 +9,7 @@
             "modalDescription": "The carrier collects it this afternoon.",
             "modalIcon": "package-check",
             "modalIconColor": "success",
-            "modalWidth": "sm",
-            "modalAlignment": "center"
+            "modalWidth": "sm"
         }
     ],
     "open": "mark-as-shipped",

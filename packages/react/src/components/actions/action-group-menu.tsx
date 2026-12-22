@@ -1,4 +1,11 @@
-import type { Action, ActionGroup, ActionItem, DropdownPlacement, RecordActionState, Width } from '@halogenhq/core';
+import {
+    builtinName,
+    type Action,
+    type ActionGroup,
+    type ActionItem,
+    type DropdownPlacement,
+    type RecordActionState,
+} from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { createMenuController, type MenuController } from '@ui-sdk/react/menu';
 import { MoreHorizontalIcon } from 'lucide-react';
@@ -14,7 +21,6 @@ import {
     type RefObject,
 } from 'react';
 import { ActionMenuItem, ActionTrigger, PopupContainer, TriggerContent } from '@/components/actions/action-trigger';
-import { builtinName } from '@/components/actions/builtin-actions';
 import { Icon } from '@/components/icon';
 import { ActionButton } from '@/components/patterns/action-button';
 import { Tip } from '@/components/patterns/tip';
@@ -27,7 +33,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -86,20 +91,6 @@ export function SharedMenus({ groups, items, children }: SharedMenusProps) {
         </SharedMenusContext>
     );
 }
-
-const WIDTHS: Record<Width, string> = {
-    sm: 'w-sm!',
-    md: 'w-md!',
-    lg: 'w-lg!',
-    xl: 'w-xl!',
-    '2xl': 'w-2xl!',
-    '3xl': 'w-3xl!',
-    '4xl': 'w-4xl!',
-    '5xl': 'w-5xl!',
-    '6xl': 'w-6xl!',
-    '7xl': 'w-7xl!',
-    full: 'w-(--available-width)!',
-};
 
 function position(placement: DropdownPlacement | null | undefined) {
     const [side, align = 'center'] = (placement ?? 'bottom-end').split('-') as [
@@ -213,9 +204,9 @@ function MenuContent({ group, ...props }: ComponentProps<typeof DropdownMenuCont
     return (
         <DropdownMenuContent
             {...position(group.dropdownPlacement)}
-            // As wide as its longest label, rather than as its trigger, unless the group sets its width, and aligned at
-            // the start, whatever the place it opens from aligns, so its sections' labels line up with their items.
-            className={cn('text-start', group.dropdownWidth ? WIDTHS[group.dropdownWidth] : 'w-max!')}
+            // As wide as its longest label, rather than as its trigger, and aligned at the start, whatever the place it
+            // opens from aligns, so its sections' labels line up with their items.
+            className="w-max! text-start"
             style={group.maxHeight ? { maxHeight: `min(${group.maxHeight}px, var(--available-height))` } : undefined}
             {...props}
         />

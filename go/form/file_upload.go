@@ -54,7 +54,7 @@ type FileUpload struct {
 	circleCropper           bool
 	automaticallyCropTo     *AspectRatio
 	automaticallyResizeTo   int64
-	minFiles, maxFiles      int64
+	minFiles, maxFiles      *int64
 	reorderable             bool
 	reorderableWithButtons  bool
 	appendFiles             bool
@@ -208,7 +208,7 @@ func (f *FileUpload) ImageAspectRatio(ratio AspectRatio) *FileUpload {
 
 // MinFiles requires at least count files in a list.
 func (f *FileUpload) MinFiles(count int64) *FileUpload {
-	f.minFiles = count
+	f.minFiles = new(count)
 
 	return f
 }
@@ -216,7 +216,7 @@ func (f *FileUpload) MinFiles(count int64) *FileUpload {
 // MaxFiles takes at most count files in a list: the drop zone takes no more
 // once it holds them.
 func (f *FileUpload) MaxFiles(count int64) *FileUpload {
-	f.maxFiles = count
+	f.maxFiles = new(count)
 
 	return f
 }
@@ -286,9 +286,10 @@ func (f *FileUpload) WithoutDeleting() *FileUpload {
 }
 
 // WithoutDeletingFilesWithRecord keeps the files on their disk when their
-// record is deleted for good, such as files that another table or a published
-// page names. Without it they go with the record, once its delete commits,
-// unless another file field of the panel holds them.
+// record is deleted for good, such as files that another panel, a custom page
+// or a table of the application's own names. Without it they go with the
+// record, once its delete commits, unless a file field of the panel's
+// resources still holds them.
 func (f *FileUpload) WithoutDeletingFilesWithRecord() *FileUpload {
 	f.upload.KeptWithoutRecord = true
 
@@ -342,15 +343,15 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	if !multiple && valueType(column.Type).Kind() != reflect.String {
 		problems = append(problems, fmt.Errorf("the %s file upload writes a file's path, which its column, whose type is %s, can't hold: use a string column, or a list column for several files", column.Column, column.Type))
 	}
-	if !multiple && (f.minFiles > 0 || f.maxFiles > 0 || f.reorderable || f.appendFiles) {
+	if !multiple && (f.minFiles != nil || f.maxFiles != nil || f.reorderable || f.appendFiles) {
 		problems = append(problems, fmt.Errorf("the %s file upload holds one file, which takes no MinFiles, MaxFiles, Reorderable or AppendFiles", column.Column))
 	}
 	var own []validation.Rule
-	if f.minFiles > 0 {
-		own = append(own, rule.Min(f.minFiles))
+	if f.minFiles != nil {
+		own = append(own, rule.Min(*f.minFiles))
 	}
-	if f.maxFiles > 0 {
-		own = append(own, rule.Max(f.maxFiles))
+	if f.maxFiles != nil {
+		own = append(own, rule.Max(*f.maxFiles))
 	}
 	upload := f.upload
 	upload.Multiple = multiple
@@ -386,8 +387,8 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		ImageEditorAspectRatios:    f.imageEditorAspectRatios,
 		PanelLayout:                f.panelLayout,
 		AutomaticallyResizeToWidth: positive(f.automaticallyResizeTo),
-		MaxFiles:                   positive(f.maxFiles),
-		MinFiles:                   positive(f.minFiles),
+		MaxFiles:                   f.maxFiles,
+		MinFiles:                   f.minFiles,
 		MaxParallelUploads:         positive(f.maxParallelUploads),
 		MaxSize:                    positive(rules.MaxSize),
 		MinSize:                    positive(rules.MinSize),

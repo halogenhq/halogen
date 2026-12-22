@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
@@ -19,11 +20,11 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/localize"
-	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 )
 
 // A run's jobs, callbacks and workflow steps write their messages in the locale of the request that started it.
+// Laravel's queue carries that locale too, but its fake runs a job without its payload, in APP_LOCALE.
 type origin struct {
 	Panel            string `json:"panel"`
 	Tenant           string `json:"tenant,omitzero"`
@@ -161,12 +162,12 @@ func (o origin) routeParams(params ...any) []any {
 }
 
 func (o origin) enter(ctx context.Context) context.Context {
-	ctx = i18n.WithLocale(ctx, o.Locale)
+	ctx = lang.WithLocale(ctx, o.Locale)
 	if zone, err := i18n.LoadZone(o.Timezone); err == nil {
-		ctx = i18n.WithTimezone(ctx, zone)
+		ctx = localize.WithTimezone(ctx, zone)
 	}
 	if o.FormattingLocale != "" {
-		ctx = i18n.WithFormattingLocale(ctx, o.FormattingLocale)
+		ctx = localize.WithFormattingLocale(ctx, o.FormattingLocale)
 	}
 
 	return ctx
@@ -196,7 +197,7 @@ func restoreRequest(ctx context.Context, at origin, user auth.Authenticatable) (
 		}
 	}
 
-	resolved = messages.With(localize.WithTranslations(resolved, p.languages.translated), p.languages.translator)
+	resolved = p.languages.carry(resolved)
 
 	// As the panel's middleware does, whose content locales name an export's and an import's columns of a translatable
 	// field.

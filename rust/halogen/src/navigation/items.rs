@@ -113,11 +113,11 @@ type BoxBadge<U> = Arc<dyn Fn(U) -> BoxFuture<'static, Option<Badge>> + Send + S
 ///     )
 /// ```
 pub struct NavigationItem<U> {
-    pub(super) label: Label,
+    pub(crate) label: Label,
     pub(super) target: Target<U>,
     pub(super) icon: Option<Icon>,
     pub(super) active_icon: Option<Icon>,
-    pub(super) group: Option<Label>,
+    pub(crate) group: Option<Label>,
     pub(super) parent: Option<Registered>,
     pub(super) sort: Option<i32>,
     pub(super) visible: Option<BoxAbility<U>>,
@@ -143,7 +143,7 @@ impl<U: Send + Sync + 'static> NavigationItem<U> {
 
 impl<U: PanelUser> NavigationItem<U> {
     /// An item that the panel needs a [`url`](Self::url) or [`url_with`](Self::url_with) for, with
-    /// `label`: words, or a key of a [`Catalog`](crate::i18n::Catalog), which resolves in the
+    /// `label`, which resolves in the
     /// request's locale.
     pub fn new(label: impl Into<Label>) -> Self {
         Self {
@@ -399,8 +399,7 @@ impl Badge {
     }
 
     /// What the badge counts, such as "Meetups this week", which a tooltip shows and assistive
-    /// technology reads with the item: words, or a key of a [`Catalog`](crate::i18n::Catalog) in the
-    /// request's locale.
+    /// technology reads with the item.
     pub fn tooltip(mut self, tooltip: impl Into<Label>) -> Self {
         self.0.tooltip = Some(tooltip.into().text());
         self

@@ -240,6 +240,13 @@ pub mod show_manager_own_page {
         }
         //#endregion resources/record-pages/4
     }
+
+    //#region resources/record-pages/relation-url
+    pub fn orders_url(customer: &Customer) -> laravel::Result<String> {
+        CustomerResource::relation_url::<OrdersRelationManager>(&customer.id)
+    }
+    //#endregion resources/record-pages/relation-url
+
     #[halogen::relation_manager(relationship = Customer::orders, record_title_attribute = Order::number)]
     impl halogen::RelationManagerHooks for OrdersRelationManager {
         fn form(form: Form<Order>) -> Form<Order> {

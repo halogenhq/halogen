@@ -58,7 +58,7 @@ jobs:
       # The icon constants, written again from the contract, match the committed ones.
       - run: (cd go && go generate ./schema) && test -z "$(git status --porcelain -- go)"
       # The catalogs that the module and the Go Forge embed, as the copies that the test jobs download write them.
-      - run: node scripts/copies.mjs copy packages/core/lang rust/examples/demo/resources/lang
+      - run: node scripts/copies.mjs copy packages/core/lang rust/examples/demo/lang/vi.json rust/examples/demo/resources/lang
       - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
       # The test round lints Shop.
       - if: ${{ !cancelled() }}
@@ -339,7 +339,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: laravel/go
-          ref: v0.4.0
+          ref: v0.5.0
           path: skeleton
           persist-credentials: false
       - uses: ./.github/actions/setup-go
