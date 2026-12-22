@@ -18,7 +18,7 @@ api:
 
 An icon entry shows an icon beside the meaning of a value. For example, an order that is on its way shows a truck. Pass the field to :rust[`IconEntry::new`]:go[`entries.NewIconEntry`], then give each value an icon, a color and a name:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/8]{meta='title="src/admin/resources/orders.rs" preview="A truck in the primary color beside Shipped."'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/8]{meta='title="src/admin/resources/orders.rs" preview="A truck in the primary color beside Shipped."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/orders.go#infolists/icon-entry/8]{meta='title="admin/orders.go"'}
 
@@ -30,31 +30,31 @@ You may use the built-in icons or [register your own](../panels/appearance.md#ic
 
 For a boolean value, the :rust[`boolean`]:go[`Boolean`] method shows a green check with Yes or a gray cross with No:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/4]{meta='title="src/admin/resources/products.rs" preview="A green check beside Yes for a featured product."'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/4]{meta='title="src/admin/resources/products.rs" preview="A green check beside Yes for a featured product."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/4]{meta='title="admin/products.go"'}
 
 You may say what each answer means using :rust[`labels`]:go[`Labels`]:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/1]{meta='title="src/admin/resources/products.rs" preview="A green check beside On the home page."'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/1]{meta='title="src/admin/resources/products.rs" preview="A green check beside On the home page."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/1]{meta='title="admin/products.go"'}
 
 To replace the check or the cross, use :rust[`true_icon`]:go[`TrueIcon`] and :rust[`false_icon`]:go[`FalseIcon`]. Here, a star marks a featured product and a minus sign marks any other:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/5]{meta='title="src/admin/resources/products.rs" preview="A green star beside Yes for a featured product."'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/5]{meta='title="src/admin/resources/products.rs" preview="A green star beside Yes for a featured product."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/5]{meta='title="admin/products.go"'}
 
 These two methods tell Halogen that the value is a boolean, so you may leave out :rust[`boolean`]:go[`Boolean`]. The same applies when you change a color. Use :rust[`true_color`]:go[`TrueColor`] for the check:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/6]{meta='title="src/admin/resources/products.rs" preview="A blue check beside Yes for a featured product."'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/6]{meta='title="src/admin/resources/products.rs" preview="A blue check beside Yes for a featured product."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/6]{meta='title="admin/products.go"'}
 
 Use :rust[`false_color`]:go[`FalseColor`] for the cross:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/7]{meta='title="src/admin/resources/products.rs" preview="A red cross beside No for a product off the home page."'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/7]{meta='title="src/admin/resources/products.rs" preview="A red cross beside No for a product off the home page."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/7]{meta='title="admin/products.go"'}
 
@@ -74,7 +74,7 @@ error[E0277]: a boolean component can't show a column of type `ProductStatus`
 
 The record may store the name of an icon, for example one that your team chose with an [icon picker](../forms/icon-picker.md). If the field holds text and you don't call :rust[`icons`]:go[`Icons`], the entry draws the icon with that name:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/stored]{meta='title="src/admin/resources/categories.rs" preview="Headphones as the icon of a category."'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/stored]{meta='title="src/admin/resources/categories.rs" preview="Headphones as the icon of a category."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/categories.go#infolists/icon-entry/stored]{meta='title="admin/categories.go"'}
 
@@ -84,7 +84,7 @@ The name may be a [Lucide](https://lucide.dev/icons/) icon, such as `headphones`
 
 If the label above already says enough, you may hide the text beside the icon using :rust[`icon_only`]:go[`IconOnly`]. The value's label, or Yes or No, still appears when someone hovers over the icon or focuses it:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/9]{meta='title="src/admin/resources/products.rs" preview="A green check without the word Yes beside it."'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/9]{meta='title="src/admin/resources/products.rs" preview="A green check without the word Yes beside it."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/9]{meta='title="admin/products.go"'}
 
@@ -92,7 +92,7 @@ If the label above already says enough, you may hide the text beside the icon us
 
 Icons are large by default, which is 20 pixels. You may choose another size using :rust[`size`]:go[`Size`], from 12 to 32 pixels:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/10]{meta='title="src/admin/resources/products.rs" preview="A slightly smaller green check beside Yes."'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/10]{meta='title="src/admin/resources/products.rs" preview="A slightly smaller green check beside Yes."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/10]{meta='title="admin/products.go"'}
 
@@ -102,7 +102,7 @@ If the field holds a list, the entry shows an icon for each item. An item withou
 
 By default, the items stay on one line. The :rust[`wrap`]:go[`Wrap`] method lets them continue on another:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/11]{meta='title="src/admin/resources/customers.rs" preview="A mail icon beside Email and a speech bubble beside SMS."'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/11]{meta='title="src/admin/resources/customers.rs" preview="A mail icon beside Email and a speech bubble beside SMS."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/customers.go#infolists/icon-entry/11]{meta='title="admin/customers.go"'}
 

@@ -16,7 +16,7 @@ A resource test opens a page as a user, reads what the page shows and checks the
 
 This test searches the orders for a number, then opens the Edit page of the order it finds:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources.rs#test-and-deploy/test-resources/1]{meta='title="tests/orders.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/mod.rs#test-and-deploy/test-resources/1]{meta='title="tests/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/tests/orders_test.go#test-and-deploy/test-resources/1]{meta='title="tests/orders_test.go"'}
 
@@ -120,7 +120,7 @@ If your table reads its rows from [another source](../tables/custom-data.md), th
 
 Read the record again after each save. To edit, start from :rust[`submitted`]:go[`Submitted`], which holds everything that the open form would send. :go[It leaves out the record's version, so [add it](#testing-a-stale-save) if you want the save to notice other changes. ]Shop's test adds, renames and deletes a customer:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources.rs#test-and-deploy/test-resources/3]{meta='title="tests/customers.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/mod.rs#test-and-deploy/test-resources/3]{meta='title="tests/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/tests/customers_test.go#test-and-deploy/test-resources/3]{meta='title="tests/customers_test.go"'}
 
@@ -136,7 +136,7 @@ A few other saves are worth a test:
 
 Some resources have [no pages of their own](../resources/listing-records.md) and edit their records in the list. Open `?edit=<key>` or `?create=1` on the list, and read the form in `recordModal`:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources.rs#test-and-deploy/test-resources/4]{meta='title="tests/categories.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/mod.rs#test-and-deploy/test-resources/4]{meta='title="tests/categories.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/tests/categories_test.go#test-and-deploy/test-resources/4]{meta='title="tests/categories_test.go"'}
 
@@ -144,7 +144,7 @@ Some resources have [no pages of their own](../resources/listing-records.md) and
 
 A request that sends JSON answers wrong values with `422`. The browser's form goes back to its page instead, with a message on each field. To test this, send the form from its page with :rust[`submitted_from`]:go[`SubmittedFrom`], then open the page again:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources.rs#test-and-deploy/test-resources/5]{meta='title="tests/customers.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/mod.rs#test-and-deploy/test-resources/5]{meta='title="tests/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/tests/validation_test.go#test-and-deploy/test-resources/5]{meta='title="tests/validation_test.go"'}
 
@@ -250,7 +250,7 @@ Use `upload` for the Create form and `edit_upload` for the Edit form. An action 
 
 Two people may edit the same order. Keep the version from the first page, change the order, then save with that old version:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources.rs#test-and-deploy/test-resources/6]{meta='title="tests/orders.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/mod.rs#test-and-deploy/test-resources/6]{meta='title="tests/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/tests/conflict_test.go#test-and-deploy/test-resources/6]{meta='title="tests/conflict_test.go"'}
 
@@ -260,7 +260,7 @@ The save must write nothing. The values of the other person are in `conflict.the
 
 A link may open the Create page with some values filled in. Check the customer that the form starts with:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources.rs#test-and-deploy/test-resources/8]{meta='title="tests/orders.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/mod.rs#test-and-deploy/test-resources/8]{meta='title="tests/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/tests/create_test.go#test-and-deploy/test-resources/8]{meta='title="tests/create_test.go"'}
 
@@ -268,7 +268,7 @@ A link may open the Create page with some values filled in. Check the customer t
 
 Check the values that the page shows, and the buttons in its header:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources.rs#test-and-deploy/test-resources/7]{meta='title="tests/orders.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/mod.rs#test-and-deploy/test-resources/7]{meta='title="tests/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/tests/view_test.go#test-and-deploy/test-resources/7]{meta='title="tests/view_test.go"'}
 

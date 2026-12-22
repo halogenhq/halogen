@@ -13,7 +13,7 @@ related:
 
 A section groups fields that belong together under a heading. For example, you may keep a customer's contact details apart from the rest of the form:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/1]{meta='title="src/admin/resources/customers.rs" preview="A Contact section with a mail icon and a description above the Email and Phone inputs."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/1]{meta='title="src/admin/resources/customers.rs" preview="A Contact section with a mail icon and a description above the Email and Phone inputs."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/1]{meta='title="admin/customers.go"'}
 
@@ -27,7 +27,7 @@ If a form has too many sections to scroll through, split it into [tabs](#tabs). 
 
 On a wide page, you may place the heading to the left of the fields using :rust[`aside`]:go[`Aside`]:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/4]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/4]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/4]{meta='title="admin/customers.go"'}
 
@@ -37,7 +37,7 @@ The heading takes a third of the width. If the section is narrower than 48rem, i
 
 The :rust[`compact`]:go[`Compact`] method leaves less space around the fields:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/5]{meta='title="src/admin/resources/customers.rs" preview="A Contact section with little space around the Email and Phone inputs."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/5]{meta='title="src/admin/resources/customers.rs" preview="A Contact section with little space around the Email and Phone inputs."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/5]{meta='title="admin/customers.go"'}
 
@@ -45,7 +45,7 @@ The :rust[`compact`]:go[`Compact`] method leaves less space around the fields:
 
 If a section matters less than the others, give it a quieter background using :rust[`secondary`]:go[`Secondary`]:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/6]{meta='title="src/admin/resources/customers.rs" preview="A Contact section on a gray background."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/6]{meta='title="src/admin/resources/customers.rs" preview="A Contact section on a gray background."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/6]{meta='title="admin/customers.go"'}
 
@@ -55,7 +55,7 @@ You may place a section inside another one. The inner section is drawn without a
 
 You may let your team fold a section they don't need using :rust[`collapsible`]:go[`Collapsible`]. Add :rust[`persist_collapsed`]:go[`PersistCollapsed`] to keep it folded the next time they open the page:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/7]{meta='title="src/admin/resources/customers.rs" preview="An open Contact section with an arrow to fold it."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/7]{meta='title="src/admin/resources/customers.rs" preview="An open Contact section with an arrow to fold it."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/7]{meta='title="admin/customers.go"'}
 
@@ -63,7 +63,7 @@ The browser remembers the choice, so it doesn't follow the user to another devic
 
 To start with the section folded, use :rust[`collapsed`]:go[`Collapsed`]:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/8]{meta='title="src/admin/resources/customers.rs" preview="A folded Contact section showing only its heading."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/8]{meta='title="src/admin/resources/customers.rs" preview="A folded Contact section showing only its heading."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/8]{meta='title="admin/customers.go"'}
 
@@ -77,7 +77,7 @@ In an [infolist](../infolists/entries.md), a section may also wait to load its v
 
 You may place [form actions](form-actions.md) at the end of the heading using :rust[`header_actions`]:go[`HeaderActions`]:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/header-actions]{meta='title="src/admin/resources/orders.rs" preview="An Order section with a Copy number button beside its heading."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/header-actions]{meta='title="src/admin/resources/orders.rs" preview="An Order section with a Copy number button beside its heading."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/status.go#forms/sections/header-actions]{meta='title="admin/orders.go"'}
 
@@ -85,7 +85,7 @@ You may place [form actions](form-actions.md) at the end of the heading using :r
 
 The :rust[`footer_actions`]:go[`FooterActions`] method places actions below the fields. Add :rust[`SaveSectionAction`]:go[`action.NewSaveSectionAction()`] there to save the section by itself:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/14]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/14]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/status.go#forms/sections/14]{meta='title="admin/orders.go"'}
 
@@ -95,13 +95,13 @@ The button only appears on the edit page. Changes elsewhere in the form stay the
 
 For a small group, a `Fieldset` draws a frame with a label on it. Its fields are in two columns unless you choose another number with :rust[`columns`]:go[`Columns`]:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/9]{meta='title="src/admin/resources/customers.rs" preview="The Email and Phone inputs side by side in a frame labeled Contact."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/9]{meta='title="src/admin/resources/customers.rs" preview="The Email and Phone inputs side by side in a frame labeled Contact."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/9]{meta='title="admin/customers.go"'}
 
 To keep the label without the frame, use :rust[`without_border`]:go[`WithoutBorder`]:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/10]{meta='title="src/admin/resources/customers.rs" preview="The label Contact above the Email and Phone inputs, with no frame."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/10]{meta='title="src/admin/resources/customers.rs" preview="The label Contact above the Email and Phone inputs, with no frame."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/10]{meta='title="admin/customers.go"'}
 
@@ -111,7 +111,7 @@ Screen readers read the label when someone enters the group. If you need neither
 
 A form may also edit a record that belongs to this one. In this example, the order's form holds the fields of its customer:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/15]{meta='title="src/admin/resources/orders.rs" preview="An order number above the name, email and phone of its customer."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/15]{meta='title="src/admin/resources/orders.rs" preview="An order number above the name, email and phone of its customer."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/customer.go#forms/sections/15]{meta='title="admin/orders.go"'}
 

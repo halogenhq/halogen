@@ -13,7 +13,7 @@ related:
 
 To add a search box to your [table](index.md), call the :rust[`searchable`]:go[`Searchable`] method on the columns you want to search. Here your team can find an order by its number or its customer's name:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A Search Number or Customer box above orders 10263, 10264 and 10265 with their customers and totals."'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A Search Number or Customer box above orders 10263, 10264 and 10265 with their customers and totals."'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/1]{meta='title="admin/orders.go"'}
 
@@ -27,7 +27,7 @@ By default, Halogen looks for each word on its own, and every word must match so
 
 To always look for the whole phrase, use the :rust[`without_split_search_terms`]:go[`WithoutSplitSearchTerms`] method:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/2]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/2]{meta='title="admin/orders.go"'}
 
@@ -37,7 +37,7 @@ Halogen reads the first 1,000 characters of a search. If it holds more than 50 w
 
 You may search a field that your table doesn't show. Pass the fields to :rust[`searchable`]:go[`Searchable`] on the table itself:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/searching/extra-fields]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/searching/extra-fields]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/orders.go#tables/searching/extra-fields]{meta='title="admin/orders.go"'}
 
@@ -47,7 +47,7 @@ The table still searches its own searchable columns.
 
 You may also search a field of a related record by passing the relationship and the field:rust[ together]:go[ to `table.NewRelatedSearch`]. In this example, your team can find an order by its customer's email address:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/7]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/7]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/7]{meta='title="admin/orders.go"'}
 
@@ -65,7 +65,7 @@ If you show the related field in the table, make its [relationship column](relat
 
 If one search box finds too much, you may give a column its own using the :rust[`searchable_individually`]:go[`SearchableIndividually`] method:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/6]{meta='title="src/admin/resources/customers.rs" preview="A Search Phone box above two more, Search Email and Search Phone, over two customers’ emails and phones."'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/6]{meta='title="src/admin/resources/customers.rs" preview="A Search Phone box above two more, Search Email and Search Phone, over two customers’ emails and phones."'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/customers.go#tables/search/6]{meta='title="admin/customers.go"'}
 
@@ -75,7 +75,7 @@ By default, the main search box still searches the column. To keep a column out 
 
 The placeholder names the columns that the box searches. You may write your own using the :rust[`search_placeholder`]:go[`SearchPlaceholder`] method:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/3]{meta='title="src/admin/resources/orders.rs" preview="A Search by order number or note box above orders 10263, 10264 and 10265 with their notes."'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/3]{meta='title="src/admin/resources/orders.rs" preview="A Search by order number or note box above orders 10263, 10264 and 10265 with their notes."'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/worded.go#tables/search/3]{meta='title="admin/orders.go"'}
 
@@ -83,13 +83,13 @@ The placeholder names the columns that the box searches. You may write your own 
 
 By default, the table searches 500 milliseconds after the last key. You may change this delay using :rust[`search_debounce`]:go[`SearchDebounce`]:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/searching/debounce]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/searching/debounce]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/worded.go#tables/searching/debounce]{meta='title="admin/orders.go"'}
 
 If a search takes a while, you may wait until the user has finished typing. With :rust[`search_on_blur`]:go[`SearchOnBlur`], the table searches when the user presses `Enter` or leaves the box:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/searching/on-blur]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/searching/on-blur]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/worded.go#tables/searching/on-blur]{meta='title="admin/orders.go"'}
 
@@ -103,13 +103,13 @@ Your team doesn't need to type accents, so "pho" finds "Phở". How this works d
 
 You may enable the PostgreSQL extension in a migration:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#tables/search/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
 If capital letters and accents matter in a column, such as one that holds codes, use the :rust[`without_search_folding`]:go[`WithoutSearchFolding`] method:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/5]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/products.go#tables/search/5]{meta='title="admin/products.go"'}
 
@@ -129,13 +129,13 @@ You may choose a mode using the :rust[`search_mode`]:go[`SearchMode`] method. Th
 
 A trigram index helps PostgreSQL find part of a value without reading the whole table. The results are the same as in the default mode:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/8]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/8]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/customers.go#tables/search/8]{meta='title="admin/customers.go"'}
 
 Then, create the index in a migration. The `immutable_unaccent` function lets the index ignore accents, as the search does:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/9]{meta='title="database/migrations/2026_12_10_000001_index_customers_email_trigram.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/9]{meta='title="database/migrations/2026_12_10_000001_index_customers_email_trigram.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/migrations/index_customers_email_trigram.go#tables/search/9]{meta='title="database/migrations/index_customers_email_trigram.go"'}
 
@@ -145,13 +145,13 @@ Create an index like this for each column you search. On other databases, this m
 
 Full-text search looks for words and puts the best matches first, until the user sorts the table. On PostgreSQL it also knows the language, so "running" finds "run". You may set the language using :rust[`search_language`]:go[`SearchLanguage`]:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/10]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/10]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/products.go#tables/search/10]{meta='title="admin/products.go"'}
 
 The default language is `english`, and only PostgreSQL uses it. Next, create one index over all the text columns you search. Leave out any that use :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/11]{meta='title="database/migrations/2026_12_10_000002_index_products_full_text.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/11]{meta='title="database/migrations/2026_12_10_000002_index_products_full_text.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/migrations/index_products_full_text.go#tables/search/11]{meta='title="database/migrations/index_products_full_text.go"'}
 
@@ -169,13 +169,13 @@ Full-text search needs numbered or simple pages. The panel won't start if you co
 
 To rank the matches, PostgreSQL reads the text of each one again. If the text is long, you may store the result in a column using the :rust[`search_vector`]:go[`SearchVector`] method:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/stored-vector]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/stored-vector]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/products.go#tables/search/stored-vector]{meta='title="admin/products.go"'}
 
 The column must be named `search_vector`. Create it in a migration with its own index:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/stored-vector-migration]{meta='title="database/migrations/2026_12_10_000003_store_products_search_vector.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/stored-vector-migration]{meta='title="database/migrations/2026_12_10_000003_store_products_search_vector.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/migrations/store_products_search_vector.go#tables/search/stored-vector-migration]{meta='title="database/migrations/store_products_search_vector.go"'}
 
@@ -199,7 +199,7 @@ The table reads the first 1,000 matches from the engine. When there are more, a 
 
 If you need full control, use the :rust[`search_with`]:go[`SearchFunc`] method. It gives you the query, the user and the text they typed. In this example, an order number must match exactly, while a note may match in part:
 
-::include[../../rust/examples/shop/docs/tables/src/search.rs#tables/search/13]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/13]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/number_or_notes.go#tables/search/13]{meta='title="admin/orders.go"'}
 

@@ -21,7 +21,7 @@ If you also want to view, edit or delete such records, use a [resource with its 
 
 Start with a type that holds one row. Each field may become a column:
 
-::include[../../rust/examples/shop/docs/tables/src/custom_data.rs#tables/custom-data/1]{meta='title="src/admin/pages/shipping_rates.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/custom_data/mod.rs#tables/custom-data/1]{meta='title="src/admin/pages/shipping_rates.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/custom-data/admin/shipping_rates.go#tables/custom-data/1]{meta='title="admin/shipping_rates.go"'}
 
@@ -37,7 +37,7 @@ Give every field a JSON name. One field must have a different value in each row,
 
 The source returns one page of rows. Halogen passes it the state of the table and the signed-in user:
 
-::include[../../rust/examples/shop/docs/tables/src/custom_data.rs#tables/custom-data/2]{meta='title="src/admin/pages/shipping_rates.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/custom_data/mod.rs#tables/custom-data/2]{meta='title="src/admin/pages/shipping_rates.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/custom-data/admin/carrier.go#tables/custom-data/2]{meta='title="admin/carrier.go"'}
 
@@ -89,7 +89,7 @@ Return up to `query.Limit()` rows, which is one more than the page holds. If the
 
 You build the table with the same columns as any other. Pass it to your page together with the source:
 
-::include[../../rust/examples/shop/docs/tables/src/custom_data.rs#tables/custom-data/page]{meta='title="src/admin/pages/shipping_rates.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/custom_data/mod.rs#tables/custom-data/page]{meta='title="src/admin/pages/shipping_rates.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/custom-data/admin/page.go#tables/custom-data/page]{meta='title="admin/page.go"'}
 

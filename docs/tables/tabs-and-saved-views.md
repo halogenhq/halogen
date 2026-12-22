@@ -90,7 +90,7 @@ You may test that a tab holds the right records by opening it in a test:
 
 A saved view lets someone return to a list the way they left it. It keeps the search, filters, sort, grouping, tab, page size and column layout under a name. The menu is under **View** and **Views** on each list:
 
-::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/views]{meta='title="src/admin/resources/orders.rs" preview="The open Views menu with Highest totals as the user’s default view and By country shared with the team."'}
+::include[../../rust/examples/shop/docs/tables/src/saved_views/mod.rs#tables/saved-views/views]{meta='title="src/admin/resources/orders.rs" preview="The open Views menu with Highest totals as the user’s default view and By country shared with the team."'}
 
 ::include[../../go/examples/shop/docs/tables/saved-views/admin/orders.go#tables/saved-views/views]{meta='title="admin/orders.go"'}
 
@@ -108,7 +108,7 @@ laravel halogen:install --saved-views
 
 :rust[The model holds a name, an owner and the state of the list:]:go[The table holds a name, an owner and the state of the list:]
 
-::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/2]{meta='title="src/models/saved_view.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/saved_views/mod.rs#tables/saved-views/2]{meta='title="src/models/saved_view.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#tables/saved-views/2]{meta='title="database/migrations/migrations.go"'}
 
@@ -124,7 +124,7 @@ laravel migrate
 
 Finally, register the store on your panel using :rust[`saved_views`. Pass it your model:]:go[`SavedViews`. Pass the name of the table to `savedviews.New`:]
 
-::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/3]{meta='title="src/admin/mod.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/saved_views/mod.rs#tables/saved-views/3]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/saved-views/admin/panel.go#tables/saved-views/3]{meta='title="admin/panel.go"'}
 
@@ -144,7 +144,7 @@ To change or delete a view, use :rust[`update_view` and `delete_view`]:go[`Updat
 
 By default, a view belongs to one person. To let people share theirs, add :rust[`share_views`]:go[`ShareViews`] to the resource's policy. Here only admins may do so:
 
-::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/4]{meta='title="src/models/order.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/saved_views/mod.rs#tables/saved-views/4]{meta='title="src/models/order.rs"'}
 
 ::include[../../go/examples/shop/policies/policies.go#tables/saved-views/4]{meta='title="policies/policies.go"'}
 
@@ -162,7 +162,7 @@ The browser also remembers each user's last search, filters, sort and page. It d
 
 Use :rust[`without_query_persistence`]:go[`WithoutQueryPersistence`] to open the list fresh each time:
 
-::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/5]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/saved_views/mod.rs#tables/saved-views/5]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/saved-views/admin/customers.go#tables/saved-views/5]{meta='title="admin/customers.go"'}
 
