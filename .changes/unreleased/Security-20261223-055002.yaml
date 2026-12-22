@@ -1,0 +1,3 @@
+kind: Security
+body: "Go: on the edit page, a `TextEntry` with `FileAttachmentsDisk` shows its private images only to a user whom `View` allows."
+time: 2026-12-23T05:50:02.000000+07:00
