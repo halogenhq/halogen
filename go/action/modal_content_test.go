@@ -24,6 +24,25 @@ type comment struct {
 	Writer   *writer `json:"writer,omitzero" model:"belongs_to"`
 }
 
+type thread struct {
+	ID       int64     `json:"id"`
+	Comments []comment `json:"comments,omitzero" model:"has_many"`
+
+	CommentsCount *int64 `json:"comments_count,omitzero" model:"count"`
+}
+
+type lock struct{}
+
+func (lock) Definition(d *action.Definition[thread, struct{}]) *action.Definition[thread, struct{}] {
+	return d.Content(func(th *thread) *entries.Infolist { return entries.New(entries.NewCountTextEntry(&th.Comments)) })
+}
+
+func (lock) Authorize(context.Context, *writer, *thread) error { return nil }
+
+func (lock) Handle(context.Context, *thread, *writer, struct{}) (*action.Result, error) {
+	return action.None(), nil
+}
+
 type approve struct {
 	content func(c *comment) *entries.Infolist
 }
@@ -103,6 +122,14 @@ func TestAModalsContentLoadsWithTheRecordAlone(t *testing.T) {
 		if _, err := action.NewRecordAction(approve{content}).BindAction(target); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("want %q, got %v", want, err)
 		}
+	}
+}
+
+func TestAModalsContentCountsNoRelatedRecords(t *testing.T) {
+	threads := bind.ActionTarget{Model: reflect.TypeFor[thread](), User: reflect.TypeFor[writer]()}
+	want := "but its comments_count entry computes a value of related records"
+	if _, err := action.NewRecordAction(lock{}).BindAction(threads); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("want %q, got %v", want, err)
 	}
 }
 

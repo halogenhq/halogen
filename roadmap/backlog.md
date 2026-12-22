@@ -7,7 +7,6 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 | Bug | Who meets it | Size | Phase |
 |---|---|---|---|
 | A shared draft whose images can't be settled refuses later saves, in Rust | Editors of one text, very rarely | M | P61 |
-| `TextEntry::count` and `sum` show empty in an action's modal | A developer. Refuse them at boot | S | P33 |
 | A custom field in a filter's form gets text where its type says number | A developer of host components | S | P34 |
 | The Rust Forge sends one issue twice under a race, and lets two images or posts take one name | People who copy its code | S | P43 |
 | Some skeletons pulse under reduced motion | Users who asked for less motion | S | P35 |
