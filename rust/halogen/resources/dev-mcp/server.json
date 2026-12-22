@@ -553,6 +553,19 @@
                                         "additionalProperties": false
                                     }
                                 },
+                                "untranslated": {
+                                    "type": "array",
+                                    "description": "The words that have no translation, by the locale that they lack it in. They are advice, and no problem.",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "locale": { "type": "string", "description": "The locale, such as `vi`." },
+                                            "words": { "type": "array", "items": { "type": "string" } }
+                                        },
+                                        "required": ["locale", "words"],
+                                        "additionalProperties": false
+                                    }
+                                },
                                 "resources": {
                                     "type": "array",
                                     "items": {
