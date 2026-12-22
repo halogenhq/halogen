@@ -432,6 +432,7 @@
     "actions.detach": "Detach",
     "actions.associate": "Associate",
     "actions.dissociate": "Dissociate",
+    "actions.replicate": "Replicate",
     "actions.restore": "Restore",
     "actions.force_delete": "Force delete",
     "actions.save": "Save",

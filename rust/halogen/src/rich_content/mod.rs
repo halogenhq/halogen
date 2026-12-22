@@ -44,7 +44,7 @@ use serde_json::{Map, Value};
 pub(crate) use self::http::{block_form, block_preview, mentions, stored_block_preview};
 use crate::action::Input;
 use crate::form::fields::rich_editor::{
-    Piece, Rules, escape, html_builder, is_tag, node_type, pieces, rewrite_images, settle_nodes, tag_attributes,
+    Piece, Rules, escape, is_tag, node_type, pieces, rewrite_images, sanitize_html_with, tag_attributes,
 };
 use crate::form::{FieldAccess, FileStorage, FileVisibility, Form, FormSpec, RichEditorExtension, TextColor};
 use crate::i18n::Label;
@@ -436,61 +436,9 @@ impl<'a> RichContentRenderer<'a> {
             Some(Source::Html(html)) => html.to_owned(),
             Some(Source::Json(document)) => html::document(document, &self.colors),
         };
-        let html = settle_nodes(&html_builder(&self.rules).clean(&html).to_string(), &self.rules);
-        let html = self.replace_nodes(&html).await?;
+        let html = sanitize_html_with(&html, &self.rules);
+        let html = replace_nodes(&html, &self.rules, self.merge_tag.as_ref()).await?;
         self.attach_images(html).await.map(Html::raw)
-    }
-
-    async fn replace_nodes(&self, html: &str) -> laravel::Result<String> {
-        let mut rendered = String::with_capacity(html.len());
-        // The element that is being skipped, as a block's or a merge tag's own content, and how deep.
-        let mut skipping: Option<(&str, usize)> = None;
-        for piece in pieces(html) {
-            if let Some((name, depth)) = &mut skipping {
-                if let Piece::Tag(tag) = piece {
-                    if tag.starts_with(&format!("</{name}")) {
-                        *depth -= 1;
-                    } else if is_tag(tag, name) {
-                        *depth += 1;
-                    }
-                }
-                if *depth == 0 {
-                    skipping = None;
-                }
-                continue;
-            }
-            let Piece::Tag(tag) = piece else {
-                if let Piece::Text(text) = piece {
-                    rendered.push_str(text);
-                }
-                continue;
-            };
-            let attribute = |key: &str| {
-                tag_attributes(tag)?
-                    .1
-                    .into_iter()
-                    .find_map(|(name, value)| (name == key).then_some(value))
-            };
-            match node_type(tag) {
-                Some("customBlock") => {
-                    if let Some((id, config)) = attribute("data-id").zip(attribute("data-config"))
-                        && let Some(block) = self.rules.block(&id)
-                    {
-                        let config: Value = serde_json::from_str(&config)?;
-                        rendered.push_str(block.render(&config).await?.as_str());
-                    }
-                    skipping = Some(("div", 1));
-                }
-                Some("mergeTag") if is_tag(tag, "span") => {
-                    let name = attribute("data-id").unwrap_or_default();
-                    let value = self.merge_tag.as_ref().and_then(|value| value(&name));
-                    rendered.push_str(&escape(&value.unwrap_or_else(|| format!("{{{{ {name} }}}}"))));
-                    skipping = Some(("span", 1));
-                }
-                _ => rendered.push_str(tag),
-            }
-        }
-        Ok(rendered)
     }
 
     async fn attach_images(&self, html: String) -> laravel::Result<String> {
@@ -523,6 +471,64 @@ impl<'a> RichContentRenderer<'a> {
             }
         }))
     }
+}
+
+/// Replaces each custom block of `html`, sanitized under `rules`, with its [`render`](CustomBlock::render), and each merge
+/// tag with its value.
+pub(crate) async fn replace_nodes(
+    html: &str,
+    rules: &Rules,
+    merge_tag: Option<&MergeTagFn<'_>>,
+) -> laravel::Result<String> {
+    let mut rendered = String::with_capacity(html.len());
+    // The element that is being skipped, as a block's or a merge tag's own content, and how deep.
+    let mut skipping: Option<(&str, usize)> = None;
+    for piece in pieces(html) {
+        if let Some((name, depth)) = &mut skipping {
+            if let Piece::Tag(tag) = piece {
+                if tag.starts_with(&format!("</{name}")) {
+                    *depth -= 1;
+                } else if is_tag(tag, name) {
+                    *depth += 1;
+                }
+            }
+            if *depth == 0 {
+                skipping = None;
+            }
+            continue;
+        }
+        let Piece::Tag(tag) = piece else {
+            if let Piece::Text(text) = piece {
+                rendered.push_str(text);
+            }
+            continue;
+        };
+        let attribute = |key: &str| {
+            tag_attributes(tag)?
+                .1
+                .into_iter()
+                .find_map(|(name, value)| (name == key).then_some(value))
+        };
+        match node_type(tag) {
+            Some("customBlock") => {
+                if let Some((id, config)) = attribute("data-id").zip(attribute("data-config"))
+                    && let Some(block) = rules.block(&id)
+                {
+                    let config: Value = serde_json::from_str(&config)?;
+                    rendered.push_str(block.render(&config).await?.as_str());
+                }
+                skipping = Some(("div", 1));
+            }
+            Some("mergeTag") if is_tag(tag, "span") => {
+                let name = attribute("data-id").unwrap_or_default();
+                let value = merge_tag.and_then(|value| value(&name));
+                rendered.push_str(&escape(&value.unwrap_or_else(|| format!("{{{{ {name} }}}}"))));
+                skipping = Some(("span", 1));
+            }
+            _ => rendered.push_str(tag),
+        }
+    }
+    Ok(rendered)
 }
 
 #[cfg(test)]

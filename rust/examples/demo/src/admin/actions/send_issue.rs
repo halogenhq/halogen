@@ -44,13 +44,20 @@ impl Action<IssueResource> for SendIssue {
             .filter(Subscriber::status.eq(SubscriberStatus::Subscribed))
             .get()
             .await?;
-        issue
+        // Two editors may send one issue at once: the write that finds it unsent queues its emails.
+        let claimed = Issue::query()
+            .filter(Issue::id.eq(issue.id))
+            .filter(Issue::status.ne(IssueStatus::Sent))
             .update()
             .status(IssueStatus::Sent)
             .sent_at(Some(Timestamp::now()))
             .readers(Some(i32::try_from(readers.len())?))
             .reached(Some(0))
             .await?;
+        if claimed == 0 {
+            return Err(laravel::abort_with(403, lang::get!("The issue is already sent.")));
+        }
+        issue.refresh().await?;
         for reader in &readers {
             SendIssueEmail {
                 issue: issue.id,

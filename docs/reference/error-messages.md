@@ -465,6 +465,7 @@ A slider's :rust[`set a min_value below its max_value`]:go[`lowest value` … `i
 |---|---|
 | `filter out twice` | Place the filter once. |
 | `isn't among its table's filters` | Add the filter to the table before you arrange it. |
+| `filter offers no option` | Give the select filter its options, or load them with :rust[`options_with`]:go[`OptionsFunc`]. |
 | `isn't one of its tabs` | Give :rust[`default_tab`]:go[`DefaultTab`] the name of a tab that exists. |
 | `writes through the form's field` | Add a field for this column to the form, since an editable column uses its rules. |
 | `no page may hold more` | Choose smaller pages, or raise :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]. |
@@ -569,9 +570,15 @@ A table with [data of its own](../tables/custom-data.md) may offer only what the
 | :rust[`doesn't apply`]:go[`source cannot apply filter`] | Apply the filter in the source, or remove it. |
 | `source table has no endpoint` | Don't let rows expand. |
 | `tabs, which narrow a model's query` | Use a filter in place of the tabs. |
+| `groups, which order a model's query` | Remove the groups. |
+| `which writes the positions through a model's query` | Don't let your team reorder the rows. |
 
 :::go
 `a table source takes numbered pages` means that this table can't use cursor pagination.
+:::
+
+:::rust
+`cursor pagination, which reads a model's query after a cursor` means that this table needs numbered pages.
 :::
 
 ## Imports

@@ -281,7 +281,47 @@ pub(crate) fn source_page<T: Serialize>(
 /// What `table`, a table of `owner` filled by the source `S`, claims that `S` can't do, each as a
 /// sentence that names the column or the filter. The panel refuses to boot with any.
 pub fn source_problems<U, S: TableSource<U>>(owner: &str, table: &Table<S::Row>) -> Vec<String> {
-    SourceOffer::of::<U, S>().problems(owner, &table.spec)
+    SourceOffer::of::<U, S>().source_table_problems(owner, &table.spec)
+}
+
+impl TableSpec {
+    /// What this table of `owner` has that only a model's query can list, where its `lister`, a store or a source,
+    /// lists the records itself.
+    pub(crate) fn model_only_problems(&self, owner: &str, lister: &str) -> Vec<String> {
+        let model_only = [
+            (!self.to_schema().tabs.is_empty(), "tabs, which narrow a model's query"),
+            (self.has_groups(), "groups, which order a model's query"),
+            (self.board.is_some(), "a board, which groups a model's query"),
+            (self.calendar.is_some(), "a calendar, which narrows a model's query"),
+            (
+                self.is_reorderable(),
+                "`reorderable(..)`, which writes the positions through a model's query",
+            ),
+            (
+                self.pagination_mode().is_cursor(),
+                "cursor pagination, which reads a model's query after a cursor",
+            ),
+            (
+                !self.query_filters().is_empty() || self.has_query_callbacks(),
+                "a filter whose `query_with` narrows a model's query",
+            ),
+            (
+                self.has_search_callback(),
+                "a `search_with` that narrows a model's query",
+            ),
+            (
+                !self.named_sorts().is_empty(),
+                "a named sort, whose `query_with` orders a model's query",
+            ),
+        ];
+        model_only
+            .into_iter()
+            .filter(|(has, _)| *has)
+            .map(|(_, what)| {
+                format!("{owner}'s table has {what}: its {lister} lists the records itself, from the list's query")
+            })
+            .collect()
+    }
 }
 
 /// What a [`TableSource`] can do, which its table may claim no more than.
@@ -302,6 +342,12 @@ impl SourceOffer {
             searchable: S::SEARCHABLE,
             filterable: S::FILTERABLE,
         }
+    }
+
+    pub(crate) fn source_table_problems(&self, owner: &str, table: &TableSpec) -> Vec<String> {
+        let mut problems = self.problems(owner, table);
+        problems.extend(table.model_only_problems(owner, "source"));
+        problems
     }
 
     pub(crate) fn problems(&self, owner: &str, table: &TableSpec) -> Vec<String> {
@@ -347,7 +393,7 @@ mod tests {
 
     use super::*;
     use crate::schema::props::SortLevel;
-    use crate::table::{SelectFilter, TextColumn};
+    use crate::table::{Group, SelectFilter, Tab, TextColumn};
 
     #[derive(Debug, Clone, PartialEq, Serialize)]
     struct CrawlError {
@@ -621,6 +667,25 @@ mod tests {
             .columns((TextColumn::new(CrawlError::url),))
             .without_pagination();
         assert!(source_problems::<(), Unsorted>("The Search Console page", &one_page).is_empty());
+
+        let model_only = table()
+            .tabs([Tab::new("clicked")])
+            .default_group(Group::new(CrawlError::url))
+            .reorderable(CrawlError::clicks)
+            .cursor_paginate();
+        let problems = source_problems::<(), Report>("The Search Console page", &model_only);
+        assert_eq!(
+            problems,
+            [
+                "tabs, which narrow a model's query",
+                "groups, which order a model's query",
+                "`reorderable(..)`, which writes the positions through a model's query",
+                "cursor pagination, which reads a model's query after a cursor",
+            ]
+            .map(|what| format!(
+                "The Search Console page's table has {what}: its source lists the records itself, from the list's query"
+            ))
+        );
 
         let problems = source_problems::<(), WithoutKey>("The Search Console page", &table());
         assert_eq!(problems.len(), 1, "{problems:?}");

@@ -468,6 +468,45 @@ async fn stopped_import(
     Ok((run, format!("/admin/forge/subscribers/imports/retry/{}", import.id())))
 }
 
+/// The application as it runs with Reverb.
+fn with_reverb() -> Application {
+    app::testing::configure()
+        .with_envs([
+            ("BROADCAST_CONNECTION", "reverb"),
+            ("REVERB_APP_ID", "forge"),
+            ("REVERB_APP_KEY", "forge-key"),
+            ("REVERB_APP_SECRET", "forge-secret"),
+            ("REVERB_HOST", "ws.theforge.test"),
+            ("REVERB_PORT", "443"),
+            ("REVERB_SCHEME", "https"),
+        ])
+        .create()
+}
+
+/// The moderator's pages show the import at 100% and running until they reload once its run has ended.
+#[laravel::test(app = with_reverb)]
+async fn the_end_of_an_import_reloads_its_moderators_pages(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let mut moderator = staff(Role::Moderator).await?;
+    let broadcasts = broadcast::fake();
+    let told = |import: &QueuedImport| {
+        let id = serde_json::json!({ "id": import.id() });
+        let sent = broadcasts.broadcast_named("halogen.queued-run");
+        sent.iter().filter(|sent| sent.payload == id).count()
+    };
+
+    let (run, finished) = started_import(&app, &forge, &moderator).await?;
+    app.travel(11.minutes());
+    run.advance().await.assert_completed();
+    assert_eq!(told(&finished), 2, "the chunk's progress and the end");
+
+    let (run, failed) = started_import(&app, &forge, &moderator).await?;
+    app.travel(11.minutes());
+    stop(&app, &run, &mut moderator).await?;
+    assert_eq!(told(&failed), 1, "no chunk ran");
+    Ok(())
+}
+
 /// The entries of the activity log that tell how the imports ended, with the rows written and refused.
 async fn ends() -> laravel::Result<Vec<(String, Vec<serde_json::Value>)>> {
     let entries = ActivityEntry::query().order_by(ActivityEntry::id).get().await?;

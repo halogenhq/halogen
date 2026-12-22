@@ -5,6 +5,7 @@ use halogen::table::{IconColumn, Table, TextColumn};
 use halogen::{Badge, HasColor, HasOptions, Icon, ability};
 
 use crate::admin::actions::Publish;
+use crate::admin::resources::unique_slug;
 use crate::models::{Category, Post, PostPolicy, Stage, Tag, User};
 
 /// A writer's work, under their staff record, whose modal files and tags a post, and whose rows
@@ -26,6 +27,14 @@ impl halogen::RelationManagerHooks for PostsRelationManager {
 
     fn is_visible(owner: &User) -> bool {
         owner.role.can_edit() || owner.role.is_writer()
+    }
+
+    async fn after_create(post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
+        unique_slug(post).await
+    }
+
+    async fn after_save(post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
+        unique_slug(post).await
     }
 
     fn form(form: Form<Post>) -> Form<Post> {
