@@ -213,7 +213,7 @@ async fn resource_action<U: PanelUser>(
             RunTarget::Records { .. } if approval.asks_every_write() => proposed(&records, &action, keys).await?,
             _ => keys,
         };
-        let titles = records.titles(&keys, NAMED_RECORDS).await?;
+        let titles = toolbox.named(&*resource, &keys, NAMED_RECORDS).await?;
         let message = message(toolbox.panel, &*resource, &action, &keys, &titles);
         let deep_link = links::of_run(toolbox.panel, &*resource, &action, &run, &keys);
         // A delete that the trash keeps offers to restore what it deleted, to a user who may.
@@ -232,10 +232,15 @@ async fn resource_action<U: PanelUser>(
         }));
     }
     let title = match &run {
-        RunTarget::Record { .. } => records.titles(&keys, 1).await?.pop(),
+        RunTarget::Record { .. } if toolbox.reads(&*resource) => records.titles(&keys, 1).await?.pop(),
         _ => None,
     };
-    let ran = records.run_action(&action, run, keys.clone(), input).await?;
+    let mut ran = records.run_action(&action, run, keys.clone(), input).await?;
+    if let RunResult::Outcome(outcome) = &mut ran
+        && !toolbox.reads(&*resource)
+    {
+        outcome.without_titles();
+    }
     if !approval.offers_undo() {
         return reply(Some(&slug), &action, &keys, title, ran);
     }
@@ -247,7 +252,7 @@ async fn resource_action<U: PanelUser>(
 }
 
 // The values that the action runs with, under its modal's fields, in their order.
-fn proposed_input(fields: &[schema::Component], input: &Map<String, Value>) -> Vec<ProposalInput> {
+pub(super) fn proposed_input(fields: &[schema::Component], input: &Map<String, Value>) -> Vec<ProposalInput> {
     fields
         .iter()
         .filter_map(|component| {
@@ -357,6 +362,9 @@ async fn panel_action<U: PanelUser>(
         return Err(Refusal::StepUp(ResourceScope::every(Scope::Actions)));
     }
     let Toolbox { panel, user, .. } = *toolbox;
+    if let Some(message) = panel.unsubscribed_from(&open).await? {
+        return Err(laravel::abort_with(402, message).into());
+    }
     let action = open.exposed(panel, user, &name).await?;
     if action.input.is_none() {
         return Err(ToolError::new(
@@ -508,6 +516,9 @@ pub(super) async fn panel_actions<U: PanelUser>(toolbox: &Toolbox<'_, U>) -> lar
         let Some(open) = toolbox.panel.open_action(name) else {
             continue;
         };
+        if toolbox.panel.unsubscribed_from(&open).await?.is_some() {
+            continue;
+        }
         match open.exposed(toolbox.panel, toolbox.user, name).await {
             Ok(action) => actions.push(action),
             Err(error) if error.status().is_client_error() => {}

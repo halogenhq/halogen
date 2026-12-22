@@ -49,7 +49,7 @@ pub(super) async fn call<U: PanelUser>(
             None => records.read(&key).await?.version,
         };
         records.check_delete(&key, version.as_ref()).await.map_err(stale)?;
-        let title = records.titles(std::slice::from_ref(&key), 1).await?.join("");
+        let title = toolbox.named(&*resource, std::slice::from_ref(&key), 1).await?.join("");
         let label = toolbox.panel.trans("actions.delete", &[]);
         let message = toolbox.panel.trans(
             "ai.proposals.record",

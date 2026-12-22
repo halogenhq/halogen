@@ -92,7 +92,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     };
     session.forget(SECRET);
     // The code proved the factor, so the session doesn't meet the challenge for it.
-    mfa::pass(session, &user)?;
+    mfa::pass(session, &user).await?;
     if !codes.is_empty() {
         inertia::flash("recoveryCodes", codes)?;
     }

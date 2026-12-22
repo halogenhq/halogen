@@ -99,14 +99,14 @@ impl Problem {
     }
 }
 
-pub(crate) fn precondition_failed(record: Value, etag: Option<&str>) -> laravel::Result<Response> {
+pub(crate) fn precondition_failed(record: Option<Value>, etag: Option<&str>) -> laravel::Result<Response> {
     let mut problem = Problem::status(StatusCode::PRECONDITION_FAILED);
     problem.detail = Some(
         "The record changed since the version that `If-Match` names, so nothing was written: read it as it is \
          now, then send its `ETag` again."
             .to_owned(),
     );
-    problem.record = Some(record);
+    problem.record = record;
     let mut headers = HeaderMap::new();
     if let Some(etag) = etag {
         headers.insert(header::ETAG, HeaderValue::from_str(etag)?);
@@ -307,7 +307,7 @@ mod tests {
 
     #[laravel::test(app = in_production)]
     async fn a_stale_write_is_a_412_with_the_record_and_its_etag(_app: laravel::Application) {
-        let response = precondition_failed(json!({ "title": "Rust" }), Some("\"abc\"")).unwrap();
+        let response = precondition_failed(Some(json!({ "title": "Rust" })), Some("\"abc\"")).unwrap();
         assert_eq!(response.status(), StatusCode::PRECONDITION_FAILED);
         assert_eq!(response.headers()[header::ETAG], "\"abc\"");
         assert_eq!(response.headers()[header::CONTENT_TYPE], CONTENT_TYPE);

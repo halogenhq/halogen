@@ -912,11 +912,11 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         .into()
                 };
                 #join_values_let
+                if action == ::halogen::relation_manager::ManagerAction::Associate {
+                    #check_link
+                }
                 // A check is authorized as the run is, and stops before it links.
                 if input.is_check() {
-                    if action == ::halogen::relation_manager::ManagerAction::Associate {
-                        #check_link
-                    }
                     for key in keys {
                         let record = match ::halogen::macro_support::parse_key::<Key>(key) {
                             ::core::result::Result::Ok(key) => first(linkable(key)?).await?,

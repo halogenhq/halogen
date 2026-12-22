@@ -14,7 +14,8 @@ use laravel::auth::Access;
 use laravel::inertia::ScrollMetadata;
 use laravel::notification::{self, Receives};
 use laravel::prelude::*;
-use serde_json::Value;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
 
 pub mod support;
 
@@ -367,4 +368,37 @@ async fn a_panel_delivers_under_its_own_access_rule(app: Application) {
         .assert_status(201);
     notifications.deliver_discussion_notification(&STAFF).await.unwrap();
     assert_eq!(received(&STAFF), ["http://localhost/admin/forge/board"]);
+}
+
+/// The two panels at one path, each on a host of its own.
+fn create_on_two_hosts() -> Application {
+    support::configure(admin().path("/desk").domain("staff.example.com"))
+        .with_providers(|providers| {
+            providers.add(write().path("/desk").domain("write.example.com"));
+        })
+        .create()
+}
+
+#[laravel::test(app = create_on_two_hosts)]
+async fn two_panels_at_one_path_keep_a_thread_each(app: Application) {
+    let board = |host: &str| format!("http://{host}/desk/forge/board/discussion");
+    app.post(board("staff.example.com"))
+        .header("accept", "application/json")
+        .json(json!({ "body": "The staff's alone." }))
+        .acting_as(&PUBLISHER)
+        .await
+        .assert_status(201);
+    for (host, count) in [("staff.example.com", 1), ("write.example.com", 0)] {
+        let thread = app
+            .get(board(host))
+            .header("accept", "application/json")
+            .acting_as(&PUBLISHER)
+            .await;
+        thread.assert_ok();
+        assert_eq!(
+            thread.json()["messages"].as_array().map(Vec::len),
+            Some(count),
+            "{host}"
+        );
+    }
 }

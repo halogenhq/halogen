@@ -70,7 +70,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         return Err(invalid(&panel, "credential", "auth.multi_factor.passkey.invalid"));
     }
     // The ceremony proved the factor, so the session doesn't meet the challenge for it.
-    mfa::pass(session, &user)?;
+    mfa::pass(session, &user).await?;
     Notification::new(panel.trans("auth.multi_factor.passkey.registered", &[]))
         .status(Status::Success)
         .send()?;

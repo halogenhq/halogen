@@ -286,6 +286,17 @@ pub struct BulkRecord {
     pub outcome: RecordOutcome,
 }
 
+impl BulkRecord {
+    pub(crate) fn to_schema(&self) -> schema::RecordOutcome {
+        schema::RecordOutcome {
+            key: self.key.clone(),
+            title: self.title.clone(),
+            outcome: self.outcome.outcome(),
+            reason: self.outcome.reason().map(str::to_owned),
+        }
+    }
+}
+
 /// What a bulk action would take of a selection, found without running it: the records in the
 /// user's reach that it shows, doesn't disable and authorizes. An assistant asks its user to approve
 /// a run on those alone.
@@ -508,15 +519,7 @@ impl BulkOutcome {
 
     /// Each record's outcome as the HTTP API answers with it.
     pub fn to_schema(&self) -> Vec<schema::RecordOutcome> {
-        self.records
-            .iter()
-            .map(|record| schema::RecordOutcome {
-                key: record.key.clone(),
-                title: record.title.clone(),
-                outcome: record.outcome.outcome(),
-                reason: record.outcome.reason().map(str::to_owned),
-            })
-            .collect()
+        self.records.iter().map(BulkRecord::to_schema).collect()
     }
 }
 

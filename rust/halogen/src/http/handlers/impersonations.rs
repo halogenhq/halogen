@@ -3,12 +3,15 @@ use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::session::Session;
+use serde_json::Value;
 
 use crate::PanelId;
-use crate::auth::{HasImpersonation, impersonation};
+use crate::auth::impersonation::Impersonation;
+use crate::auth::{HasImpersonation, impersonation, user_param};
 use crate::events::{ImpersonationStarted, ImpersonationStopped, dispatch_security};
 use crate::http::handlers::dashboard;
 use crate::http::throttle;
+use crate::resource::BoxFuture;
 use crate::{Notification, Panel, Status};
 
 const START_LIMIT: Limit = Limit::per_minute(6);
@@ -27,8 +30,21 @@ pub(crate) fn stop_routes<U: HasImpersonation, I: PanelId>(route: &mut Router) {
 // The run itself sends the browser there.
 const LINK_SECONDS: i64 = 60;
 
-pub(crate) fn link<U: HasImpersonation, I: PanelId>(user: String) -> laravel::Result<String> {
-    laravel::url::temporary_signed_route(store::<U, I>, LINK_SECONDS.seconds(), user)
+pub(crate) fn link<U: HasImpersonation, I: PanelId>(user: String, by: String) -> laravel::Result<String> {
+    laravel::url::temporary_signed_route(store::<U, I>, LINK_SECONDS.seconds(), [("user", user), ("by", by)])
+}
+
+pub(crate) fn impersonator<U: HasImpersonation>(id: Value) -> BoxFuture<'static, Option<U>> {
+    Box::pin(async move {
+        let found = U::find_for_impersonation(serde_json::from_value(id)?).await?;
+        Ok(found.filter(U::can_impersonate))
+    })
+}
+
+#[laravel::query]
+pub(crate) struct ImpersonationLink {
+    // The key of the user who ran the action.
+    by: Option<String>,
 }
 
 // The checks of the action run again here.
@@ -37,6 +53,7 @@ pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
     auth: Auth<U>,
     Authenticated(impersonator): Authenticated<U>,
     Params(user): Params<String>,
+    Query(link): Query<ImpersonationLink>,
     session: Session,
     request: Request,
 ) -> laravel::Result<Redirect> {
@@ -52,7 +69,8 @@ pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
         return Err(laravel::abort(404));
     };
     let denied = |key| Access::deny(panel.trans(key, &[]));
-    let access = if impersonation::is_impersonating(&session) || !impersonator.can_impersonate() {
+    let is_own = link.by == Some(user_param(&impersonator)?);
+    let access = if !is_own || impersonation::is_impersonating(&session) || !impersonator.can_impersonate() {
         denied("auth.impersonation.denied")
     } else if user.auth_id() == impersonator.auth_id() || !user.can_be_impersonated() {
         denied("auth.impersonation.protected")
@@ -64,7 +82,7 @@ pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
     access.authorize()?;
 
     auth.login(&user).await?;
-    impersonation::begin(&session, &impersonator, &user)?;
+    impersonation::begin(&panel, &session, &impersonator, &user).await?;
     dispatch_security(ImpersonationStarted {
         panel: panel.path.to_string(),
         actor,
@@ -81,14 +99,15 @@ pub(crate) async fn destroy<U: HasImpersonation, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     session: Session,
 ) -> laravel::Result<Redirect> {
-    let Some(id) = impersonation::impersonator::<U>(&session) else {
+    let Some((id, impersonation)) = impersonation::impersonator::<U>(&session).zip(Impersonation::of(&session)) else {
         return Err(laravel::abort(404));
     };
+    laravel::abort_unless(impersonation.is_in(&panel) && impersonation.is_as(&user)?, 404)?;
     let Some(impersonator) = U::find_for_impersonation(id).await? else {
         return Err(laravel::abort(404));
     };
     auth.login(&impersonator).await?;
-    impersonation::end(&session, &impersonator)?;
+    impersonation::end(&session, &impersonation, &impersonator).await?;
     dispatch_security(ImpersonationStopped {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(impersonator.auth_id())?,
