@@ -162,6 +162,14 @@
     --inset-shadow-mark: inset 2px 0 0 0 var(--primary);
     --inset-shadow-mark-rtl: inset -2px 0 0 0 var(--primary);
 
+    /*
+     * A skeleton holds its room and shows after 200 ms, so that a fast answer draws none, and then pulses.
+     * `--skeleton-delay` is for one that has waited already, and reduced motion takes `--skeleton-pulse` away.
+     */
+    --animate-pulse:
+        skeleton-appear 100ms linear var(--skeleton-delay, 200ms) backwards,
+        var(--skeleton-pulse, skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 300ms infinite);
+
     /* shadcn's radius scale, derived from `--radius` as the registry's styles expect it. */
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
@@ -210,6 +218,18 @@
     --z-index-shell: var(--layer-shell);
     --z-index-overlay: var(--layer-overlay);
     --z-index-toast: var(--layer-toast);
+}
+
+@keyframes skeleton-appear {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes skeleton-pulse {
+    50% {
+        opacity: 0.5;
+    }
 }
 
 /* The corners and the gap that a part takes from its parent, such as an input's affix inside the input's box. */

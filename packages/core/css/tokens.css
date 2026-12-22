@@ -407,7 +407,7 @@
  */
 @media (prefers-reduced-motion: reduce) {
     :root {
-        --animate-pulse: none;
+        --skeleton-pulse: none;
         --animate-spin: none;
     }
     *,

@@ -146,6 +146,20 @@ describe('text entries', () => {
     });
 });
 
+describe('skeletons', () => {
+    it('hold their room unseen for 200 ms, and stand still under reduced motion', async () => {
+        const built = await stylesheet(['animate-pulse']);
+        const animation = declarations(built, '.animate-pulse').get('animation');
+        expect(animation).toContain('var(--skeleton-delay, 200ms) backwards');
+        expect(built).toContain('var(--skeleton-pulse, skeleton-pulse');
+        expect(built).toContain('@keyframes skeleton-appear');
+        expect(built).toContain('@keyframes skeleton-pulse');
+        const reduced = declarations(css, ':root', '@media (prefers-reduced-motion: reduce)');
+        expect(reduced.get('--skeleton-pulse')).toBe('none');
+        expect(reduced.get('--animate-spin')).toBe('none');
+    });
+});
+
 describe('dark surfaces', () => {
     it('rise in lightness from the page to the inset, the card and the popover', () => {
         const luminances = ['background', 'inset', 'card', 'popover'].map((token) =>
