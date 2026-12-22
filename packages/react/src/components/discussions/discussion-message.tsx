@@ -1,4 +1,4 @@
-import { type DiscussionMessage as Message, type DiscussionUser, initials } from '@halogenhq/core';
+import { colorClass, type DiscussionMessage as Message, type DiscussionUser, initials } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import DOMPurify from 'dompurify';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -68,7 +68,7 @@ export function DiscussionMessage({
                                 <span className="self-center text-xs text-muted-foreground">
                                     {t('discussions.delete_confirm')}
                                 </span>
-                                <Button variant="destructive" size="xs" onClick={onDelete}>
+                                <Button size="xs" className={colorClass('danger', 'solid')} onClick={onDelete}>
                                     {t('discussions.delete')}
                                 </Button>
                                 <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>
