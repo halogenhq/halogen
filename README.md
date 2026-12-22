@@ -7,7 +7,16 @@ The Media library plugin of [Halogen](https://github.com/halogenhq/halogen) pane
 | [Laravel Rust](rust/README.md) | `halogen-media-library` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-media-library/go` |
 
-Each language's README has its installation, its settings and its tests.
+## Installation
+
+The plugin requires Halogen 0.6 on Laravel 0.5.
+
+```shell
+cargo add halogen-media-library
+go get github.com/halogenhq/halogen-media-library/go
+```
+
+Each package embeds the plugin's frontend, so an application installs nothing from npm. Each language's README has its setup, its settings and its tests.
 
 ## Frontend
 
@@ -24,14 +33,7 @@ npm run build
 
 ## Releases
 
-Every package has the plugin's version, and one tag releases them all:
-
-```shell
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-The `release` workflow publishes nothing unless `CHANGELOG.md` has a section of the version, each manifest that carries a version is at it, and every package builds.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 

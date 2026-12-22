@@ -4,10 +4,10 @@ Spatie's [laravel-medialibrary for Go](https://github.com/spatie/laravel-mediali
 
 ## Installation
 
-The module has no release yet, so add it to your application from its repository:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-media-library/go@main
+go get github.com/halogenhq/halogen-media-library/go
 ```
 
 Say who sees the Media page and who changes the media there:
@@ -17,7 +17,7 @@ func (u User) CanViewMedia() bool   { return u.IsStaff() }
 func (u User) CanManageMedia() bool { return u.IsEditor() }
 ```
 
-The page lists the media of every record and every tenant, so answer for the application's own staff, never for a tenant's administrators. A panel with tenants takes the plugin with `AcrossTenants()` alone, as [the Media page](#the-media-page) says. A grant hook answers before these, as [Roles](#roles) says.
+The page lists the media of every record and every tenant, so answer for the application's own staff, never for a tenant's administrators. A panel with tenants takes the plugin with `AcrossTenants()` alone, as [the Media page](https://github.com/halogenhq/halogen-media-library/blob/main/go/README.md#the-media-page) says. A grant hook answers before these, as [Roles](https://github.com/halogenhq/halogen-media-library/blob/main/go/README.md#roles) says.
 
 Then add the plugin to the panel, in `admin/panel.go`:
 
@@ -211,7 +211,10 @@ The plugin's elements are served at `/vendor/media-library-panel/`, the same pat
 
 ## Compatibility
 
-The module has no release yet, since it requires a commit of Halogen, which has no Go release yet. Both follow once Halogen tags 0.5.
+| halogen | halogen-media-library |
+|---|---|
+| 0.6 | 0.2 |
+| 0.5 | 0.1 |
 
 ## Development
 
