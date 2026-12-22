@@ -337,6 +337,7 @@ impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
                         .await
                 })
             }),
+            preferred_locale: <U as Receives<DiscussionChannel>>::preferred_locale,
             mail: self
                 .features
                 .discussions

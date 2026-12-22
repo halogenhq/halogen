@@ -188,12 +188,14 @@ func (p *Panel[U]) TimezoneFunc(zone func(user *U) string) *Panel[U] {
 	return p
 }
 
-// PreferredLocaleFunc picks the locale of a user whom a notification goes
-// to, outside their own requests, as Laravel's HasLocalePreference:
+// PreferredLocaleFunc picks the locale of a user whom a notification or a
+// mail goes to, as Laravel's HasLocalePreference:
 // [Notification.SendToDatabase] and [Notification.Broadcast] word a
-// notification in it. A user whose locale is "", or isn't one that the panel
-// has, gets the locale of the request or the job that sends it. Without it, a
-// user who implements lang.Localized gets their PreferredLocale:
+// notification in it, and the panel its account mails and what a discussion
+// tells them. A user whose locale is "", or isn't one that the panel has, gets
+// the locale of the request or the job that sends it, and a discussion's
+// reader the panel's Locale. Without it, a user who implements lang.Localized
+// gets their PreferredLocale:
 //
 //	panel.PreferredLocaleFunc(func(ctx context.Context, user *models.User) string { return user.Locale })
 func (p *Panel[U]) PreferredLocaleFunc(locale func(ctx context.Context, user *U) string) *Panel[U] {

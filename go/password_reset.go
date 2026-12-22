@@ -158,7 +158,7 @@ func (p *panel) requestResetLink(r *web.Request) error {
 		}
 		recipient, _ := user.(mail.Recipient)
 
-		return mail.To(recipient).Queue(ctx, auth.ResetPasswordEmail{URL: link})
+		return mail.To(recipient).Locale(readerLocale(ctx, user)).Queue(ctx, auth.ResetPasswordEmail{URL: link})
 	})
 	if err != nil && !errors.Is(err, errResetDenied) {
 		r.Report(err)

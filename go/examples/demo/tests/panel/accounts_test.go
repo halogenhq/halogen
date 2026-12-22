@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -85,6 +86,41 @@ func TestAccountsEmailChangeWaitsForVerificationAndCanBeReverted(t *testing.T) {
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.EmailChangeReverted) bool { return e.Actor == "3" })
 	author.Get(verify).AssertRedirect("/admin")
 	author.Get(page).AssertOK().AssertProp("record.email", "author@example.com")
+}
+
+func TestAnAccountMailIsInItsReadersLanguage(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
+	if err := model.Update(client.Context(), author, db.Values{"locale": "vi"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// From a browser in English, whose reader isn't logged in.
+	client.Client.NewBrowser().WithHeader("Accept-Language", "en").WithHeader("Referer", "/admin/forgot-password").
+		PostJSON("/admin/forgot-password", map[string]any{"email": author.Email}).AssertOK()
+	emails.AssertQueued(func(_ auth.ResetPasswordEmail, email mail.QueuedEmail) bool {
+		return email.Subject == "Đặt lại mật khẩu của bạn" && strings.Contains(email.HTML, "Chúng tôi nhận được yêu cầu đặt lại mật khẩu")
+	})
+
+	const page = "/admin/forge/profile"
+	profile := map[string]any{"name": "An Pham", "email": "other@example.test", "locale": "vi", "avatar": nil, "bio": nil, "current_password": "password"}
+	tests.AsUser(client, author).WithoutRedirects().WithHeader("Referer", page).PatchJSON(page, profile).AssertRedirect(page)
+	emails.AssertQueued(func(_ accounts.EmailChangeLink, email mail.QueuedEmail) bool {
+		return email.HasTo("other@example.test") && email.Subject == "Xác minh địa chỉ email mới của bạn" && strings.Contains(email.Text, "Liên kết này hết hạn sau 60 phút.")
+	})
+	emails.AssertQueued(func(_ accounts.EmailChangeNotice, email mail.QueuedEmail) bool {
+		return email.HasTo(author.Email) && email.Subject == "Địa chỉ email của bạn sắp thay đổi" && strings.Contains(email.Text, "thành other@example.test.")
+	})
+
+	uma := invitee(t, client)
+	if err := model.Update(client.Context(), uma, db.Values{"locale": "vi"}); err != nil {
+		t.Fatal(err)
+	}
+	tests.AsUser(client, uma).WithoutRedirects().WithHeader("Referer", "/admin/verify-email").PostJSON("/admin/verify-email", map[string]any{}).AssertRedirect("/admin/verify-email")
+	emails.AssertQueued(func(_ auth.VerificationEmail, email mail.QueuedEmail) bool {
+		return email.Subject == "Xác minh địa chỉ email của bạn"
+	})
 }
 
 // The database cache's keys hold 255 characters.

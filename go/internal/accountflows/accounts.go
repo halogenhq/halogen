@@ -74,6 +74,8 @@ type Services struct {
 	LockedOut       func(r *web.Request, login string, retryAfter time.Duration)
 	Verification    bool
 	Verify          func(r *web.Request)
+	// ReaderLocale returns the language that a mail to user is written in.
+	ReaderLocale func(ctx context.Context, user auth.Authenticatable) string
 }
 
 // The URL path of path under the panel, whose own ends in a slash at the root of a host.

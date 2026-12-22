@@ -11,7 +11,8 @@ use super::context;
 use super::store::UserDiscussions;
 use crate::PanelUser;
 use crate::database_notifications::NotifiableKey;
-use crate::mail::DiscussionEmail;
+use crate::i18n;
+use crate::mail::{DiscussionEmail, Reader};
 use crate::panel::{AnyPanel, Panels};
 use crate::resource::BoxFuture;
 use crate::schema;
@@ -39,9 +40,10 @@ impl DiscussionChannel {
 }
 
 /// A discussion's notification to one user, which the queue keeps until it is delivered: the panel
-/// that delivers it, the discussion as the table keys it, why the message notifies the user, and the
-/// notification itself, whose Open action the delivery points at the page that the user reaches the
-/// record through, its View page or else its edit page.
+/// that delivers it, the discussion as the table keys it, why the message notifies the user, who wrote it,
+/// and the notification itself. The delivery words the notification's title and its Open action in the
+/// user's language, and points the action at the page that the user reaches the record through, its View
+/// page or else its edit page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiscussionDelivery {
     /// The panel that the message was posted in, which delivers it, by its user type and its ID type.
@@ -55,6 +57,8 @@ pub struct DiscussionDelivery {
     pub tenant: Option<String>,
     /// Why the message notifies the user.
     pub reason: DiscussionReason,
+    /// The name of the message's author.
+    pub author: String,
     /// The notification that the user's notifications store.
     pub notification: schema::Notification,
 }
@@ -158,7 +162,7 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
     fn deliver(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()> {
         let (panel, store) = (self.panel.clone(), Arc::clone(&self.store));
         Box::pin(async move {
-            let Some((_, notification)) = reached(&panel, store.as_ref(), &user, &delivery).await? else {
+            let Some(Reached { notification, .. }) = reached(&panel, store.as_ref(), &user, &delivery).await? else {
                 return Ok(());
             };
             crate::database_notifications::store::store(user.clone(), notification).await?;
@@ -175,11 +179,13 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
             let Some(address) = mailed(&panel, delivery.reason).map(|mail| Arc::clone(&mail.address)) else {
                 return Ok(());
             };
-            let Some((recipient, notification)) = reached(&panel, store.as_ref(), &user, &delivery).await? else {
+            let Some(reached) = reached(&panel, store.as_ref(), &user, &delivery).await? else {
                 return Ok(());
             };
-            laravel::mail::to(address(&recipient))
-                .send(email(&notification))
+            let reader = Reader::new(reached.locale, Arc::clone(&panel.localization.translator));
+            laravel::mail::to(address(&reached.recipient))
+                .locale(&reader.locale)
+                .send(email(&reader, &reached.notification))
                 .await?;
             Ok(())
         })
@@ -195,26 +201,32 @@ fn mailed<U>(panel: &AnyPanel<U>, reason: DiscussionReason) -> Option<&super::Di
         .filter(|mail| mail.reasons.contains(&reason))
 }
 
+struct Reached<U> {
+    recipient: U,
+    locale: String,
+    notification: schema::Notification,
+}
+
 // Checked again as it is delivered: the user may have lost the panel, the tenant or the discussion since.
 async fn reached<U: PanelUser>(
     panel: &AnyPanel<U>,
     store: &dyn UserDiscussions<U>,
     key: &NotifiableKey,
     delivery: &DiscussionDelivery,
-) -> laravel::Result<Option<(U, schema::Notification)>> {
+) -> laravel::Result<Option<Reached<U>>> {
     let key = key.decode::<Value>()?;
     let Some(recipient) = store.users(std::slice::from_ref(&key)).await?.into_iter().next() else {
         return Ok(None);
     };
+    let locale = reading_locale(panel, &recipient);
     let reach = reachable(
         panel,
         &recipient,
         &delivery.context_type,
         &delivery.context_key,
         delivery.tenant.as_deref(),
-    )
-    .await?;
-    let Some((context, segment)) = reach else {
+    );
+    let Some((context, segment)) = i18n::within_locale(&locale, reach).await? else {
         return Ok(None);
     };
     // The queue may run the delivery outside the request's tenant, whose segment the membership gave.
@@ -223,19 +235,52 @@ async fn reached<U: PanelUser>(
         .unwrap_or_else(|| context.link(panel));
     // The author reaches the record through their page, and the recipient perhaps through another.
     let mut notification = delivery.notification.clone();
-    for action in &mut notification.actions {
-        action.url = Some(link.clone());
-    }
-    Ok(Some((recipient, notification)))
+    i18n::in_locale(&locale, || {
+        notification.title = title(panel, delivery.reason, &delivery.author, &context.title);
+        for action in &mut notification.actions {
+            action.label = panel.trans("discussions.notifications.open", &[]);
+            action.url = Some(link.clone());
+        }
+    });
+    Ok(Some(Reached {
+        recipient,
+        locale,
+        notification,
+    }))
 }
 
-fn email(notification: &schema::Notification) -> DiscussionEmail {
+// The reader's preferred locale, or else the panel's: the author's, which the queue carries, is never theirs.
+fn reading_locale<U>(panel: &AnyPanel<U>, reader: &U) -> String {
+    let localization = &panel.localization;
+    let own = panel.features.discussions.as_ref().and_then(|discussions| {
+        (discussions.preferred_locale)(reader).or_else(|| {
+            let address = (discussions.mail.as_ref()?.address)(reader);
+            address.locale().map(str::to_owned)
+        })
+    });
+    localization.preferred_locale(reader, own).unwrap_or_else(|| {
+        let locale = localization.translator.negotiate(&localization.locale);
+        locale.unwrap_or(i18n::FALLBACK).to_owned()
+    })
+}
+
+pub(crate) fn title<U>(panel: &AnyPanel<U>, reason: DiscussionReason, author: &str, title: &str) -> String {
+    let key = match reason {
+        DiscussionReason::Mention => "discussions.notifications.mentioned",
+        DiscussionReason::Reply => "discussions.notifications.replied",
+    };
+    panel.trans(key, &[("name", &author), ("title", &title)])
+}
+
+fn email(reader: &Reader, notification: &schema::Notification) -> DiscussionEmail {
     let action = notification.actions.first();
     DiscussionEmail {
         title: notification.title.clone(),
         excerpt: notification.body.clone(),
         action: action.map(|action| action.label.clone()).unwrap_or_default(),
         url: action.and_then(|action| action.url.clone()).unwrap_or_default(),
+        reason: reader.text("mail.discussion.reason", &[]),
+        link_hint: reader.text("mail.link", &[]),
     }
 }
 
@@ -303,6 +348,7 @@ mod tests {
             context_key: "1".into(),
             tenant: None,
             reason: DiscussionReason::Mention,
+            author: "Ann".into(),
             notification: Notification::new("Ann mentioned you")
                 .actions([NotificationAction::new("Open").url(url)])
                 .into(),
@@ -492,15 +538,24 @@ mod tests {
         assert!(mail(99).is_ok());
     }
 
-    #[test]
-    fn the_email_leads_to_the_page_the_user_reaches_the_discussion_through() {
+    #[laravel::test(app = crate::i18n::tests::localized)]
+    fn the_email_leads_to_the_page_the_user_reaches_the_discussion_through(_app: laravel::Application) {
         let mut notification = delivery("/admin/posts/1").notification;
         notification.actions[0].url = Some("/admin/posts/1/edit".into());
-        let email = email(&notification);
+        let email = email(&Reader::new("en".to_owned(), Arc::default()), &notification);
         assert_eq!(
             (email.title.as_str(), email.action.as_str(), email.url.as_str()),
             ("Ann mentioned you", "Open", "/admin/posts/1/edit")
         );
+    }
+
+    #[test]
+    fn a_reader_without_a_preference_reads_the_panels_language() {
+        let panel = Panel::new(is_staff).locale("vi");
+        assert_eq!(reading_locale(&panel, &Member(1)), "vi");
+        let chosen = panel.preferred_locale_with(|member: &Member| (member.0 == 1).then(|| "en-GB".to_owned()));
+        assert_eq!(reading_locale(&chosen, &Member(1)), "en");
+        assert_eq!(reading_locale(&chosen, &Member(2)), "vi");
     }
 
     #[test]

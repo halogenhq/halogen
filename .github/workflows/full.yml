@@ -115,7 +115,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: laravel/rust
-          ref: v0.4.0
+          ref: v0.5.0
           path: skeleton
           sparse-checkout: /rustfmt.toml
           sparse-checkout-cone-mode: false
@@ -163,8 +163,6 @@ jobs:
           npm install --save-dev "$RUNNER_TEMP"/halogenhq-*.tgz @inertiajs/core vitest @testing-library/dom axe-core jsdom
           npm test
       - run: cp rust/rust-toolchain.toml plugin-rust/rust/
-      # Laravel's 0.x, until 0.5 is tagged (D75).
-      - run: mkdir plugin-rust/rust/.cargo && cp .github/laravel-rust-0.x.toml plugin-rust/rust/.cargo/config.toml
       - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
         working-directory: plugin-rust/rust
       - run: cargo fmt --all --check

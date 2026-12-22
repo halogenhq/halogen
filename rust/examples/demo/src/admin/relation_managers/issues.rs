@@ -57,7 +57,9 @@ impl halogen::RelationManagerHooks for PostIssuesRelationManager {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<EditAction>().add::<DissociateAction>()
+        actions.add::<EditAction>().add_with::<DissociateAction>(|dissociate| {
+            dissociate.visible_with(|issue| issue.status != IssueStatus::Sent)
+        })
     }
 }
 
@@ -110,7 +112,9 @@ impl halogen::RelationManagerHooks for MeetupIssuesRelationManager {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<EditAction>().add::<DissociateAction>()
+        actions.add::<EditAction>().add_with::<DissociateAction>(|dissociate| {
+            dissociate.visible_with(|issue| issue.status != IssueStatus::Sent)
+        })
     }
 }
 

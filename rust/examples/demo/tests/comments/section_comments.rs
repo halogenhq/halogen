@@ -37,6 +37,14 @@ async fn a_sections_editor_moderates_the_comments_on_its_posts(app: Application)
         .tenant(&forge)
         .relation_manager::<CategoryResource, SectionCommentsRelationManager>(&opinion.slug);
     assert_eq!(comments.page_url(), "/admin/forge/categories/opinion-pieces/comments");
+    app.halogen::<User>()
+        .tenant(&forge)
+        .scope(async || {
+            let url = CategoryResource::relation_url::<SectionCommentsRelationManager>(&opinion.slug)?;
+            assert!(url.ends_with(&comments.page_url()), "{url}");
+            Ok(())
+        })
+        .await?;
 
     let page = comments.page().acting_as_past_challenge(&editor).await.assert_halogen();
     page.component("Halogen/Resources/Related")

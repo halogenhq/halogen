@@ -10,6 +10,7 @@ mod parts;
 mod policy;
 mod reads;
 mod schema;
+mod scopes;
 mod typed;
 mod writes;
 

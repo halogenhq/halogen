@@ -124,6 +124,25 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                     page.#page_url::<#user, W>(&#labels.slug)
                 }
 
+                /// The URL of the page that lists the relation of the manager `M` for the record whose route
+                /// key is `key`, in the panel `Admin`, as in
+                /// `CustomerResource::relation_url::<OrdersRelationManager>(&customer.id)`. The resource's
+                /// `record_sub_navigation` adds the page.
+                pub fn relation_url<M: ::halogen::relation_manager::OwnedBy<#model>>(
+                    key: &RouteKey,
+                ) -> ::laravel::Result<::std::string::String> {
+                    Self::relation_url_in::<::halogen::Admin, M>(key)
+                }
+
+                /// The URL of that page in the panel `W`, as in
+                /// `CustomerResource::relation_url_in::<Support, OrdersRelationManager>(&customer.id)`.
+                pub fn relation_url_in<W: ::halogen::PanelId, M: ::halogen::relation_manager::OwnedBy<#model>>(
+                    key: &RouteKey,
+                ) -> ::laravel::Result<::std::string::String> {
+                    let view = Self::url_in::<W>(::halogen::ResourcePage::View(key))?;
+                    ::core::result::Result::Ok(::halogen::macro_support::relation_url(&view, M::RELATIONSHIP))
+                }
+
                 /// The URL of the create page, starting the fields that `fill` sets with its values, as in
                 /// `CommentResource::create_url_with(|data| data.insert(Comment::post_id, post.id))`. The page
                 /// leaves out a value for a field that the user may not see or change.
@@ -264,6 +283,17 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             ) -> ::laravel::Result<::std::string::String> {
                 let index = <#parent as ::halogen::ModelResource>::page_url(::halogen::ResourcePage::Index)?;
                 ::core::result::Result::Ok(page.nested_url(&index, parent, &#labels.slug))
+            }
+
+            /// The URL of the page that lists the relation of the manager `M` for the record whose route
+            /// key is `key`, under the parent record whose route key is `parent`. The resource's
+            /// `record_sub_navigation` adds the page.
+            pub fn relation_url<M: ::halogen::relation_manager::OwnedBy<#model>>(
+                parent: &ParentKey,
+                key: &RouteKey,
+            ) -> ::laravel::Result<::std::string::String> {
+                let view = Self::url(parent, ::halogen::ResourcePage::View(key))?;
+                ::core::result::Result::Ok(::halogen::macro_support::relation_url(&view, M::RELATIONSHIP))
             }
         },
         page_url: quote! {

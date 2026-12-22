@@ -73,6 +73,9 @@ pub(crate) const RELATION: &str = "relation";
 pub trait OwnedBy<M> {
     /// The related model, whose records the manager's form writes.
     type Related: 'static;
+
+    /// The relation's name, such as `posts` for `User::posts`.
+    const RELATIONSHIP: &'static str;
 }
 
 /// The relation manager of work that runs off the request, such as a queued action's run or a queued
@@ -1129,6 +1132,7 @@ mod tests {
 
     impl<const N: usize> OwnedBy<Tag> for Manager<N> {
         type Related = Tag;
+        const RELATIONSHIP: &'static str = ["posts", "reviews", "tags"][N];
     }
 
     #[test]

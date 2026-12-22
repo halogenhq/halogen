@@ -1,12 +1,13 @@
-use laravel::auth::{EmailVerification, MustVerifyEmail};
+use laravel::auth::{EmailVerification, MustVerifyEmail, VerificationEmail};
 use laravel::inertia::{self, props};
-use laravel::mail::Address;
+use laravel::mail::{self, Address};
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::session::Session;
 
 use crate::http::handlers::dashboard;
 use crate::http::throttle;
+use crate::mail::Reader;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::{Notification, Panel, Status};
@@ -66,7 +67,7 @@ where
         return Ok(Redirect::intended(dashboard::show::<U, I>, ()).into_response());
     }
     if session.pull::<bool>(SEND_LINK).unwrap_or_default() {
-        verification.send_link(&user).await?;
+        send_link(&verification, &user).await?;
         sent(&panel)?;
         return Ok(Redirect::to(panel.url("/verify-email")).into_response());
     }
@@ -97,9 +98,23 @@ where
         RESEND_LIMIT,
     )
     .await?;
-    verification.send_link(&user).await?;
+    send_link(&verification, &user).await?;
     sent(&panel)?;
     Ok(Redirect::back())
+}
+
+// As `EmailVerification::send_link`, in the user's language.
+async fn send_link<U>(verification: &EmailVerification<U>, user: &U) -> laravel::Result<()>
+where
+    U: PanelUser + MustVerifyEmail,
+    for<'a> &'a U: Into<Address>,
+{
+    let url = verification.url(user)?;
+    let reader = Reader::of(user).await?;
+    mail::to(user)
+        .locale(&reader.locale)
+        .queue(VerificationEmail { url })
+        .await
 }
 
 fn sent<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<()> {

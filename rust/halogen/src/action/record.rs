@@ -521,6 +521,11 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         run.runner.authorize(user, record).await?.authorize()
     }
 
+    // What `authorize` answers alone, whether or not the record shows the action.
+    pub(crate) async fn is_authorized(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        Ok(self.running()?.runner.authorize(user, record).await?.allowed())
+    }
+
     /// Validates `input` against the action's modal, decodes it into the action's input and runs the
     /// action on `record`. The selected records' keys in `input`, for an action that reads them, pass
     /// as they are, so the caller narrows them to its scope first. Call

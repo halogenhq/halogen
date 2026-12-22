@@ -44,17 +44,18 @@ func SectionComments() *halogen.RelationManager[models.Category, models.Comment,
 // and a row action that leads there. A panel that lists no comments takes
 // Categories alone.
 func withSectionComments(categories *Resource[models.Category]) *Resource[models.Category] {
+	comments := SectionComments()
+
 	return categories.
 		RecordActions(action.NewActionGroup(
 			action.NewViewAction().InModal(),
 			action.NewURLAction[models.Category]("Comments").
 				Icon(schema.IconMessageSquare).
 				URLFunc(func(ctx context.Context, c *models.Category) (string, error) {
-					section, err := categories.ViewURL(ctx, c)
-					return section + "/comments", err
+					return categories.RelationURL(ctx, c, comments)
 				}),
 			action.NewEditAction(),
 			action.NewDeleteAction(),
 		)).
-		RecordSubNavigation(panels.NewSubNavigation[models.Category]().View().Relation(SectionComments()))
+		RecordSubNavigation(panels.NewSubNavigation[models.Category]().View().Relation(comments))
 }

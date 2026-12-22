@@ -1,6 +1,6 @@
 [package]
 name = "halogen-redirects"
-version = "0.5.0-dev.0"
+version = "0.6.0-dev.0"
 description = "Keeps the old links of renamed posts as redirects, managed from a Halogen panel."
 readme = "README.md"
 edition = "2024"
@@ -28,17 +28,17 @@ publish = false
 workspace = true
 
 [dependencies]
-halogen = { path = "../../../../halogen", version = "0.5.0-dev.0", default-features = false }
-laravel-rust = { version = "0.4.0", default-features = false, features = ["database"] }
+halogen = { path = "../../../../halogen", version = "0.6.0-dev.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database"] }
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-halogen = { path = "../../../../halogen", version = "0.5.0-dev.0", default-features = false, features = ["contract-checks"] }
-halogen-react = { path = "../../../../halogen-react", version = "0.5.0-dev.0" }
+halogen = { path = "../../../../halogen", version = "0.6.0-dev.0", default-features = false, features = ["contract-checks"] }
+halogen-react = { path = "../../../../halogen-react", version = "0.6.0-dev.0" }
 # The drivers of the tests, which run on SQLite, or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL`
 # names: an application gives the plugin its own driver.
-laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 
 # halogen leaves the database driver to the application, and laravel-rust's database needs one to compile.
 [package.metadata.docs.rs]

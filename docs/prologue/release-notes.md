@@ -16,7 +16,7 @@ Before you move to another minor release, follow its [upgrade guide](upgrade/ind
 
 ## In development
 
-These features are on the `main` branch and aren't part of a release yet:
+These features are on the `main` branch and aren't part of a release yet. They come with Halogen 0.6, which runs on Laravel 0.5:
 
 - **Deleting an account.** Users may delete their own account from their [profile](../users/profile.md), with :rust[`account_deletion`]:go[`AccountDeletion`].
 - **Logging in with a passkey.** :rust[`passkey_login`]:go[`PasskeyLogin`] adds a button and the browser's own suggestions to the [login page](../users/login.md).

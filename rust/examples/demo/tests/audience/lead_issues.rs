@@ -104,6 +104,43 @@ async fn a_meetups_tab_associates_an_unsent_issue_and_dissociates_it(app: Applic
 }
 
 #[laravel::test]
+async fn a_sent_issue_keeps_the_meetup_it_led_with(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let meetup = create!(Meetup::factory() { title: "Wasm night" }).await?;
+    let sent = create!(Issue::factory() {
+        subject: "Wasm, last week",
+        status: IssueStatus::Sent,
+        lead_type: Some(MorphType::of::<Meetup>()),
+        lead_id: Some(meetup.id),
+    })
+    .recycle(&forge)
+    .await?;
+    let issues = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<MeetupResource, MeetupIssuesRelationManager>(meetup.id);
+
+    let page = issues.page().acting_as_past_challenge(&editor).await.assert_halogen();
+    let actions = page
+        .prop(&format!("{}.recordActions.{}", issues.prop(), sent.id))
+        .expect("the sent issue's row");
+    assert!(actions.get("edit").is_some(), "{actions}");
+    assert!(actions.get("dissociate").is_none(), "{actions}");
+
+    issues
+        .call_action::<DissociateAction>(sent.id, ())
+        .acting_as_past_challenge(&editor)
+        .submitted_from(&issues.page_url())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_action_halted();
+    assert_eq!(Issue::find_or_fail(sent.id).await?.lead_id, Some(meetup.id));
+    Ok(())
+}
+
+#[laravel::test]
 async fn only_an_editor_links_an_issue_to_a_meetup(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     // A moderator organises the meetup, so its tab shows, but the editors compose the newsletter.

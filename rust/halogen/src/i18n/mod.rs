@@ -482,6 +482,18 @@ pub(crate) fn in_locale<T>(locale: &str, work: impl FnOnce() -> T) -> T {
     done
 }
 
+/// As [`in_locale`], for work that awaits.
+pub(crate) async fn within_locale<T>(locale: &str, work: impl Future<Output = T>) -> T {
+    if laravel::context::Context::current().is_none() {
+        return work.await;
+    }
+    let before = laravel::lang::locale();
+    laravel::lang::set_locale(locale);
+    let done = work.await;
+    laravel::lang::set_locale(before);
+    done
+}
+
 pub(crate) fn upper_first(text: &str) -> String {
     let mut chars = text.chars();
     chars

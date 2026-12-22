@@ -111,6 +111,22 @@ These words also work for an export and an import. :rust[Pass a function to `add
 
 To change the words of an action in the whole panel, use its [translations](../panels/languages.md).
 
+### Showing it on some records
+
+A built-in action may suit only some records. For example, your team may delete a product while it's a draft, but keep the ones that were on sale. Pass a check of the record to :rust[`visible_with`]:go[`VisibleFunc`]:
+
+::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/built-in-actions/visibility]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/actions/reference/builtinactions/customize.go#actions/built-in-actions/visibility]{meta='title="admin/products.go"'}
+
+The server checks the record again when the action runs. It refuses a hidden action, and a bulk action skips the records you hide it on.
+
+**View** and **Edit** open a page, which asks your [policy](../users/authorization.md) alone. To keep someone out of the page, answer in the policy.
+
+:::go
+An action that has no record yet has no `VisibleFunc`: creating, attaching, associating, importing and exporting. Your policy decides who sees those. No built-in action has a `DisabledFunc`.
+:::
+
 ### Replacing how it saves
 
 Sometimes a row shouldn't be written or deleted in the usual way. You may give one action a function of its own:

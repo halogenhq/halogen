@@ -81,7 +81,7 @@ func (p *panel) routes(route *routing.Router) {
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink,
 			LoginFailed: func(r *web.Request, login string, user auth.Authenticatable) {
 				p.loginFailed(r, login, user, refusalOf(user))
-			}, LockedOut: p.lockedOut,
+			}, LockedOut: p.lockedOut, ReaderLocale: readerLocale,
 			Notify: func(ctx context.Context, toast schema.Notification) { (&Notification{toast: toast}).send(ctx) },
 		})
 		p.extensionRoutes(open, member)
