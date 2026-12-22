@@ -608,6 +608,7 @@
     "forms.fields.character_count_max": ":count / :max",
     "forms.fields.password.show": "Hiện mật khẩu",
     "forms.fields.password.hide": "Ẩn mật khẩu",
+    "forms.fields.select.placeholder": "Chọn một mục",
     "forms.fields.select.search": "Tìm kiếm…",
     "forms.fields.select.searching": "Đang tìm…",
     "forms.fields.select.failed": "Không tải được các lựa chọn.",

@@ -624,6 +624,7 @@
     "forms.fields.character_count_max": ":count / :max",
     "forms.fields.password.show": "Show password",
     "forms.fields.password.hide": "Hide password",
+    "forms.fields.select.placeholder": "Choose an option",
     "forms.fields.select.search": "Search…",
     "forms.fields.select.searching": "Searching…",
     "forms.fields.select.failed": "The options couldn't be loaded.",
