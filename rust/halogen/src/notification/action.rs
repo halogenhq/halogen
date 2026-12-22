@@ -92,6 +92,10 @@ impl NotificationAction {
         }
     }
 
+    pub(crate) fn label_text(&self) -> String {
+        self.trigger.label.as_ref().map(Label::text).unwrap_or_default()
+    }
+
     // An endpoint of the panel's own, which authorizes and throttles what it runs.
     pub(crate) fn run_url(mut self, url: String) -> Self {
         self.run_url = Some(url);

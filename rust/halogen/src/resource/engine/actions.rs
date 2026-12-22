@@ -747,8 +747,12 @@ fn run_on_keys<'a>(
                 }
                 Err(error) => return Err(error),
             };
+            let mut found = Vec::new();
             for record in records.iter(slug) {
-                let key = source.record().route_key_of(&record)?;
+                found.push((source.record().route_key_of(&record)?, record));
+            }
+            found.sort_by_key(|(key, _)| chunk.iter().position(|selected| selected == key));
+            for (key, record) in found {
                 if !together {
                     queued::record_started(&key).await;
                 }
