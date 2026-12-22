@@ -20,6 +20,7 @@ func OrderTable(o *models.Order) *table.Table {
 	//#region actions/bulk-actions/selectable
 	return table.New(table.NewTextColumn(&o.Number)).
 		Selectable().
+		Paginated(10, 25, 50).
 		MaxSelectableRecords(50)
 	//#endregion actions/bulk-actions/selectable
 }

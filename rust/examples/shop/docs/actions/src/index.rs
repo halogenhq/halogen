@@ -48,11 +48,10 @@ pub mod write_does {
 }
 
 pub mod list_resource {
-    use super::write_does::CancelOrder;
     //#region actions/index/write-an-action-3
     use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction};
 
-    use crate::admin::actions::MarkAsShipped;
+    use crate::admin::actions::{CancelOrder, MarkAsShipped};
     use crate::admin::resources::OrderResource;
 
     pub fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
@@ -101,6 +100,42 @@ pub mod serve_several_resources_one {
     //#endregion actions/index/write-an-action-4
 }
 
+pub mod resource_headers {
+    //#region actions/index/resource-headers
+    use halogen::Icon;
+    use halogen::action::{Actions, DeleteAction, EditAction, ResourceUrlAction};
+
+    use crate::admin::actions::{CancelStaleOrders, MarkAsShipped};
+    use crate::admin::resources::OrderResource;
+    use crate::models::User;
+
+    fn index_header_actions(
+        actions: Actions<OrderResource>,
+        _configuration: &(),
+    ) -> Actions<OrderResource> {
+        actions.add_resource_action::<CancelStaleOrders>()
+    }
+
+    fn create_header_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
+        actions.add_resource_url(
+            ResourceUrlAction::new("Shipping rates")
+                .icon(Icon::Truck)
+                .url_with(|_user: &User| Ok("https://carrier.example/rates".into())),
+        )
+    }
+
+    pub fn edit_header_actions(
+        actions: Actions<OrderResource>,
+    ) -> Actions<OrderResource> {
+        actions.add::<MarkAsShipped>().add::<DeleteAction>()
+    }
+
+    fn view_header_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
+        actions.add::<MarkAsShipped>().add::<EditAction>()
+    }
+    //#endregion actions/index/resource-headers
+}
+
 pub mod trigger_label {
     //#region actions/index/trigger-label
     use halogen::action::Actions;
@@ -124,12 +159,10 @@ pub mod trigger_label {
 
 pub mod trigger_styles {
     use crate::placing_actions::add_url_action::open_customer;
-    use crate::queued_actions::limit_action::ResendConfirmation;
-    use crate::results::hand_user_file::DownloadPackingSlip;
     //#region actions/index/trigger-styles
     use halogen::action::Actions;
 
-    use crate::admin::actions::MarkAsShipped;
+    use crate::admin::actions::{DownloadPackingSlip, MarkAsShipped, ResendConfirmation};
     use crate::admin::resources::OrderResource;
 
     pub fn view_header_actions(
@@ -241,12 +274,11 @@ pub mod per_record {
 }
 
 pub mod group_trigger {
-    use crate::queued_actions::limit_action::ResendConfirmation;
-    use crate::results::hand_user_file::DownloadPackingSlip;
     //#region actions/index/group-trigger
     use halogen::Icon;
     use halogen::action::{ActionGroup, Actions};
 
+    use crate::admin::actions::{DownloadPackingSlip, ResendConfirmation};
     use crate::admin::resources::OrderResource;
 
     pub fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
@@ -263,13 +295,12 @@ pub mod group_trigger {
 }
 
 pub mod group_menu {
-    use crate::queued_actions::limit_action::ResendConfirmation;
-    use crate::results::hand_user_file::DownloadPackingSlip;
     //#region actions/index/group-menu
     use halogen::Width;
     use halogen::action::{ActionGroup, Actions};
     use halogen::schema::DropdownPlacement;
 
+    use crate::admin::actions::{DownloadPackingSlip, ResendConfirmation};
     use crate::admin::resources::OrderResource;
 
     fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
@@ -286,12 +317,10 @@ pub mod group_menu {
 }
 
 pub mod button_group {
-    use crate::queued_actions::limit_action::ResendConfirmation;
-    use crate::results::hand_user_file::DownloadPackingSlip;
     //#region actions/index/button-group
     use halogen::action::{ActionGroup, Actions};
 
-    use crate::admin::actions::MarkAsShipped;
+    use crate::admin::actions::{DownloadPackingSlip, MarkAsShipped, ResendConfirmation};
     use crate::admin::resources::OrderResource;
 
     pub fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
@@ -327,17 +356,21 @@ pub mod key_bindings {
 
 pub mod denial_notification {
     //#region actions/index/denial-notification
-    use halogen::action::Actions;
+    use halogen::ActionDefinition;
+    use laravel::auth::Access;
 
-    use crate::admin::actions::MarkAsShipped;
-    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, User};
 
-    fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
-        actions.add_with::<MarkAsShipped>(|action| {
-            action
-                .authorization_notification()
-                .authorization_message("Ask the warehouse to ship this order.")
-        })
+    fn definition(
+        definition: ActionDefinition<Order, ()>,
+    ) -> ActionDefinition<Order, ()> {
+        definition
+            .authorization_notification()
+            .authorization_message("Ask an admin to archive this order.")
+    }
+
+    async fn authorize(user: &User, _order: &Order) -> laravel::Result<Access> {
+        Ok(user.is_admin().into())
     }
     //#endregion actions/index/denial-notification
 }

@@ -46,12 +46,26 @@ pub mod adjust_built_action {
                     definition.in_modal().slide_over().modal_width(Width::Large)
                 })
                 .add::<EditAction>()
-                .add_with::<DeleteAction>(|definition| {
-                    definition.modal_description("Its invoices go with it.")
-                }),
+                .add::<DeleteAction>(),
         )
     }
     //#endregion actions/reference/built-in-actions-1
+}
+
+pub mod name_delete_button {
+    //#region actions/built-in-actions/customize
+    use halogen::action::{Actions, DeleteAction};
+
+    use crate::admin::resources::OrderResource;
+
+    pub fn edit_header_actions(
+        actions: Actions<OrderResource>,
+    ) -> Actions<OrderResource> {
+        actions.add_with::<DeleteAction>(|action| {
+            action.modal_submit_action_label("Yes, delete it")
+        })
+    }
+    //#endregion actions/built-in-actions/customize
 }
 
 pub mod copy_record {

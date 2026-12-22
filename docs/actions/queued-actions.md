@@ -43,7 +43,9 @@ The panel tells you at startup if you combine them.
 
 ### Queuing a selection
 
-When the run starts, Halogen writes down which records were selected, up to 100,000. The [table's own limit](bulk-actions.md#limiting-the-selection) still applies, so raise it for a large list.
+When the run starts, Halogen writes down which records were selected. A queued action takes up to 100,000, whatever the [table's own limit](bulk-actions.md#limiting-the-selection) is.
+
+The table's limit still decides when the selection bar offers to select every matching record. If your list is longer than that, raise the limit so your team sees the offer.
 
 How the work is split depends on the kind of bulk action:
 
@@ -71,23 +73,28 @@ laravel queue:work --queue=backups
 
 The time limit may be from one second to one day. :rust[Any other value panics at startup.]:go[Zero keeps the default. Any other value outside that range stops the panel from starting.] When the time is up, the job fails and its open transaction is rolled back. An all or none action does everything in one job, so give it enough time for the whole selection.
 
+A time limit needs an action on the queue. The panel won't start if you call :rust[`timeout`]:go[`Timeout`] without :rust[`queued` or `queue`]:go[`Queued` or `Queue`].
+
 ### Running one at a time [#without-overlapping]
 
 Two people may start the same backup. The sample above calls :rust[`without_overlapping`]:go[`WithoutOverlapping`], so the second one gets a warning and nothing is queued.
 
-This counts runs that are waiting as well as running. Each panel and each [tenant](../users/tenancy.md) counts on its own. If a run never finishes, the action is free again after a day.
+This counts runs that are waiting as well as running. Each panel and each [tenant](../users/tenancy.md) counts on its own. If a run never finishes, the action is free again after a day. Like a time limit, this only works on the queue, and the panel won't start without it.
 
 ## Checking access in the background
 
 Some time may pass between the click and the job. Halogen checks access and the input before it queues anything, then checks again inside the job. If the user has left the team or an order has moved out of their reach, that work doesn't happen.
 
-A job on a selection checks each record. If the user may no longer use the panel or the tenant at all, the job stops.
+A job on a selection checks each record. If the user may no longer use the panel or the tenant at all, the job stops. The same happens in two other cases:
+
+- The action is on a page, and the user may no longer open that page.
+- The action is in a [relation manager](../resources/managing-relationships.md), and the user may no longer edit the record it belongs to.
 
 :::rust
 If your code runs in several panels, call `is_panel` inside the job to find out which panel started it.
 :::
 
-A queued action sends the same [events](../reference/events.md) as one that runs right away. Listen for `ActionRan` on a record and `BulkActionRan` on each record of a selection. An action without a record sends `ResourceActionRan` or `PageActionRan`.
+A queued action sends the same [events](../reference/events.md) as one that runs right away. Listen for `ActionRan` on a record. A selection sends `BulkActionRan` for each record that went through, but not for one that was refused, skipped or failed. An action without a record sends `ResourceActionRan` or `PageActionRan`.
 
 ## Following and cancelling a run
 
@@ -95,7 +102,7 @@ The person who started a run sees its progress on every page of the same panel a
 
 They may press **Cancel** to skip the jobs that haven't started. What has already been saved stays saved.
 
-At the end, the page refreshes and the notification arrives. For a selection, it counts the records that went through, were refused, failed or weren't reached.
+At the end, the page refreshes and the notification arrives. For a selection, it counts the records that went through, were refused, failed or weren't reached. If the action [handles the selection in one call](bulk-actions.md#handling-the-selection-in-one-call) and every record went through, the message your handler returns replaces that count.
 
 ## Limiting how often an action runs [#rate-limits]
 
@@ -121,9 +128,9 @@ You may call the two in any order. The panel won't start with a message and no l
 
 ### Understanding what counts
 
-The limit is per user. What else it counts by depends on the action:
+The limit is per user. For a record action, each record has its own limit. The other kinds count like this:
 
-- An action on a record counts for each record, wherever its button is.
+- A [form action](../forms/form-actions.md) on an edit page counts for each record. On a create page, every run counts together.
 - A bulk action counts each run, whatever was selected.
 - An action without a record counts each run.
 

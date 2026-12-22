@@ -126,6 +126,7 @@ pub mod select_records {
         table
             .columns((TextColumn::new(Order::number),))
             .selectable()
+            .paginated([10, 25, 50])
             .max_selectable_records(50)
     }
     //#endregion actions/bulk-actions/selectable

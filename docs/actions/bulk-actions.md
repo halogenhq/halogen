@@ -18,7 +18,7 @@ api:
 
 A bulk action runs on the records someone selects in a list. Your team can ship twenty orders at once instead of opening each one.
 
-:rust[Implement `BulkAction` for the resource.]:go[Implement `action.Bulk` for the model.] Halogen calls :rust[`authorize`]:go[`Authorize`] and :rust[`handle`]:go[`Handle`] once for each selected order:
+:rust[Implement `BulkAction` for the resource.]:go[Implement `action.Bulk` for the model.] Halogen asks :rust[`authorize`]:go[`Authorize`] about each selected order, then calls :rust[`handle`]:go[`Handle`] once for each one the user may ship:
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
@@ -36,17 +36,19 @@ The button, the modal and the fields work as they do in [any other action](index
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/admin/orders.go#actions/bulk-actions/2]{meta='title="admin/orders.go"'}
 
-The bar appears once something is selected. A :rust[`BulkActionGroup`]:go[group] with several actions becomes a **Bulk actions** menu.
+The bar appears once something is selected. It shows every bulk action as a button of its own, including the ones you put in a :rust[`BulkActionGroup`]:go[group]. Red actions come last.
 
 ### Limiting the selection
 
 A list shows checkboxes when it has a bulk action. Use :rust[`selectable`]:go[`Selectable`] on the table to show them without one, for example when a [row action reads the selection](#reading-the-selection-from-a-row).
 
-By default, your team may select up to 1,000 records. Use :rust[`max_selectable_records`]:go[`MaxSelectableRecords`] to change that:
+By default, your team may select up to 1,000 records. Use :rust[`max_selectable_records`]:go[`MaxSelectableRecords`] to change that. A page can't hold more records than the limit, and the largest page has 100 by default. If your limit is below 100, choose smaller pages too:
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/selectable]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/outcomes/orders.go#actions/bulk-actions/selectable]{meta='title="admin/orders.go"'}
+
+When someone selects a whole page, the bar offers to select every record that matches. Use :rust[`select_current_page_only`]:go[`SelectCurrentPageOnly`] on the table to remove that offer. Your team may still tick rows on several pages. See [Limiting bulk selection](../tables/sorting-and-pagination.md#limiting-bulk-selection) for an example.
 
 ## Checking each record
 
@@ -57,7 +59,9 @@ It then takes the records one by one. Each record must still be visible, enabled
 If you use :rust[`requires_version`]:go[`RequiresVersion`], a record that [changed since the user selected it](results-and-undo.md#requiring-the-version-the-user-saw) stays behind. This needs rows that were ticked one by one, so it doesn't work with everything selected.
 
 :::warning
-A request works on a selection for at most 20 seconds. Records it didn't reach are left as they were. If a run may take longer, [put it on the queue](queued-actions.md).
+After 20 seconds, Halogen doesn't start on another record. It lets the current one finish and leaves the rest as they were. If a run may take longer, [put it on the queue](queued-actions.md).
+
+This limit doesn't apply when you [change all records or none](#changing-all-records-or-none) or [handle the selection in one call](#handling-the-selection-in-one-call).
 :::
 
 ### Skipping a record
@@ -68,11 +72,11 @@ Your handler may find that a record needs nothing, or can't be changed. Return :
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/outcomes/orders.go#actions/bulk-actions/skip]{meta='title="admin/refund_selected.go"'}
 
-The toast groups the records by reason and names up to three for each. Any other error also counts as a failure.
+The toast groups the records by reason. It shows up to three reasons and names up to three records for each. Records with any other reason are counted together without it. Any other error also counts as a failure.
 
 ### Understanding the result
 
-Each record ends in one of four ways. You'll see these names in [events](../reference/events.md) and [tests](../testing/actions-and-accounts.md):
+Halogen reports one of four outcomes for each selected record. You'll see these names in [events](../reference/events.md) and [tests](../testing/actions-and-accounts.md):
 
 | Outcome | What happened |
 |---|---|
@@ -133,6 +137,7 @@ An action on a selection also has the [methods every action shares](index.md#ava
 |---|---|---|---|
 | Checkboxes | `selectable` | `Selectable` | Show them on a table without a bulk action. |
 | Limit | `max_selectable_records` | `MaxSelectableRecords` | Change the limit of 1,000 records. |
+| Current page | `select_current_page_only` | `SelectCurrentPageOnly` | Remove the offer to select every matching record. |
 | After the run | `deselect_records_after_completion` | `DeselectRecordsAfterCompletion` | Clear the selection. |
 | One transaction | `atomic` | `Atomic` | Change every record or none. |
 | Version check | `requires_version` | `RequiresVersion` | Leave behind records that changed since they were selected. |

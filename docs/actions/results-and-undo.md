@@ -34,7 +34,13 @@ Not every run ends well. Use :rust[`danger`]:go[`action.Danger`] when the action
 
 ::include[../../go/examples/shop/docs/actions/results/outcomes/outcomes.go#actions/results-and-undo/outcomes]{meta='title="admin/check_parcel.go"'}
 
-If you return :rust[`none`]:go[`action.None`] from a page's `submit`, the page still says "Saved.".
+:::rust
+If you return `none` from a page's `submit`, the page still says "Saved.".
+:::
+
+:::go
+A page's `SubmitFunc` returns a notification instead of a result. If you return `nil, nil` there, the page says "Saved.".
+:::
 
 :::warning
 A red toast doesn't undo what the handler already saved. To roll back, return an error and turn on :rust[`database_transactions`]:go[`DatabaseTransactions`] for the panel.
@@ -42,13 +48,13 @@ A red toast doesn't undo what the handler already saved. To roll back, return an
 
 ### Reporting work that's half done
 
-Suppose the card was charged, but the carrier couldn't print a label. Neither "done" nor "failed" is true. Use :rust[`partial`]:go[`action.Partial`] to list what worked and what didn't:
+Suppose the card was charged, but the carrier couldn't print a label. Neither "done" nor "failed" is true. Use :rust[`partial`]:go[`action.Partial`] to list what worked and what didn't. Each step is :rust[a text, or an `ActionStep::new`]:go[an `action.NewStep`] with the text to show:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/4]{meta='title="src/admin/actions/ship_with_carrier.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/results/admin/ship_with_carrier.go#actions/results/4]{meta='title="admin/ship_with_carrier.go"'}
 
-The toast is a warning titled "Done in part". Use :rust[`reason`]:go[`Reason`] to explain why a step failed. Save enough on the order to print the label later without charging the card again.
+The toast is a warning titled "Done in part". Use :rust[`reason`]:go[`Reason`] on a step to explain why it failed. Save enough on the order to print the label later without charging the card again.
 
 If your own code receives a result, :rust[`is_partial`]:go[`IsPartial`] tells you whether some steps are missing.
 
@@ -92,7 +98,7 @@ A script or an AI assistant may run your action and need more than a message. Us
 
 ::include[../../go/examples/shop/docs/actions/results/outcomes/outcomes.go#actions/results-and-undo/data]{meta='title="admin/book_pickup.go"'}
 
-The toast doesn't show them, but the user's browser receives them, so leave out anything private. If the values can't be written as JSON, the answer is `500`. In your own code, read them back with :rust[`data_value`]:go[`DataValue`].
+The [HTTP API](../ai-and-api/http-api.md) and the [MCP server](../ai-and-api/mcp-server.md) include these values in their answer. The panel doesn't send them to the browser, and the toast doesn't show them. Anyone who may run the action through the API can read them, so leave out anything private. If the values can't be written as JSON, the answer is `500`. In your own code, read them back with :rust[`data_value`]:go[`DataValue`].
 
 ### Reporting changes outside the record
 
@@ -102,17 +108,19 @@ Halogen compares the record before and after a run, so clients can see what chan
 
 ::include[../../go/examples/shop/docs/actions/results/outcomes/outcomes.go#actions/results-and-undo/changes]{meta='title="admin/move_product.go"'}
 
-Pass a name, a label, and the values before and after. Add :rust[`secret`]:go[`Secret`] to the change to hide both values. This only works while an action runs on one record, and returns an error anywhere else.
+Pass four values to :rust[`ActionChange::new`]:go[`action.NewChange`]: a name for your code, a label for people, the value before and the value after. The values may be anything that can be written as JSON. Add :rust[`secret`]:go[`Secret`] to the change to hide both values. This only works while an action runs on one record, and returns an error anywhere else.
 
 ## Showing the change right away [#optimistic]
 
-By default, a row changes once the server answers. If you already know the outcome, you may show it at once. Describe the change with :rust[`RowPatch`]:go[`action.NewRowPatch`] and pass it to :rust[`optimistic`]:go[`Optimistic`]:
+By default, a row changes once the server answers. If you already know the outcome, you may show it at once. Start with :rust[`RowPatch::new`]:go[`action.NewRowPatch`] and call :rust[`set`]:go[`Set`] for each column that changes. It takes the :rust[model's column]:go[field's pointer] and the value to show, and the two types must match. Pass the result to :rust[`optimistic`]:go[`Optimistic`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/optimistic-1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/results/optimistic/mark_as_shipped.go#actions/results/optimistic-1]{meta='title="admin/mark_as_shipped.go"'}
 
 The row says **Shipped** as soon as someone presses the button. The server's answer then replaces the guess. If the action fails, the row goes back to what it was.
+
+This change is the same for every record, so Halogen doesn't check whether someone edited the record first. If that matters, add [a version check](#requiring-the-version-the-user-saw).
 
 This works in lists, relation managers and table widgets. The action can't have fields or run on the queue. In a record's header there's no row to change.
 
@@ -144,7 +152,11 @@ Before a refund, the order should still be the one your team looked at. Use :rus
 
 ::include[../../go/examples/shop/docs/actions/results/optimistic/refund_order.go#actions/results/optimistic-4]{meta='title="admin/refund_order.go"'}
 
-The user sees "The order changed since you opened it." and may look again. In a [selection](bulk-actions.md), the changed order stays behind and the others go through. See [checking a version in an action](../resources/editing-records.md#checking-a-version-in-an-action) for more.
+This sample only shows the check. Its handler doesn't refund anything.
+
+The user sees "The order changed since you opened it." and may look again. A [bulk action](bulk-actions.md) skips orders that have changed and continues with the others.
+
+The panel sends the version for you. A request from your own code that leaves it out isn't checked. See [checking a version in an action](../resources/editing-records.md#checking-a-version-in-an-action) for more.
 
 ## Offering undo [#undo]
 
@@ -156,9 +168,13 @@ If your action changes fields that are on the resource's form, Halogen can put t
 
 The toast has an **Undo** button. For this action, the form needs both the status and the shipping time, or only one of them comes back.
 
-Only the person who ran the action can undo it. The offer works once and lasts ten minutes, or until the toast closes. After that, the answer is `404`.
+Only the person who ran the action can undo it. The offer works once and lasts ten minutes, or until the toast closes. After that, the answer is `404`. Anyone else who tries gets a `404` too.
 
-Before it restores anything, Halogen checks that the user may update the record, that the values are still valid and that nobody changed the record since. In a selection, it restores the records it can and lists the others.
+Before it restores anything, Halogen checks that the user may update the record, that the values are still valid and that nobody changed the record since. In a selection, it restores the records it can and counts the others.
+
+The records are restored in one transaction. If something unexpected fails, none of them change. A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.
+
+Hidden values, such as a password, can't come back. Halogen never keeps their old value.
 
 :::warning
 If you turn off version checks with :rust[`without_version_check`]:go[`WithoutVersionCheck`], undo may overwrite a change someone made after the action.
@@ -178,11 +194,15 @@ If cancelling an order also puts its items back in stock, write a second action 
 
 Add both actions to the resource. The second one must run on one record, without fields or a download. Halogen checks its policy before showing the button and again when someone presses it.
 
-Turn on :rust[`database_transactions`]:go[`DatabaseTransactions`] so that the stock and the status change together. If you use both kinds of undo, your own action wins.
+Reopening takes the items out of stock again. If someone bought them in the meantime, the action stops with "There isn't enough stock to reopen this order.". Turn on :rust[`database_transactions`]:go[`DatabaseTransactions`] so that the stock and the status change together.
+
+:rust[If the action is also `undoable`, the automatic undo wins whenever Halogen can offer it.]:go[If the action is also `Undoable`, your own action wins.] Use one of the two.
 
 ### Restoring a deleted record
 
-If your resource [keeps deleted records](../resources/deleting-records.md), add :rust[`RestoreAction`]:go[`action.NewRestoreAction`] to it. The toast after a delete then offers to restore the record, to anyone who may. After a bulk delete, it restores the records together.
+If your resource [keeps deleted records](../resources/deleting-records.md), the toast after a delete offers to restore the record to anyone who may. After a bulk delete, it restores the records together. You don't need to add anything for this.
+
+List :rust[`RestoreAction`]:go[`action.NewRestoreAction`] as well if your team should restore a record later. See [Deleting and restoring](built-in-actions.md#deleting-and-restoring).
 
 ## Available methods
 
@@ -198,8 +218,9 @@ If your resource [keeps deleted records](../resources/deleting-records.md), add 
 | File | `downloads`, `download` | `Downloads`, `action.Download` | Send a file. |
 | Button in a toast | `NotificationAction::run`, `close` | `RunURL`, `Close` | Run an action from a toast. |
 | Data | `data` | `Data` | Add values for scripts and assistants. |
-| Outside changes | `changed`, `secret` | `action.Changed`, `Secret` | Report a change Halogen can't see. |
+| Outside changes | `changed`, `ActionChange::new`, `secret` | `action.Changed`, `action.NewChange`, `Secret` | Report a change Halogen can't see. |
 | Instant change | `optimistic`, `optimistic_with` | `Optimistic`, `OptimisticFunc` | Change the row before the server answers. |
+| Columns to change | `RowPatch::new`, `set` | `action.NewRowPatch`, `Set` | List the values the row shows. |
 | Version check | `requires_version` | `RequiresVersion` | Stop if the record changed since the user saw it. |
 | Automatic undo | `undoable` | `Undoable` | Offer to restore the form's fields. |
 | Your own undo | `undo` | `Undo` | Offer an action that does the opposite. |

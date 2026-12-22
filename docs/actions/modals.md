@@ -70,6 +70,8 @@ An action's fields are the ones you know from [forms](../forms/index.md). :rust[
 
 You may use layouts, [conditions](../forms/conditional-fields.md) and [validation rules](../forms/validation.md) as in any form. Halogen can check a field while someone types without running the action.
 
+A select may find its options [as someone searches](../forms/select.md#search-on-the-server) or [from another field](../forms/select.md#options-that-depend-on-another-field). The server checks every value again when the action runs, including whether the select really offered it.
+
 A few things need a resource's own form:
 
 - An input has no table, so :rust[`unique`]:go[`Unique`] can't know where to look. Name the column with :rust[`unique_in`]:go[`UniqueIn`] instead.
@@ -78,7 +80,7 @@ A few things need a resource's own form:
 
 ### Filling in the current values
 
-Suppose an order went to the wrong customer. The modal should start with the customer it has. Use :rust[`fill_with`]:go[`FillFunc`] to fill the fields from the record:
+Suppose an order went to the wrong customer. The modal should start with the customer it has. Use :rust[`fill_with`]:go[`FillFunc`] to fill the fields from the record. :rust[Your function receives the record and the signed-in user]:go[Your function receives the context and the record] and returns the whole input:
 
 ::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/2]{meta='title="src/admin/actions/change_customer.rs"'}
 
@@ -120,19 +122,23 @@ If there are many fields, you may ask for them a few at a time. :rust[Use `steps
 
 The handler runs once, after the last step. The server validates every step again before that.
 
+This sample lets everyone place an order. In your own action, ask your policy whether the user may create one.
+
 :::rust
 An action has either `steps` or a `schema`. The panel won't start with both.
 :::
 
 ## Customizing the modal
 
-You may choose the icon, its color, the width and the alignment. This confirmation is small and centered, with a green parcel:
+Use :rust[`modal_icon`]:go[`ModalIcon`] to choose the icon beside the heading and :rust[`modal_icon_color`]:go[`ModalIconColor`] to color it. You may also set the width and the alignment. This confirmation is small and centered, with a green parcel:
 
 ::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/appearance]{meta='title="src/admin/actions/mark_as_shipped.rs" preview="A small Is the parcel packed? confirmation with a green parcel icon."'}
 
 ::include[../../go/examples/shop/docs/actions/modals/appearance/mark_as_shipped.go#actions/modals/appearance]{meta='title="admin/mark_as_shipped.go"'}
 
-By default, a red action shows a warning icon. A confirmation is medium wide and a modal with fields is wider, at `2xl`. Use :rust[`modal_width`]:go[`ModalWidth`] to change either. A :rust[`Small`]:go[`WidthSM`] modal is centered unless you set :rust[`modal_alignment`]:go[`ModalAlignment`].
+By default, the icon has the action's color. A red action shows a warning icon, and any other action shows none.
+
+A confirmation is medium wide, or `md`. A modal with fields, content or a [second button](#adding-another-button-to-the-modal) is wider, at `2xl`. A [side sheet](#sliding-in-from-the-side) is `md`, even with fields. Use :rust[`modal_width`]:go[`ModalWidth`] to change any of them. A :rust[`Small`]:go[`WidthSM`] modal is centered unless you set :rust[`modal_alignment`]:go[`ModalAlignment`].
 
 ### Sliding in from the side
 
@@ -168,13 +174,13 @@ The second action doesn't need a place in the row. It runs at the address of the
 
 ## Asking for a password
 
-Before a refund, you may want to be sure who is at the keyboard. Use :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`] to ask for the user's [password](../users/profile.md):
+Before a refund, you may want to be sure who is at the keyboard. Use :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`] to make users confirm their identity. They enter their [password](../users/profile.md#password-confirmation), or use their second factor if they have one:
 
 ::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-4]{meta='title="src/admin/actions/refund_order.rs" preview="A Refund confirmation for order 10265 with a warning icon, the line The customer gets back what they paid, and a red Refund button."'}
 
 ::include[../../go/examples/shop/docs/actions/modals/confirmation/refund_order.go#actions/modals/confirmation-4]{meta='title="admin/refund_order.go"'}
 
-This sample only notes the refund on the order. It doesn't contact a payment provider.
+This sample doesn't contact a payment provider. It cancels the order and replaces the order's notes with the refunded amount.
 
 Once confirmed, Halogen doesn't ask again for three hours. You may change that with :rust[`password_confirmation`]:go[`PasswordConfirmation`] on the panel. After confirming, the user presses the action again.
 
@@ -187,7 +193,7 @@ An action also has the [methods for its button](index.md#available-methods).
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Confirmation | `requires_confirmation` | `RequiresConfirmation` | Ask before the action runs. |
-| Password | `requires_password_confirmation` | `RequiresPasswordConfirmation` | Ask for a recent password. |
+| Password | `requires_password_confirmation` | `RequiresPasswordConfirmation` | Ask users to confirm their identity. |
 | Heading | `modal_heading`, `modal_heading_with` | `ModalHeading`, `ModalHeadingFunc` | Set the heading, or build it from the record. |
 | Description | `modal_description`, `modal_description_with` | `ModalDescription`, `ModalDescriptionFunc` | Set the text, or build it from the record. |
 | Submit button | `modal_submit_action_label` | `ModalSubmitActionLabel` | Name the button that runs the action. |

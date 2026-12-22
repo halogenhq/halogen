@@ -66,8 +66,7 @@
                             "requiresConfirmation": true,
                             "icon": "trash",
                             "color": "danger",
-                            "modalWidth": "md",
-                            "modalDescription": "Its invoices go with it."
+                            "modalWidth": "md"
                         }
                     ]
                 }

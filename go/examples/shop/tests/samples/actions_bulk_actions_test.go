@@ -51,7 +51,7 @@ func TestSaleRollsBackButCopyingUsesTheSelectedSlugs(t *testing.T) {
 	const list = "/admin/products"
 	browser := client.ActingAs(&manager).Client.From(list)
 	page := halogentest.CallBulkAction(browser, list, "put-on-sale", []any{active.Slug, draft.Slug}, bulk.Discount{Percent: 20})
-	halogentest.AssertNotification(t, page, halogen.NewNotification("Put on sale: done for 0, skipped 2.").
+	halogentest.AssertNotification(t, page, halogen.NewNotification("The sale didn't start").
 		Body(active.Name+" not attempted: "+draft.Name+" isn't in the store. "+draft.Name+" failed: "+draft.Name+" isn't in the store.").
 		Status(schema.StatusDanger))
 	saved := client.Find[models.Product](active.ID)

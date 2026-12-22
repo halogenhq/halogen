@@ -15,6 +15,8 @@ fn main() -> ExitCode {
 fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         ("actions/index/write-an-action-3", row_scene(actions::index::list_resource::record_actions(Actions::<app::admin::resources::OrderResource>::new()))),
+        ("actions/index/resource-headers", action_scene(actions::index::resource_headers::edit_header_actions(Actions::<app::admin::resources::OrderResource>::new()))),
+        ("actions/built-in-actions/customize", action_scene(actions::reference::name_delete_button::edit_header_actions(Actions::<app::admin::resources::OrderResource>::new()))),
         ("actions/index/trigger-label", action_scene(actions::index::trigger_label::view_header_actions(Actions::<app::admin::resources::OrderResource>::new()))),
         ("actions/index/trigger-styles", action_scene(actions::index::trigger_styles::view_header_actions(Actions::<app::admin::resources::OrderResource>::new()))),
         ("actions/index/trigger-size", action_scene(actions::index::trigger_size::view_header_actions(Actions::<app::admin::resources::OrderResource>::new()))),

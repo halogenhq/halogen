@@ -16,7 +16,7 @@ api:
 
 ## Introduction
 
-An action is a button that does one job, such as cancelling an order. It holds the button, the question it asks, the check of who may run it and the code that runs.
+An action is a button that does one job, such as cancelling an order. You define how the action looks, who may run it and what it does.
 
 For example, this action cancels an order after your team confirms:
 
@@ -82,6 +82,8 @@ Most actions run on one record. If yours doesn't, :rust[implement another trait]
 | The signed-in user | `PanelAction` | `action.Panel` | The user menu |
 | Values in an unsaved form | `FormAction` | `action.Form` | [A form](../forms/form-actions.md) |
 
+A form action runs on the server and changes the values on the page. If you only need to copy a value or fill one field from another, use :rust[`ClientAction`]:go[`action.NewSetClientAction` or `action.NewCopyClientAction`], which runs in the browser. In both cases, your team still has to save the form to keep the new values. See [Form actions](../forms/form-actions.md) for examples.
+
 ### Running an action without a record
 
 Suppose an admin wants to cancel every order that waited too long for payment. No single order is involved, so use a resource action:
@@ -120,7 +122,7 @@ Each place on a resource has its own method. Calling one replaces the default li
 |---|---|---|---|
 | Each row | `record_actions` | `RecordActions` | A menu with **Edit** and **Delete** |
 | Toolbar and selection bar | `toolbar_actions` | `ToolbarActions` | **Delete** for the selection |
-| Above the list | `index_header_actions` | `IndexHeaderActions` | **Import** and **Export**, if you set them up |
+| Above the list | `index_header_actions` | `IndexHeaderActions` | **Import** and **Export**, if you set them up and the toolbar doesn't have them |
 | Create page | `create_header_actions` | `CreateHeaderActions` | Nothing |
 | Edit page | `edit_header_actions` | `EditHeaderActions` | **View** and **Delete** |
 | View page | `view_header_actions` | `ViewHeaderActions` | **Edit** |
@@ -135,6 +137,20 @@ The panel checks at startup that each action fits its place. If you call `Withou
 :::
 
 You may list an action once in each place, counting the groups inside it. A [relation manager](../resources/managing-relationships.md) has lists of its own.
+
+### Adding actions to a header
+
+Four pages of a resource have a header. The list and the create page have no record, so their headers take resource actions and [links without a record](#list-header-links). The edit and view pages take actions that run on the open record:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/resource-headers]{meta='title="src/admin/resources/orders.rs" preview="The page of order 10265 with a Mark as shipped button and a three-dot button in its header."'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/admin/headers.go#actions/index/resource-headers]{meta='title="admin/orders.go"'}
+
+The demo shows the edit page. A header keeps **Delete** in the menu behind the three dots.
+
+:::rust
+The second argument of `index_header_actions` is the resource's `Configuration`. It's `&()` unless you [set one](../resources/labels-and-urls.md#registering-the-same-resource-twice). Use it if one resource is registered several times and each list needs its own buttons.
+:::
 
 ### Grouping actions in a menu
 
@@ -158,7 +174,7 @@ By default, a menu opens from a button with three dots. You may give the group a
 
 ::include[../../go/examples/shop/docs/actions/index/triggers/group.go#actions/index/group-trigger]{meta='title="admin/orders.go"'}
 
-The menu opens below the button and lines up with its end. Use :rust[`dropdown_placement`]:go[`DropdownPlacement`] to open it somewhere else. It's as wide as its longest label unless you set :rust[`dropdown_width`]:go[`DropdownWidth`]. To make a long menu scroll, set its height in pixels with :rust[`max_height`]:go[`MaxHeight`]:
+By default, the menu opens below the button, aligned with its trailing edge. Use :rust[`dropdown_placement`]:go[`DropdownPlacement`] to open it somewhere else. It's as wide as its longest label unless you set :rust[`dropdown_width`]:go[`DropdownWidth`]. To make a long menu scroll, set its height in pixels with :rust[`max_height`]:go[`MaxHeight`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/group-menu]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -218,7 +234,7 @@ On a narrow screen, the header moves most of its actions into a menu.
 
 ### Changing the size and icon position
 
-By default, a button is small. Use :rust[`size`]:go[`Size`] to change that and :rust[`outlined`]:go[`Outlined`] to draw a border. The icon comes before the label unless you move it with :rust[`icon_position`]:go[`IconPosition`]:
+By default, a button is medium in a header or toolbar, and small in a row or the selection bar. Use :rust[`size`]:go[`Size`] to change that and :rust[`outlined`]:go[`Outlined`] to draw a border. The icon comes before the label unless you move it with :rust[`icon_position`]:go[`IconPosition`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/trigger-size]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a very small outlined Mark as shipped button whose truck comes after the label."'}
 
@@ -250,6 +266,8 @@ To count something when the page opens, use :rust[`count_badge_with`]:go[`CountB
 
 If you return :rust[`None`]:go[`nil`], the button shows its fixed badge or none. Start the count with :rust[`scoped_query`]:go[`ScopedQuery`] so it only includes products the user can reach.
 
+The function receives the user, so its user type must be the one your resource or page has. The panel won't start with another type. An action you [add to every resource from the panel](../resources/listing-records.md#extend-several-lists) can't count this way. Give it a fixed :rust[`count_badge`]:go[`CountBadge`] instead.
+
 ### Changing the button for each record
 
 A row's action may read its record. For example, a button may say **Feature** or **Unfeature** depending on the product. Use :rust[`label_with`]:go[`LabelFunc`], :rust[`icon_with`]:go[`IconFunc`] and :rust[`color_with`]:go[`ColorFunc`], and :rust[`badge_with`]:go[`BadgeFunc`] for a badge:
@@ -258,7 +276,7 @@ A row's action may read its record. For example, a button may say **Feature** or
 
 ::include[../../go/examples/shop/docs/actions/index/definitions/toggle_featured.go#actions/index/per-record]{meta='title="admin/toggle_featured.go"'}
 
-Return :rust[`None`]:go[`nil`] from :rust[`badge_with`]:go[`BadgeFunc`] to leave the badge out. These methods work on record actions only.
+If :rust[`badge_with`]:go[`BadgeFunc`] returns :rust[`None`]:go[`nil`], the button falls back to its fixed badge. Without one, it shows no badge. These methods work on record actions only.
 
 ## Adding a keyboard shortcut
 
@@ -287,11 +305,11 @@ By default, an action disappears when :rust[`authorize`]:go[`Authorize`] denies 
 - :rust[`authorization_tooltip`]:go[`AuthorizationTooltip`] disables the button and shows the reason in a tooltip, as in the sample above.
 - :rust[`authorization_notification`]:go[`AuthorizationNotification`] keeps the button and shows the reason in a toast when someone presses it.
 
-Both use the message your policy returns. If it returns none, the action stays hidden unless you set :rust[`authorization_message`]:go[`AuthorizationMessage`]:
+Both use the message your policy returns. If it returns none, the action stays hidden unless you set :rust[`authorization_message`]:go[`AuthorizationMessage`]. This check only answers yes or no, so the action brings its own message:
 
-::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/denial-notification]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/denial-notification]{meta='title="src/admin/actions/archive_order.rs"'}
 
-::include[../../go/examples/shop/docs/actions/index/definitions/ship_with_reason.go#actions/index/denial-notification]{meta='title="admin/ship_order.go"'}
+::include[../../go/examples/shop/docs/actions/index/definitions/archive_order.go#actions/index/denial-notification]{meta='title="admin/archive_order.go"'}
 
 ## Linking to another page [#url-actions]
 
@@ -321,9 +339,9 @@ Halogen doesn't check where a link leads. The page it opens does that. To hide a
 
 ::include[../../go/examples/shop/docs/actions/placing-actions/urlactions/categories.go#actions/placing-actions/url-actions-3]{meta='title="admin/categories.go"'}
 
-### Linking from a list's header
+### Linking from a list's header [#list-header-links]
 
-A list's header has no record, so use :rust[`ResourceUrlAction` and add it with `add_resource_url`]:go[`action.NewResourceURLAction`]. The **Drafts** link in [Adding a badge](#adding-a-badge) opens the products list with a filter already set.
+The header of a list or a create page has no record, so use :rust[`ResourceUrlAction` and add it with `add_resource_url`]:go[`action.NewResourceURLAction`]. The **Drafts** link in [Adding a badge](#adding-a-badge) opens the products list with a filter already set.
 
 ### Adding a link beside a value
 
@@ -340,7 +358,7 @@ If two resources show the same model, you may write the action for any resource 
 :::
 
 :::go
-If two resources show the same model, both may list the same action:
+If two resources share the same model and user type, both may list the same action:
 :::
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-4]{meta='title="src/admin/actions/cancel_order.rs"'}
@@ -377,7 +395,7 @@ You can't use this method with [atomic bulk actions](bulk-actions.md), form acti
 
 ## Keeping an action's address
 
-Each action has an ID that appears in its address. By default, `MarkAsShipped` becomes `mark-as-shipped`. If you rename the type, you may keep the old ID:
+Each action has an ID that appears in its address. By default, `MarkAsShipped` becomes `mark-as-shipped`. If you rename the type, that address changes too. To keep the old ID, :rust[set it with `#[action(id = "...")]`]:go[pass it to `Name` in the definition]:
 
 ::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/reference/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 

@@ -49,9 +49,6 @@
                     "label": "Mark as shipped",
                     "requiresConfirmation": false,
                     "icon": "truck",
-                    "optimistic": {
-                        "status": "shipped"
-                    },
                     "deselectRecordsAfterCompletion": true
                 },
                 {

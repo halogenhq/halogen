@@ -44,14 +44,21 @@ Some built-in actions belong to one feature. The page of that feature shows how 
 | Action | Rust | Go | Read more |
 |---|---|---|---|
 | Export | `add_export`, `halogen::export::ExportBulkAction` | `NewExportAction`, `NewExportBulkAction` | [Exporting](../resources/exporting.md) |
-| Import | `add_import` | `NewImportAction` | [Exporting](../resources/exporting.md) |
+| Import | `add_import` | `NewImportAction` | [Importing](../resources/importing.md) |
 | Save a section | `SaveSectionAction` | `NewSaveSectionAction` | [Saving one section](../resources/editing-records.md#saving-one-section) |
 | Sign in as a user | `ImpersonateAction` | `accounts.NewImpersonateAction` | [Impersonation](../users/impersonation.md) |
 | Create a related record | `CreateAction` | `NewCreateAction` | [Relationships](../resources/managing-relationships.md) |
 | Attach and detach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | [Relationships](../resources/managing-relationships.md) |
 | Associate and dissociate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | [Relationships](../resources/managing-relationships.md) |
 
-An import asks the policy for `import`, or `create` if you have no import check. An export asks whether the user may list the records and export them.
+These actions check access in their own way:
+
+- An import asks the policy for `import`, or `create` if you have no import check.
+- An export asks whether the user may list the records and export them.
+- Saving a section asks for `update`, as the whole edit page does.
+- Signing in as a user needs :rust[`can_impersonate`]:go[`CanImpersonate`] on the person who does it. The other user must be allowed into the panel. Someone who can do it themselves is protected by default.
+- Creating a related record asks the related resource's policy for `create`.
+- Attaching, detaching, associating and dissociating ask the related resource's policy for `update`, for each record.
 
 ## Viewing and editing
 
@@ -80,13 +87,25 @@ A plugin may add a value that copies itself, such as a set of files. To leave it
 
 ## Deleting and restoring
 
-**Delete** asks for confirmation first. If your resource [keeps deleted records](../resources/deleting-records.md), you may also list **Restore** and **Delete for good**. Both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter).
+By default, **Delete** removes the record for good, so it asks for confirmation first. This is also true for a selection.
+
+If your resource [keeps deleted records](../resources/deleting-records.md), **Delete** runs right away, because the toast offers to restore the record. You may also list actions that restore a record or delete it permanently. Put the ones for a single record in the row and the `Bulk` ones in the toolbar:
+
+::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/listing-records/restore]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Ethan Carter selected and Restore, Delete and Force delete buttons above the table."'}
+
+::include[../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/listing-records/restore]{meta='title="admin/customers.go"'}
+
+In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter). **Restore** runs right away. A permanent delete always asks for confirmation.
 
 ## Customizing a built-in action
 
-A built-in action has the same methods as [your own](index.md#customizing-the-button). :rust[Pass a function to `add_with` to call them.]:go[Call them on the value the function returns.] The first sample changes the [text of the question](modals.md#confirmation) before a delete.
+A built-in action has the same methods as [your own](index.md#customizing-the-button). :rust[Pass a function to `add_with` to call them.]:go[Call them on the value the function returns.] For example, you may change the button that confirms a delete:
 
-The label and icon are the exception. The panel draws its own for every built-in action except the copy, impersonation and section actions, so a label you set there doesn't show. To change the words in the whole panel, use its [translations](../panels/languages.md).
+::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/built-in-actions/customize]{meta='title="src/admin/resources/orders.rs" preview="A confirmation to delete order 10265 with a red Yes, delete it button beside Cancel."'}
+
+::include[../../go/examples/shop/docs/actions/reference/builtinactions/customize.go#actions/built-in-actions/customize]{meta='title="admin/orders.go"'}
+
+Some texts are fixed. The panel writes the heading and description of a delete itself, so the ones you set there don't show. It also draws its own label and icon for every built-in action except the copy, impersonation and section actions. To change the words in the whole panel, use its [translations](../panels/languages.md).
 
 ### Replacing how it saves
 

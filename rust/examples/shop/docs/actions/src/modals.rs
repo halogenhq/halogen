@@ -675,10 +675,10 @@ pub mod appearance {
 }
 
 pub mod long_form {
-    use super::divide_input_steps::TakePhoneOrder;
     //#region actions/modals/long-form
     use halogen::action::Actions;
 
+    use crate::admin::actions::TakePhoneOrder;
     use crate::admin::resources::CustomerResource;
 
     fn record_actions(actions: Actions<CustomerResource>) -> Actions<CustomerResource> {
@@ -693,11 +693,11 @@ pub mod long_form {
 }
 
 pub mod slide_over {
-    use super::give_action_input::Restock;
     //#region actions/modals/slide-over
     use halogen::action::Actions;
     use halogen::schema::SlideOverPosition;
 
+    use crate::admin::actions::Restock;
     use crate::admin::resources::ProductResource;
 
     pub fn record_actions(actions: Actions<ProductResource>) -> Actions<ProductResource> {
