@@ -55,13 +55,38 @@
     }
 }
 
-/* The registry halves the fill in dark mode. The selector is the utility's own, so a selected state still wins over it. */
+/* A link in the text, which draws no focus of its own as a button, a menu's item or a stretched link does. */
+@layer base {
+    a:focus-visible,
+    summary:focus-visible {
+        @apply rounded-sm outline-2 outline-offset-2 outline-ring;
+    }
+}
+
+/* What the registry's own utilities set apart from the design system. Each rule weighs what the utility does. */
 @layer utilities {
+    /* Text is 12 or 14 px and never between. */
+    .text-\[0\.8rem\] {
+        @apply text-sm;
+    }
+
+    [data-slot='dialog-title'],
+    [data-slot='alert-dialog-title'],
+    [data-slot='card-title'] {
+        @apply text-section-title;
+    }
+
+    /* The ring alone shows the focus. Forced colors drop it and draw this outline. */
+    .focus-visible\:outline-1:focus-visible {
+        outline-color: transparent;
+    }
+
     /* The registry shades the page behind an overlay with a fixed black. */
     [data-slot$='-backdrop'] {
         background-color: var(--overlay);
     }
 
+    /* The registry halves the fill in dark mode. */
     @media (hover: hover) {
         .dark\:hover\:bg-muted\/50:is(.dark *):hover {
             background-color: var(--accent);
