@@ -67,7 +67,7 @@ export function Peek({ url, label, beside, className, children }: Props) {
             ) : (
                 <PopoverTrigger
                     className={cn(
-                        'relative hit-area min-w-0 cursor-default rounded-sm text-start underline decoration-muted-foreground/60 decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        'relative hit-area min-h-6 min-w-0 cursor-default rounded-sm text-start underline decoration-muted-foreground/60 decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         className,
                     )}
                     {...trigger}
