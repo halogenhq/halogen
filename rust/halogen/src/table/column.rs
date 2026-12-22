@@ -157,17 +157,17 @@ impl Column {
     }
 
     /// Whether the header sorts the table by the column.
-    pub fn is_sortable(&self) -> bool {
+    pub(crate) fn is_sortable(&self) -> bool {
         self.sortable
     }
 
     /// Whether the table's search looks in the column.
-    pub fn is_searchable(&self) -> bool {
+    pub(crate) fn is_searchable(&self) -> bool {
         self.searchable && self.globally_searched
     }
 
     /// Whether the column has a search of its own under its header, `search_columns[name]=..`.
-    pub fn is_searchable_individually(&self) -> bool {
+    pub(crate) fn is_searchable_individually(&self) -> bool {
         self.searchable && self.searchable_individually
     }
 
@@ -183,7 +183,7 @@ impl Column {
 
     /// Whether the table's search ignores case and accents in the column, as it does unless
     /// `without_search_folding` asks for the exact text.
-    pub fn is_search_folded(&self) -> bool {
+    pub(crate) fn is_search_folded(&self) -> bool {
         self.search_folded
     }
 
@@ -199,13 +199,13 @@ impl Column {
 
     /// Whether the cell writes the record's column, as a `ToggleColumn` or a `SelectColumn` does,
     /// through the column-update endpoint.
-    pub fn is_editable(&self) -> bool {
+    pub(crate) fn is_editable(&self) -> bool {
         self.editable
     }
 
     /// Whether the cell links to the page of the record that the column's relation relates, as
     /// [`url_to_related`](crate::table::TextColumn::url_to_related) makes it.
-    pub fn links_related(&self) -> bool {
+    pub(crate) fn links_related(&self) -> bool {
         self.links_related
     }
 
@@ -227,7 +227,7 @@ impl Column {
     }
 
     /// Whether the column shows what it computes from the record, rather than one of its attributes.
-    pub fn is_computed(&self) -> bool {
+    pub(crate) fn is_computed(&self) -> bool {
         matches!(self.source, Source::Computed)
     }
 
@@ -251,7 +251,7 @@ impl Column {
     }
 
     /// Whether the column shows only to the users whom its `visible_for` allows.
-    pub fn has_visibility_check(&self) -> bool {
+    pub(crate) fn has_visibility_check(&self) -> bool {
         self.visible_for.is_some()
     }
 

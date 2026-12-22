@@ -80,7 +80,7 @@ pub struct ImportedRow<'a> {
 
 /// How long a row of an import that resolves its record waits for another row of the same record,
 /// and holds the record's lock at most.
-pub const RECORD_LOCK_SECONDS: i64 = 60;
+pub(crate) const RECORD_LOCK_SECONDS: i64 = 60;
 
 /// The lock of the record whose `column` holds `value` among the records of the resource at `slug`,
 /// which a row of an import holds while it finds that record and updates or creates it: the rows of

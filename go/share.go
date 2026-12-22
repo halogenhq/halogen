@@ -180,12 +180,13 @@ func (p *panel) pageOf(ctx context.Context, r *web.Request, user auth.Authentica
 }
 
 type panelShell struct {
-	brand        schema.Panel
-	groups       []*navigation.Group
-	items        []*bind.NavigationItem
-	menu         [][]*bind.MenuItem
-	menuActions  map[*bind.MenuItem]*bind.Action
-	menuPosition schema.UserMenuPosition
+	brand          schema.Panel
+	declaredGroups *navigation.Builder
+	groups         []*bind.NavigationGroup
+	items          []*bind.NavigationItem
+	menu           [][]*bind.MenuItem
+	menuActions    map[*bind.MenuItem]*bind.Action
+	menuPosition   schema.UserMenuPosition
 	// registered holds the panel's resources and pages in the order that
 	// they were added, which places each page, and each cluster at its
 	// first member, in the sidebar.
@@ -281,7 +282,7 @@ func (s *panelShell) hasBadges(user auth.Authenticatable, targets []navigationTa
 	return slices.ContainsFunc(s.items, func(item *bind.NavigationItem) bool { return item.Target == nil && item.Badge != nil })
 }
 
-func group(ctx context.Context, declared []*navigation.Group, entries []navigationEntry) []schema.NavigationGroup {
+func group(ctx context.Context, declared []*bind.NavigationGroup, entries []navigationEntry) []schema.NavigationGroup {
 	slices.SortStableFunc(entries, func(a, b navigationEntry) int {
 		switch {
 		case a.item.Sort == nil && b.item.Sort == nil:
@@ -298,7 +299,7 @@ func group(ctx context.Context, declared []*navigation.Group, entries []navigati
 	labels := []i18n.Label{{}}
 	for _, group := range declared {
 		groups = append(groups, group.Schema(ctx))
-		labels = append(labels, group.Label())
+		labels = append(labels, group.Label)
 	}
 	for _, entry := range nest(entries) {
 		index := slices.IndexFunc(labels, func(label i18n.Label) bool { return label.English() == entry.group.English() })

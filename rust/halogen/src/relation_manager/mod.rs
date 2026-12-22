@@ -259,7 +259,7 @@ impl<U> RelationManager<U> {
 
     /// Whether the manager is a relation page, whose table shows on a page of its own rather than in
     /// a tab, and whose writes need the owner's `view` alone.
-    pub fn is_page(&self) -> bool {
+    pub(crate) fn is_page(&self) -> bool {
         self.page
     }
 
@@ -270,7 +270,7 @@ impl<U> RelationManager<U> {
     }
 
     /// Whether the manager's table comes with the page.
-    pub fn is_eager(&self) -> bool {
+    pub(crate) fn is_eager(&self) -> bool {
         self.eager
     }
 
@@ -292,7 +292,7 @@ impl<U> RelationManager<U> {
     }
 
     /// Whether the manager shows on the record's `page`, [`Operation::Edit`] or [`Operation::View`].
-    pub fn is_shown_on(&self, page: Operation) -> bool {
+    pub(crate) fn is_shown_on(&self, page: Operation) -> bool {
         self.hidden_on != Some(page)
     }
 
@@ -307,7 +307,7 @@ impl<U> RelationManager<U> {
 
     /// Whether the managers' tabs follow the form's, in one row of tabs
     /// ([`RelationManagers::combine_with_form_tabs`]).
-    pub fn is_combined_with_form_tabs(&self) -> bool {
+    pub(crate) fn is_combined_with_form_tabs(&self) -> bool {
         self.combined
     }
 }

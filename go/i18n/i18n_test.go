@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/langtest"
+	"halogenhq.dev/halogen/internal/localize"
 )
 
 func TestOutsideARequestTheLocaleIsEnglishAndTheZoneUTC(t *testing.T) {
@@ -23,11 +24,11 @@ func TestAContextKeepsItsLocaleZoneAndFormattingLocale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := i18n.WithTimezone(langtest.Words{}.In(t, "vi"), zone)
+	ctx := localize.WithTimezone(langtest.Words{}.In(t, "vi"), zone)
 	if i18n.Locale(ctx) != "vi" || i18n.FormattingLocale(ctx) != "vi" || i18n.Timezone(ctx).String() != "Asia/Ho_Chi_Minh" {
 		t.Errorf("the context is in %s, %s and %s", i18n.Locale(ctx), i18n.FormattingLocale(ctx), i18n.Timezone(ctx))
 	}
-	if got := i18n.FormattingLocale(i18n.WithFormattingLocale(ctx, "en-GB")); got != "en-GB" {
+	if got := i18n.FormattingLocale(localize.WithFormattingLocale(ctx, "en-GB")); got != "en-GB" {
 		t.Errorf("the formatting locale is %s", got)
 	}
 }

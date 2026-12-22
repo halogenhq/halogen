@@ -541,9 +541,10 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		editor.Extensions = append(editor.Extensions, extension.Name)
 	}
 	for _, color := range e.colors() {
-		problems = append(problems, color.Problems()...)
-		editor.TextColors = append(editor.TextColors, color.Schema())
-		rules.Colors = append(rules.Colors, color.Name())
+		offered, problem := color.BindTextColor()
+		problems = append(problems, problem)
+		editor.TextColors = append(editor.TextColors, offered)
+		rules.Colors = append(rules.Colors, offered.Name)
 	}
 	for _, tag := range e.mergeTags {
 		rules.MergeTags = append(rules.MergeTags, tag.Name)

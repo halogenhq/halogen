@@ -6,15 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"go.laravel.com/log"
 	"go.laravel.com/web"
-	"halogenhq.dev/halogen/internal/localize"
-)
 
-// The values are hidden, so they stay out of the logs, and the jobs that the request dispatches inherit them.
-const (
-	timezoneKey         = "halogen.timezone"
-	formattingLocaleKey = "halogen.formatting_locale"
+	"halogenhq.dev/halogen/internal/localize"
 )
 
 // ChosenLocale returns the locale that the user chose in the panel's user
@@ -42,11 +36,6 @@ func Locale(ctx context.Context) string {
 	return English
 }
 
-// WithTimezone returns a copy of ctx whose time zone is zone.
-func WithTimezone(ctx context.Context, zone *time.Location) context.Context {
-	return log.WithHidden(ctx, timezoneKey, zone.String())
-}
-
 // Timezone returns the time zone of ctx, such as a panel request's, which
 // the panel shows and reads dates in: the one that the panel's Timezone or
 // TimezoneFunc chose, or else UTC, as in a console command. A host's page
@@ -55,7 +44,7 @@ func WithTimezone(ctx context.Context, zone *time.Location) context.Context {
 //
 //	day := date.Of(meetup.StartsAt.In(i18n.Timezone(r)))
 func Timezone(ctx context.Context) *time.Location {
-	if name, ok := log.Hidden[string](ctx, timezoneKey); ok {
+	if name, ok := localize.Timezone(ctx); ok {
 		if zone, err := LoadZone(name); err == nil {
 			return zone
 		}
@@ -64,18 +53,13 @@ func Timezone(ctx context.Context) *time.Location {
 	return time.UTC
 }
 
-// WithFormattingLocale returns a copy of ctx whose formatting locale is tag.
-func WithFormattingLocale(ctx context.Context, tag string) context.Context {
-	return log.WithHidden(ctx, formattingLocaleKey, tag)
-}
-
 // FormattingLocale returns the BCP 47 locale that ctx, such as a panel
 // request's, writes its numbers, amounts of money and dates in, such as vi
 // or en-GB: the one that the panel's FormattingLocale or
 // FormattingLocaleFunc chose, or else its [Locale]. The renderer passes it
 // to Intl.NumberFormat and Intl.DateTimeFormat.
 func FormattingLocale(ctx context.Context) string {
-	if tag, ok := log.Hidden[string](ctx, formattingLocaleKey); ok && tag != "" {
+	if tag := localize.FormattingLocale(ctx); tag != "" {
 		return tag
 	}
 

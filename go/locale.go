@@ -385,9 +385,9 @@ func (l *languages) resolve(r *web.Request, user auth.Authenticatable) (context.
 			formatting = requested
 		}
 	}
-	ctx := l.carry(i18n.WithTimezone(lang.WithLocale(r, locale), zone))
+	ctx := l.carry(localize.WithTimezone(lang.WithLocale(r, locale), zone))
 	if formatting != "" {
-		ctx = i18n.WithFormattingLocale(ctx, formatting)
+		ctx = localize.WithFormattingLocale(ctx, formatting)
 	}
 
 	return ctx, nil

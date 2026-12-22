@@ -48,7 +48,7 @@ pub use columns::toggle_column::ToggleColumn;
 pub(crate) use count::{limited_total, reversed_window};
 pub use filter::{
     Constraint, Filter, FilterValue, FiltersFormPart, FiltersGrid, FiltersSection, IntoFiltersFormParts,
-    MAX_FILTER_DEPTH, MAX_FILTER_VALUES,
+    MAX_FILTER_VALUES,
 };
 pub(crate) use filter::{FiltersForm, filter, filter_modifiers, filters_form_problems, read_filter_key};
 pub use filters::custom::{HostFilter, Indicator};
@@ -66,11 +66,13 @@ pub use filters::trashed_filter::{Trashed, TrashedFilter};
 pub use filters::untranslated_filter::UntranslatedFilter;
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{CollapsiblePanel, ColumnGroup, IntoLayoutComponents, LayoutComponent, Part, Split, Stack};
-pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
+pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PaginationMode};
 pub use query::LazyStates;
 pub use reorder::ReorderColumn;
-pub use search::{IntoSearchColumns, MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchColumn, SearchMode};
-pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
+pub(crate) use search::MAX_RELATED_MATCHES;
+pub use search::{IntoSearchColumns, MAX_ENGINE_RESULTS, SearchColumn, SearchMode};
+pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget};
+pub(crate) use sort::{level_param, sort_param};
 pub(crate) use source::SourceOffer;
 pub(crate) use source::records_of;
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};

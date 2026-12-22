@@ -73,7 +73,7 @@ impl Filter {
     }
 
     /// Whether the filter shows whatever the user chose, which `always_visible` says.
-    pub fn is_always_visible(&self) -> bool {
+    pub(crate) fn is_always_visible(&self) -> bool {
         self.always_visible
     }
 
@@ -122,7 +122,7 @@ pub const MAX_FILTER_VALUES: usize = 1000;
 
 /// The most keys that a filter's value nests under its name, as `[0][or][1][0][value]` does in
 /// `filter[builder][0][or][1][0][value]`. The query string's keys that nest deeper are ignored.
-pub const MAX_FILTER_DEPTH: usize = 16;
+pub(crate) const MAX_FILTER_DEPTH: usize = 16;
 
 /// A filter's value in the query string: `filter[name]=value` holds one, a repeated
 /// `filter[name][]=value` a list, and `filter[name][key]=value` the values of the filter's fields by

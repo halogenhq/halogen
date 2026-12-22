@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -76,7 +77,7 @@ func TestAPickerComparesItsValueWithTodayAndNowInItsZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inHanoi := i18n.WithTimezone(ctx, hanoi)
+	inHanoi := localize.WithTimezone(ctx, hanoi)
 	fifth, err := date.Parse("2026-03-05")
 	if err != nil {
 		t.Fatal(err)

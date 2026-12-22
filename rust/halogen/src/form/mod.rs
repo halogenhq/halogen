@@ -325,13 +325,13 @@ impl FieldAccess {
 
     /// The value that the field's `default_with`, or the create page's URL, starts the user's create
     /// page with.
-    pub fn default_of(&self, field: &str) -> Option<&Value> {
+    pub(crate) fn default_of(&self, field: &str) -> Option<&Value> {
         self.defaults.get(field)
     }
 
     /// The values of the options of `field` that the user may see but not choose, as its
     /// `disabled_options_with` decides for them: none for a field that doesn't decide them for a request.
-    pub fn disabled_options_of(&self, field: &str) -> Option<&[String]> {
+    pub(crate) fn disabled_options_of(&self, field: &str) -> Option<&[String]> {
         self.disabled_options.get(field).map(Vec::as_slice)
     }
 
@@ -352,7 +352,7 @@ impl FieldAccess {
     }
 
     /// The modals that the relationship select `field` opens for the user.
-    pub fn select_modals(&self, field: &str) -> SelectModals {
+    pub(crate) fn select_modals(&self, field: &str) -> SelectModals {
         self.select_modals.get(field).copied().unwrap_or_default()
     }
 

@@ -41,7 +41,7 @@ func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder) *Pane
 				return nil
 			}
 
-			return &builtNavigation{groups: builder.Groups(), items: builder.BindItems()}
+			return &builtNavigation{groups: builder.BindGroups(), items: builder.BindItems()}
 		}
 	}
 
@@ -49,7 +49,7 @@ func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder) *Pane
 }
 
 type builtNavigation struct {
-	groups []*navigation.Group
+	groups []*bind.NavigationGroup
 	items  iter.Seq2[i18n.Label, *bind.NavigationItem]
 }
 
@@ -148,7 +148,7 @@ func (s *panelShell) targets(base string, resources []*resource, sidebar func(*s
 	return targets
 }
 
-func (s *panelShell) entries(ctx context.Context, user auth.Authenticatable, targets []navigationTarget) ([]navigationEntry, []*navigation.Group, error) {
+func (s *panelShell) entries(ctx context.Context, user auth.Authenticatable, targets []navigationTarget) ([]navigationEntry, []*bind.NavigationGroup, error) {
 	var entries []navigationEntry
 	add := func(entry navigationEntry, ok bool, err error) error {
 		if ok {

@@ -95,7 +95,7 @@ func (p *panel) tokenOffer(ctx context.Context, tenants []tenant.Current) (token
 	if err != nil {
 		return tokenOffer{}, err
 	}
-	offer.lifetimes = tokenLifetimes(p.ai.tokens.LongestLifetime())
+	offer.lifetimes = tokenLifetimes(p.ai.tokens.BindAccessTokens().MaxLifetime)
 
 	return offer, nil
 }

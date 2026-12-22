@@ -11,9 +11,6 @@ use crate::resource::BoxFuture;
 // Every attempt counts, before its answer is checked.
 const CHALLENGE_LIMIT: Limit = Limit::per_minute(5);
 
-/// A boxed [`MultiFactorAuthenticationProvider`], as a panel holds each of its providers.
-pub type BoxMultiFactorAuthenticationProvider<U> = Box<dyn MultiFactorAuthenticationProvider<U>>;
-
 /// A second factor of a panel's login: an authenticator app, codes by email, a passkey, or a host's
 /// own, such as codes by text message.
 ///

@@ -19,6 +19,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/names"
 )
 
@@ -162,10 +163,10 @@ func (o origin) routeParams(params ...any) []any {
 func (o origin) enter(ctx context.Context) context.Context {
 	ctx = lang.WithLocale(ctx, o.Locale)
 	if zone, err := i18n.LoadZone(o.Timezone); err == nil {
-		ctx = i18n.WithTimezone(ctx, zone)
+		ctx = localize.WithTimezone(ctx, zone)
 	}
 	if o.FormattingLocale != "" {
-		ctx = i18n.WithFormattingLocale(ctx, o.FormattingLocale)
+		ctx = localize.WithFormattingLocale(ctx, o.FormattingLocale)
 	}
 
 	return ctx

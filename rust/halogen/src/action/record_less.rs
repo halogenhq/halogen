@@ -243,7 +243,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     /// Whether the action destroys or unlinks what it runs on (see [`ActionDefinition::destructive`]).
-    pub fn is_destructive(&self) -> bool {
+    pub(crate) fn is_destructive(&self) -> bool {
         self.destructive
     }
 
