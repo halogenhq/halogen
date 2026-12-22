@@ -284,6 +284,8 @@ async function recoveryCode(page: Page, role: Role) {
         const context = await browser.newContext({ storageState: sessionFile(role) });
         await replaceRecoveryCodes(await context.newPage(), role);
         await context.close();
+        // The page was drawn when the user had no code left, without the button that asks for one.
+        await page.reload();
     }
     const [code, ...unspent] = readKept<string[]>(unspentRecoveryCodes())[role];
     keep(unspentRecoveryCodes(), role, unspent);
