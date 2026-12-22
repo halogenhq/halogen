@@ -53,94 +53,27 @@ jobs:
 
   rust:
     needs: copies
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
     permissions:
       contents: read
       packages: read
-      # The previous runs' reports.
       actions: read
-    services: &services
-      postgres:
-        image: ghcr.io/halogenhq/ci/postgres:19
-        credentials:
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: halogen_bench
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env: &env
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_bench
-      BENCH_ROWS: ${{ inputs.rows || '10000' }}
-      BENCH_OUT: ${{ github.workspace }}/bench/postgres.json
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-      - uses: ./.github/actions/setup-rust
-      # A report is kept only when its requests all succeeded, so the newest one is the baseline.
-      - id: baseline
-        if: github.event_name == 'schedule' || inputs.compare
-        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
-        with:
-          workflow: bench.yml
-          branch: main
-          workflow_conclusion: completed
-          name: bench-postgres
-          search_artifacts: true
-          path: baseline
-          if_no_artifact_found: warn
-      - run: cargo bench -p halogen-demo --bench panel --locked
-        working-directory: rust
-        env:
-          BENCH_BASELINE: ${{ steps.baseline.outputs.found_artifact == 'true' && format('{0}/baseline/postgres.json', github.workspace) || '' }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-postgres
-          path: bench/postgres.json
-          if-no-files-found: error
+    uses: ./.github/workflows/rust.yml
+    with:
+      round: bench
+      rows: ${{ inputs.rows || '10000' }}
+      compare: ${{ github.event_name == 'schedule' || inputs.compare }}
 
   go:
     needs: copies
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
     permissions:
       contents: read
       packages: read
       actions: read
-    services: *services
-    env: *env
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-      - uses: ./.github/actions/setup-go
-      - id: baseline
-        if: github.event_name == 'schedule' || inputs.compare
-        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
-        with:
-          workflow: bench.yml
-          branch: main
-          workflow_conclusion: completed
-          name: bench-go-postgres
-          search_artifacts: true
-          path: baseline
-          if_no_artifact_found: warn
-      - run: go test -tags bench ./bench -run '^$' -bench . -benchtime 10s -timeout 110m
-        working-directory: go/examples/demo
-        env:
-          BENCH_BASELINE: ${{ steps.baseline.outputs.found_artifact == 'true' && format('{0}/baseline/postgres.json', github.workspace) || '' }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-go-postgres
-          path: bench/postgres.json
-          if-no-files-found: error
+    uses: ./.github/workflows/go.yml
+    with:
+      round: bench
+      rows: ${{ inputs.rows || '10000' }}
+      compare: ${{ github.event_name == 'schedule' || inputs.compare }}
 
   build:
     if: inputs.suite == 'build'

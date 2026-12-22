@@ -98,6 +98,7 @@ Check formatting, lints and types for the areas you touched. Catching a failure 
 
 The only required check is `ci`. Auto-merge lands the pull request when it passes (D72, D73).
 
+- **Each language's jobs** are in a workflow of its name, such as `rust.yml`, which the workflows below call with a round: `lint`, `test`, `full`, `laravel` or `bench`. Another language adds its file and a call for each round.
 - **Pull requests** run the jobs for the affected areas. The frontend job builds the copies used by every backend job. Each language runs its lints and its tests, with its Forge on the engines that its guide names. The docs job checks links and pages.
 - **Pushes to `main`** run every job, one run at a time. Never cancel a run on `main`. Let it finish so its result tells us whether `main` is sound. The most recent push runs next.
 - **The `e2e` label** adds the browser suite and a trace against every Forge on PostgreSQL.

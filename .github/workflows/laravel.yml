@@ -1,30 +1,17 @@
 name: laravel
 
-# Both implementations on another Laravel than the minimum, which the lock file and go.mod hold and every other job tests.
-# full.yml calls it with the latest patch. Each week and by hand it takes the 0.x branches, which the next minor is cut
-# from (D75): a red run is that minor's port, to start before the release, and no release waits for it.
+# Both implementations on the frameworks' 0.x branches, which the next minor is cut from (D75), each week and by hand. A
+# red run is that minor's port, to start before the release, and no release waits for it. full.yml tests the latest patch.
 
 on:
   schedule:
     - cron: '0 5 * * 1'
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      laravel:
-        description: latest, the newest patch of Halogen's minor. The 0.x branches without it.
-        type: string
-        required: true
-      copies:
-        description: The name of this run's artifact of the copies.
-        type: string
-        required: true
 
 permissions: {}
 
 jobs:
-  # A caller has its own.
   copies:
-    if: ${{ !inputs.copies }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -36,102 +23,23 @@ jobs:
       - uses: ./.github/actions/build-copies
 
   rust:
-    name: rust (laravel-rust ${{ inputs.laravel || '0.x' }})
     needs: copies
-    if: ${{ !failure() && !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
     permissions:
       contents: read
       packages: read
-    services:
-      postgres:
-        image: ghcr.io/halogenhq/ci/postgres:19
-        credentials:
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: halogen
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
-      CONFIG: ${{ !inputs.laravel && format('{0}/.github/laravel-rust-0.x.toml', github.workspace) || '' }}
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-        with:
-          name: ${{ inputs.copies || 'copies' }}
-      - uses: ./.github/actions/setup-rust
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: cargo-nextest@0.9.152
-          fallback: none
-      - id: update
-        run: |
-          cargo update -p laravel-rust ${CONFIG:+--config "$CONFIG"}
-          if git diff --quiet -- Cargo.lock; then echo changed=false; else echo changed=true; fi >> "$GITHUB_OUTPUT"
-      # Cargo leaves out a patch whose version Halogen's requirement refuses, and would test the released crate instead.
-      - if: ${{ !inputs.laravel }}
-        run: cargo tree -p laravel-rust --depth 0 --config "$CONFIG" | grep rust-framework
-      # The compile-fail cases hold the lock file's wording. Two units build at a time: Shop's docs crates and the
-      # previews' targets expand up to about 20 resources each, which together outgrow a hosted runner.
-      - if: steps.update.outputs.changed == 'true'
-        run: >-
-          cargo nextest run --workspace --cargo-profile ci --build-jobs 2 --no-fail-fast ${CONFIG:+--config "$CONFIG"}
-          -E 'not (test(=ui_compile_fail) | binary(=compile_fail))'
+      actions: read
+    uses: ./.github/workflows/rust.yml
+    with:
+      round: laravel
+      laravel: 0.x
 
   go:
-    name: go (Laravel Go ${{ inputs.laravel || '0.x' }})
     needs: copies
-    if: ${{ !failure() && !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-        with:
-          name: ${{ inputs.copies || 'copies' }}
-      - uses: ./.github/actions/setup-go
-      # Shop, The Forge and its Redirects plugin require the module from its directory, so all four move together.
-      # `@patch` is the newest patch of the minor that go.mod requires.
-      - id: update
-        run: |
-          for module in . examples/shop examples/demo examples/demo/plugins/redirects; do
-            (cd "$module" && go get "go.laravel.com@$VERSION" && go mod tidy)
-          done
-          if git diff --quiet -- '*go.mod'; then echo changed=false; else echo changed=true; fi >> "$GITHUB_OUTPUT"
-        working-directory: go
-        env:
-          VERSION: ${{ inputs.laravel == 'latest' && 'patch' || '0.x' }}
-      # Each module runs whatever the others answer. The module's own tests register no driver and open no database.
-      - if: ${{ !cancelled() && steps.update.outputs.changed == 'true' }}
-        run: go test ./...
-        working-directory: go
-      - if: ${{ !cancelled() && steps.update.outputs.changed == 'true' }}
-        run: go test ./...
-        working-directory: go/examples/shop
-        env:
-          DATABASE_URL: 'sqlite::memory:'
-      - if: ${{ !cancelled() && steps.update.outputs.changed == 'true' }}
-        run: go test ./...
-        working-directory: go/examples/demo
-        env:
-          DATABASE_URL: 'sqlite::memory:'
-      - if: ${{ !cancelled() && steps.update.outputs.changed == 'true' }}
-        run: go test ./...
-        working-directory: go/examples/demo/plugins/redirects
-        env:
-          DATABASE_URL: 'sqlite::memory:'
+      packages: read
+      actions: read
+    uses: ./.github/workflows/go.yml
+    with:
+      round: laravel
+      laravel: 0.x
