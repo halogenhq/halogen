@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A field with a `derive_from` template follows its sources from a blank create form, whatever text the template has of its own'
+time: 2026-12-22T17:28:07.000000+07:00

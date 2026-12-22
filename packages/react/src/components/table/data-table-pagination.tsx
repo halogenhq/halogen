@@ -86,6 +86,8 @@ export function DataTablePagination({ records, table, searchCapped = false, labe
     const pager = previous || next;
     // A capped total knows no last page, whose number the links and the field would guess.
     const pages = capped === null ? numbered : null;
+    // Four buttons leave a phone no room for the words of two.
+    const turnLabel = cn(table.extremePaginationLinks && '@max-md:sr-only');
 
     return (
         <div ref={root} className="@container">
@@ -146,11 +148,11 @@ export function DataTablePagination({ records, table, searchCapped = false, labe
                                 onClick={() => previous && turn(previous)}
                             >
                                 <ChevronLeftIcon className="rtl:rotate-180" />
-                                {t('table.pagination.previous')}
+                                <span className={turnLabel}>{t('table.pagination.previous')}</span>
                             </Button>
                             {pages && (
                                 <>
-                                    <span className="px-1 @5xl:hidden">
+                                    <span className="px-1 @5xl:hidden @max-xs:px-0">
                                         {t('table.pagination.page', {
                                             page: pages.current_page,
                                             pages: Math.max(pages.last_page, 1),
@@ -173,7 +175,7 @@ export function DataTablePagination({ records, table, searchCapped = false, labe
                                 disabled={!next}
                                 onClick={() => next && turn(next)}
                             >
-                                {t('table.pagination.next')}
+                                <span className={turnLabel}>{t('table.pagination.next')}</span>
                                 <ChevronRightIcon className="rtl:rotate-180" />
                             </Button>
                             {table.extremePaginationLinks && 'last_page' in records && capped === null && (

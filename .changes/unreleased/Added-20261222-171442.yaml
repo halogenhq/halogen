@@ -1,0 +1,3 @@
+kind: Added
+body: 'In Go, `halogen:down` puts every panel in maintenance mode, with `--retry`, `--refresh`, `--secret` and `--with-secret`, and `halogen:up` brings them back. The readiness route, the HTTP API and the MCP server answer `503` meanwhile.'
+time: 2026-12-22T17:14:42.825573+07:00

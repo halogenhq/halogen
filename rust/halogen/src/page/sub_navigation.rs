@@ -72,7 +72,7 @@ pub(crate) enum SubPage<U> {
     Edit,
     Page(Arc<dyn AnyRecordPage<U>>),
     Relation(RelationManager<U>),
-    Nested { model: TypeId },
+    Nested { model: TypeId, relation: &'static str },
 }
 
 impl<R: ModelResource> SubNavigation<R>
@@ -105,7 +105,8 @@ where
     /// The relation manager `M` as a page of its own, at its relation's name under the record, as
     /// `posts/12/comments`: its table alone, whose rows' and header's actions run as they do in a
     /// manager's tab. The page's writes need the owner's `view` alone, and the related resource's
-    /// policy authorizes each of them.
+    /// policy authorizes each of them. An owner that the manager's `is_visible` hides it for has no
+    /// such page.
     pub fn relation<M>(self) -> Self
     where
         M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
@@ -121,6 +122,7 @@ where
     {
         self.push(SubPage::Nested {
             model: TypeId::of::<N::Model>(),
+            relation: N::RELATION,
         })
     }
 
@@ -175,7 +177,7 @@ impl<U> SubNavigationPage<U> {
 
 impl<U: PanelUser> SubNavigationPage<U> {
     /// What keeps the pages `pages` of the resource `owner` from booting: a page listed twice, a
-    /// record page's own problems, and a relation page whose manager shows for some owners only.
+    /// record page's own problems, and a relation page at one of the record's own routes.
     pub fn problems(pages: &[Self], owner: &str) -> Vec<String> {
         let mut problems = Vec::new();
         let mut seen: Vec<String> = Vec::new();
@@ -188,17 +190,16 @@ impl<U: PanelUser> SubNavigationPage<U> {
                     page.slug().to_owned()
                 }
                 SubPage::Relation(manager) => {
-                    let manager = manager.manager();
-                    if manager.has_visibility() {
+                    let slug = relation_slug(manager.manager().relationship());
+                    if is_record_segment(&slug) {
                         problems.push(format!(
-                            "{owner}'s relation page `{}` has `is_visible`, which a page of the record's \
-                             sub-navigation can't follow: show it as a tab of `relation_managers` instead",
-                            manager.relationship(),
+                            "{owner}'s relation page `{slug}` takes one of the record's own routes: show it as a tab \
+                             of `relation_managers` instead"
                         ));
                     }
-                    relation_slug(manager.relationship())
+                    slug
                 }
-                SubPage::Nested { model } => format!("{model:?}"),
+                SubPage::Nested { relation, .. } => relation_slug(relation),
             };
             if seen.contains(&key) {
                 problems.push(format!("{owner}'s sub-navigation lists `{key}` twice"));
@@ -276,18 +277,19 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 panel.trans("resources.pages.view.breadcrumb", &[]),
                 Some(Icon::Eye),
                 base.clone(),
-                can_view,
+                can_view && resource.authorization().has_view_page(),
                 active == ActivePage::View,
             ),
             SubPage::Edit => (
                 panel.trans("resources.pages.edit.breadcrumb", &[]),
                 Some(Icon::Pencil),
                 format!("{base}/edit"),
-                resource
-                    .authorization()
-                    .access(user, record, RecordAbility::Update)
-                    .await?
-                    .allowed(),
+                resource.authorization().has_edit_page()
+                    && resource
+                        .authorization()
+                        .access(user, record, RecordAbility::Update)
+                        .await?
+                        .allowed(),
                 active == ActivePage::Edit,
             ),
             SubPage::Page(page) => (
@@ -301,7 +303,10 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 let manager = manager.manager();
                 let allowed = can_view
                     && match panel.resource_of(manager.related_model()) {
-                        Some(related) => related.authorization().can_view_any(Some(user)).await?,
+                        Some(related) => {
+                            (!manager.has_visibility() || manager.bind(record, &**related)?.is_visible())
+                                && related.authorization().can_view_any(Some(user)).await?
+                        }
                         None => false,
                     };
                 (
@@ -312,7 +317,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                     active == ActivePage::Slug(&relation_slug(manager.relationship())),
                 )
             }
-            SubPage::Nested { model } => {
+            SubPage::Nested { model, .. } => {
                 let Some(nested) = panel.nested_resource_of(resource, *model) else {
                     continue;
                 };
@@ -350,7 +355,7 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
         .sub_navigation()
         .iter()
         .filter_map(|page| match page.kind {
-            SubPage::Nested { model } => panel.nested_resource_of(&**resource, model),
+            SubPage::Nested { model, .. } => panel.nested_resource_of(&**resource, model),
             _ => None,
         })
         .filter(|nested| nested.navigation().navigation_badge(user).is_some())

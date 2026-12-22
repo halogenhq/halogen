@@ -109,7 +109,8 @@ export function WithSelected({ children }: { children: (selected: SelectedRecord
     );
 }
 
-type DataCellProps = { column: Column; value: unknown; truncate?: boolean };
+// A `card` gives its title its own room, which a table's cell takes from its column.
+type DataCellProps = { column: Column; value: unknown; truncate?: boolean; card?: boolean };
 
 export function DataCell(props: DataCellProps) {
     const rows = use(RowsContext)!;
@@ -124,7 +125,7 @@ export function DataCell(props: DataCellProps) {
 
 // The row takes the focus, and Enter on it follows the link that the row's link column holds, as a click does.
 function valueCell(
-    { column, value, truncate }: DataCellProps,
+    { column, value, truncate, card }: DataCellProps,
     row: RowState,
     rows: RowsContextValue,
     action: ColumnAction | null,
@@ -156,7 +157,7 @@ function valueCell(
               )
             : undefined;
     const editable = isEditableColumn(column);
-    const title = column.name === rows.title;
+    const title = !card && column.name === rows.title;
     const ownClick = withoutClick(column) || editable || !!url;
     const cell = (
         <ColumnCell
@@ -168,7 +169,13 @@ function valueCell(
             truncate={truncate || title}
         />
     );
-    const kept = ownClick ? <div data-without-click="">{cell}</div> : cell;
+    const kept = ownClick ? (
+        <div data-without-click="" className="max-w-full min-w-0">
+            {cell}
+        </div>
+    ) : (
+        cell
+    );
     if (!title) return kept;
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
     // its text cuts itself with an ellipsis, which a box around its lines can't draw. The padding holds the outline of a

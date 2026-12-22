@@ -334,8 +334,6 @@ type Panel struct {
 	// TopNavigation is whether the navigation shows in the topbar, each group as a menu of its items,
 	// rather than in the sidebar, which then opens over the page only below its breakpoint.
 	TopNavigation *bool `json:"topNavigation,omitzero"`
-	// UnsavedChangesAlerts is whether leaving a form with unsaved changes asks first.
-	UnsavedChangesAlerts *bool `json:"unsavedChangesAlerts,omitzero"`
 	// UserMenu is the user menu of a logged-in member, or none when the panel has none.
 	UserMenu *UserMenu `json:"userMenu,omitzero"`
 	// WithoutBreadcrumbs is whether the pages leave out their breadcrumbs.
@@ -355,6 +353,8 @@ type Panel struct {
 	// WithoutTopbar is whether the pages leave out the topbar, whose breadcrumbs then head the page's
 	// content.
 	WithoutTopbar *bool `json:"withoutTopbar,omitzero"`
+	// WithoutUnsavedChangesAlerts is whether leaving a form with unsaved changes asks nothing first.
+	WithoutUnsavedChangesAlerts *bool `json:"withoutUnsavedChangesAlerts,omitzero"`
 }
 
 // PanelTenant is the current tenant of a panel with tenants, such as the publication whose posts

@@ -233,18 +233,19 @@ func calendar(t testing.TB) []conformance.Parts {
 }
 
 func tableQuery(t testing.TB) []conformance.Parts {
-	grouped := func(p *post) *table.Table {
-		return table.New(table.NewTextColumn(&p.Title).Sortable(), table.NewTextColumn(&p.Status).Sortable()).Groups(table.NewGroup(&p.Status).Label("Status").Collapsible())
+	grouped := func(by func(*table.Group) *table.Group) conformance.Parts {
+		return conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title).Sortable(), table.NewTextColumn(&p.Status).Sortable()).Groups(by(table.NewGroup(&p.Status).Label("Status")))
+		}))}
 	}
-	sorted := conformance.Parts{Resource: new(listOf(t, grouped))}
-	collapsed := conformance.Parts{Resource: new(listOf(t, grouped))}
 	tabs := conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title)).Tabs(table.NewTab("all").Label("All"),
 			table.NewTab("drafts").Label("Drafts").Filter(&p.Status, "draft").BadgeCount().BadgeColor(schema.ColorWarning)).DefaultTab("drafts")
 	}))}
 	return []conformance.Parts{
-		sorted,
-		collapsed,
+		grouped((*table.Group).Collapsible),
+		grouped((*table.Group).Collapsible),
+		grouped((*table.Group).Collapsed),
 		tabs,
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title).Searchable(), table.NewTextColumn(&p.Status).SearchableIndividually()).SearchDebounce(250 * time.Millisecond)

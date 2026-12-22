@@ -72,7 +72,7 @@ Your handler may find that a record needs nothing, or can't be changed. Return :
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/outcomes/orders.go#actions/bulk-actions/skip]{meta='title="admin/refund_selected.go"'}
 
-The toast groups the records by reason. It shows up to three reasons and names up to three records for each. Records with any other reason are counted together without it. Any other error also counts as a failure.
+The toast groups the records by reason. It shows up to three reasons and names up to three records for each. Records with any other reason are counted together without it. Any other error also counts as a failure. If it has a status such as `409`, its message is the reason.
 
 ### Understanding the result
 
@@ -114,6 +114,8 @@ Sometimes you need all the records together, for example to send one email to ma
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/4]{meta='title="src/admin/actions/email_customers.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/admin/email_customers.go#actions/bulk-actions/4]{meta='title="admin/email_customers.go"'}
+
+Your message is the whole toast, and Halogen doesn't count the records it left out. Without a message of your own, the toast counts them as usual.
 
 The list holds only the customers this user may write to. All of them are in memory at once, so keep the selection to a sensible size.
 

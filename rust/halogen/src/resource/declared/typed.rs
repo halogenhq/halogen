@@ -9,6 +9,7 @@ use crate::activity_log::ActivityReach;
 use crate::console::doctor::Inspection;
 use crate::discussions::DiscussionKey;
 use crate::export::QueuedExport;
+use crate::global_search::SearchText;
 use crate::import::QueuedImport;
 use crate::navigation::Badge;
 use crate::records::search::FoundRecord;
@@ -163,7 +164,7 @@ pub trait TypedResource<U>: Send + Sync {
         &'a self,
         resource: Declared<'a, U>,
         user: &'a U,
-        search: &'a str,
+        search: SearchText<'a>,
     ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
         let _ = (resource, user, search);
         Box::pin(async { Ok(None) })
@@ -174,7 +175,7 @@ pub trait TypedResource<U>: Send + Sync {
         &'a self,
         resource: Declared<'a, U>,
         user: &'a U,
-        search: &'a str,
+        search: SearchText<'a>,
         parent: &'a dyn crate::Resource<U>,
     ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
         let _ = (resource, user, search, parent);
@@ -186,7 +187,7 @@ pub trait TypedResource<U>: Send + Sync {
         &'a self,
         resource: Declared<'a, U>,
         user: &'a U,
-        search: &'a str,
+        search: SearchText<'a>,
         withheld: &'a [&'static str],
     ) -> BoxFuture<'a, Vec<FoundRecord>> {
         let _ = (resource, user, search, withheld);

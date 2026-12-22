@@ -1,0 +1,26 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "sku",
+                "label": "SKU",
+                "required": false,
+                "pattern": "^[\\p{L}\\p{M}\\p{N}_\\-]+$"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "sku": "AUD-1001"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

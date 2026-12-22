@@ -23,7 +23,7 @@ In JavaScript, `@halogenhq/core/assistant` has [functions for these requests](#u
 |---|---|
 | `conversationsUrl` | Where the conversations are, such as `/admin/assistant/conversations`. |
 | `description` | A text for the first screen. |
-| `suggestions` | Questions to start with. The server sends up to four, and the contract allows six. |
+| `suggestions` | Questions to start with. There are at most four. |
 | `keyBindings` | The shortcuts, separated by spaces. The default is `mod+j`. |
 | `screensUrl` | Where the saved [screens](../ai-and-api/assistant-screens.md) are. |
 | `canShareScreens` | Whether the user may share a screen with others. |
@@ -94,7 +94,7 @@ const { toolName, input, result } = await toolCall(url, id, callId)
 
 ## Sending a message
 
-A message is a text of up to 10,000 characters, and it can't be blank. Count the spaces at its start and end as well:
+A message is a text of up to 10,000 characters, and it can't be blank. The server drops the spaces at its start and end before it counts:
 
 ```json
 { "text": "Which orders need attention?" }

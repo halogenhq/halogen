@@ -23,6 +23,7 @@ describe('TextareaField', () => {
         controlled('', (props) => <TextareaField component={component} {...props} />);
         const textarea = screen.getByLabelText('Title');
         expect(textarea.getAttribute('cols')).toBe('60');
+        expect(textarea.style.width).toBe('calc(60ch + 2px + 1.25rem)');
         expect(textarea.getAttribute('data-gramm')).toBe('false');
         expect(textarea.getAttribute('data-enable-grammarly')).toBe('false');
     });

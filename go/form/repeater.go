@@ -95,8 +95,8 @@ func (f itemForm) bind(what string) (boundItems, error) {
 }
 
 type listCounts struct {
-	minItems   int
-	maxItems   int
+	minItems   *int
+	maxItems   *int
 	processing int
 }
 
@@ -116,11 +116,11 @@ type list struct {
 
 func (l list) listRules() []validation.Rule {
 	own := []validation.Rule{itemsCap{max: l.processing}, rule.List}
-	if l.minItems > 0 {
-		own = append(own, rule.Min(l.minItems))
+	if l.minItems != nil {
+		own = append(own, rule.Min(*l.minItems))
 	}
-	if l.maxItems > 0 {
-		own = append(own, rule.Max(l.maxItems))
+	if l.maxItems != nil {
+		own = append(own, rule.Max(*l.maxItems))
 	}
 
 	return own
@@ -148,7 +148,7 @@ type Repeater struct {
 	table         []*TableColumn
 	compact       bool
 	grid          *schema.Responsive[int]
-	defaultItems  int
+	defaultItems  *int
 	itemLabel     func(probe *bind.Probe) (bind.Field, error)
 	itemNumbers   bool
 	extraActions  func(probe *bind.Probe) []Action
@@ -230,7 +230,7 @@ func (r *Repeater) Grid(columns int) *Repeater {
 // MinItems requires at least count items. A form without a value starts
 // with count items.
 func (r *Repeater) MinItems(count int) *Repeater {
-	r.minItems = count
+	r.minItems = new(count)
 
 	return r
 }
@@ -239,7 +239,7 @@ func (r *Repeater) MinItems(count int) *Repeater {
 // count items of the item form's defaults, or MinItems when that is more.
 // An edit page shows the record's items, however few.
 func (r *Repeater) DefaultItems(count int) *Repeater {
-	r.defaultItems = count
+	r.defaultItems = new(count)
 
 	return r
 }
@@ -247,7 +247,7 @@ func (r *Repeater) DefaultItems(count int) *Repeater {
 // MaxItems allows at most count items. The renderer stops offering to add
 // one once there are count.
 func (r *Repeater) MaxItems(count int) *Repeater {
-	r.maxItems = count
+	r.maxItems = new(count)
 
 	return r
 }
@@ -319,7 +319,7 @@ func (r *Repeater) WithoutReordering() *Repeater {
 // ReorderableWithButtons gives each item buttons that move it up and down
 // too.
 func (r *Repeater) ReorderableWithButtons() *Repeater {
-	r.reorderableWithButtons = true
+	r.withoutReordering, r.reorderableWithButtons = false, true
 
 	return r
 }
@@ -461,11 +461,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		collapsible: &repeater.Collapsible, collapsed: &repeater.Collapsed,
 	})
 	setFlags(map[**bool]bool{&repeater.ItemNumbers: r.itemNumbers, &repeater.Compact: r.compact, &repeater.Simple: r.simple})
-	for value, count := range map[**int]int{&repeater.MinItems: r.minItems, &repeater.MaxItems: r.maxItems, &repeater.DefaultItems: r.defaultItems} {
-		if count > 0 {
-			*value = new(count)
-		}
-	}
+	repeater.MinItems, repeater.MaxItems, repeater.DefaultItems = r.minItems, r.maxItems, r.defaultItems
 	for _, c := range r.table {
 		repeater.Table = append(repeater.Table, c.column)
 	}
@@ -490,7 +486,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		return props, nil
 	}
 	input := resolved.input
-	input.Items = &bind.Items{Kinds: []bind.ItemKind{{Inputs: form.inputs}}, MaxItemsForProcessing: r.processing}
+	input.Items = &bind.Items{Kinds: []bind.ItemKind{{Inputs: form.inputs}}, MaxItemsForProcessing: new(r.processing)}
 	input.Wire = reflect.TypeFor[[]any]()
 	switch {
 	case r.joinRows != nil:
@@ -521,8 +517,9 @@ func (r *Repeater) requestOwnProps() func(ctx context.Context) (map[string]any, 
 }
 
 func (r *Repeater) checkCounts(name string) error {
-	if r.maxItems > 0 && max(r.minItems, r.defaultItems) > r.maxItems {
-		return fmt.Errorf("the %s repeater starts with %d items, but holds at most %d", name, max(r.minItems, r.defaultItems), r.maxItems)
+	starts := max(optional.Value(r.minItems), optional.Value(r.defaultItems))
+	if r.maxItems != nil && starts > *r.maxItems {
+		return fmt.Errorf("the %s repeater starts with %d items, but holds at most %d", name, starts, *r.maxItems)
 	}
 
 	return nil

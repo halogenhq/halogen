@@ -10,7 +10,7 @@ use laravel::validation::InvalidInput;
 use crate::auth::confirmation;
 use crate::auth::multi_factor_authentication::{self as mfa, PasskeyManagement};
 use crate::auth::timebox::Timebox;
-use crate::events::{LoggedIn, dispatch_security};
+use crate::events::{Lockout, LoggedIn, LoginFailed, LoginFailure, dispatch_security};
 use crate::http::handlers::auth::{TURN_SECONDS, throttled};
 use crate::http::handlers::dashboard;
 use crate::panel::AnyPanel;
@@ -19,6 +19,9 @@ use crate::{Panel, PanelId, PanelUser};
 const FIELD: &str = "credential";
 
 const PATH: &str = "/login/passkey";
+
+// An assertion names its passkey, not a login.
+const LOGIN: &str = "passkey";
 
 pub(crate) const ENDPOINTS_PATH: &str = "/.well-known/passkey-endpoints";
 
@@ -70,16 +73,29 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         .block(TURN_SECONDS.seconds())
         .get(async || {
             if let Err(too_many) = rate_limit::check(&bucket, limit).await? {
+                dispatch_security(Lockout {
+                    panel: panel.path.to_string(),
+                    login: LOGIN.to_owned(),
+                    ip: request.ip().to_string(),
+                })
+                .await;
                 return Err(throttled(&panel, FIELD, &too_many));
             }
-            if let Some(user) = passkeys
+            let reason = match passkeys
                 .finish_login(&panel.path, &session_id, &sent.credential)
                 .await?
-                && panel.access.rule.check(&user).await?.allowed()
             {
-                return Ok(Ok(user));
-            }
+                Some(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
+                denied => LoginFailure::of(denied.as_ref()),
+            };
             rate_limit::hit(&bucket, limit).await?;
+            dispatch_security(LoginFailed {
+                panel: panel.path.to_string(),
+                login: LOGIN.to_owned(),
+                reason,
+                ip: request.ip().to_string(),
+            })
+            .await;
             let refusal = InvalidInput::new().with(FIELD, panel.trans("auth.login.passkey.failed", &[]));
             Ok(Err(laravel::Error::from(refusal)))
         })

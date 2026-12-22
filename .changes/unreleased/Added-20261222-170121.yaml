@@ -1,0 +1,3 @@
+kind: Added
+body: A component or a page that throws, or whose code doesn't load, shows a notice with **Try again** in its place, and the rest of the panel goes on.
+time: 2026-12-22T17:01:21.842499+07:00

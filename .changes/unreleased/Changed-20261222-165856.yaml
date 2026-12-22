@@ -1,0 +1,3 @@
+kind: Changed
+body: In Go, the rows of a record store have a menu of the actions that the store supports, and Delete runs on selected rows, without `ToolbarActions`.
+time: 2026-12-22T16:58:56.357114+07:00

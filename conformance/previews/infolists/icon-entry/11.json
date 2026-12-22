@@ -1,0 +1,54 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "IconEntry",
+                "name": "contact_channels",
+                "label": "Contact channels",
+                "icons": [
+                    {
+                        "value": "email",
+                        "icon": "mail"
+                    },
+                    {
+                        "value": "sms",
+                        "icon": "message-square"
+                    },
+                    {
+                        "value": "phone",
+                        "icon": "phone"
+                    }
+                ],
+                "labels": [
+                    {
+                        "value": "email",
+                        "label": "Email"
+                    },
+                    {
+                        "value": "sms",
+                        "label": "SMS"
+                    },
+                    {
+                        "value": "phone",
+                        "label": "Phone"
+                    }
+                ],
+                "wrap": true
+            }
+        ]
+    },
+    "record": {
+        "id": 2,
+        "name": "Ethan Carter",
+        "email": "ethan.carter@example.com",
+        "country": "United States",
+        "contact_channels": [
+            "email",
+            "sms"
+        ]
+    }
+}

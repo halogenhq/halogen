@@ -194,6 +194,7 @@ An error comes back as the result of a tool, with one of these codes:
 | `invalid` | Correct the values named in `fields`. |
 | `not_found` | Check the resource and the key. The record may be out of the user's reach. |
 | `forbidden` | The user's policy refuses it. |
+| `refused` | The record can't be changed or deleted right now. The message says why, such as other records that still use it. |
 | `subscription_required` | The tenant needs a [subscription](../users/tenant-domains-and-billing.md#billing). |
 | `stale` | Read the record again and compare. |
 | `expired_cursor` | Start the list again. |

@@ -1,0 +1,3 @@
+    /// Set the user's `{{ column }}`.
+    #[arg(long)]
+    {{ column }}: bool,

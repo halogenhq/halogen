@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -41,6 +42,22 @@ func TestAColumnCarriesItsSummariesIntoTheSchema(t *testing.T) {
 	}
 	if fee := bound.Summaries["fee"]; len(fee) != 2 || !fee[0].Integer {
 		t.Errorf("the list sums the fees as %+v", fee)
+	}
+}
+
+func TestADecimalSumsUpAndAveragesAndItsAverageIsADecimal(t *testing.T) {
+	type invoice struct {
+		ID    int64           `json:"id"`
+		Total numeric.Decimal `json:"total"`
+	}
+	probe, i := bindProbe[invoice]()
+	bound, err := table.New(table.NewTextColumn(&i.Total).Summarize(table.NewSum(), table.NewAverage(), table.NewRange())).
+		Filters(table.NewQueryBuilder().Constraints(table.NewNumberConstraint(&i.Total))).BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summaries := bound.Summaries["total"]; len(summaries) != 3 {
+		t.Errorf("the total has the summaries %v", summaries)
 	}
 }
 

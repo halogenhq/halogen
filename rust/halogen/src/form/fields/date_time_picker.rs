@@ -239,20 +239,25 @@ impl<M, V> DateTimePicker<M, V> {
     /// Rejects dates before `date`. The browser's picker doesn't offer them either. An instant's date
     /// is its date in the picker's [`timezone`](Self::timezone), or else in the panel's, a wall
     /// time's date is its own, and after [`without_time`](Self::without_time), the instant's date
-    /// is its date in UTC, which is the date picked. Each call adds a bound, so the latest of them holds.
+    /// is its date in UTC, which is the date picked.
     pub fn min_date(mut self, date: civil::Date) -> Self {
-        self.spec.min_date = self.spec.min_date.max(Some(date));
+        self.spec.min_date = Some(date);
         let bound = Bound::new(Limit::Min(date), &self.spec.zone);
-        self.spec.field.rules_mut().add(RuleKind::MinDate, Rule::custom(bound));
+        self.spec
+            .field
+            .rules_mut()
+            .replace(RuleKind::MinDate, Rule::custom(bound));
         self
     }
 
-    /// Rejects dates after `date`, as [`min_date`](Self::min_date) rejects dates before it. Each call
-    /// adds a bound, so the earliest of them holds.
+    /// Rejects dates after `date`, as [`min_date`](Self::min_date) rejects dates before it.
     pub fn max_date(mut self, date: civil::Date) -> Self {
-        self.spec.max_date = Some(self.spec.max_date.map_or(date, |max| max.min(date)));
+        self.spec.max_date = Some(date);
         let bound = Bound::new(Limit::Max(date), &self.spec.zone);
-        self.spec.field.rules_mut().add(RuleKind::MaxDate, Rule::custom(bound));
+        self.spec
+            .field
+            .rules_mut()
+            .replace(RuleKind::MaxDate, Rule::custom(bound));
         self
     }
 
@@ -806,15 +811,15 @@ mod tests {
     }
 
     #[test]
-    fn bounds_hint_the_strictest_dates() {
+    fn a_bound_set_again_replaces_the_first() {
         let picker = DatePicker::new(Post::EXPIRES_ON)
             .min_date(civil::date(2026, 1, 1))
             .min_date(civil::date(2025, 1, 1))
             .max_date(civil::date(2026, 12, 31))
             .max_date(civil::date(2027, 6, 30));
         let picker = schema(picker);
-        assert_eq!(picker["minDate"], json!("2026-01-01"));
-        assert_eq!(picker["maxDate"], json!("2026-12-31"));
+        assert_eq!(picker["minDate"], json!("2025-01-01"));
+        assert_eq!(picker["maxDate"], json!("2027-06-30"));
     }
 
     #[test]

@@ -45,6 +45,17 @@ func LabelOf[T Words](words T) Label {
 	return Label{text: any(words).(string)}
 }
 
+// Labeled is a value with a label, such as a constant of an enum type, which
+// EnumOptions offers and EnumLabels shows:
+//
+//	func (k Kind) Label() string {
+//		return map[Kind]string{KindImage: "Image", KindVideo: "Video"}[k]
+//	}
+type Labeled[T Words] interface {
+	comparable
+	Label() T
+}
+
 // LabelWith returns text with the value of each of its :name placeholders,
 // given as pairs of a name and a value, as lang.Get takes them:
 //

@@ -1,18 +1,19 @@
 import {
+    builtinName,
+    isPanelUrl,
     isSafeUrl,
+    pathOf,
     readJson,
     removeStorage,
     SINGLE_KEYS,
     writeJson,
     type Action,
     type RecordActionState,
-    isPanelUrl,
-    pathOf,
 } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { shortcuts } from '@ui-sdk/react/shortcuts';
 import { useEffect, useId, useRef, useSyncExternalStore, type RefObject } from 'react';
-import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
+import { actionLabel } from '@/components/actions/builtin-actions';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 

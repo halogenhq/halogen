@@ -22,6 +22,7 @@ use crate::navigation::NavigationParent;
 use crate::resource::BoxFuture;
 #[cfg(feature = "dev-mcp")]
 use crate::resource::ResourceDevelopment;
+use crate::resource::engine::deletes::in_use;
 use crate::resource::engine::facts::RecordFacts;
 use crate::resource::engine::writes::{WriteFacts, field_changes};
 use crate::resource::{
@@ -238,7 +239,11 @@ impl<R: StoreResource> StoreParts<R> {
             if can(Capability::Delete) {
                 group = group.add::<DeleteAction>();
             }
-            Actions::new().group(group)
+            if pages.edit || can(Capability::Delete) {
+                Actions::new().group(group)
+            } else {
+                Actions::new()
+            }
         });
         let toolbar_actions = declaration.toolbar_actions.take().unwrap_or_else(|| {
             if can(Capability::Delete) {
@@ -329,6 +334,7 @@ impl<R: StoreResource> StoreParts<R> {
             record_pages: RecordPages {
                 view: pages.view,
                 edit: pages.edit,
+                update: can(Capability::Update),
                 delete: can(Capability::Delete),
             },
             has_pages: true,
@@ -414,19 +420,7 @@ fn problems<R: StoreResource>(
     parts: &ResourceParts<R::User>,
 ) -> Vec<String> {
     let record_lists = [&parts.record_actions, &parts.edit_actions, &parts.view_actions];
-    let lists = |builtin: BuiltinActionName| record_lists.iter().any(|actions| actions.has_builtin(builtin));
     let mut problems = Vec::new();
-    for (builtin, action, page, opt_out) in [
-        (BuiltinActionName::Edit, "EditAction", pages.edit, "without_edit_page"),
-        (BuiltinActionName::View, "ViewAction", pages.view, "without_view_page"),
-    ] {
-        if lists(builtin) && !page {
-            problems.push(format!(
-                "{name} lists `{action}`, which opens the page that `{opt_out}` leaves out: remove the action, or \
-                 the opt-out"
-            ));
-        }
-    }
     let uses = StoreUse {
         view: pages.view,
         create: pages.create,
@@ -673,13 +667,11 @@ pub async fn delete_record<R: StoreResource>(
     let changes = field_changes(&facts, &R::form(), Some(&erased), None)?;
     match using {
         Some(using) => {
-            trace
-                .write(using.call(ErasedRecord::owned(&slug, record), user))
-                .await?
+            in_use(trace.write(using.call(ErasedRecord::owned(&slug, record), user)).await).await?;
         }
         None => {
             let store = laravel::resolve::<R::Store>().await?;
-            trace.write(store.delete(&super::record_key(&record)?, user)).await?;
+            in_use(trace.write(store.delete(&super::record_key(&record)?, user)).await).await?;
         }
     }
     if let Some((hook, record)) = deleted {

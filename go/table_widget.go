@@ -74,7 +74,7 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 	if defaults.WithoutPagination {
 		limit = defaults.Limit
 		if limit == 0 {
-			limit = int(*query.PerPage)
+			limit = resource.resolved.list.PageSize(query)
 		}
 	}
 	scoped := resource.withinParents(r, resource.scoped(r))

@@ -2,7 +2,6 @@ package accountflows
 
 import (
 	"testing"
-	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
@@ -45,7 +44,7 @@ func TestProblemsCollectInvalidSettingsBeforeMountingRoutes(t *testing.T) {
 	flows.GuestAccess = true
 	flows.Impersonation = true
 	flows.EmailChangeVerification = true
-	flows.ConfirmationTimeout = -time.Second
+	flows.ConfirmationTimeout = 0
 	flows.SocialProviders = []*accounts.Provider{accounts.NewProvider(social.GitHub), accounts.NewProvider(social.GitHub), accounts.NewProvider("not a provider"), nil}
 	if problems := flows.Problems(true, "email"); len(problems) != 7 {
 		t.Errorf("expected seven configuration errors, got %v", problems)

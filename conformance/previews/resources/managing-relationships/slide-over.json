@@ -71,18 +71,22 @@
       "filters": [],
       "recordActions": [
         {
-          "name": "edit",
-          "label": "Edit",
-          "icon": "pencil",
-          "requiresConfirmation": false
-        },
-        {
-          "name": "delete",
-          "label": "Delete",
-          "icon": "trash",
-          "color": "danger",
-          "requiresConfirmation": true,
-          "modalWidth": "md"
+          "group": [
+            {
+              "name": "edit",
+              "label": "Edit",
+              "icon": "pencil",
+              "requiresConfirmation": false
+            },
+            {
+              "name": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "color": "danger",
+              "requiresConfirmation": true,
+              "modalWidth": "md"
+            }
+          ]
         }
       ],
       "toolbarActions": [],

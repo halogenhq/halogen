@@ -59,7 +59,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
     if (disabled) return <ReadOnlyChoice label={labels[chosen] ?? placeholder} />;
     if (column.searchableOptions === true)
         return (
-            <CellControl error={error}>
+            <CellControl error={error} fills>
                 <Combobox<string>
                     announcement={announcement}
                     items={items.map((item) => item.value)}
@@ -102,7 +102,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
         );
 
     return (
-        <CellControl error={error}>
+        <CellControl error={error} fills>
             <Select items={items} value={chosen} onValueChange={choose} disabled={disabled}>
                 <SelectTrigger
                     size="sm"
@@ -179,7 +179,7 @@ function RelationshipCell({
     if (disabled) return <ReadOnlyChoice label={labelFor(chosen)} />;
 
     return (
-        <CellControl error={error}>
+        <CellControl error={error} fills>
             <Combobox<string>
                 {...related.props}
                 announcement={announcement}

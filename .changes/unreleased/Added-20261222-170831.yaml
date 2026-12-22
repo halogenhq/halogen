@@ -1,0 +1,3 @@
+kind: Added
+body: 'In Go, `ValidationMessage` replaces the message of every text rule: `form.RuleKindAlphaDash`, `form.RuleKindStartsWith`, `form.RuleKindUUID` and the rest.'
+time: 2026-12-22T17:08:31.426525+07:00

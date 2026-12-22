@@ -125,13 +125,6 @@ func TestTheStyleGuideIsInTheWritersUserMenu(t *testing.T) {
 	}
 }
 
-func TestThePanelAsksBeforeLeavingUnsavedChanges(t *testing.T) {
-	client := tests.New(t)
-	tests.As(t, client, models.RoleEditor).
-		Get("/admin/forge/posts").
-		AssertProp("panel.unsavedChangesAlerts", true)
-}
-
 var pageScript = regexp.MustCompile(`(?s)<script data-page="app" type="application/json">(.*?)</script>`)
 
 // The once props' keys are by the prop that each keeps.

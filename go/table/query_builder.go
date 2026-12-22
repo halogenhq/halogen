@@ -16,12 +16,14 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/date"
+	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -460,13 +462,19 @@ func (c *NumberConstraint) Nullable() *NumberConstraint {
 	return c
 }
 
+func isDecimal(t reflect.Type) bool {
+	kind, ok := rows.KindOf(t)
+
+	return ok && kind == rows.KindDecimal
+}
+
 func (c *NumberConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error) {
 	var whole, unsigned bool
 	field, shown, operators, err := c.resolve(probe, schema.QueryConstraintKindNumber,
 		[]schema.QueryOperator{schema.QueryOperatorIsMin, schema.QueryOperatorIsMax, schema.QueryOperatorEquals},
 		func(t reflect.Type) bool {
 			whole, unsigned = t.Kind() <= reflect.Uintptr, t.Kind() >= reflect.Uint && t.Kind() <= reflect.Uintptr
-			return t.Kind() >= reflect.Int && t.Kind() <= reflect.Float64
+			return isNumber(t)
 		})
 	ops := map[schema.QueryOperator]bind.ConstraintOp{
 		schema.QueryOperatorIsMin: bind.ConstraintGe, schema.QueryOperatorIsMax: bind.ConstraintLe, schema.QueryOperatorEquals: bind.ConstraintEq,
@@ -486,7 +494,9 @@ func (c *NumberConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstr
 			return wholeConstraint(field.Column, unsigned, op, text, number), true
 		}
 		compared := any(number)
-		if number == math.Trunc(number) && math.Abs(number) < 1<<53 {
+		if exact, err := numeric.Parse(strings.TrimSpace(value.Value)); err == nil && isDecimal(field.Type) {
+			compared = exact
+		} else if number == math.Trunc(number) && math.Abs(number) < 1<<53 {
 			compared = int64(number)
 		}
 		return bind.Constraint{Column: field.Column, Op: op, Values: []any{compared}}, true
@@ -666,7 +676,7 @@ func (c *SelectConstraint) Options(options ...form.SelectOption) *SelectConstrai
 
 // EnumOptions sets the choices to values, such as constants of an enum type,
 // labelled by their Label method, as a select filter's EnumOptions does.
-func (c *SelectConstraint) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectConstraint {
+func (c *SelectConstraint) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *SelectConstraint {
 	return c.Options(enumOptions[E, T](values)...)
 }
 

@@ -124,7 +124,7 @@ You may also place the fields one by one. This form puts the address and the pas
 
 ::include[../../go/examples/shop/docs/users-and-access/login/customize-auth-pages/arrange/login.go#users-and-access/login/customize-auth-pages-3]{meta='title="admin/login.go"'}
 
-Every form needs the login and the password. :rust[Nobody can log in without them, so try the form after you change it.]:go[If one is missing, your application doesn't start and tells you which.] You may leave out "Remember me". By default, the form has one column.
+Every form needs the login and the password. If one is missing, your application doesn't start and tells you which. You may leave out "Remember me". By default, the form has one column.
 
 ### Asking for something else
 

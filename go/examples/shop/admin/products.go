@@ -127,8 +127,8 @@ func Products() *Resource[models.Product] {
 					form.NewSection("Status").Schema(
 						form.NewToggleButtons(&p.Status).
 							EnumOptions(models.ProductStatuses...).
-							Colors(statusButtonColors(models.ProductStatuses)).
-							Icons(statusIcons(models.ProductStatuses)).
+							EnumColors(models.ProductStatuses...).
+							EnumIcons(models.ProductStatuses...).
 							Default(models.ProductStatusDraft).
 							Grouped().
 							HiddenLabel(),
@@ -168,8 +168,8 @@ func Products() *Resource[models.Product] {
 					ColumnSpanFull(),
 				entries.NewTextEntry(&p.Status).
 					Badge().
-					Labels(statusLabels(models.ProductStatuses)...).
-					Colors(statusColors(models.ProductStatuses)...),
+					EnumLabels(models.ProductStatuses...).
+					EnumColors(models.ProductStatuses...),
 				entries.NewIconEntry(&p.Featured).
 					Boolean().
 					Labels(table.ValueLabel(true, "On the home page"), table.ValueLabel(false, "Not featured")),

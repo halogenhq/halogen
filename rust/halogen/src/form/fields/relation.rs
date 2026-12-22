@@ -249,27 +249,6 @@ impl<M> CheckboxList<M, RelatedKeys> {
 }
 
 impl FormSpec {
-    /// The options of the relationship field `field` for `search`: the first page of the records of
-    /// `related`, its related model's resource, that the field offers, without the record whose
-    /// route key is `record` when the field ignores the record being edited. None when `field`
-    /// isn't a relationship field.
-    pub async fn relationship_options<U: Sync>(
-        &self,
-        user: &U,
-        field: &str,
-        related: &dyn Resource<U>,
-        search: Option<&str>,
-        record: Option<&str>,
-    ) -> laravel::Result<Vec<SelectOption>> {
-        let Some(options) = self.relationship(field) else {
-            return Ok(Vec::new());
-        };
-        let mut options = options.clone();
-        options.set_search(search);
-        options.set_except(record);
-        Ok(related.reads().record_options(user, &options).await?.into_items())
-    }
-
     /// The options of the records of `related` whose keys are `values`, among those that the
     /// relationship field `field` offers, which one `in (..)` query reads: for each value, in order,
     /// its record's option, or none when there is no such record. Each is none when `field` isn't a

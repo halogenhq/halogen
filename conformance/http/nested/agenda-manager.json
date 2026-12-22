@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The WebAssembly meetup's View page lists its programme in the Agenda manager, before the issues that lead with the meetup, which is the nested Agenda list under the meetup: the same slots in the same order, and a slot that opens read-only under its own meetup alone, so one of its slots is not found under the year-end social. The edit form writes the slots itself, so the edit page has no Agenda manager and its endpoints are not found there.",
+    "description": "The WebAssembly meetup's View page lists its programme in the Agenda manager, before the issues that lead with the meetup, which is the nested Agenda list under the meetup: the same slots in the same order, and a slot that opens read-only under its own meetup alone, so one of its slots is not found under the year-end social. Its toolbar's export has the editors' own words, in the editor's Vietnamese, and icon. The edit form writes the slots itself, so the edit page has no Agenda manager and its endpoints are not found there.",
     "persona": "editor",
     "steps": [
         {
@@ -37,6 +37,16 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": {
+                    "resource": {
+                        "table": {
+                            "toolbarActions": [
+                                { "name": "export", "label": "Xuất chương trình", "icon": "printer", "$etc": true },
+                                { "name": "delete", "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
                     "records": {
                         "data": [
                             { "id": 17, "$etc": true },

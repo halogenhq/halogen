@@ -28,6 +28,10 @@ export type ImageFormat = Pick<
     | 'wrap'
 >;
 
+// An entry's images or colors stay on one line unless the entry wraps them, or its place is a phone's.
+export const NARROW_VALUES =
+    '@container w-full min-w-0 @max-md:[&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full';
+
 export function ImageValue({
     format,
     value,
@@ -54,7 +58,10 @@ export function ImageValue({
     const ring = format.ring ?? RING;
 
     return (
-        <span className={cn('inline-flex items-center', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')}>
+        <span
+            data-cell-values=""
+            className={cn('inline-flex items-center', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')}
+        >
             {shown.map((url, index) => (
                 <img
                     key={index}

@@ -126,6 +126,7 @@ func (p *panel) passkeyLogin(r *web.Request) *web.Response {
 	err = cache.Lock("halogen.login.turn:"+network, loginTurn).BlockRun(r, loginTurn, func(context.Context) error {
 		if _, err := rate.Check(r, bucket, limit); err != nil {
 			if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+				dispatch(r, Lockout{Panel: p.path, Login: passkeyFactor, IP: r.IP()})
 				lockedOut = web.Invalid("credential", p.throttled(r, tooMany.RetryAfter))
 				return nil
 			}
@@ -143,7 +144,12 @@ func (p *panel) passkeyLogin(r *web.Request) *web.Response {
 			}
 		}
 
-		return rate.Hit(r, bucket, limit)
+		if err := rate.Hit(r, bucket, limit); err != nil {
+			return err
+		}
+		dispatch(r, LoginFailed{Panel: p.path, Login: passkeyFactor, Reason: refusalOf(found), IP: r.IP()})
+
+		return nil
 	})
 	if err != nil {
 		return web.Fail(err)

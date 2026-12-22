@@ -119,8 +119,8 @@ func (a *Accounts) Problems(tenants bool, login string) []error {
 	if a.GuestAccess && tenants {
 		problems = append(problems, errors.New("halogen: a guest belongs to no tenant: drop GuestAccess from the panel with tenants"))
 	}
-	if a.ConfirmationTimeout < 0 {
-		problems = append(problems, errors.New("halogen: PasswordConfirmation needs a non-negative timeout"))
+	if a.ConfirmationTimeout < time.Second {
+		problems = append(problems, fmt.Errorf("halogen: PasswordConfirmation(%s) is over before the action that asks for it runs: give it at least a second", a.ConfirmationTimeout))
 	}
 	if a.EmailChangeVerification {
 		if _, ok := a.users.New().(accounts.HasEmailChangeVerification); !ok {

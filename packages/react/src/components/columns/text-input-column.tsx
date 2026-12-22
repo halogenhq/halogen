@@ -36,7 +36,7 @@ export function TextInputColumnCell({ column, value, write }: ColumnCellProps<Te
     const color = (icon: Color | null | undefined) => icon && colorClass(icon, 'solidText');
 
     return (
-        <CellControl error={error}>
+        <CellControl error={error} fills>
             <InputGroup aria-disabled={disabled || undefined} className={cn('h-control-sm min-w-32', fieldSurface)}>
                 <InputGroupInput
                     type={column.type ?? 'text'}

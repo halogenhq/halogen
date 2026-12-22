@@ -258,6 +258,12 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `so only one would be reachable` | Give the page or the resource another slug. |
 :::
 
+### Pages that a resource leaves out
+
+| Message | What to do |
+|---|---|
+| :rust[`which opens the page that` … `leaves out`]:go[`which opens the View page that WithoutViewPage leaves out`] | Remove the action from the list of buttons, or keep the page. |
+
 ### Related records
 
 A field or a table that shows records of another model needs a resource for that model. The resource decides which of them a user may see. If one is missing, the message names the place that needs it:
@@ -441,6 +447,16 @@ One mistake has no message. If your panel has no home dashboard, it starts but s
 
 `read one another in a cycle` means that two fields wait for each other. For example, each is visible only when the other is filled. Remove one of the two [conditions](../forms/conditional-fields.md).
 
+A slider's :rust[`set a min_value below its max_value`]:go[`lowest value` … `isn't below its highest`] means that it has no room to move. Remember that it ends at 100 unless you change it.
+
+## Infolists
+
+| Message | What to do |
+|---|---|
+| `isn't one of` … `record actions` | Add the action to :rust[`record_actions` or `view_header_actions`]:go[`RecordActions` or `ViewHeaderActions`] as well. |
+| `reads from no disk` | Call :rust[`disk`]:go[`Disk`] before you check that the files exist. |
+| `two sparklines of` | Keep one line for each relationship and date. For another, load the numbers with :rust[`SparklineEntry::loaded`]:go[`NewLoadedSparklineEntry`] under a name of its own. |
+
 ## Tables
 
 ### Columns, filters and actions
@@ -454,6 +470,8 @@ One mistake has no message. If your panel has no home dashboard, it starts but s
 | `no page may hold more` | Choose smaller pages, or raise :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]. |
 | `relates several records` | Link or peek through a relationship that leads to one record. |
 | `only one nested under a parent record` | Add a resource for that model that isn't nested. For a link, you may also write it yourself. |
+| `two columns` … `keep one` | Show each column once. For the same value in another form, use a calculated column with a name of its own. |
+| :rust[`can't poll more often than once a second`]:go[`more often than once a second`] | Choose a longer interval for the list. |
 | `can't peek at the related record` … `with an infolist` | Add an infolist to the resource of the related model. |
 | `has no entry of` | Choose the entries of :rust[`peek_with`]:go[`PeekFunc`] from the infolist of the related resource. |
 | `chooses no entry` | Choose an entry, or use :rust[`peek`]:go[`Peek`] to show them all. |

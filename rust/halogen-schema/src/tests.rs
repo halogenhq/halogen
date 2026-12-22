@@ -239,14 +239,14 @@ fn the_panel_shares_its_brand_name_and_navigation() {
     assert_eq!(panel["timezone"], json!("Asia/Ho_Chi_Minh"));
     assert_eq!(panel["formattingLocale"], json!("vi-VN"));
     assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
-    assert!(panel.get("userMenu").is_none() && panel.get("unsavedChangesAlerts").is_none());
+    assert!(panel.get("userMenu").is_none() && panel.get("withoutUnsavedChangesAlerts").is_none());
     assert!(panel.get("defaultThemeMode").is_none() && panel.get("withoutThemeSwitcher").is_none());
     assert!(panel.get("hasNavigationBadges").is_none() && panel.get("creatableResources").is_none());
     assert_eq!(panel["density"], json!("comfortable"));
 }
 
 #[test]
-fn the_panel_shares_its_user_menu_and_its_unsaved_changes_alerts() {
+fn the_panel_shares_its_user_menu_and_what_it_leaves_out() {
     let panel = round_trip(Panel {
         user_menu: Some(UserMenu {
             position: UserMenuPosition::Sidebar,
@@ -261,7 +261,7 @@ fn the_panel_shares_its_user_menu_and_its_unsaved_changes_alerts() {
         default_theme_mode: ThemeMode::Dark,
         density: Density::Compact,
         without_theme_switcher: true,
-        unsaved_changes_alerts: true,
+        without_unsaved_changes_alerts: true,
         ..Panel::default()
     });
     assert_eq!(panel["density"], json!("compact"));
@@ -274,7 +274,7 @@ fn the_panel_shares_its_user_menu_and_its_unsaved_changes_alerts() {
     );
     assert_eq!(panel["defaultThemeMode"], json!("dark"));
     assert_eq!(panel["withoutThemeSwitcher"], json!(true));
-    assert_eq!(panel["unsavedChangesAlerts"], json!(true));
+    assert_eq!(panel["withoutUnsavedChangesAlerts"], json!(true));
 }
 
 #[test]

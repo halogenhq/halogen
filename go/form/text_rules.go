@@ -21,8 +21,8 @@ const (
 
 type textRules[F any] struct {
 	self      F
-	maxLength int
-	minLength int
+	maxLength *int
+	minLength *int
 	patterns  []string
 	checks    []validation.Rule
 	// The setters whose rules read text, which a number's column can't take.
@@ -33,7 +33,7 @@ type textRules[F any] struct {
 // MaxLength limits the value to length characters, in the browser and in the
 // panel's validation.
 func (r *textRules[F]) MaxLength(length int) F {
-	r.maxLength = length
+	r.maxLength = new(length)
 
 	return r.self
 }
@@ -41,7 +41,7 @@ func (r *textRules[F]) MaxLength(length int) F {
 // MinLength requires at least length characters, in the browser and in the
 // panel's validation.
 func (r *textRules[F]) MinLength(length int) F {
-	r.minLength = length
+	r.minLength = new(length)
 
 	return r.self
 }
@@ -49,7 +49,7 @@ func (r *textRules[F]) MinLength(length int) F {
 // Length requires exactly length characters, as MinLength and MaxLength
 // together do.
 func (r *textRules[F]) Length(length int) F {
-	r.minLength, r.maxLength = length, length
+	r.minLength, r.maxLength = new(length), new(length)
 
 	return r.self
 }
@@ -228,11 +228,11 @@ func (r *textRules[F]) compiles(pattern string) bool {
 
 func (r *textRules[F]) lengthRules() []validation.Rule {
 	var own []validation.Rule
-	if r.minLength > 0 {
-		own = append(own, rule.Min(r.minLength))
+	if r.minLength != nil {
+		own = append(own, rule.Min(*r.minLength))
 	}
-	if r.maxLength > 0 {
-		own = append(own, rule.Max(r.maxLength))
+	if r.maxLength != nil {
+		own = append(own, rule.Max(*r.maxLength))
 	}
 
 	return own
@@ -255,11 +255,11 @@ func (r *textRules[F]) pattern() *string {
 }
 
 func (r *textRules[F]) lengths() (minimum, maximum *int64) {
-	if r.minLength > 0 {
-		minimum = new(int64(r.minLength))
+	if r.minLength != nil {
+		minimum = new(int64(*r.minLength))
 	}
-	if r.maxLength > 0 {
-		maximum = new(int64(r.maxLength))
+	if r.maxLength != nil {
+		maximum = new(int64(*r.maxLength))
 	}
 
 	return minimum, maximum

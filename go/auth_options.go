@@ -136,7 +136,7 @@ func (p *Panel[U]) EmailChangeVerification() *Panel[U] {
 }
 
 // PasswordConfirmation sets how long a user's password confirmation lasts,
-// three hours unless set, for every change of their second factors and for
+// three hours unless set and at least a second, for every change of their second factors and for
 // the pages and actions that require one. A user with a second factor
 // confirms with it, and one whose AuthPassword is empty and who has no
 // second factor by logging in.

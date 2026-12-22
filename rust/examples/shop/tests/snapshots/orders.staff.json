@@ -419,7 +419,15 @@
         "alignment": "end",
         "numeric": {
           "currency": "USD"
-        }
+        },
+        "summarizers": [
+          {
+            "kind": "sum"
+          },
+          {
+            "kind": "average"
+          }
+        ]
       },
       {
         "component": "TextColumn",
@@ -481,6 +489,16 @@
                 "value": "cancelled",
                 "label": "Cancelled"
               }
+            ]
+          },
+          {
+            "name": "total",
+            "label": "Total",
+            "kind": "number",
+            "operators": [
+              "is_min",
+              "is_max",
+              "equals"
             ]
           },
           {

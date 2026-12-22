@@ -211,7 +211,7 @@ func TestTheMailingListPaintsBeforeItsReadersArrive(t *testing.T) {
 	halogentest.ReadList(t, loaded).AssertCountTableRecords(375)
 	all := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?filter[]=").AssertOK())
 	halogentest.ReadList(t, all).AssertCountTableRecords(500)
-	loaded.AssertProp("query.page", 1)
+	loaded.AssertProp("query.page", nil)
 }
 
 func TestSupportReadsAReaderOnTheirViewPage(t *testing.T) {

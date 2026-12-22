@@ -11,8 +11,10 @@ use halogen::action::PanelAction;
 use halogen::auth::social::Provider;
 use halogen::auth::{HasSocialLogin, NewAccount, Registration};
 use halogen::events::{
-    AuthorizationDenied, LoggedIn, PasswordConfirmationFailed, PasswordConfirmed, PasswordResetRequested,
+    AuthorizationDenied, LoggedIn, LoginFailed, LoginFailure, PasswordConfirmationFailed, PasswordConfirmed,
+    PasswordResetRequested,
 };
+use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, MenuItem, Panel, PanelId};
 use laravel::auth::{
@@ -257,6 +259,29 @@ fn create() -> Application {
     configure(admin()).create()
 }
 
+/// The admin panel alone, without the website's, which lets every member in.
+fn staff_only() -> Application {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_services(|app| {
+            app.instance(Members(Mutex::new(Vec::new())));
+        })
+        .with_auth(|auth, _| {
+            auth.session::<Members>();
+        })
+        .with_providers(|providers| {
+            providers.add(admin());
+        })
+        .create()
+}
+
+#[laravel::test(app = staff_only)]
+async fn a_new_user_can_open_a_panel_whose_access_rule_lets_them_in(_app: Application) -> laravel::Result<()> {
+    assert!(halogen::can_open_a_panel(&Member::new(1, "ada")).await?);
+    assert!(!halogen::can_open_a_panel(&eve()).await?);
+    Ok(())
+}
+
 /// The login's own limit and the user's, without the address's in the way.
 fn with_a_generous_address() -> Application {
     configure(admin().login_rate_limit(Limit::per_minute(100))).create()
@@ -498,12 +523,18 @@ async fn a_login_dispatches_laravels_events_once_each(app: Application) {
     assert_eq!(failed.len(), 1);
     assert_eq!(failed[0].login, "ada");
     assert!(failed[0].user.is_none());
+    assert_security_event::<LoginFailed>(&events, |event| {
+        event.login == "ada" && event.reason == LoginFailure::Credentials
+    });
 
     // A right password that the panel's access rule refuses.
     login(&app, "eve", "password").await.assert_unprocessable();
     let failed = events.dispatched::<laravel_events::LoginFailed<Member>>();
     assert_eq!(failed.len(), 2);
     assert_eq!(failed[1].user.as_ref().map(|user| user.id), Some(2));
+    assert_security_event::<LoginFailed>(&events, |event| {
+        event.login == "eve" && event.reason == LoginFailure::PanelAccess
+    });
     events.assert_not_dispatched::<laravel_events::LoggedIn<Member>>();
 
     app.post("/admin/login")

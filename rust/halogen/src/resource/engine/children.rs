@@ -6,6 +6,7 @@ use laravel::validation::Unique;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use super::deletes::in_use;
 use super::finders::key_value;
 use super::model::ModelFacts;
 use super::record_files::Table;
@@ -703,7 +704,7 @@ fn delete_child<'a>(
             }
         }
         let deleted = fact.records.copy(&child)?;
-        fact.records.delete(child).await?;
+        in_use(fact.records.delete(child).await).await?;
         field.run_hook(ChildMoment::AfterDelete, deleted.as_any(), user).await
     })
 }

@@ -95,8 +95,8 @@ func Customers() *Resource[models.Customer] {
 							entries.NewTextEntry(&o.Number).Prefix("#"),
 							entries.NewTextEntry(&o.Status).
 								Badge().
-								Labels(statusLabels(models.OrderStatuses)...).
-								Colors(statusColors(models.OrderStatuses)...),
+								EnumLabels(models.OrderStatuses...).
+								EnumColors(models.OrderStatuses...),
 							entries.NewTextEntry(&o.Total).Money("USD"),
 							entries.NewTextEntry(&o.PlacedAt).Date(),
 						}

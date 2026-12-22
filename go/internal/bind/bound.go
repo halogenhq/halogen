@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -90,6 +91,8 @@ func FieldsOf(inputs []Input, prefix string) iter.Seq2[string, Input] {
 // under the column's name.
 type Input struct {
 	Field Field
+	// Choice is whether the field chooses among options, whose values are text.
+	Choice bool
 	// Label is the field's label, and LabelKey reads it in each
 	// request's language.
 	Label    string
@@ -178,6 +181,8 @@ type Input struct {
 	// Options, when set, finds the options of a select that loads them from
 	// the field-options endpoint.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
+	// OptionsPage, for the records of a relationship, finds a page of them.
+	OptionsPage func(ctx context.Context, query OptionsQuery, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error)
 	// NarrowsFor is the user type that a relationship select's function
 	// over the related model's query takes, which the form's resource, page
 	// or dashboard checks when it boots.
@@ -340,7 +345,8 @@ func (i Input) OfMorph(name string) Input {
 	}
 	for _, of := range i.Morph.Types {
 		if of.Name == name {
-			i.Related, i.Options, i.OptionLabels = of.Related, of.Records.Options, of.Records.Labels
+			i.Related, i.OptionLabels = of.Related, of.Records.Labels
+			i.Options, i.OptionsPage = of.Records.Options, of.Records.Page
 			i.Holds, i.NarrowsFor, i.Morph, i.Modals = of.Records.Holds, of.NarrowsFor, nil, of.Modals
 			i.Records = &of.Records
 			return i

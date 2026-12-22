@@ -54,7 +54,15 @@
                             "numeric": {
                                 "currency": "USD"
                             },
-                            "alignment": "end"
+                            "alignment": "end",
+                            "summarizers": [
+                                {
+                                    "kind": "sum"
+                                },
+                                {
+                                    "kind": "average"
+                                }
+                            ]
                         },
                         {
                             "component": "TextColumn",

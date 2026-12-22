@@ -517,11 +517,45 @@ impl InfolistSpec {
     /// What keeps its entries, as their setters left them, from showing, which the boot of the
     /// resource that holds the infolist reports.
     pub(crate) fn problems(&self) -> Vec<String> {
-        self.components
-            .iter()
-            .flat_map(|component| component.entries())
-            .flat_map(|shown| shown.entry.problems())
-            .collect()
+        let mut problems: Vec<String> = self.all_entries().flat_map(|shown| shown.entry.problems()).collect();
+        let mut trends = BTreeSet::new();
+        for shown in self.all_entries().filter(|shown| shown.entry.trend().is_some()) {
+            let name = shown.entry.base().name();
+            if !trends.insert(name) {
+                problems.push(format!(
+                    "the infolist has two sparklines of `{name}`: keep one, or give the other a name and its numbers \
+                     with `SparklineEntry::loaded`"
+                ));
+            }
+        }
+        problems
+    }
+
+    /// What keeps its suffix and header actions from running: each names a record action of the
+    /// resource, which `runs` knows by name.
+    pub(crate) fn action_problems(&self, runs: impl Fn(&str) -> bool) -> Vec<String> {
+        let unknown = |action: &ShownAction| match action {
+            ShownAction::Named(name) if !runs(name) => Some(*name),
+            _ => None,
+        };
+        let entries = self.all_entries().filter_map(|shown| {
+            let base = shown.entry.base();
+            let action = base.shown_suffix().and_then(unknown)?;
+            Some(unknown_action(
+                &format!("the `{}` entry's suffix action", base.name()),
+                action,
+            ))
+        });
+        let layouts = self
+            .all_layouts()
+            .filter_map(|layout| layout.header)
+            .flat_map(|(heading, header)| {
+                header
+                    .iter()
+                    .filter_map(unknown)
+                    .map(move |action| unknown_action(&format!("the `{heading}` section's header action"), action))
+            });
+        entries.chain(layouts).collect()
     }
 
     /// The infolist as one user may see it on one record, by their `access`: without the entries and
@@ -978,14 +1012,7 @@ impl<'a, U: Clone + Send + Sync + 'static> Places<'a, U> {
             return Ok(Some(action.clone()));
         }
         let Some(action) = self.find(name).await? else {
-            return Err(laravel::abort_with(
-                500,
-                format!(
-                    "{} `{name}` isn't one of the resource's record actions: add it to `record_actions` or \
-                     `view_header_actions`",
-                    what()
-                ),
-            ));
+            return Err(laravel::abort_with(500, unknown_action(&what(), name)));
         };
         self.found.insert(name, action.clone());
         Ok(Some(action))
@@ -1000,6 +1027,13 @@ impl<'a, U: Clone + Send + Sync + 'static> Places<'a, U> {
         }
         Ok(None)
     }
+}
+
+fn unknown_action(what: &str, name: &str) -> String {
+    format!(
+        "{what} `{name}` isn't one of the resource's record actions: add it to `record_actions` or \
+         `view_header_actions`"
+    )
 }
 
 impl<M: 'static> Default for Infolist<M> {
@@ -1258,5 +1292,13 @@ mod tests {
             "an action the record doesn't offer stays out"
         );
         assert!(infolist.to_schema().components[0].props.get("headerActions").is_none());
+        assert!(infolist.spec.action_problems(|name| name == "publish").is_empty());
+        assert_eq!(
+            infolist.spec.action_problems(|_| false),
+            [
+                "the `Publishing` section's header action `publish` isn't one of the resource's record actions: add it \
+                 to `record_actions` or `view_header_actions`"
+            ]
+        );
     }
 }

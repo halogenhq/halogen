@@ -70,7 +70,8 @@ type CheckboxList struct {
 	GridDirection GridDirection `json:"gridDirection,omitzero"`
 	// MaxItems is the most options that may be checked.
 	MaxItems *int `json:"maxItems,omitzero"`
-	// MinItems is the fewest options that may be checked, when any is.
+	// MinItems is the fewest options to check. An empty list falls short of it
+	// too.
 	MinItems *int `json:"minItems,omitzero"`
 	// OptionGroups is the options shown under a heading, after Options, in the order they are shown.
 	OptionGroups []OptionGroup `json:"optionGroups,omitzero"`
@@ -765,7 +766,7 @@ type TagsInput struct {
 	Color Color `json:"color,omitzero"`
 	// MaxItems is the most tags that may be added.
 	MaxItems *int `json:"maxItems,omitzero"`
-	// MinItems is the fewest tags that may be added, when any is.
+	// MinItems is the fewest tags to add. An empty list falls short of it too.
 	MinItems *int `json:"minItems,omitzero"`
 	// Reorderable is whether the user may reorder the tags, by dragging their chips or with the
 	// keyboard.

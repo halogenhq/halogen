@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use laravel::task;
 
 use super::Interface;
+use crate::panel::AnyPanel;
 use crate::{PanelUser, Resource};
 
 const SEARCH_BUDGET: Duration = Duration::from_secs(2);
@@ -29,6 +30,7 @@ pub(crate) struct FoundRecords {
 }
 
 pub(crate) async fn search<U: PanelUser>(
+    panel: &AnyPanel<U>,
     user: &U,
     resources: &[&dyn Resource<U>],
     interface: Interface,
@@ -39,6 +41,7 @@ pub(crate) async fn search<U: PanelUser>(
     if search.is_empty() {
         return Ok(Vec::new());
     }
+    let search = panel.search_text(search);
     let deadline = Instant::now() + SEARCH_BUDGET;
     let found = task::map(
         resources.iter(),

@@ -1,0 +1,64 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A relationship's options load a page at a time for `?page=`, with the total of the records that match, on a resource's form, on a relation manager's and in an action's modal. A page past the last is empty and keeps the total, and a request without a page answers a list.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/category_id/options",
+                "query": { "search": "News", "page": "1" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "data": [{ "label": "News", "$etc": true }], "current_page": 1, "last_page": 1, "per_page": 50, "from": 1, "to": 1, "total": 1, "next_page_url": null, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/category_id/options",
+                "query": { "search": "News", "page": "2" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "data": [], "current_page": 2, "last_page": 1, "per_page": 50, "from": null, "to": null, "total": 1, "next_page_url": null, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/relations/posts/fields/category_id/options",
+                "query": { "search": "News", "page": "1" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "data": [{ "label": "News", "$etc": true }], "current_page": 1, "total": 1, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/actions/change-author/fields/user_id/options",
+                "query": { "search": "Minh Nguyen", "page": "1" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "data": [{ "value": "2", "label": "Minh Nguyen" }], "current_page": 1, "total": 1, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/category_id/options",
+                "query": { "search": "News" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "label": "News", "$etc": true }] }
+        }
+    ]
+}

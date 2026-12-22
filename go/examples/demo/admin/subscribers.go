@@ -120,7 +120,7 @@ func Subscribers() *Resource[models.Subscriber] {
 					return names
 				}).List().Bulleted().Placeholder("No edition"),
 				entries.NewTextEntry(&s.Locale).Label("Language").LanguageName(),
-				entries.NewTextEntry(&s.Source).Label("Subscribed from").Labels(labelsOf(models.SubscriberSources, models.SubscriberSource.Label)...),
+				entries.NewTextEntry(&s.Source).Label("Subscribed from").EnumLabels(models.SubscriberSources...),
 				entries.NewTextEntry(&s.ConfirmedAt).Label("Confirmed").Since().DateTimeTooltip().Placeholder("Not yet"),
 			)
 		}).

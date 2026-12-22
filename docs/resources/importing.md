@@ -208,7 +208,7 @@ These methods map a file to your records and control how it's written.
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Button | `import`, `ImportAction` | `Import`, `ImportWithExtra`, `imports.New` | Offer an import above the list. |
-| Header button | `add_import` | `NewImportAction` | Keep the button in a header of your own. |
+| Header button | `add_import`, `add_import_with` | `NewImportAction` | Keep the button in a header of your own, with [your own words](../actions/built-in-actions.md#customizing-a-built-in-action). |
 | Columns | `columns`, `ImportColumn::new` | `imports.New`, `NewColumn` | Choose the fields a file can fill. |
 | Workbooks | The `xlsx` feature | `WorkbookImports` | Accept Excel files. |
 | Name | `label` | `Label` | Change the name your team sees. |

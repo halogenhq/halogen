@@ -33,6 +33,7 @@ type Group struct {
 	attribute   string
 	labels      []i18n.ValueLabel
 	collapsible bool
+	collapsed   bool
 	descending  bool
 }
 
@@ -84,9 +85,23 @@ func (g *Group) Labels(labels ...i18n.ValueLabel) *Group {
 	return g
 }
 
+// EnumLabels titles each group by the label of its value and orders the
+// groups as values are, such as the constants of an enum type, as Labels does.
+func (g *Group) EnumLabels[E i18n.Labeled[T], T i18n.Words](values ...E) *Group {
+	return g.Labels(bind.EnumLabels(values)...)
+}
+
 // Collapsible lets the user fold a group's records away under its title.
 func (g *Group) Collapsible() *Group {
 	g.collapsible = true
+
+	return g
+}
+
+// Collapsed makes the groups collapsible and starts them folded, so that the
+// list opens on their titles alone.
+func (g *Group) Collapsed() *Group {
+	g.collapsible, g.collapsed = true, true
 
 	return g
 }
@@ -189,7 +204,7 @@ func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, b
 	if g.label != "" {
 		shown.Label = g.label
 	}
-	for flag, set := range map[**bool]bool{&shown.Collapsible: g.collapsible, &shown.Date: g.date, &shown.Descending: g.descending} {
+	for flag, set := range map[**bool]bool{&shown.Collapsible: g.collapsible, &shown.Collapsed: g.collapsed, &shown.Date: g.date, &shown.Descending: g.descending} {
 		if set {
 			*flag = new(true)
 		}

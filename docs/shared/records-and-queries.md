@@ -139,15 +139,15 @@ A builder accepts up to 100 rules, five levels deep.
     { "name": "placed_at", "descending": true },
     { "name": "number", "descending": false }
   ],
-  "page": 1,
+  "page": 2,
   "cursor": null,
-  "perPage": 25,
+  "perPage": null,
   "filters": { "status": ["pending"] },
   "tab": "pending"
 }
 ```
 
-Every key is there, except for `locale`, which only appears in a list with translations. If the URL names no tab, `tab` is the default one, or the first. It is `null` in a list without tabs. A filter may also be called `tab`, and it has nothing to do with the tabs.
+Every key is there, except for `locale`, which only appears in a list with translations. `page` and `perPage` are `null` when the URL doesn't ask for them. Read the page on screen and its size from the paginator instead. If the URL names no tab, `tab` is the default one, or the first. It is `null` in a list without tabs. A filter may also be called `tab`, and it has nothing to do with the tabs.
 
 ## Links to actions
 

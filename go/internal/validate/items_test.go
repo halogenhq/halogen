@@ -18,7 +18,7 @@ import (
 func TestAListOverTheItemsItProcessesIsA413(t *testing.T) {
 	inputs := []bind.Input{
 		{Field: bind.Field{Column: "title"}},
-		{Field: bind.Field{Column: "speakers"}, Items: &bind.Items{MaxItemsForProcessing: 2}},
+		{Field: bind.Field{Column: "speakers"}, Items: &bind.Items{MaxItemsForProcessing: new(2)}},
 		{Field: bind.Field{Column: "agenda"}, Items: &bind.Items{}},
 	}
 	two := []any{map[string]any{}, map[string]any{}}
@@ -34,7 +34,7 @@ func TestAListOverTheItemsItProcessesIsA413(t *testing.T) {
 }
 
 func TestAListInAnotherListsItemsKeepsItsOwnCap(t *testing.T) {
-	links := []bind.Input{{Field: bind.Field{Column: "links"}, Items: &bind.Items{MaxItemsForProcessing: 1}}}
+	links := []bind.Input{{Field: bind.Field{Column: "links"}, Items: &bind.Items{MaxItemsForProcessing: new(1)}}}
 	inputs := []bind.Input{
 		{Field: bind.Field{Column: "speakers"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: links}}}},
 		{Field: bind.Field{Column: "sections"}, Items: &bind.Items{Blocks: true, Kinds: []bind.ItemKind{{Block: "sponsor", Inputs: links}}}},

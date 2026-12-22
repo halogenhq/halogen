@@ -106,10 +106,10 @@ A form action may ask for confirmation, but it can't open a second form or regis
 
 ## Explaining why an action is unavailable
 
-By default, Halogen hides an action the user may not run. The :rust[`authorization_tooltip`]:go[`AuthorizationTooltip`] call above keeps the button visible and shows the reason for the denial in a tooltip. Give the denial a message. Without one, the button stays hidden.
+By default, Halogen hides an action the user may not run. The :rust[`authorization_tooltip`]:go[`AuthorizationTooltip`] call above keeps the button visible and shows the reason for the denial in a tooltip. Give the denial a message, or set one with :rust[`authorization_message`]:go[`AuthorizationMessage`] for a policy that only answers no. Without either, the button stays hidden.
 
 :::rust
-To control when the button appears or is disabled, use `visible_with` and `disabled_with`. Both functions receive `&()`. Check access to the record in `authorize`. If the policy denies access without a message, `authorization_message` supplies one.
+To control when the button appears or is disabled, use `visible_with` and `disabled_with`. Both functions receive `&()`. Check access to the record in `authorize`.
 :::
 
 :::go
@@ -168,7 +168,7 @@ See [actions](../actions/index.md) for the methods that customize a trigger and 
 | Trigger | `label`, `icon`, `button`, `link`, `icon_button`, `tooltip` | `Label`, `Icon`, `Button`, `Link`, `IconButton`, `Tooltip` | Choose how the action appears. |
 | Availability | `visible_with`, `disabled_with` | Use `Authorize` for access. | Show or disable the trigger in Rust. |
 | Denial | `authorization_tooltip`, `authorization_notification` | `AuthorizationTooltip`, `AuthorizationNotification` | Explain a denial in a tooltip or notification. |
-| Denial message | `authorization_message` | Return a message from `Authorize`. | Explain a denial that has no message. |
+| Denial message | `authorization_message` | `AuthorizationMessage` | Explain a denial that has no message. |
 | Confirmation | `requires_confirmation`, `modal_heading`, `modal_description` | `RequiresConfirmation`, `ModalHeading`, `ModalDescription` | Ask before making a change. |
 | Identity | `requires_password_confirmation` | `RequiresPasswordConfirmation` | Ask who is running the action. |
 | Frequency | `rate_limit` | `RateLimit` | Limit repeated runs. |

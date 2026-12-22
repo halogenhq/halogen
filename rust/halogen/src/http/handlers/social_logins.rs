@@ -5,7 +5,7 @@ use laravel::rate_limit::{self, Limit};
 
 use crate::auth::social::Provider;
 use crate::auth::{HasSocialLogin, confirmation, multi_factor_authentication};
-use crate::events::{LoggedIn, dispatch_security};
+use crate::events::{LoggedIn, LoginFailure, dispatch_security};
 use crate::http::handlers::auth::Attempt;
 use crate::http::handlers::{dashboard, multi_factor_challenge};
 use crate::panel::AnyPanel;
@@ -70,7 +70,8 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
             for (key, limit) in &buckets {
                 rate_limit::hit(key, *limit).await?;
             }
-            attempt.fail(denied).await;
+            let reason = LoginFailure::of(denied.as_ref());
+            attempt.fail(denied, reason).await;
             notify(&panel, "auth.social.failed")?;
             return Ok(Redirect::to(login));
         }

@@ -20,6 +20,7 @@ type WriteEvent interface {
 // failed login.
 type SecurityEvent interface {
 	AccountEvent | AIEvent | halogen.LoginFailed | halogen.Lockout | halogen.LoggedIn | halogen.LoggedOut |
+		halogen.SecondFactorChanged | halogen.SecondFactorFailed |
 		halogen.PasswordResetRequested | halogen.PasswordReset |
 		halogen.AuthorizationDenied | halogen.ExportDownloaded | halogen.ImportStarted |
 		halogen.ImportEnded

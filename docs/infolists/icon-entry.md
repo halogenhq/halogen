@@ -22,7 +22,7 @@ An icon entry shows an icon beside the meaning of a value. For example, an order
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/orders.go#infolists/icon-entry/8]{meta='title="admin/orders.go"'}
 
-The :rust[`icons`]:go[`Icons`], :rust[`colors`]:go[`Colors`] and :rust[`labels`]:go[`Labels`] methods each take pairs of a value and what to show for it. :rust[Here, all three come from the `OrderStatus` enum.]:go[Here, a loop builds them from the order's statuses using `table.ValueIcon`, `table.ValueColor` and `table.ValueLabel`.]
+The :rust[`icons`]:go[`Icons`], :rust[`colors`]:go[`Colors`] and :rust[`labels`]:go[`Labels`] methods each take pairs of a value and what to show for it. :rust[Here, all three come from the `OrderStatus` enum.]:go[If the values are an enum's, as here, `EnumIcons`, `EnumColors` and `EnumLabels` read all three from the enum's own methods.]
 
 You may use the built-in icons or [register your own](../panels/appearance.md#icon-sets). A value that you leave out shows the entry's [placeholder](entries.md#explaining-a-value), or a dash if there's none. If you give the same value two icons, Halogen uses the last one.
 
@@ -98,17 +98,11 @@ Icons are large by default, which is 20 pixels. You may choose another size usin
 
 ## Showing a list of values
 
-:::rust
-If the field holds a list of icon names, the entry draws the icons side by side. The `icons` method only accepts values of the column's own type, so you can't give an icon to each item of another list. For a list of statuses or channels, use a [text entry](text-entry.md) with badges.
-:::
-
-:::go
-If the field holds a list, the entry shows an icon for each item. An item without an icon shows a dash. If you don't call `Icons`, each item names its own icon.
-:::
+If the field holds a list, the entry shows an icon for each item. An item without an icon shows a dash. If you don't call :rust[`icons`]:go[`Icons`], each item names its own icon.
 
 By default, the items stay on one line. The :rust[`wrap`]:go[`Wrap`] method lets them continue on another:
 
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/11]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/11]{meta='title="src/admin/resources/customers.rs" preview="A mail icon beside Email and a speech bubble beside SMS."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/customers.go#infolists/icon-entry/11]{meta='title="admin/customers.go"'}
 
@@ -119,7 +113,7 @@ An icon entry also has the [methods that entries share](entries.md).
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Value | `IconEntry::new` | `NewIconEntry` | Read a field from the record, or draw the icon it names. |
-| Meanings | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Give each value an icon, a color and a name. |
+| Meanings | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels`, `EnumIcons`, `EnumColors`, `EnumLabels` | Give each value an icon, a color and a name. |
 | Yes or no | `boolean` | `Boolean` | Show a check for true and a cross for false. |
 | Answer icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | Replace the check or the cross. |
 | Answer colors | `true_color`, `false_color` | `TrueColor`, `FalseColor` | Color the check or the cross. |

@@ -37,28 +37,8 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 
 func statusColumn(o *models.Order) *table.IconColumn {
 	return table.NewIconColumn(&o.Status).
-		Icons(orderStatusIcons()...).
-		Colors(orderStatusColors()...)
-}
-
-// orderStatusIcons are the icons of the order's statuses.
-func orderStatusIcons() []schema.ValueIcon {
-	icons := make([]schema.ValueIcon, 0, len(models.OrderStatuses))
-	for _, status := range models.OrderStatuses {
-		icons = append(icons, table.ValueIcon(status, status.Icon()))
-	}
-
-	return icons
-}
-
-// orderStatusColors are the colors of the order's statuses.
-func orderStatusColors() []schema.ValueColor {
-	colors := make([]schema.ValueColor, 0, len(models.OrderStatuses))
-	for _, status := range models.OrderStatuses {
-		colors = append(colors, table.ValueColor(status, status.Color()))
-	}
-
-	return colors
+		EnumIcons(models.OrderStatuses...).
+		EnumColors(models.OrderStatuses...)
 }
 
 //#endregion tables/icon-column/1
@@ -85,7 +65,7 @@ func PendingInAmberTable(o *models.Order) *table.Table {
 	return table.New(
 		//#region tables/icon-column/4
 		table.NewIconColumn(&o.Status).
-			Icons(orderStatusIcons()...).
+			EnumIcons(models.OrderStatuses...).
 			Colors(table.ValueColor(models.OrderStatusPending, schema.ColorWarning)),
 		//#endregion tables/icon-column/4
 	)
@@ -96,7 +76,7 @@ func SmallIconsTable(o *models.Order) *table.Table {
 	return table.New(
 		//#region tables/icon-column/5
 		table.NewIconColumn(&o.Status).
-			Icons(orderStatusIcons()...).
+			EnumIcons(models.OrderStatuses...).
 			Size(schema.IconSizeSM),
 		//#endregion tables/icon-column/5
 	)
@@ -108,7 +88,7 @@ func NotedTable(o *models.Order) *table.Table {
 		//#region tables/icon-column/11
 		// An order that waits on a note from the customer shows a speech bubble.
 		table.NewIconColumn(&o.Status).
-			Icons(orderStatusIcons()...).
+			EnumIcons(models.OrderStatuses...).
 			IconFunc(func(order *models.Order) schema.Icon {
 				if order.Status.IsOpen() && order.Notes != nil {
 					return schema.IconMessageSquare
@@ -126,8 +106,8 @@ func OverdueTable(o *models.Order) *table.Table {
 		//#region tables/icon-column/12
 		// An open order placed more than two days ago turns red.
 		table.NewIconColumn(&o.Status).
-			Icons(orderStatusIcons()...).
-			Colors(orderStatusColors()...).
+			EnumIcons(models.OrderStatuses...).
+			EnumColors(models.OrderStatuses...).
 			ColorFunc(func(order *models.Order) schema.Color {
 				overdue := time.Now().Add(-48 * time.Hour)
 				if order.Status.IsOpen() && order.PlacedAt.Before(overdue) {
@@ -146,7 +126,7 @@ func StatusTooltipTable(o *models.Order) *table.Table {
 	return table.New(
 		//#region tables/icon-column/13
 		table.NewIconColumn(&o.Status).
-			Icons(orderStatusIcons()...).
+			EnumIcons(models.OrderStatuses...).
 			TooltipFunc(func(_ context.Context, order *models.Order) string { return order.Status.Label() }),
 		//#endregion tables/icon-column/13
 	)
@@ -159,7 +139,7 @@ func StatusTooltipTable(o *models.Order) *table.Table {
 func SortableStatusTable(o *models.Order) *table.Table {
 	return table.New(
 		table.NewIconColumn(&o.Status).
-			Icons(orderStatusIcons()...).
+			EnumIcons(models.OrderStatuses...).
 			Sortable(),
 	)
 }

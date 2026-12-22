@@ -28,7 +28,7 @@ use crate::activity_log::timeline::Narrowing;
 use crate::events::FieldChange;
 use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
-use crate::records::{Interface, ResourceError, UserRecords};
+use crate::records::{Interface, ResourceError, StaleRecord, UserRecords};
 use crate::schema::{ActivityChange, ProposalInput, ProposalRecord};
 use crate::tenancy::{Identified, TenantOwnership};
 use crate::{PanelUser, Resource};
@@ -625,7 +625,7 @@ impl<U: PanelUser> Toolbox<'_, U> {
         .flatten()
         .flat_map(crate::schema::ActionItem::actions)
         .find(|action| action.name == name)
-        .map(|action| match crate::action::builtin_label_key(name) {
+        .map(|action| match crate::action::builtin_label_key(name, &action.label) {
             Some(key) => self.panel.trans(key, &[]),
             None => action.label.clone(),
         })
@@ -801,9 +801,10 @@ pub(crate) enum Refusal {
 impl From<laravel::Error> for Refusal {
     /// A failure of the panel's own paths as the tool error it answers: the field errors of invalid
     /// input, a `404` as "not found", a `402` as a tenant that hasn't subscribed, a `403` with the
-    /// policy's message, a `406` as what only the panel's pages run, a `409` as a stale version, a
-    /// `410` as an expired cursor, a `423` as the user's password that only the panel takes, and a
-    /// `429` as the limit it ran into. Any other is the server's own failure.
+    /// policy's message, a `406` as what only the panel's pages run, a `409` as a stale version or as
+    /// a refusal with its reason, a `410` as an expired cursor, a `423` as the user's password that
+    /// only the panel takes, and a `429` as the limit it ran into. Any other is the server's own
+    /// failure.
     fn from(error: laravel::Error) -> Self {
         if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
             return Self::Tool(ToolError::invalid(invalid));
@@ -818,7 +819,8 @@ impl From<laravel::Error> for Refusal {
             }
             403 => "forbidden",
             406 => "unsupported",
-            409 => "stale",
+            409 if error.downcast_ref::<StaleRecord>().is_some() => "stale",
+            409 => "refused",
             410 => "expired_cursor",
             423 => "password_confirmation_required",
             422 => "invalid",

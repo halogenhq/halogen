@@ -421,6 +421,14 @@
         },
         "searchable": false,
         "sortable": true,
+        "summarizers": [
+          {
+            "kind": "sum"
+          },
+          {
+            "kind": "average"
+          }
+        ],
         "toggleable": false
       },
       {
@@ -524,6 +532,16 @@
                 "label": "Cancelled",
                 "value": "cancelled"
               }
+            ]
+          },
+          {
+            "kind": "number",
+            "label": "Total",
+            "name": "total",
+            "operators": [
+              "is_min",
+              "is_max",
+              "equals"
             ]
           },
           {

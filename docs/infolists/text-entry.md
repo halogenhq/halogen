@@ -53,7 +53,7 @@ Here, the names and colors come from the `OrderStatus` enum. You may also pass p
 :::
 
 :::go
-Use `table.ValueLabel` to pair a value with its name and `table.ValueColor` to pair it with its color. Here, a loop builds both lists from the order's statuses.
+Here, `EnumLabels` and `EnumColors` read the `Label` and `Color` methods of each `OrderStatus`. You may also name a single value, such as `table.ValueLabel(models.OrderStatusShipped, "On its way")`.
 :::
 
 A badge is gray unless you give its value a color. If you name the same value twice, Halogen uses the last one.
@@ -364,6 +364,8 @@ You may show a field of a related record using :rust[`TextEntry::relationship`]:
 
 If the relationship holds many records, the entry shows a list. The methods for lists above work on it too.
 
+The View page loads the related records, so use this entry in an infolist and not in a form.
+
 :::rust
 Write the relationship as a path, such as `Product::category`, inside the resource's own `infolist` method. The resource reads the relationship's name from there.
 :::
@@ -376,7 +378,7 @@ Pass a pointer to the relationship and the name of the column. Halogen checks th
 
 While your team looks at an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`] method shows more of the related record in a small card, so nobody has to leave the page:
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek]{meta='title="src/admin/resources/orders.rs" preview="A card open below Ethan Carter that shows the name, email, phone and country of the customer, and the date they joined."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/peek]{meta='title="admin/orders.go"'}
 
@@ -386,7 +388,7 @@ The card shows the infolist of the customer's own resource, without its actions 
 
 To show only a few values, choose them with the :rust[`peek_with`]:go[`PeekFunc`] method. They appear in the order you name them:
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek-with]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek-with]{meta='title="src/admin/resources/orders.rs" preview="The same card with the email and phone of the customer alone."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/peek-with]{meta='title="admin/orders.go"'}
 
@@ -461,7 +463,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Value | `TextEntry::new` | `NewTextEntry` | Read a field from the record. |
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | Put text before or after the value. |
 | Badge | `badge` | `Badge` | Put each value in a badge. |
-| Names and colors | `labels`, `colors`, `color` | `Labels`, `Colors`, `Color` | Name and color each value, or color them all. |
+| Names and colors | `labels`, `colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | Name and color each value, or color them all. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | Show an icon on either side. |
 | Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | Set decimal places, a currency or a language tag. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | Show a date, a time, both or the age. |

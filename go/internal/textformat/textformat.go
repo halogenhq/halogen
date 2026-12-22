@@ -151,6 +151,12 @@ func (f *Formatter[S]) Colors(colors ...schema.ValueColor) S {
 	return f.self
 }
 
+// EnumColors colors each of values, such as each constant of an enum
+// type, by their Color method.
+func (f *Formatter[S]) EnumColors[E schema.Colored](values ...E) S {
+	return f.Colors(bind.EnumColors(values)...)
+}
+
 // Labels shows a label in place of each value that labels name, as
 // table.ValueLabel("published", "Live") gives one. A later label of a
 // value replaces the earlier one.
@@ -158,6 +164,16 @@ func (f *Formatter[S]) Labels(labels ...i18n.ValueLabel) S {
 	f.format.Labels = bind.AddLabels(f.format.Labels, &f.labels, labels)
 
 	return f.self
+}
+
+// EnumLabels shows the label of each of values in place of it, such as each
+// constant of an enum type, from their Label method:
+//
+//	table.NewTextColumn(&p.Stage).Badge().EnumLabels(models.Stages...).EnumColors(models.Stages...)
+//
+// Labels names any other value.
+func (f *Formatter[S]) EnumLabels[E i18n.Labeled[T], T i18n.Words](values ...E) S {
+	return f.Labels(bind.EnumLabels(values)...)
 }
 
 // Icon shows icon before the value.

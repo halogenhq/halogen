@@ -32,8 +32,8 @@ type TagsInput struct {
 	tagSuffix              string
 	splitKeys              []schema.SplitKey
 	color                  schema.Color
-	minItems               int
-	maxItems               int
+	minItems               *int
+	maxItems               *int
 	processing             int
 	tagRules               []validation.Rule
 	reorderable            bool
@@ -106,16 +106,16 @@ func (t *TagsInput) Color(color schema.Color) *TagsInput {
 	return t
 }
 
-// MinItems requires at least count tags, when any is added.
+// MinItems requires at least count tags.
 func (t *TagsInput) MinItems(count int) *TagsInput {
-	t.minItems = count
+	t.minItems = new(count)
 
 	return t
 }
 
 // MaxItems lets the user add at most count tags.
 func (t *TagsInput) MaxItems(count int) *TagsInput {
-	t.maxItems = count
+	t.maxItems = new(count)
 
 	return t
 }
@@ -179,11 +179,11 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	var own []validation.Rule
 	own = append(own, itemsCap{max: t.processing})
 	own = append(own, rule.List)
-	if t.minItems > 0 {
-		own = append(own, rule.Min(t.minItems))
+	if t.minItems != nil {
+		own = append(own, rule.Min(*t.minItems))
 	}
-	if t.maxItems > 0 {
-		own = append(own, rule.Max(t.maxItems))
+	if t.maxItems != nil {
+		own = append(own, rule.Max(*t.maxItems))
 	}
 	if len(t.tagRules) > 0 {
 		own = append(own, rule.Each(t.tagRules...))
@@ -212,12 +212,8 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 			*value = new(text)
 		}
 	}
-	if t.minItems > 0 {
-		tags.MinItems = new(t.minItems)
-	}
-	if t.maxItems > 0 {
-		tags.MaxItems = new(t.maxItems)
-	}
+	tags.MinItems = t.minItems
+	tags.MaxItems = t.maxItems
 	setFlags(map[**bool]bool{&tags.Reorderable: t.reorderable, &tags.ReorderableWithButtons: t.reorderableWithButtons})
 	input := resolved.input
 	input.Wire = reflect.TypeFor[[]string]()

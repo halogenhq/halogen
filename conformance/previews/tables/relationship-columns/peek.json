@@ -1,0 +1,331 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "recordTitleAttribute": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "required": true,
+                    "name": "number",
+                    "label": "Number"
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "customer__name",
+                    "label": "Customer",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 263,
+            "customer_id": 2,
+            "customer__name": "Ethan Carter",
+            "number": "10263",
+            "status": "shipped",
+            "total": "378.00",
+            "shipping_country": "United States",
+            "notes": "Leave the parcel with the building's front desk; the side entrance is locked after 6 pm, so ring the concierge and ask for the parcel room.",
+            "placed_at": "2026-11-14T09:30:00Z",
+            "shipped_at": "2026-11-15T16:05:00Z",
+            "shipping_method": "express",
+            "gift_wrap": true,
+            "deliver_after": "18:30:00",
+            "items": [
+                {
+                    "product_id": 1,
+                    "quantity": 1,
+                    "unit_price": "249.00"
+                },
+                {
+                    "product_id": 2,
+                    "quantity": 1,
+                    "unit_price": "129.00"
+                }
+            ],
+            "$cells": {
+                "customer__name": {
+                    "peek": "/admin/customers/2/peek"
+                }
+            }
+        },
+        {
+            "id": 264,
+            "customer_id": 3,
+            "customer__name": "Poppy Turner",
+            "number": "10264",
+            "status": "processing",
+            "total": "129.00",
+            "shipping_country": "United Kingdom",
+            "notes": null,
+            "placed_at": "2026-11-20T14:12:00Z",
+            "shipped_at": null,
+            "shipping_method": "standard",
+            "gift_wrap": false,
+            "deliver_after": null,
+            "items": [
+                {
+                    "product_id": 2,
+                    "quantity": 1,
+                    "unit_price": "129.00"
+                }
+            ],
+            "$cells": {
+                "customer__name": {
+                    "peek": "/admin/customers/3/peek"
+                }
+            }
+        },
+        {
+            "id": 265,
+            "customer_id": 9,
+            "customer__name": "Hugo Fontaine",
+            "number": "10265",
+            "status": "pending",
+            "total": "64.50",
+            "shipping_country": "France",
+            "notes": null,
+            "placed_at": "2026-11-21T08:47:00Z",
+            "shipped_at": null,
+            "shipping_method": "pickup",
+            "gift_wrap": false,
+            "deliver_after": null,
+            "items": [
+                {
+                    "product_id": 3,
+                    "quantity": 3,
+                    "unit_price": "21.50"
+                }
+            ],
+            "$cells": {
+                "customer__name": {
+                    "peek": "/admin/customers/9/peek"
+                }
+            }
+        }
+    ],
+    "props": {
+        "press": [
+            "Ethan Carter"
+        ]
+    },
+    "peeks": {
+        "/admin/customers/2/peek": {
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "name": "name",
+                        "label": "Name"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "email",
+                        "label": "Email"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "phone",
+                        "label": "Phone"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "country",
+                        "label": "Country"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "created_at",
+                        "label": "Customer since",
+                        "format": "date"
+                    }
+                ]
+            },
+            "states": {
+                "values": {
+                    "name": "Ethan Carter",
+                    "email": "ethan.carter@example.com",
+                    "phone": "+1 212 555 0134",
+                    "country": "United States",
+                    "created_at": "2025-03-11T10:00:00Z"
+                },
+                "urls": {}
+            }
+        },
+        "/admin/customers/3/peek": {
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "name": "name",
+                        "label": "Name"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "email",
+                        "label": "Email"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "phone",
+                        "label": "Phone"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "country",
+                        "label": "Country"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "created_at",
+                        "label": "Customer since",
+                        "format": "date"
+                    }
+                ]
+            },
+            "states": {
+                "values": {
+                    "name": "Poppy Turner",
+                    "email": "poppy.turner@example.com",
+                    "phone": "+44 20 7946 0958",
+                    "country": "United Kingdom",
+                    "created_at": "2025-06-02T10:00:00Z"
+                },
+                "urls": {}
+            }
+        },
+        "/admin/customers/9/peek": {
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "name": "name",
+                        "label": "Name"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "email",
+                        "label": "Email"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "phone",
+                        "label": "Phone"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "country",
+                        "label": "Country"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "created_at",
+                        "label": "Customer since",
+                        "format": "date"
+                    }
+                ]
+            },
+            "states": {
+                "values": {
+                    "name": "Hugo Fontaine",
+                    "email": "hugo.fontaine@example.com",
+                    "phone": "+33 1 70 18 99 42",
+                    "country": "France",
+                    "created_at": "2025-09-24T10:00:00Z"
+                },
+                "urls": {}
+            }
+        }
+    }
+}

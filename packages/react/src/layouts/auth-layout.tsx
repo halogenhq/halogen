@@ -2,7 +2,9 @@ import { MAX_WIDTHS } from '@halogenhq/core';
 import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
+import { ErrorBoundary } from '@/components/error-boundary';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
+import { PageFailed } from '@/components/page-failed';
 import { RenderHook } from '@/components/render-hook';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
@@ -53,7 +55,11 @@ function Shell({ title, description, children }: Props) {
                         </CardTitle>
                         {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
                     </CardHeader>
-                    <CardContent>{children}</CardContent>
+                    <CardContent>
+                        <ErrorBoundary resetKey={title} fallback={(retry) => <PageFailed retry={retry} />}>
+                            {children}
+                        </ErrorBoundary>
+                    </CardContent>
                 </Card>
             </div>
             <EnvironmentLine />

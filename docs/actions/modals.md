@@ -158,7 +158,7 @@ When a form is taller than the modal, its fields scroll between the heading and 
 
 **Cancel**, the close button and `Escape` still close it.
 
-If you turn on :rust[`unsaved_changes_alerts`]:go[`UnsavedChangesAlerts`] for the panel, Halogen asks before it closes a modal whose fields have changed.
+Halogen asks before it closes a modal whose fields have changed. [Drafts & Autosave](../forms/drafts-and-autosave.md#warning-before-leaving-a-form) shows how to turn the question off.
 
 ## Adding another button to the modal
 

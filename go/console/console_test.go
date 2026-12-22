@@ -326,7 +326,7 @@ func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 	}
 	if want := []string{
 		`table.NewTextColumn(&p.ID).Label("ID").Sortable()`,
-		"table.NewTextColumn(&p.Status).Badge().Sortable().Labels(\ntable.ValueLabel(models.StatusDraft, models.StatusDraft.Label()),\ntable.ValueLabel(models.StatusInTransit, models.StatusInTransit.Label()),\n)",
+		"table.NewTextColumn(&p.Status).Badge().Sortable().EnumLabels(models.StatusDraft, models.StatusInTransit)",
 		`table.NewTextColumn(&p.Size).Badge().Sortable().Labels(table.ValueLabel(models.SizeSmall, "Small"))`,
 		"table.NewTextColumn(&p.Tags).Badge()",
 		"table.NewTextColumn(&p.SailsAt).Sortable()",

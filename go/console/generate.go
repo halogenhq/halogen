@@ -256,11 +256,11 @@ func (e *enum) options() string {
 }
 
 func (e *enum) labels() string {
-	return call("Labels", e.each(func(constant, label string) string {
-		if e.labelled {
-			return fmt.Sprintf("table.ValueLabel(%s, %[1]s.Label())", constant)
-		}
+	if e.labelled {
+		return call("EnumLabels", e.each(func(constant, _ string) string { return constant }))
+	}
 
+	return call("Labels", e.each(func(constant, label string) string {
 		return fmt.Sprintf("table.ValueLabel(%s, %q)", constant, label)
 	}))
 }

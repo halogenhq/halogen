@@ -5,10 +5,11 @@ import {
     type SharedProps,
     type SubNavigationItem,
 } from '@halogenhq/core';
-import { describeMissing, registeredElement, registeredPage } from '@halogenhq/core/registry';
+import { describeMissing, hasFailedModule, registeredElement, registeredPage } from '@halogenhq/core/registry';
 import { setLayoutProps, usePage } from '@inertiajs/react';
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
+import { HostBoundary } from '@/components/host-component';
 import { HostElement } from '@/components/host-element';
 import AppLayout from '@/layouts/app-layout';
 import { lazyExport } from '@/lib/lazy';
@@ -73,9 +74,15 @@ export async function hostPage(name: string): Promise<ComponentType> {
         wrapper = Object.assign(
             ({ title, maxContentWidth, props, subNavigation }: CustomPageProps<never>) => (
                 <HostContent items={subNavigation}>
-                    <Suspense>
-                        <HostElement name={name} props={{ title, maxContentWidth, props }} onLayout={setLayoutProps} />
-                    </Suspense>
+                    <HostBoundary name={name}>
+                        <Suspense>
+                            <HostElement
+                                name={name}
+                                props={{ title, maxContentWidth, props }}
+                                onLayout={setLayoutProps}
+                            />
+                        </Suspense>
+                    </HostBoundary>
                 </HostContent>
             ),
             { layout: hostLayout() },
@@ -104,15 +111,15 @@ export async function hostPage(name: string): Promise<ComponentType> {
 async function missingPage(name: string, isBroken: boolean): Promise<ComponentType> {
     const { default: ErrorPage } = await pages['Halogen/Error']();
     const error = { status: 404, message: '' };
-    const describe = (props: SharedProps) =>
-        describeMissing(translator(props), name, props.panel.assetModules ?? [], isBroken);
-    return Object.assign(
-        () => <ErrorPage error={error} description={describe(usePage().props)} loadFailed={isBroken} />,
-        {
-            layout: (props: SharedProps): PageLayout => [
-                AppLayout,
-                ErrorPage.layout({ ...props, error, description: describe(props), loadFailed: isBroken }),
-            ],
-        },
-    );
+    const describe = (props: SharedProps) => {
+        const modules = props.panel.assetModules ?? [];
+        return {
+            error,
+            description: describeMissing(translator(props), name, modules, isBroken),
+            loadFailed: isBroken || hasFailedModule(name, modules),
+        };
+    };
+    return Object.assign(() => <ErrorPage {...describe(usePage().props)} />, {
+        layout: (props: SharedProps): PageLayout => [AppLayout, ErrorPage.layout({ ...props, ...describe(props) })],
+    });
 }

@@ -230,7 +230,7 @@ These methods choose what a file holds and how your team gets it.
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Button | `export`, `ExportAction` | `Export`, `export.New` | Offer an export above the list. |
-| Header button | `add_export` | `NewExportAction` | Keep the button in a header of your own. |
+| Header button | `add_export`, `add_export_with` | `NewExportAction` | Keep the button in a header of your own, with [your own words](../actions/built-in-actions.md#customizing-a-built-in-action). |
 | Columns | `columns`, `ExportColumn::new` | `export.New`, `NewColumn` | Add columns, or replace those of the table. |
 | Related value | `ExportColumn::relationship` | `NewRelationshipColumn` | Write a column of a related record. |
 | Totals | `ExportColumn::count`, `sum`, `avg` | `NewCountColumn`, `NewSumColumn`, `NewAvgColumn` | Count or add up related records. |

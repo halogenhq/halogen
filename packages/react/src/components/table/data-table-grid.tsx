@@ -189,7 +189,7 @@ export function DataTableGrid({
     const summarizes = summaryCells.some((cell) => summarizers(schemaColumns.get(cell.id)).length > 0);
     const groupSummaries = (group: RecordGroup | null) =>
         summarizes && group?.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group) ? (
-            <Suspense>
+            <Suspense failed={null}>
                 <DataTableSummaryRow
                     cells={summaryCells}
                     schemaColumns={schemaColumns}
@@ -249,7 +249,7 @@ export function DataTableGrid({
                 <Fixed width={column && fixedWidth(header.column)}>
                     {content}
                     {column?.headerTooltip && (
-                        <Suspense>
+                        <Suspense failed={null}>
                             <HeaderTooltip text={column.headerTooltip} />
                         </Suspense>
                     )}
@@ -284,12 +284,9 @@ export function DataTableGrid({
                         {run.group && (
                             <Suspense
                                 fallback={
-                                    <TableRow className="hover:bg-transparent">
-                                        <TableCell colSpan={columns.length} className="h-10 bg-inset">
-                                            {groupProps(run.group).title}
-                                        </TableCell>
-                                    </TableRow>
+                                    <PlainGroupRow columns={columns.length} title={groupProps(run.group).title} />
                                 }
+                                failed={<PlainGroupRow columns={columns.length} title={groupProps(run.group).title} />}
                             >
                                 <DataTableGroupRow columns={columns.length} {...groupProps(run.group)} />
                             </Suspense>
@@ -382,7 +379,7 @@ export function DataTableGrid({
                 </TableHeader>
                 {reordering ? (
                     // The rows stay as they are while the code that moves them loads, on the first reorder.
-                    <Suspense fallback={recordRows}>
+                    <Suspense fallback={recordRows} failed={recordRows}>
                         <DataTableReorder
                             resource={resource}
                             base={reordering.base}
@@ -416,11 +413,21 @@ export function DataTableGrid({
     );
 }
 
+function PlainGroupRow({ columns, title }: { columns: number; title: ReactNode }) {
+    return (
+        <TableRow className="hover:bg-transparent">
+            <TableCell colSpan={columns} className="h-10 bg-inset">
+                {title}
+            </TableCell>
+        </TableRow>
+    );
+}
+
 function Summary(props: Omit<ComponentProps<typeof DataTableSummary>, 'summaries'>) {
     const summaries = use(SummariesContext);
     if (!summaries) return null;
     return (
-        <Suspense>
+        <Suspense failed={null}>
             <DataTableSummary {...props} summaries={summaries} />
         </Suspense>
     );
