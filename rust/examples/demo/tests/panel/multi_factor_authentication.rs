@@ -532,6 +532,31 @@ async fn admins_and_editors_set_a_second_factor_up_before_anything_else(app: App
     Ok(())
 }
 
+#[laravel::test]
+async fn a_user_confirms_twenty_times_in_ten_minutes_whatever_their_network(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let editor = staff(Role::Editor).await?;
+    let confirm = async |network: u8, password: &str| {
+        app.post("/admin/confirm-password")
+            .acting_as_past_challenge(&editor)
+            .with_ip([10, 0, network, 1])
+            .header("accept", "application/json")
+            .json(json!({ "password": password }))
+            .await
+    };
+    for network in 0..20 {
+        confirm(network, "wrong")
+            .await
+            .assert_json_missing_path("errors.password.1");
+    }
+    let refused = confirm(20, "password").await;
+    refused.assert_status(422);
+    assert!(refused.text().contains("Too many"), "{}", refused.text());
+    app.travel(10.minutes());
+    assert!(!confirm(21, "password").await.text().contains("Too many"));
+    Ok(())
+}
+
 const FACTORS: &str = "/admin/multi-factor-authentication";
 
 #[laravel::test]
