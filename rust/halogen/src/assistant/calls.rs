@@ -706,7 +706,7 @@ fn identity(shared: &SharedContext) -> Value {
                 schema::props::BulkSelection::Keys { keys, .. } => name("keys", Some(json!(keys))),
                 schema::props::BulkSelection::All { except, .. } => {
                     name("all", Some(json!(true)));
-                    name("except", Some(json!(except)));
+                    name("except", except.as_ref().map(|except| json!(except)));
                     for (key, value) in table_state(selection.query.as_deref().unwrap_or_default()) {
                         name(&key, Some(value));
                     }

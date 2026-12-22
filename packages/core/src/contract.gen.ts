@@ -278,16 +278,9 @@ export interface AssistantPanel {
     /**
      * The questions to start with, as the user would ask them.
      *
-     * @maxItems 6
+     * @maxItems 4
      */
-    suggestions?:
-        | []
-        | [string]
-        | [string, string]
-        | [string, string, string]
-        | [string, string, string, string]
-        | [string, string, string, string, string]
-        | [string, string, string, string, string, string];
+    suggestions?: [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
 }
 /**
  * A conversation of the user, in one panel and tenant.
@@ -683,7 +676,7 @@ export interface ConversationMessageWrite {
               SharedContext
           ];
     /**
-     * The message.
+     * The message, which isn't blank. The spaces at its ends count towards its length.
      */
     text: string;
 }

@@ -23,7 +23,7 @@ In JavaScript, `@halogenhq/core/assistant` has [functions for these requests](#u
 |---|---|
 | `conversationsUrl` | Where the conversations are, such as `/admin/assistant/conversations`. |
 | `description` | A text for the first screen. |
-| `suggestions` | Questions to start with. The server sends up to four, and the contract allows six. |
+| `suggestions` | Questions to start with. There are at most four. |
 | `keyBindings` | The shortcuts, separated by spaces. The default is `mod+j`. |
 | `screensUrl` | Where the saved [screens](../ai-and-api/assistant-screens.md) are. |
 | `canShareScreens` | Whether the user may share a screen with others. |
