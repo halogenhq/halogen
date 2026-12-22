@@ -265,6 +265,16 @@ Other rules have placeholders of their own. For example, `:max` stands for the l
 
 ::include[../../go/examples/shop/docs/forms/validation/admin/products.go#forms/validation/length-message]{meta='title="admin/products.go"'}
 
+A kind has the name of its rule's method: :rust[`RuleKind::StartsWith` for `starts_with`, `RuleKind::Uuid` for `uuid`]:go[`form.RuleKindStartsWith` for `StartsWith`, `form.RuleKindUUID` for `UUID`]. These cover more than one method:
+
+| Kind | Rust | Go |
+|---|---|---|
+| Required | `RuleKind::Required` | `form.RuleKindRequired` |
+| `unique` and its variants | `RuleKind::Unique` | `form.RuleKindUnique` |
+| `exists_in` and its variants | `RuleKind::Exists` | `form.RuleKindExists` |
+| A pattern or a phone number | `RuleKind::Regex` | `form.RuleKindRegex` |
+| Listed words and the options of a select | `RuleKind::OneOf` | `form.RuleKindOneOf` |
+
 :::rust
 A rule added with `rule` has no kind. To change its message, call `message` on the Laravel rule itself.
 :::
