@@ -10,18 +10,11 @@ import (
 	"shop/policies"
 )
 
-// Panel serves each shop under its slug.
+// Panel serves each store under its slug.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("shops", policies.ViewPanel).Renderer(react.New()).Tenant[models.Store]()
+	return halogen.NewPanel("shops", policies.ViewPanel).
+		Renderer(react.New()).
+		Tenant[models.Store]()
 }
 
 //#endregion users-and-access/tenancy/set-up-2
-
-//#region users-and-access/tenancy/set-up-3
-
-// PrefixedPanel keeps store addresses under /shops/store.
-func PrefixedPanel() *halogen.Panel[models.User] {
-	return Panel().TenantSlugAttribute(func(s *models.Store) *string { return &s.Slug }).TenantRoutePrefix("store")
-}
-
-//#endregion users-and-access/tenancy/set-up-3

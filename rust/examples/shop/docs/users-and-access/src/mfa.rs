@@ -1,39 +1,60 @@
 //! The samples of docs/users/multi-factor-authentication.md.
 
-pub mod configure_providers_required_enrollment {
-    //#region users-and-access/mfa/1
+pub mod turn_on {
+    //#region users-and-access/mfa/turn-on
     use halogen::Panel;
-    use halogen::auth::{
-        AppAuthentication, EmailAuthentication, MultiFactorAuthentication,
-        PasskeyAuthentication,
-    };
+    use halogen::auth::{AppAuthentication, MultiFactorAuthentication};
     use halogen_react::React;
-    use laravel::auth::policy;
 
     use crate::admin::pages::ProfilePage;
     use crate::models::User;
     use crate::policies::AdminPolicy;
-
-    pub struct SecurityPolicy;
-
-    #[policy]
-    impl SecurityPolicy {
-        pub fn requires_multi_factor_authentication(user: &User) -> bool {
-            user.is_admin()
-        }
-    }
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .profile::<ProfilePage>()
             .multi_factor_authentication(
-                MultiFactorAuthentication::new()
-                    .app(AppAuthentication::new().recoverable())
-                    .email(EmailAuthentication::new())
-                    .passkeys(PasskeyAuthentication::new())
-                    .required_for(SecurityPolicy::requires_multi_factor_authentication),
+                MultiFactorAuthentication::new().app(AppAuthentication::new()),
             )
+    }
+    //#endregion users-and-access/mfa/turn-on
+}
+
+pub mod require_everyone {
+    //#region users-and-access/mfa/required
+    use halogen::auth::{AppAuthentication, MultiFactorAuthentication};
+
+    use crate::models::User;
+
+    pub fn second_factors() -> MultiFactorAuthentication<User> {
+        MultiFactorAuthentication::new()
+            .app(AppAuthentication::new().recoverable())
+            .required()
+    }
+    //#endregion users-and-access/mfa/required
+}
+
+pub mod require_admins {
+    //#region users-and-access/mfa/1
+    use halogen::auth::{AppAuthentication, MultiFactorAuthentication};
+    use laravel::auth::policy;
+
+    use crate::models::User;
+
+    pub struct SecurityPolicy;
+
+    #[policy]
+    impl SecurityPolicy {
+        pub fn requires_second_factor(user: &User) -> bool {
+            user.is_admin()
+        }
+    }
+
+    pub fn second_factors() -> MultiFactorAuthentication<User> {
+        MultiFactorAuthentication::new()
+            .app(AppAuthentication::new().recoverable())
+            .required_for(SecurityPolicy::requires_second_factor)
     }
     //#endregion users-and-access/mfa/1
 }
@@ -129,6 +150,18 @@ pub mod add_storage_user_model_2 {
 }
 
 pub mod configure_authenticator_codes {
+    //#region users-and-access/mfa/brand-name
+    use halogen::auth::AppAuthentication;
+
+    use crate::models::User;
+
+    pub fn app_codes() -> AppAuthentication<User> {
+        AppAuthentication::new().brand_name("Shop admin")
+    }
+    //#endregion users-and-access/mfa/brand-name
+}
+
+pub mod give_recovery_codes {
     //#region users-and-access/mfa/4
     use halogen::auth::AppAuthentication;
 
@@ -138,9 +171,214 @@ pub mod configure_authenticator_codes {
         AppAuthentication::new()
             .recoverable()
             .recovery_code_count(10)
-            .brand_name("Shop admin")
     }
     //#endregion users-and-access/mfa/4
+}
+
+pub mod keep_recovery_codes {
+    //#region users-and-access/mfa/without-recovery-code-regeneration
+    use halogen::auth::AppAuthentication;
+
+    use crate::models::User;
+
+    pub fn app_codes() -> AppAuthentication<User> {
+        AppAuthentication::new()
+            .recoverable()
+            .without_recovery_code_regeneration()
+    }
+    //#endregion users-and-access/mfa/without-recovery-code-regeneration
+}
+
+pub mod email_codes {
+    //#region users-and-access/mfa/code-expiry
+    use halogen::auth::{EmailAuthentication, MultiFactorAuthentication};
+    use laravel::time::ToSpan;
+
+    use crate::models::User;
+
+    pub fn second_factors() -> MultiFactorAuthentication<User> {
+        MultiFactorAuthentication::new()
+            .email(EmailAuthentication::new().code_expiry(10.minutes()))
+    }
+    //#endregion users-and-access/mfa/code-expiry
+}
+
+pub mod offer_passkeys {
+    //#region users-and-access/mfa/passkeys
+    use halogen::auth::{MultiFactorAuthentication, PasskeyAuthentication};
+
+    use crate::models::User;
+
+    pub fn second_factors() -> MultiFactorAuthentication<User> {
+        MultiFactorAuthentication::new().passkeys(PasskeyAuthentication::new())
+    }
+    //#endregion users-and-access/mfa/passkeys
+}
+
+pub mod write_provider {
+    //#region users-and-access/mfa/custom-provider
+    use halogen::auth::{
+        Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared,
+        ProviderActions,
+    };
+    use halogen::custom::BoxFuture;
+    use halogen::i18n::Label;
+    use laravel::http::client;
+
+    use super::report_lost_fob::ReportLostFob;
+    use crate::models::User;
+
+    pub struct KeyFobs;
+
+    impl MultiFactorAuthenticationProvider<User> for KeyFobs {
+        fn id(&self) -> &'static str {
+            "key-fob"
+        }
+
+        fn label(&self) -> Option<Label> {
+            Some("Key fob".into())
+        }
+
+        fn is_enabled(&self, user: &User) -> bool {
+            user.key_fob_serial.is_some()
+        }
+
+        fn input(&self) -> ChallengeInput {
+            ChallengeInput::Code { length: 6 }
+        }
+
+        fn find_user<'a>(&'a self, id: i64) -> BoxFuture<'a, Option<User>> {
+            Box::pin(async move { User::find(id).await })
+        }
+
+        fn prepare<'a>(
+            &'a self,
+            _challenge: Challenge<'a, User>,
+        ) -> BoxFuture<'a, Prepared> {
+            Box::pin(async { Ok(Prepared::Ready) })
+        }
+
+        fn verify<'a>(
+            &'a self,
+            challenge: Challenge<'a, User>,
+            answer: &'a str,
+        ) -> BoxFuture<'a, bool> {
+            Box::pin(async move {
+                let response = client::post("https://fobs.example.com/verify")
+                    .form([("user", challenge.user.email.as_str()), ("code", answer)])
+                    .await?;
+                Ok(response.successful())
+            })
+        }
+
+        fn disable<'a>(&'a self, user: &'a mut User) -> BoxFuture<'a, ()> {
+            Box::pin(async move {
+                client::post("https://fobs.example.com/revoke")
+                    .form([("user", user.email.as_str())])
+                    .ensure_successful()
+                    .await?;
+                user.update().key_fob_serial(None::<String>).await
+            })
+        }
+
+        fn actions(&self, actions: ProviderActions<User>) -> ProviderActions<User> {
+            actions.add::<ReportLostFob>()
+        }
+    }
+    //#endregion users-and-access/mfa/custom-provider
+}
+
+pub mod report_lost_fob {
+    //#region users-and-access/mfa/provider-action
+    use halogen::action::PanelAction;
+    use halogen::{Action, ActionDefinition, ActionResult};
+    use laravel::auth::Access;
+    use laravel::http::client;
+
+    use crate::models::User;
+
+    #[derive(Action)]
+    pub struct ReportLostFob;
+
+    impl PanelAction<User> for ReportLostFob {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+            definition.requires_confirmation()
+        }
+
+        async fn authorize(user: &User) -> laravel::Result<Access> {
+            Ok(user.key_fob_serial.is_some().into())
+        }
+
+        async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
+            client::post("https://fobs.example.com/replace")
+                .form([("user", user.email.as_str())])
+                .ensure_successful()
+                .await?;
+            Ok(ActionResult::success("A new fob is on its way."))
+        }
+    }
+    //#endregion users-and-access/mfa/provider-action
+}
+
+pub mod add_provider {
+    use super::write_provider::KeyFobs;
+
+    //#region users-and-access/mfa/provider
+    use halogen::auth::{AppAuthentication, MultiFactorAuthentication};
+
+    use crate::models::User;
+
+    pub fn second_factors() -> MultiFactorAuthentication<User> {
+        MultiFactorAuthentication::new()
+            .app(AppAuthentication::new().recoverable())
+            .provider(KeyFobs)
+    }
+    //#endregion users-and-access/mfa/provider
+}
+
+pub mod add_provider_to_panel {
+    use super::write_provider::KeyFobs;
+
+    //#region users-and-access/mfa/panel-provider
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::admin::pages::ProfilePage;
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .profile::<ProfilePage>()
+            .multi_factor_authentication_provider(KeyFobs)
+    }
+    //#endregion users-and-access/mfa/panel-provider
+}
+
+pub mod ask_in_own_page {
+    //#region users-and-access/mfa/ask-again
+    use halogen::auth::{Challenge, EmailAuthentication, Prepared, attempt_challenge};
+
+    use crate::models::User;
+
+    const PAGE: &str = "/bank-details";
+
+    pub async fn mail_code(user: &User, session: &str) -> laravel::Result<Prepared> {
+        let challenge = Challenge::new(user, PAGE, session);
+        EmailAuthentication::new().send_code(challenge).await
+    }
+
+    pub async fn passes(user: &User, session: &str, code: &str) -> laravel::Result<bool> {
+        attempt_challenge("/admin", &user.id.to_string()).await??;
+        let challenge = Challenge::new(user, PAGE, session);
+        EmailAuthentication::new()
+            .verify_code(challenge, code)
+            .await
+    }
+    //#endregion users-and-access/mfa/ask-again
 }
 
 pub mod reset_users_factors {

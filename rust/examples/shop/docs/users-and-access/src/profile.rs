@@ -1,5 +1,58 @@
 //! The samples of docs/users/profile.md.
 
+pub mod write_profile_page {
+    //#region users-and-access/profile/profile-page
+    use halogen::form::{Form, TextInput};
+    use halogen::{ActionResult, Input};
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct Profile {
+        pub name: String,
+    }
+
+    #[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]
+    impl halogen::Page for ProfilePage {
+        fn components(form: Form<Profile>) -> Form<Profile> {
+            form.components((TextInput::new(Profile::name).required().max_length(255),))
+        }
+
+        async fn mount(user: &User) -> laravel::Result<Option<Profile>> {
+            Ok(Some(Profile {
+                name: user.name.clone(),
+            }))
+        }
+
+        async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
+            user.clone().update().name(profile.name).await?;
+            Ok(ActionResult::success("Profile saved."))
+        }
+    }
+    //#endregion users-and-access/profile/profile-page
+}
+
+pub mod register_profile_page {
+    mod pages {
+        pub use crate::profile::write_profile_page::ProfilePage;
+    }
+    //#region users-and-access/profile/profile
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .profile::<pages::ProfilePage>()
+    }
+    //#endregion users-and-access/profile/profile
+}
+
 pub mod generate_account_page {
     //#region users-and-access/profile/2
     use halogen::form::{Form, TextInput};
@@ -89,12 +142,14 @@ pub mod generate_account_page_2 {
 }
 
 pub mod delete_the_account {
+    mod pages {
+        pub use crate::profile::write_profile_page::ProfilePage;
+    }
     //#region users-and-access/profile/delete-account-panel
     use halogen::{Panel, ability};
     use halogen_react::React;
     use laravel::auth::{Access, policy};
 
-    use crate::admin::pages::ProfilePage;
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
@@ -116,33 +171,13 @@ pub mod delete_the_account {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .profile::<ProfilePage>()
+            .profile::<pages::ProfilePage>()
             .account_deletion_for(ability!(AccountPolicy::delete_own_account))
     }
     //#endregion users-and-access/profile/delete-account-panel
 }
 
-pub mod enable_flow_model_contract {
-    //#region users-and-access/profile/email-change-1
-    use halogen::Panel;
-    use halogen_react::React;
-
-    use crate::admin::pages::ProfilePage;
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .email_change_verification()
-            .profile::<ProfilePage>()
-    }
-    //#endregion users-and-access/profile/email-change-1
-}
-
 pub mod enable_flow_model_contract_2 {
-    //#region users-and-access/profile/email-change-2
-    use halogen::auth::HasEmailChangeVerification;
     use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
     use laravel::hash::PasswordHash;
     use laravel::model::model;
@@ -161,8 +196,9 @@ pub mod enable_flow_model_contract_2 {
         pub remember_token: Option<RememberToken>,
     }
 
-    /// A new address replaces the old one only once its owner opens the link mailed to
-    /// it.
+    //#region users-and-access/profile/email-change-2
+    use halogen::auth::HasEmailChangeVerification;
+
     impl HasEmailChangeVerification for User {
         async fn change_email(&mut self, email: &str) -> laravel::Result<()> {
             self.update()
@@ -176,38 +212,6 @@ pub mod enable_flow_model_contract_2 {
         }
     }
     //#endregion users-and-access/profile/email-change-2
-}
-
-pub mod request_verification_profile {
-    //#region users-and-access/profile/email-change-3
-    use halogen::ActionResult;
-    use halogen::json::{Map, Value};
-    use laravel::validation::{DatabaseRules, Rule, Rules};
-
-    use crate::admin::pages::Profile;
-    use crate::models::User;
-
-    async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
-        if profile.email != user.email {
-            let input = Map::from_iter([
-                (
-                    "current_password".to_owned(),
-                    Value::from(profile.current_password),
-                ),
-                ("email".to_owned(), Value::from(profile.email.as_str())),
-            ]);
-            Rules::new()
-                .field("current_password", [Rule::required()])
-                .field("email", [Rule::unique(User::email).ignore(user.id)])
-                .validate(&input)
-                .await?;
-            halogen::auth::request_email_change(user, &profile.email).await?;
-        }
-
-        user.clone().update().name(profile.name).await?;
-        Ok(ActionResult::success("Profile saved."))
-    }
-    //#endregion users-and-access/profile/email-change-3
 }
 
 pub mod protect_action {
@@ -274,4 +278,82 @@ pub mod choose_timeout {
             .password_confirmation(15.minutes())
     }
     //#endregion users-and-access/profile/password-confirmation-2
+}
+
+pub mod offer_account_deletion {
+    mod pages {
+        pub use crate::profile::write_profile_page::ProfilePage;
+    }
+    //#region users-and-access/profile/account-deletion
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .profile::<pages::ProfilePage>()
+            .account_deletion()
+    }
+    //#endregion users-and-access/profile/account-deletion
+}
+
+pub mod hand_over_orders {
+    use laravel::auth::{Authenticatable, RememberToken};
+    use laravel::hash::PasswordHash;
+    use laravel::model::model;
+
+    #[model]
+    #[derive(Authenticatable)]
+    pub struct User {
+        pub id: i64,
+        pub role: Role,
+        #[serde(skip)]
+        pub password: PasswordHash,
+        #[serde(skip)]
+        pub remember_token: Option<RememberToken>,
+    }
+
+    //#region users-and-access/profile/hand-over-orders
+    use halogen::auth::HasAccountDeletion;
+
+    use crate::models::{Order, Role};
+
+    impl HasAccountDeletion for User {
+        async fn delete_account(self) -> laravel::Result<()> {
+            let admin = User::query()
+                .filter(User::role.eq(Role::Admin))
+                .filter(User::id.ne(self.id))
+                .first_or_fail()
+                .await?;
+            Order::query()
+                .filter(Order::user_id.eq(self.id))
+                .update()
+                .user_id(Some(admin.id))
+                .await?;
+
+            self.delete().await
+        }
+    }
+    //#endregion users-and-access/profile/hand-over-orders
+}
+
+pub mod check_password_in_own_code {
+    //#region users-and-access/profile/own-code
+    use halogen::auth::check_current_password;
+
+    use crate::models::{Order, OrderStatus, User};
+
+    pub async fn cancel_order(
+        order: &mut Order,
+        user: &User,
+        password: &str,
+    ) -> laravel::Result<()> {
+        check_current_password(user, password).await?;
+
+        order.update().status(OrderStatus::Cancelled).await
+    }
+    //#endregion users-and-access/profile/own-code
 }

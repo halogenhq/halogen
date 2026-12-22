@@ -8,7 +8,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
@@ -39,7 +38,10 @@ func RegisterStorePage() *halogen.Page[NewStore, models.User] {
 		Form(func(p *NewStore) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
-				form.NewTextInput(&p.Slug).Required().Rules(rule.AlphaDash).MaxLength(255).
+				form.NewTextInput(&p.Slug).
+					Required().
+					Regex(`^[a-z0-9]+(?:-[a-z0-9]+)*$`).
+					MaxLength(255).
 					UniqueIn(func(s *models.Store) *string { return &s.Slug }),
 			)
 		}).

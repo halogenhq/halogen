@@ -1,24 +1,23 @@
 //! The test samples of docs/users/impersonation.md.
 
 mod test_restoration_denied_targets {
+    use users_and_access::impersonation::enable_action_feature::{TeamResource, panel};
+
     //#region users-and-access/impersonation/4
-    use app::admin::resources::OrderResource;
     use app::models::User;
-    use halogen::events::ImpersonationStopped;
+    use halogen::action::ImpersonateAction;
+    use halogen::events::{ImpersonationStarted, ImpersonationStopped};
     use halogen::testing::assert_security_event;
     use halogen::testing::prelude::*;
     use laravel::event;
     use laravel::testing::prelude::*;
 
-    /// The shop's panel, where an admin may act as a colleague.
-    /// Shop's `create_with` serves this panel in place of the shop's own. A test of the
-    /// app's own panel leaves out `app = ..`, and `#[laravel::test]` serves its app.
-    fn with_impersonation() -> Application {
-        app::testing::create_with(app::admin::panel().impersonation())
+    fn with_team() -> Application {
+        app::testing::create_with(panel())
     }
 
-    #[laravel::test(app = with_impersonation)]
-    async fn an_admin_stops_acting_as_a_colleague(
+    #[laravel::test(app = with_team)]
+    async fn an_admin_returns_from_a_colleagues_account(
         app: Application,
     ) -> laravel::Result<()> {
         let events = event::fake();
@@ -27,16 +26,20 @@ mod test_restoration_denied_targets {
             User::factory().staff().create().await?,
         );
 
-        app.halogen()
-            .index::<OrderResource>()
-            .acting_as(&sam)
-            .impersonated_by(&olivia)
-            .await
-            .assert_ok();
+        let run = app
+            .halogen()
+            .call_action::<TeamResource, ImpersonateAction>(sam.id, ())
+            .acting_as(&olivia)
+            .header("x-inertia", "true")
+            .await;
+        let started = app.get(run.impersonation_url()).acting_as(&olivia).await;
+        started.assert_impersonated_by(&olivia);
+        assert_security_event::<ImpersonationStarted>(&events, |event| {
+            event.actor == json!(olivia.id) && event.impersonated == json!(sam.id)
+        });
 
         app.delete("/admin/impersonation")
-            .acting_as(&sam)
-            .impersonated_by(&olivia)
+            .with_cookies_from(&started)
             .await
             .assert_redirect_to("/admin")
             .assert_not_impersonating();

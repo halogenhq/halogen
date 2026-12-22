@@ -12,8 +12,10 @@ import (
 
 // Panel serves each store on a subdomain of shop.example.com.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("shops", policies.ViewPanel).Renderer(react.New()).
-		Tenant[models.Store]().TenantDomain("{tenant}.shop.example.com")
+	return halogen.NewPanel("shops", policies.ViewPanel).
+		Renderer(react.New()).
+		Tenant[models.Store]().
+		TenantDomain("{tenant}.shop.example.com")
 }
 
 //#endregion users-and-access/tenant-pages/domains-1

@@ -75,11 +75,13 @@ pub mod register_tenant_model {
 }
 
 pub mod choose_url_key {
-    use crate::models::{Store, User};
-    use crate::policies::AdminPolicy;
+    //#region users-and-access/tenancy/set-up-3
     use halogen::Panel;
     use halogen_react::React;
-    //#region users-and-access/tenancy/set-up-3
+
+    use crate::models::{Store, User};
+    use crate::policies::AdminPolicy;
+
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
@@ -88,6 +90,72 @@ pub mod choose_url_key {
             .tenant_route_prefix("store")
     }
     //#endregion users-and-access/tenancy/set-up-3
+}
+
+pub mod choose_default_store {
+    use halogen::{HasTenants, Tenant};
+    use laravel::model::model;
+    use laravel::time::Timestamp;
+
+    use crate::models::User;
+
+    #[model(route_key = "slug")]
+    pub struct Store {
+        pub id: i64,
+        pub name: String,
+        pub slug: String,
+        pub created_at: Timestamp,
+        pub updated_at: Timestamp,
+    }
+
+    impl Tenant for Store {
+        fn name(&self) -> String {
+            self.name.clone()
+        }
+    }
+
+    impl HasTenants<Store> for User {
+        async fn tenants(&self) -> laravel::Result<Vec<Store>> {
+            Store::query().order_by(Store::name.asc()).get().await
+        }
+
+        async fn can_access_tenant(&self, _store: &Store) -> laravel::Result<bool> {
+            Ok(true)
+        }
+
+        //#region users-and-access/tenancy/default-tenant
+        async fn default_tenant(&self) -> laravel::Result<Option<Store>> {
+            let stores = HasTenants::<Store>::tenants(self).await?;
+            Ok(stores.into_iter().min_by_key(|store| store.created_at))
+        }
+        //#endregion users-and-access/tenancy/default-tenant
+    }
+}
+
+pub mod log_selected_store {
+    //#region users-and-access/tenancy/tenant-middleware
+    use halogen::Panel;
+    use halogen_react::React;
+    use laravel::http::{Next, Request, Response, middleware};
+
+    use crate::models::{Store, User};
+    use crate::policies::AdminPolicy;
+
+    #[middleware]
+    pub async fn log_store(request: Request, next: Next) -> Response {
+        if let Some(store) = request.extension::<Store>() {
+            laravel::context::add("store", store.slug.clone());
+        }
+        next.run(request).await
+    }
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .tenant::<Store>()
+            .tenant_middleware(log_store)
+    }
+    //#endregion users-and-access/tenancy/tenant-middleware
 }
 
 pub mod read_selected_store {
@@ -160,6 +228,95 @@ pub mod own_records_through_tenant {
         }
     }
     //#endregion users-and-access/tenancy/ownership-2
+}
+
+pub mod own_records_through_parent {
+    use laravel::auth::policy;
+    use laravel::model::{BelongsTo, model};
+    use laravel::time::Timestamp;
+
+    use crate::models::{Coupon, User};
+
+    /// A coupon that a customer used, which belongs to the coupon's store.
+    #[model]
+    pub struct Redemption {
+        pub id: i64,
+        pub coupon_id: i64,
+        pub customer_email: String,
+        pub created_at: Timestamp,
+        pub updated_at: Timestamp,
+
+        #[belongs_to]
+        pub coupon: BelongsTo<Coupon>,
+    }
+
+    pub struct RedemptionPolicy;
+
+    #[policy]
+    impl RedemptionPolicy {
+        pub fn view_any(_user: &User) -> bool {
+            true
+        }
+
+        pub fn create(user: &User) -> bool {
+            user.is_admin()
+        }
+
+        pub fn update(user: &User, _redemption: &Redemption) -> bool {
+            user.is_admin()
+        }
+
+        pub fn delete(user: &User, _redemption: &Redemption) -> bool {
+            user.is_admin()
+        }
+    }
+
+    //#region users-and-access/tenancy/ownership-parent
+    use halogen::form::{Form, Select, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::Store;
+
+    #[halogen::resource(
+        model = Redemption,
+        policy = RedemptionPolicy,
+        tenant = Store,
+        tenant_ownership_relationship = Redemption::coupon
+    )]
+    impl halogen::ResourceHooks for RedemptionResource {
+        fn form(form: Form<Redemption>) -> Form<Redemption> {
+            form.components((
+                Select::relationship(Redemption::coupon_id, Coupon::code).required(),
+                TextInput::new(Redemption::customer_email)
+                    .email()
+                    .required(),
+            ))
+        }
+
+        fn table(table: Table<Redemption>) -> Table<Redemption> {
+            table.columns((TextColumn::new(Redemption::customer_email),))
+        }
+    }
+    //#endregion users-and-access/tenancy/ownership-parent
+}
+
+pub mod work_outside_request {
+    //#region users-and-access/tenancy/outside-a-request
+    use crate::models::{Coupon, Store};
+
+    /// Counts the coupons of each store, by the store's slug.
+    pub async fn coupon_counts() -> laravel::Result<Vec<(String, u64)>> {
+        let mut counts = Vec::new();
+        for store in Store::query().get().await? {
+            let coupons = Coupon::query()
+                .filter(Coupon::store_id.eq(store.id))
+                .count()
+                .await?;
+            counts.push((store.slug, coupons));
+        }
+        Ok(counts)
+    }
+    //#endregion users-and-access/tenancy/outside-a-request
 }
 
 pub mod share_resource_deliberately {

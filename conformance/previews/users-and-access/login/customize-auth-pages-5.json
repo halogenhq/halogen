@@ -1,0 +1,48 @@
+{
+    "form": {
+        "columns": {
+            "default": 1
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "type": "email",
+                "autocomplete": "username",
+                "required": true,
+                "autofocus": true,
+                "name": "email",
+                "label": "Email address"
+            },
+            {
+                "component": "TextInput",
+                "type": "password",
+                "autocomplete": "current-password",
+                "required": true,
+                "revealable": true,
+                "name": "password",
+                "label": "Password"
+            },
+            {
+                "component": "Checkbox",
+                "name": "remember",
+                "label": "Remember me",
+                "required": false,
+                "default": false
+            },
+            {
+                "component": "Checkbox",
+                "name": "acknowledges_team_account",
+                "label": "I am using my own team account",
+                "accepted": true,
+                "required": false,
+                "default": false
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

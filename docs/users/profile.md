@@ -1,127 +1,229 @@
 ---
 title: Profile
-description: Let users edit their details, verify an email change, confirm sensitive actions and delete their own accounts.
+description: Let users edit their own details, change their password or email address, and delete their account.
 type: how-to
 related:
-  - users-and-access/login
-  - users-and-access/registration
-  - users-and-access/mfa
-  - users-and-access/impersonation
-  - test-and-deploy/test-actions
+  - users/login
+  - users/multi-factor-authentication
+  - panels/custom-pages
+  - actions/modals
+  - testing/actions-and-accounts
+api:
+  rust: halogen::Panel::profile
+  go: halogenhq.dev/halogen.Panel.Profile
 ---
 
-Register a [schema page](../panels/pages.md) as the profile to give each signed-in user a place to edit their own details.
+## Introduction
+
+A profile is the page where users edit their own account. You decide what it shows. Generate one with this command:
+
+:::rust
+```shell
+cargo run -- make:halogen-page Profile --profile
+```
+:::
+
+:::go
+```shell
+laravel make:halogen-page Profile --profile
+```
+:::
+
+It is a [page with a form](../panels/custom-pages.md). :rust[`mount`]:go[`MountFunc`] fills the form for the user who is logged in, and :rust[`submit`]:go[`SubmitFunc`] saves it when they press the button. This one edits their name:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/profile-page]{meta='title="src/admin/pages/profile.rs" preview="A profile form with one Name field holding Olivia Martin."'}
+
+::include[../../go/examples/shop/docs/users-and-access/profile/page/profile.go#users-and-access/profile/profile-page]{meta='title="admin/profile.go"'}
+
+Pass it to the panel's :rust[`profile`]:go[`Profile`] method:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/profile]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/profile/page/panel.go#users-and-access/profile/profile]{meta='title="admin/panel.go"'}
+
+The page becomes the first link of the user menu, and stays out of the sidebar.
+
+Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password. [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on.
+
+If your users connect scripts or AI clients, you may also add :rust[`AiAccess`]:go[`form.NewAIAccess`] to the form. It lists their [access tokens](../ai-and-api/access-tokens.md).
+
+## Changing the password
+
+The "Update password" section asks for the current password once and for the new one twice. It has its own button, which sends a `PUT` request to `/admin/password`, so it doesn't save the rest of the profile. Saving it logs the user out of their other devices.
+
+A user may try five times a minute. This stops someone at an unlocked computer from guessing the password.
+
+## Asking for the current password
+
+Some fields of your form may deserve the same care, such as the email address. Add a password field and call :rust[`current_password`]:go[`CurrentPassword`] on it. Halogen then compares what the user types with their password:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/2]{meta='title="src/admin/pages/profile.rs" preview="A profile form with Name holding Olivia Martin, Email holding admin@example.com and an empty Current password field with the hint Needed to change your email address."'}
+
+::include[../../go/examples/shop/docs/users-and-access/profile/email-change/admin/profile.go#users-and-access/profile/2]{meta='title="admin/profile.go"'}
+
+An empty field isn't checked. The sample asks for the password itself when the address changes, so a user who only edits their name can leave it empty. These checks share the five tries a minute with the password section.
+
+:::rust
+To check a password in code of your own, call `check_current_password`. A wrong one comes back as an error for the `current_password` field, so the order below stays as it is:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/own-code]{meta='title="src/orders.rs"'}
+:::
+
+## Email changes [#email-change]
+
+The sample above doesn't save the address at once. It calls :rust[`request_email_change`]:go[`accounts.RequestEmailChange`], and the user keeps their old address until they prove that the other one is theirs. Turn this on using :rust[`email_change_verification`]:go[`EmailChangeVerification`]:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/3]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/email-change/admin/panel.go#users-and-access/profile/3]{meta='title="admin/panel.go"'}
 
-## Options
+Halogen sends two emails from the queue, so [run a worker](../production/queues-and-files.md):
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Profile page | `profile` | `Profile` | Links the page from the user menu. |
-| Password check | `current_password` | `CurrentPassword` | Checks a supplied password against the signed-in user's hash. |
-| Address replacement | `email_change_verification` | `EmailChangeVerification` | Keeps the stored address until verification. |
-| Confirmation window | `password_confirmation` | `PasswordConfirmation` | Sets how long a confirmation lasts. |
-| Account closure | `account_deletion`, `account_deletion_for` | `AccountDeletion`, `AccountDeletionFor` | Enables deletion for everyone or for users a policy allows. |
+- The new address gets a link that confirms the change. It works for one hour, and only for the user who asked.
+- The old address gets a link that cancels the change, or undoes it. It works for 24 hours, without logging in. If someone else took over the account, its owner can still stop them.
 
-## Edit account details
+A user may ask for two changes a minute. The links together may be opened six times a minute for one user, and six times from one network. Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.
 
-Generate the page with :rust[`cargo run -- make:halogen-page Profile --profile`]:go[`laravel make:halogen-page Profile --profile`]. Read the user's details in :rust[`mount`]:go[`MountFunc`] and save them in :rust[`submit`]:go[`SubmitFunc`]. Leave the current password empty. Require it only when the email changes.
-
-::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/2]{meta='title="src/admin/pages/profile.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/profile/email-change/admin/profile.go#users-and-access/profile/2]{meta='title="admin/profile.go"'}
-
-The panel puts the profile first in the user menu. To manage [tokens and connected clients](../integrations/access.md), add :rust[`AiAccess`]:go[`form.NewAIAccess`] to the form.
-
-:::warning
-If you write a replacement address directly, clear `email_verified_at` in the same write. Otherwise the account retains verification for an address the user hasn't verified.
-:::
-
-## Update the password
-
-Enter the current password once and the replacement twice. The password form submits separately to `PUT {panel}/password`. It shares a limit of five attempts per user per minute with the current password check on the profile.
-
-## Email change
-
-Enable the flow and configure a [queue worker](../test-and-deploy/workers.md) for both messages.
-
-::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/email-change-1]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/profile/email-change/admin/panel.go#users-and-access/profile/email-change-1]{meta='title="admin/panel.go"'}
-
-Implement :rust[`HasEmailChangeVerification` with `change_email` and `find_for_email_change`]:go[`accounts.HasEmailChangeVerification` with `ChangeEmail`]. Store the address and verification timestamp together. Keep a unique index on the address.
+Your user model saves the address. :rust[Implement `HasEmailChangeVerification`. Halogen calls `change_email` when either link changes the address. It calls `find_for_email_change` for the link to the old address, which works without a login:]:go[Implement `accounts.HasEmailChangeVerification` with a `ChangeEmail` method, which Halogen calls when either link changes the address:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/email-change-2]{meta='title="src/models/user.rs"'}
 
 ::include[../../go/examples/shop/models/accounts.go#users-and-access/profile/email-change-2]{meta='title="models/accounts.go"'}
 
-Call :rust[`halogen::auth::request_email_change`]:go[`accounts.RequestEmailChange`] after checking uniqueness and the current password. A user can request two changes per minute.
+The model must also [say who is verified](registration.md#preparing-the-user) and have a [mail address](password-reset.md#telling-halogen-where-to-send-the-link).
 
-::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/email-change-3]{meta='title="src/admin/pages/profile.rs"'}
+:::warning
+Save the verification time together with the address. If you ever change an address without this flow, empty `email_verified_at` in the same write. Otherwise the user counts as verified for an address that nobody checked.
+:::
 
-::include[../../go/examples/shop/docs/users-and-access/profile/email-change/admin/profile.go#users-and-access/profile/email-change-3]{meta='title="admin/profile.go"'}
+If the panel uses [email verification](registration.md#email-verification) and you save an unverified address yourself, the user gets a verification link right away.
 
-The replacement address receives a verification link valid for one hour. Only the intended signed-in user can verify. The original address receives a reversal link valid for 24 hours. It works without a session and can block a pending change or undo a completed one.
+### Testing an email change
 
-Both links share a limit of six visits per minute per user and six per network. The panel emits `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`. Check the stored address before and after opening the links.
+Your test may open both links. This one checks that the address changes only after the link is opened:
 
 ::include[../../rust/examples/shop/docs/users-and-access/tests/samples/profile.rs#users-and-access/profile/email-change-4]{meta='title="tests/profile.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/email-change/admin/profile_test.go#users-and-access/profile/email-change-4]{meta='title="admin/profile_test.go"'}
 
-## Password confirmation
+Halogen dispatches `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`. They are in :rust[`halogen::events`]:go[the `accounts` package].
 
-Require a recent identity check before cancelling an order. :rust[`requires_confirmation`]:go[`RequiresConfirmation`] asks whether to proceed. :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`] checks who is proceeding.
+## Asking for the password before an action [#password-confirmation]
 
-::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/password-confirmation-1]{meta='title="src/admin/actions/cancel_order.rs"'}
+For something that can't be undone, :rust[`requires_confirmation`]:go[`RequiresConfirmation`] may not be enough. It asks whether to go on, but someone else could be sitting at the computer. To require a recent identity check before the action runs, call :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/password-confirmation-1]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265, saying The order will be marked as cancelled, with Cancel and red Cancel order buttons."'}
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/password-confirmation/admin/cancel_order.go#users-and-access/profile/password-confirmation-1]{meta='title="admin/cancel_order.go"'}
 
-Authorization runs first. Without confirmation a JSON request gets `423`. The browser goes to `{panel}/confirm-password` and returns to the originating page. Submit the action again. The panel doesn't replay the request body.
+Halogen checks the action's policy first. The user presses the button, goes to `/admin/confirm-password`, enters their password and returns to the page they came from. If they ran the action from a row of the list, it opens again. They press the button once more, because Halogen doesn't repeat the request for them. A JSON request gets a `423`.
 
-:go[Use `accounts.RequirePasswordConfirmation(ctx)` in your own handler.]
+:::go
+To protect code of your own, call `accounts.RequirePasswordConfirmation` and return its error. The user goes to the same page:
+
+::include[../../go/examples/shop/docs/users-and-access/profile/owncode/cancel_order.go#users-and-access/profile/own-code]{meta='title="handlers/cancel_order.go"'}
+
+Outside a panel, the answer is a `423`.
+:::
 
 ### What counts as a confirmation
 
-Users with an active [second factor](mfa.md) confirm with it. Other users enter their password. Only a user with neither can rely on a recent login. A remember cookie and impersonation don't qualify.
+Halogen asks each user for the strongest proof they have:
 
-The default window is three hours for the same user in the same session. :rust[Choose at least one second.]:go[A negative duration fails boot. Zero leaves no window.]
+- A user with a [second factor](multi-factor-authentication.md) uses it.
+- A user without one enters their password.
+- A user with neither, such as one who came through [social login](social-login.md), needs a recent login.
+
+"Remember me" doesn't count as a login here. Neither does [impersonating](impersonation.md) the user.
+
+A user may try five times a minute from one network, and a right answer clears that count. Wrong answers also count for the network as a whole. This count is separate from its [failed logins](login.md#limit-failed-logins), but has the same limit.
+
+### Changing how long it lasts
+
+After a confirmation, Halogen doesn't ask that user again for three hours in the same session. You may change that using :rust[`password_confirmation`]:go[`PasswordConfirmation`] on the panel. Here it lasts 15 minutes:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/password-confirmation-2]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/password-confirmation/admin/panel.go#users-and-access/profile/password-confirmation-2]{meta='title="admin/panel.go"'}
 
-A user gets five attempts per minute from one network. A correct answer clears that count. Wrong answers also count toward the [network limit](login.md#limit-failed-logins). Listen for `PasswordConfirmed` and `PasswordConfirmationFailed` in :rust[`halogen::events`]:go[`accounts`].
+:::rust
+Your application doesn't start with less than one second.
+:::
+
+:::go
+Your application doesn't start with a negative duration. Don't pass zero either: a confirmation would be over at once, so the action could never run.
+:::
+
+### Testing a confirmation
+
+Halogen dispatches `PasswordConfirmed` and `PasswordConfirmationFailed` from :rust[`halogen::events`]:go[the `accounts` package]. This test confirms a password and looks for the event:
 
 ::include[../../rust/examples/shop/docs/users-and-access/tests/samples/profile.rs#users-and-access/profile/password-confirmation-3]{meta='title="tests/accounts.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/password-confirmation/admin/password_test.go#users-and-access/profile/password-confirmation-3]{meta='title="admin/password_test.go"'}
 
-## Delete the account
+## Deleting the account [#delete-the-account]
 
-:::warning
-Deleting an account also removes records whose foreign keys cascade on deletion. Review those relationships before enabling this option.
-:::
+You may let users delete their own account from their profile using :rust[`account_deletion`]:go[`AccountDeletion`]:
 
-:::rust
-Implement `HasAccountDeletion::delete_account` on the user.
-:::
+::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/account-deletion]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/profile/deletion/panel.go#users-and-access/profile/account-deletion]{meta='title="admin/panel.go"'}
+
+The profile then has a "Delete account" section. Its button asks "Delete your account?" and for a [confirmation of who they are](#what-counts-as-a-confirmation). Afterwards the user is logged out and returns to the login page. This needs a profile, or your application doesn't start.
+
+::::rust
+Your user model does the deleting. Implement `HasAccountDeletion`:
 
 ::include[../../rust/examples/shop/src/models/user.rs#users-and-access/profile/delete-account]{meta='title="src/models/user.rs"'}
+::::
 
-:::go
-Use `OnAccountDeletion` for cleanup before `model.Delete`. Enable deletion on the same panel.
+:::warning
+Deleting a user also deletes every record whose foreign key cascades. Among Halogen's own tables, that is their access tokens, the access they gave to AI clients, their conversations, saved screens, saved views and notifications. Check your own tables before you turn this on.
 :::
 
-Restrict deletion to staff so admins must arrange a handover.
+### Choosing who may delete their account
+
+Use :rust[`account_deletion_for`]:go[`AccountDeletionFor`] instead to let a policy decide. In this store the staff may leave, but an admin has to ask another admin:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/delete-account-panel]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/admin/panel.go#users-and-access/profile/delete-account-panel]{meta='title="admin/panel.go"'}
 
-Deletion requires a profile and recent confirmation. A denied user sees the reason in place of the button. A direct request returns `403`. Impersonators can't delete the account.
+A user who may not delete their account sees your reason in place of the button. If they send the request anyway, they get a `403`. So does anyone who is impersonating another user.
 
-The panel dispatches `AccountDeleted` and deletes the user in one transaction. It then ends the session and returns to login.
+### Cleaning up first
+
+You may want to keep what the user worked on. :rust[Do it in `delete_account`, before you delete the user.]:go[Pass a function to `OnAccountDeletion`, which runs before Halogen deletes the user. The panel still needs `AccountDeletion` or `AccountDeletionFor`.] This one hands the user's orders to another admin:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/hand-over-orders]{meta='title="src/models/user.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/profile/handover/panel.go#users-and-access/profile/hand-over-orders]{meta='title="admin/panel.go"'}
+
+Everything runs in one database transaction. If your code returns an error, the account stays and so do the orders. That is also what happens here when there is no other admin.
+
+Halogen dispatches :rust[`halogen::events::AccountDeleted`]:go[`accounts.AccountDeleted`] in the same transaction.
+
+## Available methods
+
+These are the methods of the panel:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Profile page | `profile` | `Profile` | Choose the page where users edit their account. |
+| Email change | `email_change_verification` | `EmailChangeVerification` | Keep the old address until the other one is confirmed. |
+| Confirmation time | `password_confirmation` | `PasswordConfirmation` | Set how long a confirmation lasts. |
+| Account deletion | `account_deletion`, `account_deletion_for` | `AccountDeletion`, `AccountDeletionFor` | Let users delete their account, or let a policy decide. |
+| Cleanup | `HasAccountDeletion::delete_account` | `OnAccountDeletion` | Run your code before the user is deleted. |
+
+You use these on the form, on an action, on your user model or in your own code:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Password field | `current_password` | `CurrentPassword` | Compare a field with the user's password. |
+| Password check | `halogen::auth::check_current_password` | None | Check a password in your own code. |
+| Address request | `halogen::auth::request_email_change` | `accounts.RequestEmailChange` | Send the two links. |
+| Address change | `change_email`, `find_for_email_change` | `ChangeEmail` | Save the confirmed address. |
+| Action | `requires_password_confirmation` | `RequiresPasswordConfirmation` | Ask for the password before an action. |
+| Own code | None | `accounts.RequirePasswordConfirmation` | Ask for the password in a page or a handler. |
+| Access tokens | `AiAccess` | `form.NewAIAccess` | List the user's tokens and AI clients. |

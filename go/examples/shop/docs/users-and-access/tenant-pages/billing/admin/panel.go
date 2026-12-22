@@ -1,6 +1,7 @@
 // Package admin holds the samples for docs/users/tenant-domains-and-billing.md.
 package admin
 
+//#region users-and-access/tenant-pages/billing-2
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -10,10 +11,7 @@ import (
 	"shop/policies"
 )
 
-//#region users-and-access/tenant-pages/billing-2
-
-// Panel serves each store under its slug, and its pages once the store
-// subscribes.
+// Panel opens a store's pages once the store subscribes.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).

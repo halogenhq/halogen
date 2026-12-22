@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/schema"
 )
 
-// All creates the coupons, the suppliers and the join table of the
+// All creates the coupons and their redemptions, the suppliers and the join table of the
 // suppliers' stores.
 var All = []db.Migration{
 	{Name: "2026_12_13_091000_create_coupons_table", Run: func(ctx context.Context) error {
@@ -34,6 +34,14 @@ var All = []db.Migration{
 			table.ForeignID("store_id").Constrained().CascadeOnDelete()
 			table.ForeignID("supplier_id").Constrained().CascadeOnDelete()
 			table.Unique("store_id", "supplier_id")
+		})
+	}},
+	{Name: "2026_12_13_091003_create_redemptions_table", Run: func(ctx context.Context) error {
+		return schema.Create(ctx, "redemptions", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("coupon_id").Constrained().CascadeOnDelete()
+			table.String("customer_email")
+			table.Timestamps()
 		})
 	}},
 }

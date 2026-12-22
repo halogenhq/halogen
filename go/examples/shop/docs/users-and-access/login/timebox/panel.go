@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/react"
 
 	"shop/models"
 	"shop/policies"
@@ -13,7 +14,9 @@ import (
 
 // Panel holds every login and reset request for 800 milliseconds.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel).Timebox(800 * time.Millisecond)
+	return halogen.NewPanel("admin", policies.ViewPanel).
+		Renderer(react.New()).
+		Timebox(800 * time.Millisecond)
 }
 
 //#endregion users-and-access/login/2

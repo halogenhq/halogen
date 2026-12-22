@@ -5,13 +5,14 @@
 
 // The samples are the reader's app code, which names the shop's modules from its crate
 // root.
-use app::{admin, billing, models, policies};
+use app::{admin, billing, http, models, policies};
 
 pub mod authorization;
 pub mod impersonation;
 pub mod index;
 pub mod login;
 pub mod mfa;
+pub mod password_reset;
 #[path = "policies.rs"]
 pub mod policies_page;
 pub mod profile;

@@ -1,0 +1,51 @@
+{
+    "form": {
+        "columns": {
+            "default": 1
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "required": true,
+                "maxLength": 255,
+                "autocomplete": "name",
+                "autofocus": true,
+                "name": "name",
+                "label": "Name"
+            },
+            {
+                "component": "TextInput",
+                "type": "email",
+                "autocomplete": "username",
+                "required": true,
+                "maxLength": 255,
+                "name": "email",
+                "label": "Email address"
+            },
+            {
+                "component": "TextInput",
+                "type": "password",
+                "autocomplete": "new-password",
+                "required": true,
+                "revealable": true,
+                "name": "password",
+                "label": "Password"
+            },
+            {
+                "component": "TextInput",
+                "type": "password",
+                "autocomplete": "new-password",
+                "required": true,
+                "revealable": true,
+                "name": "password_confirmation",
+                "label": "Confirm password"
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -1,7 +1,7 @@
 // Package admin holds the samples for docs/users/registration.md.
 package admin
 
-//#region users-and-access/registration/password-reset-1
+//#region users-and-access/registration/registration-route-slug
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -10,11 +10,12 @@ import (
 	"shop/policies"
 )
 
-// Panel lets team members recover access from the login page.
+// Panel lets colleagues sign up at /admin/join.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
-		PasswordReset()
+		Registration(RegisterPage()).
+		RegistrationRouteSlug("join")
 }
 
-//#endregion users-and-access/registration/password-reset-1
+//#endregion users-and-access/registration/registration-route-slug

@@ -1,11 +1,13 @@
 //! The samples of docs/users/index.md.
 
 pub mod configure_account_area {
+    mod pages {
+        pub use crate::profile::write_profile_page::ProfilePage;
+    }
     //#region users-and-access/index/1
     use halogen::Panel;
     use halogen_react::React;
 
-    use crate::admin::pages::ProfilePage;
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
@@ -13,7 +15,7 @@ pub mod configure_account_area {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .password_reset()
-            .profile::<ProfilePage>()
+            .profile::<pages::ProfilePage>()
     }
     //#endregion users-and-access/index/1
 }

@@ -1,0 +1,25 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "required": true,
+                "maxLength": 255,
+                "name": "name",
+                "label": "Name"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "name": "Olivia Martin"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

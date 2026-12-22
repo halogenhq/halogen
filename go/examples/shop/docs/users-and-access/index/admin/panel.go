@@ -6,7 +6,6 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
 
-	"shop/admin"
 	"shop/models"
 	"shop/policies"
 )
@@ -14,7 +13,7 @@ import (
 // Panel lets team members reset a forgotten password and edit their profile.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
-		Renderer(react.New()).PasswordReset().Profile(admin.ProfilePage())
+		Renderer(react.New()).PasswordReset().Profile(ProfilePage())
 }
 
 //#endregion users-and-access/index/1

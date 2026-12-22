@@ -18,9 +18,6 @@ pub mod offer_providers {
 }
 
 pub mod match_returned_profile {
-    //#region users-and-access/social-login/3
-    use halogen::auth::HasSocialLogin;
-    use laravel::auth::social;
     use laravel::auth::{Authenticatable, RememberToken};
     use laravel::hash::PasswordHash;
     use laravel::model::model;
@@ -35,6 +32,10 @@ pub mod match_returned_profile {
         #[serde(skip)]
         pub remember_token: Option<RememberToken>,
     }
+
+    //#region users-and-access/social-login/3
+    use halogen::auth::HasSocialLogin;
+    use laravel::auth::social;
 
     impl HasSocialLogin for User {
         async fn find_for_social_login(

@@ -4,12 +4,14 @@ package admin
 //#region users-and-access/registration/4
 import (
 	"context"
+	"strings"
 
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -29,9 +31,17 @@ func RegisterPage() *accounts.Registration[models.User] {
 
 func registerForm(p *SignUp) *form.Form {
 	return form.New(
-		form.NewTextInput(&p.Name).Required().MaxLength(255),
-		form.NewTextInput(&p.Email).Email().Required().MaxLength(255).
+		form.NewTextInput(&p.Name).Required().MaxLength(255).
+			Autocomplete(schema.AutocompleteName).Autofocus(),
+		form.NewTextInput(&p.Email).Label("Email address").Email().Required().MaxLength(255).
+			Autocomplete(schema.AutocompleteUsername).
 			HelperText("Your work address, which receives the link to verify it.").
+			DehydrateStateFunc(func(state any) any {
+				if email, ok := state.(string); ok {
+					return strings.ToLower(email)
+				}
+				return state
+			}).
 			EndsWith("@example.com").
 			UniqueIn(func(u *models.User) *string { return &u.Email }),
 		form.NewCheckbox(&p.AcceptsRules).
