@@ -30,18 +30,23 @@ You may compare your code with the finished store at any time. [Try the example 
 
 ## Setting up the shop [#set-up]
 
-You need the [tools that Halogen requires](../getting-started/installation.md#requirements), the Laravel CLI, Node for the starter's frontend and an empty PostgreSQL database named `shop`.
+You need the [tools that Halogen requires](../getting-started/installation.md#requirements), the Laravel CLI, Git, Node for the starter's frontend and an empty PostgreSQL database named `shop`.
+
+The `laravel new` command makes a Laravel 0.5 application, which [Halogen 0.5 doesn't support](../prologue/support-policy.md#laravel-versions). Shop starts from Laravel's 0.4 starter instead.
 
 :::rust
-Create the application and add Halogen. When the command asks for a language, choose Rust:
+Create the application and add Halogen:
 
 ```sh
-laravel new shop
+git clone --depth 1 --branch v0.4.0 https://github.com/laravel/rust shop
 cd shop
-cargo add halogen halogen-react
+rm -rf .git
+npm install
+laravel key:generate
+cargo add halogen@0.5 halogen-react@0.5
 ```
 
-Enable the `database-postgres` feature of `laravel-rust` in `Cargo.toml`. Then set the name and the connection in `.env`:
+The starter already uses PostgreSQL. Set the name and the connection in `.env`:
 
 ```ini
 APP_NAME=Shop
@@ -54,19 +59,22 @@ DATABASE_URL=postgres://postgres@127.0.0.1/shop
 Create the application and add Halogen:
 
 ```sh
-laravel new shop --go
+git clone --depth 1 --branch v0.4.0 https://github.com/laravel/go shop
 cd shop
-go get halogenhq.dev/halogen/console
+rm -rf .git
+npm install
+laravel key:generate
+go get halogenhq.dev/halogen/console@v0.5.1
 ```
 
-Check that `bootstrap/app.go` lists `postgres.Driver` in `Drivers`. Then set the name and the connection in `.env`, and keep the application key that is already there:
+The starter already uses PostgreSQL. Set the name and the connection in `.env`, and keep the application key that is already there:
 
 ```ini
 APP_NAME=Shop
 DATABASE_URL=postgres://localhost/shop
 ```
 
-The samples import packages from a module called `shop`. If yours has another name, change the imports to match.
+The samples import packages from a module called `shop`. The starter's module is called `app`, so write `app/models` where a sample has `shop/models`.
 :::
 
 ### Adding a role to the user

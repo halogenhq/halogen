@@ -13,11 +13,11 @@ related:
 ## Introduction
 
 :::rust
-You install Halogen in an existing Laravel Rust application that has a `User` model and a database. An application from `laravel new` has both.
+You install Halogen in an existing Laravel Rust application that has a `User` model and a database. If you don't have one, [create it](#creating-an-application) first.
 :::
 
 :::go
-You install Halogen in an existing Laravel Go application that has a `models.User` and a database. An application from `laravel new --go` has both.
+You install Halogen in an existing Laravel Go application that has a `models.User` and a database. If you don't have one, [create it](#creating-an-application) first.
 :::
 
 The installer writes the panel for you, and the panel's frontend is already built. Run every command on this page from the root of your application.
@@ -48,6 +48,34 @@ Each Halogen minor supports one Laravel minor, so stay on Laravel 0.4 while you 
 You don't need Node to run a panel. Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).
 
 In production, serve the panel over HTTPS. Browsers only allow the encryption that protects the panel's history on HTTPS and on `localhost`.
+
+## Creating an application
+
+Skip this section if you have a Laravel 0.4 application.
+
+The `laravel new` command makes a Laravel 0.5 application, which [Halogen 0.5 doesn't support](../prologue/support-policy.md#laravel-versions). To start on Laravel 0.4, copy Laravel's starter at its `v0.4.0` tag. You need Git, Node and the :rust[[Laravel CLI](https://laravel.com/rust/docs/installation#installing-the-laravel-cli)]:go[[Laravel CLI](https://laravel.com/go/docs/installation#installing-the-laravel-cli)]:
+
+:::rust
+```sh
+git clone --depth 1 --branch v0.4.0 https://github.com/laravel/rust my-app
+cd my-app
+rm -rf .git
+npm install
+laravel key:generate
+```
+:::
+
+:::go
+```sh
+git clone --depth 1 --branch v0.4.0 https://github.com/laravel/go my-app
+cd my-app
+rm -rf .git
+npm install
+laravel key:generate
+```
+:::
+
+The last command creates your `.env` file with an application key. The starter uses PostgreSQL, and `DATABASE_URL` in `.env` holds the connection. For another database, change the :rust[feature in `Cargo.toml`]:go[driver in `bootstrap/app.go`] too, as the [requirements](#requirements) describe.
 
 ## Installing Halogen [#add-the-dependencies-and-command-provider]
 
