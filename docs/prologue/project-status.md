@@ -37,7 +37,7 @@ A release has to pass more: every supported database, the browser suite, and a f
 
 The project reviews its own security, and the [notes of those reviews](https://github.com/halogenhq/halogen/blob/main/roadmap/phases/p36-release-hardening.md) are public. The repository has no report from an outside auditor.
 
-There are eight [published advisories](https://github.com/halogenhq/halogen/security/advisories) up to version 0.5.1, all rated moderate. They concern the Rust packages before 0.5.0, the first release for Go:
+There are twelve [published advisories](https://github.com/halogenhq/halogen/security/advisories), nine rated moderate and three low. Those fixed before 0.6.0 concern the Rust packages alone:
 
 | What went wrong | Advisories | Fixed in |
 |---|---|---|
@@ -46,6 +46,10 @@ There are eight [published advisories](https://github.com/halogenhq/halogen/secu
 | Access tokens, OAuth clients and AI clients reached or learned more than they should | [GHSA-2mph-pvpr-vgxg](https://github.com/halogenhq/halogen/security/advisories/GHSA-2mph-pvpr-vgxg), [GHSA-c7qq-r7rq-f34x](https://github.com/halogenhq/halogen/security/advisories/GHSA-c7qq-r7rq-f34x), [GHSA-6mp2-65vx-9f9r](https://github.com/halogenhq/halogen/security/advisories/GHSA-6mp2-65vx-9f9r) | 0.5.0 |
 | Anyone could make the server fetch a public HTTPS address | [GHSA-r88r-523q-6pjm](https://github.com/halogenhq/halogen/security/advisories/GHSA-r88r-523q-6pjm) | 0.5.0 |
 | Rate limits could be avoided over IPv6 | [GHSA-v92p-8rq4-jjxv](https://github.com/halogenhq/halogen/security/advisories/GHSA-v92p-8rq4-jjxv) | 0.5.0 |
+| Users could copy a record that the policy refuses to show them | [GHSA-2h6g-86f2-mvqq](https://github.com/halogenhq/halogen/security/advisories/GHSA-2h6g-86f2-mvqq) | 0.6.0 |
+| Users could attach or detach a record whose form was locked | [GHSA-5xp5-6wqp-qhj9](https://github.com/halogenhq/halogen/security/advisories/GHSA-5xp5-6wqp-qhj9) | 0.6.0 |
+| A table cell in Rust linked to any URL that its record held | [GHSA-f5h6-3fr8-g8p8](https://github.com/halogenhq/halogen/security/advisories/GHSA-f5h6-3fr8-g8p8) | 0.6.0 |
+| An editor could stop the Go process with a very deep shared draft | [GHSA-9cxj-77jf-fw9v](https://github.com/halogenhq/halogen/security/advisories/GHSA-9cxj-77jf-fw9v) | 0.6.0 |
 
 Not every security fix has an advisory. The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists them all, under **Security** for each release.
 
