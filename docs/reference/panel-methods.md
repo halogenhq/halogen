@@ -88,14 +88,14 @@ These methods change what happens when your team saves:
 
 ::include[../../go/examples/shop/docs/panels/configuration/writes/panel.go#panels/configuration/2]{meta='title="admin/panel.go"'}
 
-Here, each save goes back to the list, and the panel warns before someone leaves a form they haven't saved.
+Here, each save goes back to the list, and a save that fails halfway leaves nothing behind.
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | [Transactions](../resources/lifecycle-hooks.md#rolling-back-a-failed-write) | `database_transactions` | `DatabaseTransactions` | Undo a save when one of its hooks fails. |
 | [After creating](../resources/creating-records.md#choosing-where-to-go-after-creation) | `resource_create_page_redirect` | `ResourceCreatePageRedirect` | Choose the page that opens next. |
 | [After saving](../resources/editing-records.md#choosing-where-to-go-after-saving) | `resource_edit_page_redirect` | `ResourceEditPageRedirect` | Choose the page that opens next. |
-| [Unsaved changes](../forms/drafts-and-autosave.md#warning-before-leaving-a-form) | `unsaved_changes_alerts` | `UnsavedChangesAlerts` | Warn before leaving a form. |
+| [Unsaved changes](../forms/drafts-and-autosave.md#warning-before-leaving-a-form) | `without_unsaved_changes_alerts` | `WithoutUnsavedChangesAlerts` | Leave a changed form without a question. |
 | [Form defaults](../forms/fields.md#setting-panel-defaults) | `form_defaults` | `FormDefaults` | Change how every form looks. |
 
 ## Files

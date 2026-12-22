@@ -16235,10 +16235,6 @@ export interface Panel {
      */
     topNavigation?: boolean;
     /**
-     * Whether leaving a form with unsaved changes asks first.
-     */
-    unsavedChangesAlerts?: boolean;
-    /**
      * The user menu of a logged-in member, or none when the panel has none.
      */
     userMenu?: UserMenu;
@@ -16269,6 +16265,10 @@ export interface Panel {
      */
     withoutTopbar?: boolean;
 }
+    /**
+     * Whether leaving a form with unsaved changes asks nothing first.
+     */
+    withoutUnsavedChangesAlerts?: boolean;
 /**
  * A component that a `RenderHook` renders, by the name its asset module registers it under, and
  * the pages it renders on.

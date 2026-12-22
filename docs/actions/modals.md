@@ -158,7 +158,7 @@ In a long modal, the buttons may scroll out of view. Use :rust[`sticky_modal_hea
 
 The sample also calls :rust[`without_closing_by_clicking_away`]:go[`WithoutClosingByClickingAway`], so a stray click outside doesn't close the modal. **Cancel**, the close button and `Escape` still do.
 
-If you turn on :rust[`unsaved_changes_alerts`]:go[`UnsavedChangesAlerts`] for the panel, Halogen asks before it closes a modal whose fields have changed.
+Halogen asks before it closes a modal whose fields have changed. [Drafts & Autosave](../forms/drafts-and-autosave.md#warning-before-leaving-a-form) shows how to turn the question off.
 
 ## Adding another button to the modal
 

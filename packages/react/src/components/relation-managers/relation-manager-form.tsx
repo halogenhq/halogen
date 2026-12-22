@@ -7,6 +7,7 @@ import {
     type Action,
     type FileUrls,
     type Form,
+    type FormStore,
     type FormEndpoint,
     type LiveEndpoint,
     type OptionLabels,
@@ -16,7 +17,8 @@ import {
 } from '@halogenhq/core';
 import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { DiscardDialog } from '@/components/actions/discard-dialog';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
@@ -33,10 +35,12 @@ import { FieldGroup } from '@/components/ui/field';
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { modalWidth } from '@/lib/modal-width';
+import { usePanel } from '@/lib/panel-context';
 
 // Loaded with the first save that another overtook.
 const ConflictDialog = lazyExport(() => import('@/components/form/conflict-dialog'), 'ConflictDialog');
@@ -74,6 +78,9 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
     const t = useTranslator();
     const [open, setOpen] = useState(true);
     const [busy, setBusy] = useState(false);
+    const [asking, setAsking] = useState(false);
+    const store = useRef<FormStore>(null);
+    const alerts = !usePanel().withoutUnsavedChangesAlerts;
     // Each "Create & create another" starts the form over in the same modal.
     const [round, setRound] = useState(0);
     const title = !record
@@ -81,9 +88,14 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
         : t(readOnly ? 'resources.pages.view.title' : 'resources.pages.edit.title', {
               title: recordTitle(resource, record),
           });
+    const change = (next: boolean) => {
+        if (busy) return;
+        if (!next && alerts && store.current?.getSnapshot().isDirty) setAsking(true);
+        else setOpen(next);
+    };
     const root = {
         open,
-        onOpenChange: (next: boolean) => !busy && setOpen(next),
+        onOpenChange: change,
         onOpenChangeComplete: (next: boolean) => !next && onClosed(),
     };
     const form = (className: string, footer: (buttons: ReactNode) => ReactNode) => (
@@ -95,7 +107,18 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
             footer={footer}
             onBusy={setBusy}
             onSaved={(another) => (another ? setRound((round) => round + 1) : setOpen(false))}
-            onCancel={() => setOpen(false)}
+            onCancel={() => change(false)}
+            storeRef={store}
+        />
+    );
+    const discard = (
+        <DiscardDialog
+            open={asking}
+            onKeep={() => setAsking(false)}
+            onDiscard={() => {
+                setAsking(false);
+                setOpen(false);
+            }}
         />
     );
 
@@ -111,6 +134,7 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
                     {form(SHEET_BODY, (buttons) => (
                         <SheetFooter className="flex-row justify-end">{buttons}</SheetFooter>
                     ))}
+                    {discard}
                 </SheetContent>
             </Sheet>
         );
@@ -124,6 +148,7 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
                 {form(DIALOG_BODY, (buttons) => (
                     <DialogFooter>{buttons}</DialogFooter>
                 ))}
+                {discard}
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     );
@@ -171,6 +196,7 @@ type FormProps = Omit<Props, 'action' | 'onClosed'> & {
     // `another` says that the user asked to create another.
     onSaved: (another: boolean) => void;
     onCancel: () => void;
+    storeRef: RefObject<FormStore | null>;
 };
 
 function ManagerForm({
@@ -188,6 +214,7 @@ function ManagerForm({
     onBusy,
     onSaved,
     onCancel,
+    storeRef,
 }: FormProps) {
     const t = useTranslator();
     const { url } = usePage();
@@ -212,6 +239,9 @@ function ManagerForm({
     });
     const processing = useFormSelector(store, (form) => form.processing);
     const conflicts = useFormSelector(store, (form) => form.conflicts);
+    const isDirty = useFormSelector(store, (form) => form.isDirty) && !readOnly;
+    useImperativeHandle(storeRef, () => store, [store]);
+    useUnsavedChanges(isDirty);
     useEffect(() => onBusy(processing), [processing, onBusy]);
     const another = !record && !readOnly && resource.table.createAnother === true;
 

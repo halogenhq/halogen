@@ -548,11 +548,6 @@ describe('RecordActions', () => {
     });
 
     it('asks before it drops a change that was made right before the modal closes', async () => {
-        const page = usePage();
-        vi.mocked(usePage).mockReturnValue({
-            ...page,
-            props: { ...page.props, panel: { ...page.props.panel, unsavedChangesAlerts: true } },
-        });
         renderActions([changeAuthor], { 'change-author': {} });
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Change author' }));

@@ -8,7 +8,7 @@ import { usePanel } from '@/lib/panel-context';
 // write, such as the form's own save, a prefetch, and a reload of some of the page's props, such as the sidebar's
 // badges, stay on the form. With or without the prompts, a session that ends leaves the page where it is.
 export function useUnsavedChanges(isDirty: boolean) {
-    const alerts = usePanel().unsavedChangesAlerts ?? false;
+    const alerts = !usePanel().withoutUnsavedChangesAlerts;
     const t = useTranslator();
     const message = t('resources.form.unsaved_changes');
 

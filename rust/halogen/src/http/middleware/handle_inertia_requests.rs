@@ -395,7 +395,7 @@ fn fixed_members<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(String, Arc<Value>)>
         default_theme_mode: branding.theme.default_mode,
         density: panel.applied_density(),
         without_theme_switcher: !branding.theme.has_switcher,
-        unsaved_changes_alerts: panel.layout.unsaved_changes_alerts,
+        without_unsaved_changes_alerts: panel.layout.without_unsaved_changes_alerts,
         icon_nodes: icon_nodes::of_icons(icons.values().copied()),
         icons,
         database_notifications: notifications.database.as_ref().map(|_| schema::DatabaseNotifications {
