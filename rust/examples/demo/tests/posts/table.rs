@@ -1007,7 +1007,7 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
         "resource.table.groups",
         json!([
             { "name": "stage", "label": "Stage", "collapsible": true },
-            { "name": "category__name", "label": "Section", "collapsible": true },
+            { "name": "category__name", "label": "Section", "collapsible": true, "collapsed": true },
         ]),
     )
     .equals("query.group", json!({ "name": "stage", "descending": false }))
