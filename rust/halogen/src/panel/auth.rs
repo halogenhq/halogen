@@ -16,7 +16,7 @@ use crate::accounts::social::{Provider, SocialLogin};
 use crate::accounts::{
     AuthRoutes, EMAIL, HasAccountDeletion, HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login,
     MultiFactorAuthentication, MultiFactorAuthenticationProvider, PanelLogin, PanelRequestPasswordReset,
-    PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, login_form,
+    PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, login_form, registration_form,
     request_password_reset_form, reset_password_form, timebox,
 };
 use crate::form::{FormSpec, Operation};
@@ -180,7 +180,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn registration<P: Registration<User = U>>(mut self) -> Self {
         self.checks.sets("registration");
         self.auth.registration = Some(routes::registration::<P, I>);
-        self.auth.registration_form = Some(handlers::registrations::form::<P>);
+        self.auth.registration_form = Some(registration_form::<P>);
         self.bind("its registration");
         self
     }

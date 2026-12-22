@@ -6,7 +6,7 @@ use laravel::http::Request;
 use super::pages::{login_input, password_input};
 use crate::PanelUser;
 use crate::action::{Input, InputField};
-use crate::form::{Autocomplete, Form, FormComponent, FormComponentSpec, IntoComponents, Masked, TextInput};
+use crate::form::{Autocomplete, Form, FormComponent, FormComponentSpec, FormSpec, IntoComponents, Masked, TextInput};
 use crate::panel::AnyPanel;
 
 /// The panel's registration page, `{panel}/register`, which
@@ -125,3 +125,7 @@ impl<D: 'static> IntoComponents<dyn FormComponent<D>> for RegistrationFields<D> 
 }
 
 pub(crate) const NAME: &str = "name";
+
+pub(crate) fn registration_form<P: Registration>(panel: &AnyPanel<P::User>) -> FormSpec {
+    P::form(Form::new().columns(1), RegistrationFields::new(panel)).into()
+}

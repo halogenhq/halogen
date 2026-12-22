@@ -55,6 +55,7 @@ pub use self::pages::{
     Login, LoginFields, PanelLogin, PanelRequestPasswordReset, PanelResetPassword, RequestPasswordReset,
     RequestPasswordResetFields, ResetPassword, ResetPasswordFields,
 };
+pub(crate) use self::registration::registration_form;
 pub use self::registration::{NewAccount, Registration, RegistrationFields};
 pub use self::social::HasSocialLogin;
 #[cfg(feature = "passkeys")]
