@@ -498,7 +498,6 @@
     "resources.form.create": "Create",
     "resources.form.create_another": "Create & create another",
     "resources.form.save": "Save changes",
-    "resources.form.unsaved_changes": "Leave this page? Your changes aren't saved.",
     "resources.form.offline": "Not saved, you're offline. Your changes are kept, and they save once you're back online.",
     "resources.form.draft_restored": "Restored unsaved changes",
     "resources.form.discard_draft": "Discard",

@@ -74,15 +74,11 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
     await page.goto('/admin/forge/venues/create');
     const venueName = page.getByLabel('Name', { exact: true });
     await venueName.fill('Unsaved shell');
-    const asked: string[] = [];
-    page.once('dialog', (dialog) => {
-        asked.push(dialog.message());
-        void dialog.dismiss();
-    });
+    const leaving = page.getByRole('alertdialog', { name: 'Discard your changes?' });
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
-    await expect
-        .poll(() => asked, 'a visit away from a dirty form asks')
-        .toEqual(["Leave this page? Your changes aren't saved."]);
+    await expect(leaving, 'a visit away from a dirty form asks').toBeVisible();
+    await leaving.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(leaving).toBeHidden();
     await expect(page, 'staying keeps the form').toHaveURL('/admin/forge/venues/create');
     await expect(venueName, 'the form keeps what the user typed').toHaveValue('Unsaved shell');
 
@@ -97,8 +93,8 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
     await page.unroute('/admin/forge/venues');
 
     // Accepting the prompt leaves.
-    page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
+    await leaving.getByRole('button', { name: 'Discard' }).click();
     await page.waitForURL('/admin/forge/posts');
 
     // An edit page keeps the user's values, still unsaved, across a save that expired and one whose record is gone,
@@ -130,14 +126,10 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
         await expect(page, `${save} stays on the edit page with a toast`).toHaveURL(`${update}/edit`);
         await expect(name, `the edit form keeps what the user typed after ${save}`).toHaveValue('Unsaved loft');
     }
-    const stillAsked: string[] = [];
-    page.once('dialog', (dialog) => {
-        stillAsked.push(dialog.message());
-        void dialog.accept();
-    });
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
+    await expect(leaving, 'the edit form is still unsaved after the failed saves, so leaving asks').toBeVisible();
+    await leaving.getByRole('button', { name: 'Discard' }).click();
     await page.waitForURL('/admin/forge/posts');
-    expect(stillAsked, 'the edit form is still unsaved after the failed saves, so leaving asks').toHaveLength(1);
     await page.goto(`${update}/edit`);
     await expect(name, 'the failed saves wrote nothing').toHaveValue('The Forge Loft');
 });

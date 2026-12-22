@@ -485,7 +485,6 @@
     "resources.form.create": "Tạo",
     "resources.form.create_another": "Tạo và tạo tiếp",
     "resources.form.save": "Lưu thay đổi",
-    "resources.form.unsaved_changes": "Rời trang này? Các thay đổi của bạn chưa được lưu.",
     "resources.form.offline": "Chưa lưu, bạn đang ngoại tuyến. Các thay đổi được giữ lại và sẽ lưu khi bạn có mạng trở lại.",
     "resources.form.draft_restored": "Đã khôi phục các thay đổi chưa lưu",
     "resources.form.discard_draft": "Bỏ",
