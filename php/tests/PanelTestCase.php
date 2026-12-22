@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace Halogen\Tests;
 
 use Halogen\HalogenServiceProvider;
+use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Providers\AdminPanelProvider;
+use Halogen\Tests\Fixtures\Providers\AppServiceProvider;
 use Inertia\ServiceProvider;
-use Orchestra\Testbench\TestCase;
 
 abstract class PanelTestCase extends TestCase
 {
     protected function defineEnvironment($app): void
     {
-        config(['app.key' => 'base64:'.base64_encode(str_repeat('k', 32))]);
+        config([
+            'app.key' => 'base64:'.base64_encode(str_repeat('k', 32)),
+            'auth.providers.users.model' => User::class,
+        ]);
     }
 
     protected function getPackageProviders($app): array
     {
-        return [ServiceProvider::class, HalogenServiceProvider::class, AdminPanelProvider::class];
+        return [ServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, AdminPanelProvider::class];
     }
 }

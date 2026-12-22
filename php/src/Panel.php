@@ -15,6 +15,15 @@ final class Panel
 
     private ?Renderer $renderer = null;
 
+    private ?string $guard = null;
+
+    private ?string $access = null;
+
+    private int $loginRateLimit = 5;
+
+    /** @var list<class-string<Resource<*>>> */
+    private array $resources = [];
+
     private function __construct(private readonly string $id)
     {
         $this->path = $id;
@@ -53,6 +62,41 @@ final class Panel
         return $this;
     }
 
+    /** The guard of `config/auth.php` that the users log in to. The application's default, unless set. */
+    public function guard(string $guard): self
+    {
+        $this->guard = $guard;
+
+        return $this;
+    }
+
+    /** The ability that lets a user in, as `Gate::define()` names it. Only a user whom it allows opens the panel. */
+    public function accessFor(string $ability): self
+    {
+        $this->access = $ability;
+
+        return $this;
+    }
+
+    /** How many logins may fail each minute from one network, which many colleagues may share. Five, unless set. */
+    public function loginRateLimit(int $perMinute): self
+    {
+        if ($perMinute < 1) {
+            throw new InvalidArgumentException('A login rate limit lets at least one login fail each minute.');
+        }
+        $this->loginRateLimit = $perMinute;
+
+        return $this;
+    }
+
+    /** @param list<class-string<Resource<*>>> $resources */
+    public function resources(array $resources): self
+    {
+        $this->resources = [...$this->resources, ...$resources];
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -62,6 +106,11 @@ final class Panel
             brandName: $this->brandName,
             renderer: $this->renderer?->bundle()
                 ?? throw new LogicException("The [{$this->id}] panel has no renderer: choose one with `renderer()`."),
+            guard: $this->guard ?? config()->string('auth.defaults.guard'),
+            access: $this->access
+                ?? throw new LogicException("The [{$this->id}] panel lets nobody in: name the ability that does with `accessFor()`."),
+            loginRateLimit: $this->loginRateLimit,
+            resources: $this->resources,
         );
     }
 }
