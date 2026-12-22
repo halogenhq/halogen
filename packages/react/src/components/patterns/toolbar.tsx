@@ -18,10 +18,11 @@ export interface ToolbarItem {
     menuItem: ReactNode;
 }
 
-// `reserve` keeps room for the "More" button once some control doesn't fit.
+// `reserve` keeps room for the "More" button once some control doesn't fit. `available` is a whole number of pixels,
+// which a row as wide as its controls can round below them.
 export function fittingCount(widths: number[], available: number, gap: number, reserve: number): number {
     const total = widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, widths.length - 1);
-    if (total <= available) return widths.length;
+    if (total < available + 1) return widths.length;
     // A permanent menu has already taken its gap out of the available width.
     let used = reserve || -gap;
     let count = 0;

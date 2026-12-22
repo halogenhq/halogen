@@ -59,6 +59,7 @@ describe('Toolbar', () => {
         expect(fittingCount([], 0, 8, 32)).toBe(0);
         expect(fittingCount([40, 40, 40], 88, 8, 0)).toBe(2);
         expect(fittingCount([40, 40, 40], 87, 8, 0)).toBe(1);
+        expect(fittingCount([72.4], 72, 8, 32)).toBe(1);
     });
 
     it('moves the controls that do not fit into its "More" menu, by their measured widths', () => {
@@ -520,7 +521,13 @@ describe('PopupSearch', () => {
 describe('EmptyState', () => {
     it('takes a compact size, a heading of its level and what follows its actions', () => {
         render(
-            <EmptyState size="compact" titleAs="h3" title="No messages" actions={<a href="/new">Write one</a>} end="End" />,
+            <EmptyState
+                size="compact"
+                titleAs="h3"
+                title="No messages"
+                actions={<a href="/new">Write one</a>}
+                end="End"
+            />,
         );
         const state = screen.getByRole('heading', { name: 'No messages', level: 3 }).closest('.empty-state')!;
         expect(state.getAttribute('data-size')).toBe('compact');
