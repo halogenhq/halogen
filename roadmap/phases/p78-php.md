@@ -7,7 +7,7 @@
 - **Depends on:** P69 (done), and P70's G1 to G12, since PHP ports what Rust and Go both have. PH0 follows P79's T79.3, T79.5, T79.7, T79.8 and T79.9, so that PHP is one entry in each list of languages and one folder beside the shared examples rather than a third branch (D86). It waits for neither P21 nor 1.0. PH14 waits for P71, on hold by the maintainer.
 - **Upstream:** none yet. An ask to `laravel/framework`, `inertiajs/inertia-laravel`, `laravel/ai` or `laravel/mcp` takes an LP number in the roadmap's upstream tables. It follows AGENTS.md's rule: a reproduction in a scratch app, filed by the orchestrator, one at a time (D38).
 - **Priority:** first after 0.6.0 (D91).
-- **Goal:** Halogen for Laravel PHP at the level of Rust and Go. Every v1 phase is in `halogenhq/halogen`, in PHP's idiom, over Laravel PHP's public API. Every builder-parity case builds in PHP. Every HTTP case passes against The Forge in PHP, and Shop's smoke cases pass against PHP Shop. `docs/php` has a page for every Rust page that isn't Rust's alone. The browser suite passes with `HALOGEN_LANGUAGE=php`. The package is ready for Packagist at the product's version.
+- **Goal:** Halogen for Laravel PHP at the level of Rust and Go. Every v1 phase is in `halogen/halogen`, in PHP's idiom, over Laravel PHP's public API. Every builder-parity case builds in PHP. Every HTTP case passes against The Forge in PHP, and Shop's smoke cases pass against PHP Shop. `docs/php` has a page for every Rust page that isn't Rust's alone. The browser suite passes with `HALOGEN_LANGUAGE=php`. The package is ready for Packagist at the product's version.
 
 **Binding rules.**
 - **One design, in PHP's idiom (D62, D7).** A PHP name is the concept's name in PHP's form, by `.agents/skills/halogen-components/references/vocabulary.md` and the setter row below. A PHP spelling that differs from the vocabulary is recorded there, with its reason, in the same change.
@@ -30,7 +30,7 @@
 - `docs/shared`.
 
 **Built.**
-- The package `halogenhq/halogen`, with the React renderer in it.
+- The package `halogen/halogen`, with the React renderer in it.
 - The wire types, the builders, the panel's routes, pages, accounts and console commands, and the test kit, `Halogen\Testing`.
 - The three checks of a declaration (below), with a PHPStan extension.
 - The Forge and Shop as Laravel 13 applications.
@@ -43,12 +43,12 @@ D86 puts PHP's package in `php/`, beside `rust/` and `go/`, as Go's module is `g
 
 | Path | Contents |
 |---|---|
-| `php/` | `halogenhq/halogen`: `composer.json`, `src/` by namespace, `resources/` (the copies and the root view), `stubs/` (the generators'), `extension.neon` (the PHPStan extension), `tests/` (under Orchestra Testbench) and `AGENTS.md` (D86) |
+| `php/` | `halogen/halogen`: `composer.json`, `src/` by namespace, `resources/` (the copies and the root view), `stubs/` (the generators'), `extension.neon` (the PHPStan extension), `tests/` (under Orchestra Testbench) and `AGENTS.md` (D86) |
 | `php/react` | The React renderer, `Halogen\React`, with its `dist/` and `stubs/` as CI's copies, in the package as Go's `react` is in its module |
 | `php/examples/demo` | The Forge in PHP, a Laravel 13 application, with its Redirects plugin in `plugins/redirects`. It reads The Forge's shared half from `examples/forge` (D86) |
 | `php/examples/shop` | Shop in PHP, with its samples between `//#region` markers, beside `examples/shop` |
 
-- **One package.** Composer has no workspaces and no package inside a package, so the renderers are namespaces of `halogenhq/halogen`, as they are packages of Go's module, and a host selects one with `->renderer(React::class)`.
+- **One package.** Composer has no workspaces and no package inside a package, so the renderers are namespaces of `halogen/halogen`, as they are packages of Go's module, and a host selects one with `->renderer(React::class)`.
 - **What ships:** `php/.gitattributes` marks `examples/` and `tests/` `export-ignore`, so the archive that Packagist serves holds the package alone.
 - **The applications** require the package through a path repository to `../..`, which symlinks it, as Filament Neo's demo does. They commit `composer.lock`, and so does the package, for its own CI (`roadmap/spike/s7-php.md`).
 - **Tools:** Pint, PHPStan and Larastan, as development dependencies of the package and each application.
@@ -67,7 +67,7 @@ Eloquent declares no columns: they live in the database and its migrations. PHP 
 | **Schema** | In the host's tests (`Halogen\Testing`'s `assertPanelBoots()`) and in `halogen:doctor` | The migrated database's columns and types, through `Schema::getColumns()` |
 
 - **Problems are collected,** as Go's builders do: the panel throws one exception that lists them all, rather than stopping at the first.
-- **The extension ships in `halogenhq/halogen`,** loaded by `phpstan/extension-installer` from `extra.phpstan.includes`, as Carbon ships its own inside `nesbot/carbon`. PHPStan stays out of Halogen's runtime requirements.
+- **The extension ships in `halogen/halogen`,** loaded by `phpstan/extension-installer` from `extra.phpstan.includes`, as Carbon ships its own inside `nesbot/carbon`. PHPStan stays out of Halogen's runtime requirements.
 - **A host needs** PHPStan at level 5 or higher and `parseModelCastsMethod: true`, which `halogen:install` writes and `halogen:doctor` checks.
 - **Rejected:** strings, with a rule or without (S7 has the comparison), typed or hooked properties on each model (they hide Eloquent's attributes), `#[Column]` attributes (a second schema that drifts from the migrations) and generated column classes (a generated map, which AGENTS.md rules out).
 - **The docs say it plainly.** Rust checks a column at compile time, Go at boot, and PHP in analysis, at boot and in tests. `reference/compile-errors` gives the PHP messages of each check verbatim.
@@ -154,7 +154,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
   - A ruleset on the split repository refuses to move or delete a tag.
 - **The version** lives in the tag alone. `Composer\InstalledVersions` gives it to `halogen:doctor` at runtime, and `extra.branch-alias` names `main`'s line (`0.N.x-dev`), written by the commit that writes D81's `-dev.0` version.
 - **Between tags,** an application or a plugin that needs Halogen at a commit checks out the monorepo there and requires `php/` through a path repository. If the maintainer adds a split of `main` to D86 (Decisions), it requires `dev-main#<commit>` through a VCS repository instead.
-- **Packagist lists the package** from the release that ships PHP, as D85 lists shipped languages alone.
+- **Packagist lists the package** from 2026-12-23 without a version, which protects the vendor name `halogen` (D93). The site and the docs name PHP from the release that ships it (D85).
 - **The release check,** beside Go's `module` job:
   - `composer validate --strict`;
   - `composer archive` of the split, which holds no tests or examples and stays under a size;
@@ -304,7 +304,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.55 | **The Vue and Svelte renderers in PHP,** after P71, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | todo |
 
 **T78.1 notes**
-- **The package:** `halogenhq/halogen` requires PHP `^8.4`, `laravel/framework` at the floor minor of the day and `inertiajs/inertia-laravel` `^3.8`. Development requires Orchestra Testbench 11, Pest 5, PHPStan 2 with Larastan 3 and Pint. Every version is the newest that D76 allows when the task starts.
+- **The package:** `halogen/halogen` requires PHP `^8.4`, `laravel/framework` at the floor minor of the day and `inertiajs/inertia-laravel` `^3.8`. Development requires Orchestra Testbench 11, Pest 5, PHPStan 2 with Larastan 3 and Pint. Every version is the newest that D76 allows when the task starts.
 - **The applications** require the package through a `"type": "path"` repository.
 - **AGENTS.md** gains PHP's row in each of its tables, and `php/AGENTS.md` holds PHP's commands, names and rules (D86), each rewritten whole.
 - **The vocabulary** gains the PHP column and "Where PHP's shape differs", from the Names section above.
@@ -441,7 +441,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | When P78 runs, and whether a release waits for it | The maintainer's alone |
 | A split of `main` too, beside D86's tags | Yes: a plugin on `main` then pins Halogen as D81 pins a crate, through a VCS repository, rather than by a checkout of the monorepo in its CI |
 | The split's tool | splitsh-lite built from source, as Laravel does: it keeps history and splits a commit to the same commit every time. `danharrin/monorepo-split-github-action` copies files into a new commit each time |
-| The names | The package `halogenhq/halogen`, as the crate, and the split repository `halogenhq/halogen-php` |
+| The names | The package `halogen/halogen`, as the crate, and the split repository `halogenhq/halogen-php` |
 | The PHP floor | 8.4, by D76's dependencies and Laravel 14, with D20 amended |
 | Laravel PHP's majors | One major per Halogen minor, with a floor minor, and a major starts a Halogen minor (D75) |
 | MCP in PHP | `laravel/mcp` for both servers, amending D68, since `mcp/sdk` is experimental |
