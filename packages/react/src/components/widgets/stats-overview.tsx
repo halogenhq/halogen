@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Suspense } from '@/components/suspense';
 import type { WidgetReload } from '@/components/widgets/widget-select';
+import { quietSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -85,7 +86,10 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
                     const message = statRangeMessage(range);
                     return { value: range, label: message ? t(message.key, message.replacements) : range };
                 })}
-                className="relative z-raised -my-1 ms-auto text-foreground"
+                className={cn(
+                    'relative z-raised ms-auto text-foreground pointer-fine:-my-1 pointer-fine:-me-2',
+                    quietSurface,
+                )}
             />
         </Suspense>
     );
@@ -104,7 +108,7 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
                     {picker}
                 </dt>
                 {/* The sparkline takes the room the figure leaves, and moves under a long figure in a narrow tile. */}
-                <dd className="flex flex-wrap items-end justify-between gap-x-3">
+                <dd className={cn('flex flex-wrap items-end justify-between gap-x-3', picker && 'mt-1')}>
                     <span className="text-stat tabular-nums">
                         {value ?? '—'}
                         {max && (

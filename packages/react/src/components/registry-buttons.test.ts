@@ -75,7 +75,7 @@ describe('every registry button that the renderer composes', () => {
     it('draws an outline button on the control surface', () => {
         const bare = all.filter(
             ({ variant, className }) =>
-                variant === 'outline' && !/\b(controlSurface|fieldSurface|controlState)\b/.test(className),
+                variant === 'outline' && !/\b(controlSurface|fieldSurface|quietSurface|controlState)\b/.test(className),
         );
         expect(bare.map(({ at }) => at)).toEqual([]);
     });
