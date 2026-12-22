@@ -96,7 +96,8 @@ function Shell({
     const focused = useRef(false);
     const [isHeadingPast, watchHeading] = useScrolledPast();
     const headingRef = useCallback(
-        (node: HTMLElement) => {
+        (node: HTMLElement | null) => {
+            if (!node) return;
             if (focused.current) node.focus({ preventScroll: true });
             heading.current = node;
             const stop = watchHeading(node);
