@@ -48,7 +48,9 @@ describe('FusedGroupLayout', () => {
 
     it('shows one placeholder for the group read-only, once no field has a value', async () => {
         const { unmount } = render(<Form operation="view" record={{ postal_code: null, city: '' }} />);
-        expect(screen.getByRole('group', { name: 'Postal code and city' }).textContent).toBe('Postal code and city—');
+        expect(screen.getByRole('group', { name: 'Postal code and city' }).textContent).toBe(
+            'Postal code and city—Empty',
+        );
         unmount();
         render(<Form operation="view" record={{ postal_code: null, city: 'Hanoi' }} />);
         expect(await screen.findByText('Hanoi')).toBeTruthy();

@@ -167,13 +167,13 @@ describe('a screen', () => {
     it('pages a table in place, by its own URL, and opens the list with its query', async () => {
         const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
         render(<ScreenView view={{ ...view, parts: [view.parts[2]] }} place="page" />);
-        expect(await screen.findByRole('cell', { name: 'Rust in production' })).toBeTruthy();
+        expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
         // The toolbar draws its actions in a row of their own on a narrow list, and beside the search on a wide one.
         for (const link of screen.getAllByRole('link', { name: 'Open the list' })) {
             expect(link.getAttribute('href')).toBe('/admin/posts?tab=needs_review');
         }
         fireEvent.click(screen.getByRole('button', { name: /Next/ }));
-        expect(await screen.findByRole('cell', { name: 'Async traits' })).toBeTruthy();
+        expect(await screen.findByRole('rowheader', { name: 'Async traits' })).toBeTruthy();
         expect(request.mock.lastCall?.[0].url).toBe('/admin/screens/s1/2');
         expect(Number(request.mock.lastCall?.[0].params.page)).toBe(2);
         expect(visit).not.toHaveBeenCalled();
@@ -213,7 +213,7 @@ describe('a screen', () => {
                 <ScreenView view={view} place="page" />
             </main>,
         );
-        await screen.findByRole('cell', { name: 'Rust in production' });
+        await screen.findByRole('rowheader', { name: 'Rust in production' });
         const { violations } = await axe.run(document.body, {
             runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
             rules: { 'color-contrast': { enabled: false } },
@@ -306,7 +306,7 @@ describe('a screen in a conversation', () => {
     it("keeps an answer's table to its rows, sort and pages, and its page to the list's controls", async () => {
         const part = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
         render(<ScreenOutput view={{ ...view, parts: [part] }} conversation="c1" toolCall="t1" />);
-        expect(await screen.findByRole('cell', { name: 'Rust in production' })).toBeTruthy();
+        expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
         await act(() => vi.dynamicImportSettled());
         expect(screen.getByRole('columnheader', { name: 'Title' }).getAttribute('aria-sort')).toBe('none');
         expect(within(screen.getByRole('columnheader', { name: 'Title' })).getByRole('button')).toBeTruthy();
@@ -322,7 +322,7 @@ describe('a screen in a conversation', () => {
         cleanup();
 
         render(<ScreenView view={{ ...view, parts: [part] }} place="page" />);
-        expect(await screen.findByRole('cell', { name: 'Rust in production' })).toBeTruthy();
+        expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
         await act(() => vi.dynamicImportSettled());
         expect(screen.getByRole('heading', { name: 'To review' }).tagName).toBe('H2');
         expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
