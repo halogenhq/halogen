@@ -64,7 +64,8 @@ test('the drawer fills a phone and breaks a long title', async ({ browser, run }
         'and the long title breaks rather than overflowing it',
     ).toBe(true);
 
-    await drawer.getByRole('button', { name: vi['notifications.clear'] }).tap();
+    await drawer.getByRole('button', { name: vi['actions.more'] }).tap();
+    await page.getByRole('menuitem', { name: vi['notifications.clear'] }).tap();
     await drawer.getByText(vi['notifications.empty.heading']).waitFor();
     await phone.close();
 });

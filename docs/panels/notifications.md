@@ -149,7 +149,7 @@ Halogen checks that the user may run the action when they press the button, and 
 
 ## Keeping notifications in the bell [#database]
 
-A bell in the top bar shows how many messages the user hasn't read. It opens a list where they can read, mark and remove them. The list loads 20 messages at a time, the latest first.
+A bell in the top bar shows how many messages the user hasn't read. It opens a list where they can read, mark and remove them. A message's title links to the first page that its actions open. The list loads 20 messages at a time, the latest first.
 
 The messages live in your database. To create the table, run this command:
 
