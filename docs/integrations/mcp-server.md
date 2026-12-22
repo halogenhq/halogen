@@ -86,7 +86,7 @@ Use `get-record` for View values and the version. Request one `field` to read te
 
 ### Writes and actions
 
-Send changed fields in `values`. Return the version on updates. Supply `version` on a delete to guard against intervening edits. On `stale`, compare `current` and its version before retrying. Without `read`, only the version comes back.
+Send changed fields in `values`. Return the version on updates. Supply `version` on a delete to guard against intervening edits. On a `stale` update, compare `current` and its version before retrying. Without `read`, only the version comes back. On a `stale` delete, read the record again for its version.
 
 For a record action send one key in `keys`. For bulk actions send keys or a `selection` with `all`, optional `read`, `search`, `filters` and `except`. Versioned actions take `version` or `versions` by key. Omit keys for a resource action and omit `resource` for a panel action. Check `data` and each of the returned `outcomes` for `succeeded`, `rejected`, `failed` or `notAttempted`.
 

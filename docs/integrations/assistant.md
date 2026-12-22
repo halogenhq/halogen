@@ -108,6 +108,10 @@ The assistant reads shared records under [resource access](resource-access.md). 
 
 Each write waits for **Approve** or **Decline**. The proposal names up to five records and counts the rest. Use :rust[`card_description`]:go[`CardDescription`] on a table column to distinguish similar records. Check changed values, action input and the extra inputs of a form. A change to a relationship names the record it belongs to and shows the join row values. The proposal hides a secret field's prior value.
 
+:::go
+A proposal that writes related records works its changes out in a transaction that rolls back. The hooks of the repeater, such as `AfterCreate`, run in it, and run again on approval. Send mail or call another service from `db.AfterCommit`.
+:::
+
 An action marked :rust[`undoable`]:go[`Undoable`] can offer **Undo** after approval. A soft delete can offer it when the policy permits :rust[`restore`]:go[`Restore`].
 
 With multiple proposals, choose individually or use **Approve all** or **Decline all**. Approval runs the frozen selection once and checks authorization and versions again. Answer every proposal in a step to resume. Sending another message declines pending proposals. They expire after an hour.
