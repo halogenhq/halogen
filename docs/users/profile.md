@@ -146,13 +146,7 @@ After a confirmation, Halogen doesn't ask that user again for three hours in the
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/password-confirmation/admin/panel.go#users-and-access/profile/password-confirmation-2]{meta='title="admin/panel.go"'}
 
-:::rust
-Your application doesn't start with less than one second.
-:::
-
-:::go
-Your application doesn't start with a negative duration. Don't pass zero either: a confirmation would be over at once, so the action could never run.
-:::
+Your application doesn't start with less than one second. A confirmation would be over before the action could run.
 
 ### Testing a confirmation
 

@@ -15,10 +15,12 @@ use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::{Provider, SocialLogin};
 use crate::auth::{
-    AuthRoutes, AuthSlugs, HasAccountDeletion, HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login,
-    MultiFactorAuthentication, MultiFactorAuthenticationProvider, PanelLogin, PanelRequestPasswordReset,
+    AuthRoutes, AuthSlugs, EMAIL, HasAccountDeletion, HasEmailChangeVerification, HasImpersonation, HasSocialLogin,
+    Login, MultiFactorAuthentication, MultiFactorAuthenticationProvider, PanelLogin, PanelRequestPasswordReset,
     PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, timebox,
 };
+use crate::form::{FormSpec, Operation};
+use crate::http::handlers;
 use crate::http::routes::{self, Verification};
 use crate::panel_id::{Admin, PanelId};
 use crate::resource::{BoxAbility, Resource};
@@ -30,6 +32,9 @@ pub(crate) struct Auth<U> {
     pub(crate) login: Option<AuthRoutes>,
     pub(crate) password_reset: Option<AuthRoutes>,
     pub(crate) registration: Option<AuthRoutes>,
+    // Of the pages of the host's own, which can leave out what the panel reads.
+    login_form: Option<PageForm<U>>,
+    password_reset_forms: Option<[PageForm<U>; 2]>,
     pub(crate) email_change: Option<EmailChangeRoutes>,
     pub(crate) social_login: Option<SocialLogin>,
     pub(crate) passkey_login: Option<AuthRoutes>,
@@ -47,6 +52,8 @@ pub(crate) struct Auth<U> {
     pub(crate) encrypt_history: bool,
 }
 
+type PageForm<U> = fn(&AnyPanel<U>) -> FormSpec;
+
 #[derive(Clone, Copy)]
 pub(crate) struct Profile {
     pub(crate) page: TypeId,
@@ -60,6 +67,8 @@ impl<U: PanelUser> Default for Auth<U> {
             login: Some(routes::login::<PanelLogin<U>, Admin>),
             password_reset: None,
             registration: None,
+            login_form: None,
+            password_reset_forms: None,
             email_change: None,
             social_login: None,
             passkey_login: None,
@@ -85,6 +94,8 @@ impl<U> Clone for Auth<U> {
             login: self.login,
             password_reset: self.password_reset,
             registration: self.registration,
+            login_form: self.login_form,
+            password_reset_forms: self.password_reset_forms,
             email_change: self.email_change,
             social_login: self.social_login.clone(),
             passkey_login: self.passkey_login,
@@ -111,6 +122,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn without_login(mut self) -> Self {
         self.checks.sets("login");
         self.auth.login = None;
+        self.auth.login_form = None;
         self
     }
 
@@ -119,6 +131,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn login<P: Login<User = U>>(mut self) -> Self {
         self.checks.sets("login");
         self.auth.login = Some(routes::login::<P, I>);
+        self.auth.login_form = Some(handlers::auth::form::<P>);
         self.bind(LOGIN_PAGE);
         self
     }
@@ -161,6 +174,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     {
         self.checks.sets("password_reset");
         self.auth.password_reset = Some(routes::password_reset::<Q, R, I>);
+        self.auth.password_reset_forms = Some([
+            handlers::password_resets::request_form::<Q>,
+            handlers::password_resets::reset_form::<R>,
+        ]);
         self.bind("its password reset");
         self
     }
@@ -530,6 +547,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = multi_factor_authentication_problems(panel);
+    problems.extend(form_problems(panel));
     if panel.auth.social_login.is_some() && panel.auth.login.is_none() {
         problems
             .push("it has a social login and no login page, where its buttons show: drop `without_login()`".to_owned());
@@ -551,6 +569,38 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                      does: add `impersonation()` to the panel",
                 resource.identity().slug(),
             ));
+        }
+    }
+    problems
+}
+
+fn form_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut pages: Vec<(&str, PageForm<U>, &[&str])> = Vec::new();
+    let login = [U::LOGIN_FIELD, "password"];
+    if let Some(form) = panel.auth.login_form {
+        pages.push(("login page", form, &login));
+    }
+    if let Some([request, reset]) = panel.auth.password_reset_forms {
+        pages.push(("page that asks for a reset link", request, &[EMAIL]));
+        pages.push((
+            "page that sets a new password",
+            reset,
+            &["password", "password_confirmation"],
+        ));
+    }
+    let mut problems = Vec::new();
+    for (page, form, required) in pages {
+        let form = form(panel);
+        for name in required {
+            if !form
+                .fields()
+                .any(|field| field.name() == *name && field.is_writable_on(Operation::Create))
+            {
+                problems.push(format!(
+                    "its {page}'s form doesn't submit the panel's `{name}` field, which the page can't do without: \
+                     add it to what `form` returns"
+                ));
+            }
         }
     }
     problems

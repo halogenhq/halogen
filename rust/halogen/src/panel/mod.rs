@@ -516,4 +516,28 @@ mod tests {
         assert!(any.has_plugin::<Grouped>());
         assert!(!any.has_plugin::<Unused>());
     }
+
+    struct PasswordAlone;
+
+    impl crate::auth::Login for PasswordAlone {
+        type User = User;
+        type Data = ();
+
+        fn form(form: crate::form::Form<()>, fields: crate::auth::LoginFields<()>) -> crate::form::Form<()> {
+            form.components((fields.login.disabled(), fields.password))
+        }
+    }
+
+    #[test]
+    fn a_login_page_without_a_field_that_the_panel_reads_fails_at_boot() {
+        let panel = admin().login::<PasswordAlone>();
+        let problems = auth::problems(&panel);
+        assert_eq!(
+            problems,
+            [
+                "its login page's form doesn't submit the panel's `email` field, which the page can't do without: add it to \
+                 what `form` returns"
+            ]
+        );
+    }
 }
