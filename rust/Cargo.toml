@@ -1,6 +1,6 @@
 [package]
 name = "halogen-permissions"
-version = "0.1.0"
+version = "0.2.0"
 description = "Roles and permissions in a Halogen panel, over spatie-laravel-permission: a roles page whose form grants the panel's abilities, and roles given to the users."
 readme = "README.md"
 edition = "2024"
@@ -20,15 +20,15 @@ include = ["/src", "/lang", "/database", "/build.rs", "/README.md", "/LICENSE"]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.6.0-dev.0", default-features = false }
+halogen = { version = "0.6.0", default-features = false }
 laravel-rust = { version = "0.5.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 spatie-laravel-permission = "0.1.5"
 
 [dev-dependencies]
-halogen = { version = "0.6.0-dev.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.6.0-dev.0"
+halogen = { version = "0.6.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.6.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 
@@ -39,9 +39,3 @@ features = ["database-sqlite"]
 [package.metadata.cargo-machete.renamed]
 laravel-rust = "laravel"
 spatie-laravel-permission = "spatie_permission"
-
-# Halogen 0.6.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
-# its repository until it requires a release.
-[patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
