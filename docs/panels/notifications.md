@@ -55,7 +55,7 @@ Run `laravel make:migration create_notifications_table`. Keep `read_at` nullable
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#panels/notifications/database-2]{meta='title="database/migrations/2026_12_10_012000_create_notifications_table.go"'}
 
-Run `laravel migrate` and register the store with :rust[`database_notifications`]:go[`DatabaseNotifications`].
+Run `laravel migrate` and register the store with :rust[`database_notifications`]:go[`DatabaseNotifications`]. :go[One store holds the messages of one user type. A panel of another type that shares it shows no bell and stores none.]
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-3]{meta='title="src/admin/mod.rs"'}
 
