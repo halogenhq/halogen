@@ -24,7 +24,7 @@ type Props = {
     savedViews: SavedViews | null | undefined;
     url: string;
     onLayout: (layout: TableLayout) => void;
-    // The query's tab, or the table's default, or its first.
+    // The query's tab, or the table's default, or its first, and from a click on another, that one.
     tab: string | undefined;
     onTab: (name: string) => void;
     // A sidebar of filters, on its side of the list.
@@ -84,7 +84,7 @@ export function ListFrame({
             )}
             {!embedded && <RenderHook hook="listRecordsTabsStart" />}
             {tabs.length > 0 && tab !== undefined ? (
-                // The URL's tab is the tabs' value, which a visit changes. The tabs' list loads beside the panel, never
+                // The tabs' list loads beside the panel, never
                 // around it, so that the list stays mounted as it does.
                 <Tabs value={tab} onValueChange={(name) => name !== null && onTab(name)} className="gap-4">
                     <Suspense

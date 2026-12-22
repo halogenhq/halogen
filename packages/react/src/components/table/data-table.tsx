@@ -178,13 +178,14 @@ export function ListTable({
         embedded,
         load: embedded?.source?.visit,
     });
-    const { loading: visiting, searched } = useSnapshot(session, (snapshot) => snapshot);
+    const { loading: visiting, pending, searched } = useSnapshot(session, (snapshot) => snapshot);
     const loading = embedded?.source?.loading ?? visiting;
 
     const { table, sorting, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
         resource,
         records,
         query,
+        sort: pending.sort ?? query.sort,
         groups,
         client,
         infinite,
@@ -247,13 +248,13 @@ export function ListTable({
     const toolbar = !embedded?.withoutToolbar;
     const narrowed =
         toolbar && (!!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0);
-    const filtersLayout = resource.table.filtersLayout;
     const { tabs } = resource.table;
     const shown = shownTab(resource.table, query);
     const emptyTab =
         shown === shownTab(resource.table, { ...query, tab: null })
             ? undefined
             : tabs?.find((tab) => tab.name === shown);
+    const filtersLayout = resource.table.filtersLayout;
     const { beside, ...listed } = listFilters(
         {
             table: resource.table,
@@ -289,8 +290,8 @@ export function ListTable({
             emptyState={{
                 resource,
                 narrowed,
-                createUrl: canCreate && !embedded && !editInModal ? `${base}/create` : null,
                 tab: emptyTab?.label,
+                createUrl: canCreate && !embedded && !editInModal ? `${base}/create` : null,
                 headerActions,
                 states: toolbarStates,
                 onReset: session.reset,
@@ -450,7 +451,7 @@ export function ListTable({
             savedViews={views}
             url={url}
             onLayout={setLayout}
-            tab={shownTab(resource.table, query)}
+            tab={pending.tab ?? shown}
             onTab={session.showTab}
             sidebar={listed.sidebar}
             modals={

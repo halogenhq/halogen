@@ -1528,6 +1528,32 @@ describe('the rows’ actions and measures', () => {
         expect(screen.getByRole('tab', { name: 'Drafts' }).getAttribute('aria-selected')).toBe('true');
     });
 
+    it('marks the tab and the sort of a visit from the click, before its records come', async () => {
+        renderTable(undefined, {
+            tabs: [
+                { name: 'all', label: 'All' },
+                { name: 'drafts', label: 'Drafts' },
+            ],
+            columns: [{ ...column('title', 'Title'), sortable: true }],
+        } as Partial<Resource['table']>);
+        await act(() => vi.dynamicImportSettled());
+        const visit = () => vi.mocked(router.get).mock.lastCall![2] as { onStart: () => void; onFinish: () => void };
+        const isSelected = (name: string) => screen.getByRole('tab', { name }).getAttribute('aria-selected');
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Drafts' }));
+        act(() => visit().onStart());
+        expect([isSelected('All'), isSelected('Drafts')]).toEqual(['false', 'true']);
+        act(() => visit().onFinish());
+        expect([isSelected('All'), isSelected('Drafts')], 'the visit failed').toEqual(['true', 'false']);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Title' }));
+        act(() => visit().onStart());
+        const header = () => screen.getByRole('columnheader', { name: /Title/ }).getAttribute('aria-sort');
+        expect(header()).toBe('ascending');
+        act(() => visit().onFinish());
+        expect(header()).toBe('none');
+    });
+
     // Every cell inherits an offset, so each write styles and lays out the whole table again.
     it('writes no offset while the pinned columns render where they stick', () => {
         vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 40));
