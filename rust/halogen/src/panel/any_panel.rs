@@ -78,11 +78,17 @@ impl<U> AnyPanel<U> {
     fn catalog_url_of(&self, locale: &str) -> String {
         let module = self.localization.translator.module(locale);
         let hash = module.map_or("", |module| &module.hash);
-        format!("{}/lang/{locale}.js?id={hash}", self.path)
+        format!("{}/lang/{locale}.js?id={hash}", self.url_prefix())
+    }
+
+    // What a page's path follows. A panel at a host's root has nothing there, since a browser reads `//posts` as the
+    // host `posts`.
+    pub(crate) fn url_prefix(&self) -> &str {
+        self.path.trim_end_matches('/')
     }
 
     pub(crate) fn base_path(&self) -> String {
-        format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
+        format!("{}{}", self.url_prefix(), self.tenant_path().unwrap_or_default())
     }
 
     /// The path of one of the panel's pages under the request's tenant, which the sidebar, the breadcrumbs and a
@@ -362,10 +368,14 @@ impl<U: PanelUser> AnyPanel<U> {
         match (&self.domain, &self.tenancy.domain) {
             (Some(_), _) => match (self.root)() {
                 Ok(root) => format!("{}{path}", root.trim_end_matches('/')),
-                Err(_) => laravel::url::to(&format!("{}{path}", self.path)),
+                Err(_) => laravel::url::to(&format!("{}{path}", self.url_prefix())),
             },
-            (None, Some(_)) => format!("{}{}{path}", laravel::config().app.url.trim_end_matches('/'), self.path),
-            (None, None) => laravel::url::to(&format!("{}{path}", self.path)),
+            (None, Some(_)) => format!(
+                "{}{}{path}",
+                laravel::config().app.url.trim_end_matches('/'),
+                self.url_prefix()
+            ),
+            (None, None) => laravel::url::to(&format!("{}{path}", self.url_prefix())),
         }
     }
 
