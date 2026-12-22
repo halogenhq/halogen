@@ -34,7 +34,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/navigation"
-	"halogenhq.dev/halogen/schema"
 )
 
 // colleague logs in with a username and gets their email elsewhere, which The Forge's staff don't.
