@@ -164,7 +164,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
         .assert_halogen()
         .equals(
             "subNavigation.1.url",
-            format!("http://localhost/admin/forge/posts/{}/edit", published.id),
+            format!("/admin/forge/posts/{}/edit", published.id),
         );
 
     // A contributor's own post opens on its edit page, never on the View page, which would show its
