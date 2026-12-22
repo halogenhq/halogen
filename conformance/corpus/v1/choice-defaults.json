@@ -2,7 +2,7 @@
     "description": "The choices that start on an option of a column of numbers: the default is the option's value, which is text.",
     "cases": [
         {
-            "name": "a select, a radio and toggle buttons over numbers, on the create page",
+            "name": "a select and a radio over numbers, on the create page",
             "operation": "create",
             "form": {
                 "columns": {
