@@ -8388,7 +8388,7 @@ export type TextEntry = EntryBase &
  */
 export type Section = Visibility & {
     /**
-     * Whether the heading and the description sit beside the components, from the `md`
+     * Whether the heading and the description sit beside the components, from the `3xl`
      * container size up, rather than above them.
      */
     aside?: boolean;

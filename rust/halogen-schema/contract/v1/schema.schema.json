@@ -8872,7 +8872,7 @@
                     "type": "object",
                     "properties": {
                         "aside": {
-                            "description": "Whether the heading and the description sit beside the components, from the `md`\ncontainer size up, rather than above them.",
+                            "description": "Whether the heading and the description sit beside the components, from the `3xl`\ncontainer size up, rather than above them.",
                             "type": "boolean"
                         },
                         "children": {

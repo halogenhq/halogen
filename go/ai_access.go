@@ -80,13 +80,13 @@ type PanelAction interface {
 }
 
 // Actions adds actions to the panel that no menu and no page shows, for its
-// HTTP API and its MCP server to run on no record:
+// HTTP API, its MCP server and its assistant to run on no record:
 //
 //	panel.Actions(action.NewPanelAction(RebuildIndex{})).API(api.New().Action[RebuildIndex]())
 //
 // A panel WithoutUI has no other action than its resources'. One with pages
 // opens a page's header action the same way, without adding it here. The
-// panel fails to boot when neither interface opens one of actions, and when
+// panel fails to boot when none of the three opens one of actions, and when
 // it adds one twice.
 func (p *Panel[U]) Actions(actions ...PanelAction) *Panel[U] {
 	p.engine.ai.actions = append(p.engine.ai.actions, actions...)
