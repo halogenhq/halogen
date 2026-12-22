@@ -30,15 +30,96 @@ pub mod write_toast_buttons {
         ) -> laravel::Result<ActionResult> {
             order.update().status(OrderStatus::Cancelled).await?;
             let customer = CustomerResource::url(ResourcePage::Edit(&order.customer_id))?;
-            Ok(ActionResult::success(
-                Notification::new(format!("Order #{} cancelled.", order.number))
-                    .body("Let the customer know why.")
-                    .persistent()
-                    .actions([NotificationAction::new("Open customer").url(customer)]),
-            ))
+            Ok(ActionResult::success(cancelled(&order.number, customer)))
         }
     }
+
+    pub fn cancelled(number: &str, customer_url: String) -> Notification {
+        Notification::new(format!("Order #{number} cancelled."))
+            .body("Let the customer know why.")
+            .persistent()
+            .actions([NotificationAction::new("Open customer").url(customer_url)])
+    }
     //#endregion actions/results/1
+}
+
+pub mod outcomes {
+    //#region actions/results-and-undo/outcomes
+    use halogen::{ActionResult, Notification, Status};
+
+    use crate::models::{Order, OrderStatus, User};
+
+    async fn handle(
+        order: &mut Order,
+        _user: &User,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
+        Ok(match order.status {
+            OrderStatus::Pending => {
+                ActionResult::danger("The payment hasn't cleared yet.")
+            }
+            OrderStatus::Shipped => ActionResult::notify(
+                Notification::new("The parcel is already on its way.")
+                    .status(Status::Info),
+            ),
+            _ => ActionResult::none(),
+        })
+    }
+    //#endregion actions/results-and-undo/outcomes
+}
+
+pub mod redirects {
+    //#region actions/results-and-undo/redirects
+    use halogen::{ActionResult, ResourcePage};
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::Order;
+
+    fn open_the_order(order: &Order) -> laravel::Result<ActionResult> {
+        let edit = OrderResource::url(ResourcePage::Edit(&order.number))?;
+        Ok(ActionResult::success("Order placed.").redirect(edit))
+    }
+
+    fn open_the_carriers_site(order: &Order) -> ActionResult {
+        ActionResult::success("Pickup booked.")
+            .redirect_external(format!("https://carrier.example/track/{}", order.number))
+            .open_in_new_tab()
+    }
+    //#endregion actions/results-and-undo/redirects
+}
+
+pub mod data {
+    //#region actions/results-and-undo/data
+    use halogen::ActionResult;
+    use serde::Serialize;
+
+    #[derive(Serialize)]
+    struct Pickup {
+        reference: String,
+    }
+
+    fn booked(reference: String) -> ActionResult {
+        ActionResult::success("Pickup booked.").data(Pickup { reference })
+    }
+    //#endregion actions/results-and-undo/data
+}
+
+pub mod report_changes {
+    use crate::models::Product;
+    async fn move_stock(_product: &Product, _shelf: &str) -> laravel::Result<String> {
+        Ok("A-1".into())
+    }
+    //#region actions/results-and-undo/changes
+    use halogen::ActionResult;
+    use halogen::action::changed;
+    use halogen::events::ActionChange;
+
+    async fn move_to(product: &Product, shelf: String) -> laravel::Result<ActionResult> {
+        let before = move_stock(product, &shelf).await?;
+        changed(ActionChange::new("shelf", "Shelf", before, shelf))?;
+        Ok(ActionResult::success("Product moved."))
+    }
+    //#endregion actions/results-and-undo/changes
 }
 
 pub mod run_action_toast {

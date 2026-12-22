@@ -11,16 +11,15 @@ import (
 )
 
 // OrderActions reads an order in a wide slide-over, edits it on its page,
-// and deletes it under a label that names what goes.
+// and deletes it once the user has read what goes with it.
 func OrderActions(orders *halogen.Resource[models.Order, models.User]) *halogen.Resource[models.Order, models.User] {
 	return orders.RecordActions(action.NewActionGroup(
 		action.NewViewAction().
 			InModal().
 			SlideOver().
-			ModalWidth(schema.WidthLG).
-			Icon(schema.IconEye),
+			ModalWidth(schema.WidthLG),
 		action.NewEditAction(),
-		action.NewDeleteAction().Label("Delete order"),
+		action.NewDeleteAction().ModalDescription("Its invoices go with it."),
 	))
 }
 

@@ -9,7 +9,7 @@ pub mod list_resources_actions {
     use crate::admin::resources::{CustomerResource, OrderResource};
     use crate::models::Order;
 
-    fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
+    pub fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
         let open_customer =
             UrlAction::new("Open customer")
                 .icon(Icon::User)
@@ -17,14 +17,12 @@ pub mod list_resources_actions {
                     CustomerResource::url(ResourcePage::Edit(&order.customer_id)).ok()
                 });
 
-        actions
-            .group(ActionGroup::new().button_group().add::<MarkAsShipped>())
-            .group(
-                ActionGroup::new()
-                    .group(ActionGroup::new().label("Customer").add_url(open_customer))
-                    .add::<EditAction>()
-                    .add::<DeleteAction>(),
-            )
+        actions.add::<MarkAsShipped>().group(
+            ActionGroup::new()
+                .group(ActionGroup::new().label("Customer").add_url(open_customer))
+                .add::<EditAction>()
+                .add::<DeleteAction>(),
+        )
     }
     //#endregion actions/placing-actions/1
 }
@@ -259,15 +257,20 @@ pub mod show_other_actions_each {
             .in_panel::<Admin>(|actions| {
                 actions.add::<EditAction>().add::<DeleteAction>()
             })
-            .in_panel::<Warehouse>(|actions| {
-                actions
-                    .add_with::<EditAction>(|action| action.label("Add a packing note"))
-            })
+            .in_panel::<Warehouse>(|actions| actions.add::<EditAction>())
     }
     //#endregion actions/placing-actions/6
 }
 
 pub mod add_url_action {
+    pub fn open_customer() -> UrlAction<Order> {
+        UrlAction::new("Open customer")
+            .icon(Icon::User)
+            .url_with(|order: &Order| {
+                CustomerResource::url(halogen::ResourcePage::Edit(&order.customer_id))
+                    .ok()
+            })
+    }
     //#region actions/placing-actions/url-actions-1
     use halogen::Icon;
     use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, UrlAction};
@@ -293,7 +296,9 @@ pub mod add_url_action {
             })
     }
 
-    fn record_actions(actions: Actions<CustomerResource>) -> Actions<CustomerResource> {
+    pub fn record_actions(
+        actions: Actions<CustomerResource>,
+    ) -> Actions<CustomerResource> {
         actions.add_url(email()).group(
             ActionGroup::new()
                 .add_url(new_order())
@@ -373,7 +378,7 @@ pub mod open_list_header {
             })
     }
 
-    fn index_header_actions(
+    pub fn index_header_actions(
         actions: Actions<ProductResource>,
         _: &(),
     ) -> Actions<ProductResource> {

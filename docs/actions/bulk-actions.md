@@ -1,80 +1,142 @@
 ---
 title: Bulk Actions
-description: Run an action for each selected record or handle the allowed records together, with control over failures and selection limits.
+description: Run an action on every record your team selects, and report which ones stayed behind.
 type: how-to
 related:
-  - actions/placing-actions
-  - actions/results
+  - actions/index
   - actions/queued-actions
-  - test-and-deploy/test-actions
-prerequisites:
-  - actions
+  - actions/results-and-undo
+  - resources/listing-records
+  - users/authorization
 filament: BulkAction
 api:
-  rust: halogen::action::BulkAction
+  rust: halogen::BulkAction
   go: halogenhq.dev/halogen/action.Bulk
 ---
 
-Ship the open orders in a selection and tell staff which orders stayed behind.
+## Introduction
+
+A bulk action runs on the records someone selects in a list. Your team can ship twenty orders at once instead of opening each one.
+
+:rust[Implement `BulkAction` for the resource.]:go[Implement `action.Bulk` for the model.] Halogen calls :rust[`authorize`]:go[`Authorize`] and :rust[`handle`]:go[`Handle`] once for each selected order:
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
-::include[../../go/examples/shop/admin/mark_as_shipped.go#actions/bulk-actions/1]{meta='title="admin/mark_as_shipped.go"'}
+::include[../../go/examples/shop/docs/actions/bulk-actions/shipping/mark_as_shipped.go#actions/bulk-actions/1]{meta='title="admin/mark_as_shipped.go"'}
 
-Register the action with :rust[`BulkActions::add` in `toolbar_actions`]:go[`action.NewBulkAction` in `ToolbarActions`]. Group deletion separately so shipping stays in view.
+An order the user may not ship is skipped, and the others go through. The :rust[`deselect_records_after_completion`]:go[`DeselectRecordsAfterCompletion`] call clears the checkboxes at the end.
 
-::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/2]{meta='title="src/admin/resources/orders.rs"'}
+The button, the modal and the fields work as they do in [any other action](index.md).
 
-::include[../../go/examples/shop/admin/orders.go#actions/bulk-actions/2]{meta='title="admin/orders.go"'}
+## Adding the action to the list
 
-## Options
+:rust[Pass the type to `add` in `toolbar_actions`.]:go[Pass it to `ToolbarActions` with `action.NewBulkAction`.] Your list replaces the default one, so add **Delete** again if you want to keep it:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Selection | `selectable` | `Selectable` | Shows checkboxes even without bulk actions. |
-| Table limit | `max_selectable_records` | `MaxSelectableRecords` | Caps the selection at 1,000 by default. |
-| Clear selection | `deselect_records_after_completion` | `DeselectRecordsAfterCompletion` | Clears checkboxes after the run. |
-| Version check | `requires_version` | `RequiresVersion` | Compares each supplied row version. |
-| One transaction | `atomic` | `Atomic` | Rolls back the writes together on failure. |
-| Success title | `success_notification_title` | `SuccessNotificationTitle` | Replaces the default success count. |
-| Failure title | `failure_notification_title` | `FailureNotificationTitle` | Replaces the title for incomplete work. |
-| Selected keys | `access_selected_records` | `AccessSelectedRecords` | Fills a record action's input from the selection. |
+::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/2]{meta='title="src/admin/resources/orders.rs" preview="An orders list with one order selected, and a selection bar offering Mark as shipped and Delete selected."'}
 
-## Check each order [#how-a-bulk-run-goes]
+::include[../../go/examples/shop/docs/actions/bulk-actions/admin/orders.go#actions/bulk-actions/2]{meta='title="admin/orders.go"'}
 
-Users can choose rows or select all matches and exclude individual orders. Halogen reapplies the list's search and filters within the resource scope. Version checks require individual selection. A changed order is rejected while the others can proceed.
+The bar appears once something is selected. A :rust[`BulkActionGroup`]:go[group] with several actions becomes a **Bulk actions** menu.
 
-The server validates the input and checks visibility, disabled state and authorization per record. With :rust[`database_transactions`]:go[`DatabaseTransactions`] enabled, each write normally gets its own transaction. The server locks the row and checks access again. [Queue the run](queued-actions.md) if it might exceed the request's 20-second bulk work budget.
+### Limiting the selection
 
-The toast groups skipped records by reason and names up to three records per reason. Use panel :rust[`translations`]:go[`Translations`] for the default titles `bulk_actions.ran` and `bulk_actions.ran_and_skipped`.
+A list shows checkboxes when it has a bulk action. Use :rust[`selectable`]:go[`Selectable`] on the table to show them without one, for example when a [row action reads the selection](#reading-the-selection-from-a-row).
 
-| Outcome | Cause |
+By default, your team may select up to 1,000 records. Use :rust[`max_selectable_records`]:go[`MaxSelectableRecords`] to change that:
+
+::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/selectable]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/actions/bulk-actions/outcomes/orders.go#actions/bulk-actions/selectable]{meta='title="admin/orders.go"'}
+
+## Checking each record
+
+Someone may tick a few rows, or select everything that matches and leave some out. In the second case, Halogen runs the list's search and filters again on the server.
+
+It then takes the records one by one. Each record must still be visible, enabled and allowed for this action. If you turn on :rust[`database_transactions`]:go[`DatabaseTransactions`], each record gets a transaction of its own, and access is checked again inside it.
+
+If you use :rust[`requires_version`]:go[`RequiresVersion`], a record that [changed since the user selected it](results-and-undo.md#requiring-the-version-the-user-saw) stays behind. This needs rows that were ticked one by one, so it doesn't work with everything selected.
+
+:::warning
+A request works on a selection for at most 20 seconds. Records it didn't reach are left as they were. If a run may take longer, [put it on the queue](queued-actions.md).
+:::
+
+### Skipping a record
+
+Your handler may find that a record needs nothing, or can't be changed. Return :rust[`Skip`]:go[`action.Skip`] to leave it out, or :rust[`Fail`]:go[`action.Fail`] to report a problem. Both take the reason:
+
+::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/skip]{meta='title="src/admin/actions/refund_selected.rs"'}
+
+::include[../../go/examples/shop/docs/actions/bulk-actions/outcomes/orders.go#actions/bulk-actions/skip]{meta='title="admin/refund_selected.go"'}
+
+The toast groups the records by reason and names up to three for each. Any other error also counts as a failure.
+
+### Understanding the result
+
+Each record ends in one of four ways. You'll see these names in [events](../reference/events.md) and [tests](../testing/actions-and-accounts.md):
+
+| Outcome | What happened |
 |---|---|
-| :rust[`Succeeded`]:go[`schema.OutcomeSucceeded`] | The handler completed. |
-| :rust[`Rejected`]:go[`schema.OutcomeRejected`] | A check refused the record or the handler returned :rust[`Skip`]:go[`action.Skip`]. |
-| :rust[`Failed`]:go[`schema.OutcomeFailed`] | The handler returned :rust[`Fail`]:go[`action.Fail`] or another error. |
-| :rust[`NotAttempted`]:go[`schema.OutcomeNotAttempted`] | The run stopped early or rolled back the work. |
+| :rust[`Succeeded`]:go[`schema.OutcomeSucceeded`] | Your handler finished. |
+| :rust[`Rejected`]:go[`schema.OutcomeRejected`] | A check refused the record, or your handler skipped it. |
+| :rust[`Failed`]:go[`schema.OutcomeFailed`] | Your handler returned an error. |
+| :rust[`NotAttempted`]:go[`schema.OutcomeNotAttempted`] | The run stopped before this record, or its work was rolled back. |
 
-## Run on all or none
+### Changing the message
 
-An inactive product fails the sale and rolls back earlier discounts. A rejection still skips only its own product. A rollback can't recall email or reverse a payment.
+By default, the toast counts the records. Use :rust[`success_notification_title`]:go[`SuccessNotificationTitle`] for a run where every record went through, and :rust[`failure_notification_title`]:go[`FailureNotificationTitle`] for one where some didn't:
 
-::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/3]{meta='title="src/admin/actions/put_on_sale.rs"'}
+::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/titles]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+
+::include[../../go/examples/shop/docs/actions/bulk-actions/outcomes/orders.go#actions/bulk-actions/titles]{meta='title="admin/mark_as_shipped.go"'}
+
+The reasons still appear below the title. To change the default titles in the whole panel, [translate](../panels/languages.md) `bulk_actions.ran` and `bulk_actions.ran_and_skipped`.
+
+## Changing all records or none
+
+A sale should start for every product at once, or not at all. Use :rust[`atomic`]:go[`Atomic`] to run the whole selection in one transaction:
+
+::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/3]{meta='title="src/admin/actions/put_on_sale.rs" preview="A Put on sale modal for one selected product with a required Discount field in percent."'}
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/admin/put_on_sale.go#actions/bulk-actions/3]{meta='title="admin/put_on_sale.go"'}
 
-## Handle the selection in one call
+If one product fails, Halogen takes back the discounts it already saved. A product that is only skipped or refused doesn't stop the others.
 
-Register :rust[`BulkCollectionAction` with `add_collection`]:go[`action.NewBulkCollectionAction`]. The handler receives the allowed customers together and returns one result. Limit the selection to what fits in memory. Shop queues one message with the customers as blind copies.
+A rollback covers your database only. It can't take back an email or a payment.
+
+## Handling the selection in one call
+
+Sometimes you need all the records together, for example to send one email to many customers. :rust[Implement `BulkCollectionAction` and add it with `add_collection`]:go[Implement `action.BulkCollection` and add it with `action.NewBulkCollectionAction`]. The handler receives a list and returns one [result](results-and-undo.md):
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/4]{meta='title="src/admin/actions/email_customers.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/admin/email_customers.go#actions/bulk-actions/4]{meta='title="admin/email_customers.go"'}
 
-## Read the selection from a record action
+The list holds only the customers this user may write to. All of them are in memory at once, so keep the selection to a sensible size.
 
-Put **Copy category to selected** on the source product. The input holds selected route keys, which are product slugs. Skip the source and check update access for each destination. A page header supplies no selection.
+## Reading the selection from a row
+
+Suppose one product has the right category and you want to copy it to others. Your team selects the others, then runs an action on the product's own row. Use :rust[`access_selected_records`]:go[`AccessSelectedRecords`] to put the selection in the action's input:
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/5]{meta='title="src/admin/actions/copy_category.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/admin/copy_category.go#actions/bulk-actions/5]{meta='title="admin/copy_category.go"'}
+
+The input receives the keys used in the records' addresses, which are slugs here. Halogen only checked access to the row's own product, so check each of the others yourself. The sample also skips the product it copies from.
+
+In a page's header there's no list, so the selection is empty.
+
+## Available methods
+
+An action on a selection also has the [methods every action shares](index.md#available-methods) and the [methods for its modal](modals.md#available-methods).
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Checkboxes | `selectable` | `Selectable` | Show them on a table without a bulk action. |
+| Limit | `max_selectable_records` | `MaxSelectableRecords` | Change the limit of 1,000 records. |
+| After the run | `deselect_records_after_completion` | `DeselectRecordsAfterCompletion` | Clear the selection. |
+| One transaction | `atomic` | `Atomic` | Change every record or none. |
+| Version check | `requires_version` | `RequiresVersion` | Leave behind records that changed since they were selected. |
+| Titles | `success_notification_title`, `failure_notification_title` | `SuccessNotificationTitle`, `FailureNotificationTitle` | Change the toast's title. |
+| Leaving out a record | `Skip`, `Fail` | `action.Skip`, `action.Fail` | Skip a record or report a problem, with a reason. |
+| Selection in a row | `access_selected_records` | `AccessSelectedRecords` | Give a record action the selected keys. |
+| Adding | `add`, `add_collection`, `BulkActionGroup` | `NewBulkAction`, `NewBulkCollectionAction`, `NewActionGroup` | List bulk actions in the toolbar. |

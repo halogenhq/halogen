@@ -49,7 +49,7 @@ pub mod write_bulk_action_2 {
     use crate::admin::actions::MarkSelectedAsShipped;
     use crate::admin::resources::OrderResource;
 
-    fn toolbar_actions(
+    pub fn toolbar_actions(
         actions: BulkActions<OrderResource>,
     ) -> BulkActions<OrderResource> {
         actions
@@ -110,10 +110,60 @@ pub mod run_all_none {
             }
             let factor = Decimal::from(100 - input.percent) / Decimal::from(100);
             let price = (product.price.clone() * factor).round(2);
-            product.update().price(price).await
+            product.update().sale_price(Some(price)).await
         }
     }
     //#endregion actions/bulk-actions/3
+}
+
+pub mod select_records {
+    //#region actions/bulk-actions/selectable
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::Order;
+
+    fn table(table: Table<Order>) -> Table<Order> {
+        table
+            .columns((TextColumn::new(Order::number),))
+            .selectable()
+            .max_selectable_records(50)
+    }
+    //#endregion actions/bulk-actions/selectable
+}
+
+pub mod skip_or_fail {
+    //#region actions/bulk-actions/skip
+    use halogen::{Fail, Skip};
+    use laravel::numeric::Decimal;
+
+    use crate::models::{Order, OrderStatus, User};
+
+    async fn handle(order: &mut Order, _user: &User, _input: &()) -> laravel::Result<()> {
+        if order.status == OrderStatus::Pending {
+            return Err(Skip("waiting for payment".into()).into());
+        }
+        if order.total == Decimal::from(0) {
+            return Err(Fail("nothing to refund".into()).into());
+        }
+        order.update().status(OrderStatus::Cancelled).await
+    }
+    //#endregion actions/bulk-actions/skip
+}
+
+pub mod titles {
+    //#region actions/bulk-actions/titles
+    use halogen::ActionDefinition;
+
+    use crate::models::Order;
+
+    fn definition(
+        definition: ActionDefinition<Order, ()>,
+    ) -> ActionDefinition<Order, ()> {
+        definition
+            .success_notification_title("The carrier has every order")
+            .failure_notification_title("Some orders stayed behind")
+    }
+    //#endregion actions/bulk-actions/titles
 }
 
 pub mod handle_selection_one_call {

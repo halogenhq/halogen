@@ -1,79 +1,112 @@
 ---
 title: Built-in Actions
-description: Name an action, choose a built-in operation and customize the write or the values copied from a record.
+description: Use Halogen's own actions to view, edit, copy, delete, restore, import and export records.
 type: reference
 related:
-  - actions
-  - actions/placing-actions
-  - actions/modals
-  - actions/results
+  - actions/index
+  - resources/listing-records
+  - resources/deleting-records
+  - resources/managing-relationships
   - resources/lifecycle-hooks
-prerequisites:
-  - actions
-filament: Actions
+filament: Action
 api:
-  rust: halogen::action::ActionDefinition
-  go: halogenhq.dev/halogen/action.Definition
+  rust: halogen::action
+  go: halogenhq.dev/halogen/action
 ---
 
-Give an action an explicit ID to keep its URL when you rename its type.
+## Introduction
 
-::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/reference/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+Most resources need the same few actions, so Halogen comes with them. You list a built-in action beside your own, and it already knows how to do its job and which policy to ask.
 
-::include[../../go/examples/shop/docs/actions/reference/admin/ship_order.go#actions/reference/1]{meta='title="admin/ship_order.go"'}
+For example, this row menu lets your team read an order in a side sheet, edit it or delete it:
 
-## Action IDs
-
-By default, `MarkAsShipped` becomes `mark-as-shipped`. :rust[The derive sets `ActionName::NAME`. An invalid `#[action(id = "...")]` fails compilation.]:go[Set `Name` on the definition. The panel checks the ID at boot.] Use lowercase ASCII kebab case. List an ID only once per placement, including inside groups.
-
-### Targets and handlers [#the-traits]
-
-Choose the [target](index.md), then configure the [trigger](placing-actions.md#triggers), [modal](modals.md) and [result](results.md). See :rust[the [action module](https://docs.rs/halogen/latest/halogen/action/)]:go[the [action package](https://pkg.go.dev/halogenhq.dev/halogen/action)] for signatures.
-
-## Built-in actions
-
-Use :rust[`halogen::action`]:go[the `action` package] unless qualified below. The resource's policy checks the ability at that placement.
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Edit | `EditAction` | `NewEditAction` | Opens the editor with update access. |
-| View | `ViewAction` | `NewViewAction` | Checks view, falling back to update. |
-| Delete | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | Checks delete per record. |
-| Copy | `ReplicateAction` | `NewReplicateAction` | Checks create. |
-| Restore | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | Checks restore on trashed records. |
-| Permanent deletion | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | Requires force delete and confirmation. |
-| Impersonation | `ImpersonateAction` | `accounts.NewImpersonateAction` | Checks `HasImpersonation` on a user. |
-| Section | `SaveSectionAction` | `NewSaveSectionAction` | Saves Edit section fields with update access. |
-| Export | `add_export`, `halogen::export::ExportBulkAction` | `NewExportAction`, `NewExportBulkAction` | Checks list and export access. |
-| Import | `add_import` | `NewImportAction` | Checks import, falling back to create. |
-| Create | `CreateAction` | `NewCreateAction` | Creates from a relation header with create access. |
-| Many-to-many | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | Checks update on related records. |
-| Foreign key | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | Checks update before changing the owner. |
-
-For [soft deletes](../resources/soft-deletes.md), set :rust[`soft_deletes`]:go[`SoftDeletes`] and add the trash filter. In a [relation manager](../resources/relation-managers.md), put creation in the header and changes to existing links on rows or the selection.
-
-Use :rust[`add_with` and `in_modal`]:go[`InModal` on the View action] to open a read-only dialog. Add :rust[`slide_over`]:go[`SlideOver`] to open it from the side.
-
-::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/reference/built-in-actions-1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/reference/built-in-actions-1]{meta='title="src/admin/resources/orders.rs" preview="An order row with an open menu offering View, Edit and Delete."'}
 
 ::include[../../go/examples/shop/docs/actions/reference/builtinactions/orders.go#actions/reference/built-in-actions-1]{meta='title="admin/orders.go"'}
 
-### Copy a record
+## Choosing a built-in action [#built-in-actions]
 
-Omit photos with :rust[`excluded_attributes`]:go[`ExcludedAttributes`]. Change unique values with :rust[`mutate_record_data_with`]:go[`MutateRecordDataFunc`] before create validation. A duplicate slug returns `422` without writing.
+:rust[You'll find these types in `halogen::action`.]:go[You'll find these functions in the `action` package.] Each one asks your resource's [policy](../users/authorization.md) and hides when the user may not run it:
 
-::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/reference/built-in-actions-2]{meta='title="src/admin/resources/products.rs"'}
+| Action | Rust | Go | Asks the policy for |
+|---|---|---|---|
+| View | `ViewAction` | `NewViewAction` | `view`, or `update` if there is no view check |
+| Edit | `EditAction` | `NewEditAction` | `update` |
+| Copy | `ReplicateAction` | `NewReplicateAction` | `create` |
+| Delete | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | `delete`, for each record |
+| Restore | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | `restore`, for each record |
+| Delete for good | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | `force_delete`, for each record |
+
+The names that contain `Bulk` go in the toolbar and run on the [selected records](bulk-actions.md). The others go in a row, a menu or the header of a record's page.
+
+Some built-in actions belong to one feature. The page of that feature shows how to use them:
+
+| Action | Rust | Go | Read more |
+|---|---|---|---|
+| Export | `add_export`, `halogen::export::ExportBulkAction` | `NewExportAction`, `NewExportBulkAction` | [Exporting](../resources/exporting.md) |
+| Import | `add_import` | `NewImportAction` | [Exporting](../resources/exporting.md) |
+| Save a section | `SaveSectionAction` | `NewSaveSectionAction` | [Saving one section](../resources/editing-records.md#saving-one-section) |
+| Sign in as a user | `ImpersonateAction` | `accounts.NewImpersonateAction` | [Impersonation](../users/impersonation.md) |
+| Create a related record | `CreateAction` | `NewCreateAction` | [Relationships](../resources/managing-relationships.md) |
+| Attach and detach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | [Relationships](../resources/managing-relationships.md) |
+| Associate and dissociate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | [Relationships](../resources/managing-relationships.md) |
+
+An import asks the policy for `import`, or `create` if you have no import check. An export asks whether the user may list the records and export them.
+
+## Viewing and editing
+
+**View** and **Edit** open the record's own page. To read a record without leaving the list, call :rust[`in_modal`]:go[`InModal`] on the view action, as the first sample does. The [slide-over](modals.md#sliding-in-from-the-side) and [width](modals.md#customizing-the-modal) methods of any modal work there too.
+
+If your resource [edits in a modal](../resources/listing-records.md#simple-resources), **Edit** opens that modal.
+
+## Copying a record
+
+Suppose your team often adds a product that is almost the same as another. Use :rust[`ReplicateAction`]:go[`action.NewReplicateAction`] to start from a copy.
+
+A slug and a product code must be unique, so the copy needs values of its own. Set them with :rust[`mutate_record_data_with`]:go[`MutateRecordDataFunc`]. Use :rust[`excluded_attributes`]:go[`ExcludedAttributes`] for the columns that shouldn't be copied:
+
+::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/reference/built-in-actions-2]{meta='title="src/admin/resources/products.rs" preview="A product row with an open menu offering Edit, Duplicate as a variant and Delete."'}
 
 ::include[../../go/examples/shop/docs/actions/reference/builtinactions/products.go#actions/reference/built-in-actions-2]{meta='title="admin/products.go"'}
 
-A successful copy goes through the create hooks and emits `RecordCreated`. Passwords start blank. Related repeater records stay with the original. To exclude a plugin value that copies itself, pass :rust[`Attribute::related_value` with the field name]:go[the field pointer] alongside the columns.
+Halogen creates the copy as if someone had filled in the create form. It validates the values, runs your [create hooks](../resources/lifecycle-hooks.md) and sends the `RecordCreated` event. If a unique value is already taken, the answer is `422` and nothing is saved.
 
-### Replace a write
+Some values don't come along:
+
+- Passwords start empty.
+- Records in a related [repeater](../forms/repeater.md) stay with the original.
+
+A plugin may add a value that copies itself, such as a set of files. To leave it out, pass :rust[`Attribute::related_value` with the field's name]:go[the field's pointer] to :rust[`excluded_attributes`]:go[`ExcludedAttributes`].
+
+## Deleting and restoring
+
+**Delete** asks for confirmation first. If your resource [keeps deleted records](../resources/deleting-records.md), you may also list **Restore** and **Delete for good**. Both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter).
+
+## Customizing a built-in action
+
+A built-in action has the same methods as [your own](index.md#customizing-the-button). :rust[Pass a function to `add_with` to call them.]:go[Call them on the value the function returns.] The first sample changes the [text of the question](modals.md#confirmation) before a delete.
+
+The label and icon are the exception. The panel draws its own for every built-in action except the copy, impersonation and section actions, so a label you set there doesn't show. To change the words in the whole panel, use its [translations](../panels/languages.md).
+
+### Replacing how it saves
+
+Sometimes a row shouldn't be written or deleted in the usual way. You may give one action a function of its own:
+
+- :rust[`CreateAction::create_with`]:go[`CreateFunc`] creates a related record.
+- :rust[`EditAction::save_with`]:go[`SaveFunc`] saves an edit made in a modal.
+- :rust[`DeleteAction::delete_with`]:go[`DeleteFunc`] deletes the record.
+
+Your policy, hooks and events still run around it. See [Changing one action](../resources/lifecycle-hooks.md#changing-one-action) for an example. If the edit has a page of its own, use :rust[`save_record`]:go[`SaveRecordFunc`] on [the resource](../resources/lifecycle-hooks.md#updating-a-record) instead.
+
+## Available methods
+
+This table lists the methods that only built-in actions have. They also have the [methods every action shares](index.md#available-methods).
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Creation | `CreateAction::create_with` | `CreateFunc` | Replaces creation from a relation header. |
-| Modal save | `EditAction::save_with` | `SaveFunc` | Saves a simple resource or manager edit. |
-| Deletion | `DeleteAction::delete_with` | `DeleteFunc` | Replaces deletion here. |
-
-Checks, hooks and events still run. For an Edit page, set :rust[`save_record`]:go[`SaveRecordFunc`] on the [resource](../resources/lifecycle-hooks.md).
+| Read in a modal | `in_modal` | `InModal` | Open the view action over the list. |
+| Copied values | `excluded_attributes` | `ExcludedAttributes` | Leave columns out of a copy. |
+| Changed values | `mutate_record_data_with` | `MutateRecordDataFunc` | Change the values of a copy before it's validated. |
+| Creation | `CreateAction::create_with` | `CreateFunc` | Replace how a related record is created. |
+| Modal edit | `EditAction::save_with` | `SaveFunc` | Replace how an edit in a modal is saved. |
+| Deletion | `DeleteAction::delete_with` | `DeleteFunc` | Replace how this action deletes. |

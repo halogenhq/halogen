@@ -1,38 +1,38 @@
 ---
 title: Introduction
-description: Choose a target, authorize a record action and put it on a resource with a confirmation and a result.
+description: Write an action, choose where its button goes, customize how it looks and decide who may run it.
 type: explanation
 related:
-  - actions/placing-actions
+  - actions/built-in-actions
   - actions/modals
-  - actions/reference
-  - getting-started/how-it-works
-  - test-and-deploy/test-actions
-prerequisites:
-  - users-and-access/authorization
+  - actions/results-and-undo
+  - resources/listing-records
+  - users/authorization
 filament: Action
 api:
   rust: halogen::action::Action
   go: halogenhq.dev/halogen/action.Record
 ---
 
-An action lets the team perform a task such as cancelling an order. Choose what the handler needs before deciding where to show the trigger.
+## Introduction
 
-| Target | Declaration | Typical trigger |
-|---|---|---|
-| One order | :rust[`Action`]:go[`action.Record`] | Row or record header |
-| Each selected order | :rust[`BulkAction`]:go[`action.Bulk`] | Selection bar |
-| All allowed orders together | :rust[`BulkCollectionAction`]:go[`action.BulkCollection`] | Selection bar |
-| A resource without a record | :rust[`ResourceAction`]:go[`action.Resource`] | List header or toolbar |
-| A page or dashboard | :rust[`PageAction`]:go[`action.Page`] | Page header |
-| The signed-in user | :rust[`PanelAction`]:go[`action.Panel`] | User menu |
-| Unsaved values | :rust[`FormAction`]:go[`action.Form`] | [Form or field](../forms/field-basics.md) |
+An action is a button that does one job, such as cancelling an order. It holds the button, the question it asks, the check of who may run it and the code that runs.
 
-A [URL action](placing-actions.md#url-actions) opens a destination. A client action changes form state in the browser. Neither runs a server handler.
+For example, this action cancels an order after your team confirms:
 
-## Write an action
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-2]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel order button beside Cancel."'}
 
-Start with a registered orders resource. [Generate a record action](../reference/commands.md#makehalogen-action) and its test.
+::include[../../go/examples/shop/docs/actions/index/admin/cancel_order.go#actions/index/write-an-action-2]{meta='title="admin/cancel_order.go"'}
+
+:rust[`definition`]:go[`Definition`] describes the button and its modal. :rust[`authorize`]:go[`Authorize`] asks your [policy](../users/authorization.md) whether the user may cancel this order. :rust[`handle`]:go[`Handle`] changes the record and returns the message to show.
+
+Since those parts live in one type, you may put the same action in a row and a page header. Both places run the same checks.
+
+Halogen also comes with actions for [editing, deleting, copying and more](built-in-actions.md).
+
+## Writing an action [#write-an-action]
+
+You may [generate the action](../reference/commands.md) and its test:
 
 :::rust
 ```shell
@@ -45,75 +45,381 @@ laravel make:halogen-action CancelOrder --resource OrderResource
 laravel make:halogen-action CancelOrder --model Order
 ```
 
-Use `--dir` to choose a package directory other than `admin`.
+By default, the file goes in the `admin` package. Use `--dir` to choose another directory.
 :::
 
-Add `--input` for modal fields or `--bulk` for a selection. For a page header, replace :rust[`--resource OrderResource`]:go[`--model Order`] with `--page Reports`.
-
-::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-2]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel order button beside Cancel."'}
-
-::include[../../go/examples/shop/docs/actions/index/admin/cancel_order.go#actions/index/write-an-action-2]{meta='title="admin/cancel_order.go"'}
-
-:rust[`definition`]:go[`Definition`] limits **Cancel order** to open orders. The empty input type :rust[`()`]:go[`struct{}`] leaves the confirmation free of fields. :rust[`authorize`]:go[`Authorize`] checks the [order policy](../users-and-access/authorization.md). :rust[`handle`]:go[`Handle`] saves the status and returns a toast with the order number.
+Add `--input` if the action has [fields to fill in](modals.md), or `--bulk` if it runs on [selected records](bulk-actions.md). For an action on a page, use `--page Reports` instead of :rust[`--resource OrderResource`]:go[`--model Order`].
 
 :::rust
-Export `CancelOrder` from `crate::admin::actions`. Put `record_actions` in the resource implementation, where you can use `Actions<Self>`.
+Export the type from `crate::admin::actions` so your resources can use it. An action without fields uses `()` as its `Input`.
 :::
 
 :::go
-Pass `action.NewRecordAction(CancelOrder{})` to the orders resource's `RecordActions`.
+An action without fields takes `struct{}` as its input.
 :::
 
-Keep **Edit** and **Delete** in the menu when replacing the default actions.
+### Adding the action to a resource
 
-::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-3]{meta='title="src/admin/resources/orders.rs"'}
+Pass the action to :rust[`record_actions`]:go[`RecordActions`] on your resource to show it on every row. Use :rust[`add` for each action and `group` for a menu]:go[`action.NewRecordAction` for each action of your own and `action.NewActionGroup` for a menu]:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-3]{meta='title="src/admin/resources/orders.rs" preview="An order row with a truck button and an open menu offering Cancel order, Edit and Delete."'}
 
 ::include[../../go/examples/shop/docs/actions/index/admin/orders.go#actions/index/write-an-action-3]{meta='title="admin/orders.go"'}
 
-### Check a request [#what-a-run-checks]
+By default, a row has a menu with **Edit** and **Delete**. Your list replaces that menu, so add both again if you want to keep them.
 
-A direct request goes through the same checks as a click. The server looks up the order by its number within the resource scope. A missing order returns `404`. A hidden, disabled or denied action returns `403`.
+## Choosing what an action runs on
 
-The server checks password confirmation and rate limits before validating input. Invalid fields return `422`. With write transactions enabled, the server locks the row and checks access again before the handler runs. Propagate errors to roll back the write.
+Most actions run on one record. If yours doesn't, :rust[implement another trait]:go[implement another interface]:
 
-### Call a service [#call-a-service]
+| Runs on | Rust | Go | Button goes in |
+|---|---|---|---|
+| One record | `Action` | `action.Record` | A row or the header of a record's page |
+| Each selected record | `BulkAction` | `action.Bulk` | The [selection bar](bulk-actions.md) |
+| All selected records at once | `BulkCollectionAction` | `action.BulkCollection` | The [selection bar](bulk-actions.md) |
+| The resource as a whole | `ResourceAction` | `action.Resource` | A list's header or toolbar |
+| A page or dashboard | `PageAction` | `action.Page` | The page's header |
+| The signed-in user | `PanelAction` | `action.Panel` | The user menu |
+| Values in an unsaved form | `FormAction` | `action.Form` | [A form](../forms/form-actions.md) |
 
-A payment request can hold a database lock for seconds. A rollback can't reverse the charge. Set :rust[`without_database_transactions`]:go[`WithoutDatabaseTransactions`] on the action and wrap only the local writes that belong together in :rust[`laravel::db::transaction`]:go[`db.Transaction`]. The handler then runs without the surrounding transaction. Keep the transaction for atomic bulk actions. Form actions and resource actions without a record have no transaction to opt out of.
+### Running an action without a record
 
-### Share an action between resources
+Suppose an admin wants to cancel every order that waited too long for payment. No single order is involved, so use a resource action:
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/2]{meta='title="src/admin/actions/cancel_stale_orders.rs" preview="A Cancel stale orders confirmation over the orders list, saying that pending orders placed more than 30 days ago are cancelled."'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/admin/cancel_stale_orders.go#actions/placing-actions/2]{meta='title="admin/cancel_stale_orders.go"'}
+
+Put it in the list's header or toolbar with :rust[`add_resource_action`]:go[`action.NewResourceAction`]. Halogen checks access once, before the action runs. If your team may only change some orders, narrow the query and check each order yourself.
+
+### Adding an action to a page
+
+You may add actions to the header of a [dashboard or page](../panels/custom-pages.md). :rust[Implement `PageAction` and pass the type to `add` in `header_actions`:]:go[Implement `action.Page` and pass it to `HeaderActions` with `action.NewPageAction`:]
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/3]{meta='title="src/admin/dashboard.rs"'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/admin/dashboard.go#actions/placing-actions/3]{meta='title="admin/dashboard.go"'}
+
+The user needs access to both the page and the action.
+
+### Adding an action to the user menu
+
+An action in the [user menu](../panels/navigation.md) runs for the person who is signed in. For example, you may let your team change their own name:
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/5]{meta='title="src/admin/actions/change_my_name.rs"'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/admin/change_my_name.go#actions/placing-actions/5]{meta='title="admin/change_my_name.go"'}
+
+:rust[Then add `MenuItem::action::<ChangeMyName>()` to the panel's `user_menu_items`.]:go[Then add `navigation.NewActionMenuItem(action.NewPanelAction(ChangeMyName{}))` to the panel's `UserMenuItems`.]
+
+## Placing actions
+
+Each place on a resource has its own method. Calling one replaces the default list:
+
+| Place | Rust | Go | By default |
+|---|---|---|---|
+| Each row | `record_actions` | `RecordActions` | A menu with **Edit** and **Delete** |
+| Toolbar and selection bar | `toolbar_actions` | `ToolbarActions` | **Delete** for the selection |
+| Above the list | `index_header_actions` | `IndexHeaderActions` | **Import** and **Export**, if you set them up |
+| Create page | `create_header_actions` | `CreateHeaderActions` | Nothing |
+| Edit page | `edit_header_actions` | `EditHeaderActions` | **View** and **Delete** |
+| View page | `view_header_actions` | `ViewHeaderActions` | **Edit** |
+| Dashboard or page | `header_actions` | `HeaderActions` | Nothing |
 
 :::rust
-Bind the action to any `ModelResource` with the same model and user. Each resource lists the action separately.
+Use `add` for an action as you wrote it and `add_with` to change it in one place. The row and headers take `Actions`, the toolbar takes `BulkActions` and a page takes `PageActions`.
 :::
 
 :::go
-Each resource for the same model and user can list the same action. The panel checks both types at boot.
+The panel checks at startup that each action fits its place. If you call `WithoutEditPage`, the default row menu leaves out **Edit**.
+:::
+
+You may list an action once in each place, counting the groups inside it. A [relation manager](../resources/managing-relationships.md) has lists of its own.
+
+### Grouping actions in a menu
+
+A row with many buttons is hard to read. Put the less common ones in :rust[an `ActionGroup`]:go[an `action.NewActionGroup`]. A group inside another becomes a section with its own label:
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/1]{meta='title="src/admin/resources/orders.rs" preview="An order row with a truck button and an open menu holding a Customer section with Open customer, then Edit and Delete."'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/admin/orders.go#actions/placing-actions/1]{meta='title="admin/orders.go"'}
+
+:::rust
+Use `BulkActionGroup` in the toolbar and `PageActionGroup` on a page.
+:::
+
+:::go
+The same group works in a row, a toolbar and a page header.
+:::
+
+By default, a menu opens from a button with three dots. You may give the group a :rust[`label`]:go[`Label`], an :rust[`icon`]:go[`Icon`] and a style such as :rust[`button`]:go[`Button`]:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/group-trigger]{meta='title="src/admin/resources/orders.rs" preview="An order row with a Documents button and its open menu holding Packing slip and Resend confirmation."'}
+
+::include[../../go/examples/shop/docs/actions/index/triggers/group.go#actions/index/group-trigger]{meta='title="admin/orders.go"'}
+
+The menu opens below the button and lines up with its end. Use :rust[`dropdown_placement`]:go[`DropdownPlacement`] to open it somewhere else. It's as wide as its longest label unless you set :rust[`dropdown_width`]:go[`DropdownWidth`]. To make a long menu scroll, set its height in pixels with :rust[`max_height`]:go[`MaxHeight`]:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/group-menu]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/actions/index/triggers/group_menu.go#actions/index/group-menu]{meta='title="admin/orders.go"'}
+
+:::rust
+Only `ActionGroup` has `max_height`.
+:::
+
+The same methods work on a page. This dashboard has a **Catalog** menu with a **Stock** section:
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/4]{meta='title="src/admin/dashboard.rs"'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/menu/dashboard.go#actions/placing-actions/4]{meta='title="admin/dashboard.go"'}
+
+### Joining buttons together
+
+If two buttons belong together, use :rust[`button_group`]:go[`ButtonGroup`] to join them. A group inside it becomes a menu at the end:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/button-group]{meta='title="src/admin/resources/orders.rs" preview="A Ship button joined to a three-dot button, whose open menu holds Packing slip and Resend confirmation."'}
+
+::include[../../go/examples/shop/docs/actions/index/triggers/button_group.go#actions/index/button-group]{meta='title="admin/orders.go"'}
+
+### Showing different actions in each panel
+
+If two panels show the same resource, they may need different actions. For example, the warehouse edits orders but shouldn't delete them. :rust[Use `in_panel` with the panel's ID type:]:go[Register a separate resource value in the warehouse panel:]
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/6]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/warehouse/panel.go#actions/placing-actions/6]{meta='title="warehouse/panel.go"'}
+
+:::rust
+Actions outside `in_panel` appear in every panel. You can't call `in_panel` inside another `in_panel`. An action that belongs to another panel answers `404`.
+:::
+
+Leaving out a button doesn't protect the record. Your [policy](../users/authorization.md) decides who may edit or delete it.
+
+## Customizing the button
+
+By default, an action's label comes from its name, so `CancelOrder` becomes "Cancel order". You may change the text with :rust[`label`]:go[`Label`], the icon with :rust[`icon`]:go[`Icon`] and the color with :rust[`color`]:go[`Color`]:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/trigger-label]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a solid green Ship button that has a parcel icon."'}
+
+::include[../../go/examples/shop/docs/actions/index/triggers/label.go#actions/index/trigger-label]{meta='title="admin/orders.go"'}
+
+You may call these methods in the action's definition to change it everywhere. :rust[Call them in `add_with`]:go[Call them on the listed action] to change one place.
+
+### Choosing a style
+
+An action may look like a :rust[`button`]:go[`Button`], a :rust[`link`]:go[`Link`], an :rust[`icon_button`]:go[`IconButton`] or a :rust[`badge`]:go[`Badge`]. An icon button shows its label when someone points at it. Use :rust[`tooltip`]:go[`Tooltip`] to say something more helpful:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/trigger-styles]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a Ship button, a Resend link, a download icon and an Open customer badge."'}
+
+::include[../../go/examples/shop/docs/actions/index/triggers/styles.go#actions/index/trigger-styles]{meta='title="admin/orders.go"'}
+
+On a narrow screen, the header moves most of its actions into a menu.
+
+### Changing the size and icon position
+
+By default, a button is small. Use :rust[`size`]:go[`Size`] to change that and :rust[`outlined`]:go[`Outlined`] to draw a border. The icon comes before the label unless you move it with :rust[`icon_position`]:go[`IconPosition`]:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/trigger-size]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a very small outlined Mark as shipped button whose truck comes after the label."'}
+
+::include[../../go/examples/shop/docs/actions/index/triggers/size.go#actions/index/trigger-size]{meta='title="admin/orders.go"'}
+
+### Hiding the label on a narrow list
+
+In a row, an action with an icon hides its label when the list is narrower than `4xl`. Use :rust[`labeled_from`]:go[`LabeledFrom`] to choose the width from which the label shows:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/labeled-from]{meta='title="src/admin/resources/orders.rs" preview="A Mark as shipped button with its label in an order row."'}
+
+::include[../../go/examples/shop/docs/actions/index/triggers/labeled_from.go#actions/index/labeled-from]{meta='title="admin/orders.go"'}
+
+An action without an icon always shows its label.
+
+### Adding a badge
+
+Use :rust[`count_badge`]:go[`CountBadge`] to show a short note or a number inside the button:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/count-badge]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a Mark as shipped button that carries a blue Beta badge."'}
+
+::include[../../go/examples/shop/docs/actions/index/triggers/count_badge.go#actions/index/count-badge]{meta='title="admin/orders.go"'}
+
+To count something when the page opens, use :rust[`count_badge_with`]:go[`CountBadgeFunc`] on an action that has no record. The count loads after the page, so a slow query doesn't hold it up. This link shows how many products are still drafts:
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/url-actions-5]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/urlactions/products.go#actions/placing-actions/url-actions-5]{meta='title="admin/products.go"'}
+
+If you return :rust[`None`]:go[`nil`], the button shows its fixed badge or none. Start the count with :rust[`scoped_query`]:go[`ScopedQuery`] so it only includes products the user can reach.
+
+### Changing the button for each record
+
+A row's action may read its record. For example, a button may say **Feature** or **Unfeature** depending on the product. Use :rust[`label_with`]:go[`LabelFunc`], :rust[`icon_with`]:go[`IconFunc`] and :rust[`color_with`]:go[`ColorFunc`], and :rust[`badge_with`]:go[`BadgeFunc`] for a badge:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/per-record]{meta='title="src/admin/actions/toggle_featured.rs"'}
+
+::include[../../go/examples/shop/docs/actions/index/definitions/toggle_featured.go#actions/index/per-record]{meta='title="admin/toggle_featured.go"'}
+
+Return :rust[`None`]:go[`nil`] from :rust[`badge_with`]:go[`BadgeFunc`] to leave the badge out. These methods work on record actions only.
+
+## Adding a keyboard shortcut
+
+If your team runs an action all day, give it a shortcut with :rust[`key_bindings`]:go[`KeyBindings`]. This one ships the order with `Ctrl+Shift+S`, or `⌘⇧S` on a Mac:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/key-bindings]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/actions/index/definitions/mark_as_shipped.go#actions/index/key-bindings]{meta='title="admin/mark_as_shipped.go"'}
+
+The shortcut works in a page's header and on the focused row of a list. See [the command palette](../panels/command-palette.md#key-bindings) for the keys you may use and the ones Halogen keeps.
+
+## Hiding and disabling an action
+
+Use :rust[`visible_with`]:go[`VisibleFunc`] to show an action only when it makes sense, as **Cancel order** does for open orders. Use :rust[`disabled_with`]:go[`DisabledFunc`] to keep the button in view but stop anyone pressing it. Here an archived product can't receive stock, and the tooltip says why:
+
+::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-5]{meta='title="src/admin/actions/restock.rs"'}
+
+::include[../../go/examples/shop/docs/actions/modals/confirmation/restock.go#actions/modals/confirmation-5]{meta='title="admin/restock.go"'}
+
+The server checks both again when the action runs. An action without a record passes :rust[`&()`]:go[`*struct{}`] to these functions.
+
+### Explaining who may run it
+
+By default, an action disappears when :rust[`authorize`]:go[`Authorize`] denies it. You may explain the denial instead:
+
+- :rust[`authorization_tooltip`]:go[`AuthorizationTooltip`] disables the button and shows the reason in a tooltip, as in the sample above.
+- :rust[`authorization_notification`]:go[`AuthorizationNotification`] keeps the button and shows the reason in a toast when someone presses it.
+
+Both use the message your policy returns. If it returns none, the action stays hidden unless you set :rust[`authorization_message`]:go[`AuthorizationMessage`]:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/denial-notification]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/actions/index/definitions/ship_with_reason.go#actions/index/denial-notification]{meta='title="admin/ship_order.go"'}
+
+## Linking to another page [#url-actions]
+
+If a button only opens a page, you don't need a handler. Give a :rust[`UrlAction`]:go[`action.NewURLAction`] a label and build its address from the record with :rust[`url_with`]:go[`URLFunc`]. :rust[Add it to a row, a menu or a record's header with `add_url`:]:go[Add it to a row, a menu or a record's header like any other action:]
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/url-actions-1]{meta='title="src/admin/resources/customers.rs" preview="A customer row with an envelope button and an open menu offering New order, Edit and Delete."'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/urlactions/customers.go#actions/placing-actions/url-actions-1]{meta='title="admin/customers.go"'}
+
+You may link to a relative path or an address that starts with `http`, `https`, `mailto` or `tel`. The link hides when you return :rust[`None`]:go[an empty string] or any other scheme. The panel won't start if you forget :rust[`url_with`]:go[`URLFunc`].
+
+See [resource links](../resources/labels-and-urls.md#linking) for the address of a list, a record or a [form that's already filled in](../resources/labels-and-urls.md#prefill).
+
+### Opening the link in a tab
+
+Use :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`] to keep the panel open. You may also use :rust[`visible_with`]:go[`VisibleFunc`] to show the link for some records only:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/new-tab]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/actions/index/triggers/track_parcel.go#actions/index/new-tab]{meta='title="admin/orders.go"'}
+
+### Checking a policy before showing a link
+
+Halogen doesn't check where a link leads. The page it opens does that. To hide a link from someone who would only be turned away, pass the policy's check to :rust[`visible_for`]:go[`VisibleFor`]:
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/url-actions-3]{meta='title="src/admin/resources/categories.rs"'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/urlactions/categories.go#actions/placing-actions/url-actions-3]{meta='title="admin/categories.go"'}
+
+### Linking from a list's header
+
+A list's header has no record, so use :rust[`ResourceUrlAction` and add it with `add_resource_url`]:go[`action.NewResourceURLAction`]. The **Drafts** link in [Adding a badge](#adding-a-badge) opens the products list with a filter already set.
+
+### Adding a link beside a value
+
+You may also put a link at the end of a value on a View page using :rust[`suffix_url_action`]:go[`SuffixURLAction`]:
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/url-actions-2]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/urlactions/entries.go#actions/placing-actions/url-actions-2]{meta='title="admin/customers.go"'}
+
+## Sharing an action between resources
+
+:::rust
+If two resources show the same model, you may write the action for any resource with that model and user:
+:::
+
+:::go
+If two resources show the same model, both may list the same action:
 :::
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-4]{meta='title="src/admin/actions/cancel_order.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/index/several/cancel_order.go#actions/index/write-an-action-4]{meta='title="admin/cancel_order.go"'}
 
-### Check the result
+If an action should appear on resources with different models, [add it from the panel](../resources/listing-records.md#extend-several-lists).
 
-Shop's [action test](../test-and-deploy/test-actions.md) runs shipping as a staff member. It uses the order number as the route key and checks the success toast.
+## Understanding what happens on a click
+
+When someone runs an action, the server checks everything again. It doesn't trust what the browser showed:
+
+1. It finds the record among those the user can reach. If the record is gone, the answer is `404`.
+2. It checks that the action is visible, enabled and allowed. If not, the answer is `403`.
+3. It asks for a [password](modals.md#asking-for-a-password) if the action needs one, then counts the run against its [rate limit](queued-actions.md#rate-limits).
+4. It validates the fields. A mistake returns `422` and shows beside its field.
+5. It calls your handler.
+
+If you turn on :rust[`database_transactions`]:go[`DatabaseTransactions`] for the panel, Halogen also locks the record and checks access once more before your handler. Return an error to undo everything the handler wrote.
+
+### Calling another service [#call-a-service]
+
+A call to a payment provider or carrier can take seconds. Inside a transaction, the record stays locked all that time, and a rollback can't undo what the service did.
+
+Use :rust[`without_database_transactions`]:go[`WithoutDatabaseTransactions`] to run the handler outside a transaction:
+
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/call-a-service]{meta='title="src/admin/actions/book_pickup.rs"'}
+
+::include[../../go/examples/shop/docs/actions/index/definitions/book_pickup.go#actions/index/call-a-service]{meta='title="admin/book_pickup.go"'}
+
+The record isn't locked while the handler runs. If several writes belong together, wrap those in :rust[`laravel::db::transaction`]:go[`db.Transaction`].
+
+You can't use this method with [atomic bulk actions](bulk-actions.md), form actions, resource actions without a record or the built-in actions.
+
+## Keeping an action's address
+
+Each action has an ID that appears in its address. By default, `MarkAsShipped` becomes `mark-as-shipped`. If you rename the type, you may keep the old ID:
+
+::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/reference/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+
+::include[../../go/examples/shop/docs/actions/reference/admin/ship_order.go#actions/reference/1]{meta='title="admin/ship_order.go"'}
+
+Use lowercase letters, digits and hyphens. :rust[An invalid ID doesn't compile.]:go[The panel won't start with an invalid ID.] A link takes its ID from its label.
+
+## Testing an action
+
+You may run an action in a test as one of your users. This test ships an order and checks the message:
 
 ::include[../../rust/examples/shop/docs/actions/tests/samples/index.rs#actions/index/write-an-action-5]{meta='title="tests/mark_as_shipped_action.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/index/tests/mark_as_shipped_test.go#actions/index/write-an-action-5]{meta='title="tests/mark_as_shipped_test.go"'}
 
-## Why actions are types [#why-actions-are-types]
+See [Testing actions](../testing/actions-and-accounts.md) for input, denials and selections.
 
-As in Filament, a named action can appear in several places. A single type keeps its policy, input and handler together. Moving cancellation from a row to a header keeps the same access check. :rust[The compiler checks that the action implements the resource's trait and that callers supply its input type.]:go[The method types tie the handler to its input. The panel checks that each action fits its placement before serving requests.] An [explicit ID](reference.md) can keep the URL stable through a type rename.
+## Available methods
 
-## Guides
+This table lists the methods on this page. An action also has methods for its [modal](modals.md), its [result](results-and-undo.md), a [selection](bulk-actions.md) and the [queue](queued-actions.md).
 
-- [Placing actions](placing-actions.md) covers menus, links and page headers. Use [key bindings](../panels/command-palette.md#key-bindings) for shortcuts.
-- [Modals and confirmation](modals.md) covers input, review and identity checks.
-- [Results](results.md) covers downloads, optimistic updates and Undo.
-- [Bulk actions](bulk-actions.md) covers selections and partial failures.
-- [Queued actions and rate limits](queued-actions.md) covers long runs and repeated requests.
-
-## Reference
-
-The [action reference](reference.md) lists built-in actions, their abilities and the writes you can replace.
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Text and color | `label`, `icon`, `color` | `Label`, `Icon`, `Color` | Name the button and set its icon and color. |
+| Per record | `label_with`, `icon_with`, `color_with`, `badge_with` | `LabelFunc`, `IconFunc`, `ColorFunc`, `BadgeFunc` | Read the text, icon, color or badge from the record. |
+| Style | `button`, `link`, `icon_button`, `badge` | `Button`, `Link`, `IconButton`, `Badge` | Choose how the action looks. |
+| Border and size | `outlined`, `size` | `Outlined`, `Size` | Draw a border or change the size. |
+| Icon position | `icon_position` | `IconPosition` | Put the icon before or after the label. |
+| Narrow lists | `labeled_from` | `LabeledFrom` | Choose the width from which the label shows. |
+| Badge | `count_badge`, `count_badge_with` | `CountBadge`, `CountBadgeFunc` | Show a fixed badge, or load one after the page. |
+| Hint | `tooltip` | `Tooltip` | Explain the button when someone points at it. |
+| Shortcut | `key_bindings` | `KeyBindings` | Run the action from the keyboard. |
+| Visibility | `visible_with`, `disabled_with` | `VisibleFunc`, `DisabledFunc` | Hide or disable the action. |
+| Denials | `authorization_tooltip`, `authorization_notification`, `authorization_message` | `AuthorizationTooltip`, `AuthorizationNotification`, `AuthorizationMessage` | Explain why the user may not run it. |
+| Transactions | `without_database_transactions` | `WithoutDatabaseTransactions` | Run the handler outside a transaction. |
+| ID | `#[action(id = "...")]` | `Name` | Keep the action's address when you rename the type. |
+| Adding | `add`, `add_with`, `add_resource_action` | `NewRecordAction`, `NewResourceAction`, `NewPageAction`, `NewPanelAction` | List an action in one place. |
+| Panel | `in_panel` |  | List actions for one panel only. |
+| Group | `group`, `ActionGroup`, `BulkActionGroup`, `PageActionGroup` | `NewActionGroup` | Put actions in a menu or a section. |
+| Joined buttons | `button_group` | `ButtonGroup` | Join a group's buttons. |
+| Menu | `dropdown_placement`, `dropdown_width`, `max_height` | `DropdownPlacement`, `DropdownWidth`, `MaxHeight` | Choose where a menu opens and how large it is. |
+| Record link | `UrlAction`, `add_url`, `url_with` | `NewURLAction`, `URLFunc` | Open an address built from the record. |
+| List link | `ResourceUrlAction`, `add_resource_url` | `NewResourceURLAction` | Open an address from a list's header. |
+| Link options | `visible_for`, `open_url_in_new_tab` | `VisibleFor`, `OpenURLInNewTab` | Check a policy first or open another tab. |
+| Link beside a value | `suffix_url_action` | `SuffixURLAction` | Put a link at the end of an entry. |

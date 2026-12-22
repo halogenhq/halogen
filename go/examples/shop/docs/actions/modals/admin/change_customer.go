@@ -43,7 +43,9 @@ func (ChangeCustomer) Definition(d *action.Definition[models.Order, ChangeCustom
 		ModalHeadingFunc(func(_ context.Context, order *models.Order) string {
 			return "Move order #" + order.Number
 		}).
-		ModalDescription("The order, its items and its total go to this customer.").
+		ModalDescriptionFunc(func(_ context.Context, order *models.Order) string {
+			return "Its total of $" + order.Total.String() + " moves with it."
+		}).
 		ModalWidth(schema.WidthMD)
 }
 

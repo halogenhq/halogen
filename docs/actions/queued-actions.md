@@ -1,102 +1,143 @@
 ---
 title: Queued Actions
-description: Run work in the background, track progress, cancel pending jobs and limit how often a user can run an action.
+description: Run a long action in the background, show its progress and limit how often it may run.
 type: how-to
 related:
+  - actions/index
   - actions/bulk-actions
   - panels/notifications
-  - test-and-deploy/workers
-  - test-and-deploy/test-actions
-prerequisites:
-  - actions
+  - production/queues-and-files
+  - testing/actions-and-accounts
 filament: Action
 api:
-  rust: halogen::action::ActionDefinition
-  go: halogenhq.dev/halogen/action.Definition
+  rust: halogen::ActionDefinition::queued
+  go: halogenhq.dev/halogen/action.Definition.Queued
 ---
 
-Queue **Archive** so the team can keep working while the panel takes selected products off the store.
+## Introduction
+
+By default, an action runs while the user waits. If it takes more than a few seconds, you may run it in the background so your team can keep working.
+
+Call :rust[`queued`]:go[`Queued`] in the definition. For example, this action takes hundreds of products off the store:
 
 ::include[../../rust/examples/shop/docs/actions/src/queued_actions.rs#actions/queued-actions/1]{meta='title="src/admin/actions/archive_selected.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/queued-actions/admin/archive_selected.go#actions/queued-actions/1]{meta='title="admin/archive_selected.go"'}
 
-Register the [bulk action](bulk-actions.md) in the toolbar. Enable [database notifications](../panels/notifications.md#database) with :rust[`database_notifications`]:go[`DatabaseNotifications`] so the panel can deliver the outcome. The panel refuses queued actions without that store at boot.
+When someone runs it, a toast says the work has started. Progress appears below the top bar, and a notification tells them how it ended.
 
-## Options
+That notification is stored in your database, so turn on [database notifications](../panels/notifications.md) for the panel. The panel won't start with a queued action and nowhere to store its notifications. You also need a running [queue worker](../production/queues-and-files.md).
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Background work | `queued` | `Queued` | Dispatches jobs and returns a toast. |
-| Named queue | `queue` | `Queue` | Enables queuing and selects the queue. |
-| Job duration | `timeout` | `Timeout` | Limits each job to one minute by default. |
-| Overlap | `without_overlapping` | `WithoutOverlapping` | Allows one run at a time per panel and tenant. |
-| Attempts | `rate_limit` | `RateLimit` | Caps attempts per user over a period. |
-| Limit message | `rate_limited_notification_with` | `RateLimitedNotificationFunc` | Builds a toast from the remaining wait. |
+## Choosing what to queue
 
-## Choose the work for each job
+You may queue an action on a record, a selection, a resource, a page or a dashboard. A [form action](../forms/form-actions.md) and an action in the user menu always run right away.
 
-A record action runs in one job. So does a resource, page or dashboard action without a record. A queued selection freezes up to 100,000 route keys, subject to the table's selection limit.
+A few things only work while the user waits. A queued action can't:
 
-| Selection | Jobs |
+- send a file to download
+- take an uploaded file
+- [change the row](results-and-undo.md#optimistic) before the server answers
+- offer [automatic undo](results-and-undo.md#undo)
+
+The panel tells you at startup if you combine them.
+
+### Queuing a selection
+
+When the run starts, Halogen writes down which records were selected, up to 100,000. The [table's own limit](bulk-actions.md#limiting-the-selection) still applies, so raise it for a large list.
+
+How the work is split depends on the kind of bulk action:
+
+| Bulk action | Jobs |
 |---|---|
-| Per record | One job for each group of up to 100 records |
-| Atomic | One job and one transaction for the selection |
-| Collection | One job with all the allowed records together |
+| Runs on each record | One job for every 100 records |
+| [All or none](bulk-actions.md#changing-all-records-or-none) | One job and one transaction for everything |
+| [One call](bulk-actions.md#handling-the-selection-in-one-call) | One job that receives every allowed record |
 
-### Set the queue and timeout [#queue-and-timeout]
+Each job is tried once. If it fails, it doesn't start again by itself.
 
-Each job gets one attempt. Give an atomic job enough time for the entire selection. A timeout fails the job and rolls back its open transaction.
+## Choosing a queue and a time limit [#queue-and-timeout]
 
-Set :rust[`queue("backups")` and `timeout(6.hours())`]:go[`Queue("backups")` and `Timeout(6 * time.Hour)`] for a long backup. Use a duration from one second to one day. :rust[An out-of-range timeout panics.]:go[Zero leaves the default in place. Other out-of-range values fail at boot.] Start a [worker](../test-and-deploy/workers.md) for each named queue.
+A long backup may hold up shorter work. Use :rust[`queue`]:go[`Queue`] to give it a queue of its own, which also puts the action in the background. A job may take one minute by default, so raise that with :rust[`timeout`]:go[`Timeout`]:
+
+::include[../../rust/examples/shop/docs/actions/src/queued_actions.rs#actions/queued-actions/queue]{meta='title="src/admin/actions/back_up.rs"'}
+
+::include[../../go/examples/shop/docs/actions/queued-actions/admin/back_up.go#actions/queued-actions/queue]{meta='title="admin/back_up.go"'}
+
+Then start a worker for that queue:
 
 ```shell
 laravel queue:work --queue=backups
 ```
 
-### Run one at a time [#without-overlapping]
+The time limit may be from one second to one day. :rust[Any other value panics at startup.]:go[Zero keeps the default. Any other value outside that range stops the panel from starting.] When the time is up, the job fails and its open transaction is rolled back. An all or none action does everything in one job, so give it enough time for the whole selection.
 
-Prevent overlap when two users could start the same backup. While a run waits or executes, a second attempt gets a warning and dispatches nothing. The lock expires after a day if the run never finishes.
+### Running one at a time [#without-overlapping]
 
-### Check access again [#how-a-queued-run-goes]
+Two people may start the same backup. The sample above calls :rust[`without_overlapping`]:go[`WithoutOverlapping`], so the second one gets a warning and nothing is queued.
 
-The request checks access and input before dispatch. Each job reloads the user, checks panel and tenant access, and validates the input again. :rust[Use `is_panel` inside the job to identify the panel that dispatched it.] A page action checks admission to the page. A relation manager resolves its owner and looks up records within that relationship.
+This counts runs that are waiting as well as running. Each panel and each [tenant](../users/tenancy.md) counts on its own. If a run never finishes, the action is free again after a day.
 
-The worker checks each record against the scope and action policy. An order removed from scope while waiting stays untouched. A denial covering the whole job, such as lost tenant membership, stops it.
+## Checking access in the background
 
-Queued work dispatches the same [write events](../getting-started/how-it-works.md#hooks-and-write-events) as a request. Listen for `ActionRan` on a record, `BulkActionRan` for each successful bulk write, and `ResourceActionRan` or `PageActionRan` for work without a record.
+Some time may pass between the click and the job. Halogen checks access and the input before it queues anything, then checks again inside the job. If the user has left the team or an order has moved out of their reach, that work doesn't happen.
 
-## Follow and cancel a run
+A job on a selection checks each record. If the user may no longer use the panel or the tenant at all, the job stops.
 
-The user who started the run sees progress below the top bar in the same panel and tenant. Broadcasting refreshes progress as jobs finish. Otherwise the page polls every three seconds.
+:::rust
+If your code runs in several panels, call `is_panel` inside the job to find out which panel started it.
+:::
 
-**Cancel** skips jobs that haven't started. Completed writes stand. When a run ends, the page refreshes and a database notification reports the outcome. A bulk report counts successes, rejections, failures and records left unattempted.
+A queued action sends the same [events](../reference/events.md) as one that runs right away. Listen for `ActionRan` on a record and `BulkActionRan` on each record of a selection. An action without a record sends `ResourceActionRan` or `PageActionRan`.
 
-<details>
-<summary>Options that fail at boot</summary>
+## Following and cancelling a run
 
-Form and user menu actions run during the request. Queued actions can't download, patch rows optimistically, offer automatic Undo or accept uploads. A timeout or overlap restriction requires queuing.
+The person who started a run sees its progress on every page of the same panel and tenant. If you set up [broadcasting](../panels/realtime.md), the progress moves as each job ends. Otherwise the page asks every three seconds.
 
-</details>
+They may press **Cancel** to skip the jobs that haven't started. What has already been saved stays saved.
 
-## Rate limits
+At the end, the page refreshes and the notification arrives. For a selection, it counts the records that went through, were refused, failed or weren't reached.
 
-Limit each user to three attempts an hour to resend one order's confirmation. This example allows the whole team. Apply your order policy before sending mail.
+## Limiting how often an action runs [#rate-limits]
 
-::include[../../rust/examples/shop/docs/actions/src/queued_actions.rs#actions/queued-actions/rate-limits-1]{meta='title="src/admin/actions/resend_confirmation.rs"'}
+A customer shouldn't get the same email ten times. Use :rust[`rate_limit`]:go[`RateLimit`] to set how often one user may run an action. Here it's three times an hour for each order. The toast that explains the limit comes from :rust[`rate_limited_notification_with`]:go[`RateLimitedNotificationFunc`], which receives the time left:
+
+::include[../../rust/examples/shop/docs/actions/src/queued_actions.rs#actions/queued-actions/rate-limits-1]{meta='title="src/admin/actions/resend_confirmation.rs" preview="A warning toast saying Three confirmations an hour, with the line Resend this one in 40 minutes."'}
 
 ::include[../../go/examples/shop/docs/actions/queued-actions/ratelimits/resend_confirmation.go#actions/queued-actions/rate-limits-1]{meta='title="admin/resend_confirmation.go"'}
 
-Use :rust[`Limit::per_minute`, `per_hour`, `per_day` or `per`]:go[`rate.PerMinute`, `PerHour`, `PerDay` or `Per`] for a standard or custom period. An attempt over the limit returns `429` and a toast with the wait in seconds.
+This works for any action, queued or not. Without a message of your own, the toast says how many seconds are left. The answer to the request is `429`.
+
+This sample lets everyone on the team send the email. Check your own policy in :rust[`authorize`]:go[`Authorize`].
+
+Choose the period with :rust[`Limit::per_minute`, `Limit::per_hour`, `Limit::per_day`]:go[`rate.PerMinute`, `rate.PerHour`, `rate.PerDay`], or :rust[`Limit::per`]:go[`rate.Per`] for any other.
 
 :::rust
-Set `rate_limit` before the notification callback. Reversing the order panics.
+Call `rate_limit` before `rate_limited_notification_with`. The other order panics.
 :::
 
 :::go
-Either setter can come first. A notification callback without a limit fails the boot check.
+You may call the two in any order. The panel won't start with a message and no limit.
 :::
 
-Row, header and toast triggers share the same order's allowance. A form action on Edit also counts per record. A bulk action shares its counter across selections. Actions without a record count by action. Servers sharing the default cache share the counters.
+### Understanding what counts
 
-Invalid input uses an attempt. Precognition and requests stopped for password confirmation don't. Downloads count when the user follows the link. Queuing counts once for the run. Individual jobs spend no further attempts.
+The limit is per user. What else it counts by depends on the action:
+
+- An action on a record counts for each record, wherever its button is.
+- A bulk action counts each run, whatever was selected.
+- An action without a record counts each run.
+
+A run with invalid input counts too. Checking a field while typing doesn't, and neither does a run that stops to ask for a password. A download counts when the browser follows its link. A queued run counts once, however many jobs it has.
+
+The counts live in your default cache. If you have several servers, let them share it.
+
+## Available methods
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Background | `queued` | `Queued` | Run the action on the queue. |
+| Queue | `queue` | `Queue` | Choose the queue, and run the action on it. |
+| Time limit | `timeout` | `Timeout` | Change the one minute each job may take. |
+| One at a time | `without_overlapping` | `WithoutOverlapping` | Refuse a second run while one is waiting or running. |
+| Rate limit | `rate_limit` | `RateLimit` | Limit how often a user may run the action. |
+| Limit message | `rate_limited_notification_with` | `RateLimitedNotificationFunc` | Build the toast from the time left. |

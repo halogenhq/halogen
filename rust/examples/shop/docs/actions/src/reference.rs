@@ -34,23 +34,21 @@ pub mod actions_id {
 
 pub mod adjust_built_action {
     //#region actions/reference/built-in-actions-1
+    use halogen::Width;
     use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction};
-    use halogen::{Icon, Width};
 
     use crate::admin::resources::OrderResource;
 
-    fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
+    pub fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
         actions.group(
             ActionGroup::new()
                 .add_with::<ViewAction>(|definition| {
-                    definition
-                        .in_modal()
-                        .slide_over()
-                        .modal_width(Width::Large)
-                        .icon(Icon::Eye)
+                    definition.in_modal().slide_over().modal_width(Width::Large)
                 })
                 .add::<EditAction>()
-                .add_with::<DeleteAction>(|definition| definition.label("Delete order")),
+                .add_with::<DeleteAction>(|definition| {
+                    definition.modal_description("Its invoices go with it.")
+                }),
         )
     }
     //#endregion actions/reference/built-in-actions-1
@@ -65,7 +63,7 @@ pub mod copy_record {
     use crate::admin::resources::ProductResource;
     use crate::models::{Product, ProductStatus};
 
-    fn record_actions(actions: Actions<ProductResource>) -> Actions<ProductResource> {
+    pub fn record_actions(actions: Actions<ProductResource>) -> Actions<ProductResource> {
         actions.group(
             ActionGroup::new()
                 .add::<EditAction>()

@@ -43,6 +43,20 @@ pub mod queue_action {
     //#endregion actions/queued-actions/1
 }
 
+pub mod choose_queue {
+    //#region actions/queued-actions/queue
+    use halogen::ActionDefinition;
+    use laravel::time::ToSpan;
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+            .queue("backups")
+            .timeout(6.hours())
+            .without_overlapping()
+    }
+    //#endregion actions/queued-actions/queue
+}
+
 pub mod limit_action {
     //#region actions/queued-actions/rate-limits-1
     use halogen::{Action, ActionDefinition, ActionResult, Icon, Notification, Status};
@@ -67,12 +81,7 @@ pub mod limit_action {
                 .icon(Icon::MailCheck)
                 .rate_limit(Limit::per_hour(3))
                 .rate_limited_notification_with(|wait| {
-                    Notification::new("Three confirmations an hour")
-                        .body(format!(
-                            "Resend this one in {} minutes.",
-                            wait.as_millis().div_ceil(60_000)
-                        ))
-                        .status(Status::Warning)
+                    too_soon(wait.as_millis().div_ceil(60_000))
                 })
         }
 
@@ -106,6 +115,12 @@ pub mod limit_action {
                 customer.email
             )))
         }
+    }
+
+    pub fn too_soon(minutes: impl std::fmt::Display) -> Notification {
+        Notification::new("Three confirmations an hour")
+            .body(format!("Resend this one in {minutes} minutes."))
+            .status(Status::Warning)
     }
     //#endregion actions/queued-actions/rate-limits-1
 }

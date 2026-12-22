@@ -1,0 +1,45 @@
+// Package admin holds the first sample for docs/actions/bulk-actions.md.
+package admin
+
+//#region actions/bulk-actions/1
+import (
+	"context"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// MarkSelectedAsShipped hands every selected order that is still open to the
+// carrier, and skips the others.
+type MarkSelectedAsShipped struct{}
+
+// Definition labels the action as the row's, and clears the selection once
+// it has run.
+func (MarkSelectedAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
+	return d.Label("Mark as shipped").
+		Icon(schema.IconTruck).
+		DeselectRecordsAfterCompletion()
+}
+
+// Authorize lets the team ship an open order.
+func (MarkSelectedAsShipped) Authorize(ctx context.Context, user *models.User, order *models.Order) error {
+	return policies.ShipOrder(order)(ctx, user)
+}
+
+// Handle ships order, one of the selected orders.
+func (MarkSelectedAsShipped) Handle(ctx context.Context, order *models.Order, _ *models.User, _ struct{}) error {
+	return ship(ctx, order)
+}
+
+func ship(ctx context.Context, order *models.Order) error {
+	return model.Update(ctx, order, db.Values{"status": models.OrderStatusShipped, "shipped_at": date.Now(ctx).UTC()})
+}
+
+//#endregion actions/bulk-actions/1
