@@ -46,13 +46,13 @@ export type Edit = { from: number; to: number; insert: string; select: [number, 
 // Undo and redo run the textarea's own, and attaching opens a picker.
 type MarkdownTool = Exclude<MarkdownEditorTool, 'undo' | 'redo' | 'attachFiles'>;
 
-type Tool = { icon: LucideIcon; label: MessageKey; key?: string };
+type Tool = { icon: LucideIcon; label: MessageKey; keys?: string };
 
 const tools: Record<MarkdownEditorTool, Tool> = {
-    bold: { icon: BoldIcon, label: 'forms.fields.editor.bold', key: 'b' },
-    italic: { icon: ItalicIcon, label: 'forms.fields.editor.italic', key: 'i' },
+    bold: { icon: BoldIcon, label: 'forms.fields.editor.bold', keys: 'mod+b' },
+    italic: { icon: ItalicIcon, label: 'forms.fields.editor.italic', keys: 'mod+i' },
     strike: { icon: StrikethroughIcon, label: 'forms.fields.editor.strike' },
-    link: { icon: LinkIcon, label: 'forms.fields.editor.link', key: 'k' },
+    link: { icon: LinkIcon, label: 'forms.fields.editor.link', keys: 'mod+k' },
     heading: { icon: HeadingIcon, label: 'forms.fields.editor.heading' },
     blockquote: { icon: TextQuoteIcon, label: 'forms.fields.editor.blockquote' },
     codeBlock: { icon: CodeXmlIcon, label: 'forms.fields.editor.code_block' },
@@ -60,8 +60,8 @@ const tools: Record<MarkdownEditorTool, Tool> = {
     orderedList: { icon: ListOrderedIcon, label: 'forms.fields.editor.ordered_list' },
     table: { icon: TableIcon, label: 'forms.fields.editor.table' },
     attachFiles: { icon: ImagePlusIcon, label: 'forms.fields.editor.attach_files' },
-    undo: { icon: Undo2Icon, label: 'forms.fields.editor.undo' },
-    redo: { icon: Redo2Icon, label: 'forms.fields.editor.redo' },
+    undo: { icon: Undo2Icon, label: 'forms.fields.editor.undo', keys: 'mod+z' },
+    redo: { icon: Redo2Icon, label: 'forms.fields.editor.redo', keys: 'mod+shift+z' },
 };
 
 type Props = FieldProps<MarkdownEditor> & {
@@ -152,8 +152,9 @@ export function MarkdownEditorField(props: Props) {
 
     const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
         const tool = component.toolbarButtons.flat().find((tool) => {
-            const key = tools[tool].key;
-            return key !== undefined && matchesShortcut(event.nativeEvent, `mod+${key}`);
+            const { keys } = tools[tool];
+            // The textarea undoes and redoes by itself.
+            return keys && tool !== 'undo' && tool !== 'redo' && matchesShortcut(event.nativeEvent, keys);
         });
         if (!tool) return;
         event.preventDefault();
@@ -187,9 +188,9 @@ export function MarkdownEditorField(props: Props) {
                             label={t('forms.fields.editor.toolbar', { label })}
                             renderTool={(tool) => {
                                 if (tool === 'attachFiles' && !target) return null;
-                                const { icon: ToolIcon, label: toolLabel } = tools[tool];
+                                const { icon: ToolIcon, label: toolLabel, keys } = tools[tool];
                                 return (
-                                    <ToolButton key={tool} label={t(toolLabel)} onClick={() => run(tool)}>
+                                    <ToolButton key={tool} label={t(toolLabel)} keys={keys} onClick={() => run(tool)}>
                                         <ToolIcon aria-hidden="true" />
                                     </ToolButton>
                                 );

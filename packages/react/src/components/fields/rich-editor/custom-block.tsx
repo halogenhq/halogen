@@ -5,6 +5,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from 
 import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
+import { NameTip } from '@/components/patterns/tip';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
@@ -84,26 +85,20 @@ function BlockView({ node, extension, getPos, deleteNode, editor }: ReactNodeVie
                 <span className="min-w-0 flex-1 truncate">{block.label}</span>
                 {editor.isEditable && (
                     <>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t('forms.fields.editor.edit_block', { label: block.label })}
-                            title={t('forms.fields.editor.edit_block', { label: block.label })}
+                        <NameTip
+                            name={t('forms.fields.editor.edit_block', { label: block.label })}
                             onClick={() => edit({ block, config, pos: getPos() })}
+                            render={<Button type="button" variant="ghost" size="icon-sm" />}
                         >
                             <PencilIcon aria-hidden="true" />
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t('forms.fields.editor.delete_block', { label: block.label })}
-                            title={t('forms.fields.editor.delete_block', { label: block.label })}
+                        </NameTip>
+                        <NameTip
+                            name={t('forms.fields.editor.delete_block', { label: block.label })}
                             onClick={deleteNode}
+                            render={<Button type="button" variant="ghost" size="icon-sm" />}
                         >
                             <Trash2Icon aria-hidden="true" />
-                        </Button>
+                        </NameTip>
                     </>
                 )}
             </div>

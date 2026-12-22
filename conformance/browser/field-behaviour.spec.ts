@@ -1,7 +1,8 @@
 // Field behaviour: a category's slug follows its name until the user edits the slug, in the list's create modal and in
 // its edit modal, and the Post form shows its canonical URL disabled, with a hint, and never submits it. It creates two
 // categories named for the run, and saves a seeded syndicated post unchanged. A category's colour picker draws its area
-// and its hue as gradients.
+// and its hue as gradients. A post's category select says when its search finds nothing, is loading and has failed, and
+// typing in it replaces the chosen name. A meetup's speakers take the keyboard's focus as they come and go.
 import { expect, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
@@ -78,4 +79,55 @@ test("a colour's picker draws its area and its hue as gradients", async ({ page 
             );
     expect(await background(/^Color of /), 'the area shows the colours it picks from').toContain('gradient');
     expect(await background('Hue'), 'and the hue slider its hues').toContain('gradient');
+});
+
+test('a select with a search says why it shows no option, and typing replaces its choice', async ({ page, errors }) => {
+    errors.allow(/503|Failed to load resource/);
+    await page.goto('/admin/forge/posts?search=accessible-forms-in-practice');
+    const edit = await records(page.getByRole('table', { name: 'Posts', exact: true }))
+        .first()
+        .getByRole('link')
+        .first()
+        .getAttribute('href');
+    await page.goto(edit!);
+    const category = page.getByRole('combobox', { name: 'Category', exact: true });
+    const chosen = await category.inputValue();
+    expect(chosen, 'the post has a category').not.toBe('');
+
+    await category.click();
+    await page.keyboard.type('zzz');
+    await expect(category, 'what is typed replaces the chosen name').toHaveValue('zzz');
+    await expect(page.getByText('No options found.'), 'a search without a match says so').toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(category, 'Escape puts the choice back').toHaveValue(chosen);
+
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/fields/category_id/options*', async (route) => {
+        await held;
+        await route.fulfill({ status: 503, body: '{}' });
+    });
+    await page.reload();
+    await category.click();
+    await expect(page.getByText('Searching…'), 'the first load says that it runs').toBeVisible();
+    answer();
+    await expect(page.getByText("The options couldn't be loaded."), 'and that it failed').toBeVisible();
+});
+
+test('the focus follows a speaker added or deleted by keyboard, whom Undo puts back', async ({ page }) => {
+    await page.goto('/admin/forge/meetups/6/edit');
+    const speakers = page.getByRole('group', { name: 'Speakers', exact: true }).first();
+    const remove = speakers.getByRole('button', { name: /^Delete / });
+    await expect(remove.first()).toBeVisible();
+    const count = await remove.count();
+    expect(count, 'the meetup has speakers').toBeGreaterThan(1);
+
+    await speakers.getByRole('button', { name: 'Add speaker' }).press('Enter');
+    await expect(speakers.getByRole('textbox', { name: 'Name' }).last(), "a new item's first field").toBeFocused();
+
+    await remove.first().press('Enter');
+    await expect(remove).toHaveCount(count);
+    await expect(speakers.getByRole('button', { name: /^Reorder / }).first(), 'the next speaker').toBeFocused();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(remove).toHaveCount(count + 1);
 });

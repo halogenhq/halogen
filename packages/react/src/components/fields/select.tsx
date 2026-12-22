@@ -12,10 +12,10 @@ import {
     isLocked,
     listData,
     Options,
-    Reorder,
     SearchInput,
     SelectOptions,
     Trigger,
+    useSelectedLabel,
 } from '@/components/fields/select-parts';
 import { type Related, RelationshipMultiple, RelationshipSingle } from '@/components/fields/select-relationship';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
@@ -66,6 +66,8 @@ export type Choice = {
     disabledOptions: string[];
     // What a multiple select holds at most.
     maxItems: number | null;
+    // The user orders the choices.
+    reorderable: boolean;
     required: boolean;
     clearable: boolean;
     disabled: boolean;
@@ -130,6 +132,7 @@ export function SelectField(props: Props) {
         },
         disabledOptions: component.disabledOptions ?? [],
         maxItems: component.maxItems ?? null,
+        reorderable: !!component.reorderable && !relationship,
         required,
         clearable: !!component.nullable && !required && !component.withoutSelectablePlaceholder,
         disabled: disabled || !!dependent?.loading || searchesNothing,
@@ -201,7 +204,8 @@ export function SelectField(props: Props) {
                         related={related}
                     />
                 ) : multiple ? (
-                    searchable ? (
+                    // Its chips are what the user orders, which a select without a search doesn't draw.
+                    searchable || choice.reorderable ? (
                         <SearchableMultiple {...list} />
                     ) : (
                         <PlainMultiple {...list} />
@@ -212,9 +216,6 @@ export function SelectField(props: Props) {
                     <PlainSingle {...single} />
                 )}
             </Affixes>
-            {component.reorderable && multiple && !relationship && (
-                <Reorder choice={choice} value={list.value} onChange={list.onChange} />
-            )}
             <FieldHelperText component={component} id={id} value={value} />
             {dependent?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
             <FieldError id={errorId(id)}>{error}</FieldError>
@@ -329,7 +330,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
                 </Trigger>
                 {clears && <SelectClear render={<ClearButton />} />}
             </div>
-            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
+            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined} className="p-1">
                 <SelectOptions choice={choice} isDisabled={isDisabled} />
             </SelectContent>
         </SelectRoot>
@@ -364,7 +365,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
             <Trigger choice={choice}>
                 <ChosenValue choice={choice} />
             </Trigger>
-            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
+            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined} className="p-1">
                 <SelectOptions choice={choice} isDisabled={isDisabled} />
             </SelectContent>
         </SelectRoot>
@@ -373,9 +374,12 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
 
 function SearchableSingle({ choice, value, onChange }: SingleProps) {
     const announcement = useListAnnouncement();
+    const anchor = useComboboxAnchor();
+    const { input, ...selected } = useSelectedLabel();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     return (
         <Combobox
+            {...selected}
             announcement={announcement}
             items={listData(choice, isDisabled)}
             itemToLabel={choice.label}
@@ -386,8 +390,8 @@ function SearchableSingle({ choice, value, onChange }: SingleProps) {
             value={value}
             onValueChange={onChange}
         >
-            <SearchInput choice={choice} />
-            <Options choice={choice} options={choice.options} isDisabled={isDisabled} />
+            <SearchInput ref={input} anchor={anchor} choice={choice} />
+            <Options choice={choice} options={choice.options} isDisabled={isDisabled} anchor={anchor} />
         </Combobox>
     );
 }
@@ -411,7 +415,13 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
             value={value}
             onValueChange={onChange}
         >
-            <Chips choice={choice} anchor={anchor} label={choice.label} placeholder={choice.placeholder} />
+            <Chips
+                choice={choice}
+                anchor={anchor}
+                label={choice.label}
+                placeholder={choice.placeholder}
+                onReorder={choice.reorderable ? onChange : undefined}
+            />
             <Options choice={choice} options={choice.options} isDisabled={isDisabled} anchor={anchor} />
         </Combobox>
     );

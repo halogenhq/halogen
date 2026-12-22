@@ -3,7 +3,7 @@ import { MessageSquareTextIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
 import { usePageOffer } from '@/components/assistant/page-offer';
 import { useIsSidePanelOpen, useSidePanel } from '@/components/patterns/side-panel';
-import { Tip } from '@/components/patterns/tip';
+import { NameTip } from '@/components/patterns/tip';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { availableKeys, useKeyBindings } from '@/hooks/use-key-bindings';
@@ -87,10 +87,9 @@ export function AssistantButton() {
     const isOpen = useIsSidePanelOpen('assistant');
     if (!assistant) return null;
     return (
-        <Tip
-            type="label"
-            text={t('assistant.open')}
-            shortcut={availableKeys(keysOf(assistant)) || undefined}
+        <NameTip
+            name={t('assistant.open')}
+            keys={availableKeys(keysOf(assistant)) || undefined}
             container={body}
             render={
                 <Button
@@ -104,6 +103,6 @@ export function AssistantButton() {
             }
         >
             <MessageSquareTextIcon aria-hidden="true" />
-        </Tip>
+        </NameTip>
     );
 }

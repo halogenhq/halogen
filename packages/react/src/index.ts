@@ -7,6 +7,7 @@ export { UnknownComponent } from '@/components/host-component';
 export { Icon } from '@/components/icon';
 export { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
 export { Banner, type BannerTone } from '@/components/patterns/banner';
+export { ComboboxEmpty } from '@/components/patterns/combobox-empty';
 export { DescriptionList, type DescriptionItem } from '@/components/patterns/description-list';
 export { DialogContent } from '@/components/patterns/dialog';
 export { EmptyState } from '@/components/patterns/empty-state';
@@ -51,7 +52,6 @@ export {
     ComboboxChips,
     ComboboxChipsInput,
     ComboboxContent,
-    ComboboxEmpty,
     ComboboxGroup,
     ComboboxInput,
     ComboboxItem,

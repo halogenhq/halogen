@@ -85,7 +85,7 @@ export function FileDropZone({
         >
             <FileInputDropzone
                 className={cn(
-                    'rounded-lg border border-dashed text-sm text-muted-foreground data-dragging:border-primary data-dragging:bg-primary/5 data-drag-reject:border-destructive data-drag-reject:bg-destructive/5',
+                    'rounded-lg border border-dashed border-input text-sm text-muted-foreground transition-colors hover:bg-muted/50 data-dragging:border-primary data-dragging:bg-primary/5 data-drag-reject:border-destructive data-drag-reject:bg-destructive/5',
                     replacing
                         ? 'flex flex-wrap items-center gap-2 p-2'
                         : 'flex flex-col items-center gap-1 p-6 text-center',

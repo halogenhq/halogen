@@ -35,7 +35,7 @@ You may choose the buttons using the :rust[`toolbar_buttons`]:go[`ToolbarButtons
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/3]{meta='title="admin/products.go"'}
 
-Buttons that don't fit on a narrow screen move into a menu at the end of the toolbar.
+Buttons that don't fit on a narrow screen move into a menu at the end of the toolbar. Point at a button to see its name and its keyboard shortcut.
 
 ### Available buttons
 

@@ -1,0 +1,3 @@
+kind: Fixed
+body: A select with a search says when it finds nothing, while it loads and when its options can't be loaded.
+time: 2026-12-23T03:23:55.637450+07:00

@@ -1,6 +1,7 @@
 import { createPopoverController, type PopoverController } from '@ui-sdk/react/popover';
 import { renderElement } from '@ui-sdk/react/primitive';
-import { createTooltipController, TooltipShortcut, type TooltipController } from '@ui-sdk/react/tooltip';
+import { useShortcutHint } from '@ui-sdk/react/shortcuts';
+import { createTooltipController, type TooltipController } from '@ui-sdk/react/tooltip';
 import { createContext, use, useId, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Kbd } from '@/components/ui/kbd';
@@ -47,25 +48,20 @@ type TipProps = {
     type?: 'label' | 'description';
     // The element that shows the tooltip, a button without one.
     render?: ReactElement;
-    // The keys that do what the trigger does, which the tooltip shows and doesn't bind.
-    shortcut?: string;
     className?: string;
     children?: ReactNode;
     // Where the tooltip renders, when a place can't hold it beside its trigger.
     container?: HTMLElement;
 };
 
-export function Tip({ text, type, render, shortcut, container, ...trigger }: TipProps) {
+export function Tip({ text, type, render, container, ...trigger }: TipProps) {
     const shared = use(SharedTipsContext);
     const id = useId();
     if (!shared)
         return (
-            <Tooltip type={type} shortcut={shortcut}>
+            <Tooltip type={type}>
                 <TooltipTrigger render={render} {...trigger} />
-                <TooltipContent container={container}>
-                    {text}
-                    {shortcut && <TooltipShortcut render={<Kbd />} data-slot="kbd" />}
-                </TooltipContent>
+                <TooltipContent container={container}>{text}</TooltipContent>
             </Tooltip>
         );
     // A shared tooltip refers to the trigger that opened it alone, so each one is named or described by its own copy.
@@ -87,6 +83,51 @@ export function Tip({ text, type, render, shortcut, container, ...trigger }: Tip
     );
 }
 
+type NameTipProps = Omit<ComponentProps<typeof TooltipTrigger>, 'render' | 'controller' | 'payload'> & {
+    name: string;
+    // The shortcut that does the same, in UI SDK's syntax.
+    keys?: string;
+    render: ReactElement;
+    container?: HTMLElement;
+};
+
+// Shows the name of a control that is an icon alone, with its shortcut.
+export function NameTip({ name, keys, render, container, ...trigger }: NameTipProps) {
+    const shared = use(SharedTipsContext);
+    const hint = useShortcutHint(keys ?? '');
+    const content = (
+        <>
+            {name}
+            {keys && <Kbd>{hint.text}</Kbd>}
+        </>
+    );
+    const named = (
+        <TooltipTrigger
+            controller={shared?.tip}
+            payload={shared ? content : undefined}
+            aria-label={name}
+            aria-keyshortcuts={keys ? hint.ariaKeyshortcuts : undefined}
+            // The name is the control's own, so the tooltip doesn't say it again.
+            render={(props, state) =>
+                renderElement(
+                    'button',
+                    { ...props, 'aria-describedby': undefined, 'aria-labelledby': undefined },
+                    render,
+                    state,
+                )
+            }
+            {...trigger}
+        />
+    );
+    if (shared) return named;
+    return (
+        <Tooltip type="label">
+            {named}
+            <TooltipContent container={container}>{content}</TooltipContent>
+        </Tooltip>
+    );
+}
+
 // Why a trigger is disabled, which its description says, and a popover that a tap or Enter opens too, since a touch
 // screen shows no tooltip.
 export function Reason({
@@ -94,7 +135,7 @@ export function Reason({
     render,
     container,
     children,
-}: Omit<TipProps, 'text' | 'type' | 'shortcut' | 'className'> & { text: string }) {
+}: Omit<TipProps, 'text' | 'type' | 'className'> & { text: string }) {
     const shared = use(SharedTipsContext);
     const id = useId();
     const trigger = (

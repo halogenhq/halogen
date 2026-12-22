@@ -15,6 +15,7 @@ import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ClearButton } from '@/components/fields/select-parts';
 import { Icon } from '@/components/icon';
+import { NameTip, SharedTips } from '@/components/patterns/tip';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
@@ -168,34 +169,39 @@ function Picker({
                     style={{ width: COLUMNS * CELL_SIZE }}
                 >
                     {({ rows, size }) => (
-                        <div role="presentation" style={{ height: size }}>
-                            {rows.map(({ index, start }) => (
-                                <parts.Row
-                                    key={index}
-                                    id={String(index)}
-                                    index={index}
-                                    start={start}
-                                    className="flex w-full"
-                                >
-                                    {found.icons.slice(index * COLUMNS, (index + 1) * COLUMNS).map((icon, col) => (
-                                        <parts.Cell
-                                            key={icon}
-                                            id={`${index}:${col}`}
-                                            value={icon}
-                                            row={index}
-                                            col={col}
-                                            selected={icon === chosen}
-                                            aria-label={iconLabel(icon)}
-                                            title={iconLabel(icon)}
-                                            style={{ width: `${100 / COLUMNS}%`, height: CELL_SIZE }}
-                                            className="flex cursor-pointer items-center justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-accent aria-selected:text-accent-foreground"
-                                        >
-                                            <Icon name={icon} aria-hidden="true" className="size-5" />
-                                        </parts.Cell>
-                                    ))}
-                                </parts.Row>
-                            ))}
-                        </div>
+                        <SharedTips>
+                            <div role="presentation" style={{ height: size }}>
+                                {rows.map(({ index, start }) => (
+                                    <parts.Row
+                                        key={index}
+                                        id={String(index)}
+                                        index={index}
+                                        start={start}
+                                        className="flex w-full"
+                                    >
+                                        {found.icons.slice(index * COLUMNS, (index + 1) * COLUMNS).map((icon, col) => (
+                                            <NameTip
+                                                key={icon}
+                                                name={iconLabel(icon)}
+                                                render={
+                                                    <parts.Cell
+                                                        id={`${index}:${col}`}
+                                                        value={icon}
+                                                        row={index}
+                                                        col={col}
+                                                        selected={icon === chosen}
+                                                        style={{ width: `${100 / COLUMNS}%`, height: CELL_SIZE }}
+                                                        className="flex cursor-pointer items-center justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-accent aria-selected:text-accent-foreground"
+                                                    />
+                                                }
+                                            >
+                                                <Icon name={icon} aria-hidden="true" className="size-5" />
+                                            </NameTip>
+                                        ))}
+                                    </parts.Row>
+                                ))}
+                            </div>
+                        </SharedTips>
                     )}
                 </parts.Root>
             ) : (

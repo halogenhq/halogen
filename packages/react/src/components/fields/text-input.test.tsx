@@ -17,7 +17,7 @@ vi.mock('@/lib/toast', async (original) => ({
 afterEach(cleanup);
 
 describe('TextInputField', () => {
-    it('reads as its value inside one hairline when read-only and when disabled, at full opacity (B18, U14, C3)', () => {
+    it('reads as its value inside one quiet edge when read-only and when disabled, at full opacity (B18, U14, C3)', () => {
         const look = (component: FieldBase, disabled = false) => {
             controlled('Hello', (props) => <TextInputField component={component} {...props} />, { disabled });
             const input = screen.getByLabelText('Title');
@@ -56,7 +56,7 @@ describe('TextInputField', () => {
         const both = look({ ...base, prefix: '₫', suffix: 'VND' } as FieldBase, true).affixes.map((affix) =>
             affix.split(' '),
         );
-        expect(both.map((affix) => affix.includes('border-input'))).toEqual([true, true]);
+        expect(both.map((affix) => affix.includes('border-border'))).toEqual([true, true]);
         expect(look({ ...base, prefix: '₫' } as FieldBase).affixes[0].split(' ')).toContain('border-input');
     });
 
@@ -290,7 +290,7 @@ describe("TextInputField's details", () => {
         ]);
     });
 
-    it('copies its value with the button after it, which an empty input disables', async () => {
+    it('copies its value with the button after it, which an empty input leaves out', async () => {
         const writeText = vi.fn(async () => {});
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
         const component = { ...base, copyable: true };
@@ -301,8 +301,10 @@ describe("TextInputField's details", () => {
             expect(toast).toHaveBeenCalledWith({ status: 'success', title: 'Copied to the clipboard' }),
         );
         expect(writeText).toHaveBeenCalledWith('hlg_123');
+        const input = screen.getByLabelText('Title');
         set('');
-        expect(copy).toHaveProperty('disabled', true);
+        expect(screen.queryByRole('button', { name: 'Copy Title' })).toBeNull();
+        expect(screen.getByLabelText('Title')).toBe(input);
     });
 
     it('shows a text prefix and suffix on muted add-ons', () => {

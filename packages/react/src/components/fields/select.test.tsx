@@ -215,6 +215,34 @@ describe('SelectField', () => {
         expect(option.getAttribute('aria-disabled')).toBe('true');
     });
 
+    it('selects the chosen label as its list opens, so that typing replaces it, but not what opened it by typing', async () => {
+        renderSelect('1', { ...reviewer, options: [{ value: '1', label: 'Ann' }], searchable: true });
+        const input = screen.getByRole<HTMLInputElement>('combobox');
+        input.setSelectionRange(3, 3);
+        fireEvent.click(input);
+        expect([input.selectionStart, input.selectionEnd]).toEqual([0, 3]);
+        fireEvent.keyDown(input, { key: 'Escape' });
+        input.focus();
+        fireEvent.change(input, { target: { value: 'A' } });
+        await screen.findByRole('option', { name: 'Ann' });
+        expect(input.selectionStart).toBe(input.selectionEnd);
+    });
+
+    it('says that a search failed beside the options found before', async () => {
+        serveOptions([{ value: '1', label: 'Ann' }]);
+        renderSelect(null, { ...reviewer, relationship: { titleAttribute: 'name' } });
+        const input = screen.getByRole('combobox');
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        await screen.findByRole('option', { name: 'Ann' });
+        vi.mocked(http.getClient).mockReturnValue({
+            request: async () => Promise.reject(new Error('offline')),
+        } as never);
+        fireEvent.input(input, { target: { value: 'B' } });
+        const note = () => document.querySelector('[data-slot="combobox-status"]')?.textContent;
+        await waitFor(() => expect(note()).toBe("The options couldn't be loaded."), { timeout: 3000 });
+        expect(screen.getByRole('option', { name: 'Ann' })).toBeTruthy();
+    });
+
     it('shows its affixes around the select', () => {
         renderSelect(null, { ...reviewer, options: [], prefix: 'Room', suffix: 'floor' });
         expect(screen.getByText('Room')).toBeTruthy();
@@ -232,8 +260,9 @@ describe('SelectField', () => {
             multiple: true,
             reorderable: true,
         });
-        expect(screen.getByRole('button', { name: 'Move Vietnamese up' })).toHaveProperty('disabled', true);
-        fireEvent.click(screen.getByRole('button', { name: 'Move Vietnamese down' }));
+        expect(screen.getByRole('button', { name: 'Move Vietnamese back' }).ariaDisabled).toBe('true');
+        expect(screen.getByRole('button', { name: 'Reorder Vietnamese' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Move Vietnamese forward' }));
         expect(onChange).toHaveBeenLastCalledWith(['en', 'vi']);
     });
 
@@ -248,7 +277,7 @@ describe('SelectField', () => {
             reorderable: true,
             readOnly: true,
         });
-        expect(screen.getByRole('combobox').getAttribute('aria-readonly')).toBe('true');
+        expect(screen.getByRole('combobox')).toHaveProperty('readOnly', true);
         expect(screen.queryByRole('button', { name: /Move/ })).toBeNull();
     });
 

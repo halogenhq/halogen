@@ -16,7 +16,7 @@ import { type ComponentProps, type ReactNode, useId } from 'react';
 import { Icon } from '@/components/icon';
 import { mainAction, NotificationActions, NotificationLink } from '@/components/notification-actions';
 import { EmptyState } from '@/components/patterns/empty-state';
-import { SharedTips, Tip } from '@/components/patterns/tip';
+import { NameTip, SharedTips, Tip } from '@/components/patterns/tip';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -258,9 +258,9 @@ function Control({
     children: ReactNode;
 }) {
     return (
-        <Tip text={label} type="label" render={<QuietButton aria-describedby={describedBy} onClick={onClick} />}>
+        <NameTip name={label} render={<QuietButton aria-describedby={describedBy} onClick={onClick} />}>
             {children}
-        </Tip>
+        </NameTip>
     );
 }
 

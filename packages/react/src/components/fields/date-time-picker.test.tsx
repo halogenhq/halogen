@@ -26,7 +26,7 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
-    it('draws a disabled date and time as a disabled text input, inside the hairline on the surface under them', () => {
+    it('draws a disabled date and time as a disabled text input, inside the quiet edge on the surface under them', () => {
         controlled(null, (props) => <DateTimePickerField component={picker} {...props} />, { disabled: true });
         const date = screen.getByLabelText('Title').closest('[data-slot="input-group"]')!;
         for (const control of [date, screen.getByRole('group', { name: 'Time of Title' })]) {
@@ -35,6 +35,21 @@ describe('DateTimePickerField', () => {
             );
             expect(control.className.split(' ')).not.toContain('bg-card');
         }
+    });
+
+    it('shows the format of a date, and goes to a birthday by its month and year', async () => {
+        const component = { ...picker, withoutTime: true, minDate: '1926-01-01', maxDate: '2026-12-31' };
+        const { onChange } = controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input.getAttribute('placeholder')).toBe('MM/DD/YYYY');
+        expect(document.getElementById(input.getAttribute('aria-describedby')!)!.textContent).toBe('MM/DD/YYYY');
+        fireEvent.click(screen.getByRole('button', { name: /^Choose a date/ }));
+        const year = await screen.findByRole('combobox', { name: 'Year' });
+        expect(within(year).getAllByRole('option')).toHaveLength(101);
+        fireEvent.change(year, { target: { value: '1988' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Month' }), { target: { value: '4' } });
+        fireEvent.click(await screen.findByRole('gridcell', { name: /April 12, 1988/ }));
+        expect(onChange).toHaveBeenLastCalledWith('1988-04-12');
     });
 
     it('shows a value written elsewhere', () => {
@@ -130,7 +145,7 @@ describe('DateTimePickerField, designed', () => {
         expect(onChange).toHaveBeenLastCalledWith('2026-12-01T17:00:00.000Z');
         expect(screen.getByRole('group', { name: 'Time of Title' })).toBeTruthy();
         expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
-        expect(screen.getByLabelText('Title').getAttribute('aria-describedby')).toBe('title-time-zone');
+        expect(screen.getByLabelText('Title').getAttribute('aria-describedby')).toContain('title-time-zone');
     });
 
     it('picks a date in the calendar, which opens on the stored month and offers no disabled date', async () => {

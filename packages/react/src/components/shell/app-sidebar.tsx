@@ -5,7 +5,7 @@ import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { PanelLink } from '@/components/panel-link';
-import { Tip } from '@/components/patterns/tip';
+import { NameTip } from '@/components/patterns/tip';
 import { NavMain } from '@/components/shell/nav-main';
 import { NavUser } from '@/components/shell/nav-user';
 import { RenderHook } from '@/components/render-hook';
@@ -53,10 +53,9 @@ export function SidebarToggle() {
     const t = useTranslator();
     const { overPage, expanded, toggle } = useShellSidebar();
     return (
-        <Tip
-            type="label"
-            text={t('layout.sidebar.toggle')}
-            shortcut={SIDEBAR_KEYS}
+        <NameTip
+            name={t('layout.sidebar.toggle')}
+            keys={SIDEBAR_KEYS}
             container={body}
             render={
                 <Button
@@ -71,7 +70,7 @@ export function SidebarToggle() {
             }
         >
             <PanelLeftIcon aria-hidden="true" className="rtl:rotate-180" />
-        </Tip>
+        </NameTip>
     );
 }
 

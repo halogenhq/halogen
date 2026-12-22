@@ -1,7 +1,7 @@
 import type { ListLayout, Table } from '@halogenhq/core';
 import { CalendarDaysIcon, KanbanIcon, Rows3Icon } from 'lucide-react';
 import { useId } from 'react';
-import { Tip } from '@/components/patterns/tip';
+import { NameTip } from '@/components/patterns/tip';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -50,10 +50,9 @@ export function ListLayoutSwitch({ table, layout, onLayout, compact = false }: P
             >
                 {choices.map(({ value, label, icon: LayoutIcon }) =>
                     compact ? (
-                        <Tip
+                        <NameTip
                             key={value}
-                            type="label"
-                            text={label}
+                            name={label}
                             render={
                                 <ToggleGroupItem
                                     value={value}
@@ -62,7 +61,7 @@ export function ListLayoutSwitch({ table, layout, onLayout, compact = false }: P
                             }
                         >
                             <LayoutIcon aria-hidden="true" />
-                        </Tip>
+                        </NameTip>
                     ) : (
                         <ToggleGroupItem key={value} value={value} className="flex-1 data-pressed:selected-segment">
                             <LayoutIcon aria-hidden="true" />

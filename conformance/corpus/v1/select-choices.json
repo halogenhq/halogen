@@ -89,7 +89,7 @@
                 },
                 {
                     "role": "button",
-                    "name": "Move Rust down"
+                    "name": "Move Rust forward"
                 }
             ]
         },

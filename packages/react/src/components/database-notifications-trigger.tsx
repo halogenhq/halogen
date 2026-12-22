@@ -10,7 +10,7 @@ import { memo, useEffect, useState } from 'react';
 import { AliasedIcon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { SheetContent } from '@/components/patterns/sheet';
-import { Tip } from '@/components/patterns/tip';
+import { NameTip } from '@/components/patterns/tip';
 import { Suspense } from '@/components/suspense';
 import { Sheet, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
@@ -67,9 +67,8 @@ const Bell = memo(function Bell({
                     </SidebarMenuItem>
                 </SidebarMenu>
             ) : (
-                <Tip
-                    type="label"
-                    text={label}
+                <NameTip
+                    name={label}
                     container={body}
                     render={
                         <SheetTrigger
@@ -86,7 +85,7 @@ const Bell = memo(function Bell({
                             {shown}
                         </span>
                     )}
-                </Tip>
+                </NameTip>
             )}
             {/* The whole width of a phone, where the drawer is the page, and the registry's small sheet from `sm`. */}
             <SheetContent className="gap-0 data-[side=right]:w-full">

@@ -5,15 +5,9 @@ import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { quietSurface } from '@/components/fields/control-state';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
 import { Button } from '@/components/ui/button';
+import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
 import { PopupSearch } from '@/components/patterns/popup-search';
-import {
-    Combobox,
-    ComboboxContent,
-    ComboboxEmpty,
-    ComboboxItem,
-    ComboboxList,
-    ComboboxTrigger,
-} from '@/components/ui/combobox';
+import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
@@ -115,7 +109,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                 >
                     <SelectValue>{() => <span className="truncate">{labels[chosen] ?? placeholder}</span>}</SelectValue>
                 </SelectTrigger>
-                <SelectContent className={POPUP}>
+                <SelectContent className={cn(POPUP, 'p-1')}>
                     {items.map((item) => (
                         <SelectItem key={item.value} value={item.value} disabled={isDisabled(item.value)}>
                             {item.label}
@@ -166,7 +160,7 @@ function RelationshipCell({
     );
     const [query, setQuery] = useState('');
     const cleared: SelectOption[] = clearable ? [{ value: '', label: placeholder }] : [];
-    const items = [...cleared, ...related.options];
+    const items = [...(query === '' ? cleared : []), ...related.options];
     const labelFor = (key: string) => {
         if (key === '') return placeholder;
         const option = related.options.find((candidate) => candidate.value === key)?.label;
@@ -178,6 +172,13 @@ function RelationshipCell({
         if (option) setKnown((labels) => ({ ...labels, [option.value]: option.label }));
         if (key !== chosen) save(key === '' ? null : key);
     };
+
+    const loading = related.props.status === 'loading';
+    const message = loading
+        ? t('forms.fields.select.searching')
+        : related.failed
+          ? t('forms.fields.select.failed')
+          : t('forms.fields.select.empty');
 
     if (disabled) return <ReadOnlyChoice label={labelFor(chosen)} />;
 
@@ -215,15 +216,7 @@ function RelationshipCell({
                             placeholder={t('forms.fields.select.search')}
                         />
                     )}
-                    <ComboboxEmpty>
-                        {(state) =>
-                            state.loading
-                                ? t('forms.fields.select.searching')
-                                : related.failed
-                                  ? t('forms.fields.select.failed')
-                                  : t('forms.fields.select.empty')
-                        }
-                    </ComboboxEmpty>
+                    <ComboboxEmpty>{message}</ComboboxEmpty>
                     <ComboboxList>
                         {(key: string) => (
                             <ComboboxItem key={key} value={key} label={labelFor(key)}>
@@ -231,6 +224,9 @@ function RelationshipCell({
                             </ComboboxItem>
                         )}
                     </ComboboxList>
+                    {items.length > 0 && (related.failed || (loading && related.options.length === 0)) && (
+                        <ComboboxNote>{message}</ComboboxNote>
+                    )}
                 </ComboboxContent>
             </Combobox>
         </CellControl>
