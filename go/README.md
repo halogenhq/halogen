@@ -113,14 +113,17 @@ laravel-permission reads its settings from the environment, such as `PERMISSION_
 
 Spatie's port keeps a user's key as text. On PostgreSQL, the **Roles** filter compares it with an integer key by casting it, and with a text key as it is.
 
-The plugin's texts are in its catalog, `lang/en.json`, which the crate's matches key for key. Give it each other locale of your panel from a file with the same keys:
+## Languages
 
-```go
-//go:embed lang/vendor/halogen-permissions/vi.json
-var permissionsVi []byte
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/go/docs/0.x/localization), which come before the plugin's:
 
-panel.CatalogTranslations(permissions.Catalog, "vi", permissionsVi)
+```json
+{
+    "Whole application": "Toda la aplicación"
+}
 ```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## Compatibility
 

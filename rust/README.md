@@ -104,7 +104,17 @@ laravel-permission reads its settings from the environment, such as `PERMISSION_
 
 `Permissions::cluster::<C>()` files the roles page in a cluster instead of a sidebar group.
 
-The plugin's texts are in its catalog, `lang/en.json`, which the Go module matches key for key.
+## Languages
+
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/rust/docs/0.x/localization), which come before the plugin's:
+
+```json
+{
+    "Whole application": "Toda la aplicación"
+}
+```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## Compatibility
 

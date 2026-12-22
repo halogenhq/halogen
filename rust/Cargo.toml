@@ -10,8 +10,8 @@ repository = "https://github.com/halogenhq/halogen-permissions"
 homepage = "https://halogenhq.dev/plugins/permissions"
 keywords = ["halogen", "halogen-plugin", "permissions", "roles"]
 categories = ["web-programming"]
-# What the crate publishes: its sources, its catalog, and the migrations in `database` with `build.rs`, which watches
-# them. `cargo package --list` shows them.
+# What the crate publishes: its sources, its translations, and the migrations in `database` with `build.rs`, which
+# watches them. `cargo package --list` shows them.
 include = ["/src", "/lang", "/database", "/build.rs", "/README.md", "/LICENSE"]
 
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,

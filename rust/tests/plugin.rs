@@ -8,12 +8,10 @@ use std::sync::{Arc, Mutex};
 
 use halogen::events::{ActionChange, ActionRan, BulkActionRan, RecordUpdated};
 use halogen::form::{Form, TextInput};
-use halogen::i18n::Catalog;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, assert_plugin_conforms_in, plugin_app};
 use halogen::{HasTenants, Panel, PanelId, PanelUser, Tenant, ability, any_user};
-use halogen_permissions::PermissionsText;
 use halogen_permissions::spatie_permission::{
     GrantModel, Identifier, PermissionRegistrar, Registrar, Role, RoleModel, Subject, TeamRole,
 };
@@ -25,6 +23,7 @@ use laravel::db;
 use laravel::event;
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
+use laravel::lang;
 use laravel::model::model;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -216,11 +215,6 @@ fn on_database<U: PanelUser>(panel: Panel<U>, suffix: &str) -> ApplicationBuilde
 
 fn create() -> Application {
     configure(newsroom()).create()
-}
-
-/// The application calls the roles "duties", as it keeps the words in `lang/vendor/permissions/en.json`.
-fn reworded() -> Application {
-    configure(newsroom().catalog_translations::<PermissionsText>("en", r#"{ "roles": "duties" }"#)).create()
 }
 
 /// The newsroom beside the members' portal, each with its own roles.
@@ -1011,17 +1005,12 @@ async fn the_roles_actions_record_who_gave_whom_which_role(app: Application) -> 
     Ok(())
 }
 
-#[laravel::test(app = reworded)]
-async fn the_application_rewords_the_plugins_catalog(app: Application) -> laravel::Result<()> {
-    let reworded = app
-        .halogen::<Member>()
-        .scope(async || Ok(PermissionsText::Roles.message()))
-        .await?;
-    assert_eq!(reworded, "duties");
-    assert_eq!(
-        PermissionsText::Roles.message(),
-        "roles",
-        "outside the panel's work, the plugin's own words"
-    );
-    Ok(())
+#[laravel::test(app = create)]
+async fn the_plugin_brings_its_vietnamese(app: Application) -> laravel::Result<()> {
+    app.scope(async || {
+        lang::set_locale("vi");
+        assert_eq!(lang::get!("roles"), "vai trò");
+        Ok(())
+    })
+    .await
 }

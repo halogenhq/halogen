@@ -20,7 +20,7 @@ Neither package has a release yet. Each language's README has its installation f
 - **The roles page's own policy.** `RolePolicy::view_any`, `view`, `create`, `update` and `delete` are abilities like any other, so at first only a super admin opens the page, until a role grants them.
 - **Each panel's own roles.** A panel keeps its roles under a guard named for the panel, so a staff panel and a portal keep apart. In a panel with tenants, a role belongs to its tenant through Spatie's teams, and a role without a team is the whole application's, which only a super admin changes. Every role is given under a tenant, so a check outside one, such as the panel's access rule, which runs before the tenant is known, is its policy's alone.
 
-The plugin draws with Halogen's own pages, fields, actions and columns, so it has no frontend of its own and runs on every renderer. Its texts are in its catalog, `lang/en.json` and `lang/vi.json`, the same in Rust and Go, in the request's locale.
+The plugin draws with Halogen's own pages, fields, actions and columns, so it has no frontend of its own and runs on every renderer. It speaks English and Vietnamese, the same in Rust and Go.
 
 ## Give the first super admin a role
 

@@ -4,10 +4,10 @@ use std::marker::PhantomData;
 use halogen::action::{PanelBulkAction, PanelRecordAction, Skip};
 use halogen::events::ActionChange;
 use halogen::form::Select;
-use halogen::i18n::Catalog;
 use halogen::json::Value;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, ResourceIdentity};
 use laravel::db::{self, Builder, col};
+use laravel::lang;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use spatie_permission::{GrantModel, Identifier, RoleModel};
@@ -15,7 +15,7 @@ use spatie_permission::{GrantModel, Identifier, RoleModel};
 use crate::grants::{self, Grants, is_super_admin};
 use crate::roles::{in_scope, matching, name_of, registrar, super_admin_name};
 use crate::scope::Scope;
-use crate::{PanelRole, PermissionsText, PermissionsUser};
+use crate::{PanelRole, PermissionsUser};
 
 /// The roles that the Roles actions give and take, by their keys.
 #[derive(Input, Serialize, Deserialize)]
@@ -48,7 +48,7 @@ impl<U: PermissionsUser, R: PanelRole> PanelRecordAction<U> for AssignRoles<R> {
         input: AssignRolesInput,
     ) -> laravel::Result<ActionResult> {
         match heap(|| assign::<U, R>(user, resource, key, &input)).await? {
-            Ok(()) => Ok(ActionResult::success(PermissionsText::Saved.message())),
+            Ok(()) => Ok(ActionResult::success(lang::get!("Roles saved."))),
             Err(refusal) => Err(laravel::validation::InvalidInput::new()
                 .with(refusal.field, refusal.message)
                 .into()),
@@ -80,18 +80,18 @@ fn modal<U: PermissionsUser, R: PanelRole>(
     definition: ActionDefinition<(), AssignRolesInput>,
 ) -> ActionDefinition<(), AssignRolesInput> {
     definition
-        .label(PermissionsText::Assign)
+        .label("Roles")
         .icon(Icon::ShieldCheck)
-        .modal_heading(PermissionsText::AssignHeading)
-        .modal_description(PermissionsText::AssignDescription)
+        .modal_heading("Roles")
+        .modal_description("You give a role only when you hold each of its abilities.")
         .schema((
             Select::new(AssignRolesInput::give)
-                .label(PermissionsText::Give)
+                .label("Give")
                 .multiple()
                 .search_results_with(matching::<U, R>)
                 .option_label_with(name_of::<U, R>),
             Select::new(AssignRolesInput::take)
-                .label(PermissionsText::Take)
+                .label("Take away")
                 .multiple()
                 .search_results_with(matching::<U, R>)
                 .option_label_with(name_of::<U, R>),
@@ -128,7 +128,7 @@ async fn assign<U: PermissionsUser, R: PanelRole>(
             let Some(role) = chosen.iter().find(|role| role.grant_key() == *key) else {
                 return Ok(Err(Refusal {
                     field,
-                    message: PermissionsText::UnknownRole.message(),
+                    message: lang::get!("The role isn't one of this panel's."),
                 }));
             };
             if let Some(message) = refusal::<R>(role, &grants, &super_admin).await? {
@@ -182,17 +182,12 @@ async fn assign<U: PermissionsUser, R: PanelRole>(
     if kept {
         return Ok(Err(Refusal {
             field: "take",
-            message: PermissionsText::LastSuperAdmin.message_with(&[("role", &super_admin)]),
+            message: lang::get!("The :role role keeps its last holder.", role = super_admin),
         }));
     }
     let after: BTreeSet<String> = user.get_role_names().await?.into_iter().collect();
     if before != after {
-        halogen::action::changed(ActionChange::new(
-            "roles",
-            PermissionsText::RolesChange,
-            json!(before),
-            json!(after),
-        ))?;
+        halogen::action::changed(ActionChange::new("roles", "Roles", json!(before), json!(after)))?;
     }
     Ok(Ok(()))
 }
@@ -204,15 +199,21 @@ async fn refusal<R: PanelRole>(role: &R, grants: &Grants, super_admin: &str) -> 
         return Ok(None);
     }
     if is_super_admin(role, super_admin) {
-        return Ok(Some(
-            PermissionsText::SuperAdminOnly.message_with(&[("role", &super_admin)]),
-        ));
+        return Ok(Some(lang::get!(
+            "Only a super admin gives or changes the :role role.",
+            role = super_admin
+        )));
     }
     let abilities = registrar::<R>().await?.role(role).await?.permissions().await?;
     Ok(abilities
         .iter()
         .any(|ability| !grants.holds(ability.grant_name()))
-        .then(|| PermissionsText::LacksRole.message_with(&[("role", &role.grant_name())])))
+        .then(|| {
+            lang::get!(
+                "You can't give the :role role: you don't hold each of its abilities.",
+                role = role.grant_name()
+            )
+        }))
 }
 
 /// The key that Spatie's assignments hold of the user whose route key is `key`.
