@@ -323,7 +323,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             value={value}
             onValueChange={onChange}
         >
-            <div data-slot="select" className="relative max-w-field-select">
+            <div data-slot="select" className="relative @md:max-w-field-select">
                 <Trigger choice={choice}>
                     <ChosenValue choice={choice} className={clears && value !== null ? 'pe-8' : undefined} />
                 </Trigger>

@@ -301,7 +301,7 @@ export function Affixes({ component, children }: { component: Select; children: 
                     {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" className="size-4" />}
                 </span>
             )}
-            <div className="min-w-0 flex-1 has-[>[data-slot=select]]:max-w-field-select">{children}</div>
+            <div className="min-w-0 flex-1 @md:has-[>[data-slot=select]]:max-w-field-select">{children}</div>
             {(suffix || suffixIcon) && (
                 <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
                     {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" className="size-4" />}
