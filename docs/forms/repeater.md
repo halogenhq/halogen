@@ -223,7 +223,7 @@ You don't need to call both. A card opens by itself if one of its fields has an 
 
 ## Removing items
 
-An item disappears from the form at once, and from the record when the form is saved. You may ask your team to confirm first using :rust[`requires_delete_confirmation`]:go[`RequiresDeleteConfirmation`]:
+A deleted item disappears from the form at once, and from the record when the form is saved. A message offers to put it back. You may ask your team to confirm first using :rust[`requires_delete_confirmation`]:go[`RequiresDeleteConfirmation`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/24]{meta='title="src/admin/resources/customers.rs" preview="A dialog that asks whether to delete Home."'}
 

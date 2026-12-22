@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KeyValueField } from '@/components/fields/key-value';
+import { toast } from '@/lib/toast';
 import { base, classes, controlled, field } from '@/test/fields';
+
+vi.mock('@/lib/toast', async (original) => ({
+    ...(await original<typeof import('@/lib/toast')>()),
+    toast: vi.fn(),
+}));
 
 afterEach(cleanup);
 
@@ -27,14 +33,22 @@ describe('KeyValueField', () => {
         expect(screen.queryByLabelText('Key 1')).toBeNull();
     });
 
-    it("keeps a row's inputs and their focus as a row before it goes (U14)", () => {
-        controlled({ venue: 'Hall A', floor: '2' }, (props) => <KeyValueField component={base} {...props} />);
+    it("keeps a row's inputs as a row before it goes (U14), focuses the row, and puts the other back", () => {
+        const { onChange } = controlled({ venue: 'Hall A', floor: '2' }, (props) => (
+            <KeyValueField component={base} {...props} />
+        ));
         const floor = screen.getByLabelText<HTMLInputElement>('Value 2');
-        floor.focus();
         fireEvent.click(screen.getByRole('button', { name: 'Delete row 1' }));
         expect(screen.getByLabelText('Value 1')).toBe(floor);
         expect(floor.value).toBe('2');
-        expect(document.activeElement).toBe(floor);
+        expect(document.activeElement).toBe(screen.getByLabelText('Key 1'));
+        const { title, button } = vi.mocked(toast).mock.lastCall![0];
+        expect(title).toBe('Deleted venue.');
+        act(() => button!.onClick());
+        expect(onChange).toHaveBeenLastCalledWith({ venue: 'Hall A', floor: '2' });
+        expect(document.activeElement).toBe(screen.getByLabelText('Key 1'));
+        fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
+        expect(document.activeElement).toBe(screen.getByLabelText('Key 3'));
     });
 
     it("keeps the pairs of a list in their order, which a row's handle moves from the keyboard (T32.5)", async () => {

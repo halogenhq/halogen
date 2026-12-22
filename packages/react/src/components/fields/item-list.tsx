@@ -3,7 +3,16 @@ import { inOrder } from '@halogenhq/core/sortable';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import {
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type CSSProperties,
+    type ReactElement,
+    type ReactNode,
+} from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
 import { useShownActions } from '@/components/fields/form-actions';
@@ -21,8 +30,10 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { useFormSelector } from '@/hooks/use-form-store';
+import { useItemFocus } from '@/hooks/use-item-focus';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { dismissToast, toast } from '@/lib/toast';
 
 export type ListFieldProps<Name extends ListComponent['component']> = {
     component: Extract<ListComponent, { component: Name }>;
@@ -66,19 +77,20 @@ export type ListEdits<T> = {
     move: (index: number, to: number) => void;
     // Answers the item's key.
     insert: (index: number, item: T) => string;
-    remove: (index: number) => void;
+    // `heading` names the item in the toast that offers it back.
+    remove: (index: number, heading: string) => void;
     // `order` is a move's order of the items' keys.
     reorder: (order: string[]) => void;
 };
 
 // A change reads the items as it is made, since the list draws again only as they come, go or move, and writes them with
 // their keys, which follow them.
-export function listEdits<T extends FormDataConvertible>(
+function listEdits<T extends FormDataConvertible>(
     store: FormStore,
     field: ListComponent,
     keys: string[],
     setKeys: (keys: string[]) => void,
-): ListEdits<T> {
+): Omit<ListEdits<T>, 'remove'> & { remove: (index: number) => void } {
     const items = () => itemsOf(store.getSnapshot(), field.name) as T[];
     const write = (next: T[], nextKeys: string[]) => {
         store.moveItems(
@@ -97,6 +109,58 @@ export function listEdits<T extends FormDataConvertible>(
         },
         remove: (index) => write(remove(items(), index), remove(keys, index)),
         reorder: (order) => write(inOrder(items(), keys, order), order),
+    };
+}
+
+// The edits, with the focus that follows an item as it comes or goes, and a deleted item offered back.
+export function useListEdits<T extends FormDataConvertible>(
+    store: FormStore,
+    field: ListComponent,
+    keys: string[],
+    setKeys: (keys: string[]) => void,
+) {
+    const edits = listEdits<T>(store, field, keys, setKeys);
+    const { root, focusAdded, focusAfter } = useItemFocus(keys);
+    const offerBack = useOfferBack<T>((index, item) => focusAdded(edits.insert(Math.min(index, keys.length), item)));
+    const edit: ListEdits<T> = {
+        ...edits,
+        insert: (index, item) => {
+            const key = edits.insert(index, item);
+            focusAdded(key);
+            return key;
+        },
+        remove: (index, heading) => {
+            const item = itemsOf(store.getSnapshot(), field.name)[index] as T;
+            focusAfter(index);
+            edits.remove(index);
+            offerBack(index, item, heading);
+        },
+    };
+    return [edit, root] as const;
+}
+
+// Offers what a list lost in a toast, for as long as the list shows.
+export function useOfferBack<T>(restore: (index: number, item: T) => void) {
+    const t = useTranslator();
+    const id = useId();
+    const latest = useRef(restore);
+    const toasts = useRef<string[]>([]);
+    useLayoutEffect(() => {
+        latest.current = restore;
+    });
+    useEffect(() => {
+        const shown = toasts.current;
+        return () => shown.forEach((toast) => void dismissToast(toast));
+    }, []);
+    return (index: number, item: T, label: string) => {
+        const key = `${id}-${toasts.current.length}`;
+        toasts.current.push(key);
+        void toast({
+            id: key,
+            status: 'info',
+            title: t('forms.fields.repeater.deleted', { label }),
+            button: { label: t('actions.undo.label'), onClick: () => latest.current(index, item) },
+        });
     };
 }
 
@@ -154,12 +218,13 @@ export function ItemList({ keys, reorderable, onReorder, orientation, children, 
 
 // A `SortableItem` in a list that reorders, or a plain element.
 export function ListItem({ value, sortable, ...props }: { value: string; sortable: boolean } & PartProps<'div'>) {
-    if (sortable) return <SortableItem value={value} {...props} />;
+    if (sortable) return <SortableItem value={value} data-item={value} {...props} />;
     const { render, className, children, ...rest } = props;
     return renderElement(
         'div',
         {
             ...rest,
+            'data-item': value,
             className: typeof className === 'string' ? className : undefined,
             children: typeof children === 'function' ? null : children,
         },
@@ -215,7 +280,9 @@ export function ItemActions({
                     <CopyIcon />
                 </ItemButton>
             )}
-            {can.delete && <DeleteButton heading={heading} confirm={confirm} onDelete={() => edit.remove(index)} />}
+            {can.delete && (
+                <DeleteButton heading={heading} confirm={confirm} onDelete={() => edit.remove(index, heading)} />
+            )}
         </>
     );
 }
@@ -282,6 +349,7 @@ export function AddButton({ id, onClick, children }: { id?: string; onClick: () 
             size="sm"
             className={cn('h-control-sm w-fit', controlSurface)}
             id={id}
+            data-item-add=""
             onClick={onClick}
         >
             <PlusIcon aria-hidden="true" data-icon="inline-start" />

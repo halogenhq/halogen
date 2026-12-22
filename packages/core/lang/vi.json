@@ -792,6 +792,7 @@
     "forms.fields.repeater.move_down": "Chuyển :label xuống",
     "forms.fields.repeater.clone": "Nhân bản :label",
     "forms.fields.repeater.delete": "Xóa :label",
+    "forms.fields.repeater.deleted": "Đã xóa :label.",
     "forms.fields.repeater.numbered": ":position. :label",
     "forms.fields.repeater.add_between": "Chèn sau :label",
     "forms.fields.repeater.confirm_delete": "Xóa :label?",

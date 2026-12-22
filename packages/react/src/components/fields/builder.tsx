@@ -20,12 +20,12 @@ import {
     itemsOf,
     type ListAbilities,
     listAbilities,
-    listEdits,
     type ListEdits,
     type ListFieldProps,
     ListItem,
     useItem,
     useItemKeys,
+    useListEdits,
 } from '@/components/fields/item-list';
 import { RepeaterItem } from '@/components/fields/repeater';
 import { SortableHandle, SortableInstructions } from '@/components/fields/sortable';
@@ -67,7 +67,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
         block.maxItems == null || types.filter((type) => type === block.name).length < block.maxItems;
     const can = listAbilities(component, disabled, maxItems != null && count >= maxItems);
     can.add &&= blocks.some(offered);
-    const edit = listEdits<Block>(store, component, keys, setKeys);
+    const [edit, root] = useListEdits<Block>(store, component, keys, setKeys);
     const showForm = (key: string) => setEditing((all) => new Set([...all, key]));
     // The block's form shows at once.
     const add = (index: number) => (block: BuilderBlock) =>
@@ -149,7 +149,13 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
     return (
         <FieldSet data-invalid={!!error} className="min-w-0">
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
-            <div role="group" aria-labelledby={`${id}-legend`} className="grid grid-cols-1 gap-3">
+            <div
+                ref={root}
+                tabIndex={-1}
+                role="group"
+                aria-labelledby={`${id}-legend`}
+                className="grid grid-cols-1 gap-3 outline-none"
+            >
                 {count > 0 && body}
                 {can.add &&
                     (blocks.length === 1 ? (
@@ -165,6 +171,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                                 size="sm"
                                 className={cn('h-control-sm w-fit', controlSurface)}
                                 id={count === 0 ? id : undefined}
+                                data-item-add=""
                             />,
                             <>
                                 <PlusIcon aria-hidden="true" data-icon="inline-start" />

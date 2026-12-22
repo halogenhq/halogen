@@ -25,12 +25,12 @@ import {
     itemsOf,
     type ListAbilities,
     listAbilities,
-    listEdits,
     type ListEdits,
     type ListFieldProps,
     ListItem,
     useItem,
     useItemKeys,
+    useListEdits,
 } from '@/components/fields/item-list';
 import { SortableHandle, SortableInstructions } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
@@ -53,7 +53,7 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
     const count = useFormSelector(store, (form) => itemsOf(form, name).length);
     const [keys, setKeys, initial] = useItemKeys(count);
     const can = listAbilities(component, disabled, maxItems != null && count >= maxItems);
-    const edit = listEdits<FormValues>(store, component, keys, setKeys);
+    const [edit, root] = useListEdits<FormValues>(store, component, keys, setKeys);
     const itemAt = (index: number) => store.item(name, index).getSnapshot().values;
     const add = (index: number) => edit.insert(index, initialValues(shownFields(component.children, operation)));
     const list = {
@@ -108,7 +108,13 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
         // widen the field past its column rather than cut their headings short.
         <FieldSet data-invalid={!!error} className="min-w-0">
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
-            <div role="group" aria-labelledby={`${id}-legend`} className="grid grid-cols-1 gap-3">
+            <div
+                ref={root}
+                tabIndex={-1}
+                role="group"
+                aria-labelledby={`${id}-legend`}
+                className="grid grid-cols-1 gap-3 outline-none"
+            >
                 {count > 0 && body}
                 {can.add && (
                     <AddButton id={count === 0 ? id : undefined} onClick={() => add(count)}>

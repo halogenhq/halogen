@@ -809,6 +809,7 @@
     "forms.fields.repeater.move_down": "Move :label down",
     "forms.fields.repeater.clone": "Clone :label",
     "forms.fields.repeater.delete": "Delete :label",
+    "forms.fields.repeater.deleted": "Deleted :label.",
     "forms.fields.repeater.numbered": ":position. :label",
     "forms.fields.repeater.add_between": "Insert after :label",
     "forms.fields.repeater.confirm_delete": "Delete :label?",
