@@ -77,8 +77,6 @@ export type Choice = {
     describedBy?: string;
     onBlur?: () => void;
     messages: Messages;
-    // Wraps an option's label rather than cut it short.
-    wrap: boolean;
     // When the field sets one.
     side?: 'top' | 'bottom';
 };
@@ -149,7 +147,6 @@ export function SelectField(props: Props) {
             failed: t('forms.fields.select.failed'),
             empty: component.emptyMessage ?? t('forms.fields.select.empty'),
         },
-        wrap: !component.withoutOptionLabelWrapping,
         side: component.position ?? undefined,
     };
     // Until its options first load, a dependent select shows no choice rather than the bare value.

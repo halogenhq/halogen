@@ -206,18 +206,11 @@ type DateRangePicker struct {
 type DateTimePicker struct {
 	FieldBase
 
-	// WithoutClosingOnDateSelection keeps the calendar open after the user picks a date.
-	WithoutClosingOnDateSelection *bool `json:"withoutClosingOnDateSelection,omitzero"`
-	// DefaultFocusedDate is the date the calendar opens on while the input is empty, as `YYYY-MM-DD`,
-	// rather than today.
-	DefaultFocusedDate *string `json:"defaultFocusedDate,omitzero"`
 	// DisabledDates is the dates that can't be picked, as `YYYY-MM-DD`.
 	DisabledDates []string `json:"disabledDates,omitzero"`
 	// FirstDayOfWeek is the day the calendar's weeks start on, from 0 for Sunday to 6 for Saturday,
 	// or the locale's.
 	FirstDayOfWeek *int `json:"firstDayOfWeek,omitzero"`
-	// HoursStep is the step of the hours: the time's hour is a multiple of it.
-	HoursStep *int `json:"hoursStep,omitzero"`
 	// InputWidth is how wide the date's input is at most, a CSS length that fits a date rather than
 	// the whole column.
 	InputWidth string `json:"inputWidth"`
@@ -231,8 +224,6 @@ type DateTimePicker struct {
 	Native *bool `json:"native,omitzero"`
 	// PrefixIcon is the icon before the input.
 	PrefixIcon Icon `json:"prefixIcon,omitzero"`
-	// SecondsStep is the step of the seconds: the time's second is a multiple of it.
-	SecondsStep *int `json:"secondsStep,omitzero"`
 	// SuffixIcon is the icon after the input.
 	SuffixIcon Icon `json:"suffixIcon,omitzero"`
 	// Timezone is the IANA time zone, such as `Asia/Ho_Chi_Minh`, that the input shows an instant in,
@@ -715,9 +706,6 @@ type Select struct {
 	// and its option-form and table endpoints take the type as `parent`. A type that offers the user
 	// none is left out.
 	TypeModals map[string]OptionModals `json:"typeModals,omitzero"`
-	// WithoutOptionLabelWrapping is whether an option's label that is wider than the list is cut short
-	// rather than wrapped.
-	WithoutOptionLabelWrapping *bool `json:"withoutOptionLabelWrapping,omitzero"`
 	// WithoutSelectablePlaceholder is whether the user can't go back to no choice once one is made,
 	// even on a nullable column.
 	WithoutSelectablePlaceholder *bool `json:"withoutSelectablePlaceholder,omitzero"`

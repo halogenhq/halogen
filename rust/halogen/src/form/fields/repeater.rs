@@ -92,9 +92,7 @@ pub(super) struct RepeaterSpec {
     max_items: Option<u32>,
     item_label: Option<&'static str>,
     item_numbers: bool,
-    without_item_label_truncation: bool,
     add_action_label: Option<Label>,
-    add_action_alignment: Option<Alignment>,
     add_between: bool,
     without_adding: bool,
     without_deleting: bool,
@@ -132,10 +130,6 @@ impl<M, I> std::fmt::Debug for Repeater<M, I> {
             .field("max_items", &self.spec.max_items)
             .field("item_label", &self.spec.item_label)
             .field("item_numbers", &self.spec.item_numbers)
-            .field(
-                "without_item_label_truncation",
-                &self.spec.without_item_label_truncation,
-            )
             .field("add_action_label", &self.spec.add_action_label)
             .field("add_between", &self.spec.add_between)
             .field("without_adding", &self.spec.without_adding)
@@ -182,9 +176,7 @@ impl<M, I: 'static> Repeater<M, I> {
                 max_items: None,
                 item_label: None,
                 item_numbers: false,
-                without_item_label_truncation: false,
                 add_action_label: None,
-                add_action_alignment: None,
                 add_between: false,
                 without_adding: false,
                 without_deleting: false,
@@ -359,21 +351,9 @@ impl<M, I: 'static> Repeater<M, I> {
         self
     }
 
-    /// Wraps a long heading of an item onto more lines, rather than cutting it to one.
-    pub fn without_item_label_truncation(mut self) -> Self {
-        self.spec.without_item_label_truncation = true;
-        self
-    }
-
     /// Labels the button that adds an item with `label`, rather than "Add to" and the field's label.
     pub fn add_action_label(mut self, label: impl Into<Label>) -> Self {
         self.spec.add_action_label = Some(label.into());
-        self
-    }
-
-    /// Places the button that adds an item under the list at `alignment`, rather than at its start.
-    pub fn add_action_alignment(mut self, alignment: Alignment) -> Self {
-        self.spec.add_action_alignment = Some(alignment);
         self
     }
 
@@ -531,9 +511,7 @@ impl RepeaterSpec {
             max_items: self.max_items,
             item_label: self.item_label.map(Into::into),
             item_numbers: self.item_numbers,
-            without_item_label_truncation: self.without_item_label_truncation,
             add_action_label: self.add_action_label.as_ref().map(Label::text),
-            add_action_alignment: self.add_action_alignment,
             add_between: self.add_between,
             without_adding: self.without_adding,
             without_deleting: self.without_deleting,
@@ -1701,8 +1679,6 @@ mod tests {
             .default_items(2)
             .max_items(3)
             .item_numbers()
-            .without_item_label_truncation()
-            .add_action_alignment(Alignment::End)
             .add_between()
             .reorderable_with_buttons()
             .requires_delete_confirmation()
@@ -1721,12 +1697,8 @@ mod tests {
             (&json!(true), &json!({ "default": 1, "md": 2 }), &json!(2))
         );
         assert_eq!(
-            (&schema["itemNumbers"], &schema["withoutItemLabelTruncation"]),
+            (&schema["itemNumbers"], &schema["addBetween"]),
             (&json!(true), &json!(true))
-        );
-        assert_eq!(
-            (&schema["addActionAlignment"], &schema["addBetween"]),
-            (&json!("end"), &json!(true))
         );
         assert_eq!(
             (&schema["reorderableWithButtons"], &schema["requiresDeleteConfirmation"]),

@@ -111,11 +111,7 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
             <div role="group" aria-labelledby={`${id}-legend`} className="grid grid-cols-1 gap-3">
                 {count > 0 && body}
                 {can.add && (
-                    <AddButton
-                        id={count === 0 ? id : undefined}
-                        alignment={component.addActionAlignment}
-                        onClick={() => add(count)}
-                    >
+                    <AddButton id={count === 0 ? id : undefined} onClick={() => add(count)}>
                         {addActionLabel ?? t('forms.fields.repeater.add', { label })}
                     </AddButton>
                 )}
@@ -186,7 +182,6 @@ function CardItem({ collapsed, addsBetween, ...props }: RowProps & { collapsed: 
                     collapsible={!!component.collapsible}
                     collapsed={collapsed}
                     compact={!!component.compact}
-                    truncate={!component.withoutItemLabelTruncation}
                     invalid={invalid}
                 >
                     {content}
@@ -300,7 +295,6 @@ type ItemProps = {
     collapsible: boolean;
     collapsed: boolean;
     compact?: boolean;
-    truncate?: boolean;
     // One of the item's fields has an error, which expands it.
     invalid: boolean;
     // The error of the item itself, such as one that isn't an object.
@@ -317,7 +311,6 @@ export function RepeaterItem({
     collapsible,
     collapsed,
     compact,
-    truncate = true,
     invalid,
     error,
     errorId,
@@ -360,10 +353,7 @@ export function RepeaterItem({
             >
                 {handle}
                 {icon}
-                <span
-                    id={headingId}
-                    className={cn('min-w-0 flex-1 text-sm font-medium', truncate ? 'truncate' : 'break-words')}
-                >
+                <span id={headingId} className="min-w-0 flex-1 truncate text-sm font-medium">
                     {heading}
                 </span>
                 {actions}

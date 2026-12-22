@@ -200,11 +200,9 @@
     --container-field-date-time: var(--field-width-date-time);
 
     /*
-     * Sizes of the fields' and the dialogs' parts: `w-screen-inset` and `max-w-full-inset`, the window's or the
-     * container's width less 1rem on each side, and `max-h-cropper`, the image editor's frame, which leaves the dialog
-     * its buttons.
+     * Sizes of the dialogs' parts: `max-w-full-inset`, the container's width less 1rem on each side, and
+     * `max-h-cropper`, the image editor's frame, which leaves the dialog its buttons.
      */
-    --spacing-screen-inset: calc(100vw - 2rem);
     --container-full-inset: calc(100% - 2rem);
     --spacing-cropper: 55dvh;
 

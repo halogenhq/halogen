@@ -119,19 +119,13 @@ To show both, add :rust[`item_numbers`]:go[`ItemNumbers`]:
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/12]{meta='title="admin/customers.go"'}
 
-A long label is cut off at the end of the line. You may let it take several lines using :rust[`without_item_label_truncation`]:go[`WithoutItemLabelTruncation`]:
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/13]{meta='title="src/admin/resources/customers.rs" preview="An address card whose heading shows a long street over two lines."'}
-
-::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/13]{meta='title="admin/customers.go"'}
-
 ## Adding items
 
 ### Customizing the add button
 
-The button under the list says "Add to" and the field's label. You may change its text using :rust[`add_action_label`]:go[`AddActionLabel`], and move it to the center or the end using :rust[`add_action_alignment`]:go[`AddActionAlignment`]:
+The button under the list says "Add to" and the field's label. You may change its text using :rust[`add_action_label`]:go[`AddActionLabel`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/14]{meta='title="src/admin/resources/customers.rs" preview="A centered button that says Add address under an address card."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/14]{meta='title="src/admin/resources/customers.rs" preview="A button that says Add address under an address card."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/14]{meta='title="admin/customers.go"'}
 
@@ -354,8 +348,8 @@ A repeater also has the [methods fields share](fields.md).
 | Table headings | `mark_as_required`, `hidden_header_label`, `wrap_header`, `alignment`, `width` | `MarkAsRequired`, `HiddenHeaderLabel`, `WrapHeader`, `Alignment`, `Width` | Adjust a column of the table. |
 | One field | `simple` | `Simple` | Show one field without a card. |
 | Space | `compact` | `Compact` | Tighten the space around the fields. |
-| Item label | `item_label`, `item_numbers`, `without_item_label_truncation` | `ItemLabel`, `ItemNumbers`, `WithoutItemLabelTruncation` | Name each card. |
-| Add button | `add_action_label`, `add_action_alignment` | `AddActionLabel`, `AddActionAlignment` | Change the button's text and place. |
+| Item label | `item_label`, `item_numbers` | `ItemLabel`, `ItemNumbers` | Name each card. |
+| Add button | `add_action_label` | `AddActionLabel` | Change the button's text. |
 | Insert | `add_between` | `AddBetween` | Add an item between two others. |
 | Copy | `cloneable` | `Cloneable` | Copy an item. |
 | Default | `default_items` | `DefaultItems` | Start a new record with a few items. |

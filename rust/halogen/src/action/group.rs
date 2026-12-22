@@ -30,7 +30,6 @@ pub struct ActionGroup<R: ModelResource> {
 pub(super) struct ActionGroupSpec<U> {
     trigger: Trigger,
     dropdown_placement: Option<DropdownPlacement>,
-    dropdown_width: Option<Width>,
     max_height: Option<u32>,
     button_group: bool,
     entries: Vec<Entry<U>>,
@@ -53,7 +52,6 @@ impl<R: ModelResource> ActionGroup<R> {
             spec: ActionGroupSpec {
                 trigger: Trigger::default(),
                 dropdown_placement: None,
-                dropdown_width: None,
                 max_height: None,
                 button_group: false,
                 entries: Vec::new(),
@@ -116,12 +114,6 @@ impl<R: ModelResource> ActionGroup<R> {
         self
     }
 
-    /// How wide the menu is, which defaults to its longest label.
-    pub fn dropdown_width(mut self, width: Width) -> Self {
-        self.spec.dropdown_width = Some(width);
-        self
-    }
-
     /// How tall the menu grows, in pixels, before it scrolls, which defaults to the room that the
     /// page leaves it.
     pub fn max_height(mut self, pixels: u32) -> Self {
@@ -159,7 +151,6 @@ impl<U: Send + Sync + 'static> ActionGroupSpec<U> {
         schema::ActionGroup {
             group: self.entries.iter().map(Entry::to_schema).collect(),
             dropdown_placement: self.dropdown_placement,
-            dropdown_width: self.dropdown_width,
             max_height: self.max_height,
             button_group: self.button_group,
             ..self.trigger.to_group()

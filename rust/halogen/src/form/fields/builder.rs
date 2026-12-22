@@ -69,7 +69,6 @@ struct BuilderSpec {
     min_items: Option<u32>,
     max_items: Option<u32>,
     add_action_label: Option<Label>,
-    add_action_alignment: Option<Alignment>,
     add_between: bool,
     without_adding: bool,
     without_deleting: bool,
@@ -79,11 +78,7 @@ struct BuilderSpec {
     cloneable: bool,
     collapsible: bool,
     collapsed: bool,
-    block_picker_columns: Option<Responsive<u8>>,
-    block_picker_width: Option<Width>,
     searchable: bool,
-    without_block_numbers: bool,
-    without_block_label_truncation: bool,
     block_icons: bool,
     block_previews: bool,
 }
@@ -106,11 +101,6 @@ impl<M, E> std::fmt::Debug for Builder<M, E> {
             .field("collapsible", &self.spec.collapsible)
             .field("collapsed", &self.spec.collapsed)
             .field("searchable", &self.spec.searchable)
-            .field("without_block_numbers", &self.spec.without_block_numbers)
-            .field(
-                "without_block_label_truncation",
-                &self.spec.without_block_label_truncation,
-            )
             .field("block_icons", &self.spec.block_icons)
             .field("block_previews", &self.spec.block_previews)
             .finish_non_exhaustive()
@@ -136,7 +126,6 @@ impl<M, E: Blocks> Builder<M, E> {
                 min_items: None,
                 max_items: None,
                 add_action_label: None,
-                add_action_alignment: None,
                 add_between: false,
                 without_adding: false,
                 without_deleting: false,
@@ -146,11 +135,7 @@ impl<M, E: Blocks> Builder<M, E> {
                 cloneable: false,
                 collapsible: false,
                 collapsed: false,
-                block_picker_columns: None,
-                block_picker_width: None,
                 searchable: false,
-                without_block_numbers: false,
-                without_block_label_truncation: false,
                 block_icons: false,
                 block_previews: false,
             },
@@ -238,12 +223,6 @@ impl<M, E> Builder<M, E> {
         self
     }
 
-    /// Places the button that adds a block under the list at `alignment`, rather than at its start.
-    pub fn add_action_alignment(mut self, alignment: Alignment) -> Self {
-        self.spec.add_action_alignment = Some(alignment);
-        self
-    }
-
     /// Offers the picker between each two blocks, which adds the block picked there, rather than at
     /// the end alone.
     pub fn add_between(mut self) -> Self {
@@ -303,35 +282,10 @@ impl<M, E> Builder<M, E> {
         self
     }
 
-    /// Lays the picker's types of block out in `columns`, as in `block_picker_columns(2)`, rather
-    /// than one under another. Groups stay whole, each in one column.
-    pub fn block_picker_columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.spec.block_picker_columns = Some(columns.into().into_responsive());
-        self
-    }
-
-    /// Lets the picker grow as wide as `width`, for its columns.
-    pub fn block_picker_width(mut self, width: Width) -> Self {
-        self.spec.block_picker_width = Some(width);
-        self
-    }
-
     /// Lets the user filter the picker's types of block by label as they type, for a builder of
     /// many types. The browser filters them; no request is made.
     pub fn searchable(mut self) -> Self {
         self.spec.searchable = true;
-        self
-    }
-
-    /// Leaves each block's position out of its heading, which shows its type's label alone.
-    pub fn without_block_numbers(mut self) -> Self {
-        self.spec.without_block_numbers = true;
-        self
-    }
-
-    /// Wraps a long heading of a block onto more lines, rather than cutting it to one.
-    pub fn without_block_label_truncation(mut self) -> Self {
-        self.spec.without_block_label_truncation = true;
         self
     }
 
@@ -364,7 +318,6 @@ impl BuilderSpec {
             min_items: self.min_items,
             max_items: self.max_items,
             add_action_label: self.add_action_label.as_ref().map(Label::text),
-            add_action_alignment: self.add_action_alignment,
             add_between: self.add_between,
             without_adding: self.without_adding,
             without_deleting: self.without_deleting,
@@ -374,11 +327,7 @@ impl BuilderSpec {
             cloneable: self.cloneable,
             collapsible: self.collapsible,
             collapsed: self.collapsed,
-            block_picker_columns: self.block_picker_columns,
-            block_picker_width: self.block_picker_width,
             searchable: self.searchable,
-            without_block_numbers: self.without_block_numbers,
-            without_block_label_truncation: self.without_block_label_truncation,
             block_icons: self.block_icons,
             block_previews: self.block_previews,
         }
@@ -794,31 +743,20 @@ mod tests {
     #[test]
     fn its_ordering_and_adding_options_reach_the_schema() {
         let builder = content()
-            .add_action_alignment(Alignment::Center)
             .add_between()
             .reorderable_with_buttons()
-            .requires_delete_confirmation()
-            .without_block_label_truncation();
+            .requires_delete_confirmation();
         let schema = serde_json::to_value(builder.spec.to_schema()).unwrap();
         assert_eq!(
-            (&schema["addActionAlignment"], &schema["addBetween"]),
-            (&json!("center"), &json!(true))
-        );
-        assert_eq!(
             (
+                &schema["addBetween"],
                 &schema["reorderableWithButtons"],
-                &schema["requiresDeleteConfirmation"],
-                &schema["withoutBlockLabelTruncation"]
+                &schema["requiresDeleteConfirmation"]
             ),
             (&json!(true), &json!(true), &json!(true))
         );
         let plain = serde_json::to_value(content().spec.to_schema()).unwrap();
-        for key in [
-            "addActionAlignment",
-            "addBetween",
-            "reorderableWithButtons",
-            "withoutBlockLabelTruncation",
-        ] {
+        for key in ["addBetween", "reorderableWithButtons"] {
             assert!(plain.get(key).is_none(), "{key}");
         }
     }
@@ -831,10 +769,7 @@ mod tests {
                 |block| block,
             )
             .block(ContentBlock::SPACER.max_items(2), |block| block)
-            .block_picker_columns(2)
-            .block_picker_width(Width::TwoExtraLarge)
             .searchable()
-            .without_block_numbers()
             .block_icons()
             .block_previews();
         let schema = serde_json::to_value(builder.spec.to_schema()).unwrap();
@@ -848,22 +783,8 @@ mod tests {
         );
         assert_eq!(schema["blocks"][1]["maxItems"], json!(2));
         assert_eq!(
-            (
-                &schema["blockPickerColumns"],
-                &schema["blockPickerWidth"],
-                &schema["searchable"],
-                &schema["withoutBlockNumbers"],
-                &schema["blockIcons"],
-                &schema["blockPreviews"],
-            ),
-            (
-                &json!({ "default": 1, "md": 2 }),
-                &json!("2xl"),
-                &json!(true),
-                &json!(true),
-                &json!(true),
-                &json!(true)
-            )
+            (&schema["searchable"], &schema["blockIcons"], &schema["blockPreviews"],),
+            (&json!(true), &json!(true), &json!(true))
         );
     }
 

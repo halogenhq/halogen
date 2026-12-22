@@ -129,7 +129,6 @@ type Select struct {
 	optionLabel        *decorator
 	optionsLimit       int
 	reorderable        bool
-	withoutWrapping    bool
 	withoutPlaceholder bool
 	// The records of the model that another field of the form names.
 	morph                  *bind.Morph
@@ -645,13 +644,6 @@ func (s *Select) Position(position schema.SelectPosition) *Select {
 	return s
 }
 
-// WithoutOptionLabelWrapping keeps each option's label on one line.
-func (s *Select) WithoutOptionLabelWrapping() *Select {
-	s.withoutWrapping = true
-
-	return s
-}
-
 // WithoutSelectablePlaceholder doesn't let the user choose the placeholder
 // to clear the choice.
 func (s *Select) WithoutSelectablePlaceholder() *Select {
@@ -983,7 +975,6 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		&sel.Nullable:                     isNullable(column.Type) && s.link == nil,
 		&sel.Reorderable:                  s.reorderable,
 		&sel.DistinctSiblingOptions:       s.distinctSiblingOptions,
-		&sel.WithoutOptionLabelWrapping:   s.withoutWrapping,
 		&sel.WithoutSelectablePlaceholder: s.withoutPlaceholder,
 	})
 	for value, text := range map[**string]string{

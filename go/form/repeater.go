@@ -103,7 +103,6 @@ type listCounts struct {
 type list struct {
 	listCounts
 	addActionLabel             string
-	addActionAlignment         schema.Alignment
 	addBetween                 bool
 	withoutAdding              bool
 	withoutDeleting            bool
@@ -152,7 +151,6 @@ type Repeater struct {
 	defaultItems  int
 	itemLabel     func(probe *bind.Probe) (bind.Field, error)
 	itemNumbers   bool
-	withoutTrunc  bool
 	extraActions  func(probe *bind.Probe) []Action
 	problems      []error
 	columnsSet    bool
@@ -281,27 +279,11 @@ func (r *Repeater) ItemNumbers() *Repeater {
 	return r
 }
 
-// WithoutItemLabelTruncation lets a long heading of an item wrap rather than
-// cut it to one line.
-func (r *Repeater) WithoutItemLabelTruncation() *Repeater {
-	r.withoutTrunc = true
-
-	return r
-}
-
 // AddActionLabel sets the label of the button that adds an item.
 func (r *Repeater) AddActionLabel[T i18n.Words](label T) *Repeater {
 	var key *i18n.Label
 	r.addActionLabel, key = messages.WordsOf(label)
 	r.set("addActionLabel", key)
-
-	return r
-}
-
-// AddActionAlignment sets where the button that adds an item sits under the
-// list.
-func (r *Repeater) AddActionAlignment(alignment schema.Alignment) *Repeater {
-	r.addActionAlignment = alignment
 
 	return r
 }
@@ -464,14 +446,13 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		return schema.Component{}, nil, err
 	}
 	repeater := &schema.Repeater{
-		FieldBase:          resolved.base,
-		Children:           form.components,
-		Columns:            items.columns,
-		Grid:               r.grid,
-		ItemLabel:          itemLabel,
-		AddActionLabel:     optional.Of(r.addActionLabel),
-		AddActionAlignment: r.addActionAlignment,
-		ExtraItemActions:   extra,
+		FieldBase:        resolved.base,
+		Children:         form.components,
+		Columns:          items.columns,
+		Grid:             r.grid,
+		ItemLabel:        itemLabel,
+		AddActionLabel:   optional.Of(r.addActionLabel),
+		ExtraItemActions: extra,
 	}
 	r.flags(&listFlags{
 		addBetween: &repeater.AddBetween, withoutAdding: &repeater.WithoutAdding, withoutDeleting: &repeater.WithoutDeleting,
@@ -480,9 +461,6 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		collapsible: &repeater.Collapsible, collapsed: &repeater.Collapsed,
 	})
 	setFlags(map[**bool]bool{&repeater.ItemNumbers: r.itemNumbers, &repeater.Compact: r.compact, &repeater.Simple: r.simple})
-	if r.withoutTrunc {
-		repeater.WithoutItemLabelTruncation = new(true)
-	}
 	for value, count := range map[**int]int{&repeater.MinItems: r.minItems, &repeater.MaxItems: r.maxItems, &repeater.DefaultItems: r.defaultItems} {
 		if count > 0 {
 			*value = new(count)

@@ -85,7 +85,6 @@ export type RowsContextValue = {
     panelPath: string;
     // A card's links take the focus themselves, since a card has no row to take it.
     focusableLinks: boolean;
-    newTab: boolean;
     // `null` where the user may not change the record.
     edit: (row: RowState, column: string) => CellEdit | null;
     columnAction: (row: RowState, name: string, selected?: SelectedRecords) => ColumnAction | null;
@@ -151,12 +150,7 @@ function valueCell(
             )
           : target && column.name === recordLinkColumn(rows.linkColumns, record)
             ? (content: ReactNode) => (
-                  <RowLink
-                      target={target}
-                      panelPath={rows.panelPath}
-                      focusable={rows.focusableLinks}
-                      newTab={rows.newTab}
-                  >
+                  <RowLink target={target} panelPath={rows.panelPath} focusable={rows.focusableLinks}>
                       {content}
                   </RowLink>
               )
@@ -349,22 +343,16 @@ type RowLinkProps = {
     target: RowTarget;
     panelPath: string;
     focusable: boolean;
-    newTab: boolean;
     children: ReactNode;
 };
 
 // Out of the tab order where the row takes the focus. A panel link prefetches on mousedown, which a pointer sweeping
 // across the rows never starts; any other may lead to a page that isn't Inertia's, so it is a plain link.
-function RowLink({ target, panelPath, focusable, newTab, children }: RowLinkProps) {
+function RowLink({ target, panelPath, focusable, children }: RowLinkProps) {
     const tabIndex = focusable ? undefined : -1;
-    if (newTab || !isPanelUrl(target.url, panelPath))
+    if (!isPanelUrl(target.url, panelPath))
         return (
-            <a
-                href={target.url}
-                tabIndex={tabIndex}
-                data-row-link=""
-                {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-            >
+            <a href={target.url} tabIndex={tabIndex} data-row-link="">
                 {children}
             </a>
         );

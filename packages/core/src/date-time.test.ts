@@ -60,14 +60,8 @@ describe('a date and time picker', () => {
     });
 
     it('lists the stepped times within the bounds', () => {
-        expect(steppedTimes(6, 30, '06:00:00', '18:00:00')).toEqual([
-            '06:00:00',
-            '06:30:00',
-            '12:00:00',
-            '12:30:00',
-            '18:00:00',
-        ]);
-        expect(steppedTimes(12, 60)).toEqual(['00:00:00', '12:00:00']);
+        expect(steppedTimes(30, '06:00:00', '07:30:00')).toEqual(['06:00:00', '06:30:00', '07:00:00', '07:30:00']);
+        expect(steppedTimes(15)).toHaveLength(96);
         expect(withSeconds('17:05')).toBe('17:05:00');
         expect(withSeconds('17:05:09.250')).toBe('17:05:09');
     });

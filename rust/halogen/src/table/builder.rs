@@ -193,12 +193,6 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Opens each row's URL in a new tab, for a table whose rows lead outside the panel.
-    pub fn open_record_url_in_new_tab(mut self) -> Self {
-        self.spec.open_record_url_in_new_tab = true;
-        self
-    }
-
     /// Tints the row of each record in the color that `color` gives it, or leaves it as it is for
     /// `None`, as spam comments show in danger. The color is one of the design system's, so that the
     /// tint holds its contrast in both themes.

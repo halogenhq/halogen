@@ -79,7 +79,6 @@ pub mod usage_2 {
 pub mod options {
     use halogen::Icon;
     use halogen::form::*;
-    use halogen::schema::Alignment;
 
     use super::usage::{banner_fields, product_fields, text_fields};
     use crate::models::{Category, PageBlock};
@@ -113,21 +112,6 @@ pub mod options {
         ))
     }
 
-    pub fn without_block_numbers(form: Form<Category>) -> Form<Category> {
-        form.components((
-            //#region forms/repeater/builder-numbers
-            Builder::new(Category::page)
-                .block(PageBlock::text, text_fields)
-                .block(
-                    PageBlock::product.label("Product that the team recommends"),
-                    product_fields,
-                )
-                .without_block_numbers()
-                .without_block_label_truncation(),
-            //#endregion forms/repeater/builder-numbers
-        ))
-    }
-
     pub fn previews(form: Form<Category>) -> Form<Category> {
         form.components((
             //#region forms/repeater/builder-previews
@@ -136,19 +120,6 @@ pub mod options {
                 .block(PageBlock::product, product_fields)
                 .block_previews(),
             //#endregion forms/repeater/builder-previews
-        ))
-    }
-
-    pub fn picker(form: Form<Category>) -> Form<Category> {
-        form.components((
-            //#region forms/repeater/builder-5
-            Builder::new(Category::page)
-                .block(PageBlock::banner.icon(Icon::Image), banner_fields)
-                .block(PageBlock::text.icon(Icon::Type), text_fields)
-                .block(PageBlock::product.icon(Icon::Package), product_fields)
-                .block_picker_columns(2)
-                .block_picker_width(Width::Large),
-            //#endregion forms/repeater/builder-5
         ))
     }
 
@@ -206,7 +177,6 @@ pub mod options {
                 .block(PageBlock::text, text_fields)
                 .block(PageBlock::product, product_fields)
                 .add_action_label("Add a block")
-                .add_action_alignment(Alignment::Center)
                 .add_between(),
             //#endregion forms/repeater/builder-adding
         ))

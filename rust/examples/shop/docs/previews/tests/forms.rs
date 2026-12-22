@@ -50,14 +50,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
-            "forms/repeater/13",
-            form_scene(
-                forms_rich_fields::repeater::options::without_item_label_truncation(
-                    Form::new(),
-                ),
-            ),
-        ),
-        (
             "forms/repeater/14",
             form_scene(forms_rich_fields::repeater::options::add_action(Form::new())),
         ),
@@ -170,22 +162,8 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
-            "forms/repeater/builder-numbers",
-            form_scene(
-                forms_rich_fields::repeater::builder::options::without_block_numbers(
-                    Form::new(),
-                ),
-            ),
-        ),
-        (
             "forms/repeater/builder-previews",
             form_scene(forms_rich_fields::repeater::builder::options::previews(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/repeater/builder-5",
-            form_scene(forms_rich_fields::repeater::builder::options::picker(
                 Form::new(),
             )),
         ),
@@ -386,12 +364,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/date-time-picker/12",
             form_scene(forms_fields::date_time_picker::first_day_week::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/date-time-picker/focused-date",
-            form_scene(forms_fields::date_time_picker::focused_date::form(
                 Form::new(),
             )),
         ),

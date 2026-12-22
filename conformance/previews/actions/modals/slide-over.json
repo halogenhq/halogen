@@ -21,8 +21,7 @@
             "modalDescription": "The units go on sale as soon as you add them.",
             "modalSubmitActionLabel": "Add to stock",
             "modalWidth": "md",
-            "slideOver": true,
-            "slideOverPosition": "start"
+            "slideOver": true
         }
     ],
     "open": "restock",

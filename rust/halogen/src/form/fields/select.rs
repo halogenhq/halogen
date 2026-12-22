@@ -732,12 +732,6 @@ impl<M, V, R> Select<M, V, R> {
         self
     }
 
-    /// Cuts an option's label that is wider than the list short, rather than wrapping it.
-    pub fn without_option_label_wrapping(mut self) -> Self {
-        self.spec.presentation.without_option_label_wrapping = true;
-        self
-    }
-
     /// Shows text before the select, such as a unit's sign. It isn't part of the value.
     pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
         self.spec.words.prefix = Some(prefix.into());
@@ -2436,7 +2430,6 @@ mod tests {
             .empty_message("No tags yet.")
             .without_selectable_placeholder()
             .position(SelectPosition::Top)
-            .without_option_label_wrapping()
             .prefix("#")
             .suffix_icon(Icon::Tag)
             .reorderable();
@@ -2445,7 +2438,6 @@ mod tests {
         assert_eq!(schema["emptyMessage"], "No tags yet.");
         assert_eq!(schema["withoutSelectablePlaceholder"], true);
         assert_eq!(schema["position"], "top");
-        assert_eq!(schema["withoutOptionLabelWrapping"], true);
         assert_eq!(schema["prefix"], "#");
         assert_eq!(schema["suffixIcon"], "tag");
         assert_eq!(schema["reorderable"], true);

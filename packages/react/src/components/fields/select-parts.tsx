@@ -187,7 +187,7 @@ export function Chips({
 export function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabled: (key: string) => boolean }) {
     const item = (option: SelectOption) => (
         <SelectItem key={option.value} value={option.value} disabled={isDisabled(option.value)}>
-            <OptionContent option={option} wrap={choice.wrap} />
+            <OptionContent option={option} />
         </SelectItem>
     );
     if (choice.options.length === 0) {
@@ -238,7 +238,7 @@ export function Options({
     const { messages } = choice;
     const item = (option: SelectOption) => (
         <ComboboxItem key={option.value} value={option.value} label={option.label} disabled={isDisabled(option.value)}>
-            <OptionContent option={option} wrap={choice.wrap} />
+            <OptionContent option={option} />
         </ComboboxItem>
     );
     return (
@@ -275,16 +275,14 @@ export function Options({
     );
 }
 
-function OptionContent({ option, wrap }: { option: SelectOption; wrap: boolean }) {
-    if (!option.image && !option.icon && !option.description) {
-        return wrap ? option.label : <span className="truncate">{option.label}</span>;
-    }
+function OptionContent({ option }: { option: SelectOption }) {
+    if (!option.image && !option.icon && !option.description) return option.label;
     return (
         <span className="flex min-w-0 items-center gap-2">
             {option.image && <img src={option.image} alt="" className="size-6 shrink-0 rounded-full object-cover" />}
             {option.icon && <Icon name={option.icon} aria-hidden="true" className="size-4 shrink-0" />}
             <span className="flex min-w-0 flex-col">
-                <span className={wrap ? undefined : 'truncate'}>{option.label}</span>
+                <span>{option.label}</span>
                 {option.description && <span className="text-xs text-muted-foreground">{option.description}</span>}
             </span>
         </span>

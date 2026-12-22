@@ -166,7 +166,7 @@ describe('BuilderField', () => {
             { ...builder.blocks[0], icon: 'heading', group: 'Text' },
             { ...builder.blocks[1], icon: 'space', maxItems: 1 },
         ];
-        await renderForm({ id: 1, content: [gap] }, {}, { ...builder, blocks, blockPickerColumns: { sm: 2 } });
+        await renderForm({ id: 1, content: [gap] }, {}, { ...builder, blocks });
         fireEvent.click(screen.getByRole('button', { name: 'Add to Content' }));
         const heading = await screen.findByRole('menuitem', { name: 'Heading' });
         expect(heading.querySelector('svg')).not.toBeNull();
@@ -212,14 +212,10 @@ describe('BuilderField', () => {
         await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
     });
 
-    it('heads a block without its position, after its icon, when told', async () => {
+    it("heads a block with its type's icon when told", async () => {
         const blocks = [builder.blocks[0], { ...builder.blocks[1], icon: 'space' }];
-        await renderForm(
-            { id: 1, content: [gap] },
-            {},
-            { ...builder, blocks, withoutBlockNumbers: true, blockIcons: true },
-        );
-        const spacer = screen.getByRole('group', { name: 'Spacer' });
+        await renderForm({ id: 1, content: [gap] }, {}, { ...builder, blocks, blockIcons: true });
+        const spacer = screen.getByRole('group', { name: 'Spacer 1' });
         expect(spacer.querySelector('svg')).not.toBeNull();
     });
 

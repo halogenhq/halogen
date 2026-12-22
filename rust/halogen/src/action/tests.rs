@@ -1238,7 +1238,6 @@ fn a_group_holds_sections_of_its_own() {
                 .add::<Publish>()
                 .group(ActionGroup::new().label("Danger zone").add::<Archive>())
                 .dropdown_placement(schema::DropdownPlacement::TopEnd)
-                .dropdown_width(crate::Width::Small)
                 .max_height(240),
         ),
     );
@@ -1247,7 +1246,6 @@ fn a_group_holds_sections_of_its_own() {
     assert_eq!(schema[0]["group"][1]["label"], json!("Danger zone"));
     assert_eq!(schema[0]["group"][1]["group"][0]["name"], json!("archive"));
     assert_eq!(schema[0]["dropdownPlacement"], json!("top-end"));
-    assert_eq!(schema[0]["dropdownWidth"], json!("sm"));
     assert_eq!(schema[0]["maxHeight"], json!(240));
     assert!(actions.find("archive").is_ok());
     let states = serde_json::to_value(ready(actions.states(&(), &record("mine"))).unwrap()).unwrap();

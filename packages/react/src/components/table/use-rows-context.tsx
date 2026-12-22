@@ -207,7 +207,6 @@ export function useRowsContext({
             withoutLinks,
             panelPath,
             focusableLinks: cards,
-            newTab: resource.table.openRecordUrlInNewTab === true,
             columnAction: (row, name, selected) => {
                 const action = tableActions.find((candidate) => candidate.name === name);
                 const { states, run } = recordActionRun(runOf(row, selected), t);

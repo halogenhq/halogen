@@ -2,20 +2,18 @@ import {
     isObject,
     errorId,
     initialValues,
-    MAX_WIDTHS,
     shownFields,
     type Builder,
     type BuilderBlock,
     type FormValues,
 } from '@halogenhq/core';
-import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
+import { gridColumns } from '@halogenhq/core/grid';
 import { PencilIcon, PlusIcon } from 'lucide-react';
-import { cloneElement, useId, useMemo, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useId, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import {
     AddButton,
-    addAlignment,
     ItemActions,
     ItemButton,
     ItemList,
@@ -83,9 +81,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
     const headingOf = (index: number) => {
         const type = types[index];
         const name = blocks.find((block) => block.name === type)?.label ?? type;
-        return component.withoutBlockNumbers
-            ? name
-            : t('forms.fields.builder.item', { label: name, position: index + 1 });
+        return t('forms.fields.builder.item', { label: name, position: index + 1 });
     };
     // Adds the builder's only type, or opens the picker.
     const adder = (index: number, trigger: ReactElement<{ onClick?: () => void }>, face: ReactNode) =>
@@ -157,11 +153,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                 {count > 0 && body}
                 {can.add &&
                     (blocks.length === 1 ? (
-                        <AddButton
-                            id={count === 0 ? id : undefined}
-                            alignment={component.addActionAlignment}
-                            onClick={() => add(count)(blocks[0])}
-                        >
+                        <AddButton id={count === 0 ? id : undefined} onClick={() => add(count)(blocks[0])}>
                             {addLabel}
                         </AddButton>
                     ) : (
@@ -171,11 +163,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className={cn(
-                                    'h-control-sm w-fit',
-                                    addAlignment(component.addActionAlignment),
-                                    controlSurface,
-                                )}
+                                className={cn('h-control-sm w-fit', controlSurface)}
                                 id={count === 0 ? id : undefined}
                             />,
                             <>
@@ -250,7 +238,6 @@ function BlockItem({
             }
             collapsible={!!component.collapsible}
             collapsed={collapsed}
-            truncate={!component.withoutBlockLabelTruncation}
             invalid={invalid}
             error={error}
             errorId={errorId(id)}
@@ -298,9 +285,6 @@ function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps)
     const announcement = useListAnnouncement();
     const [open, setOpen] = useState(false);
     const groups = blockGroups(component.blocks);
-    const layout = choiceLayout(gridColumns(component.blockPickerColumns ?? {}));
-    const width = component.blockPickerWidth;
-    const content = width ? cn('w-screen-inset', MAX_WIDTHS[width]) : 'min-w-56';
     const option = (block: BuilderBlock) => (
         <>
             {block.icon && <Icon name={block.icon} aria-hidden="true" />}
@@ -312,25 +296,19 @@ function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps)
         return (
             <DropdownMenu>
                 <DropdownMenuTrigger render={trigger}>{face}</DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className={content}>
+                <DropdownMenuContent align="start" className="min-w-56">
                     {groups.map(({ heading, blocks }) => (
                         <DropdownMenuGroup key={heading ?? ''}>
                             {heading && <DropdownMenuLabel>{heading}</DropdownMenuLabel>}
-                            <div
-                                role="none"
-                                className={cn(layout.className, 'gap-1')}
-                                style={layout.style as CSSProperties}
-                            >
-                                {blocks.map((block) => (
-                                    <DropdownMenuItem
-                                        key={block.name}
-                                        disabled={!offered(block)}
-                                        onSelect={() => onPick(block)}
-                                    >
-                                        {option(block)}
-                                    </DropdownMenuItem>
-                                ))}
-                            </div>
+                            {blocks.map((block) => (
+                                <DropdownMenuItem
+                                    key={block.name}
+                                    disabled={!offered(block)}
+                                    onSelect={() => onPick(block)}
+                                >
+                                    {option(block)}
+                                </DropdownMenuItem>
+                            ))}
                         </DropdownMenuGroup>
                     ))}
                 </DropdownMenuContent>
@@ -341,7 +319,7 @@ function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps)
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger render={trigger}>{face}</PopoverTrigger>
-            <PopoverContent align="start" className={cn(content, 'p-0')}>
+            <PopoverContent align="start" className="min-w-56 p-0">
                 <Command announcement={announcement}>
                     <CommandInput
                         aria-label={t('forms.fields.builder.search')}
@@ -350,12 +328,7 @@ function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps)
                     <CommandEmpty>{t('forms.fields.builder.empty')}</CommandEmpty>
                     <CommandList>
                         {groups.map(({ heading, blocks }) => (
-                            <CommandGroup
-                                key={heading ?? ''}
-                                heading={heading}
-                                className={cn(layout.className, 'gap-1', heading && '[&>:first-child]:col-span-full')}
-                                style={layout.style as CSSProperties}
-                            >
+                            <CommandGroup key={heading ?? ''} heading={heading}>
                                 {blocks.map((block) => (
                                     <CommandItem
                                         key={block.name}

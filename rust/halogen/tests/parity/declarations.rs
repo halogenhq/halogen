@@ -1016,9 +1016,7 @@ fn date_time_picker_calendar() -> Vec<Built> {
                         .prefix_icon(Icon::Calendar),
                     DatePicker::new(Post::embargo_on)
                         .first_day_of_week(Weekday::Monday)
-                        .disabled_dates([civil::date(2026, 12, 25)])
-                        .default_focused_date(civil::date(2026, 12, 1))
-                        .without_closing_on_date_selection(),
+                        .disabled_dates([civil::date(2026, 12, 25)]),
                     DateTimePicker::new(Post::created_at).native().disabled(),
                 ))
                 .to_schema(),
@@ -1291,11 +1289,8 @@ fn list_items() -> Vec<Built> {
                     .block(ContentBlock::figure.icon(Icon::Image).group("Media"), |block| {
                         block.components((TextInput::new(Figure::caption),))
                     })
-                    .block_picker_columns(2)
-                    .block_picker_width(Width::Large)
                     .searchable()
                     .block_icons()
-                    .without_block_numbers()
                     .add_action_label("Add a block"),))
                 .to_schema(),
         ),
@@ -1352,11 +1347,9 @@ fn list_modes() -> Vec<Built> {
                     .grid(2)
                     .item_label(Credit::name)
                     .item_numbers()
-                    .without_item_label_truncation()
                     .reorderable_with_buttons()
                     .requires_delete_confirmation()
-                    .extra_item_actions([ClientAction::copy("Copy name", Credit::name)])
-                    .add_action_alignment(Alignment::End),))
+                    .extra_item_actions([ClientAction::copy("Copy name", Credit::name)]),))
                 .to_schema(),
         ),
         Built::form(
@@ -1382,10 +1375,8 @@ fn list_modes() -> Vec<Built> {
                         block.components((TextInput::new(Quote::text),))
                     })
                     .add_between()
-                    .add_action_alignment(Alignment::Center)
                     .reorderable_with_buttons()
-                    .requires_delete_confirmation()
-                    .without_block_label_truncation(),))
+                    .requires_delete_confirmation(),))
                 .to_schema(),
         ),
         Built::form(
@@ -2573,7 +2564,6 @@ fn action_presentation() -> Vec<Built> {
                     .add::<Duplicate>()
                     .group(ActionGroup::new().label("Danger zone").add::<Unpublish>())
                     .dropdown_placement(DropdownPlacement::TopStart)
-                    .dropdown_width(Width::Small)
                     .max_height(240),
             ),
         )),
@@ -3054,7 +3044,6 @@ fn select_choices() -> Vec<Built> {
                     .searchable()
                     .empty_message("No such status.")
                     .position(SelectPosition::Top)
-                    .without_option_label_wrapping()
                     .prefix("Now")
                     .suffix_icon(Icon::Info),))
                 .to_schema(),

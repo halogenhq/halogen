@@ -4,7 +4,7 @@ use super::ActionDefinition;
 use crate::entries::{Infolist, InfolistAccess, InfolistSpec};
 use crate::i18n::Label;
 use crate::resource::{ErasedRecord, RecordFn};
-use crate::schema::{self, Alignment, SlideOverPosition};
+use crate::schema;
 use crate::{Color, Icon, Width};
 
 #[derive(Default)]
@@ -15,12 +15,8 @@ pub(super) struct Modal {
     icon: Option<Icon>,
     icon_color: Option<Color>,
     width: Option<Width>,
-    alignment: Option<Alignment>,
-    sticky_header: bool,
-    sticky_footer: bool,
     without_closing_by_clicking_away: bool,
     slide_over: bool,
-    slide_over_position: Option<SlideOverPosition>,
 }
 
 impl Modal {
@@ -35,12 +31,8 @@ impl Modal {
         action.modal_icon = self.icon;
         action.modal_icon_color = self.icon_color;
         action.modal_width = self.width;
-        action.modal_alignment = self.alignment;
-        action.sticky_modal_header = self.sticky_header;
-        action.sticky_modal_footer = self.sticky_footer;
         action.without_closing_by_clicking_away = self.without_closing_by_clicking_away;
         action.slide_over = self.slide_over;
-        action.slide_over_position = self.slide_over_position;
     }
 }
 
@@ -173,28 +165,6 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// Aligns the modal's icon, heading and description, and its buttons: [`Alignment::Center`] for a
-    /// short confirmation, [`Alignment::Start`] or [`Alignment::End`]. It defaults to the center for a
-    /// modal of [`Width::Small`], and to the start otherwise, with the buttons at the end.
-    pub fn modal_alignment(mut self, alignment: Alignment) -> Self {
-        self.spec.modal.alignment = Some(alignment);
-        self
-    }
-
-    /// Keeps the modal's heading in view while a long content scrolls under it, as a slide-over's
-    /// stays.
-    pub fn sticky_modal_header(mut self) -> Self {
-        self.spec.modal.sticky_header = true;
-        self
-    }
-
-    /// Keeps the modal's buttons in view while a long content scrolls above them, as a slide-over's
-    /// stay.
-    pub fn sticky_modal_footer(mut self) -> Self {
-        self.spec.modal.sticky_footer = true;
-        self
-    }
-
     /// Leaves the modal open when the user clicks outside it, for a form that would be costly to
     /// fill again. Escape, the close button and Cancel still close it.
     pub fn without_closing_by_clicking_away(mut self) -> Self {
@@ -206,14 +176,6 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// a long form.
     pub fn slide_over(mut self) -> Self {
         self.spec.modal.slide_over = true;
-        self
-    }
-
-    /// Slides the modal over from `position`, such as [`SlideOverPosition::Start`] for an action
-    /// that the start of a row triggers, rather than from the end of the page.
-    pub fn slide_over_position(mut self, position: SlideOverPosition) -> Self {
-        self.spec.modal.slide_over = true;
-        self.spec.modal.slide_over_position = Some(position);
         self
     }
 }
@@ -237,11 +199,8 @@ mod tests {
             .modal_icon(Icon::Send)
             .modal_icon_color(Color::Success)
             .modal_width(Width::Large)
-            .modal_alignment(Alignment::Center)
-            .sticky_modal_header()
-            .sticky_modal_footer()
             .without_closing_by_clicking_away()
-            .slide_over_position(SlideOverPosition::Start);
+            .slide_over();
         let schema = serde_json::to_value(definition.spec.to_schema("publish")).unwrap();
         assert_eq!(schema["modalHeading"], json!("Publish the post?"));
         assert_eq!(schema["modalDescription"], json!("Readers see it at once."));
@@ -249,12 +208,8 @@ mod tests {
         assert_eq!(schema["modalIcon"], json!("send"));
         assert_eq!(schema["modalIconColor"], json!("success"));
         assert_eq!(schema["modalWidth"], json!("lg"));
-        assert_eq!(schema["modalAlignment"], json!("center"));
-        assert_eq!(schema["stickyModalHeader"], json!(true));
-        assert_eq!(schema["stickyModalFooter"], json!(true));
         assert_eq!(schema["withoutClosingByClickingAway"], json!(true));
         assert_eq!(schema["slideOver"], json!(true));
-        assert_eq!(schema["slideOverPosition"], json!("start"));
     }
 
     #[test]
@@ -267,12 +222,8 @@ mod tests {
             "modalIcon",
             "modalIconColor",
             "modalWidth",
-            "modalAlignment",
-            "stickyModalHeader",
-            "stickyModalFooter",
             "withoutClosingByClickingAway",
             "slideOver",
-            "slideOverPosition",
             "modalContent",
             "recordModal",
         ] {

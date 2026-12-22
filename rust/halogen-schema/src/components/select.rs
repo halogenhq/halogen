@@ -68,9 +68,6 @@ pub struct Select {
     /// The side that the list opens on. Without one, it opens below, or above where there is no room
     /// below.
     pub position: Option<SelectPosition>,
-    /// Whether an option's label that is wider than the list is cut short rather than wrapped.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub without_option_label_wrapping: bool,
     /// Text shown before the select.
     pub prefix: Option<String>,
     /// Text shown after the select.
@@ -358,7 +355,6 @@ mod tests {
             empty_message: Some("No reviewers found.".into()),
             without_selectable_placeholder: true,
             position: Some(SelectPosition::Top),
-            without_option_label_wrapping: true,
             prefix_icon: Some(Icon::User),
             create_option_form: true,
             table_select: true,
@@ -377,7 +373,6 @@ mod tests {
         assert_eq!(reviewer["searchDebounce"], 500);
         assert_eq!(reviewer["position"], "top");
         assert_eq!(reviewer["withoutSelectablePlaceholder"], true);
-        assert_eq!(reviewer["withoutOptionLabelWrapping"], true);
         assert_eq!(reviewer["createOptionForm"], true);
         assert_eq!(reviewer["tableSelect"], true);
         assert!(reviewer.get("editOptionForm").is_none());

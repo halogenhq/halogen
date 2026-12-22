@@ -31,7 +31,6 @@
                         "searchable": true,
                         "emptyMessage": "No such status.",
                         "position": "top",
-                        "withoutOptionLabelWrapping": true,
                         "prefix": "Now"
                     }
                 ]

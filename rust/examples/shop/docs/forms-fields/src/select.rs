@@ -396,20 +396,6 @@ pub mod placeholder {
     }
 }
 
-pub mod wrapping {
-    use crate::models::Customer;
-    use halogen::form::{Form, Select};
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            //#region forms/select/wrapping
-            Select::new(Customer::newsletters)
-                .enum_options()
-                .without_option_label_wrapping(),
-            //#endregion forms/select/wrapping
-        ))
-    }
-}
-
 pub mod max_items_for_processing {
     use crate::models::Customer;
     use halogen::form::{Form, Select};

@@ -212,9 +212,6 @@ pub struct Table {
     pub empty_state_component: Option<EmptyStateComponent>,
     /// What a click on a row does: it opens the row's URL without one.
     pub record_click: Option<RecordClick>,
-    /// Whether a row's URL opens in a new tab.
-    #[serde(default, skip_serializing_if = "components::is_false")]
-    pub open_record_url_in_new_tab: bool,
     /// What an expanded row shows of its record, whose entries load as the row expands.
     pub expansion: Option<Infolist>,
     /// Whether expanding a row collapses the one expanded before.

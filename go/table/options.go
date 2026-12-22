@@ -24,7 +24,6 @@ type presentation struct {
 	columnBorders          bool
 	withoutStackedOnMobile bool
 	recordClick            schema.RecordClick
-	openInNewTab           bool
 	expansion              *entries.Infolist
 	expandSingle           bool
 	selectable             bool
@@ -100,14 +99,6 @@ func (t *Table) WithoutStackedOnMobile() *Table {
 // record's View page in a modal.
 func (t *Table) RecordClick(click schema.RecordClick) *Table {
 	t.recordClick = click
-
-	return t
-}
-
-// OpenRecordURLInNewTab opens each row's URL in a new tab, for a table whose
-// rows lead outside the panel.
-func (t *Table) OpenRecordURLInNewTab() *Table {
-	t.openInNewTab = true
 
 	return t
 }
@@ -221,7 +212,6 @@ func (t *Table) present(table *schema.Table, names map[Column]string) {
 		&table.Striped:                 p.striped,
 		&table.ColumnBorders:           p.columnBorders,
 		&table.WithoutStackedOnMobile:  p.withoutStackedOnMobile,
-		&table.OpenRecordURLInNewTab:   p.openInNewTab,
 		&table.ExpandSingle:            p.expandSingle,
 		&table.Selectable:              p.selectable,
 		&table.WithoutQueryPersistence: p.withoutPersistence,

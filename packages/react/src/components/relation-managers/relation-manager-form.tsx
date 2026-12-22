@@ -101,7 +101,7 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
 
     if (action?.slideOver) {
         const rtl = document.documentElement.dir === 'rtl';
-        const side = (action.slideOverPosition === 'start') !== rtl ? 'left' : 'right';
+        const side = rtl ? 'left' : 'right';
         return (
             <Sheet {...root}>
                 <SheetContent side={side} className={modalWidth(action.modalWidth, 'md')}>

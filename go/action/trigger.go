@@ -173,12 +173,8 @@ type modal[T any] struct {
 	icon                         schema.Icon
 	iconColor                    schema.Color
 	width                        schema.Width
-	alignment                    schema.Alignment
-	stickyHeader                 bool
-	stickyFooter                 bool
 	withoutClosingByClickingAway bool
 	slideOver                    bool
-	slideOverPosition            schema.SlideOverPosition
 }
 
 // ModalHeading sets the modal's heading in place of the action's label.
@@ -224,27 +220,6 @@ func (m *modal[T]) ModalWidth(width schema.Width) T {
 	return m.self
 }
 
-// ModalAlignment aligns the modal's heading, description and buttons.
-func (m *modal[T]) ModalAlignment(alignment schema.Alignment) T {
-	m.alignment = alignment
-
-	return m.self
-}
-
-// StickyModalHeader keeps the modal's header in view as its content scrolls.
-func (m *modal[T]) StickyModalHeader() T {
-	m.stickyHeader = true
-
-	return m.self
-}
-
-// StickyModalFooter keeps the modal's footer in view as its content scrolls.
-func (m *modal[T]) StickyModalFooter() T {
-	m.stickyFooter = true
-
-	return m.self
-}
-
 // WithoutClosingByClickingAway keeps the modal open when the user clicks
 // outside it.
 func (m *modal[T]) WithoutClosingByClickingAway() T {
@@ -256,14 +231,6 @@ func (m *modal[T]) WithoutClosingByClickingAway() T {
 // SlideOver opens the modal as a panel that slides in from the page's side.
 func (m *modal[T]) SlideOver() T {
 	m.slideOver = true
-
-	return m.self
-}
-
-// SlideOverPosition sets the side of the page that the slide-over enters
-// from.
-func (m *modal[T]) SlideOverPosition(position schema.SlideOverPosition) T {
-	m.slideOverPosition = position
 
 	return m.self
 }
@@ -295,10 +262,6 @@ func (m *modal[T]) apply(bound *bind.Action) {
 	set(&action.ModalIcon, m.icon)
 	set(&action.ModalIconColor, m.iconColor)
 	set(&action.ModalWidth, m.width)
-	set(&action.ModalAlignment, m.alignment)
-	set(&action.SlideOverPosition, m.slideOverPosition)
-	flag(&action.StickyModalHeader, m.stickyHeader)
-	flag(&action.StickyModalFooter, m.stickyFooter)
 	flag(&action.WithoutClosingByClickingAway, m.withoutClosingByClickingAway)
 	flag(&action.SlideOver, m.slideOver)
 	if action.ModalWidth != "" {

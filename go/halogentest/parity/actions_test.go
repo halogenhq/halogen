@@ -10,7 +10,6 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest/conformance"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
@@ -219,7 +218,7 @@ func actionPresentation(t testing.TB) []conformance.Parts {
 		{Resource: new(actionsOf(t, onRows(action.NewActionGroup(
 			action.NewRecordAction(Duplicate{}),
 			action.NewActionGroup(action.NewRecordAction(Unpublish{})).Label("Danger zone"),
-		).DropdownPlacement(schema.DropdownPlacementTopStart).DropdownWidth(schema.WidthSM).MaxHeight(240))))},
+		).DropdownPlacement(schema.DropdownPlacementTopStart).MaxHeight(240))))},
 		{Resource: new(actionsOf(t, onRows(action.NewActionGroup(action.NewRecordAction(Pin{}), action.NewRecordAction(Archive{})).ButtonGroup())))},
 	}
 }

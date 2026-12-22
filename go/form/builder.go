@@ -32,14 +32,10 @@ type Builder struct {
 
 	blockProps func(ctx context.Context) (map[string]any, error)
 
-	blocks             []*BuilderBlock
-	blockPickerColumns *schema.Responsive[int]
-	blockPickerWidth   schema.Width
-	searchable         bool
-	blockIcons         bool
-	withoutNumbers     bool
-	withoutTrunc       bool
-	blockPreviews      bool
+	blocks        []*BuilderBlock
+	searchable    bool
+	blockIcons    bool
+	blockPreviews bool
 }
 
 // NewBuilder returns a builder of the blocks of field, a pointer to a field
@@ -93,14 +89,6 @@ func (b *Builder) AddActionLabel[T i18n.Words](label T) *Builder {
 	var key *i18n.Label
 	b.addActionLabel, key = messages.WordsOf(label)
 	b.set("addActionLabel", key)
-
-	return b
-}
-
-// AddActionAlignment sets where the button that adds a block sits under the
-// list.
-func (b *Builder) AddActionAlignment(alignment schema.Alignment) *Builder {
-	b.addActionAlignment = alignment
 
 	return b
 }
@@ -170,22 +158,6 @@ func (b *Builder) Collapsed() *Builder {
 	return b
 }
 
-// BlockPickerColumns lays the picker of the types of block out in as many of
-// columns as it fits, one unless set.
-func (b *Builder) BlockPickerColumns(columns int) *Builder {
-	b.blockPickerColumns = new(grid.Columns(columns))
-
-	return b
-}
-
-// BlockPickerWidth sets how wide the picker of the types of block is at
-// most.
-func (b *Builder) BlockPickerWidth(width schema.Width) *Builder {
-	b.blockPickerWidth = width
-
-	return b
-}
-
 // Searchable lets the user filter the picker's types of block by label as
 // they type.
 func (b *Builder) Searchable() *Builder {
@@ -198,21 +170,6 @@ func (b *Builder) Searchable() *Builder {
 // picker shows anyway.
 func (b *Builder) BlockIcons() *Builder {
 	b.blockIcons = true
-
-	return b
-}
-
-// WithoutBlockNumbers leaves each block's position out of its heading.
-func (b *Builder) WithoutBlockNumbers() *Builder {
-	b.withoutNumbers = true
-
-	return b
-}
-
-// WithoutBlockLabelTruncation lets a long heading of a block wrap rather
-// than cut it to one line.
-func (b *Builder) WithoutBlockLabelTruncation() *Builder {
-	b.withoutTrunc = true
 
 	return b
 }
@@ -299,12 +256,9 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 		return map[string]any{"blocks": shown}, nil
 	}
 	builder := &schema.Builder{
-		FieldBase:          resolved.base,
-		Blocks:             blocks,
-		AddActionLabel:     optional.Of(b.addActionLabel),
-		AddActionAlignment: b.addActionAlignment,
-		BlockPickerColumns: b.blockPickerColumns,
-		BlockPickerWidth:   b.blockPickerWidth,
+		FieldBase:      resolved.base,
+		Blocks:         blocks,
+		AddActionLabel: optional.Of(b.addActionLabel),
 	}
 	b.flags(&listFlags{
 		addBetween: &builder.AddBetween, withoutAdding: &builder.WithoutAdding, withoutDeleting: &builder.WithoutDeleting,
@@ -314,7 +268,6 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 	})
 	setFlags(map[**bool]bool{
 		&builder.Searchable: b.searchable, &builder.BlockIcons: b.blockIcons, &builder.BlockPreviews: b.blockPreviews,
-		&builder.WithoutBlockNumbers: b.withoutNumbers, &builder.WithoutBlockLabelTruncation: b.withoutTrunc,
 	})
 	for value, count := range map[**int]int{&builder.MinItems: b.minItems, &builder.MaxItems: b.maxItems} {
 		if count > 0 {

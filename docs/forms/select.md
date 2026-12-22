@@ -245,14 +245,6 @@ You may show an icon beside each option using the :rust[`icons`]:go[`Icons`] met
 
 ::include[../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/17]{meta='title="admin/order_forms.go"'}
 
-### Keeping long labels on one line
-
-By default, a long label wraps onto the next line. You may cut it short instead using the :rust[`without_option_label_wrapping`]:go[`WithoutOptionLabelWrapping`] method:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/wrapping]{meta='title="src/admin/resources/customers.rs"'}
-
-::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/wrapping]{meta='title="admin/customers.go"'}
-
 ### Opening the list above the field
 
 The list opens below the field, or above it when there isn't enough room. To always open it above, use the :rust[`position`]:go[`Position`] method:
@@ -322,5 +314,5 @@ This table lists every method on this page. A select also has the [methods that 
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc`, `DisabledOptions` | Show options the user can't select or save. |
 | Empty message | `empty_message` | `EmptyMessage` | Set the text shown when there is nothing to choose. |
 | Clearing | `without_selectable_placeholder` | `WithoutSelectablePlaceholder` | Remove the empty choice and clear button. |
-| Menu | `position`, `without_option_label_wrapping` | `Position`, `WithoutOptionLabelWrapping` | Choose the opening side or truncate labels. |
+| Menu | `position` | `Position` | Choose the opening side. |
 | Affixes | `prefix`, `suffix`, `prefix_icon`, `suffix_icon` | `Prefix`, `Suffix`, `PrefixIcon`, `SuffixIcon` | Put text or icons beside the control. |

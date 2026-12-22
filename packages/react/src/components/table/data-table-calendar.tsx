@@ -275,7 +275,7 @@ export function DataTableCalendar({
         if (!row) return;
         if (previews(row)) return onPreview(key);
         const target = targetOf(row);
-        const newTab = resource.table.openRecordUrlInNewTab || click?.metaKey || click?.ctrlKey || click?.shiftKey;
+        const newTab = click?.metaKey || click?.ctrlKey || click?.shiftKey;
         if (!target || newTab || !isPanelUrl(target.url, panelPath)) return;
         click?.preventDefault();
         router.visit(

@@ -187,19 +187,6 @@ func regions(context.Context, []string) ([]schema.SelectOption, error) {
 	return nil, nil
 }
 
-//#region forms/select/wrapping
-
-// OneLineNewslettersForm keeps each newsletter on one line.
-func OneLineNewslettersForm(c *models.Customer) *form.Form {
-	return form.New(
-		form.NewSelect(&c.Newsletters).
-			EnumOptions(models.Newsletters...).
-			WithoutOptionLabelWrapping(),
-	)
-}
-
-//#endregion forms/select/wrapping
-
 //#region forms/select/max-items-for-processing
 
 // CappedNewslettersForm refuses a request that sends more than 20.

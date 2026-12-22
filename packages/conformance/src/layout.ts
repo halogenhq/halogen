@@ -23,7 +23,6 @@ const RESPONSIVE = new Set([
     'columnOrder',
     'grid',
     'contentGrid',
-    'blockPickerColumns',
     'filtersFormColumns',
 ]);
 

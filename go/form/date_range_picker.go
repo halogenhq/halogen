@@ -171,40 +171,11 @@ func (d *DateRangePicker) FirstDayOfWeek(day time.Weekday) *DateRangePicker {
 	return d
 }
 
-// DefaultFocusedDate opens the calendar on day while the range is empty.
-func (d *DateRangePicker) DefaultFocusedDate(day date.Date) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.DefaultFocusedDate(day)
-	}
-
-	return d
-}
-
-// HoursStep makes each end's hour a multiple of step, as
-// [DateTimePicker.HoursStep] does.
-func (d *DateRangePicker) HoursStep(step int) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.HoursStep(step)
-	}
-
-	return d
-}
-
 // MinutesStep makes each end's minute a multiple of step, as
 // [DateTimePicker.MinutesStep] does.
 func (d *DateRangePicker) MinutesStep(step int) *DateRangePicker {
 	for _, picker := range d.pickers() {
 		picker.MinutesStep(step)
-	}
-
-	return d
-}
-
-// SecondsStep makes each end's second a multiple of step, as
-// [DateTimePicker.SecondsStep] does.
-func (d *DateRangePicker) SecondsStep(step int) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.SecondsStep(step)
 	}
 
 	return d
