@@ -6,9 +6,9 @@
 
 {{template "mail::button" (dict "Label" .Action "URL" .URL)}}
 
-<p>You get this email because you can read this discussion in {{config.App.Name}}.</p>
+<p>{{.Reason}}</p>
 {{end}}
 
 {{define "subcopy"}}{{template "mail::subcopy" (render "link" .)}}{{end}}
 
-{{define "link"}}If the button doesn't work, paste this URL into your browser: <a href="{{.URL}}">{{.URL}}</a>{{end}}
+{{define "link"}}{{.LinkHint}} <a href="{{.URL}}">{{.URL}}</a>{{end}}

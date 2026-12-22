@@ -9,6 +9,7 @@ use app::admin::profile::{Profile, ProfilePage};
 use app::models::{Role, User};
 use halogen::Status;
 use halogen::events::{EmailChangeRequested, EmailChangeReverted, EmailChanged};
+use halogen::mail::{EmailChangeNotice, EmailChangeVerification};
 use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
 use laravel::auth::{ResetPasswordEmail, VerificationEmail};
@@ -133,6 +134,59 @@ async fn every_link_request_gets_the_same_answer_and_only_a_known_user_a_link(ap
         .equals("token", &emails[0].mailable().token)
         .equals("email", "ada@example.test")
         .equals("isExpired", false);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_account_mail_is_in_its_readers_language(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let mail = mail::fake();
+    let minh = create!(User::factory().has(User::publications, &forge) { name: "Minh", email: "minh@example.test", locale: "vi" })
+        .await?;
+    let version = app.halogen::<User>().asset_version().await;
+
+    // From a browser in English, whose reader isn't logged in.
+    request_link(&app, &version, "minh@example.test", 1)
+        .await
+        .assert_redirect_to("/admin/forgot-password");
+    mail.assert_queued_where::<ResetPasswordEmail>(|email| {
+        email.subject() == "Đặt lại mật khẩu của bạn"
+            && email.html().is_some_and(|html| html.contains("Bảo lưu mọi quyền."))
+    });
+
+    let input = profile()
+        .set(Profile::name, "Minh")
+        .set(Profile::email, "new@example.test")
+        .set(Profile::current_password, Some("password".to_owned()));
+    app.halogen()
+        .tenant(&forge)
+        .submit::<ProfilePage>(input)
+        .acting_as_past_challenge(&minh)
+        .await
+        .assert_redirect_to("/admin/forge/profile");
+    mail.assert_queued_where::<EmailChangeVerification>(|email| {
+        email.has_to("new@example.test")
+            && email.subject() == "Xác minh địa chỉ email mới của bạn"
+            && email
+                .html()
+                .is_some_and(|html| html.contains("Mở liên kết bên dưới để đặt new@example.test"))
+    });
+    mail.assert_queued_where::<EmailChangeNotice>(|email| {
+        email.has_to("minh@example.test")
+            && email.subject() == "Địa chỉ email của bạn sắp thay đổi"
+            && email
+                .html()
+                .is_some_and(|html| html.contains("Liên kết này hết hạn sau 24 giờ."))
+    });
+
+    let uma =
+        create!(User::factory().has(User::publications, &forge).unverified() { email: "uma@example.test", locale: "vi" })
+            .await?;
+    visit(app.post("/admin/verify-email"), "/admin/verify-email", &version)
+        .acting_as_past_challenge(&uma)
+        .await
+        .assert_redirect_to("/admin/verify-email");
+    mail.assert_queued_where::<VerificationEmail>(|email| email.subject() == "Xác minh địa chỉ email của bạn");
     Ok(())
 }
 

@@ -668,6 +668,12 @@ pub fn action_url(url: String, action: &str, key: &(impl laravel::url::RoutePara
     format!("{url}?{query}")
 }
 
+/// The URL of a record's relation page: `view`, the URL of its View page, then the slug of the relation
+/// named `relationship`.
+pub fn relation_url(view: &str, relationship: &str) -> String {
+    format!("{view}/{}", crate::page::relation_slug(relationship))
+}
+
 /// A JSON value as a query string's text.
 fn query_text(value: Value) -> String {
     match value {

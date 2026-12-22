@@ -52,7 +52,7 @@ Turn on the `contract-checks` feature in your development dependencies:
 
 ```toml
 [dev-dependencies]
-halogen = { version = "0.5", features = ["contract-checks"] }
+halogen = { version = "0.6", features = ["contract-checks"] }
 ```
 
 Halogen then checks everything it reads against the shape the browser expects. This covers the pages, their messages and errors, and the JSON of the HTTP API. Without the feature, your tests still run but skip these checks.

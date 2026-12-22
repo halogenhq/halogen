@@ -75,7 +75,7 @@ func (m *MultiFactor) sendEmailCode(ctx context.Context, challenge accountsessio
 		if err := cache.Put(ctx, key, emailCode{digest, date.Now(ctx).Add(ttl)}, ttl); err != nil {
 			return err
 		}
-		return mail.To(challenge.User.(mail.Recipient)).Queue(ctx, accounts.EmailAuthenticationCode{Code: code, ExpiresInMinutes: minutes})
+		return mail.To(challenge.User.(mail.Recipient)).Locale(m.ReaderLocale(ctx, challenge.User)).Queue(ctx, accounts.EmailAuthenticationCode{Code: code, ExpiresInMinutes: minutes})
 	})
 }
 

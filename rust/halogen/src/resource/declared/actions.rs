@@ -40,7 +40,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
     }
 
     // A page's header action or one of the toolbar's, on no record. A relation manager has none.
-    fn record_less_action(&self, name: &str) -> laravel::Result<&RecordLessAction<U>> {
+    pub(super) fn record_less_action(&self, name: &str) -> laravel::Result<&RecordLessAction<U>> {
         if self.related_resource().is_some() {
             return Err(laravel::abort(404));
         }

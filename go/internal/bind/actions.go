@@ -153,9 +153,6 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 	case BuiltinCreate:
 		action.Schema.Icon = schema.IconPlus
 	case BuiltinReplicate:
-		// The naming rule's label, as an action of the host's has, which
-		// the catalog has no key for.
-		action.LabelKey, action.Schema.Label = "", "Replicate"
 		action.Schema.Icon, action.Schema.RequiresConfirmation = schema.IconCopy, true
 	case BuiltinAttach, BuiltinAssociate:
 		action.Schema.Icon = schema.IconLink

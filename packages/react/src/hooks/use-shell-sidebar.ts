@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { usePanel } from '@/lib/panel-context';
@@ -19,4 +20,22 @@ export function useShellSidebar() {
         setOpenOverPage: sidebar.setOpenMobile,
         toggle: () => (overPage ? sidebar.setOpenMobile(!sidebar.openMobile) : sidebar.setOpen(!sidebar.open)),
     };
+}
+
+// The registry's shortcut toggles the docked sidebar from `md`, so over the page the shell takes the key before it
+// reaches the registry's listener on the window. A text editor that has already used it, as for bold, keeps it.
+export function useShortcutOverPage() {
+    const { overPage, openOverPage, setOpenOverPage } = useShellSidebar();
+    useEffect(() => {
+        if (!overPage) return;
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'b' || !(event.metaKey || event.ctrlKey)) return;
+            event.stopPropagation();
+            if (event.defaultPrevented) return;
+            event.preventDefault();
+            setOpenOverPage(!openOverPage);
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [overPage, openOverPage, setOpenOverPage]);
 }

@@ -3,7 +3,6 @@ package accounts
 import (
 	"context"
 	"encoding/json/jsontext"
-	"fmt"
 	"slices"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -204,17 +204,22 @@ type Passkey struct {
 	Credential jsontext.Value `json:"credential"`
 }
 
-// EmailAuthenticationCode is the queued mail that carries a sign-in code.
+// EmailAuthenticationCode is the queued mail that carries a sign-in code, in
+// the reader's language.
 type EmailAuthenticationCode struct {
 	Code             string
 	ExpiresInMinutes int
 }
 
 // Build returns the sign-in mail.
-func (e EmailAuthenticationCode) Build(context.Context) mail.Message {
+func (e EmailAuthenticationCode) Build(ctx context.Context) mail.Message {
 	return mail.Message{
-		Subject: "Your sign-in code",
-		Text:    fmt.Sprintf("Enter %s to finish signing in. The code expires in %d minutes. If you didn't try to sign in, change your password.", e.Code, e.ExpiresInMinutes),
+		Subject: messages.Message(ctx, "mail.sign_in_code.subject"),
+		Text: paragraphs(
+			mailText(ctx, "mail.sign_in_code.intro", ""),
+			e.Code,
+			mailExpiry(ctx, "mail.sign_in_code.expiry", e.ExpiresInMinutes)+" "+messages.Message(ctx, "mail.sign_in_code.unexpected"),
+		),
 	}
 }
 

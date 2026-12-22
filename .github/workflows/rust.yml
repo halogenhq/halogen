@@ -314,7 +314,7 @@ jobs:
           fallback: none
       - id: update
         run: |
-          cargo update -p laravel-rust ${CONFIG:+--config "$CONFIG"}
+          cargo update -p laravel-rust -p laravel-rust-database-macros ${CONFIG:+--config "$CONFIG"}
           if git diff --quiet -- Cargo.lock; then echo changed=false; else echo changed=true; fi >> "$GITHUB_OUTPUT"
       # Cargo leaves out a patch whose version Halogen's requirement refuses, and would test the released crate instead.
       - if: inputs.laravel == '0.x'
@@ -363,12 +363,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: laravel/rust
-          ref: v0.4.0
+          ref: v0.5.0
           path: skeleton
           persist-credentials: false
       - run: cp ../rust/rust-toolchain.toml .
-      # Laravel's 0.x through the file that the skeleton's .cargo/config.toml includes, until 0.5 is tagged (D75).
-      - run: cp ../.github/laravel-rust-0.x.toml .cargo/config.local.toml
       # The command provider, in the builder that `configure()` returns.
       - run: |
           sed -i 's/^    Application::configure()$/&\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());\n        })/' src/app.rs
@@ -447,11 +445,10 @@ jobs:
       - run: >-
           cargo hack check --rust-version --workspace-behavior=cargo --all-targets --locked
           -p halogen-schema -p halogen-macros -p halogen -p halogen-react
-      # A package drops the workspace's patch, so Laravel's 0.x comes through the configuration until 0.5 is tagged (D75).
       - if: ${{ !cancelled() }}
         run: >-
           cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked
-          --features laravel-rust/database-postgres --config ../.github/laravel-rust-0.x.toml
+          --features laravel-rust/database-postgres
 
   # rust/examples/demo/benches/panel, whose cases go/examples/demo/bench shares.
   bench:

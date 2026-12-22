@@ -235,6 +235,10 @@ func recipientContext(ctx context.Context, user auth.Authenticatable) context.Co
 	return ctx
 }
 
+func readerLocale(ctx context.Context, user auth.Authenticatable) string {
+	return i18n.Locale(recipientContext(ctx, user))
+}
+
 // Broadcast shows the notification as a toast in each page that user has
 // open in a panel that broadcasts, and refreshes the count of their unread
 // notifications there. It goes on the user's private channel,

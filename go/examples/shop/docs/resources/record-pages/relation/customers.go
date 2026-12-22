@@ -3,6 +3,8 @@
 package admin
 
 import (
+	"context"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
@@ -34,6 +36,15 @@ func Customers() *Resource[models.Customer] {
 		)
 	//#endregion resources/record-pages/4
 }
+
+//#region resources/record-pages/relation-url
+
+// OrdersURL returns the URL of a customer's Orders page.
+func OrdersURL(ctx context.Context, customers *Resource[models.Customer], customer *models.Customer) (string, error) {
+	return customers.RelationURL(ctx, customer, OrdersManager())
+}
+
+//#endregion resources/record-pages/relation-url
 
 // OrdersManager lists a customer's orders.
 func OrdersManager() *halogen.RelationManager[models.Customer, models.Order, models.User] {

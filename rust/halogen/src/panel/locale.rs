@@ -66,6 +66,19 @@ impl<U> Clone for Localization<U> {
     }
 }
 
+impl<U> Localization<U> {
+    /// The locale that `preferred_locale_with` gives `user`, or else `own`, their model's, if the panel has messages for
+    /// it.
+    pub(crate) fn preferred_locale(&self, user: &U, own: Option<String>) -> Option<String> {
+        let offered = |locale: String| self.translator.negotiate(&locale).map(str::to_owned);
+        self.preferred_locale_resolver
+            .as_ref()
+            .and_then(|resolve| resolve(user))
+            .and_then(offered)
+            .or_else(|| own.and_then(offered))
+    }
+}
+
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Shows the panel in `locale`, a BCP 47 tag such as `vi` or `pt-BR`. Halogen ships `en` (the
     /// default) and `vi`. Another language needs messages: in the application's `lang` files, where
@@ -201,10 +214,11 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Picks the locale of a user whom a notification goes to, outside their own requests, as Laravel's
-    /// `HasLocalePreference`: [`Notification::send_to_database`](crate::Notification::send_to_database) and
-    /// [`broadcast`](crate::Notification::broadcast) word a notification in it. A user whose locale is `None`, or
-    /// isn't one that the panel has messages for, gets the current request's.
+    /// Picks the locale of a user whom a notification or a mail goes to, as Laravel's `HasLocalePreference`:
+    /// [`Notification::send_to_database`](crate::Notification::send_to_database) and
+    /// [`broadcast`](crate::Notification::broadcast) word a notification in it, and the panel its [mails](crate::mail)
+    /// and what a discussion tells them. A user whose locale is `None`, or isn't one that the panel has messages for,
+    /// gets the current request's, and a discussion's reader the panel's [`locale`](Self::locale).
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel)

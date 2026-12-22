@@ -36,10 +36,8 @@ exceptions = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# Laravel 0.5 until its tag (D75), and The Forge's official plugins, each from a repository of its own until its
-# first release.
+# The Forge's official plugins, each from a repository of its own.
 allow-git = [
-    "https://github.com/laravel/rust-framework",
     "https://github.com/halogenhq/halogen-backup",
     "https://github.com/halogenhq/halogen-health",
     "https://github.com/halogenhq/halogen-media-library",

@@ -1,8 +1,33 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A section's Comments page lists the readers' comments on the section's posts, which it reads through the posts: an editor finds no Create in Opinion's header, and a create sent to the manager is refused. The editor marks one of Opinion's comments as spam from the page, which then lists it alone as spam, though other sections hold spam too. A comment of another section is missing from the page, so it stays as it was, and a viewer reads the page and moderates nothing.",
+    "description": "The Comments action of a section's row leads to its Comments page, which lists the readers' comments on the section's posts, which it reads through the posts: an editor finds no Create in Opinion's header, and a create sent to the manager is refused. The editor marks one of Opinion's comments as spam from the page, which then lists it alone as spam, though other sections hold spam too. A comment of another section is missing from the page, so it stays as it was, and a viewer reads the page and moderates nothing.",
     "persona": "editor",
     "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["recordActions"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordActions": {
+                        "opinion": {
+                            "comments": { "url": "http://localhost/admin/forge/categories/opinion/comments", "$etc": true },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
         {
             "request": { "method": "GET", "path": "/admin/forge/categories/opinion/comments" },
             "response": {

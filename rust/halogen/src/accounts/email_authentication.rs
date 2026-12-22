@@ -12,7 +12,7 @@ use laravel::{cache, hash};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
-use crate::mail::EmailAuthenticationCode;
+use crate::mail::{EmailAuthenticationCode, Reader};
 use crate::resource::BoxFuture;
 
 const DIGITS: u8 = 6;
@@ -143,11 +143,11 @@ where
             .get(async || cache::put(&key, &stored, expiry).await)
             .await?;
         let minutes = crate::time::exact(self.code_expiry).as_secs().div_ceil(60);
+        let minutes = u32::try_from(minutes).unwrap_or(u32::MAX);
+        let reader = Reader::of(challenge.user).await?;
         mail::to(challenge.user)
-            .queue(EmailAuthenticationCode {
-                code,
-                expires_in_minutes: u32::try_from(minutes).unwrap_or(u32::MAX),
-            })
+            .locale(&reader.locale)
+            .queue(EmailAuthenticationCode::new(&reader, code, minutes))
             .await?;
         Ok(Prepared::CodeSent)
     }

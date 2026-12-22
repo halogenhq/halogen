@@ -13,7 +13,7 @@ use crate::accounts::user_param;
 use crate::events::{EmailChangeRequested, dispatch_security};
 use crate::hash::cache_key;
 use crate::http::throttle;
-use crate::mail::{EmailChangeNotice, EmailChangeVerification};
+use crate::mail::{EmailChangeNotice, EmailChangeVerification, Reader};
 use crate::{Notification, PanelUser, Status};
 
 pub(crate) const VERIFICATION_MINUTES: i64 = 60;
@@ -105,19 +105,19 @@ where
         ]
     };
     let (verification, revert) = (routes.links)(link(email, &old), link(&old, email))?;
+    let reader = Reader::of(user).await?;
     mail::to(Address::new(email))
-        .queue(EmailChangeVerification {
-            url: verification,
-            email: email.to_owned(),
-            expires_in_minutes: VERIFICATION_MINUTES,
-        })
+        .locale(&reader.locale)
+        .queue(EmailChangeVerification::new(
+            &reader,
+            verification,
+            email.to_owned(),
+            VERIFICATION_MINUTES,
+        ))
         .await?;
     mail::to(user)
-        .queue(EmailChangeNotice {
-            url: revert,
-            email: email.to_owned(),
-            expires_in_hours: REVERT_HOURS,
-        })
+        .locale(&reader.locale)
+        .queue(EmailChangeNotice::new(&reader, revert, email.to_owned(), REVERT_HOURS))
         .await?;
     dispatch_security(EmailChangeRequested {
         panel: panel.path.to_string(),

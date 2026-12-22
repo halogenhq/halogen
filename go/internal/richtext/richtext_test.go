@@ -1,6 +1,7 @@
 package richtext
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"strings"
@@ -22,6 +23,8 @@ func (card) Config(config jsontext.Value) (jsontext.Value, bool) {
 
 	return written, err == nil
 }
+
+func (card) Render(context.Context, jsontext.Value) (string, error) { return "", nil }
 
 func TestHTMLKeepsOnlyWhatTheEditorWrites(t *testing.T) {
 	for given, want := range map[string]string{

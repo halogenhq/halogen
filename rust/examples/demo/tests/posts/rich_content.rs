@@ -241,6 +241,42 @@ async fn the_website_preview_shows_the_post_as_its_editor_does(app: Application)
 }
 
 #[laravel::test]
+async fn the_view_page_shows_the_card_as_the_website_does(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let meetup = create!(Meetup::factory() { title: "Rust Hanoi" }).await?;
+    let post = create!(Post::factory() {
+        user: &editor,
+        content: format!("<p>Join us.</p>{}<p>Bring a laptop.</p>", card(meetup.id)),
+    })
+    .recycle(&forge)
+    .await?;
+    let shown = async || {
+        let view = app
+            .halogen()
+            .tenant(&forge)
+            .show::<PostResource>(post.id)
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_halogen();
+        let content = view.prop("record.content").and_then(Value::as_str);
+        content.expect("the article").to_owned()
+    };
+
+    let article = shown().await;
+    assert!(
+        article.starts_with("<p>Join us.</p><aside class=\"meetup-card\">")
+            && article.contains("<h3>Rust Hanoi</h3>")
+            && article.contains("<p>Bring a laptop.</p>"),
+        "{article}"
+    );
+
+    Meetup::find_or_fail(meetup.id).await?.delete().await?;
+    assert_eq!(shown().await, "<p>Join us.</p><p>Bring a laptop.</p>");
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_mention_finds_the_staff_that_the_writer_may_see(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor =
