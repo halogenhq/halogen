@@ -38,7 +38,9 @@ A record may also have a few keys that start with a dollar sign. The server work
 
 Each record has a route key, which is the one in its URL. It may differ from the primary key: the order with the ID 42 may live at `/admin/orders/10320`.
 
-A key is text or a whole number. JavaScript can't hold every large number exactly, so a number is never above 9007199254740991 or below -9007199254740991. Larger keys arrive as text, and so do UUIDs and ULIDs. Send every key back as you received it.
+A key is text or a whole number. JavaScript can't hold every large number exactly, so a number is never above 9007199254740991 or below -9007199254740991. Larger keys arrive as text, and so do UUIDs and ULIDs.
+
+A list of keys that you send is always text. For a [bulk action](routes.md#actions), turn a number into text first, in `keys` and in `except`. `recordKey(resource, record)` in core returns the key of a record as text.
 
 ### What the user may do
 
@@ -50,7 +52,9 @@ These props have one entry for each row, by its route key:
 | `recordActions` | The state of each action on the row. |
 | `bulkActions` | The bulk actions that accept the row. |
 | `recordVersions` | The version of the row. Send it back with a bulk action, so that nobody overwrites a change they haven't seen. |
-| `recordUrls` | Where the row leads, if the table sets its own links. If the value is `null`, the row isn't a link. |
+| `recordUrls` | Where the row leads, if the table sets its own links. |
+
+If `recordUrls` has a value for the row, use it. If the value is `null`, the row isn't a link. If the row isn't there, lead to its Edit page when `can` has `update`, or else to its View page when `can` has `view`. Otherwise the row leads nowhere. `rowTarget` from `@halogenhq/core/table` follows these rules.
 
 `canCreate` is a single value, because it belongs to the list.
 
@@ -95,7 +99,7 @@ These are the parameters:
 | `search` | The text in the search field. |
 | `search_columns[email]` | The text in the search field of one column. |
 | `sort` | Up to five columns, separated by commas. A minus reverses the order. |
-| `group` | The column to group by, which may have a minus too. An empty value removes the group. |
+| `group` | The column to group by, which may have a minus too. The groups come first, and `sort` orders the rows inside them. An empty value removes the group. |
 | `tab` | The tab of the list. |
 | `filter[status]` | The value of a filter. |
 | `page`, `cursor`, `per_page` | The page and its size. |
@@ -131,7 +135,10 @@ A builder accepts up to 100 rules, five levels deep.
   "search": null,
   "searchColumns": {},
   "group": null,
-  "sort": [{ "name": "placed_at", "descending": true }],
+  "sort": [
+    { "name": "placed_at", "descending": true },
+    { "name": "number", "descending": false }
+  ],
   "page": 1,
   "cursor": null,
   "perPage": 25,
@@ -162,7 +169,9 @@ A user who works through a list wants to go from one record to the next. For thi
 /admin/orders/10320/edit?list=tab%3Dpending%26sort%3Dplaced_at
 ```
 
-The value is the whole query as one text, without the page. It is empty for a list as it opens. In a [lens](../resources/lenses.md), it also names the `lens`. Keep `list` when you save, so that the page keeps it as well.
+The value is the query as one text, without `page` and `per_page`. It is empty for a list as it opens. In a [lens](../resources/lenses.md), it also names the `lens`. Keep `list` when you save, so that the page keeps it as well. In core, `carriedList` writes the value.
+
+Leave a link as it is when it already has a query or a `#`, such as a signed link. If the resource has `withoutRecordNavigation`, don't add `list` at all.
 
 Once the page shows, ask for `recordNavigation`:
 
@@ -171,10 +180,10 @@ Once the page shows, ask for `recordNavigation`:
 ```
 
 - `previous` and `next` are route keys. They are `null` at the ends of the list.
-- `position` is `null` when the record isn't in the list any more, for example because it was shipped.
-- `position` and `total` are `null` when the list has more rows than the server counts.
+- `position` is `null` when the record isn't in the list any more, for example because it was shipped. It is also `null` when the record is further down than the server counts.
+- `total` is `null` when the list has more rows than the server counts. `position` may still be there, for a record near the start.
 
-The prop itself is `null` if the user can't open that list. It is missing if the URL has no `list`.
+The prop itself is `null` if the user can't open that list. It is missing if the URL has no `list`, or if the resource has `withoutRecordNavigation`.
 
 ## Saved views
 

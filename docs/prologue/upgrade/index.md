@@ -49,12 +49,12 @@ Make sure that you can go back before you change anything:
 
 Do these steps for each guide, on your own machine:
 
-1. Update :rust[`halogen` and `halogen-react` together]:go[the module `halogenhq.dev/halogen`], and update your plugins to releases that support it. Keep :rust[the feature of your database]:go[the drivers in `laravel.Options.Drivers`].
+1. Update :rust[`halogen` and `halogen-react` together]:go[the module `halogenhq.dev/halogen`], and update your plugins to releases that support it. :rust[Keep your database driver's Cargo feature enabled.]:go[Keep the drivers in `laravel.Options.Drivers`.]
 2. If you use `@halogenhq/core` or `@halogenhq/react`, install the same version. Then update the lock files.
 3. Change your code as the guide says. :rust[Fix the errors of the compiler, and turn on the feature `contract-checks` of `halogen` in your test dependencies.]:go[Run `go mod tidy`, `go build ./...` and `go vet ./...`, and read what changed in `go.mod` and `go.sum`.]
 4. Build your assets and the application again, and look at the files that a command generated.
 5. Run the migrations on a test database, and start the application. Fix the errors that it reports.
-6. Run your [tests](../../testing/index.md). As each role, check which pages open and which changes are refused. Also try your actions and your custom components.
+6. Run your [tests](../../testing/index.md). The [smoke test](../../testing/index.md#smoke-tests) opens every page of a resource and tries to save as each role. The [schema snapshot](../../testing/resources.md#comparing-what-each-role-sees) shows what an upgrade changed for each role. Then try your actions and your custom components in the browser.
 
 ## Deploying the upgrade
 

@@ -14,13 +14,13 @@ related:
 
 A renderer is the package that draws a panel in the browser. Halogen comes with one, which uses React. If you want to draw the whole panel with another framework, you may build your own, and the pages of this section describe everything it needs to know.
 
-Most teams never need a renderer. If you only want to change the look of the panel, write a [theme](../customization/themes.md). If you want to draw one control yourself, write a [custom component](../customization/custom-components.md) or a [custom element](../customization/custom-elements.md).
+Most teams use the renderer that comes with Halogen. If you only want to change the look of the panel, write a [theme](../customization/themes.md). If you want to draw one control yourself, write a [custom component](../customization/custom-components.md) or a [custom element](../customization/custom-elements.md).
 
 The section also helps when you write a custom element, read the panel's data from a test, or connect another client to the assistant.
 
 ## How a page reaches the browser
 
-The server never sends HTML for a form or a table. It describes them as data, and the renderer decides how to draw them. The data arrives as the props of an [Inertia](https://inertiajs.com) page. For example, a visit to `/admin/orders` answers with a page like this one:
+The server describes a form or a table as data, and the renderer decides how to draw it. The data arrives as the props of an [Inertia](https://inertiajs.com) page. For example, a visit to `/admin/orders` answers with a page like this one:
 
 ```json
 {
@@ -41,6 +41,8 @@ The sample is shortened. Each part has a job:
 - `panel` and `auth` describe the shell around it: the brand, the menu and the user.
 - `resource` describes the table and its forms.
 - `records` holds one page of rows, and `can` says what the user may do with each row.
+
+A renderer may also [draw the first page on the server](renderer-contract.md#render-on-the-server). The answer then holds the HTML beside the same data, and your script takes the page over in the browser.
 
 ## Why the server sends data
 
@@ -116,20 +118,104 @@ Keep the panel's layout mounted when the user moves between its pages, so the si
 
 ### Connecting forms and lists
 
-Core has a session for each part of a page that keeps state. Create the session when the part appears, subscribe to its changes, and give it the changed props after a visit. If a session has a `start` method, call the function that it returns when the part goes away.
+Core has a session for each part of a page that keeps state. All sessions work in the same way. This one reads the labels of the options that the filters of a list have chosen:
 
-| Part | Function | What it takes care of |
-|---|---|---|
-| Form | `createFormSession` | Values, validation, drafts, live updates, autosave and conflicts. |
-| List | `createListSession` | The search, filters, order and page, and their visits. |
-| Selected rows | `createSelection` | The keys and versions of the rows, across pages. |
-| Totals | `createAllSummaries` | The totals of every row that matches. |
-| Filter labels | `createFilterLabels` | The labels of the options that a filter has chosen. |
-| Actions | `createActionRun` | Confirmation, linked actions, optimistic updates and focus. |
-| Modals | `createActionModal` | The data of the record, read each time the modal opens. |
-| Notifications | `createDatabaseNotifications` | The list behind the bell, and what the user reads or deletes. |
-| Realtime | `createRealtime` | The one connection of the page. Open it after the first paint. |
-| Open record | `createRecordPresence`, `createLiveRecord` | Who else has the record open, and what they save. |
+```ts
+import { createFilterLabels } from '@halogenhq/core/filters'
+
+const session = createFilterLabels({ filters, values, optionsUrl: '/admin/orders', t })
+const unsubscribe = session.subscribe(draw)
+const stop = session.start()
+
+function draw() {
+    const labels = session.getSnapshot()
+    // Draw the filters with their labels.
+}
+```
+
+`t` is the function that [translates a message](catalog-and-icons.md#showing-a-message). Create the session when the part appears, and follow these rules:
+
+- Call `setOptions` with the latest options after each render.
+- Draw from `getSnapshot`. It returns the same object until something changes.
+- Call `stop` and `unsubscribe` when the part goes away. A session without a `start` method only needs the second one.
+
+### Following a form
+
+`createFormSession` keeps the values, validation, drafts, live updates, autosave and conflicts of a form:
+
+```ts
+import { createFormSession } from '@halogenhq/core/form-session'
+
+const form = createFormSession({ components: resource.form.components, operation: 'edit', record, endpoint, t, notify })
+```
+
+`notify` receives a notification to show as a toast. A form without a subscriber sends no change and keeps no draft, so subscribe to it even if you read it elsewhere. It has no `start` method. [Forms](javascript-packages.md#forms) lists its other options and how to change and save it.
+
+### Following a list
+
+Four sessions belong to a table. Three of them come from `@halogenhq/core/table`:
+
+```ts
+import { createListSession, createSelection } from '@halogenhq/core/table'
+
+const list = createListSession({
+    resource, query, records, searchCapped, t,
+    base: '/admin/orders',
+    hasDefaultView: false,
+    queryProps: [],
+    owner: { auth, panel },
+})
+const selection = createSelection({ query, rows: ['10320', '10321'], versions: recordVersions })
+
+list.visit({ page: 2 })
+list.sort('-placed_at')
+selection.toggle('10320', true)
+```
+
+- `createListSession` turns the search, the filters, the order and the page into visits. Take `base` from `listUrl`. `queryProps` names other props that depend on the query. It has `start`.
+- `createSelection` keeps the selected rows across pages, with their versions. `rows` holds the keys that may be selected on this page. `selectAll` selects every row that matches, and `clear` empties it.
+- `createAllSummaries({ values: allSummaries, query })` asks for the totals of every row that matches. `shown` takes the same options and returns the totals, or `undefined` while they load. It has `start`.
+- `createFilterLabels` is in the first sample above.
+
+### Running actions
+
+`createActionRun` runs the actions of a page and opens the modal of an action that needs one:
+
+```ts
+import { createActionModal, createActionRun } from '@halogenhq/core/action-run'
+
+const runner = createActionRun({ slug: 'orders', resourceUrl: '/admin/orders', t, notify })
+
+runner.run(action, '/admin/orders/10320/actions/mark-as-shipped', button, { key: '10320' })
+```
+
+The third argument is the button, which receives the focus again afterwards. The snapshot has the `opened` action, whether its modal is `open`, and the URL that is `running`. Call `setOpen(false)` to close the modal.
+
+Some modals need data of the record. `createActionModal` reads it each time the modal opens. It takes the `resourceUrl`, the `action`, the `key`, `loads`, `open`, `t`, `notify`, and an `onFailed` function that closes the modal. It has `start`.
+
+### Following notifications and other users
+
+One connection serves the whole document, so create it once and share it:
+
+```ts
+import { createLiveRecord, createRealtime, createRecordPresence } from '@halogenhq/core/realtime'
+
+const realtime = createRealtime({ notify })
+await realtime.connect(panel.broadcasting)
+
+const presence = createRecordPresence(realtime)
+const leave = presence.join(panel.broadcasting, 'halogen.admin.orders.42')
+
+const live = createLiveRecord(form)
+const stop = live.follow('orders', presence.member)
+```
+
+- `connect` opens the connection. Call it after the first paint, and only if the panel has `broadcasting`.
+- `createRecordPresence` says who else has the record open. `focus(fields, name)` tells the others which field this user is in.
+- `createLiveRecord` merges what others save into the form. Its snapshot says who saved last, or is `null`.
+- `createDatabaseNotifications({ panelPath, open, count, t, notify })` comes from `@halogenhq/core/database-notifications` and keeps the list behind the bell. It has `start`, and `mark`, `remove`, `markAllAsRead` and `clear` change the list.
+
+### Drawing the schema
 
 To draw a schema, choose a component by its `component` value and draw its children inside it. Add the [CSS hooks](../customization/design-tokens.md#css-hooks) to the elements they describe, because themes depend on them.
 

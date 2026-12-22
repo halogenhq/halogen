@@ -41,9 +41,14 @@ Keep the source of each page in one folder, under the name of its component. If 
 
 You may put a Brotli copy beside a file, such as `app.js.br` beside `app.js`. A browser that accepts Brotli receives the copy. Leave the copies out of the manifest, and always ask for the original name. Without a copy, the server compresses the file on each request.
 
+The server adds `Vary: Accept-Encoding` and a weak `ETag` to these files. If the browser sends that tag back and nothing changed, the answer is `304` without a body.
+
 ## The first page
 
-The server writes the HTML document. It holds the page for Inertia, an empty element with the ID `app`, and a simple outline of the panel that shows while your script loads. Draw into `#app`, and the outline goes away.
+The server writes the HTML document, with the data of the page for Inertia. What your script does depends on where the page is drawn:
+
+- **In the browser.** `#app` is empty, and a simple outline of the panel shows while your script loads. Mount your application in `#app`, and the outline goes away.
+- **On the server.** `#app` already holds the page and has `data-server-rendered`. Hydrate it, and don't draw it again. There is no outline.
 
 Keep the language, the direction and the brand colors that the server set on the document. If you add a style or a script yourself, give it the nonce from `cspNonce`, or the browser refuses it.
 
@@ -61,7 +66,9 @@ A module that loads later puts its styles before the element `<meta name="haloge
 
 ### Loading pages early
 
-The server tells the browser what to load before your script asks for it. First come the [messages](catalog-and-icons.md), then the files of the entry and of the page that opens. The files of the other pages follow when the browser is idle. The login, consent, error and screen pages aren't among them.
+The server tells the browser what to load before your script asks for it. First come the [messages](catalog-and-icons.md), then the files of the entry and of the page that opens. The files of the other pages follow when the browser is idle. These pages aren't among them: every page under `Halogen/Auth/` and `Halogen/OAuth/`, `Halogen/Error`, and the pages of screens.
+
+When the error page opens first, the server only names the files of the entry. Your code then chooses the layout, because a guest and a user see a different one.
 
 Import each page on demand. While a page loads, you may start loading the controls that it shows.
 
@@ -82,12 +89,33 @@ The map is only on a page when the panel has modules. It must come before every 
 
 ## Rendering on the server [#render-on-the-server]
 
-By default, the browser draws every page. A panel may also draw the first page on the server, if your bundle has an `ssr.js`. This is one file for Node, which needs no other package. It exports two functions:
+By default, the browser draws every page. A panel may also draw the first page on the server, if your bundle has an `ssr.js`. This is one file for Node, which needs no other package. It exports two functions, `serve` and `render`.
 
-| Export | Does |
-|---|---|
-| `serve({ host, port })` | Starts Inertia's server. The default address is `127.0.0.1:13714`. |
-| `render(page)` | Returns `{ head, body }`, or `null` to leave the page to the browser. |
+`serve` starts Inertia's server, which the application asks for each page:
+
+```js
+import { serve } from './ssr.js'
+
+await serve({ host: '127.0.0.1', port: 13714 })
+```
+
+These are also the defaults. The server answers anyone who can reach it, so keep it on the same machine or on a private network.
+
+`render` draws one page without a server. It takes the page of Inertia:
+
+```js
+import { render } from './ssr.js'
+
+const answer = await render(page)
+
+if (answer === null) {
+    // The browser draws this page.
+} else {
+    const { head, body } = answer
+}
+```
+
+Return `null` when the browser should draw the page: for a login, consent, error or screen page, for a page from another build than yours, and when drawing it fails.
 
 The application writes a file named `halogen.json` beside it. `messages` holds the catalogs by their address, and `versions` the version of the files of each panel.
 
@@ -96,21 +124,36 @@ Follow these rules when you draw on the server:
 - Never share data between two requests, and don't write props to a log.
 - Leave a placeholder for an editor or for a component of the application. The browser draws them.
 - Draw the same page first in the browser. Only then use what the browser knows, such as the width of the window, the clock and the user's stored choices.
-- Keep the page from being used until your script is ready. Otherwise the user types into a form that nobody follows.
+- Keep the form `inert` until hydration finishes, so users don't lose what they type.
 
 ## Sending requests [#requests]
 
-Core sends requests in the right order. You need to connect it to Inertia, and to use it for your own requests.
+Core has functions that keep the session and the order of requests right. You need to connect them to Inertia, and to use them for your own requests.
 
-Give Inertia `visitOptions` as its default options. It adds the header `X-Halogen-Save-Session` to requests that write and to some that load a part of a page. The server then keeps the session and its [messages](routes.md#flash-and-errors). A reload in the background has no such header, so an unused session can end. If a request is redirected, keep the header.
+Give Inertia `visitOptions` as its default options. This function only adds a header, `X-Halogen-Save-Session`. It goes on every request that writes, and on a visit of the user that loads a part of the page, such as a filter. The server then keeps the session and its [messages](routes.md#flash-and-errors). A reload in the background has no such header, so an unused session can end. If a request is redirected, keep the header.
 
 ### Writing and reloading
 
-A reload that starts before a save may bring back old values. So follow this order, as `trackVisits` and `afterWrites` do:
+A reload that starts before a save may bring back old values. Call `trackVisits` once when your renderer starts. It counts the visits and writes that are on their way, and the other functions read this count. This function changes a record and later loads its row again:
 
-- Before a write, wait for the visits that are on their way.
-- Before a reload, wait for the writes.
-- When a write starts, cancel the reloads whose answer would be out of date.
+```ts
+import { afterVisits, afterWrites, yieldToWrites } from '@halogenhq/core'
+import { router } from '@inertiajs/core'
+
+export async function ship(url: string) {
+    await afterVisits()
+    router.post(url)
+}
+
+export async function refresh() {
+    await afterWrites()
+    router.reload(yieldToWrites({ only: ['records'] }))
+}
+```
+
+- `afterVisits` waits until no visit is on its way. Call it before a write.
+- `afterWrites` waits until no write is on its way. Call it before a reload.
+- `yieldToWrites` cancels the reload when a write starts, because its answer would be out of date. Ask again after the write.
 
 A search for options, an upload and a request to listen to a channel don't have to wait.
 

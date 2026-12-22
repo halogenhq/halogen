@@ -73,7 +73,7 @@ An element tells the panel about a change with an event. The event must bubble. 
 function sendValue(control: HTMLInputElement) {
     control.dispatchEvent(new CustomEvent('halogen-change', {
         bubbles: true,
-        detail: control.value,
+        detail: control.value || null,
     }))
 }
 ```
@@ -116,11 +116,21 @@ A renderer finds the modules in `panel.assetModules`. Each one has a `url`, and 
 
 A module is written for one renderer, or for custom elements. A plugin may bring both. If it has a module for the renderer of this panel, the server uses that one and leaves out the plugin's elements. Otherwise it uses the elements. Each choice must therefore register everything that the plugin shows.
 
+A module of the application must fit the renderer of the panel, or hold custom elements. A module for another renderer stops the start.
+
+### Listing the names
+
+On the server, a module lists the components and pages that it registers. The application doesn't start in these cases:
+
+- A component or page that the panel shows isn't in any list.
+- Two modules of the panel list the same name.
+- A component that a plugin shows isn't in a module of that plugin. A module of the application can't stand in for it.
+
 A module also names the [version of the schema](schema.md#versioning) that it was built for. A plugin must do so. An application may leave it out, since it is built together with its panel. If the version differs from the panel's, the application doesn't start.
 
 ### Loading a module when it is needed
 
-A module without lists loads on every page. A module of a plugin that lists its components or pages only loads on a page that shows one of them. An icon or an extension of the rich editor may be needed anywhere, so put it in a module without lists.
+A module of the application loads on every page, also when it lists names. So does a module of a plugin without lists. If a module of a plugin lists its components or pages, it only loads on a page that shows one of them. An icon or an extension of the rich editor may be needed anywhere, so a plugin puts it in a module without lists.
 
 In a renderer, `modulesOf(page)` returns the modules of a page, and `loadAssetModules` loads them with their stylesheets. Wait for both before you draw the page.
 
@@ -128,7 +138,7 @@ A component may also arrive later, with a prop that loads after the page. Before
 
 ### Where the files are
 
-An application's module is a file under `public`, such as `/build/halogen-extensions/halogen-extensions.js`. Write the path from the root, without a query. A plugin embeds its files in its package, and the server serves them under `/vendor/{namespace}/`.
+An application's module is a file under `public`, such as `/build/halogen-extensions/halogen-extensions.js`. Write the path from the root, without a query or a `#`. A plugin embeds its files in its package, and the server serves them under `/vendor/{namespace}/`.
 
 A namespace holds letters, digits, dots, underscores and hyphens. It can't start with a dot, and `halogen` and names that start with `halogen-` are taken.
 
@@ -141,9 +151,11 @@ You may write a module by hand and serve it as it is. If you build it, use these
 - Keep the name of the entry the same in every build. Let Vite put a hash in the names of the other files.
 - Write `manifest.json` beside the entry.
 
-The panel reads the manifest when it starts, and checks that the entry and every file it imports are there. It also uses the manifest to notice a change. Without one, it only sees a change in the entry itself. If you change another file, a browser may keep the old one.
+The panel reads the manifest when it starts, and checks that the entry and every file it imports are there. Without a manifest, it only notices a change in the entry itself. If you change another file, a browser may keep the old one.
 
-After you deploy other files, restart the application.
+Browsers keep these files, so each address must change with its content. The panel adds a hash to the address of the entry. For the other files of an application, the hash that Vite puts in the name is enough. For the files that a plugin embeds, the panel adds a hash to each address.
+
+After you deploy other files, restart the application. While `APP_DEBUG` is on, the panel reads the files under `public` again on each request, so you don't need to.
 
 ### When something is missing [#failure-behavior]
 

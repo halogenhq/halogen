@@ -13,11 +13,11 @@ related:
 
 This page lists the endpoints that a panel uses in the browser. If you want to read or change records from another system, use the [HTTP API](../ai-and-api/http-api.md) instead. It has a stable address and its own tokens.
 
-Every path here starts at the panel, so `global-search` means `/admin/global-search` in a panel at `/admin`. A path that starts with a slash starts at the domain. Read the panel's address from `panel.path`, because it also holds the tenant. A resource in a cluster has the cluster in front of its slug, and a nested resource has its parent record.
+Every path here starts at the panel, so `global-search` means `/admin/global-search` in a panel at `/admin`. A path that starts with a slash starts at the domain. Read the panel's address from `panel.path`, because it also holds the tenant. The [OAuth endpoints](#ai-clients-and-screens) are the exception and never have a tenant. A resource in a cluster has the cluster in front of its slug, and a nested resource has its parent record.
 
 Requests use the session cookie. Each request that writes also needs the CSRF token, which Inertia sends for you. Ask for `application/json` when you want data and not a page.
 
-A key that this user can't reach answers `404`, as if the record didn't exist.
+A record that this user can't reach answers `404`, as if it didn't exist. If they reach the record but may not do what the request asks, the answer is `403`.
 
 ## Panel
 
@@ -113,11 +113,12 @@ A button on the page runs an action with one of these:
 | `POST form-actions/{action}` | An action of the form. |
 | `POST undo/{id}` | Undoes the last action. |
 | `DELETE undo/{id}` | Gives up the chance to undo it. |
-| `GET action-downloads/{token}` | Downloads the file that an action made. |
 
 A bulk action takes the form of its modal in `input`, and the rows in one of two ways. Name them in `keys`, with their `versions` if you have them. Or send `all: true` for every row that matches the list, with the ones to leave out in `except`. If you send both, the answer is `400`. The user sees one toast for all the rows.
 
-Every endpoint of an action has two more under it, for the form in its modal. `POST form-state` works out the form after a change, and `GET fields/{field}/options` finds options for a select.
+An action may make a file. The answer then sends the browser to a signed link that works once. Follow the address that the server gives, and don't build it yourself.
+
+The first three endpoints have two more under them, for the form in the modal. `POST form-state` works out the form after a change, and `GET fields/{field}/options` finds options for a select. `form-actions` has neither, because its action uses the form of the page.
 
 ### Imports and exports
 
@@ -194,7 +195,16 @@ On a dashboard, `fields/{field}/options` finds options for its filters.
 
 ## AI clients and screens
 
-An AI client talks to `POST mcp`, under the panel or under a tenant. To ask the user for access, it uses `oauth/authorize`, `oauth/token`, `oauth/register` and `oauth/revoke`. [MCP Server](../ai-and-api/mcp-server.md) and [OAuth](../ai-and-api/oauth.md) explain both.
+An AI client talks to `POST mcp`, under the panel or under a tenant. To ask the user for access, it uses these endpoints. They are always under the panel, also when the client works in one tenant:
+
+| Request | Does |
+|---|---|
+| `GET oauth/authorize`, `POST oauth/authorize` | Shows the [consent page](page-props.md#oauth-authorize), and sends the user's answer. |
+| `POST oauth/token` | Gives the client a token, or another one when the first runs out. |
+| `POST oauth/revoke` | Ends the access of a token. |
+| `POST oauth/register` | Registers a client. It only exists if the panel [lets clients register themselves](../ai-and-api/oauth.md). |
+
+[MCP Server](../ai-and-api/mcp-server.md) and [OAuth](../ai-and-api/oauth.md) explain both.
 
 The [screens](../ai-and-api/assistant-screens.md) that a user saved have these endpoints:
 
@@ -210,7 +220,7 @@ A screen always shows the data of the person who looks at it. Only its owner may
 
 ## Messages after a save [#flash-and-errors]
 
-A request that writes answers with a redirect, and Inertia loads the page again. The next page may carry a message in Inertia's `flash`. Show it once:
+Most requests that write answer with a redirect, and Inertia loads the page again. A few answer with JSON, such as an upload, a discussion message or a shared text. After a redirect, the page may carry a message in Inertia's `flash`. Show it once:
 
 | Key | Holds |
 |---|---|
@@ -241,7 +251,7 @@ These are the answers that you may receive in place of the usual one:
 | `423` | The user must confirm who they are first. If the answer has `Retry-After`, another request is using the session, so try again. |
 | `429` | Too many requests. `Retry-After` says how many seconds to wait. |
 
-When a visit fails, Inertia shows the page `Halogen/Error`. The HTTP API uses another format, [problem details](https://github.com/halogenhq/halogen/blob/main/contract/v1/errors.schema.json).
+When a visit fails, the server answers with the page `Halogen/Error`. For a `429`, stay on the page and show the toasts of the answer, so the user loses nothing. `refusalToast` in core returns a toast for the other refusals that shouldn't replace the page, or nothing when the error page should show. The HTTP API uses another format, [problem details](https://github.com/halogenhq/halogen/blob/main/contract/v1/errors.schema.json).
 
 ### Validation errors
 
@@ -276,9 +286,9 @@ The body is multipart data with one part, named `file`. The query says where the
 | Key | Holds |
 |---|---|
 | `resource` | The slug of the resource, for a form of a resource. |
-| `record` | The key of the record, if the form edits one. |
-| `page` | The path of the page under the panel, for a form of a page. It is empty for the dashboard. Send it in place of `resource`. |
-| `action` | The name of the action, for a form in a modal. |
+| `record` | The key of the record that the form edits or the action runs on. |
+| `page` | The whole path of the page under the panel, for a form of a page. A page of a record includes the record, as in `orders/10320/invoice`. It is empty for the dashboard. Send it in place of `resource`. |
+| `action` | The name of the action, for a form in a modal. For an action in the footer of another modal, put the first action in front, as in `publish.schedule-post`. |
 | `field` | The name of the field. Inside a repeater or a block, use the path without the numbers, as in `speakers.headshot`. |
 
 The answer is a token:
@@ -291,7 +301,7 @@ Put the token in the field's value and save the form. The server checks the file
 
 A token works for 24 hours. It only works in this session, for this form and this field.
 
-If the server refuses the file, the answer is `422` with the reason in `errors.file`. The `uploadError` function of core reads it.
+If the file itself is refused, for example because it is too large, the answer is `422` with the reason in `errors.file`. If the user may not upload to this field, it is `403`. If they can't reach the record, it is `404`. The `uploadError` function of `@halogenhq/core/upload` reads the reason.
 
 ## Rate limits
 
@@ -300,15 +310,17 @@ The server limits how often a user or a network may call some endpoints. A netwo
 | Request | Limit |
 |---|---|
 | Uploads, the global search, checking a form while the user types | 60 for each user. A guest shares the limit of the network. |
-| Discussion messages | 30 for each user |
+| Posting and editing discussion messages | 30 for each user, in all discussions of the same kind, such as those of orders |
 | Starting an export, starting an import | 10 and 5 for each user |
-| Failed logins | 5 for the user, and a separate limit for the network |
+| Failed logins | 5 for the user, and a separate limit for the network. A login with a passkey only has the second one. |
 | Failed confirmations and second factors | 5 |
-| Registration, asking for a password reset, setting the password | 2 for the network, and 2 for the account |
+| Asking for a link to reset the password | 2 for the network |
+| Registration, setting the password with the link | 2 for the network, and 2 for the account |
 | Asking for a verification email, a change of address or a code by email | 2 for each user |
 | Links that change an address, starting an impersonation | 6 for the user, and 6 for the network |
 | `ready` | 6 for the network |
-| Passkeys and security policy reports | 60 for the network. A report may have 64 KiB. |
+| `GET login/passkey` and `/.well-known/passkey-endpoints` | 60 for the network |
+| Security policy reports | 60 for the network. A report may have 64 KiB. |
 | `mcp` | 600 for the network. A request may have 4 MiB. |
 | `oauth/token`, `oauth/revoke` and the details about the server | 60 for the network, and 60 for each client that asks for a token. A request may have 64 KiB. |
 | `oauth/register` | 10 for the network |

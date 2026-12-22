@@ -15,7 +15,7 @@ A panel may tell open pages that something changed. A page then loads the affect
 
 An event doesn't hold the values of a record. It only says which records changed. The page asks the server for them, and the server checks what this user may see.
 
-In a renderer, you rarely handle an event yourself. `createRealtime` from `@halogenhq/core/realtime` opens the connection, and Inertia reloads the props that belong to an event.
+In a renderer, you rarely handle an event yourself. Core opens the connection, and Inertia reloads the props that belong to an event.
 
 ## Connecting
 
@@ -31,7 +31,25 @@ Events travel over a socket that speaks the Pusher protocol. `panel.broadcasting
 }
 ```
 
-Before a page may listen to a channel, send the channel's name to `authEndpoint` with a `POST` request. The server refuses a channel that the user may not hear.
+In a renderer, create the client once for the document. The first call of `connect` opens the connection:
+
+```ts
+import { createRealtime } from '@halogenhq/core/realtime'
+
+const realtime = createRealtime({ notify: showToast })
+
+if (panel.broadcasting) await realtime.connect(panel.broadcasting)
+```
+
+`connect` returns the Pusher client, and asks for access to each channel. `notify` receives the notifications for the user.
+
+If you use another client, ask for access yourself. Send a `POST` request to `authEndpoint` before you listen to a channel:
+
+```json
+{ "socket_id": "1234.5678", "channel_name": "private-halogen.admin.orders" }
+```
+
+`socket_id` is the ID that the socket server gave your connection. Pass the answer on to the socket server. A channel that the user may not hear is refused.
 
 ## Channels
 
@@ -75,9 +93,9 @@ Each event has a name and a small payload:
 | `halogen.notification` | A notification | Show it as a toast. |
 | `halogen.queued-run` | The `id` of a queued action | Reload its progress. |
 | `halogen.navigation-badges` | An empty object | Reload the counts in the menu. |
-| `halogen.collaboration` | An `update`, or `null` | Apply it to the [text](#collaboration). |
+| `halogen.collaboration` | An object with an `update`, which may be `null` | Apply it to the [text](#collaboration). |
 
-When a user posts or edits a message, the answer of the request holds the `message`. It also holds `unnotified`, the people they mentioned who may not read the discussion.
+When a user posts or edits a message, the answer of the request holds the `message`. It also holds `unnotified`, the IDs of the mentions that received no notification. These users may not read the discussion, or don't exist.
 
 ### Changed records
 
@@ -94,12 +112,12 @@ This event says that Olivia changed two orders:
 }
 ```
 
-- `keys` holds between one and 100 primary keys.
+- `keys` holds between one and 100 primary keys, each of them once.
 - `actor` is the key of the user who made the change.
 - `tenant` is `null` in a panel without tenants.
 - `deleted` is `true` when the records are gone. Deleted records never share an event with changed ones.
 
-The server sends the event when the change is saved for good. An import or a bulk action sends its records in groups, so a large one doesn't send an event for each row. If the keys are long, a group may hold fewer than 100.
+The server sends the event when the change is saved for good. An import, a bulk action and a change of the order send their records in groups, so a large one doesn't send an event for each row. If the keys are long, a group may hold fewer than 100.
 
 A list that reloads by itself does so at most once every two seconds. So do the counts in the menu.
 
@@ -120,13 +138,50 @@ They show who works where. They don't lock a field, so two people may still chan
 
 A rich text may accept [several authors at once](../panels/collaboration.md). Their changes are [Yjs](https://yjs.dev) updates, which merge in any order. The server keeps the draft until someone saves the record.
 
-If you use `@halogenhq/core/collaboration`, all of this is done for you. Otherwise, follow these steps:
+### Using the provider of core
 
-1. Send `GET {record}/fields/{name}/collaboration`. The answer has the draft in `update`, in base64, or `null` if there is none.
+`@halogenhq/core/collaboration` connects a Yjs document to the server and to the other browsers:
+
+```ts
+import {
+    collaborationChannel,
+    collaborationUrl,
+    CollaborationProvider,
+    httpTransport,
+} from '@halogenhq/core/collaboration'
+import * as Y from 'yjs'
+
+const doc = new Y.Doc()
+const url = collaborationUrl('/admin/orders/10320', 'notes')
+const provider = new CollaborationProvider(doc, httpTransport(url), {
+    seed: (fragment) => writeSavedText(fragment),
+})
+
+await provider.ready
+
+if (!provider.refused) {
+    const client = await realtime.connect(panel.broadcasting)
+    const name = collaborationChannel('halogen.admin.orders.42', 'notes')
+    provider.connect(client.subscribe(`private-${name}`))
+}
+```
+
+- `seed` writes the saved text into the document when there is no draft. You write this function.
+- `ready` resolves when the document has its content. `seeded` then says whether it came from the saved text.
+- `refused` is `true` when the server doesn't let the user join. They then edit the text alone.
+- `connect` sends and receives changes on the channel. `awareness` holds the cursors of the others.
+- `withoutCarets()` stops sending the cursor. Call it if your socket server refuses events between browsers.
+- `destroy()` ends the work. Call it when the editor goes away, and leave the channel.
+
+### Writing your own provider
+
+Updates are in version 1 of the encoding of Yjs, and written in base64. The same is true for the state of a document. Follow these steps:
+
+1. Send `GET {record}/fields/{name}/collaboration`. The answer has the draft in `update`, or `null` if there is none.
 2. If there is no draft, start one from the saved text. Send your first update with a `POST` to the same path, with `initial: true`.
-3. Send every later change as an `update`. The answer says whether the draft `accepted` it.
+3. Send every later change as an `update`, with `initial: false`. The answer says whether the draft `accepted` it.
 4. Apply the updates that arrive as `halogen.collaboration` events.
 
 If `accepted` is `false`, someone else started the draft first, or the draft is gone. Read it again from the server.
 
-An update may be too large for an event, and then the event has `null`. Ask for what you are missing: send the state of your own document as `state_vector` in the query, and the server answers with the difference.
+An update may be too large for an event, which is then `{"update":null}`. Ask for what you are missing. Send the state vector of your own document as `state_vector` in the query, and the server answers with the difference.

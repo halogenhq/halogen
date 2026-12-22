@@ -49,7 +49,7 @@ The [contract's README](https://github.com/halogenhq/halogen/blob/main/contract/
 
 A resource or a page holds the forms, infolists, tables, actions and widgets that it uses. Each field, column and filter has a `component` property, which tells you what to draw.
 
-If the value is a built-in name, such as `TextInput`, the contract lists every property that the component may have. Any other name belongs to an application or a plugin. The contract calls these `OpenComponent`, `OpenColumn` and `OpenFilter`. Their own data is in `props`, and the server checks it against a schema that the component's author wrote. A built-in name can't be used for a custom component.
+If the value is a built-in name, such as `TextInput`, the contract lists every property that the component may have. Any other name belongs to an application or a plugin. The contract calls these `OpenComponent`, `OpenColumn` and `OpenFilter`. Their own data is in `props`. The author of the component may describe it in a JSON Schema and [check it in a test](../customization/custom-components.md#testing-the-component). The server doesn't check it when it sends the page. A built-in name can't be used for a custom component.
 
 ### Properties that are left out
 
@@ -101,7 +101,7 @@ The [naming cases](https://github.com/halogenhq/halogen/blob/main/conformance/ve
 
 ## Versioning [#versioning]
 
-Every resource and every page has a version, which is `1`:
+The schemas of resources, of dashboards and of the pages that a developer built have a version in `v`, which is `1`. This is a part of a resource:
 
 ```json
 { "v": 1, "slug": "orders" }
@@ -126,10 +126,13 @@ These are the operators:
 | Operator | True when |
 |---|---|
 | `isTrue` | The value is `true`. |
-| `filled` | The value isn't `null`, blank text, an empty list or an empty object. `false` and `0` are filled. |
+| `filled` | The value isn't `null`, [blank text](#comparing-values), an empty list or an empty object. `false` and `0` are filled. |
 | `eq` | The value equals `value`. |
 | `isIn` | The value is one of `values`. For a list, one of its items is. |
-| `gt`, `gte`, `lt`, `lte` | The value is greater or less than `than`. |
+| `gt` | The value is greater than `than`. |
+| `gte` | The value is greater than `than`, or equal to it. |
+| `lt` | The value is less than `than`. |
+| `lte` | The value is less than `than`, or equal to it. |
 | `contains` | The text contains `value`. |
 | `startsWith` | The text starts with `value`. |
 | `countGt` | The list has more than `count` items. |
@@ -151,6 +154,7 @@ They compare numbers with numbers and dates with dates. If the two values are of
 - **Two texts.** `eq` and `isIn` compare them as they are, so `"1.0"` and `"1"` are different.
 - **Dates.** A date such as `2026-12-22` counts as midnight. A date with a time may have seconds with up to nine decimals, and a `Z` at the end. It can't have another offset.
 - **Text.** `contains` and `startsWith` tell capital letters from lowercase ones.
+- **Blank text.** A text is blank when it only has characters with the Unicode property `White_Space`. The `trim` method of JavaScript uses a slightly different set, so call `isBlankText` from core.
 
 ### Applying the conditions of a form
 
@@ -158,6 +162,6 @@ A field is hidden when its `visibleWhen` is false or its `hiddenWhen` is true. `
 
 A disabled field is never sent. A hidden field isn't sent either, unless it has `dehydratedWhenHidden`. A field that isn't sent counts as `null` for the other conditions, so hiding one field may hide another. Evaluate the form again until nothing changes.
 
-Two conditions may depend on each other and never settle. Stop after one round more than the form has fields. Then disable the fields that still change and leave them out. The server refuses such a save with a `422`.
+The conditions that hide or disable fields can't depend on each other in a circle. If they do, the application doesn't start, and the error names the fields. Your renderer still needs a limit, in case a form never settles. Stop after one round more than the form has fields. Then disable the fields that still change and leave them out. The server refuses such a save with a `422`.
 
 In core, `fieldState` evaluates the conditions of one field, and `createFormSession` applies them to the whole form. The shared cases for [expressions](https://github.com/halogenhq/halogen/blob/main/conformance/vectors/expr-cases.json) and for [whole forms](https://github.com/halogenhq/halogen/blob/main/conformance/vectors/field-state-cases.json) test them in every language.

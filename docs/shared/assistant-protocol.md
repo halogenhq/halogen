@@ -13,7 +13,7 @@ related:
 
 The [assistant](../ai-and-api/assistant.md) answers questions in the panel and proposes changes. This page describes the requests behind it. You need it if you draw the assistant yourself, or connect another client to it.
 
-In JavaScript, `createConversation` from `@halogenhq/core/assistant` does everything on this page. You only have to draw the messages.
+In JavaScript, `@halogenhq/core/assistant` has [functions for these requests](#using-core). You only have to draw the messages.
 
 ## Starting
 
@@ -23,7 +23,7 @@ In JavaScript, `createConversation` from `@halogenhq/core/assistant` does everyt
 |---|---|
 | `conversationsUrl` | Where the conversations are, such as `/admin/assistant/conversations`. |
 | `description` | A text for the first screen. |
-| `suggestions` | Up to four questions to start with. |
+| `suggestions` | Questions to start with. The server sends up to four, and the contract allows six. |
 | `keyBindings` | The shortcuts, separated by spaces. The default is `mod+j`. |
 | `screensUrl` | Where the saved [screens](../ai-and-api/assistant-screens.md) are. |
 | `canShareScreens` | Whether the user may share a screen with others. |
@@ -38,7 +38,7 @@ These paths start at `conversationsUrl`:
 |---|---|
 | `GET` | Lists up to 20 conversations, with the last used first. For more, pass `nextCursor` as `cursor`. |
 | `POST` | Starts a conversation with a message, and streams the answer. |
-| `GET /{id}` | Returns the conversation with its messages, oldest first. |
+| `GET /{id}` | Returns the conversation with its latest 1,000 messages, oldest first. |
 | `PATCH /{id}` | Changes the `title`, which has 1 to 255 characters. |
 | `DELETE /{id}` | Deletes it, and answers `204`. |
 | `POST /{id}/messages` | Sends another message, and streams the answer. |
@@ -50,9 +50,51 @@ These paths start at `conversationsUrl`:
 
 A conversation has an `id`, a `title` and `lastMessageAt`. It has a `status` while an answer is running or waits for the user.
 
+### Using core [#using-core]
+
+`createConversation` keeps one conversation. It sends the messages, reads the stream and builds the answer:
+
+```ts
+import { createConversation } from '@halogenhq/core/assistant'
+
+const session = createConversation({ conversationsUrl: panel.assistant.conversationsUrl, t })
+const unsubscribe = session.subscribe(() => draw(session.getSnapshot()))
+const leave = session.start()
+
+await session.open('01KCV8Y3ZQ5E6WJ1R9T4M2N7PB')
+await session.send('Which orders need attention?')
+```
+
+The snapshot has the `conversation`, its `messages`, and `reading` while an answer arrives. `waiting` holds the seconds until the provider is ready, `error` what went wrong in the answer, and `failure` why a request was refused.
+
+These methods control the conversation:
+
+| Method | Does |
+|---|---|
+| `start()` | Follows the answer again when the network or the page returns. Call the function that it returns when the assistant goes away. The answer goes on. |
+| `open(id)` | Loads a conversation, and follows its running answer. |
+| `clear()` | Begins an empty one. |
+| `send(text, context)` | Sends a message. `context` is optional. |
+| `answer(answers)` | Sends what the user decided. |
+| `follow()` | Reads a running answer from its start. |
+| `stop()` | Stops the answer on the server. |
+
+The list of conversations has functions of its own:
+
+```ts
+import { deleteConversation, listConversations, renameConversation, toolCall } from '@halogenhq/core/assistant'
+
+const { data, nextCursor } = await listConversations(url)
+await renameConversation(url, id, 'Late orders')
+await deleteConversation(url, id)
+const { toolName, input, result } = await toolCall(url, id, callId)
+```
+
+`url` is the `conversationsUrl`. Pass `nextCursor` as the second argument of `listConversations` for the next page.
+
 ## Sending a message
 
-A message is a text of up to 10,000 characters:
+A message is a text of up to 10,000 characters, and it can't be blank. Count the spaces at its start and end as well:
 
 ```json
 { "text": "Which orders need attention?" }
@@ -74,12 +116,24 @@ Sending a message declines every proposal that is still open.
 
 ## Reading the answer
 
-The answer is a stream of server-sent events. It follows version 1 of the message stream of the [AI SDK](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol), and has the header `x-vercel-ai-ui-message-stream: v1`. Each event holds one JSON object, and the last one is `[DONE]`:
+The answer is a stream of server-sent events, with the content type `text/event-stream`. It follows version 1 of the message stream of the [AI SDK](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol), and has the header `x-vercel-ai-ui-message-stream: v1`. Each event holds one JSON object, and the last one is `[DONE]`:
 
 ```text
+data: {"type":"start","messageId":"01KCV8Y41B7H2C9D3E5F6G8H0K","messageMetadata":{"conversationId":"01KCV8Y3ZQ5E6WJ1R9T4M2N7PB","createdAt":"2026-12-17T09:30:00Z","status":"running"}}
+
+data: {"type":"start-step"}
+
+data: {"type":"text-start","id":"text-1"}
+
 data: {"type":"text-delta","id":"text-1","delta":"Three orders "}
 
 data: {"type":"text-delta","id":"text-1","delta":"are waiting."}
+
+data: {"type":"text-end","id":"text-1"}
+
+data: {"type":"finish-step"}
+
+data: {"type":"finish","messageMetadata":{"conversationId":"01KCV8Y3ZQ5E6WJ1R9T4M2N7PB","createdAt":"2026-12-17T09:30:00Z","status":"completed"}}
 
 data: [DONE]
 ```
@@ -93,8 +147,8 @@ The `type` says what to do with it:
 | `start-step`, `finish-step` | Mark one call of the model. An answer may need several. |
 | `text-start`, `text-delta`, `text-end` | Add `delta` to the text with this `id`. |
 | `tool-input-available` | Show that the assistant uses a tool. The `toolCallId` names this use. |
-| `tool-approval-request` | Ask the user to [approve](#approvals) it. |
-| `tool-approval-response` | Show what the user decided. |
+| `tool-approval-request` | Ask the user to [approve](#approvals) the use with this `toolCallId`. Keep the `approvalId`. |
+| `tool-approval-response` | Show what the user decided about the request with this `approvalId`. It has no `toolCallId`. |
 | `tool-output-available` | Show the result. |
 | `tool-output-error` | Show the `errorText`. |
 | `tool-output-denied` | Show that the user declined. |
@@ -120,7 +174,7 @@ The assistant can't change a record without the user. It sends a proposal in `ap
 | `count` | How many there are, if there are more. |
 | `changes` | The old and the new value of each field, for a save. |
 | `input` | The values that an action runs with. |
-| `destructive` | Whether it deletes something. Make the button say so. |
+| `destructive` | Whether it deletes records, or removes the link between them. Make the button say so. |
 | `undoable` | Whether the user can undo it afterwards. |
 | `expiresAt` | When the proposal lapses. |
 
@@ -146,7 +200,7 @@ The server refuses some answers:
 
 ## Stored messages
 
-`GET /{id}` returns the messages as they are kept. Each one has an `id`, a `role`, its `parts` in order and its `metadata`. A part is a `text`, a `step-start` or a `dynamic-tool`.
+`GET /{id}` returns the latest 1,000 messages as they are kept, with the oldest of them first. Each one has an `id`, a `role`, its `parts` in order and its `metadata`. A part is a `text`, a `step-start` or a `dynamic-tool`.
 
 The metadata has the `conversationId`, `createdAt`, and what the user `shared`. An answer also has a `status`:
 
@@ -181,4 +235,6 @@ An application may [change these](../ai-and-api/assistant.md#limiting-use-and-co
 | Steps in one answer | 10 |
 | Time that a conversation is kept | 90 days after its last message |
 
-A user who reaches a limit receives a `429`. `Retry-After` says how many seconds to wait.
+A user who reaches the limit of messages or tokens receives a `429`. `Retry-After` says how many seconds to wait.
+
+The other limits don't refuse the request. If an answer needs too many steps or too much time, or uses up the tokens of the day, the stream sends an `error`. If the model uses too many tools, it reads the error `too_many_calls` and goes on without them.

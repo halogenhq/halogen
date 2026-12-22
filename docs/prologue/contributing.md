@@ -62,7 +62,7 @@ If you changed the icons, also run `go generate ./schema` in `go/`.
 
 ## Checking your change
 
-You only need to run the checks for the parts that you changed. CI runs the others on your pull request.
+You only need to run the checks for the parts that you changed. On your pull request, CI runs the jobs for the areas that your change affects. The jobs for the others run once it is merged.
 
 ### Checking the frontend
 
@@ -145,6 +145,11 @@ If users notice your change, add an entry for the changelog:
 npx changie new
 ```
 
-Choose a section, write one line and commit the file that appears in `.changes/unreleased`. You may add several entries. Don't edit `CHANGELOG.md`, because a release writes it from these files.
+The command asks for a section. Most of them take one line for the list, such as `Added`, `Changed` or `Fixed`. Two are different:
+
+- `Feature` is for a feature that needs a paragraph. The command also asks for its title, which becomes the heading above your text.
+- `Upgrade` is one sentence that links to the upgrade guide. Add it when users must change something, and only once for each release.
+
+Commit the file that appears in `.changes/unreleased`. You may add several entries. Don't edit `CHANGELOG.md`, because a release writes it from these files.
 
 The maintainers [prepare the release](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml). It sets the versions on a release branch, checks the copies, and is published after the checks pass and a maintainer approves it.

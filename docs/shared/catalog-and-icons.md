@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-The server doesn't send the words of the buttons with each page. It sends the address of a file that holds them, called the catalog. In the same way it sends the name of an icon, with its drawing the first time you need it.
+The server doesn't send the words of the buttons with each page. It sends the address of a file that holds them, called the catalog. In the same way it sends the name of an icon, with its drawing beside the data.
 
 Three props say how to write for this user:
 
@@ -23,7 +23,7 @@ Three props say how to write for this user:
 
 ## Loading the catalog [#the-catalogs-module]
 
-`panel.catalogUrl` is the address of a JavaScript module, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. It exports one object with a message for each key.
+`panel.catalogUrl` is the address of a JavaScript module, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. Its default export is one object with a message for each key.
 
 Load it before you draw the page. Otherwise the user sees the keys for a moment:
 
@@ -35,7 +35,7 @@ await loadCatalog(page.props.panel.catalogUrl)
 
 You may call `loadCatalog` on every visit. It loads each address once, and tries again on the next visit if the network failed.
 
-Halogen has messages in [English](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json) and [Vietnamese](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/vi.json). An application may [change them or add a language](../panels/languages.md). The server puts these together, so the catalog always has every key.
+Halogen has messages in [English](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json) and [Vietnamese](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/vi.json). An application may [change them or add a language](../panels/languages.md). The server puts these together, so the catalog always has every key. It starts with the English messages, then adds what the application changed for every language, and then the messages of this language. The last one wins.
 
 ### Caching
 
@@ -62,11 +62,15 @@ const t = translator(page.props)
 t('controls.results', { count: 1 }) // 1 result
 ```
 
-A placeholder starts with a colon, such as `:name`. If you leave a value out, the placeholder stays in the text. If the key doesn't exist, you see the key itself.
+A placeholder starts with a colon, such as `:name`. All of them are replaced at once, so a value that contains `:name` stays as it is. If you leave a value out, the placeholder stays in the text. If the key doesn't exist, you see the key itself.
 
 ### Singular and plural
 
-A message may have a form for each number. In English, `controls.results` has `controls.results.one` and `controls.results.other`. Use the key without the ending, and pass the number as `count`. The function picks the form that the language needs, or `other` if that form is missing.
+A message may have a form for each number. In English, `controls.results` has `controls.results.one` and `controls.results.other`. Use the key without the ending, and pass the number as `count`. The function takes the first of these that exists:
+
+1. The key exactly as you wrote it.
+2. The key with the form that the language needs for this number, such as `.one`.
+3. The key with `.other`.
 
 ### Other languages
 
@@ -85,7 +89,9 @@ The contract lists every Lucide name of the release that Halogen uses, and `LUCI
 
 ### Finding the drawing
 
-An answer that names icons also holds their drawings, in `iconNodes`. The rows of a table have theirs in `recordIconNodes`. Each drawing comes once, so keep them for the pages that follow. `keepPageIconNodes` does this for a page, and `keepIconNodes` for a toast or a JSON answer.
+The drawings are beside the names, in `iconNodes`. The panel, the menu, a resource, a widget and a toast each have their own. The rows of a table have theirs in `recordIconNodes`. A map holds each drawing once, but the same drawing may be in several of them.
+
+Keep the drawings for the pages that follow, because Inertia doesn't send every prop again. `keepPageIconNodes` does this for a page, and `keepIconNodes` for a toast or a JSON answer. An icon that only a [module](element-contract.md#asset-module-contract) registers has no drawing from the server.
 
 To draw an icon, look for it in this order:
 

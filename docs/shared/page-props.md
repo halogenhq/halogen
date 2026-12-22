@@ -56,9 +56,9 @@ The other parts only appear when the panel uses them. They hold the menu, the lo
 
 If an admin is using the panel as another user, `auth.impersonation` has a `stopUrl`. Offer a button that sends a `DELETE` request to it.
 
-## Pages for guests
+## Account pages
 
-The names in this table start with `Halogen/Auth/`:
+These pages are for logging in and for confirming who the user is. Their names start with `Halogen/Auth/`:
 
 | Component | What to draw |
 |---|---|
@@ -67,8 +67,12 @@ The names in this table start with `Halogen/Auth/`:
 | `ResetPassword` | The `form`, sent with the `token`. If `isExpired` is `true`, offer `requestPasswordResetUrl` instead. |
 | `EmailVerificationPrompt` | A message that names the `email` address, with a button to send the link again. |
 | `MultiFactorChallenge` | The second step of the login, for the current `provider`. |
-| `SetUpRequiredMultiFactorAuthentication` | The ways to turn on a second factor, and `continueUrl` when the user has one. |
+| `SetUpRequiredMultiFactorAuthentication` | The ways to turn on a second factor, from `multiFactorAuthentication`. Show **Continue** once there is a `continueUrl`. |
 | `ConfirmPassword` | A request to confirm who the user is, before an important action. |
+
+A guest sees the login, the registration and the two pages for a forgotten password. `EmailVerificationPrompt`, `SetUpRequiredMultiFactorAuthentication` and `ConfirmPassword` are for a user who has logged in. `MultiFactorChallenge` may appear to both.
+
+`continueUrl` is missing or `null` until the user has turned on a second factor.
 
 `MultiFactorChallenge` and `ConfirmPassword` share a few props:
 
@@ -105,7 +109,7 @@ Many of these pages have more in common:
 - `fileUrls`, `downloadUrls` and `entryUrls` hold the [links of files](records-and-queries.md#files) and entries.
 - `heading` replaces the title at the top, and `breadcrumbs` and `subNavigation` go around it.
 
-If an Edit or View page was opened from a list, ask for `recordNavigation` once the page shows. It leads to the [previous and next record](records-and-queries.md#links-to-a-lists-records).
+If an Edit or View page was opened from a list, its URL has a `list`. Ask for `recordNavigation` once the page shows. It leads to the [previous and next record](records-and-queries.md#links-to-a-lists-records). A resource may turn this off, and then has `withoutRecordNavigation`.
 
 ### Pages of applications and plugins
 
@@ -141,16 +145,18 @@ The menu, the user menu, `creatableResources` and `resource` rarely change. The 
 These props arrive in a second request, which Inertia sends by itself. Leave room for them, so the page doesn't jump:
 
 - `tabCounts`, `actionBadges`, `relationManagerBadges` and `subNavigationBadges`
-- `pageSummaries` and `allSummaries`, which hold the totals of a table
-- Everything about the rows, in a table that loads lazily: `records`, `can`, `query`, `recordActions`, `filterIndicators` and `searchCapped`
+- `allSummaries`, which holds the totals of every row that matches
+- Everything about the rows, in a table that loads lazily: `records`, `can`, `query`, `recordActions`, `pageSummaries`, `filterIndicators` and `searchCapped`
 
 An action with `countBadge` has its number in `actionBadges`. If its name isn't there once the prop arrives, use its fixed `badge`.
 
-`allSummaries` belongs to the group named `summaries`. Ask for it again when the search, the filters or the tab change, and hide the old totals while you wait. `pageSummaries` comes with the rows.
+`allSummaries` belongs to the group named `summaries`. Ask for it again when the search, the filters or the tab change, and hide the old totals while you wait.
+
+`pageSummaries` holds the totals of the rows on this page. It always comes with the rows, so in most tables it is in the first answer.
 
 ### Props that you ask for
 
-The server only sends these when you ask, with a partial visit:
+Ask for these with a partial visit when you need them:
 
 | Prop | Ask for it when |
 |---|---|
@@ -158,10 +164,12 @@ The server only sends these when you ask, with a partial visit:
 | `tenants` | The user opens the menu of tenants. |
 | `databaseNotifications` | The user opens the bell. |
 | `renderHookProps` | A [render hook](../customization/render-hooks.md) on the page has a `propsKey`. |
-| `recordModal` | A modal that creates or edits a record opens. |
-| `recordNavigation` | The page of a record shows, if it was opened from a list. |
+| `recordModal` | A modal that creates or edits a record opens, in a resource without pages for this. |
+| `recordNavigation` | The page of a record shows, if its URL has a `list`. |
 | `lazyEntries`, `lazyStates` | A lazy section or the rows with lazy columns come into view. |
 | `activity` | The timeline of a record comes into view. |
+
+If the URL of the list already has `?create=1` or `?edit={key}`, `recordModal` is in the first answer. Open the modal at once.
 
 ### Props that follow events
 
@@ -171,4 +179,4 @@ In a panel with [broadcasts](broadcasts.md), Inertia reloads `queuedRuns` and `u
 
 Each widget has a prop, `widget:` followed by its name. Each table of related records has one too, such as `relationManager:items`. They load on their own, so one slow widget doesn't hold up the others. When a table of related records reloads, replace the whole prop.
 
-The data for a modal isn't a prop. It comes as JSON from [the routes of a record](routes.md#record-reads).
+The data for the modal of an action isn't a prop. It comes as JSON from [the routes of a record](routes.md#record-reads).
