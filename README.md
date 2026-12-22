@@ -66,7 +66,7 @@ impl halogen::ResourceHooks for ProductResource {
 fn main() {}
 ```
 
-Add `.resource::<ProductResource>()` to the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/tutorial/catalog#quickstart) covers the other required fields, including SKU, price and stock.
+Add `.resource::<ProductResource>()` to the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) covers the other required fields, including SKU, price and stock.
 
 ### Go
 

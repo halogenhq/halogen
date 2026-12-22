@@ -13,7 +13,7 @@
 //!    and check allowed and denied requests.
 //!
 //! See [installation](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) for the provider
-//! setup and [the product quickstart](https://halogenhq.dev/rust/docs/0.x/tutorial/catalog#quickstart)
+//! setup and [the product quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart)
 //! for a complete resource and its tests.
 //!
 //! # Module map

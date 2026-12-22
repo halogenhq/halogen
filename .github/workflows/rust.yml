@@ -420,7 +420,7 @@ jobs:
           sed -i 's/^        \.dashboard::<dashboard::AdminDashboard>()$/&\n        .database_notifications::<crate::models::DatabaseNotification>()/' src/admin/mod.rs
           grep database_notifications src/admin/mod.rs
       - run: cargo clippy --all-targets -- -D warnings
-      # The first run writes the snapshot for review. The second checks it, as in docs/tutorial/catalog.md#quickstart.
+      # The first run writes the snapshot for review. The second checks it, as in docs/getting-started/quickstart.md.
       - run: cargo test || test -s tests/snapshots/users.user.json
       - run: cargo test
 
