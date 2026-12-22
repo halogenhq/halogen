@@ -1,16 +1,20 @@
 import type { FormStore } from '@halogenhq/core';
 
-// Focuses the first field of the form that shows without a value, and answers whether there is one. A touch screen has
-// none, since the field would open its keyboard over the form.
+// Focuses the form's first empty field, and answers whether that took the focus: a control whose code still loads
+// doesn't, and no later field takes its turn. On a touch screen none does, since it would open the keyboard over the
+// form.
 export function focusFirstEmpty(store: FormStore | null): boolean {
     if (!store || window.matchMedia('(pointer: coarse)').matches) return false;
-    const { fields, values } = store.getSnapshot();
-    for (const { name } of fields) {
-        const value = values[name];
-        if (value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && !value.length)) continue;
-        const control = document.getElementById(name);
-        control?.focus();
-        if (control && document.activeElement === control) return true;
-    }
-    return false;
+    const { fields, values, states } = store.getSnapshot();
+    const empty = fields.find(({ name }) => {
+        const state = states.get(name);
+        return !state?.hidden && !state?.disabled && isEmpty(values[name]);
+    });
+    const control = empty && document.getElementById(empty.name);
+    control?.focus();
+    return !!control && document.activeElement === control;
+}
+
+function isEmpty(value: unknown): boolean {
+    return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
 }

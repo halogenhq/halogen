@@ -97,8 +97,9 @@ function Item({
         hiddenLabel?: boolean;
         helperText?: string;
     };
-    const isValue = isCustomEntry(component) || (isBuiltin(component) && isEntry(component));
-    if (component.component === 'Checkbox' || component.component === 'Toggle') {
+    // A read-only form shows each field's value as an entry does.
+    const isValue = operation === 'view' || isCustomEntry(component) || (isBuiltin(component) && isEntry(component));
+    if (!isValue && (component.component === 'Checkbox' || component.component === 'Toggle')) {
         return (
             <div className="flex min-h-5 items-center gap-2 text-sm font-medium">
                 <Skeleton className="size-4" />
