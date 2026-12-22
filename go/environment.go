@@ -21,7 +21,7 @@ type EnvironmentIndicator struct {
 }
 
 // NewEnvironmentIndicator returns an indicator that names the environment
-// label: words, or a key of a catalog in the request's locale.
+// label.
 func NewEnvironmentIndicator[T i18n.Words](label T) *EnvironmentIndicator {
 	words, key := messages.WordsOf(label)
 

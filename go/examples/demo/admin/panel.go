@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"go.laravel.com/config"
+	"go.laravel.com/lang"
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 	"golang.org/x/text/language"
@@ -29,7 +30,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
 
-	"demo/admin/newsroom"
 	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
@@ -101,7 +101,7 @@ func Panel() *halogen.Panel[models.User] {
 		// that runs in production, where a visitor reads that it's the demo.
 		EnvironmentIndicatorFunc(func(environment config.Environment) *halogen.EnvironmentIndicator {
 			if environment == config.Production {
-				return halogen.NewEnvironmentIndicator(newsroom.Words.Label("environment.demo"))
+				return halogen.NewEnvironmentIndicator("Demo")
 			}
 			return halogen.EnvironmentIndicatorOf(environment)
 		}).
@@ -121,7 +121,7 @@ func Panel() *halogen.Panel[models.User] {
 		EmailChangeVerification().Impersonation().SocialLogin(accounts.NewProvider("github")).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(ctx context.Context, u *models.User) string {
-			return u.Name + " (" + u.Role.Label().Message(ctx) + ")"
+			return u.Name + " (" + lang.Get(ctx, u.Role.Label()) + ")"
 		}).
 		UserAvatarFunc(avatar).
 		Tenant[models.Publication]().
@@ -157,16 +157,10 @@ func Panel() *halogen.Panel[models.User] {
 		// A tenant is a publication, in English as in Vietnamese.
 		Translations("en", resources.OverridesEn).
 		Translations("vi", resources.OverridesVi).
-		// The Redirects plugin's list in the newsroom's Vietnamese: "Chuyển
-		// hướng" alone reads as a verb in the sidebar, so the editors say
-		// "Liên kết chuyển hướng".
-		CatalogTranslations(redirects.Text, "vi", resources.RedirectsVi).
-		Catalog(newsroom.Words).
-		Catalog(models.Records).
 		// The newsletter goes out in English and in Vietnamese, each
 		// reader's in the language they took.
-		ContentLocale("en", models.Records.Label("meetups.languages.en")).
-		ContentLocale("vi", models.Records.Label("meetups.languages.vi")).
+		ContentLocale("en", "English").
+		ContentLocale("vi", "Vietnamese").
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
@@ -181,7 +175,7 @@ func Panel() *halogen.Panel[models.User] {
 		UserMenuItems(userMenuActions()...).
 		// Writers attach photos straight from their cameras, which a save
 		// over the server's 16 MB refuses.
-		ErrorNotification(http.StatusRequestEntityTooLarge, newsroom.Words.Label("uploads.too_large"), newsroom.Words.Label("uploads.too_large_body")).
+		ErrorNotification(http.StatusRequestEntityTooLarge, "Too large to save", "Images must be under 16 MB: export a smaller one and try again.").
 		// The newsroom's log shows what the strict policy refused, as when a
 		// plugin's update injects a style. The venues' maps draw
 		// OpenStreetMap's tiles.

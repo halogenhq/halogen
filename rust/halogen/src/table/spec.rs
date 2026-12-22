@@ -434,10 +434,6 @@ impl TableSpec {
     /// `labels` with the words that the table gives its records, for a relation manager's tab.
     pub fn relation_labels(&self, mut labels: Labels) -> Labels {
         if let Some(label) = &self.model_label {
-            assert!(
-                label.words().is_some() || self.plural_model_label.is_some(),
-                "give `plural_model_label` too for a translated model label"
-            );
             labels = labels.model_label(label.clone());
         }
         if let Some(label) = &self.plural_model_label {

@@ -7,7 +7,6 @@ use halogen::table::{SortDirection, Table, TextColumn, ToggleColumn};
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{Badge, Color, Icon};
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::MeetupResource;
 use crate::admin::widgets::AgendaOverview;
 use crate::models::{AgendaItem, AgendaItemPolicy, Meetup, User};
@@ -22,9 +21,9 @@ use crate::models::{AgendaItem, AgendaItemPolicy, Meetup, User};
     without_tenant_scope,
     parent = MeetupResource,
     parent_relationship = AgendaItem::meetup,
-    model_label = Newsroom::AgendaModel,
-    plural_model_label = Newsroom::AgendaPlural,
-    navigation_label = Newsroom::MeetupsAgenda,
+    model_label = "agenda item",
+    plural_model_label = "agenda items",
+    navigation_label = "Agenda",
     navigation_icon = Icon::ListOrdered,
     record_title_attribute = AgendaItem::title,
     globally_searchable_attributes = [AgendaItem::title]
@@ -44,7 +43,7 @@ impl halogen::ResourceHooks for AgendaItemResource {
     /// One programme's "Opening talk" is another's too, so a slot that the global search finds names
     /// its meetup, which the search loads with it.
     fn global_search_result_details(item: &AgendaItem) -> Vec<(Label, String)> {
-        vec![(Newsroom::Meetup.into(), item.meetup.title.clone())]
+        vec![("Meetup".into(), item.meetup.title.clone())]
     }
 
     fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
@@ -52,7 +51,7 @@ impl halogen::ResourceHooks for AgendaItemResource {
             TextInput::new(AgendaItem::title).required().max_length(255),
             TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
             TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
-            Toggle::new(AgendaItem::confirmed).helper_text(Newsroom::AgendaConfirmedHelp),
+            Toggle::new(AgendaItem::confirmed).helper_text("Agreed with its speaker: it can move, but not go."),
         ))
     }
 

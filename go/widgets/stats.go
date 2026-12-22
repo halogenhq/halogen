@@ -38,8 +38,8 @@ func (s *StatsOverview) EmptyState(empty *EmptyState) *StatsOverview {
 	return s
 }
 
-// Schema returns the row as the contract describes it, with its catalogs'
-// labels in the locale of ctx.
+// Schema returns the row as the contract describes it, with its
+// labels in the language of ctx.
 func (s *StatsOverview) Schema(ctx context.Context) schema.StatsOverview {
 	overview := schema.StatsOverview{Stats: make([]schema.Stat, 0, len(s.stats))}
 	for _, stat := range s.stats {
@@ -100,10 +100,9 @@ type Stat struct {
 	problems    []error
 }
 
-// NewStat returns the stat labelled label, words or a catalog's label,
-// which reads in the request's locale, whose value is a number or a
-// Formatted value, which the browser writes in the user's locale and a
-// moment in their time zone, or a text, shown as it is.
+// NewStat returns the stat labelled label,, whose value is a number or a
+// Formatted value, which the browser writes in the user's locale and a moment
+// in their time zone, or a text, shown as it is.
 func NewStat[V Number | ~string | Formatted, T i18n.Words](label T, value V) *Stat {
 	words, _ := messages.WordsOf(label)
 	stat := &Stat{stat: schema.Stat{Label: words}, label: i18n.LabelOf(label)}
@@ -199,8 +198,7 @@ func (s *Stat) URL(url string) *Stat {
 	return s
 }
 
-// Description sets the text under the stat's value: words, or a catalog's
-// label, which reads in the request's locale.
+// Description sets the text under the stat's value.
 func (s *Stat) Description[T i18n.Words](description T) *Stat {
 	s.description = i18n.LabelOf(description)
 
@@ -216,8 +214,8 @@ func (s *Stat) DescriptionIcon(icon schema.Icon) *Stat {
 
 // DescriptionValue writes value in place of :name in the description, in
 // the user's locale and a moment in their time zone, as :newest in
-// "Newest :newest". A catalog's message keeps a :name that its own
-// replacements don't give.
+// "Newest :newest". The description keeps a :name that
+// neither gives.
 func (s *Stat) DescriptionValue(name string, value Formatted) *Stat {
 	if s.stat.DescriptionValues == nil {
 		s.stat.DescriptionValues = map[string]schema.FormattedValue{}
@@ -337,14 +335,12 @@ type EmptyState struct {
 	action      i18n.Label
 }
 
-// NewEmptyState returns the empty state headed heading: words, or a
-// catalog's label, which reads in the request's locale.
+// NewEmptyState returns the empty state headed heading.
 func NewEmptyState[T i18n.Words](heading T) *EmptyState {
 	return &EmptyState{heading: i18n.LabelOf(heading)}
 }
 
-// Description sets the text under the heading: words, or a catalog's label,
-// which reads in the request's locale.
+// Description sets the text under the heading.
 func (e *EmptyState) Description[T i18n.Words](description T) *EmptyState {
 	e.description = i18n.LabelOf(description)
 
@@ -358,8 +354,7 @@ func (e *EmptyState) Icon(icon schema.Icon) *EmptyState {
 	return e
 }
 
-// Action links the empty state to url, labelled label, words or a catalog's
-// label.
+// Action links the empty state to url, labelled label.
 func (e *EmptyState) Action[T i18n.Words](label T, url string) *EmptyState {
 	e.action = i18n.LabelOf(label)
 	e.state.Action = &schema.WidgetLink{URL: url}

@@ -66,7 +66,6 @@ impl<U: PanelUser> McpServer<U> {
     }
 
     async fn scoped<T>(&self, call: impl Future<Output = T>) -> T {
-        let call = self.panel.translating(call);
         match self.context.clone() {
             Some(context) => context.scope(call).await,
             None => call.await,

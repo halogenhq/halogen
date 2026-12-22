@@ -7,8 +7,8 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -19,17 +19,15 @@ const (
 	actionCopy     actionText = "copy"
 )
 
-var actionTexts = i18n.NewCatalog("action-texts", actionGenerate, actionCopy).
-	Messages("en", []byte(`{"generate": "Generate from status", "copy": "Copy slug"}`)).
-	Messages("vi", []byte(`{"generate": "Tạo từ trạng thái", "copy": "Sao chép slug"}`))
+var actionTexts = langtest.Words{"Generate from status": "Tạo từ trạng thái", "Copy slug": "Sao chép slug"}
 
 func TestAFormsActionsFromACatalogReadInEachRequest(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(
 			form.NewSection("Address").
-				HeaderActions(action.NewCopyClientAction(actionTexts.Label(actionCopy), &i.Slug)).
+				HeaderActions(action.NewCopyClientAction("Copy slug", &i.Slug)).
 				Schema(form.NewTextInput(&i.Slug).
-					HintAction(action.NewSetClientAction(actionTexts.Label(actionGenerate), &i.Slug, &i.Status, schema.DeriveTransformSlug))),
+					HintAction(action.NewSetClientAction("Generate from status", &i.Slug, &i.Status, schema.DeriveTransformSlug))),
 		)
 	})
 	labels := func(components []schema.Component) []string {
@@ -52,7 +50,7 @@ func TestAFormsActionsFromACatalogReadInEachRequest(t *testing.T) {
 	if got, want := labels(bound.Schema.Components), []string{"copy-slug", "Copy slug", "generate-from-status", "Generate from status"}; !slices.Equal(got, want) {
 		t.Errorf("the actions at boot are %q, not %q", got, want)
 	}
-	adjusted, err := bind.Adjust(i18n.WithLocale(t.Context(), "vi"), bound.Adjustments, bound.Schema)
+	adjusted, err := bind.Adjust(actionTexts.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}

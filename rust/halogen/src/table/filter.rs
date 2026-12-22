@@ -370,8 +370,7 @@ macro_rules! filter {
 // A filter type that names itself, such as a `QueryFilter`, takes these alone.
 macro_rules! filter_modifiers {
     () => {
-        /// Sets the label, as words or a key of the application's
-        /// [`Catalog`]($crate::i18n::Catalog). It defaults to the filter's name, as in "Email verified at".
+        /// Sets the label. It defaults to the filter's name, as in "Email verified at".
         pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
             self.spec.filter.set_label(label.into());
             self

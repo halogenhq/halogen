@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/urls"
@@ -21,7 +22,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -33,7 +33,7 @@ func AvailableAddress(ctx context.Context, email string) error {
 		return err
 	}
 	if taken {
-		return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{newsroom.Words.Message(ctx, "profile.email_taken")}}}}
+		return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{lang.Get(ctx, "The email has already been taken.")}}}}
 	}
 	return nil
 }
@@ -43,7 +43,7 @@ func requestAddress(ctx context.Context, user *models.User, profile Profile) err
 		return nil
 	}
 	if profile.CurrentPassword == nil || *profile.CurrentPassword == "" {
-		return &web.InputError{Fields: validation.Errors{{Field: "current_password", Messages: []string{newsroom.Words.Message(ctx, "profile.current_password_required")}}}}
+		return &web.InputError{Fields: validation.Errors{{Field: "current_password", Messages: []string{lang.Get(ctx, "The current password field is required.")}}}}
 	}
 	if err := AvailableAddress(ctx, profile.Email); err != nil {
 		return err
@@ -65,8 +65,8 @@ func (ChangeRole) Definition(d *action.Definition[models.User, RoleChange]) *act
 		return []form.Component{form.NewSelect(&p.Role).EnumOptions(roles...).Required()}
 	}).
 		FillFunc(func(_ context.Context, member *models.User) (RoleChange, error) { return RoleChange{member.Role}, nil }).
-		ModalHeading(newsroom.Words.Label("staff.change_role_heading")).ModalDescription(newsroom.Words.Label("staff.change_role_description")).
-		ModalSubmitActionLabel(newsroom.Words.Label("staff.change_role")).ModalIcon(schema.IconShieldUser).ModalWidth(schema.WidthMD).RequiresPasswordConfirmation()
+		ModalHeading("Change their role").ModalDescription("Their role decides what they can open and change in the panel.").
+		ModalSubmitActionLabel("Change role").ModalIcon(schema.IconShieldUser).ModalWidth(schema.WidthMD).RequiresPasswordConfirmation()
 }
 
 // Authorize keeps admins from changing their own role.
@@ -77,9 +77,9 @@ func (ChangeRole) Authorize(_ context.Context, user, member *models.User) error 
 // Handle saves the role if it changed.
 func (ChangeRole) Handle(ctx context.Context, member, _ *models.User, input RoleChange) (*action.Result, error) {
 	if input.Role == member.Role {
-		return nil, web.Errorf(409, "%s", newsroom.Words.MessageWith(ctx, "staff.already_has_role", map[string]string{"name": member.Name}))
+		return nil, web.Errorf(409, "%s", lang.Get(ctx, ":name already has this role.", "name", member.Name))
 	}
-	return action.Success(newsroom.Words.Message(ctx, "staff.role_changed")), model.Update(ctx, member, db.Values{"role": input.Role})
+	return action.Success(lang.Get(ctx, "Role changed.")), model.Update(ctx, member, db.Values{"role": input.Role})
 }
 
 // InviteStaff invites a group of colleagues to the current title.
@@ -97,7 +97,7 @@ type invitations struct {
 
 // Definition collects the staff who join this title together.
 func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *action.Definition[struct{}, invitations] {
-	return d.Label(newsroom.Words.Label("settings.invite_staff")).Icon(schema.IconUserPlus).SlideOver().ModalSubmitActionLabel(newsroom.Words.Label("staff.send_invitations")).
+	return d.Label("Invite staff").Icon(schema.IconUserPlus).SlideOver().ModalSubmitActionLabel("Send invitations").
 		Schema(func(p *invitations) []form.Component {
 			return []form.Component{form.NewRepeater(&p.Staff).Schema(func(i *invitee) []form.Component {
 				return []form.Component{
@@ -105,14 +105,14 @@ func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *acti
 					form.NewTextInput(&i.Email).Email().Required().MaxLength(255),
 					form.NewSelect(&i.Role).EnumOptions(roles...).Required().Default(models.RoleAuthor),
 				}
-			}).Columns(2).ItemLabel(func(i *invitee) *string { return &i.Name }).AddActionLabel(newsroom.Words.Label("staff.add_colleague")).MinItems(1).MaxItems(10)}
+			}).Columns(2).ItemLabel(func(i *invitee) *string { return &i.Name }).AddActionLabel("Add a colleague").MinItems(1).MaxItems(10)}
 		}).RequiresPasswordConfirmation()
 }
 
 // Authorize reserves invitations for admins.
 func (InviteStaff) Authorize(ctx context.Context, user *models.User) error {
 	if !user.IsAdmin() {
-		return auth.Deny(models.Records.Message(ctx, "refusals.admins_invite"))
+		return auth.Deny(lang.Get(ctx, "Only admins invite staff."))
 	}
 	return nil
 }
@@ -129,7 +129,7 @@ func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations
 			return nil, err
 		}
 		if seen[address] || exists {
-			invalid.Add(fmt.Sprintf("staff.%d.email", i), newsroom.Words.Message(ctx, "staff.already_has_account"))
+			invalid.Add(fmt.Sprintf("staff.%d.email", i), lang.Get(ctx, "This colleague already has an account."))
 		}
 		seen[address] = true
 	}
@@ -141,7 +141,7 @@ func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations
 			return nil, err
 		}
 	}
-	return action.Success(newsroom.Words.MessageCount(ctx, "staff.invited", len(input.Staff.V), nil)), nil
+	return action.Success(lang.Choice(ctx, len(input.Staff.V), ":count colleague invited.", ":count colleagues invited.")), nil
 }
 
 // Nobody knows the password of the new account: the invitee sets their own through the reset link.
@@ -165,11 +165,9 @@ func invite(ctx context.Context, colleague *models.User) (*models.User, error) {
 	// The colleague reads no language yet, so the mail is in the inviter's,
 	// worded here since the queue builds it outside the request.
 	link := urls.To(ctx, "/admin/forgot-password")
-	text := newsroom.Words.MessageWith(ctx, "staff.invitation_text", map[string]string{
-		"name": colleague.Name, "role": colleague.Role.Label().Message(ctx), "link": link,
-	})
+	text := lang.Get(ctx, "Hi :name,\n\nYou join The Forge's staff as :role. Set your password at :link with this address, then log in.", "name", colleague.Name, "role", lang.Get(ctx, colleague.Role.Label()), "link", link)
 
-	return colleague, mail.To(colleague).Queue(ctx, Invitation{Subject: newsroom.Words.Message(ctx, "staff.invitation_subject"), Text: text, URL: link})
+	return colleague, mail.To(colleague).Queue(ctx, Invitation{Subject: lang.Get(ctx, "You're invited to The Forge's panel"), Text: text, URL: link})
 }
 
 // Invitation directs a colleague to choose a password through the panel's

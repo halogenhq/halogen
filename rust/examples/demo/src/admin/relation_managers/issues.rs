@@ -1,11 +1,10 @@
 use halogen::action::{Actions, AssociateAction, CreateAction, DissociateAction, EditAction};
 use halogen::form::{Form, Operation, TextInput};
-use halogen::i18n::Catalog;
 use halogen::relation_manager::HeaderActions;
 use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon};
+use laravel::lang;
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Issue, IssueStatus, Meetup, Post, User};
 
 /// The issues that lead with a post, on the post's pages. An editor drafts the issue that leads
@@ -15,7 +14,7 @@ use crate::models::{Issue, IssueStatus, Meetup, Post, User};
     relationship = Post::issues,
     morph_to = Issue::lead,
     record_title_attribute = Issue::subject,
-    title = Newsroom::IssuesLedWith,
+    title = "Issues that led with it",
     icon = Icon::Send
 )]
 impl halogen::RelationManagerHooks for PostIssuesRelationManager {
@@ -42,7 +41,7 @@ impl halogen::RelationManagerHooks for PostIssuesRelationManager {
                         (IssueStatus::Scheduled, Color::Warning),
                         (IssueStatus::Sent, Color::Success),
                     ]),
-                TextColumn::new(Issue::send_at).label(Newsroom::IssuesSends).date_time(),
+                TextColumn::new(Issue::send_at).label("Sends").date_time(),
             ))
             .default_sort(Issue::number, SortDirection::Desc)
     }
@@ -68,7 +67,7 @@ impl halogen::RelationManagerHooks for PostIssuesRelationManager {
     relationship = Meetup::issues,
     morph_to = Issue::lead,
     record_title_attribute = Issue::subject,
-    title = Newsroom::IssuesLedWith,
+    title = "Issues that led with it",
     icon = Icon::Send
 )]
 impl halogen::RelationManagerHooks for MeetupIssuesRelationManager {
@@ -95,7 +94,7 @@ impl halogen::RelationManagerHooks for MeetupIssuesRelationManager {
                         (IssueStatus::Scheduled, Color::Warning),
                         (IssueStatus::Sent, Color::Success),
                     ]),
-                TextColumn::new(Issue::send_at).label(Newsroom::IssuesSends).date_time(),
+                TextColumn::new(Issue::send_at).label("Sends").date_time(),
             ))
             .default_sort(Issue::number, SortDirection::Desc)
     }
@@ -117,5 +116,5 @@ impl halogen::RelationManagerHooks for MeetupIssuesRelationManager {
 
 /// The readers have a sent issue already, so its lead stays as it went out.
 fn sent(issue: &Issue) -> Option<String> {
-    (issue.status == IssueStatus::Sent).then(|| Newsroom::IssuesLocked.message())
+    (issue.status == IssueStatus::Sent).then(|| lang::get!("This issue has been sent, so it can't change."))
 }

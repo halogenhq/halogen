@@ -77,8 +77,7 @@ func (b *QueryBuilder) AlwaysVisible() *QueryBuilder {
 	return b
 }
 
-// Label sets the builder's label: words, or a catalog's label, which reads
-// in the request's locale.
+// Label sets the builder's label.
 func (b *QueryBuilder) Label[T i18n.Words](label T) *QueryBuilder {
 	b.label, b.labelKey = messages.WordsOf(label)
 
@@ -619,8 +618,7 @@ func (c *SelectConstraint) Options(options ...form.SelectOption) *SelectConstrai
 }
 
 // EnumOptions sets the choices to values, such as constants of an enum type,
-// labelled by their Label method: words, or a catalog's label, which reads
-// in the request's locale, as a select filter's EnumOptions does.
+// labelled by their Label method, as a select filter's EnumOptions does.
 func (c *SelectConstraint) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectConstraint {
 	return c.Options(enumOptions[E, T](values)...)
 }

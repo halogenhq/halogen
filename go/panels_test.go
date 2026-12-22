@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
@@ -148,14 +149,12 @@ func TestAPanelRefusesALayoutThatLeavesAPartNoPlace(t *testing.T) {
 	}
 }
 
-func TestAResourcesLabelsReadACatalogInTheRequestsLocale(t *testing.T) {
-	words := i18n.NewCatalog("newsroom", "article", "articles", "docs").
-		Messages("en", []byte(`{"article": "article", "articles": "Articles", "docs": "Docs"}`)).
-		Messages("vi", []byte(`{"article": "bài báo", "articles": "Bài báo", "docs": "Tài liệu"}`))
-	articles := lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel(words.Label("articles")).NavigationLabel(words.Label("articles"))
-	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-		return panel.Locale("vi").Catalog(words).Resources(articles).Pages(preferences).
-			NavigationItems(navigation.NewItem(words.Label("docs")).URL("https://docs.example"))
+func TestAResourcesLabelsReadInTheRequestsLanguage(t *testing.T) {
+	words := langtest.Words{"article": "bài báo", "Articles": "Bài báo", "Docs": "Tài liệu"}
+	articles := lister("articles", anyone).ModelLabel("article")
+	as := translatedSidebar(t, words, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Locale("vi").Resources(articles).Pages(preferences).
+			NavigationItems(navigation.NewItem("Docs").URL("https://docs.example"))
 	})
 
 	page := as(1).Get("/admin/preferences").AssertOK()
@@ -171,66 +170,20 @@ func TestAResourcesLabelsReadACatalogInTheRequestsLocale(t *testing.T) {
 	if creatable := page.Prop[[]schema.CreatableResource]("panel.creatableResources"); len(creatable) != 1 || creatable[0].ModelLabel != "bài báo" {
 		t.Errorf("the palette creates %+v", creatable)
 	}
-	if labels := articles.Labels(); labels.ModelLabel != "article" || labels.In(i18n.WithLocale(context.Background(), "vi")).NavigationLabel != "Bài báo" {
+	if labels := articles.Labels(); labels.ModelLabel != "article" || labels.In(words.In(t, "vi")).NavigationLabel != "Bài báo" {
 		t.Errorf("the resource's labels are %+v at boot", labels)
-	}
-}
-
-// A plugin's catalog ships English alone, and the application gives it Vietnamese in the panel, as Laravel keeps a
-// package's translations in lang/vendor.
-func TestAPanelsCatalogTranslationsGiveAPluginsCatalogTheRequestsLocale(t *testing.T) {
-	words := i18n.NewCatalog("newsroom", "article", "articles", "docs").
-		Messages("en", []byte(`{"article": "article", "articles": "Articles", "docs": "Docs"}`))
-	articles := lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel(words.Label("articles")).NavigationLabel(words.Label("articles"))
-	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-		return panel.Locale("vi").Catalog(words).
-			CatalogTranslations(words, "vi", []byte(`{"articles": "Bài báo", "docs": "Tài liệu"}`)).
-			CatalogTranslations(words, "vi", []byte(`{"article": "bài báo"}`)).
-			Resources(articles).Pages(preferences).
-			NavigationItems(navigation.NewItem(words.Label("docs")).URL("https://docs.example"))
-	})
-
-	var labels []string
-	for _, group := range as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation") {
-		for _, item := range group.Items {
-			labels = append(labels, item.Label)
-		}
-	}
-	if !slices.Contains(labels, "Bài báo") || !slices.Contains(labels, "Tài liệu") {
-		t.Errorf("the sidebar reads %q", labels)
-	}
-}
-
-func TestAPanelRefusesCatalogTranslationsThatCheckNothing(t *testing.T) {
-	words := i18n.NewCatalog("newsroom", "docs").Messages("en", []byte(`{"docs": "Docs"}`))
-	unregistered := i18n.NewCatalog("redirects", "links").Messages("en", []byte(`{"links": "Links"}`))
-	err := boot(t, halogen.NewPanel("admin", everyone).
-		Locales("en", "vi").
-		Catalog(words).
-		CatalogTranslations(words, "vi", []byte(`{"doc": "Tài liệu"}`)).
-		CatalogTranslations(unregistered, "vi", []byte(`{"links": "Liên kết"}`)))
-	for _, want := range []string{
-		`the panel's vi translations of the newsroom catalog name keys that it doesn't declare: "doc"`,
-		`the newsroom catalog's vi messages lack "docs"`,
-		`the redirects catalog's vi translations are for a catalog that the panel doesn't register: add it with Catalog`,
-	} {
-		if !strings.Contains(err, want) {
-			t.Errorf("the boot doesn't say %s:\n%s", want, err)
-		}
 	}
 }
 
 func TestACustomPageShowsInTwoPanelsWithEachOnesOptions(t *testing.T) {
 	count := 2
-	words := i18n.NewCatalog("portal", "tally", "count").
-		Messages("en", []byte(`{"tally": "Word count", "count": "Count"}`))
 	renderer := halogentest.NewFixtureRenderer()
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	staff := halogen.NewPanel("admin", allowed).Renderer(renderer).
 		CustomPages(halogen.NewCustomPage(tallyPage{&count}).NavigationGroup("Desk")).
 		AssetModules(testModule(renderer).Pages("Tally"))
-	writers := halogen.NewPanel("write", allowed).Renderer(renderer).Catalog(words).
-		CustomPages(halogen.NewCustomPage(tallyPage{&count}).Title(words.Label("tally")).NavigationLabel(words.Label("count")).
+	writers := halogen.NewPanel("write", allowed).Renderer(renderer).
+		CustomPages(halogen.NewCustomPage(tallyPage{&count}).Title("Word count").NavigationLabel("Count").
 			NavigationBadgeFunc(func(context.Context, *staffer) (*schema.NavigationBadge, error) {
 				return &schema.NavigationBadge{Label: "2"}, nil
 			})).
@@ -395,39 +348,19 @@ func TestATestStartsWithAConfirmedPasswordOrAnImpersonation(t *testing.T) {
 	halogentest.AssertNotImpersonating(t, impersonated.ActingAs(admin).Get("/admin").AssertOK())
 }
 
-func TestATranslatedModelLabelNeedsItsPluralAndItsNavigationLabel(t *testing.T) {
-	words := i18n.NewCatalog("newsroom", "article", "articles").Messages("en", []byte(`{"article": "article", "articles": "Articles"}`))
-	for _, test := range []struct {
-		resource *halogen.Resource[tag, staffer]
-		want     string
-	}{
-		{lister("articles", anyone).ModelLabel(words.Label("article")), "its model label from a catalog derives no plural: give PluralModelLabel too"},
-		{lister("articles", anyone).PluralModelLabel(words.Label("articles")), "its plural model label from a catalog derives no navigation label: give NavigationLabel too"},
-	} {
-		if err := hooks(test.resource).Boot(); err == nil || !strings.Contains(err.Error(), test.want) {
-			t.Errorf("the boot error doesn't say %q:\n%v", test.want, err)
-		}
-	}
-	if err := hooks(lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel("articles")).Boot(); err != nil {
-		t.Errorf("a plural in words boots with %v", err)
-	}
-}
-
-func TestPageTitlesClustersGroupsAndMenuItemsReadACatalogInTheRequestsLocale(t *testing.T) {
-	words := i18n.NewCatalog("newsroom", "desk", "website", "settings", "help").
-		Messages("en", []byte(`{"desk": "Desk", "website": "Website", "settings": "Settings", "help": "Help"}`)).
-		Messages("vi", []byte(`{"desk": "Bàn biên tập", "website": "Trang web", "settings": "Cài đặt", "help": "Trợ giúp"}`))
+func TestPageTitlesClustersGroupsAndMenuItemsReadInTheRequestsLanguage(t *testing.T) {
+	words := langtest.Words{"Desk": "Bàn biên tập", "Website": "Trang web", "Settings": "Cài đặt", "Help": "Trợ giúp"}
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	website := halogen.NewCluster(words.Label("website"))
-	settings := halogen.NewPage[preferences](words.Label("settings"), allowed).
+	website := halogen.NewCluster("Website")
+	settings := halogen.NewPage[preferences](i18n.LabelOf("Settings"), allowed).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) }).
 		Cluster(website)
-	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-		return panel.Locale("vi").Catalog(words).
-			NavigationGroups(navigation.NewGroup(words.Label("desk"))).
-			Resources(lister("articles", anyone).NavigationGroup(words.Label("desk"))).
+	as := translatedSidebar(t, words, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Locale("vi").
+			NavigationGroups(navigation.NewGroup("Desk")).
+			Resources(lister("articles", anyone).NavigationGroup("Desk")).
 			Pages(preferences, settings).
-			UserMenuItems(navigation.NewMenuItem(words.Label("help")).URL("https://help.example"))
+			UserMenuItems(navigation.NewMenuItem("Help").URL("https://help.example"))
 	})
 
 	page := as(1).Get("/admin/website/settings").AssertOK().

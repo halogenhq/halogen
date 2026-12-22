@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
@@ -38,8 +39,8 @@ func TestAnItemLeadsWhereItsURLFuncSendsTheUserAndMatchesItExactly(t *testing.T)
 	if err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if shown.URL != "/admin/forge/posts?author=7" || shown.ActivePattern != shown.URL || group.Key() != "Newsroom" || *shown.Sort != 1 || shown.OpenURLInNewTab != nil {
-		t.Fatalf("the item is %+v in %q", shown, group.Key())
+	if shown.URL != "/admin/forge/posts?author=7" || shown.ActivePattern != shown.URL || group.English() != "Newsroom" || *shown.Sort != 1 || shown.OpenURLInNewTab != nil {
+		t.Fatalf("the item is %+v in %q", shown, group.English())
 	}
 	if _, _, ok, err := item.BindItem().Resolve(auth.WithUser(context.Background(), &user{ID: "8"})); err != nil || ok {
 		t.Errorf("the item shows to a user whom its ability refuses: %t, %v", ok, err)
@@ -57,13 +58,13 @@ func TestAGroupAddedTwiceKeepsItsPlaceAndTakesTheItemsOfBoth(t *testing.T) {
 
 	var placed []string
 	for group, item := range builder.BindItems() {
-		placed = append(placed, group.Key()+"/"+item.Label)
+		placed = append(placed, group.English()+"/"+item.Label)
 	}
 	if strings.Join(placed, ",") != "/Home,Newsroom/Drafts,Newsroom/Ideas" {
 		t.Errorf("the items are %v", placed)
 	}
 	groups := builder.Groups()
-	if len(groups) != 2 || groups[0].Label().Key() != "Newsroom" || groups[1].Label().Key() != "Shop" {
+	if len(groups) != 2 || groups[0].Label().English() != "Newsroom" || groups[1].Label().English() != "Shop" {
 		t.Fatalf("the groups are %+v", groups)
 	}
 	if merged := groups[0].Schema(context.Background()); merged.Icon != "newspaper" || merged.Collapsible == nil || merged.Collapsed != nil {
@@ -78,10 +79,8 @@ func TestAGroupAddedTwiceKeepsItsPlaceAndTakesTheItemsOfBoth(t *testing.T) {
 type desk string
 
 func TestAGroupOfACatalogsLabelIsOneGroupByItsKey(t *testing.T) {
-	desks := i18n.NewCatalog("desks", desk("newsroom")).
-		Messages("en", []byte(`{"newsroom": "Newsroom"}`)).
-		Messages("vi", []byte(`{"newsroom": "Tòa soạn"}`))
-	newsroom := desks.Label("newsroom")
+	desks := langtest.Words{"Newsroom": "Tòa soạn"}
+	newsroom := i18n.LabelOf("Newsroom")
 	builder := navigation.NewBuilder().
 		Group(navigation.NewGroup(newsroom).Icon("newspaper"), navigation.NewItem("Posts").URL("/posts")).
 		Group(navigation.NewGroup(newsroom).Collapsible(), navigation.NewItem("Tags").URL("/tags"))
@@ -89,40 +88,22 @@ func TestAGroupOfACatalogsLabelIsOneGroupByItsKey(t *testing.T) {
 	if len(groups) != 1 {
 		t.Fatalf("the groups are %+v", groups)
 	}
-	heading := groups[0].Schema(i18n.WithLocale(context.Background(), "vi"))
+	heading := groups[0].Schema(desks.In(t, "vi"))
 	if *heading.Label != "Tòa soạn" || heading.Icon != "newspaper" || heading.Collapsible == nil {
 		t.Errorf("the group is %+v", heading)
 	}
 	for group, item := range builder.BindItems() {
-		if group.Key() != "newsroom" {
-			t.Errorf("%s is in %q", item.Label, group.Key())
+		if group.English() != "Newsroom" {
+			t.Errorf("%s is in %q", item.Label, group.English())
 		}
-	}
-}
-
-func TestGroupsOfTwoCatalogsWithOneKeyAndOfItsWordsStayApart(t *testing.T) {
-	catalog := func(name, newsroom string) i18n.Label {
-		return i18n.NewCatalog(name, desk("newsroom")).Messages("en", []byte(`{"newsroom": "`+newsroom+`"}`)).Label("newsroom")
-	}
-	builder := navigation.NewBuilder().
-		Group(navigation.NewGroup(catalog("desks", "Newsroom")).Icon("newspaper")).
-		Group(navigation.NewGroup(catalog("rooms", "The newsroom"))).
-		Group(navigation.NewGroup("newsroom"))
-	var headings []string
-	for _, group := range builder.Groups() {
-		heading := group.Schema(context.Background())
-		headings = append(headings, *heading.Label+"/"+string(heading.Icon))
-	}
-	if got := strings.Join(headings, ","); got != "Newsroom/newspaper,The newsroom/,newsroom/" {
-		t.Errorf("the groups are %s", got)
 	}
 }
 
 func TestAResourcesItemLaysItsOwnSettingsOverTheResourcesAndLeadsToItsList(t *testing.T) {
 	item := navigation.NewResourceItem(member("posts")).Icon("pen").Sort(2).OpenURLInNewTab()
 	shown, group := item.BindItem().Overlay(schema.NavigationItem{Label: "Posts", URL: "/admin/posts", Icon: "file", ActiveIcon: "file-text", Sort: new(int64(5))}, i18n.LabelOf("Newsroom"))
-	if shown.Label != "Posts" || shown.Icon != "pen" || shown.ActiveIcon != "file-text" || *shown.Sort != 2 || !*shown.OpenURLInNewTab || group.Key() != "Newsroom" {
-		t.Errorf("the item is %+v in %q", shown, group.Key())
+	if shown.Label != "Posts" || shown.Icon != "pen" || shown.ActiveIcon != "file-text" || *shown.Sort != 2 || !*shown.OpenURLInNewTab || group.English() != "Newsroom" {
+		t.Errorf("the item is %+v in %q", shown, group.English())
 	}
 	if problem := item.BindItem().Problem(); problem != nil {
 		t.Errorf("the item has a problem: %v", problem)

@@ -71,7 +71,7 @@ impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
                 admission::admit(panel, &caller, writes, limits, "halogen.api").await??;
             }
             request.extensions_mut().insert(Arc::new(caller));
-            let response = panel.translating(next.run(request)).await;
+            let response = next.run(request).await;
             if response.status() == StatusCode::FORBIDDEN {
                 dispatch_security(denied()).await;
             }

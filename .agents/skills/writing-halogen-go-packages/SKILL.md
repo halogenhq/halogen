@@ -297,7 +297,7 @@ Keep core and official plugin catalogs complete in English and Vietnamese (D82).
 CI copies the files to `go/internal/lang` so the published module can embed them. Edit the sources. `internal/lang/lang.go` embeds each file, and `messages.New` loads `lang.English()` and `lang.Vietnamese()` and checks coverage before the host's overrides. See `TestTheVietnameseCatalogWordsEveryMessageOfHalogens` in `examples/demo/tests/panel/languages_test.go`. CI also copies The Forge's application labels and overrides from the Rust example.
 
 - Offer Vietnamese with `Locale("vi")` or `Locales`. `Translations` adds another locale or overrides core messages. Unspecified keys keep their translation or use the fallback.
-- Register application keys with `Catalog`. Supply English and the panel's configured locales. A plugin must include English and can fall back to it for an omitted locale. `CatalogTranslations` lets the host add or override messages. Check all keys of every supplied locale at boot, even for a locale outside the panel menu.
+- An application's and a plugin's own words are translated by Laravel's `lang/<locale>.json` files, by their English text. A plugin registers its embedded files with `Registrar.Translations` in `Install`. Official plugins ship `lang/vi.json`. `halogen:doctor` lists what a panel's locale leaves in English.
 - Resolve notification titles in the request's locale. Return any error from `halogen.NewNotification(title).Send(ctx)`. The collector flashes the notifications together under `toasts`.
 
 ### Renderer, view and assets

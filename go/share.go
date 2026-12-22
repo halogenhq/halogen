@@ -323,7 +323,7 @@ func nest(entries []navigationEntry) []navigationEntry {
 		parents[index] = -1
 		if entry.parent != nil {
 			parents[index] = slices.IndexFunc(entries, func(other navigationEntry) bool {
-				return other.parent == nil && other.group.Equal(entry.group) && sameTarget(other.target, entry.parent)
+				return other.parent == nil && other.group.English() == entry.group.English() && sameTarget(other.target, entry.parent)
 			})
 		}
 	}

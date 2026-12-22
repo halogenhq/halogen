@@ -1,7 +1,6 @@
 use halogen::table::{Calendar, SortDirection, Table, TextColumn};
 use halogen::{Badge, Icon};
 
-use super::Portal;
 use crate::admin::resources::week_badge;
 use crate::models::{Meetup, MeetupPolicy, User, Venue};
 
@@ -11,16 +10,16 @@ use crate::models::{Meetup, MeetupPolicy, User, Venue};
     model = Meetup,
     policy = MeetupPolicy,
     without_tenant_scope,
-    model_label = Portal::Meetup,
-    plural_model_label = Portal::Meetups,
-    navigation_label = Portal::MeetupsItem,
+    model_label = "meetup",
+    plural_model_label = "meetups",
+    navigation_label = "Meetups",
     navigation_icon = Icon::CalendarDays,
     navigation_sort = 2,
     record_title_attribute = Meetup::title
 )]
 impl halogen::ResourceHooks for MeetupResource {
     async fn navigation_badge(_user: &User, _: &()) -> laravel::Result<Option<Badge>> {
-        week_badge(Portal::MeetupsThisWeek).await
+        week_badge("Meetups this week").await
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
@@ -29,8 +28,8 @@ impl halogen::ResourceHooks for MeetupResource {
                 TextColumn::new(Meetup::title).searchable().sortable().card_title(),
                 TextColumn::new(Meetup::starts_at).date_time().sortable().card_meta(),
                 TextColumn::relationship(Meetup::venue, Venue::name)
-                    .label(Portal::Venue)
-                    .placeholder(Portal::Online)
+                    .label("Venue")
+                    .placeholder("Online")
                     .card_meta(),
             ))
             .default_sort(Meetup::starts_at, SortDirection::Desc)

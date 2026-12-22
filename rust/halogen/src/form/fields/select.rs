@@ -20,7 +20,7 @@ use crate::form::{
     Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
     RuleKind, SchemaError, field, item_fields, located,
 };
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn, StandardCode};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::BoxFuture;
@@ -51,8 +51,8 @@ pub(super) struct SelectSpec {
     pub(super) field: Field,
     options: Vec<SelectOption>,
     option_groups: Vec<OptionGroup>,
-    group_labels: CatalogLabels<usize>,
-    option_labels: CatalogLabels<String>,
+    group_labels: KeyLabels<usize>,
+    option_labels: KeyLabels<String>,
     codes: Option<CodeOptions>,
     // Whether `options`, `enum_options` or `option_groups` gave the options, which a query may leave empty.
     fixed: bool,
@@ -123,7 +123,7 @@ impl<M, V: FormValue> Select<M, V> {
     /// and allows only their values. A value serializes to a string or a number of the column's
     /// type, or of its items' type on a list column, as in `[(Status::Draft, "Draft")]` or
     /// `[(1, "Low"), (2, "High")]`.
-    /// A label is words or a catalog's key, which reads in the request's locale.
+    /// A label reads in the request's locale.
     ///
     /// # Panics
     ///
@@ -156,8 +156,7 @@ impl<M, V: FormValue> Select<M, V> {
 
     /// Adds groups of options under headings, as `(heading, options)` pairs, each group's options as
     /// [`options`](Self::options) takes them, after the groups the select has, and shown after any
-    /// options without a group. A heading is words or a catalog's key, which reads in the request's
-    /// locale, as an option's label does. A value is one option across the groups.
+    /// options without a group. A heading reads as an option's label does. A value is one option across the groups.
     ///
     /// # Panics
     ///
@@ -591,8 +590,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             option_groups: Vec::new(),
             codes: None,
             fixed: false,
-            group_labels: CatalogLabels::default(),
-            option_labels: CatalogLabels::default(),
+            group_labels: KeyLabels::default(),
+            option_labels: KeyLabels::default(),
             descriptions: BTreeMap::new(),
             icons: BTreeMap::new(),
             disabled: None,
@@ -1492,7 +1491,7 @@ pub(super) fn unmatched_option<'a>(
 pub(super) fn labelled<'a>(
     values: impl IntoIterator<Item = String>,
     options: impl IntoIterator<Item = &'a SelectOption>,
-    catalog: &CatalogLabels<String>,
+    catalog: &KeyLabels<String>,
 ) -> Vec<(String, Label)> {
     let words: BTreeMap<&str, &str> = options
         .into_iter()
@@ -1522,7 +1521,7 @@ mod tests {
     use crate::form::{
         CheckboxList, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater, TextInput, Wording,
     };
-    use crate::i18n::TestCatalog;
+    use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::{Comment, Post};
     use crate::options::fixtures::Status as Stage;
     use crate::resource::{Write, WriteKind};
@@ -2055,7 +2054,7 @@ mod tests {
         assert_eq!(errors(open(), json!("maybe")).len(), 1);
     }
 
-    /// A plan of the shelf, whose calendar a catalog labels.
+    /// A plan of the shelf.
     #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
     #[serde(rename_all = "snake_case")]
     enum Plan {
@@ -2066,7 +2065,7 @@ mod tests {
     impl HasLabel for Plan {
         fn label(&self) -> Label {
             match self {
-                Self::Calendar => TestCatalog::Calendar.into(),
+                Self::Calendar => "Calendar".into(),
                 Self::Draft => "Draft".into(),
             }
         }
@@ -2076,17 +2075,11 @@ mod tests {
         const VALUES: &'static [Self] = &[Self::Calendar, Self::Draft];
     }
 
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
     #[laravel::test(app = application)]
-    fn a_catalogs_option_labels_and_headings_read_in_the_requests_locale(_app: laravel::Application) {
+    fn option_labels_and_headings_read_in_the_requests_locale(_app: laravel::Application) {
         let plan = Column::<Plan>("plan", PhantomData);
         let select = Select::<Post, _>::new(plan).enum_options();
-        let grouped = Select::<Post, _>::new(plan).option_groups([(TestCatalog::Calendar, Plan::options())]);
+        let grouped = Select::<Post, _>::new(plan).option_groups([("Calendar", Plan::options())]);
         let group = |select: &Select<Post, Plan>| {
             serde_json::to_value(select.spec.to_schema()).unwrap()["optionGroups"][0]["label"].clone()
         };

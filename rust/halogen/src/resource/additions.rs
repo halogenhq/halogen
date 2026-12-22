@@ -187,7 +187,7 @@ impl<U: Send + Sync + 'static> PanelFilter<U> {
         }
     }
 
-    /// The label, words or a catalog's key, the name in sentence case otherwise.
+    /// The label, the name in sentence case otherwise.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.select = self.select.label(label);
         self

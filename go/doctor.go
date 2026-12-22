@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
+	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -88,6 +89,9 @@ func (p *panel) Checkup(ctx context.Context) (doctor.Report, error) {
 		checked.Findings = append(checked.Findings, findings...)
 		report.Resources = append(report.Resources, checked)
 	}
+	if report.Untranslated, err = p.untranslated(ctx); err != nil {
+		return doctor.Report{}, err
+	}
 
 	return report, nil
 }
@@ -107,6 +111,9 @@ func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 	}
 	if cfg.Session.Driver == "cookie" && !isDevelopment {
 		findings = append(findings, "The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost, such as a conflict's values: set `SESSION_DRIVER` to a server-side store, such as `database`.")
+	}
+	for _, problem := range p.languages.wordless(ctx) {
+		findings = append(findings, str.UpperFirst(problem.Error())+".")
 	}
 	rendered, err := p.ssrFindings(ctx)
 	if err != nil {

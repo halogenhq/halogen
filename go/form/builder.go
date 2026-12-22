@@ -95,8 +95,7 @@ func (b *Builder) WithoutMaxItemsForProcessing() *Builder {
 	return b
 }
 
-// AddActionLabel sets the label of the button that adds a block: words, or
-// a catalog's label.
+// AddActionLabel sets the label of the button that adds a block.
 func (b *Builder) AddActionLabel[T i18n.Words](label T) *Builder {
 	var key *i18n.Label
 	b.addActionLabel, key = messages.WordsOf(label)
@@ -401,8 +400,7 @@ func NewBuilderBlock[B any](name string, build func(block *B) []Component) *Buil
 	return &BuilderBlock{name: name, items: newItemForm(build)}
 }
 
-// Label names the block label in the picker and on its blocks: words, or a
-// catalog's label, which reads in the request's locale.
+// Label names the block label in the picker and on its blocks.
 func (b *BuilderBlock) Label[T i18n.Words](label T) *BuilderBlock {
 	b.label, b.labelKey = messages.WordsOf(label)
 
@@ -417,9 +415,8 @@ func (b *BuilderBlock) Icon(icon schema.Icon) *BuilderBlock {
 	return b
 }
 
-// Group offers the block under the heading group, words or a catalog's
-// label, in the picker, after the blocks of no group, with the other blocks
-// of that group.
+// Group offers the block under the heading group, in the picker, after the
+// blocks of no group, with the other blocks of that group.
 func (b *BuilderBlock) Group[T i18n.Words](group T) *BuilderBlock {
 	b.group, b.groupKey = messages.WordsOf(group)
 

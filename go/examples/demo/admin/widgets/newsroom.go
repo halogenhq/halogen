@@ -9,12 +9,12 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -71,7 +71,7 @@ func (w AudienceOverview) Content(ctx context.Context, c *widgets.Context[models
 		}
 		stat, err := widgets.NewStatAggregate(subscribed()).ComparePrevious(created, 30).
 			Ranges(c, schema.StatRangeDays(7), schema.StatRangeDays(30), schema.StatRangeDays(90), schema.StatRangeMonthToDate).
-			Label(newsroom.Words.Label("widgets.new_subscribers")).Count(ctx)
+			Label("New subscribers").Count(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -81,7 +81,7 @@ func (w AudienceOverview) Content(ctx context.Context, c *widgets.Context[models
 		}
 		stats = append(stats, stat.Icon(schema.IconUsers).Color(schema.ColorSuccess).Chart(points...))
 	}
-	pending, err := widgets.NewStatAggregate(c.Scope(model.Query[models.Comment]()).WhereEq("status", models.CommentStatusPending)).Label(newsroom.Words.Label("widgets.pending_comments")).Count(ctx)
+	pending, err := widgets.NewStatAggregate(c.Scope(model.Query[models.Comment]()).WhereEq("status", models.CommentStatusPending)).Label("Pending comments").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func (w AudienceOverview) Content(ctx context.Context, c *widgets.Context[models
 	if err != nil {
 		return nil, err
 	}
-	upcoming, err := widgets.NewStatAggregate(model.Query[models.Meetup]().WhereGe("starts_at", date.Now(ctx).UTC())).Label(newsroom.Words.Label("widgets.upcoming_meetups")).Count(ctx)
+	upcoming, err := widgets.NewStatAggregate(model.Query[models.Meetup]().WhereGe("starts_at", date.Now(ctx).UTC())).Label("Upcoming meetups").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +103,7 @@ type WriterFees struct{}
 
 // Heading says the month, which the dashboard's days don't change.
 func (WriterFees) Heading(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) string {
-	return newsroom.Words.Message(ctx, "widgets.writer_fees")
+	return lang.Get(ctx, "Writer fees this month")
 }
 
 // Content sums the fees in VND since the first of the month in UTC.
@@ -114,11 +114,11 @@ func (WriterFees) Content(ctx context.Context, c *widgets.Context[models.User, D
 		return c.Scope(model.Query[models.Post]()).WhereEq("published", true).WhereGe("published_at", month)
 	}
 	fee := func(p *models.Post) **int64 { return &p.Fee }
-	fees, err := widgets.NewStatAggregate(published()).Label(newsroom.Words.Label("widgets.fees")).Sum(ctx, fee)
+	fees, err := widgets.NewStatAggregate(published()).Label("Fees").Sum(ctx, fee)
 	if err != nil {
 		return nil, err
 	}
-	highest, err := widgets.NewStatAggregate(published()).Label(newsroom.Words.Label("widgets.highest_fee")).Max(ctx, fee)
+	highest, err := widgets.NewStatAggregate(published()).Label("Highest fee").Max(ctx, fee)
 	if err != nil {
 		return nil, err
 	}
@@ -134,10 +134,10 @@ type PostsByCategory struct{}
 // subsections.
 func (PostsByCategory) Heading(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) string {
 	if c.Filters().CategoryID != nil {
-		return newsroom.Words.Message(ctx, "widgets.posts_by_subsection")
+		return lang.Get(ctx, "Published posts by subsection")
 	}
 
-	return newsroom.Words.Message(ctx, "widgets.posts_by_section")
+	return lang.Get(ctx, "Published posts by section")
 }
 
 // Content counts the posts by section, or by the chosen section's
@@ -159,7 +159,7 @@ func (PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.Us
 		return nil, err
 	}
 
-	return widgets.NewDoughnutChart().Partition(newsroom.Words.Message(ctx, "widgets.posts"), groups), nil
+	return widgets.NewDoughnutChart().Partition(lang.Get(ctx, "Posts"), groups), nil
 }
 
 // PostsPerWeek is above the posts list: the posts published in each of the
@@ -169,7 +169,7 @@ type PostsPerWeek struct{}
 
 // Heading says what counts: a draft has no week.
 func (PostsPerWeek) Heading(ctx context.Context, _ *widgets.Context[models.User, struct{}]) string {
-	return newsroom.Words.Message(ctx, "widgets.published_per_week")
+	return lang.Get(ctx, "Published per week")
 }
 
 // Content draws one series per section, and follows the list's Mine filter.
@@ -207,7 +207,7 @@ func (PostsPerWeek) Content(ctx context.Context, c *widgets.Context[models.User,
 	}
 	for _, week := range unfiled {
 		if week.Aggregate > 0 {
-			chart.Trend(newsroom.Words.Message(ctx, "widgets.no_section"), unfiled)
+			chart.Trend(lang.Get(ctx, "No section"), unfiled)
 			break
 		}
 	}

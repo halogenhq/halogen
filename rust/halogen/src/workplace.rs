@@ -22,9 +22,6 @@ pub(crate) struct Workplace {
     tenant: Option<Box<Identified>>,
     #[serde(default)]
     origin: Origin,
-    // The request's, so that the job words what it writes and sends as the request would.
-    #[serde(default)]
-    locale: Option<String>,
 }
 
 impl Workplace {
@@ -38,7 +35,6 @@ impl Workplace {
             routing: Routing::current().map(Box::new),
             tenant: Identified::current().map(Box::new),
             origin: Origin::current(),
-            locale: crate::i18n::current_locale(),
         }
     }
 
@@ -53,7 +49,6 @@ impl Workplace {
             panel_url: Some(root),
             tenant: tenant.map(Box::new),
             origin: Origin::current(),
-            locale: crate::i18n::current_locale(),
         }
     }
 
@@ -93,9 +88,6 @@ impl Workplace {
         }
         if self.origin != Origin::Panel {
             self.origin.enter();
-        }
-        if let Some(locale) = &self.locale {
-            crate::i18n::set_locale(locale);
         }
     }
 
@@ -158,10 +150,6 @@ impl Workplace {
             Origin::Panel => context::forget_hidden(ORIGIN),
             origin => origin.enter(),
         }
-        match &self.locale {
-            Some(locale) => crate::i18n::set_locale(locale),
-            None => crate::i18n::forget_locale(),
-        }
     }
 }
 
@@ -197,7 +185,6 @@ mod tests {
                 client: "Claude".into(),
                 token: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into(),
             },
-            locale: Some("vi".into()),
         };
         assert_eq!(workplace.name(), "app::write::Write@app::models::User/1");
         let json = serde_json::to_value(&workplace).unwrap();

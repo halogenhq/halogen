@@ -20,8 +20,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Group is a group of the sidebar, which items join by its label's key, a
-// catalog's key or the words themselves, and which shows in the order that
+// Group is a group of the sidebar, which items join by its label's
+// English, and which shows in the order that
 // the panel declares its groups.
 type Group struct {
 	label       i18n.Label
@@ -30,11 +30,7 @@ type Group struct {
 	collapsed   bool
 }
 
-// NewGroup returns the group labeled label: words, or a catalog's label,
-// which reads in the request's locale. An item joins it by the same words
-// or label:
-//
-//	navigation.NewGroup(newsroom.Label(DeskNewsroom))
+// NewGroup returns the group labeled label. An item joins it by the same words.
 func NewGroup[T i18n.Words](label T) *Group {
 	return &Group{label: i18n.LabelOf(label)}
 }
@@ -109,13 +105,10 @@ func newItem(bound bind.NavigationItem) *Item {
 }
 
 // NewItem returns the item labeled label, which leads nowhere until URL or
-// URLFunc sets where: words, or a catalog's label, which reads in the
-// request's locale:
-//
-//	navigation.NewItem(portal.Label(PortalMeetups))
+// URLFunc sets where.
 func NewItem[T i18n.Words](label T) *Item {
 	item := newItem(bind.NavigationItem{})
-	item.bound.Label, item.bound.CatalogLabel = messages.WordsOf(label)
+	item.bound.Label, item.bound.LabelKey = messages.WordsOf(label)
 
 	return item
 }
@@ -204,8 +197,7 @@ func (i *Item) ActiveIcon(icon schema.Icon) *Item {
 	return i
 }
 
-// Group puts the item in the group labeled label: words, or a catalog's
-// label, matched by its key.
+// Group puts the item in the group labeled label, matched by its English.
 func (i *Item) Group[T i18n.Words](label T) *Item {
 	i.bound.Group = i18n.LabelOf(label)
 
@@ -333,11 +325,11 @@ func newMenuItem(bound bind.MenuItem) *MenuItem {
 	return item
 }
 
-// NewMenuItem returns the user menu's link labeled label, words or a
-// catalog's label, which leads nowhere until URL or URLFunc sets where.
+// NewMenuItem returns the user menu's link labeled label, which leads nowhere
+// until URL or URLFunc sets where.
 func NewMenuItem[T i18n.Words](label T) *MenuItem {
 	item := newMenuItem(bind.MenuItem{})
-	item.bound.Label, item.bound.CatalogLabel = messages.WordsOf(label)
+	item.bound.Label, item.bound.LabelKey = messages.WordsOf(label)
 
 	return item
 }

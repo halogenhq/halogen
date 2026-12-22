@@ -542,7 +542,7 @@ pub(crate) fn entry<U: PanelUser>(
             .or_else(|| {
                 let key = format!("{ACTIVITY_EVENT}{}", stored.event);
                 let label = panel.localization.translator.lookup(&i18n::locale(), &key)?;
-                (!label.is_empty()).then(|| label.to_owned())
+                (!label.is_empty()).then(|| label.into_owned())
             })
             .unwrap_or_else(|| headline(&stored.event));
         (kind, label)

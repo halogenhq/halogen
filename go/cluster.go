@@ -36,16 +36,15 @@ type Cluster struct {
 	slug       string
 	label      string
 	breadcrumb string
-	// The catalog's labels of the title, the label and the breadcrumb, which a request reads in its locale.
+	// The labels of the title, the label and the breadcrumb, which a request reads in its locale.
 	titleKey, labelKey, breadcrumbKey *i18n.Label
 	icon                              schema.Icon
 	group                             i18n.Label
 	sort                              *int64
 }
 
-// NewCluster returns the cluster titled title, words or a catalog's label,
-// which reads in the request's locale, at the slug that the naming rule
-// gives the title's words.
+// NewCluster returns the cluster titled title,, at the slug that the naming
+// rule gives the title's words.
 func NewCluster[T i18n.Words](title T) *Cluster {
 	c := &Cluster{}
 	c.clusterItem = bind.ClusterItemOf(c)
@@ -63,8 +62,8 @@ func (c *Cluster) Slug(slug string) *Cluster {
 	return c
 }
 
-// NavigationLabel sets the text of the cluster's item in the sidebar, in
-// place of its title: words, or a catalog's label.
+// NavigationLabel sets the text of the cluster's item in the sidebar, in place
+// of its title.
 func (c *Cluster) NavigationLabel[T i18n.Words](label T) *Cluster {
 	c.label, c.labelKey = messages.WordsOf(label)
 
@@ -79,7 +78,7 @@ func (c *Cluster) NavigationIcon(icon schema.Icon) *Cluster {
 }
 
 // NavigationGroup puts the cluster's item in the sidebar's group labeled
-// label: words, or a catalog's label, matched by its key.
+// label, matched by its English.
 func (c *Cluster) NavigationGroup[T i18n.Words](label T) *Cluster {
 	c.group = i18n.LabelOf(label)
 
@@ -101,8 +100,8 @@ func (c *Cluster) NavigationSort(sort int) *Cluster {
 	return c
 }
 
-// Breadcrumb sets the breadcrumb that its members' pages start with, in
-// place of its title: words, or a catalog's label.
+// Breadcrumb sets the breadcrumb that its members' pages start with, in place
+// of its title.
 func (c *Cluster) Breadcrumb[T i18n.Words](label T) *Cluster {
 	c.breadcrumb, c.breadcrumbKey = messages.WordsOf(label)
 
@@ -363,7 +362,7 @@ func (p *panel) clusterProblems() []error {
 		case navigationPage:
 			name, group = member.sidebarPlace()
 		}
-		if group.Key() != "" {
+		if group.English() != "" {
 			problems = append(problems, fmt.Errorf("halogen: %s joins the %s panel's cluster %q and the navigation group %q: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead", name, p.id, c.title, group.Key()))
 		}
 	}

@@ -29,7 +29,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | page | What the panel serves through Inertia at a URL, including resource pages, record pages, schema pages, custom pages, dashboards and screens | view, route |
 | cluster | Resources and pages that share a path prefix, a navigation item and a sub-navigation | group, module |
 | navigation item | A destination in the sidebar, top bar or sub-navigation | menu item, link |
-| navigation group | Items grouped by their label's catalog key, or by the words of a plain label | section, category, menu |
+| navigation group | Items grouped by their label's English text | section, category, menu |
 | navigation parent | A resource or page whose navigation item holds another item | parent resource, group |
 | navigation badge | A count or label beside a navigation item. Live badges share the panel's navigation channel within a tenant | counter, pill |
 | active icon | The icon shown while a navigation item is active | selected icon, current icon |
@@ -137,7 +137,7 @@ A secret stays plain text in memory and JSON. A page store or action handler enc
 |---|---|---|
 | interface locale | The language of the panel's controls and messages. Core supplies English (`en`) and Vietnamese (`vi`) | content locale, region |
 | catalog | Messages indexed by key for each locale the catalog supplies | translations, lang file, dictionary |
-| label | Words or a catalog key read in the request's locale | title, caption, name |
+| label | English words, read in the request's locale | title, caption, name |
 | preferred locale | The recipient's language for a database or broadcast notification | sender's locale, content locale |
 | content locale | The language a user reads or edits a record's translated values in, selected by `?locale=vi` for Vietnamese | interface locale, panel language |
 | translation driver | The implementation that reads, sets and forgets translations on the record and declares its fallback locale | catalog, translator |
@@ -214,7 +214,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 - Name a getter for its result. Start a predicate with `is_`, `has_`, `can_` or `should_`, or `Is`, `Has`, `Can` or `Should`. A comparison can use a verb such as `contains`. Reserve `get` and `Get` for maps. Rust's `FormData::insert` changes borrowed data and `set` chains on owned data.
 - Name a hook for its moment with `on_`, `before_` or `after_`, or `On`, `Before` or `After`. Use `mutate_before_save` or `MutateBeforeSave` to change data before a save and `format_state_with` or `FormatStateFunc` to format state.
 - A replaced write on a resource takes `create_record`, `save_record` or `delete_record`, or `CreateRecordFunc`, `SaveRecordFunc` or `DeleteRecordFunc`. On one action use `create_with`, `save_with` or `delete_with`, or `CreateFunc`, `SaveFunc` or `DeleteFunc`.
-- Keep Laravel rule names such as `required_if`, `required_with`, `starts_with` and `unique_where`. A test kit or catalog can name extra arguments in `export_with`, `message_with`, `ImportWith`, `ImportRowWith` and `MessageWith`. A select filter offers an empty choice with `empty_option()` or `EmptyOption()`.
+- Keep Laravel rule names such as `required_if`, `required_with`, `starts_with` and `unique_where`. A test kit can name extra arguments in `export_with`, `ImportWith` and `ImportRowWith`. A select filter offers an empty choice with `empty_option()` or `EmptyOption()`.
 - A Rust page or cluster returns `Label` or `Option<Label>` from `title()`, `navigation_label()` and `navigation_group()`. Keep `SLUG`, `NAVIGATION_ICON` and `NAVIGATION_SORT` constant. Go uses `Title`, `NavigationLabel`, `NavigationGroup`, `NavigationIcon` and `NavigationSort`.
 - Use kebab-case for tool names across interfaces, including `list-records`, `run-action` and `suggest-edits`.
 
@@ -222,7 +222,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 
 | Concept | Rust | Go |
 |---|---|---|
-| Core messages and catalog overrides | `Panel::translations(locale, json)` changes core messages. `Panel::catalog_translations::<C>(locale, json)` adds or overrides a locale for a registered catalog | `Translations` and `CatalogTranslations(catalog, locale, messages)` take JSON bytes. Both implementations use `validation.attributes.<column>` for a shared column label and `activity.event.<event>` for an event that the application writes in the activity log |
+| Core messages | `Panel::translations(locale, json)` changes core messages | `Translations(locale, messages)` takes JSON bytes. Both implementations use `validation.attributes.<column>` for a shared column label and `activity.event.<event>` for an event that the application writes in the activity log |
 | Notification language | `Panel::preferred_locale_with` selects the recipient's locale for `send_to_database`, `queue_to_database` and `broadcast` | `PreferredLocaleFunc`, `SendToDatabase`, `QueueToDatabase` and `Broadcast` |
 | Content languages | `content_locale` names each choice. `translation_driver` supplies the record's translations and `fallback_locale` | `ContentLocale`, `TranslationDriver` and `FallbackLocale` |
 | Translated values | `translatable()` on a field, `TextColumn` or `TextEntry`. `UntranslatedFilter::new` finds missing values and `required_locales` names required languages | `Translatable()`, `table.NewUntranslatedFilter` and `RequiredLocales` |
@@ -255,7 +255,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 | Panel action available to the assistant | `Assistant::action::<A>()` opens an action on no record | `Action[A]()` on the assistant |
 | Run limits and conversation retention | `rate_limit`, `daily_token_budget`, `without_daily_token_budget`, `max_steps` and `retention` | `RateLimit`, `DailyTokenBudget`, `WithoutDailyTokenBudget`, `MaxSteps` and `Retention` |
 
-An application supplies each panel locale in its catalogs. A plugin must supply English and can fall back to it for an omitted locale. Boot checks every key in every supplied locale, including those outside the panel's menu.
+An application and a plugin translate their own words in Laravel's `lang/<locale>.json` files, by the English text. The application's file wins over a plugin's. A word without a translation shows in English, and `halogen:doctor` lists it.
 
 ## Where Go's shape differs
 
@@ -278,7 +278,7 @@ Rust checks typed paths and trait bounds at compile time. Go checks probe addres
 | List table headers | `form::TableColumn` and `entries::TableColumn` | `form.NewTableColumn` and `entries.NewTableColumn` return their own package's type |
 | Nested data | Input keys and block variants come from derives | `Schema[I]`, `Simple[I]` and `form.NewBuilderBlock[B]` use probes over plain structs. A string names each block. Repeatable entries and filter forms also use probes |
 | Options | `HasOptions` and `enum_options`. Each `options` pair takes a label. Request callbacks return labels convertible to strings | `EnumOptions` reads `Label()` from constants implementing `form.Labeled[T]`. Go infers `T` from the method. `form.Option` pairs a value with words or an `i18n.Label`. Request callbacks return `schema.SelectOption` values with resolved words |
-| Typed group names | `NavigationGroup::new(Department::Sales)` converts a `HasLabel` variant to a `Label` | `NavigationGroup(sales)` takes a constant or catalog label because Go has no conversion trait |
+| Typed group names | `NavigationGroup::new(Department::Sales)` converts a `HasLabel` variant to a `Label` | `NavigationGroup(sales)` takes a constant or a label because Go has no conversion trait |
 | Pairs | Tuples in `colors`, `labels`, `icons`, `thresholds` and `floating_toolbars` | `table.ValueColor`, `table.ValueLabel` and `table.ValueIcon` pair an `any` value with its presentation. `table.ValueLabel` returns an `i18n.ValueLabel` for the request to resolve. `table.ProgressThreshold` pairs a share with its color. `FloatingToolbar` takes one node per call |
 | Choices with data | `Is::Above(100)`, `Sort::asc` and `Sort::named` | `table.IsAbove(100)` builds the constraint. `table.NewSort` and `table.NewNamedSort` take the direction explicitly because constants can't carry arguments |
 | One setting with two shapes | `columns`, `column_span` and `toolbar_buttons` take conversions | `Columns` and `ResponsiveColumns`, `ColumnSpan` and `ResponsiveColumnSpan`, `ToolbarButtons` and `ToolbarItems` name both shapes. Responsive values use `from` or `From` |

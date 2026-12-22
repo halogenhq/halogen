@@ -444,6 +444,18 @@ You may run it in a test, so that a mistake never reaches production:
 
 If the command can't read your database, it always fails. The page about [health checks](../production/health-checks.md#fixing-what-it-finds) explains each finding.
 
+## Translating the panel [#halogenlang]
+
+The `halogen:lang` command adds Halogen's messages to a language file of your application, so that you can translate the panel:
+
+```sh
+laravel halogen:lang es
+```
+
+It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+
+[Translating the panel](../panels/languages.md#translations) explains the file.
+
 ## Cleaning up [#halogenprune]
 
 The `halogen:prune` command deletes the files and rows that no panel needs any more, such as old exports and uploads that were never saved:

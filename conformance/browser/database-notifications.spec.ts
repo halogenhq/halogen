@@ -9,14 +9,14 @@
 // contributor ends with no notifications, as the seed has them.
 import type { Browser, Page, Request } from '@playwright/test';
 
-import { catalog, newsroom } from './forge';
+import { catalog, translated } from './forge';
 import { audit, expect, openDashboard, signIn, test, toast } from './support';
 
 const COUNT = 'unreadDatabaseNotificationsCount';
 const vi = catalog('vi');
 // The publish's notification, which reads in the contributor's language, whoever publishes.
-const PUBLISHED = newsroom('vi')['posts.notifications.published'];
-const OPEN_THE_POST = newsroom('vi')['posts.notifications.open'];
+const PUBLISHED = translated('vi', 'Published');
+const OPEN_THE_POST = translated('vi', 'Open the post');
 
 /** The contributor's Vietnamese for `key`, with `count` in it. Vietnamese has one plural form. */
 const t = (key: string, count?: number) => (vi[key] ?? vi[`${key}.other`]).replace(':count', String(count));

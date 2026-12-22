@@ -3,9 +3,9 @@ package write
 import (
 	"context"
 	"net/http"
-	"strconv"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -27,8 +27,7 @@ var starts = []models.Stage{models.StagePitch, models.StageDraft}
 // under the publication they write for: the posts that the editors haven't
 // published yet, from the idea they pitch to the draft that the editors
 // review. A draft goes to the editors from the primary button of its edit
-// page. Its labels, its fields', its columns' and its button's come from the
-// Portal catalog, in the writer's language.
+// page.
 func Drafts() *Resource[models.Post] {
 	return panels.NewResource[models.Post]().
 		Slug("drafts").
@@ -41,9 +40,9 @@ func Drafts() *Resource[models.Post] {
 			Update:  policies.UpdatePost,
 			Delete:  policies.DeletePost,
 		}).
-		ModelLabel(Words.Label(PortalPost)).
-		PluralModelLabel(Words.Label(PortalPosts)).
-		NavigationLabel(Words.Label(PortalMyPosts)).
+		ModelLabel("post").
+		PluralModelLabel("posts").
+		NavigationLabel("My posts").
 		NavigationIcon(schema.IconPenLine).
 		NavigationSort(1).
 		Version(func(p *models.Post) *int64 { return &p.LockVersion }).
@@ -71,7 +70,7 @@ func Drafts() *Resource[models.Post] {
 					Default(models.StagePitch).
 					Grouped().
 					HiddenOn(schema.OperationEdit),
-				form.NewTextarea(&p.Excerpt).Label(Words.Label(PortalExcerpt)).Rows(3).Autosize().MaxLength(500),
+				form.NewTextarea(&p.Excerpt).Label("Excerpt").Rows(3).Autosize().MaxLength(500),
 				// The article's images stay on the private disk beside those
 				// that the editors attach in /admin.
 				form.NewRichEditor(&p.Content).
@@ -83,7 +82,7 @@ func Drafts() *Resource[models.Post] {
 			return table.New(
 				table.NewTextColumn(&p.Title).Description(&p.Excerpt).Searchable().Sortable().CardTitle(),
 				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
-				table.NewTextColumn(&p.UpdatedAt).Label(Words.Label(PortalUpdated)).Since().Sortable().CardMeta(),
+				table.NewTextColumn(&p.UpdatedAt).Label("Updated").Since().Sortable().CardMeta(),
 			).DefaultSort(&p.UpdatedAt, table.SortDirectionDesc)
 		}).
 		// The draft goes to the editors from the primary button of its edit
@@ -91,7 +90,7 @@ func Drafts() *Resource[models.Post] {
 		// toast as from its row in /admin.
 		EditHeaderActions(
 			action.NewDeleteAction(),
-			action.NewRecordAction(admin.SubmitForReview{}).Label(Words.Label(PortalSubmitForReview)).Button().Color(schema.ColorPrimary),
+			action.NewRecordAction(admin.SubmitForReview{}).Label("Send to the editors").Button().Color(schema.ColorPrimary),
 		)
 }
 
@@ -103,7 +102,7 @@ func capDrafts(ctx context.Context) error {
 		return err
 	}
 	if drafts >= admin.MaxDrafts {
-		return web.Errorf(http.StatusConflict, "%s", Words.MessageWith(ctx, PortalTooManyDrafts, map[string]string{"count": strconv.Itoa(drafts)}))
+		return web.Errorf(http.StatusConflict, "%s", lang.Get(ctx, "You have :count unpublished posts. Finish or delete one before starting another.", "count", drafts))
 	}
 
 	return nil
@@ -117,7 +116,7 @@ func uniqueSlug(ctx context.Context, post *models.Post) error {
 		return err
 	}
 	if taken {
-		return web.Errorf(http.StatusConflict, "%s", Words.MessageWith(ctx, PortalSlugTaken, map[string]string{"slug": post.Slug}))
+		return web.Errorf(http.StatusConflict, "%s", lang.Get(ctx, "Another post already has the address \":slug\". Choose another title.", "slug", post.Slug))
 	}
 
 	return nil

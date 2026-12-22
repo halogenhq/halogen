@@ -603,7 +603,7 @@ func translate(ctx context.Context, key string, replace map[string]string) strin
 		return key
 	}
 
-	return localize.Replace(translator.Message(i18n.English, key), replace)
+	return localize.Replace(translator.Message(ctx, key), replace)
 }
 
 var english = sync.OnceValues(messages.New)

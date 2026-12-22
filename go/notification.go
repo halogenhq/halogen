@@ -36,25 +36,24 @@ import (
 // the queue instead.
 type Notification struct {
 	toast schema.Notification
-	// The catalog's labels of the title, the body and each action's label and tooltip, which read in the locale that
-	// the notification is sent in.
+	// The labels of the title, the body and each action's label and tooltip, which read in the locale that the notification
+	// is sent in.
 	titleKey   *i18n.Label
 	bodyKey    *i18n.Label
 	actionKeys [][2]*i18n.Label
 }
 
 // NewNotification returns a notification titled title, an information unless
-// Status sets otherwise: words, or a catalog's label, which reads in the
-// locale that the notification is sent in.
+// Status sets otherwise, which reads in the locale that the notification is
+// sent in.
 func NewNotification[T i18n.Words](title T) *Notification {
 	words, key := messages.WordsOf(title)
 
 	return &Notification{toast: schema.Notification{Title: words, Status: schema.StatusInfo}, titleKey: key}
 }
 
-// Body sets the text under the title, as it is written: words, or a
-// catalog's label, which reads in the locale of the request that sends the
-// notification.
+// Body sets the text under the title, as it is written, which reads in the
+// locale of the request that sends the notification.
 func (n *Notification) Body[T i18n.Words](body T) *Notification {
 	words, key := messages.WordsOf(body)
 	n.toast.Body, n.toast.BodyHTML, n.bodyKey = &words, nil, key
@@ -128,8 +127,8 @@ func (n *Notification) Actions(actions ...*NotificationAction) *Notification {
 }
 
 // Toast returns the notification as the page of the request on ctx receives
-// it, its catalog's labels in that request's locale, which an action's
-// result, a scene of the docs or a test reads.
+// it, in that request's language, which an action's result, a scene of the
+// docs or a test reads.
 func (n *Notification) Toast(ctx context.Context) schema.Notification {
 	return n.localized(ctx)
 }
@@ -212,14 +211,22 @@ func (n *Notification) QueueToDatabase(ctx context.Context, users ...auth.Authen
 }
 
 // recipientContext returns ctx in the locale that the panel of ctx picks for
-// user with its PreferredLocaleFunc, if any.
+// user with its PreferredLocaleFunc, or else in the one that the user prefers
+// as a lang.Localized, if any.
 func recipientContext(ctx context.Context, user auth.Authenticatable) context.Context {
-	p, ok := ctx.Value(panelKey{}).(*panel)
-	if !ok || p.languages.preferredLocaleFunc == nil {
-		return ctx
+	preferred := ""
+	if localized, ok := user.(lang.Localized); ok {
+		preferred = localized.PreferredLocale()
 	}
-	if tag, ok := p.languages.translator.Negotiate(p.languages.preferredLocaleFunc(ctx, user)); ok {
-		return i18n.WithLocale(ctx, tag)
+	p, ok := ctx.Value(panelKey{}).(*panel)
+	if !ok {
+		return lang.WithLocale(ctx, preferred)
+	}
+	if p.languages.preferredLocaleFunc != nil {
+		preferred = p.languages.preferredLocaleFunc(ctx, user)
+	}
+	if tag, ok := p.languages.translator.Negotiate(preferred); ok {
+		return lang.WithLocale(ctx, tag)
 	}
 
 	return ctx
@@ -279,18 +286,17 @@ type NotificationAction struct {
 	tooltipKey *i18n.Label
 }
 
-// NewNotificationAction returns an action labelled label, words or a
-// catalog's label, which reads in the locale of the notification's reader,
-// named by the naming rule from its en words, which URL points somewhere or
-// RunURL runs on the server.
+// NewNotificationAction returns an action labelled label, which reads in the
+// locale of the notification's reader, named by the naming rule from its en
+// words, which URL points somewhere or RunURL runs on the server.
 func NewNotificationAction[T i18n.Words](label T) *NotificationAction {
 	words, key := messages.WordsOf(label)
 
 	return &NotificationAction{action: schema.Action{Name: names.Kebab(words), Label: words}, labelKey: key}
 }
 
-// Label sets the action's label in place of the one that named it, which
-// keeps its name: words, or a catalog's label.
+// Label sets the action's label in place of the one that named it, which keeps
+// its name.
 func (a *NotificationAction) Label[T i18n.Words](label T) *NotificationAction {
 	a.action.Label, a.labelKey = messages.WordsOf(label)
 
@@ -383,8 +389,7 @@ func (a *NotificationAction) IconButton() *NotificationAction {
 	return a
 }
 
-// Tooltip sets the text that shows as the pointer rests on the action:
-// words, or a catalog's label.
+// Tooltip sets the text that shows as the pointer rests on the action.
 func (a *NotificationAction) Tooltip[T i18n.Words](tooltip T) *NotificationAction {
 	words, key := messages.WordsOf(tooltip)
 	a.action.Tooltip, a.tooltipKey = &words, key

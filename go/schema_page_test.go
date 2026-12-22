@@ -514,8 +514,8 @@ func TestAReadOnlyPagesEntriesShowWhatItsMountReads(t *testing.T) {
 		MountFunc(func(context.Context, *staffer) (*overview, error) { return &overview{Visits: 3}, nil })
 	cluster := halogen.NewCluster("Website").NavigationGroup("Administration")
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Pages(page.Cluster(cluster))
-	if cluster.GroupLabel().Key() != "Administration" {
-		t.Errorf("the cluster's group is %q", cluster.GroupLabel().Key())
+	if cluster.GroupLabel().English() != "Administration" {
+		t.Errorf("the cluster's group is %q", cluster.GroupLabel().English())
 	}
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	client.ActingAs(&staffer{ID: 1}).Get("/admin/website/overview").AssertOK().

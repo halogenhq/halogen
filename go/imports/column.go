@@ -49,9 +49,8 @@ func NewRelationshipColumn[V any](relation *V, title string) *Column {
 	return &Column{ptr: relation, related: title}
 }
 
-// Label sets the column's label, which the dialog matches the file's
-// headers with, rather than its form field's: words, or a catalog's label,
-// which reads in the request's locale.
+// Label sets the column's label, which the dialog matches the file's headers
+// with, rather than its form field's.
 func (c *Column) Label[T i18n.Words](label T) *Column {
 	c.label = i18n.LabelOf(label)
 

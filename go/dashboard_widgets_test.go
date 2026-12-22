@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -54,7 +55,7 @@ func TestACachedWidgetKeepsItsDataForEachLocale(t *testing.T) {
 		Content: func(ctx context.Context, _ bind.WidgetRun) (any, error) { return i18n.Locale(ctx), nil }}
 	data := func(locale string) string {
 		t.Helper()
-		encoded, err := panel.widgetData(i18n.WithLocale(ctx, locale), widget, bind.WidgetRun{})
+		encoded, err := panel.widgetData(langtest.Words{}.In(t, locale), widget, bind.WidgetRun{})
 		if err != nil {
 			t.Fatal(err)
 		}

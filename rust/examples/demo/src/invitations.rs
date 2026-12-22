@@ -4,13 +4,12 @@
 //! set up either way starts the same.
 
 use halogen::HasLabel;
-use halogen::i18n::Catalog;
 use laravel::db;
+use laravel::lang;
 use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::url;
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Publication, Role, User};
 
 /// Opens the account of `name`, at `email`, who joins the request's title as `role`, and queues the
@@ -36,13 +35,15 @@ pub async fn invite(name: &str, email: &str, role: Role) -> laravel::Result<User
             staff.publications().attach(publication).await?;
             let link = url::to("/admin/forgot-password");
             // The colleague reads no language yet, so the mail is in the inviter's.
-            let message = Message::new().subject(Newsroom::InvitationSubject.message()).text(
-                Newsroom::InvitationText.message_with(&[
-                    ("name", &staff.name),
-                    ("role", &staff.role.label()),
-                    ("link", &link),
-                ]),
-            );
+            let message = Message::new()
+                .subject(lang::get!("You're invited to The Forge's panel"))
+                .text(lang::get!(
+                    "Hi :name,\n\nYou join The Forge's staff as :role. Set your password at :link with this \
+                     address, then log in.",
+                    name = staff.name,
+                    role = staff.role.label(),
+                    link = link
+                ));
             mail::to(&staff).queue(message).await?;
             Ok(staff)
         })

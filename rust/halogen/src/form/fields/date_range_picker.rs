@@ -121,15 +121,13 @@ where
 }
 
 impl<M, S, E> DateRangePicker<M, S, E> {
-    /// Sets the label of the range, which names its inputs together, as words or a key of the
-    /// application's [`Catalog`](crate::i18n::Catalog).
+    /// Sets the label of the range, which names its inputs together.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.spec.label = Some(label.into());
         self
     }
 
-    /// Labels the range's first end, in place of its column's name, as words or a key of the
-    /// application's [`Catalog`](crate::i18n::Catalog).
+    /// Labels the range's first end, in place of its column's name.
     pub fn start_label(mut self, label: impl Into<Label>) -> Self {
         self.spec.start.field.set_label(label.into());
         self

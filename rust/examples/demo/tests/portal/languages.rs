@@ -81,7 +81,7 @@ async fn the_portals_labels_and_titles_follow_the_writers_language(app: Applicat
         .equals("resource.modelLabel", "bài viết")
         .equals("resource.pluralModelLabel", "bài viết")
         .equals("resource.navigationLabel", "Bài của tôi");
-    assert_eq!(items(&drafts), [json!("Bài của tôi"), json!("Gặp mặt")]);
+    assert_eq!(items(&drafts), [json!("Bài của tôi"), json!("Buổi gặp mặt")]);
 
     User::query()
         .filter(User::id.eq(writer.id))

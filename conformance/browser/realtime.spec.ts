@@ -8,7 +8,7 @@
 // pending comments from readers named for the run, and write posts for the run, one of which they publish.
 import type { Browser, Page } from '@playwright/test';
 
-import { newsroom } from './forge';
+import { translated } from './forge';
 import { expect, navigation, openDashboard, records, type Role, sessionFile, test, toast } from './support';
 
 /** The number on the sidebar's Comments badge, which counts the pending comments. */
@@ -156,8 +156,7 @@ test("a publish shows the post's author a toast", async ({ browser, run }) => {
 
     // The toast says the notification's words in the contributor's Vietnamese, whoever publishes, in the region that
     // their Vietnamese names.
-    const forge = newsroom('vi');
-    const published = toast(contributor, forge['posts.notifications.published'], 'Thông báo');
+    const published = toast(contributor, translated('vi', 'Published'), 'Thông báo');
     await expect(published, 'the author sees the publish without a visit').toBeVisible();
-    await expect(published.getByRole('link', { name: forge['posts.notifications.open'] })).toBeVisible();
+    await expect(published.getByRole('link', { name: translated('vi', 'Open the post') })).toBeVisible();
 });

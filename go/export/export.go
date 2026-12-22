@@ -278,8 +278,8 @@ func NewAvgColumn[V any](relation *V, column string) *Column {
 	return &Column{ptr: relation, kind: kindAvg, related: column}
 }
 
-// Label sets the column's header in the dialog and in the file: words, or a
-// catalog's label, which reads in the locale of the user who exports.
+// Label sets the column's header in the dialog and in the file, which reads in
+// the locale of the user who exports.
 func (c *Column) Label[T i18n.Words](label T) *Column {
 	c.label = i18n.LabelOf(label)
 
@@ -329,16 +329,16 @@ func (c *Column) FormatOptionsFunc[I any](format func(ctx context.Context, value
 	return c
 }
 
-// Prefix writes prefix, words or a catalog's label, which reads in the
-// export's locale, before each cell that has a value.
+// Prefix writes prefix, which reads in the export's locale, before each cell
+// that has a value.
 func (c *Column) Prefix[T i18n.Words](prefix T) *Column {
 	c.prefix = i18n.LabelOf(prefix)
 
 	return c
 }
 
-// Suffix writes suffix, words or a catalog's label, which reads in the
-// export's locale, after each cell that has a value.
+// Suffix writes suffix, which reads in the export's locale, after each cell
+// that has a value.
 func (c *Column) Suffix[T i18n.Words](suffix T) *Column {
 	c.suffix = i18n.LabelOf(suffix)
 

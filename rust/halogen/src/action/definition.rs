@@ -893,6 +893,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::i18n::tests::localized as application;
     use crate::{Color, Icon};
 
     #[test]
@@ -1109,20 +1110,14 @@ mod tests {
         assert_eq!(shown(&fallback, Access::deny("Not yours.")), Some("Not yours.".into()));
     }
 
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
     #[laravel::test(app = application)]
     fn an_actions_words_follow_the_requests_locale(_app: laravel::Application) {
         let definition = ActionDefinition::<(), ()>::new()
-            .label(crate::i18n::TestCatalog::Calendar)
-            .tooltip(crate::i18n::TestCatalog::Calendar)
-            .modal_heading(crate::i18n::TestCatalog::Calendar)
+            .label("Calendar")
+            .tooltip("Calendar")
+            .modal_heading("Calendar")
             .modal_description("Plan the week.")
-            .modal_submit_action_label(crate::i18n::TestCatalog::Calendar);
+            .modal_submit_action_label("Calendar");
         let schema = definition.spec.to_schema("open-calendar");
         assert_eq!(schema.modal_heading.as_deref(), Some("Calendar"));
         crate::i18n::set_locale("vi");

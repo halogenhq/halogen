@@ -715,7 +715,7 @@ impl Stat {
 }
 
 impl<M: Aggregates> StatAggregate<M> {
-    /// The stat's label, words or a catalog's key in the request's locale, which defaults to the
+    /// The stat's label in the request's locale, which defaults to the
     /// column's name, or for a count, the model's in plural.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into().text());

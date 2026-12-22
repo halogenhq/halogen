@@ -211,7 +211,7 @@ If you write to a whole team, let the queue do the work with :rust[`queue_to_dat
 
 If you call it inside a database transaction, the messages go out once the transaction is saved. You need a running [queue worker](../production/queues-and-files.md).
 
-Each user may read the message in their own language. Its texts must come from a catalog, and the panel must know [which language each user prefers](languages.md#notifications).
+Each user may read the message in their own language. [Translate its text](languages.md#translating-your-own-texts) as you do any other, and tell the panel [which language each user prefers](languages.md#notifications).
 
 ### Using a Laravel notification
 

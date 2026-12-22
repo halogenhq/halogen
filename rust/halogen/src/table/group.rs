@@ -115,10 +115,10 @@ impl<M, V> Group<M, V> {
     }
 
     /// Titles each group by its value's label, as in `Stage::options()` for a type that implements
-    /// [`HasOptions`](crate::HasOptions), and orders the groups as the labels are, rather than by the
-    /// value: the stages of the editors' plan in their workflow's order. A catalog's key reads in the
-    /// request's locale. The values without a label follow them. A cursor-paginated table can't
-    /// order its groups by labels, which the panel checks at boot.
+    /// [`HasOptions`](crate::HasOptions), and orders the groups as the labels are, rather than by
+    /// the value: the stages of the editors' plan in their workflow's order. The values without a
+    /// label follow them. A cursor-paginated table can't order its groups by labels, which the
+    /// panel checks at boot.
     ///
     /// # Panics
     ///

@@ -103,8 +103,7 @@ impl<M, N, S> SparklineColumn<M, N, S> {
         self
     }
 
-    /// The text of a cell without numbers, as words or a key of the application's
-    /// [`Catalog`](crate::i18n::Catalog).
+    /// The text of a cell without numbers.
     pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
         self.spec.placeholder = Some(placeholder.into());
         self

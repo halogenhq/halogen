@@ -120,8 +120,7 @@ func (c *SparklineColumn) Color(color schema.Color) *SparklineColumn {
 	return c
 }
 
-// Placeholder sets the text of a cell without numbers: words, or a
-// catalog's label, which reads in the request's locale.
+// Placeholder sets the text of a cell without numbers.
 func (c *SparklineColumn) Placeholder[T i18n.Words](placeholder T) *SparklineColumn {
 	var key *i18n.Label
 	c.placeholder, key = messages.WordsOf(placeholder)

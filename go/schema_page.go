@@ -116,9 +116,8 @@ type pageNavigation struct {
 	label   func(ctx context.Context) string
 }
 
-// NewPage returns a schema page titled title, words or a catalog's label,
-// which reads in the request's locale, at the slug that the naming rule
-// gives the title's words, which the users whom access allows open.
+// NewPage returns a schema page titled title, at the slug that the naming
+// rule gives its words, which the users whom access allows open.
 func NewPage[D any, U auth.Authenticatable, T i18n.Words, A ~func() auth.Ability[U]](title T, access A) *Page[D, U] {
 	words, label := messages.WordsOf(title)
 
@@ -181,8 +180,7 @@ func (pg *Page[D, U]) Cluster(c *Cluster) *Page[D, U] {
 	return pg
 }
 
-// Subheading sets the line under the page's heading: words, or a catalog's
-// label, which reads in the request's locale.
+// Subheading sets the line under the page's heading.
 func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
 	pg.engine.subheading, pg.engine.subheadingKey = messages.WordsOf(subheading)
 
@@ -190,8 +188,7 @@ func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
 }
 
 // SubmitLabel sets the label of the form's submit button, which says what
-// submitting does: "Save changes" unless set. It takes words, or a
-// catalog's label, which reads in the request's locale.
+// submitting does: "Save changes" unless set.
 func (pg *Page[D, U]) SubmitLabel[T i18n.Words](label T) *Page[D, U] {
 	pg.engine.submitLabel, pg.engine.submitLabelKey = messages.WordsOf(label)
 
@@ -214,7 +211,7 @@ func (pg *Page[D, U]) NavigationIcon(icon schema.Icon) *Page[D, U] {
 }
 
 // NavigationGroup puts the page's item in the sidebar's group labeled
-// label: words, or a catalog's label, matched by its key.
+// label, matched by its English.
 func (pg *Page[D, U]) NavigationGroup[T i18n.Words](label T) *Page[D, U] {
 	pg.engine.navigation.group = i18n.LabelOf(label)
 
@@ -230,8 +227,7 @@ func (pg *Page[D, U]) NavigationSort(sort int) *Page[D, U] {
 }
 
 // NavigationLabel sets the label of the page's item in the sidebar, its
-// title unless set: words, or a catalog's label, which reads in the
-// request's locale.
+// title unless set.
 func (pg *Page[D, U]) NavigationLabel[T i18n.Words](label T) *Page[D, U] {
 	pg.engine.navigation.label = i18n.LabelOf(label).Message
 

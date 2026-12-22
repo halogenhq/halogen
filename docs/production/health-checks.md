@@ -95,6 +95,10 @@ Some features need tables of their own, such as [notifications](../panels/notifi
 
 It also counts access tokens that belong to no panel. The [upgrade guide](../prologue/upgrade/0-5.md#token-panel) explains how to give them one.
 
+### Texts without a translation
+
+If the panel speaks more than one language, the command lists the texts that a language leaves in English, such as a label you added last week. Add them to that language's [file](../panels/languages.md#translating-your-own-texts). This is advice, so `--strict` still succeeds and your readiness route still answers `204`.
+
 ## Reading the report as JSON
 
 If a script reads the result, ask for JSON:
@@ -113,6 +117,7 @@ At the top, the report has only `problems` and `panels`. Everything else is insi
 | `panels[].plugins[]` | The `id`, `name`, `version`, `schema` and `assetModules` of each plugin, and its :rust[`configSection`]:go[`settings`]. |
 | `panels[].plugins[].advisories[]` | The `id`, `severity`, `summary`, `url` and `fixed` version of each known problem, with `--advisories`. |
 | `panels[].themes`, `panels[].iconSets` | The themes and icon sets the panel uses. |
+| `panels[].untranslated[]` | The `locale` and the `words` that it leaves in English. |
 
 A plugin's `version` is `null` when it isn't known. In an advisory, `fixed` is `null` when no version fixes the problem. The `severity` is `low`, `medium`, `high` or `critical`.
 

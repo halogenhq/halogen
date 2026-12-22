@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"html/template"
-	"strconv"
 	"strings"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/event"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
@@ -29,7 +29,6 @@ import (
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
 
-	"demo/admin/newsroom"
 	"demo/events"
 	"demo/models"
 	"demo/policies"
@@ -45,9 +44,9 @@ const sendZone = "Asia/Ho_Chi_Minh"
 // plan each issue in its own thread.
 func Issues() *Resource[models.Issue] {
 	return panels.NewResource[models.Issue]().
-		ModelLabel(newsroom.Words.Label("issues.model")).
-		PluralModelLabel(newsroom.Words.Label("issues.plural")).
-		NavigationLabel(newsroom.Words.Label("issues.navigation")).
+		ModelLabel("issue").
+		PluralModelLabel("issues").
+		NavigationLabel("Issues").
 		TenantOwnershipRelationship(func(i *models.Issue) *int64 { return &i.PublicationID }).
 		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
@@ -66,15 +65,15 @@ func Issues() *Resource[models.Issue] {
 		API(func(*models.Issue) *api.Access { return api.NewReadAccess().Action[SendIssue]() }).
 		FormLockedFunc(func(ctx context.Context, issue *models.Issue) (string, error) {
 			if issue.Status == models.IssueStatusSent {
-				return newsroom.Words.Message(ctx, "issues.locked"), nil
+				return lang.Get(ctx, "This issue has been sent, so it can't change."), nil
 			}
 			return "", nil
 		}).
 		Form(func(i *models.Issue) *form.Form {
 			return form.New(form.NewWizard().
 				SkippableOn(schema.OperationEdit).
-				Step(form.NewStep(newsroom.Words.Label("issues.compose")).
-					Description(newsroom.Words.Label("issues.compose_help")).
+				Step(form.NewStep("Compose").
+					Description("The subject line and the editor's note.").
 					Icon(schema.IconPenLine).
 					Schema(
 						form.NewTextInput(&i.Number).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
@@ -82,15 +81,15 @@ func Issues() *Resource[models.Issue] {
 						form.NewTextInput(&i.Preheader).
 							Translatable().
 							MaxLength(150).
-							HelperText(newsroom.Words.Label("issues.preheader_help")),
+							HelperText("The line that email clients show after the subject, in each reader's language."),
 						// The week opens with an article, or with the meetup
 						// that comes up.
 						form.NewMorphToSelect(&i.Lead,
 							// The editor weighs the week's articles by section
 							// and date before one leads.
-							form.NewMorphToSelectType[models.Post]("title").Label(newsroom.Words.Label("issues.post")).TableSelect(),
+							form.NewMorphToSelectType[models.Post]("title").Label("Post").TableSelect(),
 							form.NewMorphToSelectType[models.Meetup]("title").
-								Label(newsroom.Words.Label("issues.meetup")).
+								Label("Meetup").
 								QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
 									return query.WhereNull("cancelled_at")
 								}).
@@ -100,7 +99,7 @@ func Issues() *Resource[models.Issue] {
 						// fills in. Email clients mangle tables, so its
 						// toolbar has none.
 						form.NewRichEditor(&i.Intro).
-							Label(newsroom.Words.Label("issues.editors_note")).
+							Label("Editor's note").
 							ToolbarButtons(
 								[]schema.RichEditorTool{schema.RichEditorToolBold, schema.RichEditorToolItalic, schema.RichEditorToolLink},
 								[]schema.RichEditorTool{schema.RichEditorToolBulletList, schema.RichEditorToolOrderedList},
@@ -108,27 +107,27 @@ func Issues() *Resource[models.Issue] {
 								[]schema.RichEditorTool{schema.RichEditorToolUndo, schema.RichEditorToolRedo},
 							).
 							MergeTags(
-								form.Option(string(models.SubscriberTagFirstName), newsroom.Words.Label("subscribers.first_name")),
-								form.Option(string(models.SubscriberTagEmail), newsroom.Words.Label("subscribers.email")),
+								form.Option(string(models.SubscriberTagFirstName), "First name"),
+								form.Option(string(models.SubscriberTagEmail), "Email"),
 							),
 					)).
-				Step(form.NewStep(newsroom.Words.Label("issues.sections")).
-					Description(newsroom.Words.Label("issues.sections_help")).
+				Step(form.NewStep("Sections").
+					Description("The headings, stories and sponsors, in order.").
 					Icon(schema.IconLayoutList).
 					Schema(sections(i))).
-				Step(form.NewStep(newsroom.Words.Label("issues.schedule")).
-					Description(newsroom.Words.Label("issues.schedule_help")).
+				Step(form.NewStep("Schedule").
+					Description("When the issue goes out.").
 					Icon(schema.IconCalendarClock).
 					Schema(
-						form.NewCallout(newsroom.Words.Label("issues.hanoi_time")).
-							Description(newsroom.Words.Label("issues.hanoi_time_help")).
+						form.NewCallout("Issues go out on Hanoi time").
+							Description("The send time is Asia/Ho_Chi_Minh, whatever your own time zone.").
 							Status(schema.StatusWarning),
 						// What the editor checks before scheduling, since a
 						// sent issue can't be taken back.
 						form.NewUnorderedList(
-							newsroom.Words.Label("issues.check_test"),
-							newsroom.Words.Label("issues.check_links"),
-							newsroom.Words.Label("issues.check_sponsor"),
+							"Send a test issue to yourself and read it on a phone.",
+							"Check that every story's link opens.",
+							"Confirm the sponsor's blurb with them.",
 						),
 						form.NewToggleButtons(&i.TrackOpens).Boolean().Required().Default(false),
 						// An issue is sent by the mailing, never by hand: the
@@ -154,7 +153,7 @@ func Issues() *Resource[models.Issue] {
 			return table.New(
 				table.NewTextColumn(&i.Number).Prefix("#").Sortable(),
 				table.NewTextColumn(&i.Subject).Searchable().Limit(60).CardTitle(),
-				table.NewTextColumn(&i.Preheader).Translatable().Limit(60).Placeholder(newsroom.Words.Label("issues.no_preheader")).ToggleableHiddenByDefault(),
+				table.NewTextColumn(&i.Preheader).Translatable().Limit(60).Placeholder("No preheader").ToggleableHiddenByDefault(),
 				table.NewTextColumn(&i.Status).Badge().
 					Labels(issueStatusLabels()...).
 					Colors(table.ValueColor(models.IssueStatusScheduled, schema.ColorWarning), table.ValueColor(models.IssueStatusSent, schema.ColorSuccess)).
@@ -162,12 +161,12 @@ func Issues() *Resource[models.Issue] {
 				// The issues that no one has scheduled yet come first, either
 				// way. The send time reads in the newsletter's zone, as the
 				// form sets it, wherever the editor is.
-				table.NewTextColumn(&i.SendAt).Label(newsroom.Words.Label("issues.sends")).DateTime().Timezone(sendZone).Sortable().SortNulls(table.NullsFirst).CardMeta(),
-				table.NewTextColumn(&i.SentAt).Label(newsroom.Words.Label("issues.sent")).DateTime().Sortable().CardMeta(),
-				table.NewProgressColumn(&i.Reached).Label(newsroom.Words.Label("issues.reached")).Max(&i.Readers).CardMeta(),
+				table.NewTextColumn(&i.SendAt).Label("Sends").DateTime().Timezone(sendZone).Sortable().SortNulls(table.NullsFirst).CardMeta(),
+				table.NewTextColumn(&i.SentAt).Label("Sent").DateTime().Sortable().CardMeta(),
+				table.NewProgressColumn(&i.Reached).Label("Readers reached").Max(&i.Readers).CardMeta(),
 			).
 				// What the desk translates before an issue is scheduled.
-				Filters(table.NewUntranslatedFilter(&i.Preheader).Label(newsroom.Words.Label("issues.preheader_untranslated"))).
+				Filters(table.NewUntranslatedFilter(&i.Preheader).Label("Preheader not translated into")).
 				DefaultSort(&i.Number, table.SortDirectionDesc).
 				// The desk watches a send reach its readers.
 				LiveOnChannel[events.IssueReachedReaders]("issues.{tenant}").
@@ -190,7 +189,7 @@ type SendTestIssue struct{}
 // The mail server may take seconds to answer, while the desk goes on with
 // the issue, so it runs in no transaction.
 func (SendTestIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
-	return d.Label(newsroom.Words.Label("issues.send_test")).
+	return d.Label("Send test").
 		Button().
 		WithoutDatabaseTransactions().
 		DisabledFunc(func(issue *models.Issue) bool { return len(issue.Sections.V) == 0 })
@@ -218,12 +217,12 @@ func (SendTestIssue) Handle(ctx context.Context, issue *models.Issue, user *mode
 	if err != nil {
 		return nil, err
 	}
-	email.Subject = newsroom.Words.MessageWith(ctx, "issues.test_subject", map[string]string{"subject": issue.Subject})
+	email.Subject = lang.Get(ctx, "[Test] :subject", "subject", issue.Subject)
 	if err := mail.To(user).Send(ctx, email); err != nil {
 		return nil, err
 	}
 
-	return action.Success(newsroom.Words.MessageWith(ctx, "issues.test_sent", map[string]string{"email": user.Email})), nil
+	return action.Success(lang.Get(ctx, "Test sent to :email.", "email", user.Email)), nil
 }
 
 // SendIssue sends an issue to every subscribed reader of its title, from
@@ -236,10 +235,10 @@ type SendIssue struct{}
 // Definition asks the editor to confirm, and keeps an issue without a
 // section, which has nothing to read yet, from going out.
 func (SendIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
-	return d.Label(newsroom.Words.Label("issues.send")).
+	return d.Label("Send").
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(ctx context.Context, issue *models.Issue) string {
-			return newsroom.Words.MessageWith(ctx, "issues.send_description", map[string]string{"number": strconv.Itoa(int(issue.Number))})
+			return lang.Get(ctx, "Every subscribed reader receives #:number now.", "number", issue.Number)
 		}).
 		VisibleFunc(func(issue *models.Issue) bool { return issue.Status != models.IssueStatusSent }).
 		DisabledFunc(func(issue *models.Issue) bool { return len(issue.Sections.V) == 0 }).
@@ -272,7 +271,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 		return nil, err
 	}
 	if claimed == 0 {
-		return nil, auth.Deny(models.Records.Message(ctx, "refusals.issue_sent"))
+		return nil, auth.Deny(lang.Get(ctx, "The issue is already sent."))
 	}
 	if err := model.Refresh(ctx, issue); err != nil {
 		return nil, err
@@ -282,7 +281,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 			return nil, err
 		}
 	}
-	return action.Success(newsroom.Words.MessageCount(ctx, "issues.sent_to", len(readers), nil)), nil
+	return action.Success(lang.Choice(ctx, len(readers), "Sent to 1 reader.", "Sent to :count readers.")), nil
 }
 
 // SendIssueEmail is one reader's copy of a sent issue. Each reader's is a
@@ -495,22 +494,22 @@ func fillStory(s *models.StoryBlock) func(ctx context.Context, state *form.State
 func sections(i *models.Issue) *form.Builder {
 	return form.NewBuilder(&i.Sections).
 		Block(form.NewBuilderBlock(models.IssueSectionHeading, func(h *models.HeadingBlock) []form.Component {
-			return []form.Component{form.NewTextInput(&h.Content).Label(newsroom.Words.Label("issues.heading")).HiddenLabel().Required().MaxLength(100)}
-		}).Label(newsroom.Words.Label("issues.heading")).Icon(schema.IconHeading2)).
+			return []form.Component{form.NewTextInput(&h.Content).Label("Heading").HiddenLabel().Required().MaxLength(100)}
+		}).Label("Heading").Icon(schema.IconHeading2)).
 		Block(form.NewBuilderBlock(models.IssueSectionStory, func(s *models.StoryBlock) []form.Component {
 			return []form.Component{
-				form.NewSelect(&s.PostID).Relationship(&s.Post, "title").Label(newsroom.Words.Label("issues.post")).Searchable().
-					HelperText(newsroom.Words.Label("issues.post_help")).
+				form.NewSelect(&s.PostID).Relationship(&s.Post, "title").Label("Post").Searchable().
+					HelperText("The magazine's post that the story is, if it is one.").
 					AfterStateUpdated(fillStory(s)),
 				form.NewTextInput(&s.Title).Required().MaxLength(150),
 				form.NewTextarea(&s.Summary).Required().Rows(3).MaxLength(500),
-				form.NewTextInput(&s.URL).Label(newsroom.Words.Label("issues.url")).Required().URL(),
+				form.NewTextInput(&s.URL).Label("URL").Required().URL(),
 			}
-		}).Label(newsroom.Words.Label("issues.story")).Icon(schema.IconNewspaper)).
+		}).Label("Story").Icon(schema.IconNewspaper)).
 		Block(form.NewBuilderBlock(models.IssueSectionSponsor, func(s *models.SponsorBlock) []form.Component {
 			return []form.Component{
 				form.NewTextInput(&s.Name).Required().MaxLength(100),
-				form.NewTextInput(&s.URL).Label(newsroom.Words.Label("issues.url")).Required().URL(),
+				form.NewTextInput(&s.URL).Label("URL").Required().URL(),
 				form.NewTextarea(&s.Blurb).Required().MaxLength(300).ColumnSpanFull(),
 				form.NewFileUpload(&s.Logo).
 					Image().
@@ -519,9 +518,9 @@ func sections(i *models.Issue) *form.Builder {
 					Visibility(schema.FileVisibilityPublic).
 					MaxSize(1024),
 			}
-		}).Label(newsroom.Words.Label("issues.sponsor")).Icon(schema.IconBadgeDollarSign).MaxItems(1).Columns(2)).
+		}).Label("Sponsor").Icon(schema.IconBadgeDollarSign).MaxItems(1).Columns(2)).
 		BlockIcons().
-		AddActionLabel(newsroom.Words.Label("issues.add_section")).
+		AddActionLabel("Add a section").
 		AddBetween().
 		RequiresDeleteConfirmation().
 		MaxItems(20).
@@ -542,9 +541,9 @@ func nextMondayMorning(context.Context) (*time.Time, error) {
 
 // In the order an issue takes on its way to the readers.
 var issueStatuses = []form.SelectOption{
-	form.Option(string(models.IssueStatusDraft), models.Records.Label("issues.statuses.draft")),
-	form.Option(string(models.IssueStatusScheduled), models.Records.Label("issues.statuses.scheduled")),
-	form.Option(string(models.IssueStatusSent), models.Records.Label("issues.statuses.sent")),
+	form.Option(string(models.IssueStatusDraft), "Draft"),
+	form.Option(string(models.IssueStatusScheduled), "Scheduled"),
+	form.Option(string(models.IssueStatusSent), "Sent"),
 }
 
 func issueStatusLabels() []i18n.ValueLabel {

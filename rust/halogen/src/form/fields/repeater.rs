@@ -569,8 +569,7 @@ pub struct TableColumn {
 }
 
 impl TableColumn {
-    /// A column headed `label`, as words or a key of the application's
-    /// [`Catalog`](crate::i18n::Catalog).
+    /// A column headed `label`.
     pub fn new(label: impl Into<Label>) -> Self {
         Self {
             label: label.into(),

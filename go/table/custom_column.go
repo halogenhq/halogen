@@ -75,8 +75,7 @@ func (c *CustomColumn) Props(props any) *CustomColumn {
 	return c
 }
 
-// Tooltip shows tooltip on hover or focus of each cell, around the
-// component: words, or a catalog's label.
+// Tooltip shows tooltip on hover or focus of each cell, around the component.
 func (c *CustomColumn) Tooltip[T i18n.Words](tooltip T) *CustomColumn {
 	var key *i18n.Label
 	c.tooltip, key = messages.WordsOf(tooltip)

@@ -743,7 +743,7 @@ mod tests {
         let tokens = expand(
             quote!(
                 policy = SettingsPolicy::view,
-                title = Forge::SiteSettings,
+                title = "Site settings",
                 navigation_label = "Site",
                 navigation_icon = Icon::Settings,
                 navigation_group = Desk::Administration,
@@ -762,7 +762,7 @@ mod tests {
         .to_string();
         let (panel_page, page) = tokens.split_once("impl halogen :: Page for SettingsPage").unwrap();
         for expected in [
-            ":: core :: convert :: Into :: into (Forge :: SiteSettings)",
+            ":: core :: convert :: Into :: into (\"Site settings\")",
             "fn navigation_label () -> :: halogen :: i18n :: Label",
             "const NAVIGATION_ICON : :: core :: option :: Option < :: halogen :: Icon > = :: core :: option :: \
              Option :: Some (Icon :: Settings)",

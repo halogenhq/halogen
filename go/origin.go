@@ -161,7 +161,7 @@ func (o origin) routeParams(params ...any) []any {
 }
 
 func (o origin) enter(ctx context.Context) context.Context {
-	ctx = i18n.WithLocale(ctx, o.Locale)
+	ctx = lang.WithLocale(ctx, o.Locale)
 	if zone, err := i18n.LoadZone(o.Timezone); err == nil {
 		ctx = i18n.WithTimezone(ctx, zone)
 	}
@@ -196,7 +196,7 @@ func restoreRequest(ctx context.Context, at origin, user auth.Authenticatable) (
 		}
 	}
 
-	resolved = messages.With(localize.WithTranslations(resolved, p.languages.translated), p.languages.translator)
+	resolved = p.languages.carry(resolved)
 
 	// As the panel's middleware does, whose content locales name an export's and an import's columns of a translatable
 	// field.

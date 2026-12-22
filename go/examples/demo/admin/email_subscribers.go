@@ -3,12 +3,12 @@ package admin
 import (
 	"context"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -24,9 +24,9 @@ type EmailSubscribersInput struct {
 
 // Definition collects the message once.
 func (EmailSelectedSubscribers) Definition(d *action.Definition[models.Subscriber, EmailSubscribersInput]) *action.Definition[models.Subscriber, EmailSubscribersInput] {
-	return d.Label(newsroom.Words.Label("subscribers.email_selected")).Schema(func(in *EmailSubscribersInput) []form.Component {
+	return d.Label("Email").Schema(func(in *EmailSubscribersInput) []form.Component {
 		return []form.Component{form.NewTextInput(&in.Subject).Required().MaxLength(150), form.NewTextarea(&in.Message).Required().Rows(6)}
-	}).ModalSubmitActionLabel(newsroom.Words.Label("subscribers.send")).Queued()
+	}).ModalSubmitActionLabel("Send").Queued()
 }
 
 // Authorize checks the newsletter desk's access to each reader.
@@ -43,5 +43,5 @@ func (EmailSelectedSubscribers) Handle(ctx context.Context, records []*models.Su
 	if err := mail.To(u).BCC(readers...).Queue(ctx, mail.Message{Subject: input.Subject, Text: input.Message}); err != nil {
 		return nil, err
 	}
-	return action.Success(newsroom.Words.MessageCount(ctx, "subscribers.emailed", len(records), nil)), nil
+	return action.Success(lang.Choice(ctx, len(records), "Emailed 1 reader.", "Emailed :count readers.")), nil
 }

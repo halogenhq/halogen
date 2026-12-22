@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -104,14 +105,12 @@ func TestAFormDisabledWhenAnExpressionHoldsResolvesItOverItsFields(t *testing.T)
 }
 
 func TestAComponentsOwnTextsReadInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("forge", "unit", "note").
-		Messages("en", []byte(`{"unit": "words", "note": "Readers see it first."}`)).
-		Messages("vi", []byte(`{"unit": "chữ", "note": "Độc giả thấy nó trước."}`))
+	catalog := langtest.Words{"words": "chữ", "Readers see it first.": "Độc giả thấy nó trước."}
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
-			form.NewSection("Summary").Description(catalog.Label("note")).Schema(form.NewTextInput(&s.Status)),
-			form.NewTextInput(&s.Title).Suffix(catalog.Label("unit")).Prefix("~").
-				AfterLabel(form.NewTextSlot(catalog.Label("note")).PrefixIcon(schema.IconInfo)).AfterLabel(form.NewTextSlot("Required")),
+			form.NewSection("Summary").Description("Readers see it first.").Schema(form.NewTextInput(&s.Status)),
+			form.NewTextInput(&s.Title).Suffix("words").Prefix("~").
+				AfterLabel(form.NewTextSlot("Readers see it first.").PrefixIcon(schema.IconInfo)).AfterLabel(form.NewTextSlot("Required")),
 		)
 	})
 	if err != nil {
@@ -120,7 +119,7 @@ func TestAComponentsOwnTextsReadInEachRequest(t *testing.T) {
 	if got := component(t, bound, 1)["suffix"]; got != "words" {
 		t.Errorf("the suffix at boot is %v", got)
 	}
-	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	adjusted, err := bind.Adjust(catalog.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,23 +152,21 @@ func TestATabsBadgeAndABlocksGroupReadInEachRequest(t *testing.T) {
 		Slug   string           `json:"slug"`
 		Blocks db.JSON[[]block] `json:"blocks"`
 	}
-	catalog := i18n.NewCatalog("forge", "beta", "text").
-		Messages("en", []byte(`{"beta": "Beta", "text": "Text"}`)).
-		Messages("vi", []byte(`{"beta": "Thử nghiệm", "text": "Văn bản"}`))
+	catalog := langtest.Words{"Beta": "Thử nghiệm", "Text": "Văn bản"}
 	probe, p := bind.NewProbe[page]()
 	bound, err := form.New(
 		form.NewTabs().
-			Tab(form.NewTab("Address").Badge(catalog.Label("beta")).Schema(form.NewTextInput(&p.Slug))).
+			Tab(form.NewTab("Address").Badge("Beta").Schema(form.NewTextInput(&p.Slug))).
 			Tab(form.NewTab("Content").Badge("3").Schema(form.NewBuilder(&p.Blocks).
 				Block(form.NewBuilderBlock("quote", func(q *quote) []form.Component {
 					return []form.Component{form.NewTextInput(&q.Text)}
-				}).Group(catalog.Label("text"))))),
+				}).Group("Text")))),
 	).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
 	shown := func(locale string) []any {
-		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		adjusted, err := bind.Adjust(catalog.In(t, locale), bound.Adjustments, bound.Schema)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -200,22 +197,20 @@ func TestAListsItemsReadInEachRequest(t *testing.T) {
 		Speakers db.JSON[[]speaker] `json:"speakers"`
 		Blocks   db.JSON[[]block]   `json:"blocks"`
 	}
-	catalog := i18n.NewCatalog("forge", "name").
-		Messages("en", []byte(`{"name": "Name"}`)).
-		Messages("vi", []byte(`{"name": "Tên"}`))
+	catalog := langtest.Words{"Name": "Tên"}
 	probe, p := bind.NewProbe[page]()
 	named := func(s *speaker) []form.Component {
-		return []form.Component{form.NewSection("Profile").Schema(form.NewTextInput(&s.Name).Label(catalog.Label("name")))}
+		return []form.Component{form.NewSection("Profile").Schema(form.NewTextInput(&s.Name).Label("Name"))}
 	}
 	bound, err := form.New(
-		form.NewRepeater(&p.Speakers).Schema(named).Table(form.NewTableColumn(catalog.Label("name"))),
+		form.NewRepeater(&p.Speakers).Schema(named).Table(form.NewTableColumn("Name")),
 		form.NewBuilder(&p.Blocks).Block(form.NewBuilderBlock("speaker", named)),
 	).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for locale, want := range map[string]string{"en": "Name", "vi": "Tên"} {
-		ctx := bind.WithFormDefaults(i18n.WithLocale(context.Background(), locale), bind.FormDefaults{LiveValidation: true})
+		ctx := bind.WithFormDefaults(catalog.In(t, locale), bind.FormDefaults{LiveValidation: true})
 		adjusted, err := bind.Adjust(ctx, bound.Adjustments, bound.Schema)
 		if err != nil {
 			t.Fatal(err)
@@ -240,13 +235,11 @@ func TestAListsItemsReadInEachRequest(t *testing.T) {
 }
 
 func TestAValidationMessageAndItsAttributeReadInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("forge", "headline", "headline_needed").
-		Messages("en", []byte(`{"headline": "headline", "headline_needed": "Write a headline."}`)).
-		Messages("vi", []byte(`{"headline": "tiêu đề", "headline_needed": "Hãy viết tiêu đề."}`))
+	catalog := langtest.Words{"headline": "tiêu đề", "Write a headline.": "Hãy viết tiêu đề."}
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(form.NewTextInput(&s.Title).Required().
-			ValidationAttribute(catalog.Label("headline")).
-			ValidationMessage(form.RuleKindRequired, catalog.Label("headline_needed")).
+			ValidationAttribute(i18n.LabelOf("headline")).
+			ValidationMessage(form.RuleKindRequired, i18n.LabelOf("Write a headline.")).
 			ValidationMessage(form.RuleKindMaxLength, "Keep it short."))
 	})
 	if err != nil {
@@ -256,7 +249,7 @@ func TestAValidationMessageAndItsAttributeReadInEachRequest(t *testing.T) {
 		"en": {"headline", "Write a headline.", "Keep it short."},
 		"vi": {"tiêu đề", "Hãy viết tiêu đề.", "Keep it short."},
 	} {
-		ctx := i18n.WithLocale(context.Background(), locale)
+		ctx := catalog.In(t, locale)
 		title := bound.Inputs[0]
 		messages := title.MessagesIn(ctx)
 		if got := []string{title.AttributeIn(ctx), messages["required"], messages["max"]}; !reflect.DeepEqual(got, want) {
@@ -266,12 +259,10 @@ func TestAValidationMessageAndItsAttributeReadInEachRequest(t *testing.T) {
 }
 
 func TestTheTextsOfACatalogAndThePanelsDefaultsReadInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("forge", "headline").
-		Messages("en", []byte(`{"headline": "Headline"}`)).
-		Messages("vi", []byte(`{"headline": "Tiêu đề"}`))
+	catalog := langtest.Words{"Headline": "Tiêu đề"}
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
-			form.NewTextInput(&s.Title).Label(catalog.Label("headline")).Placeholder(catalog.Label("headline")),
+			form.NewTextInput(&s.Title).Label("headline").Placeholder("headline"),
 			form.NewDateTimePicker(&s.PublishedAt),
 			form.NewDateTimePicker(&s.PublishedAt).Seconds().HiddenOn(schema.OperationCreate, schema.OperationEdit),
 			form.NewTextInput(&s.Status).WithoutLiveValidation(),
@@ -283,7 +274,7 @@ func TestTheTextsOfACatalogAndThePanelsDefaultsReadInEachRequest(t *testing.T) {
 	if got := component(t, bound, 0)["label"]; got != "Headline" {
 		t.Errorf("the label at boot is %v", got)
 	}
-	vietnamese := bind.WithFormDefaults(i18n.WithLocale(context.Background(), "vi"), bind.FormDefaults{WithoutSeconds: true, LiveValidation: true})
+	vietnamese := bind.WithFormDefaults(catalog.In(t, "vi"), bind.FormDefaults{WithoutSeconds: true, LiveValidation: true})
 	adjusted, err := bind.Adjust(vietnamese, bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)

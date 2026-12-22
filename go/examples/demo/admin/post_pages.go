@@ -4,13 +4,14 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -23,14 +24,14 @@ type SearchListing struct {
 }
 
 func postPages() *halogen.SubNavigation[models.Post, models.User] {
-	preview := panels.NewRecordPage[SearchListing, models.Post](newsroom.Words.Label("posts.seo_preview")).NavigationIcon(schema.IconSearch).
+	preview := panels.NewRecordPage[SearchListing, models.Post]("SEO preview").NavigationIcon(schema.IconSearch).
 		Form(func(s *SearchListing) *form.Form {
 			return form.New(
-				form.NewText(newsroom.Words.Label("posts.seo_preview_note")),
+				form.NewText("Engines cut a title after about 60 characters and a description after about 160."),
 				form.NewTextInput(&s.Title).MaxLength(60),
 				form.NewTextInput(&s.Slug).Prefix("/"),
 				form.NewTextarea(&s.Description).MaxLength(160).Autosize(),
-				form.NewTextInput(&s.CanonicalURL).Label(newsroom.Words.Label("posts.canonical_url")).URL(),
+				form.NewTextInput(&s.CanonicalURL).Label("Canonical URL").URL(),
 			)
 		}).
 		MountFunc(func(_ context.Context, _ *models.User, p *models.Post) (*SearchListing, error) {
@@ -43,10 +44,10 @@ func postPages() *halogen.SubNavigation[models.Post, models.User] {
 	return panels.NewSubNavigation[models.Post]().View().Edit().Relation(PostComments()).Relation(PostTags()).Page(preview)
 }
 
-func postHeading(key newsroom.Key) func(context.Context, halogen.RecordLessPage, *models.User) (schema.PageHeading, error) {
+func postHeading(text string) func(context.Context, halogen.RecordLessPage, *models.User) (schema.PageHeading, error) {
 	return func(ctx context.Context, page halogen.RecordLessPage, _ *models.User) (schema.PageHeading, error) {
 		if page == halogen.RecordLessPageIndex {
-			return schema.PageHeading{Subheading: new(newsroom.Words.Message(ctx, key))}, nil
+			return schema.PageHeading{Subheading: new(lang.Get(ctx, text))}, nil
 		}
 		return schema.PageHeading{}, nil
 	}
@@ -56,8 +57,8 @@ func postHeading(key newsroom.Key) func(context.Context, halogen.RecordLessPage,
 // partners' feed and spreadsheet add new posts, so the archive's list has
 // neither.
 func archivedPosts(posts *Resource[models.Post]) *Resource[models.Post] {
-	label := newsroom.Words.Label("posts.archived")
-	return posts.Clone().Slug("archived-posts").PluralModelLabel(label).NavigationLabel(label).NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("posts.archived_subheading")).
+	label := i18n.LabelOf("Archived posts")
+	return posts.Clone().Slug("archived-posts").PluralModelLabel(label).NavigationLabel(label).NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("Posts published more than 90 days ago, for corrections and search updates.")).
 		Table(postsTable).IndexHeaderActions().
 		QueryFunc(func(_ context.Context, q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
 			if u.Role.IsWriter() {

@@ -61,8 +61,7 @@ func (m *MorphToSelect) selects() []*Select {
 
 // Label sets the label of the relationship, which names its two selects
 // together and the search of its records, in place of the one that its name
-// gives, "Lead" for a Lead: words, or a catalog's label, which reads in the
-// request's locale.
+// gives, "Lead" for a Lead.
 func (m *MorphToSelect) Label[T i18n.Words](label T) *MorphToSelect {
 	m.label, m.labelKey = messages.WordsOf(label)
 
@@ -254,8 +253,7 @@ func NewMorphToSelectType[R any](titleColumn string) *MorphToSelectType {
 	return &MorphToSelectType{name: model.MorphName[R](), titleColumn: titleColumn, related: rows.ModelOf[R]()}
 }
 
-// Label sets the label that the user picks the type by: words, or a
-// catalog's label, which reads in the request's locale.
+// Label sets the label that the user picks the type by.
 func (t *MorphToSelectType) Label[T i18n.Words](label T) *MorphToSelectType {
 	t.label = new(i18n.LabelOf(label))
 

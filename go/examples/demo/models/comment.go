@@ -5,7 +5,6 @@ import (
 
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -23,8 +22,17 @@ const (
 
 // Label names the moderation status in the queue, in the reader's
 // language.
-func (s CommentStatus) Label() i18n.Label {
-	return Records.Label("comments.statuses." + string(s))
+func (s CommentStatus) Label() string {
+	switch s {
+	case CommentStatusPending:
+		return "Pending"
+	case CommentStatusApproved:
+		return "Approved"
+	case CommentStatusSpam:
+		return "Spam"
+	}
+
+	return string(s)
 }
 
 // Color returns the color of the status's badge on a post's comments.

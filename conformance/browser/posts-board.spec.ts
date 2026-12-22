@@ -2,7 +2,7 @@
 // and a contributor hands their draft to review from the keyboard. A move that the board's rule refuses puts the card
 // back and says why. Each scenario puts its post back in the stage that the seed gave it.
 import type { Locator, Page } from '@playwright/test';
-import { fill, recordWords, words } from './forge';
+import { fill, translated, words } from './forge';
 import { audit, expect, staff, test, toast } from './support';
 
 const BOARD = '/admin/forge/posts?layout=board';
@@ -81,10 +81,9 @@ test.describe('a contributor', () => {
     test('moves their draft from the keyboard, and reads why it goes back from Ready', async ({ page, errors }) => {
         errors.allow(/status of 403/);
         const said = words('vi');
-        const records = recordWords('vi');
         await page.goto(BOARD);
-        const drafts = stage(page, records['posts.stages.draft']);
-        const ready = stage(page, records['posts.stages.ready']);
+        const drafts = stage(page, translated('vi', 'Draft'));
+        const ready = stage(page, translated('vi', 'Ready'));
         const title = 'The case for zero-downtime deploys';
         const grip = card(drafts, title).getByRole('button', {
             name: fill(said['table.board.handle'], { label: title }),
@@ -102,7 +101,7 @@ test.describe('a contributor', () => {
         await page.keyboard.press('Space');
         expect((await refused).status()).toBe(403);
         const region = said['notifications.heading'];
-        await expect(toast(page, records['refusals.editors_review'], region)).toBeVisible();
+        await expect(toast(page, translated('vi', 'The editors review a post before it's ready.'), region)).toBeVisible();
         await expect(card(drafts, title)).toBeVisible();
         await expect(total(ready)).toHaveText(waiting);
     });

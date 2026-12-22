@@ -66,7 +66,7 @@ Published packages contain only their own directories. Each backend therefore ke
 | `packages/core/lang/en.json` and `packages/core/lang/vi.json` | CI |
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | CI |
 | `docs`, each language's rendering of its pages with the shared ones as Markdown with their samples (`scripts/docs.mjs`) | CI |
-| `rust/examples/demo/resources`: The Forge's catalogs, its theme and its asset module | CI |
+| `rust/examples/demo`'s `lang` and `resources`: The Forge's translations, its theme and its asset module | CI |
 | `contract/v1` | You |
 | `conformance/vectors/codes.json`, `conformance/dev-mcp/server.json` and `conformance/assistant/script.json` | You |
 | `packages/core/css/contrast.json` and `packages/core/css/theme-contract.json` | You |

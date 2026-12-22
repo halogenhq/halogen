@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
@@ -440,26 +441,24 @@ func TestTwoTabsOfOneNameFailTheBoot(t *testing.T) {
 }
 
 func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("newsroom", "headline", "featured", "words", "at_least", "long").
-		Messages("en", []byte(`{"headline": "Headline", "featured": "Featured", "words": "Words", "at_least": "At least", "long": "Long reads"}`)).
-		Messages("vi", []byte(`{"headline": "Tiêu đề", "featured": "Nổi bật", "words": "Số chữ", "at_least": "Tối thiểu", "long": "Bài dài"}`))
+	catalog := langtest.Words{"Headline": "Tiêu đề", "Featured": "Nổi bật", "Words": "Số chữ", "At least": "Tối thiểu", "Long reads": "Bài dài"}
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(
-			table.NewTextColumn(&s.Title).Label(catalog.Label("headline")),
+			table.NewTextColumn(&s.Title).Label("Headline"),
 			table.NewTextColumn(&s.Status).Label("Stage"),
-			table.NewIconColumn(&s.Featured).Label(catalog.Label("featured")).Boolean(),
+			table.NewIconColumn(&s.Featured).Label("Featured").Boolean(),
 		).Filters(
-			table.NewTernaryFilter(&s.Featured).Label(catalog.Label("featured")),
+			table.NewTernaryFilter(&s.Featured).Label("Featured"),
 			table.NewFormQueryFilter("words", func(i *span) *form.Form {
-				return form.New(form.NewTextInput(&i.Min).Label(catalog.Label("at_least")).Integer())
+				return form.New(form.NewTextInput(&i.Min).Label("At least").Integer())
 			}).
-				Label(catalog.Label("words")).
+				Label(i18n.LabelOf("Words")).
 				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] {
 					return query
 				}),
 		).Tabs(
 			table.NewTab("all"),
-			table.NewTab("long").Label(catalog.Label("long")).Constraint(&s.Words, table.IsAtLeast(1000)),
+			table.NewTab("long").Label("Long reads").Constraint(&s.Words, table.IsAtLeast(1000)),
 		)
 	})
 	if err != nil {
@@ -492,7 +491,7 @@ func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 		t.Errorf("the table adjusts %d of its parts for each request", len(bound.Adjustments))
 	}
 
-	vi, err := bind.AdjustTable(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	vi, err := bind.AdjustTable(catalog.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -515,12 +514,10 @@ const (
 	stageReview stage = "review"
 )
 
-var stages = i18n.NewCatalog("stages", stageDraft, stageReview).
-	Messages("en", []byte(`{"draft": "Draft", "review": "In review"}`)).
-	Messages("vi", []byte(`{"draft": "Bản nháp", "review": "Đang duyệt"}`))
+var stages = langtest.Words{"Draft": "Bản nháp", "In review": "Đang duyệt"}
 
 func (s stage) Label() i18n.Label {
-	return stages.Label(s)
+	return i18n.LabelOf(map[stage]string{stageDraft: "Draft", stageReview: "In review"}[s])
 }
 
 func TestAnEnumsLabelsFromACatalogReadInEachRequest(t *testing.T) {
@@ -555,7 +552,7 @@ func TestAnEnumsLabelsFromACatalogReadInEachRequest(t *testing.T) {
 		return words
 	}
 	inLocale := func(locale string) []string {
-		adjusted, err := bind.AdjustTable(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		adjusted, err := bind.AdjustTable(stages.In(t, locale), bound.Adjustments, bound.Schema)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -589,7 +586,7 @@ func TestASelectConstraintsOptionsFromACatalogReadInEachRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	options := func(locale string) []string {
-		adjusted, err := bind.AdjustTable(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		adjusted, err := bind.AdjustTable(stages.In(t, locale), bound.Adjustments, bound.Schema)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -614,26 +611,24 @@ func TestASelectConstraintsOptionsFromACatalogReadInEachRequest(t *testing.T) {
 }
 
 func TestTheWordsInsideAColumnAndAFilterReadInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("newsroom", "cover", "total", "headline", "writer", "hint").
-		Messages("en", []byte(`{"cover": "Cover", "total": "In total", "headline": "Headline", "writer": "Writer", "hint": "Who wrote it."}`)).
-		Messages("vi", []byte(`{"cover": "Ảnh bìa", "total": "Tổng cộng", "headline": "Tiêu đề", "writer": "Tác giả", "hint": "Ai đã viết."}`))
+	catalog := langtest.Words{"Cover": "Ảnh bìa", "In total": "Tổng cộng", "Headline": "Tiêu đề", "Writer": "Tác giả", "Who wrote it.": "Ai đã viết."}
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(
-			table.NewImageColumn(&s.Title).Alt(catalog.Label("cover")),
-			table.NewTextColumn(&s.Words).Summarize(table.NewSum().Label(catalog.Label("total")), table.NewAverage().Label("Mean"), table.NewRange()),
+			table.NewImageColumn(&s.Title).Alt("Cover"),
+			table.NewTextColumn(&s.Words).Summarize(table.NewSum().Label("In total"), table.NewAverage().Label("Mean"), table.NewRange()),
 		).Filters(
 			table.NewQueryBuilder().Constraints(
-				table.NewTextConstraint(&s.Title).Label(catalog.Label("headline")),
+				table.NewTextConstraint(&s.Title).Label("Headline"),
 				table.NewTextConstraint(&s.Status),
-				table.NewRelationshipConstraint(&s.Writer).Label(catalog.Label("writer")),
+				table.NewRelationshipConstraint(&s.Writer).Label("Writer"),
 			),
-		).FiltersFormSchema(table.NewFiltersSection("Story").Description(catalog.Label("hint")).Filters("builder"))
+		).FiltersFormSchema(table.NewFiltersSection("Story").Description("Who wrote it.").Filters("builder"))
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	shown := func(locale string) []string {
-		adjusted, err := bind.AdjustTable(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		adjusted, err := bind.AdjustTable(catalog.In(t, locale), bound.Adjustments, bound.Schema)
 		if err != nil {
 			t.Fatal(err)
 		}

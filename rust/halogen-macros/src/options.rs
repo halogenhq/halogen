@@ -217,14 +217,12 @@ mod tests {
     }
 
     #[test]
-    fn a_variant_takes_its_label_from_words_or_a_catalogs_key() {
+    fn a_variant_takes_its_label_or_its_name() {
         let labels = expand_label(quote!(
             enum Stage {
                 Pitch,
                 #[label("In review")]
                 InReview,
-                #[label(Portal::Published)]
-                Published,
             }
         ))
         .unwrap()
@@ -232,7 +230,6 @@ mod tests {
         for arm in [
             "Self :: Pitch => :: halogen :: i18n :: Label :: from (\"Pitch\")",
             "Self :: InReview => :: halogen :: i18n :: Label :: from (\"In review\")",
-            "Self :: Published => :: halogen :: i18n :: Label :: from (Portal :: Published)",
             "impl :: core :: convert :: From < Stage > for :: halogen :: i18n :: Label",
             ":: halogen :: HasLabel :: label (& value)",
         ] {

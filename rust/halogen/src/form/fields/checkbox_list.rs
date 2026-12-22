@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::select::{as_text, labelled, options_problem};
 use crate::form::field::DisabledFn;
 use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Offer, RelatedValue, field};
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{KeyLabels, Label};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::RecordOptions;
@@ -45,8 +45,8 @@ struct CheckboxListSpec {
     field: Field,
     options: Vec<SelectOption>,
     option_groups: Vec<OptionGroup>,
-    group_labels: CatalogLabels<usize>,
-    option_labels: CatalogLabels<String>,
+    group_labels: KeyLabels<usize>,
+    option_labels: KeyLabels<String>,
     // Whether `options`, `enum_options` or `option_groups` gave the options, which a query may leave empty.
     fixed: bool,
     // Whether a related value gives the options for each record and request.
@@ -133,10 +133,10 @@ impl<M, V: FormValue> CheckboxList<M, V> {
             field,
             options: Vec::new(),
             option_groups: Vec::new(),
-            group_labels: CatalogLabels::default(),
+            group_labels: KeyLabels::default(),
             fixed: false,
             record_options: false,
-            option_labels: CatalogLabels::default(),
+            option_labels: KeyLabels::default(),
             columns: Responsive::default(),
             bulk_toggleable: false,
             grid_direction: None,
@@ -154,7 +154,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
 
     /// Adds options as `(value, label)` pairs after the ones the list has, shown in this order before the groups, and
     /// allows only their values. A value serializes to a string or a number of the type of the column's items, as in
-    /// `[("rust", "Rust")]` or `[(1, "Low"), (2, "High")]`. A label is words or a catalog's key, which reads in the
+    /// `[("rust", "Rust")]` or `[(1, "Low"), (2, "High")]`. A label reads in the
     /// request's locale.
     ///
     /// # Panics
@@ -188,8 +188,8 @@ impl<M, V: FormValue> CheckboxList<M, V> {
 
     /// Adds groups of options under headings, as `(heading, options)` pairs, each group's options as
     /// [`options`](Self::options) takes them, after the groups the list has, and shown after any options without a
-    /// group, as a [`Select`](super::select::Select)'s `option_groups` are. A heading is words or a catalog's key,
-    /// which reads in the request's locale. A value is one option across the groups.
+    /// group, as a [`Select`](super::select::Select)'s `option_groups` are. A heading
+    /// reads in the request's locale. A value is one option across the groups.
     ///
     /// # Panics
     ///

@@ -267,7 +267,7 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 
 Core and every official plugin maintain two complete locales, English (`en`) and Vietnamese (`vi`) (D82). Supply both translations when you change a message, including accessible names and announcements. Keep the placeholders. Vietnamese counts use `.other`.
 
-- **Declare** core keys in `packages/core/lang/en.json`, the source of `MessageKey` and the fallback text. Hosts add other languages through their own catalogs. The server resolves host labels before it sends them.
+- **Declare** core keys in `packages/core/lang/en.json`, the source of `MessageKey` and the fallback text. Hosts add other languages with `translations`, or with Laravel's `lang` files. The server resolves host labels before it sends them.
 - **Load** the ES module at `panel.catalogUrl`. It includes the host's overrides. Core caches the module by its hashed URL. In `resolve`, await `loadCatalog(url)` alongside the page so a language change takes effect before the render.
 - **Read** messages through `useTranslator()` in a component and `translator(props)` in a layout. Replace UI SDK and registry defaults at the call site. The lint rule `i18next/no-literal-string` catches literal text.
 - **Test** with `registerCatalog(url, messages)`, using `english` or `catalogOf(overrides)` from `src/test/catalog.ts` and core's `wordsOf(locale, messages)`. Backend tests check the keys they read. Both Forges check Vietnamese coverage against core's English keys. The boot check covers every locale a registered plugin catalog supplies (#821).

@@ -1,11 +1,10 @@
 use halogen::form::{Form, FormState, Repeater, TextInput};
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Fail, Input};
 use laravel::auth::Access;
 use laravel::db::Json;
+use laravel::lang;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, MeetupPolicy, Speaker, User};
 
@@ -33,7 +32,7 @@ fn speakers() -> Repeater<AddSpeakersInput, Speaker> {
             ))
         })
         .item_label(Speaker::name)
-        .add_action_label(Newsroom::MeetupsAddSpeaker)
+        .add_action_label("Add speaker")
         .min_items(1)
         .max_items(LINEUP)
         // The speakers are appended, so their order in the modal doesn't matter.
@@ -78,7 +77,7 @@ impl Action<MeetupResource> for AddSpeakers {
         // A long list of speakers needs the room of a panel that slides over the page, and is costly to
         // type again, so a stray click beside the panel leaves it open.
         definition
-            .label(Newsroom::MeetupsAddSpeakers)
+            .label("Add speakers")
             .slide_over()
             .without_closing_by_clicking_away()
             .schema((speakers(),))
@@ -90,7 +89,7 @@ impl Action<MeetupResource> for AddSpeakers {
 
     async fn handle(meetup: &mut Meetup, _user: &User, input: AddSpeakersInput) -> laravel::Result<ActionResult> {
         add(meetup, &input.speakers).await?;
-        Ok(ActionResult::success(Newsroom::MeetupsSpeakersAdded.message()))
+        Ok(ActionResult::success(lang::get!("Speakers added.")))
     }
 }
 
@@ -108,11 +107,11 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
         definition: ActionDefinition<Meetup, AddSpeakersInput>,
     ) -> ActionDefinition<Meetup, AddSpeakersInput> {
         definition
-            .label(Newsroom::MeetupsAddSpeakers)
+            .label("Add speakers")
             .slide_over()
             .schema((speakers(),))
             .atomic()
-            .failure_notification_title(Newsroom::MeetupsSpeakersNotAdded)
+            .failure_notification_title("Not every meetup got the speakers")
     }
 
     async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
@@ -121,7 +120,7 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
 
     async fn handle(meetup: &mut Meetup, _user: &User, input: &AddSpeakersInput) -> laravel::Result<()> {
         if meetup.speakers.0.len() + input.speakers.len() > LINEUP as usize {
-            return Err(Fail(Newsroom::MeetupsLineupFull.message_with(&[("title", &meetup.title)])).into());
+            return Err(Fail(lang::get!(":title's lineup is full", title = meetup.title)).into());
         }
         add(meetup, &input.speakers).await
     }

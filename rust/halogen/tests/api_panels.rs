@@ -81,13 +81,6 @@ impl halogen::ResourceHooks for BookResource {
     }
 }
 
-/// The words of a book's fields, which a Vietnamese reader reads in Vietnamese.
-#[derive(Clone, Copy, halogen::i18n::Catalog)]
-#[catalog(en = r#"{ "title": "Title" }"#, vi = r#"{ "title": "Tiêu đề" }"#)]
-enum BookWords {
-    Title,
-}
-
 /// The catalog's search, whose slug the API's own path takes.
 #[halogen::resource(model = Book, policy = BookPolicy, user = User, slug = "search")]
 impl halogen::ResourceHooks for SearchResource {
@@ -268,7 +261,7 @@ fn api_only_app() -> Application {
 fn api_in_vietnamese_app() -> Application {
     support::create(
         api_only()
-            .catalog::<BookWords>()
+            .translations("vi", r#"{ "validation.attributes.title": "Tiêu đề" }"#)
             .locale_with(|_, _: Option<&User>| Some("vi".to_owned())),
     )
 }

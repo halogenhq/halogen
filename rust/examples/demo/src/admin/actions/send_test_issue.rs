@@ -1,13 +1,12 @@
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult};
 use halogen_translatable::spatie_translatable::{HasTranslations, Translatable};
 use laravel::auth::Access;
+use laravel::lang;
 use laravel::mail::{self, Message};
 use laravel::view::{data, view};
 
 use serde::Serialize;
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::{IssueResource, meetup_time};
 use crate::http::handlers::posts;
 use crate::models::{Issue, IssuePolicy, Leadable, SubscriberTag, User};
@@ -22,7 +21,7 @@ impl Action<IssueResource> for SendTestIssue {
 
     fn definition(definition: ActionDefinition<Issue, ()>) -> ActionDefinition<Issue, ()> {
         definition
-            .label(Newsroom::IssuesSendTest)
+            .label("Send test")
             .button()
             .disabled_with(|issue| issue.sections.0.is_empty())
             // The mail server may take seconds to answer, while the desk goes on with the issue.
@@ -41,11 +40,12 @@ impl Action<IssueResource> for SendTestIssue {
             SubscriberTag::Email => &user.email,
         })
         .await?;
-        let subject = Newsroom::IssuesTestSubject.message_with(&[("subject", &issue.subject)]);
+        let subject = lang::get!("[Test] :subject", subject = issue.subject);
         mail::to(user).send(message.subject(subject)).await?;
-        Ok(ActionResult::success(
-            Newsroom::IssuesTestSent.message_with(&[("email", &user.email)]),
-        ))
+        Ok(ActionResult::success(lang::get!(
+            "Test sent to :email.",
+            email = user.email
+        )))
     }
 }
 

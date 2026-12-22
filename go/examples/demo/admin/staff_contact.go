@@ -10,7 +10,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -28,13 +27,13 @@ type Contact struct {
 // who may view the record reads them, and the staff policy's Update decides
 // who changes them.
 func ContactDetails() *halogen.RecordPage[Contact, models.User, models.User] {
-	return panels.NewRecordPage[Contact, models.User](newsroom.Words.Label("staff.contact_details")).
+	return panels.NewRecordPage[Contact, models.User]("Contact details").
 		NavigationIcon(schema.IconMail).
 		Form(func(c *Contact) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Email).Email().Required().MaxLength(255).
 					UniqueIn(func(u *models.User) *string { return &u.Email }).
-					ValidationMessage(form.RuleKindUnique, newsroom.Words.Label("staff.address_taken")),
+					ValidationMessage(form.RuleKindUnique, "A colleague already has this address."),
 				timeZoneSelect(&c.Timezone),
 			)
 		}).

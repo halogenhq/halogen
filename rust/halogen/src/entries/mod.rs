@@ -107,8 +107,7 @@ impl<M> InfolistActions<M> {
 macro_rules! entry {
     ([$($param:ident),*] $ty:ty) => {
         impl<M: 'static, $($param),*> $ty {
-            /// Sets the label, as words or a key of the application's
-            /// [`Catalog`]($crate::i18n::Catalog). It defaults to the name, as in "Created at".
+            /// Sets the label. It defaults to the name, as in "Created at".
             pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
                 self.spec.entry.set_label(label.into());
                 self

@@ -31,8 +31,7 @@ type countBadge struct {
 }
 
 // LabelFunc sets the trigger's label on each record to the one that label
-// gives it, in place of the action's: words, or a catalog's label, which
-// reads in the request's locale, as one action reads "Feature" or
+// gives it, in place of the action's, as one action reads "Feature" or
 // "Unfeature":
 //
 //	d.LabelFunc(func(_ context.Context, post *models.Post) string {

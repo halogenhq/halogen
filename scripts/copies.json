@@ -25,6 +25,11 @@
         "writer": "ci"
     },
     {
+        "source": "rust/examples/demo/lang/vi.json",
+        "targets": { "go": "go/examples/demo/lang/vi.json" },
+        "writer": "ci"
+    },
+    {
         "source": "rust/examples/demo/resources/lang",
         "targets": { "go": "go/examples/demo/resources/lang" },
         "writer": "ci"

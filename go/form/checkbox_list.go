@@ -135,8 +135,7 @@ func (c *CheckboxList) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *Che
 // OptionGroups adds options in groups under their headings, as
 // NewOptionGroup("Email", form.Option("newsletter", "Newsletter")) gives
 // them, after the groups that the list has and shown after its options
-// without a group, as [Select.OptionGroups] does. A catalog's heading and
-// enum options read in the request's locale.
+// without a group, as [Select.OptionGroups] does.
 func (c *CheckboxList) OptionGroups(groups ...*OptionGroup) *CheckboxList {
 	for _, group := range groups {
 		label := c.groupKeys.Add(strconv.Itoa(len(c.groups)), group.label)
@@ -150,8 +149,7 @@ func (c *CheckboxList) OptionGroups(groups ...*OptionGroup) *CheckboxList {
 	return c
 }
 
-// Descriptions shows a line under the labels of the options of their
-// values: words, or a catalog's label, which reads in the request's locale.
+// Descriptions shows a line under the labels of the options of their values.
 func (c *CheckboxList) Descriptions[T i18n.Words](given map[string]T) *CheckboxList {
 	c.descriptions = optionTextsOf("descriptions", given)
 

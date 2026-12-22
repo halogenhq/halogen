@@ -377,8 +377,7 @@ type TableColumn struct {
 	labelKey *i18n.Label
 }
 
-// NewTableColumn returns a column headed by label, words or a catalog's key,
-// which reads in the request's locale.
+// NewTableColumn returns a column headed by label,.
 func NewTableColumn[T i18n.Words](label T) *TableColumn {
 	if key, ok := any(label).(i18n.Label); ok {
 		return &TableColumn{column: schema.RepeatableEntryColumn{Label: key.Message(context.Background())}, labelKey: &key}

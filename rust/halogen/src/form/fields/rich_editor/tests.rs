@@ -8,6 +8,7 @@ use crate::action::Input;
 use crate::form::Form;
 use crate::form::FormComponentSpec;
 use crate::i18n::Label;
+use crate::i18n::tests::localized as application;
 use crate::model_column::fixtures::Post;
 use crate::rich_content::CustomBlock;
 use crate::rich_content::tests::Quote;
@@ -547,7 +548,7 @@ impl CustomBlock for Agenda {
     const ID: &'static str = "agenda";
 
     fn label() -> Label {
-        crate::i18n::TestCatalog::Calendar.into()
+        "Calendar".into()
     }
 
     async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
@@ -559,14 +560,8 @@ impl CustomBlock for Agenda {
     }
 }
 
-fn application() -> laravel::Application {
-    laravel::Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .create()
-}
-
 #[laravel::test(app = application)]
-fn a_custom_blocks_label_from_a_catalog_reads_in_the_requests_locale(_app: laravel::Application) {
+fn a_custom_blocks_label_reads_in_the_requests_locale(_app: laravel::Application) {
     let editor = || {
         RichEditor::new(Post::BODY)
             .custom_block::<Agenda>()

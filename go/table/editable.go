@@ -208,9 +208,8 @@ func (c *SelectColumn) Options(options ...form.SelectOption) *SelectColumn {
 	return c
 }
 
-// EnumOptions offers values, such as each constant of an enum type,
-// labelled by their Label method: words, or a catalog's label, which reads
-// in the request's locale.
+// EnumOptions offers values, such as each constant of an enum type, labelled
+// by their Label method.
 func (c *SelectColumn) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectColumn {
 	return c.Options(enumOptions[E, T](values)...)
 }
@@ -230,8 +229,7 @@ func (c *SelectColumn) SearchableOptions() *SelectColumn {
 	return c
 }
 
-// Placeholder sets the text shown while nothing is chosen: words, or a
-// catalog's label, which reads in the request's locale.
+// Placeholder sets the text shown while nothing is chosen.
 func (c *SelectColumn) Placeholder[T i18n.Words](placeholder T) *SelectColumn {
 	var key *i18n.Label
 	c.placeholder, key = messages.WordsOf(placeholder)
@@ -358,8 +356,7 @@ func (c *TextInputColumn) Step(step float64) *TextInputColumn {
 	return c
 }
 
-// Placeholder sets the text shown while the input is empty: words, or a
-// catalog's label.
+// Placeholder sets the text shown while the input is empty.
 func (c *TextInputColumn) Placeholder[T i18n.Words](placeholder T) *TextInputColumn {
 	var key *i18n.Label
 	c.placeholder, key = messages.WordsOf(placeholder)
@@ -368,8 +365,7 @@ func (c *TextInputColumn) Placeholder[T i18n.Words](placeholder T) *TextInputCol
 	return c
 }
 
-// Prefix shows text before the input, such as a currency's sign: words, or
-// a catalog's label.
+// Prefix shows text before the input, such as a currency's sign.
 func (c *TextInputColumn) Prefix[T i18n.Words](prefix T) *TextInputColumn {
 	var key *i18n.Label
 	c.prefix, key = messages.WordsOf(prefix)
@@ -378,8 +374,7 @@ func (c *TextInputColumn) Prefix[T i18n.Words](prefix T) *TextInputColumn {
 	return c
 }
 
-// Suffix shows text after the input, such as a unit: words, or a catalog's
-// label.
+// Suffix shows text after the input, such as a unit.
 func (c *TextInputColumn) Suffix[T i18n.Words](suffix T) *TextInputColumn {
 	var key *i18n.Label
 	c.suffix, key = messages.WordsOf(suffix)

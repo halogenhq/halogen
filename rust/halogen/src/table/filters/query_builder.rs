@@ -8,7 +8,7 @@ use serde_json::{Number, Value};
 use super::date_filter::{End, Moments};
 use super::select_filter::{decode, option_text};
 use crate::form::{FormValue, relation_name};
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, DateTime as DateTimeValue, HasRelation, ModelColumn, Numeric, Searchable, Text};
 use crate::schema::{self, QueryConstraintKind, QueryOperator, SelectOption};
 use crate::table::{Constraint, Filter, FilterSpec, FilterValue, MAX_SEARCH_LENGTH, TableFilter, filter};
@@ -356,8 +356,7 @@ impl Base {
 macro_rules! constraint {
     ($ty:ident, $operator:ty) => {
         impl<M> $ty<M> {
-            /// Sets what the builder calls the constraint, as words or a key of the application's
-            /// [`Catalog`](crate::i18n::Catalog). It defaults to the column's name, as in "Created at".
+            /// Sets what the builder calls the constraint. It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<Label>) -> Self {
                 self.spec.base.label = Some(label.into());
                 self
@@ -747,8 +746,7 @@ impl<M> BooleanConstraint<M> {
         }
     }
 
-    /// Sets what the builder calls the constraint, as words or a key of the application's
-    /// [`Catalog`](crate::i18n::Catalog). It defaults to the column's name, as in "Published".
+    /// Sets what the builder calls the constraint. It defaults to the column's name, as in "Published".
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.spec.base.label = Some(label.into());
         self
@@ -791,7 +789,7 @@ struct SelectConstraintSpec {
     base: Base,
     decode: fn(&str) -> Option<Value>,
     options: Vec<SelectOption>,
-    option_labels: CatalogLabels<String>,
+    option_labels: KeyLabels<String>,
 }
 
 impl<M> std::fmt::Debug for SelectConstraint<M> {
@@ -813,14 +811,13 @@ impl<M> SelectConstraint<M> {
                 base: Base::new(column.name(), QueryConstraintKind::Select, &[QueryOperator::Is]),
                 decode: decode::<C::Value>,
                 options: Vec::new(),
-                option_labels: CatalogLabels::default(),
+                option_labels: KeyLabels::default(),
             },
             model: PhantomData,
         }
     }
 
-    /// Sets the choices, as `(value, label)` pairs in the order they are shown, a label words or a
-    /// catalog's key, which reads in the request's locale. Only these values constrain the list.
+    /// Sets the choices, as `(value, label)` pairs in the order they are shown, a label, which reads in the request's locale. Only these values constrain the list.
     ///
     /// # Panics
     ///
@@ -828,7 +825,7 @@ impl<M> SelectConstraint<M> {
     #[track_caller]
     pub fn options<V: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (V, L)>) -> Self {
         let column = self.spec.base.column;
-        let mut labels = CatalogLabels::default();
+        let mut labels = KeyLabels::default();
         self.spec.options = options
             .into_iter()
             .map(|(value, label)| {
@@ -844,8 +841,7 @@ impl<M> SelectConstraint<M> {
         self
     }
 
-    /// Sets what the builder calls the constraint, as words or a key of the application's
-    /// [`Catalog`](crate::i18n::Catalog). It defaults to the column's name, as in "Status".
+    /// Sets what the builder calls the constraint. It defaults to the column's name, as in "Status".
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.spec.base.label = Some(label.into());
         self
@@ -941,8 +937,7 @@ impl<M> RelationshipConstraint<M> {
         }
     }
 
-    /// Sets what the builder calls the constraint, as words or a key of the application's
-    /// [`Catalog`](crate::i18n::Catalog). It defaults to the relation's name, as in "Comments".
+    /// Sets what the builder calls the constraint. It defaults to the relation's name, as in "Comments".
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.spec.base.label = Some(label.into());
         self

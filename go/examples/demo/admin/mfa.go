@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
@@ -14,7 +15,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -24,15 +24,15 @@ func hasSecondFactor(u *models.User) bool {
 
 func staffForm(u *models.User, in *StaffInput, profile ...form.Component) *form.Form {
 	// A new password is saved on its own, without the profile changes that are still being made.
-	password := form.NewSection(newsroom.Words.Label("staff.password")).Description(newsroom.Words.Label("staff.password_help")).
+	password := form.NewSection("Password").Description("Leave it blank to keep the current one.").
 		FooterActions(action.NewSaveSectionAction()).Schema(
 		form.NewTextInput(&u.Password).Password().Revealable().MinLength(8).Rules(hash.Password).Confirmed(),
-		form.NewTextInput(&in.PasswordConfirmation).Label(newsroom.Words.Label("staff.confirm_password")).Password(),
+		form.NewTextInput(&in.PasswordConfirmation).Label("Confirm password").Password(),
 	)
-	secondFactor := form.NewSection(newsroom.Words.Label("staff.mfa")).Description(newsroom.Words.Label("staff.mfa_help")).Icon(schema.IconShieldCheck).
+	secondFactor := form.NewSection("Multi-factor authentication").Description("Set up on their own profile.").Icon(schema.IconShieldCheck).
 		HiddenOn(schema.OperationCreate).Schema(
 		entries.NewComputedTextEntry("multi_factor_authentication", func(_ context.Context, u *models.User) any { return hasSecondFactor(u) }).
-			Label(newsroom.Words.Label("staff.second_factor")).Badge().Labels(table.ValueLabel(true, newsroom.Words.Label("staff.mfa_set_up")), table.ValueLabel(false, newsroom.Words.Label("staff.mfa_not_set_up"))).
+			Label("Second factor").Badge().Labels(table.ValueLabel(true, "Set up"), table.ValueLabel(false, "Not set up")).
 			Colors(table.ValueColor(true, schema.ColorSuccess), table.ValueColor(false, schema.ColorWarning)),
 	)
 	// A person's settings read down a list of tabs: who they are, how they
@@ -40,12 +40,12 @@ func staffForm(u *models.User, in *StaffInput, profile ...form.Component) *form.
 	// they are ticked.
 	return form.New(form.NewTabs().
 		Vertical().
-		Tab(form.NewTab(newsroom.Words.Label("staff.profile")).Icon(schema.IconUser).Schema(profile...)).
-		Tab(form.NewTab(newsroom.Words.Label("staff.security")).Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(password, apiAccess(u), secondFactor)).
-		Tab(form.NewTab(newsroom.Words.Label("staff.beats")).Icon(schema.IconFolder).BadgeCount(&u.Categories).Schema(
+		Tab(form.NewTab("Profile").Icon(schema.IconUser).Schema(profile...)).
+		Tab(form.NewTab("Security").Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(password, apiAccess(u), secondFactor)).
+		Tab(form.NewTab("Beats").Icon(schema.IconFolder).BadgeCount(&u.Categories).Schema(
 			form.NewBelongsToManyCheckboxList(&u.Categories, "name").
-				Label(newsroom.Words.Label("staff.beats")).
-				HelperText(newsroom.Words.Label("staff.beats_help")).
+				Label("Beats").
+				HelperText("The sections they cover.").
 				Searchable().
 				Columns(2),
 		)))
@@ -56,17 +56,17 @@ type ResetMultiFactorAuthentication struct{}
 
 // Definition offers the reset only for a colleague who has a second factor.
 func (ResetMultiFactorAuthentication) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
-	return d.Label(newsroom.Words.Label("staff.reset_mfa")).Icon(schema.IconShieldOff).Color(schema.ColorDanger).
-		RequiresConfirmation().ModalDescription(newsroom.Words.Label("staff.reset_mfa_description")).VisibleFunc(hasSecondFactor)
+	return d.Label("Reset multi-factor authentication").Icon(schema.IconShieldOff).Color(schema.ColorDanger).
+		RequiresConfirmation().ModalDescription("They set up a new second factor as they next log in.").VisibleFunc(hasSecondFactor)
 }
 
 // Authorize requires an admin other than the affected staff member.
 func (ResetMultiFactorAuthentication) Authorize(ctx context.Context, user, member *models.User) error {
 	if user.ID == member.ID {
-		return auth.Deny(models.Records.Message(ctx, "refusals.manage_on_profile"))
+		return auth.Deny(lang.Get(ctx, "Manage your own on your profile."))
 	}
 	if !user.IsAdmin() {
-		return auth.Deny(models.Records.Message(ctx, "refusals.admins_reset_mfa"))
+		return auth.Deny(lang.Get(ctx, "Only admins reset multi-factor authentication."))
 	}
 	return nil
 }
@@ -80,5 +80,5 @@ func (ResetMultiFactorAuthentication) Handle(ctx context.Context, member, _ *mod
 	if err != nil {
 		return nil, err
 	}
-	return action.Success(newsroom.Words.MessageWith(ctx, "staff.mfa_reset", map[string]string{"name": member.Name})), nil
+	return action.Success(lang.Get(ctx, ":name's multi-factor authentication is off.", "name", member.Name)), nil
 }

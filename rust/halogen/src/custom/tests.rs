@@ -8,7 +8,8 @@ use super::*;
 use crate::action::Input;
 use crate::entries::InfolistComponent;
 use crate::form::{FormComponent, HostLayout, Operation, RelatedValue};
-use crate::i18n::{Label, TestCatalog};
+use crate::i18n::Label;
+use crate::i18n::tests::localized as application;
 use crate::model_column::fixtures::Post;
 use crate::resource::ErasedRecord;
 use crate::schema;
@@ -381,7 +382,7 @@ fn custom_filters_and_layouts_name_their_component() {
     );
 }
 
-/// A plugin's words from its own catalog, which its component shows.
+/// A plugin's words, which its component shows.
 #[derive(Serialize)]
 struct WordedProps {
     heading: Label,
@@ -390,8 +391,8 @@ struct WordedProps {
 
 fn worded() -> WordedProps {
     WordedProps {
-        heading: TestCatalog::Calendar.into(),
-        count: TestCatalog::MeetupsThisWeek.into(),
+        heading: "Calendar".into(),
+        count: ":count meetups this week".into(),
     }
 }
 
@@ -433,14 +434,8 @@ impl CustomFilter for Worded {
     type Value = Within;
 }
 
-fn application() -> laravel::Application {
-    laravel::Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .create()
-}
-
 #[laravel::test(app = application)]
-fn a_catalogs_label_in_a_custom_components_props_reads_in_the_requests_locale(_app: laravel::Application) {
+fn a_label_in_a_custom_components_props_reads_in_the_requests_locale(_app: laravel::Application) {
     let field = Box::new(<Worded as CustomField>::new(Post::TITLE, worded())).into_spec();
     let column: Box<dyn TableColumn<Post>> = Box::new(<Worded as CustomColumn>::new(Post::TITLE, worded()));
     let column = column.into_spec();

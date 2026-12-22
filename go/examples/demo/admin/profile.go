@@ -10,7 +10,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -34,29 +33,29 @@ type Profile struct {
 // the tokens and the AI clients that act as them, below which the panel
 // offers to change the password.
 func ProfilePage() *halogen.Page[Profile, models.User] {
-	return halogen.NewPage[Profile](newsroom.Words.Label("menu.profile"), policies.ViewPanel).
+	return halogen.NewPage[Profile]("Profile", policies.ViewPanel).
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				// Each section beside its heading, as the panel's own on this page.
-				form.NewSection(newsroom.Words.Label("profile.account")).Aside().Schema(
+				form.NewSection("Account").Aside().Schema(
 					form.NewTextInput(&p.Name).Required().MaxLength(255),
 					form.NewTextInput(&p.Email).Email().Required().MaxLength(255),
-					form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().Hint(newsroom.Words.Label("profile.current_password_hint")),
+					form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().Hint("Needed to change your email address."),
 				),
-				form.NewSection(newsroom.Words.Label("profile.about_you")).Aside().Schema(
+				form.NewSection("About you").Aside().Schema(
 					// The staff form's portrait: a square that the editor crops
 					// round.
 					form.NewFileUpload(&p.Avatar).
-						Label(newsroom.Words.Label("profile.portrait")).
+						Label("Portrait").
 						Avatar().
 						CircleCropper().
 						Disk("public").
 						Directory("avatars").
 						Visibility(schema.FileVisibilityPublic).
 						MaxSize(1024),
-					form.NewTextarea(&p.Bio).Rows(3).MaxLength(500).HelperText(newsroom.Words.Label("profile.bio_help")),
+					form.NewTextarea(&p.Bio).Rows(3).MaxLength(500).HelperText("Printed under your articles."),
 					form.NewRadio(&p.Locale).
-						Label(newsroom.Words.Label("profile.language")).
+						Label("Language").
 						Options(form.Option("en", "English"), form.Option("vi", "Tiếng Việt")).
 						Required().
 						Inline(),
@@ -79,6 +78,6 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 				return nil, err
 			}
 
-			return halogen.NewNotification(newsroom.Words.Label("profile.saved")).Status(schema.StatusSuccess), nil
+			return halogen.NewNotification("Profile saved.").Status(schema.StatusSuccess), nil
 		})
 }

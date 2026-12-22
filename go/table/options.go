@@ -54,8 +54,7 @@ func (t *Table) ResponsiveContentGrid(columns schema.Responsive[int]) *Table {
 	return t
 }
 
-// Heading sets the heading above the table: words, or a catalog's label,
-// which reads in the request's locale.
+// Heading sets the heading above the table.
 func (t *Table) Heading[T i18n.Words](heading T) *Table {
 	var key *i18n.Label
 	t.heading, key = messages.WordsOf(heading)
@@ -64,8 +63,7 @@ func (t *Table) Heading[T i18n.Words](heading T) *Table {
 	return t
 }
 
-// Description sets the text under the table's Heading: words, or a
-// catalog's label.
+// Description sets the text under the table's Heading.
 func (t *Table) Description[T i18n.Words](description T) *Table {
 	var key *i18n.Label
 	t.description, key = messages.WordsOf(description)

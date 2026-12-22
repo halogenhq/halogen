@@ -135,9 +135,8 @@ func (c *IconColumn) Colors(colors ...schema.ValueColor) *IconColumn {
 
 // Labels sets the words of the values, as table.ValueLabel(true, "Live")
 // gives them, which show beside their icons, or with IconOnly, on hover and
-// focus of them, and name the icons to assistive technology. A catalog's
-// label reads in the request's locale. A later label of a value replaces
-// the earlier one.
+// focus of them, and name the icons to assistive technology. A later label
+// of a value replaces the earlier one.
 func (c *IconColumn) Labels(labels ...i18n.ValueLabel) *IconColumn {
 	c.labels = bind.AddLabels(c.labels, &c.labelKeys, labels)
 

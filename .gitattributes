@@ -15,6 +15,7 @@
 /go/internal/devmcp/resources/*.json linguist-generated
 /rust/halogen-react/stubs/** linguist-generated
 /go/react/stubs/** linguist-generated
+/go/examples/demo/lang/vi.json linguist-generated
 /go/examples/demo/resources/lang/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated

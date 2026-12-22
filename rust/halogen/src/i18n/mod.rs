@@ -8,23 +8,24 @@
 //! with `Intl.PluralRules` and the server with the same rules, and which falls back to its `other`
 //! form.
 //!
-//! Halogen ships `en` and `vi`. Every locale falls back to `en` key by key. A host adds a
-//! locale, or rewords some of Halogen's messages, with
-//! [`Panel::translations`](crate::Panel::translations), and the request's locale comes from
-//! [`Panel::locale`](crate::Panel::locale) or [`Panel::locale_with`](crate::Panel::locale_with). A
-//! panel that offers several, with [`Panel::locales`](crate::Panel::locales), lists them in the user
-//! menu, where the user's choice is kept in the browser, which [`chosen_locale`] reads.
-//! laravel-rust has no translation module yet (upstream ask U7), so Halogen keeps its own.
+//! Halogen ships `en` and `vi`. A host adds a locale, or rewords some of Halogen's messages, with
+//! [`Panel::translations`](crate::Panel::translations). A message that a locale lacks is looked up by its English
+//! text in the application's `lang` files, where `halogen:lang` writes them, and else reads in English.
 //!
-//! The application's own messages, such as its labels, are a [`Catalog`] of its own, whose keys are
-//! an enum's variants, which [`Panel::catalog`](crate::Panel::catalog) registers. A panel gives a
-//! catalog, such as a plugin's, the application's own messages of a locale with
-//! [`Panel::catalog_translations`](crate::Panel::catalog_translations).
+//! The request's locale is the framework's, which the panel sets from [`Panel::locale`](crate::Panel::locale) or
+//! [`Panel::locale_with`](crate::Panel::locale_with), so the application's own `lang::get!`, its mail and the jobs
+//! that the request dispatches read in it too. A panel that offers several, with
+//! [`Panel::locales`](crate::Panel::locales), lists them in the user menu, where the user's choice is kept in the
+//! browser, which [`chosen_locale`] reads.
+//!
+//! The words that a host gives a builder are [`Label`]s, which each request reads from the application's `lang`
+//! files, and `halogen:doctor` lists those that a panel's locale lacks.
 //!
 //! A field, a column, an entry or a filter that sets no label takes its column's name from the
 //! panel's catalog, under `validation.attributes.<column>` as Laravel's attribute map names it, with
 //! its first letter in upper case, and its validation messages name it as the label does. A column
-//! that the catalog doesn't name reads as its name in words, as `first_name` reads "First name".
+//! that the catalog doesn't name reads as its name in words, as `first_name` reads "First name", which the
+//! application's `lang` files may translate.
 //!
 //! The request's [`timezone`] comes from [`Panel::timezone`](crate::Panel::timezone) or
 //! [`Panel::timezone_with`](crate::Panel::timezone_with), and its [`formatting_locale`], which
@@ -32,6 +33,7 @@
 //! [`Panel::formatting_locale`](crate::Panel::formatting_locale) or
 //! [`Panel::formatting_locale_with`](crate::Panel::formatting_locale_with) picks another.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::{Display, Write};
 use std::sync::{Arc, OnceLock};
@@ -41,27 +43,20 @@ use laravel::http::Request;
 
 use crate::public_file::Contents;
 
-mod catalog;
+mod files;
 mod format;
+mod label;
 mod timezone;
 
-#[cfg(test)]
-pub(crate) use catalog::tests::Forge as TestCatalog;
-pub use catalog::{Catalog, Label, Messages};
-pub(crate) use catalog::{
-    CatalogCheck, CatalogLabels, CatalogTranslations, carrying_translations, carrying_translations_through,
-    problems as catalog_problems, translating,
-};
+pub(crate) use files::written;
 pub use format::formatting_locale;
 pub(crate) use format::{is_currency, set_formatting_locale, tag_problem};
-pub use halogen_macros::Catalog;
+pub use label::Label;
+pub(crate) use label::{KeyLabels, untranslated};
 pub use timezone::timezone;
 pub(crate) use timezone::{UTC, set_timezone, time_zone, timezone_name, zone_problem};
 
 pub(crate) const FALLBACK: &str = "en";
-
-// Hidden, so that it stays out of the logs, and the jobs that the request dispatches inherit it.
-const LOCALE: &str = "halogen.locale";
 
 pub(crate) const LOCALE_COOKIE: &str = "halogen_locale";
 
@@ -71,7 +66,7 @@ const ATTRIBUTES: &str = "validation.attributes.";
 // What the activity log calls each event, by its name.
 pub(crate) const ACTIVITY_EVENT: &str = "activity.event.";
 
-const PLURAL_CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
+pub(crate) const PLURAL_CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
 
 // As `Intl.PluralRules` names it, so that the server and the renderer pick the same form; `other` where the rules don't
 // read the locale.
@@ -79,14 +74,54 @@ pub(crate) fn plural_category(locale: &str, count: u64) -> &'static str {
     let rules = icu_locale_core::Locale::try_from_str(locale)
         .ok()
         .and_then(|locale| PluralRules::try_new_cardinal(locale.into()).ok());
-    match rules.map(|rules| rules.category_for(count)) {
-        Some(PluralCategory::Zero) => "zero",
-        Some(PluralCategory::One) => "one",
-        Some(PluralCategory::Two) => "two",
-        Some(PluralCategory::Few) => "few",
-        Some(PluralCategory::Many) => "many",
-        Some(PluralCategory::Other) | None => "other",
+    rules.map_or("other", |rules| category_name(rules.category_for(count)))
+}
+
+/// The plural categories that `locale` counts in, in the order of `PLURAL_CATEGORIES`.
+pub(crate) fn plural_categories(locale: &str) -> Vec<&'static str> {
+    let rules = icu_locale_core::Locale::try_from_str(&locale.replace('_', "-"))
+        .ok()
+        .and_then(|locale| PluralRules::try_new_cardinal(locale.into()).ok());
+    let Some(rules) = rules else {
+        return vec!["other"];
+    };
+    let used: Vec<&str> = rules.categories().map(category_name).collect();
+    PLURAL_CATEGORIES
+        .into_iter()
+        .filter(|category| used.contains(category))
+        .collect()
+}
+
+fn category_name(category: PluralCategory) -> &'static str {
+    match category {
+        PluralCategory::Zero => "zero",
+        PluralCategory::One => "one",
+        PluralCategory::Two => "two",
+        PluralCategory::Few => "few",
+        PluralCategory::Many => "many",
+        PluralCategory::Other => "other",
     }
+}
+
+/// Whether Halogen ships its own messages in `locale`.
+pub(crate) fn is_shipped(locale: &str) -> bool {
+    Translator::default().negotiate(locale).is_some()
+}
+
+/// Halogen's messages in English, as the `lang` files key them, each with whether it depends on a count.
+pub(crate) fn english_texts() -> BTreeMap<String, bool> {
+    let translator = Translator::default();
+    let english = translator.english();
+    english
+        .iter()
+        .filter_map(|(key, text)| {
+            let base = key.rsplit_once('.').map_or("", |(base, _)| base);
+            match plural_of(english, base).filter(|_| is_form_of(key, |known| known == base)) {
+                Some(_) => key.ends_with(".other").then(|| (text.clone(), true)),
+                None => Some((text.clone(), false)),
+            }
+        })
+        .collect()
 }
 
 // The form of `key` for `count` among `forms`, a locale's messages, as the renderer picks it: the key's own message,
@@ -97,11 +132,6 @@ fn counted<'a>(forms: &'a BTreeMap<String, String>, locale: &str, key: &str, cou
         .get(key)
         .or_else(|| forms.get(&format!("{key}.{category}")))
         .or_else(|| forms.get(&format!("{key}.other")))
-}
-
-// A key's message is there in a locale when it is, or when its `other` form is.
-fn has_message(forms: &BTreeMap<String, String>, key: &str) -> bool {
-    forms.contains_key(key) || forms.contains_key(&format!("{key}.other"))
 }
 
 // A plural form of a key that `declared` holds, such as `rows.few` of `rows`.
@@ -194,6 +224,24 @@ impl Translator {
         Ok(())
     }
 
+    /// Lets the panel show `locale` when no catalog holds it or its language, whose messages the application's `lang`
+    /// files may have.
+    pub(crate) fn declare(&mut self, locale: &str) {
+        if tag_problem(locale).is_none() && self.negotiate(locale).is_none() {
+            self.catalogs.insert(locale.to_owned(), BTreeMap::new());
+            self.modules.insert(locale.to_owned(), OnceLock::new());
+        }
+    }
+
+    // Outside the application, as when a panel registers its routes, no file can be read, and the boot asks again.
+    fn has_messages(&self, locale: &str) -> bool {
+        self.negotiate(locale).is_some_and(|tag| {
+            self.catalogs[tag].values().next().is_some()
+                || laravel::context::Context::current().is_none()
+                || files::translate_any(tag, self.english())
+        })
+    }
+
     pub(crate) fn negotiate(&self, requested: &str) -> Option<&str> {
         let requested = requested.trim().replace('_', "-");
         self.find(&requested)
@@ -202,14 +250,18 @@ impl Translator {
 
     pub(crate) fn locale_problems(&self, locale: &str) -> Vec<String> {
         let missing = |what: &str, tag: &str| {
-            format!("{what} `{tag}` has no messages: add them with `Panel::translations(\"{tag}\", ..)`")
+            let file = tag.replace('-', "_");
+            format!(
+                "{what} `{tag}` has no messages: add them to `lang/{file}.json` with `halogen:lang {file}`, or with \
+                 `Panel::translations(\"{tag}\", ..)`"
+            )
         };
         let mut problems = Vec::new();
-        if self.negotiate(locale).is_none() {
+        if !self.has_messages(locale) {
             problems.push(missing("the panel's locale", locale));
         }
         for offered in &self.offered {
-            if self.negotiate(offered).is_none() {
+            if !self.has_messages(offered) {
                 problems.push(missing("the user menu's locale", offered));
             }
         }
@@ -226,6 +278,9 @@ impl Translator {
     }
 
     pub(crate) fn offer(&mut self, locales: Vec<String>) {
+        for locale in &locales {
+            self.declare(locale);
+        }
         self.offered = locales;
     }
 
@@ -257,8 +312,23 @@ impl Translator {
             .map(String::as_str)
     }
 
-    pub(crate) fn message<'a>(&'a self, locale: &str, key: &'a str) -> &'a str {
-        self.lookup(locale, key).unwrap_or(key)
+    fn english(&self) -> &BTreeMap<String, String> {
+        static NONE: BTreeMap<String, String> = BTreeMap::new();
+        self.catalogs.get(FALLBACK).unwrap_or(&NONE)
+    }
+
+    /// The catalogs that `locale` reads its messages from before English: its own, then its language's.
+    fn of<'a>(&'a self, locale: &str) -> impl Iterator<Item = (&'a str, &'a BTreeMap<String, String>)> + use<'a> {
+        let language = locale.split('-').next().filter(|language| *language != locale);
+        [Some(locale), language]
+            .map(|tag| tag.and_then(|tag| self.find(tag)))
+            .into_iter()
+            .flatten()
+            .map(|tag| (tag, &self.catalogs[tag]))
+    }
+
+    pub(crate) fn message(&self, locale: &str, key: &str) -> String {
+        self.lookup(locale, key).map_or_else(|| key.to_owned(), Cow::into_owned)
     }
 
     /// What the catalog of `locale` calls each column in Laravel's attribute map, by the column's name.
@@ -270,32 +340,64 @@ impl Translator {
             .filter_map(|(key, attribute)| Some((key.strip_prefix(ATTRIBUTES)?, attribute.as_str())))
     }
 
-    /// `key`'s message in `locale`, or else in the fallback locale, if either has one.
-    pub(crate) fn lookup(&self, locale: &str, key: &str) -> Option<&str> {
-        [locale, FALLBACK]
-            .into_iter()
-            .find_map(|locale| self.catalogs.get(locale)?.get(key))
-            .map(String::as_str)
+    /// `key`'s message in `locale`: the catalogs', or else the application's `lang` files' of its English text, or else
+    /// that text, if there is one.
+    pub(crate) fn lookup(&self, locale: &str, key: &str) -> Option<Cow<'_, str>> {
+        if let Some(message) = self.of(locale).find_map(|(_, messages)| messages.get(key)) {
+            return Some(Cow::Borrowed(message.as_str()));
+        }
+        let english = self.english().get(key)?;
+        Some(files::translate(locale, english).map_or(Cow::Borrowed(english.as_str()), Cow::Owned))
     }
 
-    pub(crate) fn plural_message<'a>(&'a self, locale: &str, key: &'a str, count: u64) -> &'a str {
-        [locale, FALLBACK]
-            .into_iter()
-            .find_map(|locale| counted(self.catalogs.get(locale)?, locale, key, count))
-            .map_or(key, String::as_str)
+    pub(crate) fn plural_message(&self, locale: &str, key: &str, count: u64) -> String {
+        if let Some(message) = self
+            .of(locale)
+            .find_map(|(tag, messages)| counted(messages, tag, key, count))
+        {
+            return message.clone();
+        }
+        let english = self.english();
+        plural_of(english, key)
+            .and_then(|(one, other)| files::translate_count(locale, one, other, count))
+            .or_else(|| counted(english, FALLBACK, key, count).cloned())
+            .unwrap_or_else(|| key.to_owned())
     }
 
+    /// Every message of `locale`, those that it lacks in English.
     pub(crate) fn messages(&self, locale: &str) -> BTreeMap<String, String> {
-        [FALLBACK, locale]
-            .into_iter()
-            .filter_map(|locale| self.catalogs.get(locale))
-            .flatten()
-            .map(|(key, message)| (key.clone(), message.clone()))
-            .collect()
+        let english = self.english();
+        let mut messages = english.clone();
+        let mut own = BTreeMap::new();
+        for (_, held) in self.of(locale) {
+            for (key, message) in held {
+                own.entry(key).or_insert(message);
+            }
+        }
+        for (key, text) in english {
+            let base = key.rsplit_once('.').map_or("", |(base, _)| base);
+            match plural_of(english, base).filter(|_| is_form_of(key, |known| known == base)) {
+                None if !own.contains_key(key) => {
+                    if let Some(translated) = files::translate(locale, text) {
+                        messages.insert(key.clone(), translated);
+                    }
+                }
+                Some((one, other))
+                    if key.ends_with(".other") && !own.keys().any(|form| is_form_of(form, |known| known == base)) =>
+                {
+                    for (category, form) in files::plural_forms(locale, one, other) {
+                        messages.insert(format!("{base}.{category}"), form);
+                    }
+                }
+                _ => {}
+            }
+        }
+        messages.extend(own.into_iter().map(|(key, message)| (key.clone(), message.clone())));
+        messages
     }
 
-    /// The ES module whose default export is the messages of `locale` over those of `en`, or `None` for a locale
-    /// without messages.
+    /// The ES module whose default export is the messages of `locale` over those of `en`, or `None` for a locale that
+    /// the panel doesn't show.
     pub(crate) fn module(&self, locale: &str) -> Option<&Arc<Contents>> {
         let module = self.modules.get(locale)?;
         Some(module.get_or_init(|| {
@@ -303,6 +405,13 @@ impl Translator {
             Arc::new(Contents::new(format!("export default {messages};\n").into_bytes()))
         }))
     }
+}
+
+// The English singular and plural of the counted message `key`.
+fn plural_of<'a>(english: &'a BTreeMap<String, String>, key: &str) -> Option<(&'a str, &'a str)> {
+    let other = english.get(&format!("{key}.other"))?;
+    let one = english.get(&format!("{key}.one")).unwrap_or(other);
+    Some((one, other))
 }
 
 // The keys that end with a name of the application's own, a column's or an event's, which Halogen can't check.
@@ -339,10 +448,14 @@ pub(crate) fn replace(message: &str, replacements: &[(&str, &dyn Display)]) -> S
     text
 }
 
-/// The locale that the panel answers the current request in, such as `vi`, in which a plugin's own values show,
-/// such as a tag's name, and the fallback locale outside a request.
+/// The locale of the current request, command or job, as the BCP 47 tag that `Intl` reads, such as `vi` or `pt-BR`: the
+/// one that the panel or `lang::set_locale` chose, or `APP_LOCALE`. A plugin's own values show in it, such as a tag's
+/// name.
 pub fn locale() -> String {
-    hidden(LOCALE).unwrap_or_else(|| FALLBACK.to_owned())
+    if laravel::context::Context::current().is_none() {
+        return FALLBACK.to_owned();
+    }
+    laravel::lang::locale().replace('_', "-")
 }
 
 fn hidden(key: &str) -> Option<String> {
@@ -351,65 +464,66 @@ fn hidden(key: &str) -> Option<String> {
 }
 
 pub(crate) fn set_locale(locale: &str) {
-    laravel::context::add_hidden(LOCALE, locale);
+    laravel::lang::set_locale(locale);
 }
 
-/// The locale that the current request's panel set, if any.
-pub(crate) fn current_locale() -> Option<String> {
-    hidden(LOCALE)
+/// Runs `work` in `locale`, then puts back the locale that the context had.
+pub(crate) fn in_locale<T>(locale: &str, work: impl FnOnce() -> T) -> T {
+    if laravel::context::Context::current().is_none() {
+        return work();
+    }
+    let before = laravel::lang::locale();
+    if before == locale {
+        return work();
+    }
+    laravel::lang::set_locale(locale);
+    let done = work();
+    laravel::lang::set_locale(before);
+    done
 }
 
-pub(crate) fn forget_locale() {
-    laravel::context::forget_hidden(LOCALE);
+pub(crate) fn upper_first(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
-/// Gives the current request the panel's attribute map in `locale` and in the fallback locale, as hidden values,
+/// Gives the current request the panel's attribute map in `locale`, its language and the fallback locale, as hidden values,
 /// which [`attribute_label`] reads and the jobs that the request dispatches inherit.
 pub(crate) fn share_attributes(translator: &Translator, locale: &str) {
-    for tag in [locale, FALLBACK] {
+    let language = locale.split('-').next().unwrap_or(locale);
+    for tag in [locale, language, FALLBACK] {
         for (name, attribute) in translator.attributes(tag) {
             laravel::context::add_hidden(&format!("{ATTRIBUTES}{tag}.{name}"), attribute);
         }
     }
 }
 
-/// What the panel's catalog calls the column `name` in `locale`, or else in the fallback locale, Laravel's
-/// `validation.attributes.<name>`, with its first letter in upper case, if it calls it anything.
+/// What the panel's catalogs call the column `name` in `locale` or its language, Laravel's
+/// `validation.attributes.<name>`, with its first letter in upper case, if they call it anything.
 pub(crate) fn attribute_label(locale: &str, name: &str) -> Option<String> {
-    let attribute = [locale, FALLBACK]
+    let language = locale.split('-').next().unwrap_or(locale);
+    let attribute = [locale, language]
         .into_iter()
         .find_map(|tag| hidden(&format!("{ATTRIBUTES}{tag}.{name}")))?;
-    let mut chars = attribute.chars();
-    let first = chars.next()?;
-    Some(first.to_uppercase().chain(chars).collect())
-}
-
-/// Runs `build` in the fallback locale, for what every request shares whichever request builds it, such as the API's
-/// document.
-pub(crate) fn in_fallback_locale<T>(build: impl FnOnce() -> T) -> T {
-    let locale = hidden(LOCALE);
-    if locale.is_some() {
-        laravel::context::forget_hidden(LOCALE);
-    }
-    let built = build();
-    if let Some(locale) = locale {
-        set_locale(&locale);
-    }
-    built
+    (!attribute.is_empty()).then(|| upper_first(&attribute))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::form::Field;
 
-    fn application() -> laravel::Application {
+    /// An application whose `lang/vi.json` words a few labels.
+    pub(crate) fn localized() -> laravel::Application {
         laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/localized"))
             .create()
     }
 
-    #[laravel::test(app = application)]
+    #[laravel::test(app = localized)]
     fn a_label_that_nothing_sets_reads_the_panels_attribute_map(_app: laravel::Application) {
         let mut translator = Translator::default();
         translator
@@ -544,6 +658,51 @@ mod tests {
         assert_eq!(translator.message("vi", "no.such.key"), "no.such.key");
     }
 
+    #[laravel::test(app = localized)]
+    fn a_locale_reads_the_messages_that_no_catalog_has_from_the_applications_files(_app: laravel::Application) {
+        let mut translator = Translator::default();
+        assert_eq!(translator.negotiate("ru"), None, "a locale that the panel doesn't name");
+        translator.declare("ru");
+        assert!(translator.locale_problems("ru").is_empty());
+        assert_eq!(translator.message("ru", "resources.created"), "Создано.");
+        assert_eq!(translator.message("ru", "resources.saved"), "Saved.");
+        let key = "imports.completed.body";
+        assert_eq!(
+            [1, 3, 5].map(|count| translator.plural_message("ru", key, count)),
+            [":count строка.", ":count строки.", ":count строк."]
+        );
+        let catalog = messages(&translator, "ru");
+        assert_eq!(catalog["resources.created"], "Создано.");
+        assert_eq!(catalog["resources.saved"], "Saved.");
+        assert_eq!(
+            ["one", "few", "many", "other"]
+                .map(|category| catalog.get(&format!("{key}.{category}")).map(String::as_str)),
+            [
+                Some(":count строка."),
+                Some(":count строки."),
+                Some(":count строк."),
+                Some(":count строки")
+            ],
+            "each form that the browser picks"
+        );
+        translator.add("ru", r#"{ "resources.created": "Готово." }"#).unwrap();
+        assert_eq!(
+            translator.message("ru", "resources.created"),
+            "Готово.",
+            "the panel's own come first"
+        );
+        assert_eq!(translator.message("ru", "resources.deleted"), "Удалено.");
+    }
+
+    #[laravel::test(app = localized)]
+    fn the_locale_is_the_frameworks_as_a_tag(_app: laravel::Application) {
+        assert_eq!(locale(), "en");
+        laravel::lang::set_locale("pt_BR");
+        assert_eq!(locale(), "pt-BR");
+        assert_eq!(in_locale("vi", locale), "vi");
+        assert_eq!(locale(), "pt-BR");
+    }
+
     #[test]
     fn rewording_english_changes_the_modules_that_fall_back_to_it() {
         let mut translator = Translator::default();
@@ -591,18 +750,21 @@ mod tests {
         assert_eq!(translator.negotiate("fr-FR"), None);
     }
 
-    #[test]
-    fn a_panel_locale_without_messages_fails_the_boot() {
+    #[laravel::test(app = localized)]
+    fn a_panel_locale_without_messages_fails_the_boot(_app: laravel::Application) {
         let translator = Translator::default();
         assert!(translator.locale_problems("vi-VN").is_empty());
         assert_eq!(
             translator.locale_problems("fr"),
-            ["the panel's locale `fr` has no messages: add them with `Panel::translations(\"fr\", ..)`"]
+            [
+                "the panel's locale `fr` has no messages: add them to `lang/fr.json` with `halogen:lang fr`, or with \
+                 `Panel::translations(\"fr\", ..)`"
+            ]
         );
     }
 
-    #[test]
-    fn the_user_menu_offers_locales_with_messages_and_the_panels_own() {
+    #[laravel::test(app = localized)]
+    fn the_user_menu_offers_locales_with_messages_and_the_panels_own(_app: laravel::Application) {
         let mut translator = Translator::default();
         translator.offer(vec!["vi".into(), "en".into()]);
         assert!(translator.locale_problems("vi").is_empty());
@@ -614,7 +776,8 @@ mod tests {
         assert_eq!(
             translator.locale_problems("vi"),
             [
-                "the user menu's locale `fr` has no messages: add them with `Panel::translations(\"fr\", ..)`",
+                "the user menu's locale `fr` has no messages: add them to `lang/fr.json` with `halogen:lang fr`, or \
+                 with `Panel::translations(\"fr\", ..)`",
                 "the panel's locales [\"en\", \"fr\"] leave out its own locale `vi`: add it to `Panel::locales`",
             ]
         );
@@ -652,7 +815,7 @@ mod tests {
             .add("vi", r#"{ "activity.event.reindexed": "Đã lập chỉ mục lại" }"#)
             .unwrap();
         let key = format!("{ACTIVITY_EVENT}reindexed");
-        assert_eq!(translator.lookup("vi", &key), Some("Đã lập chỉ mục lại"));
+        assert_eq!(translator.lookup("vi", &key).as_deref(), Some("Đã lập chỉ mục lại"));
         assert_eq!(translator.lookup("en", &key), None, "an event that `vi` alone words");
     }
 

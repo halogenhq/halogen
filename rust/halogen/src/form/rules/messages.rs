@@ -35,7 +35,7 @@ impl Wording {
     }
 
     pub(crate) fn message(&self, key: &str) -> String {
-        self.translator.message(&self.locale, key).to_owned()
+        self.translator.message(&self.locale, key)
     }
 
     /// `rule`, whose failure reads `key`'s message.
@@ -45,7 +45,7 @@ impl Wording {
 
     /// The form of `key`'s counted message that the locale's plural rules give `count`.
     pub(crate) fn count_message(&self, key: &str, count: u64) -> String {
-        self.translator.plural_message(&self.locale, key, count).to_owned()
+        self.translator.plural_message(&self.locale, key, count)
     }
 }
 

@@ -1,7 +1,7 @@
-use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
+use laravel::lang;
 
-use crate::models::{Records, Role, User};
+use crate::models::{Role, User};
 
 /// What the panel itself lets each role do, beside the resources' policies.
 pub struct AdminPolicy;
@@ -41,7 +41,7 @@ impl AdminPolicy {
         if user.role.can_edit() || matches!(user.role, Role::Viewer | Role::Author) {
             Access::allow()
         } else {
-            Access::deny(Records::EditorsKeepSettings.message())
+            Access::deny(lang::get!("The editors keep the publication's settings."))
         }
     }
 
@@ -59,7 +59,7 @@ impl AdminPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(Records::AdminsInvite.message())
+            Access::deny(lang::get!("Only admins invite staff."))
         }
     }
 
@@ -67,9 +67,11 @@ impl AdminPolicy {
     /// freelance writer deletes theirs in the portal.
     pub fn delete_own_account(user: &User) -> Access {
         if user.role == Role::Contributor {
-            Access::deny(Records::DeleteAccountInPortal.message())
+            Access::deny(lang::get!(
+                "A freelance writer deletes their account in the writers' portal."
+            ))
         } else {
-            Access::deny(Records::AdminsCloseStaffAccounts.message())
+            Access::deny(lang::get!("An admin closes a staff account from the Staff list."))
         }
     }
 }

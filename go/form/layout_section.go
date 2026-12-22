@@ -41,8 +41,7 @@ type Section struct {
 	components       []Component
 }
 
-// NewSection returns a section headed by heading, words or a catalog's
-// label, which reads in the request's locale:
+// NewSection returns a section headed by heading,:
 //
 //	form.NewSection("Publishing").Schema(form.NewToggle(&p.Published))
 func NewSection[T i18n.Words](heading T) *Section {
@@ -61,8 +60,7 @@ func (s *Section) Schema(components ...Component) *Section {
 	return s
 }
 
-// Description sets the text under the heading: words, or a catalog's
-// label, which reads in the request's locale.
+// Description sets the text under the heading.
 func (s *Section) Description[T i18n.Words](description T) *Section {
 	var key *i18n.Label
 	s.description, key = messages.WordsOf(description)

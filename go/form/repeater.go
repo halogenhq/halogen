@@ -660,8 +660,7 @@ type TableColumn struct {
 	labelKey *i18n.Label
 }
 
-// NewTableColumn returns a column headed label: words, or a catalog's label,
-// which reads in the request's locale.
+// NewTableColumn returns a column headed label.
 func NewTableColumn[T i18n.Words](label T) *TableColumn {
 	words, key := messages.WordsOf(label)
 

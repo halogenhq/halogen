@@ -489,13 +489,12 @@ impl<R: ModelResource> std::fmt::Debug for RelationGroup<R> {
 }
 
 impl<R: ModelResource> RelationGroup<R> {
-    /// A group whose tab says `label`, words or a catalog's key, which reads in the request's locale, and is
-    /// named for its `en` words in kebab case by the contract's naming rule, as "Writing work" is `writing-work`.
+    /// A group whose tab says `label`, and is named for its `en` words in kebab case by the contract's naming rule, as "Writing work" is `writing-work`.
     pub fn new(label: impl Into<Label>) -> Self {
         let label = label.into();
         Self {
             group: Arc::new(Group {
-                name: names::kebab(&label.text_in(crate::i18n::FALLBACK)),
+                name: names::kebab(&label.english()),
                 label,
                 icon: None,
             }),

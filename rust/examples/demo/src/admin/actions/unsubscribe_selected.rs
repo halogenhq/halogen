@@ -1,7 +1,6 @@
 use halogen::{Action, ActionDefinition, BulkAction};
 use laravel::auth::Access;
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::SubscriberResource;
 use crate::models::{Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
@@ -16,7 +15,7 @@ impl BulkAction<SubscriberResource> for UnsubscribeSelected {
 
     fn definition(definition: ActionDefinition<Subscriber>) -> ActionDefinition<Subscriber> {
         definition
-            .label(Newsroom::SubscribersUnsubscribe)
+            .label("Unsubscribe")
             .requires_confirmation()
             .visible_with(|subscriber| subscriber.status != SubscriberStatus::Unsubscribed)
             .queued()

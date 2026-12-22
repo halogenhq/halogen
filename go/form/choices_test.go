@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -507,24 +508,21 @@ func TestToggleButtonsOfSeveralOptionsTakeAListColumn(t *testing.T) {
 type channel string
 
 const (
-	channelEmail          channel = "email"
-	channelSMS            channel = "sms"
-	channelSMSDescription channel = "sms_description"
+	channelEmail channel = "email"
+	channelSMS   channel = "sms"
 )
 
-var channels = i18n.NewCatalog("channels", channelEmail, channelSMS, channelSMSDescription).
-	Messages("en", []byte(`{"email": "Email", "sms": "Text message", "sms_description": "To a phone."}`)).
-	Messages("vi", []byte(`{"email": "Thư điện tử", "sms": "Tin nhắn", "sms_description": "Đến điện thoại."}`))
+var channels = langtest.Words{"Email": "Thư điện tử", "Text message": "Tin nhắn", "To a phone.": "Đến điện thoại."}
 
 func (c channel) Label() i18n.Label {
-	return channels.Label(c)
+	return i18n.LabelOf(map[channel]string{channelEmail: "Email", channelSMS: "Text message"}[c])
 }
 
 func TestOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(
-			form.NewSelect(&i.Status).EnumOptions(channelEmail, channelSMS).Descriptions(map[string]i18n.Label{"sms": channels.Label(channelSMSDescription)}),
-			form.NewCheckboxList(&i.Channels).Options(form.Option("email", channels.Label(channelEmail)), form.Option("sms", channels.Label(channelSMS))),
+			form.NewSelect(&i.Status).EnumOptions(channelEmail, channelSMS).Descriptions(map[string]i18n.Label{"sms": i18n.LabelOf("To a phone.")}),
+			form.NewCheckboxList(&i.Channels).Options(form.Option("email", i18n.LabelOf("Email")), form.Option("sms", i18n.LabelOf("Text message"))),
 		)
 	})
 	labels := func(at bind.Form, i int) []string {
@@ -544,7 +542,7 @@ func TestOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	if got := slices.Concat(labels(bound, 0), labels(bound, 1)); !slices.Equal(got, []string{"Email", "Text message", "To a phone.", "Email", "Text message"}) {
 		t.Errorf("the options at boot are %q", got)
 	}
-	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	adjusted, err := bind.Adjust(channels.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -556,11 +554,9 @@ func TestOptionsFromACatalogReadInEachRequest(t *testing.T) {
 }
 
 func TestMarkdownFromACatalogRendersInEachRequestAsSafely(t *testing.T) {
-	hints := i18n.NewCatalog("hints", "imported").
-		Messages("en", []byte(`{"imported": "Set on **import**"}`)).
-		Messages("vi", []byte(`{"imported": "Đặt khi **nhập**<script>alert(1)</script>"}`))
+	hints := langtest.Words{"Set on **import**": "Đặt khi **nhập**<script>alert(1)</script>"}
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
-		return form.New(form.NewTextInput(&i.Slug).Hint(form.Markdown(hints.Label("imported"))).HelperText(form.Markdown("Use **https**.")))
+		return form.New(form.NewTextInput(&i.Slug).Hint(form.Markdown("Set on **import**")).HelperText(form.Markdown("Use **https**.")))
 	})
 	html := func(components []schema.Component, prop string) string {
 		var html string
@@ -572,7 +568,7 @@ func TestMarkdownFromACatalogRendersInEachRequestAsSafely(t *testing.T) {
 	if got := html(bound.Schema.Components, "hintHtml"); got != "Set on <strong>import</strong>" {
 		t.Errorf("the hint at boot is %q", got)
 	}
-	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	adjusted, err := bind.Adjust(hints.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -587,7 +583,7 @@ func TestMarkdownFromACatalogRendersInEachRequestAsSafely(t *testing.T) {
 
 func TestMergeTagsFromACatalogReadInEachRequest(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
-		return form.New(form.NewRichEditor(&i.Slug).MergeTags(form.Option("channel", channels.Label(channelEmail)), form.Option("first_name", "First name")))
+		return form.New(form.NewRichEditor(&i.Slug).MergeTags(form.Option("channel", i18n.LabelOf("Email")), form.Option("first_name", "First name")))
 	})
 	tags := func(components []schema.Component) []schema.MergeTag {
 		var tags []schema.MergeTag
@@ -599,7 +595,7 @@ func TestMergeTagsFromACatalogReadInEachRequest(t *testing.T) {
 	if got, want := tags(bound.Schema.Components), []schema.MergeTag{{Name: "channel", Label: "Email"}, {Name: "first_name", Label: "First name"}}; !slices.Equal(got, want) {
 		t.Errorf("the merge tags at boot are %+v, not %+v", got, want)
 	}
-	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	adjusted, err := bind.Adjust(channels.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -616,7 +612,7 @@ func TestCustomBlocksFromACatalogReadInEachRequest(t *testing.T) {
 	notes := func(context.Context, *note) ([]form.Component, error) { return nil, nil }
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(form.NewRichEditor(&i.Slug).
-			CustomBlock(form.NewCustomBlock("email", channels.Label(channelEmail), notes)).
+			CustomBlock(form.NewCustomBlock("email", i18n.LabelOf("Email"), notes)).
 			CustomBlock(form.NewCustomBlock("note", "Note", notes)))
 	})
 	blocks := func(components []schema.Component) []schema.RichEditorBlock {
@@ -629,7 +625,7 @@ func TestCustomBlocksFromACatalogReadInEachRequest(t *testing.T) {
 	if got, want := blocks(bound.Schema.Components), []schema.RichEditorBlock{{ID: "email", Label: "Email"}, {ID: "note", Label: "Note"}}; !slices.Equal(got, want) {
 		t.Errorf("the custom blocks at boot are %+v, not %+v", got, want)
 	}
-	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	adjusted, err := bind.Adjust(channels.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -642,7 +638,7 @@ func TestAnOptionGroupsHeadingAndEnumOptionsFromACatalogReadInEachRequest(t *tes
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(
 			form.NewSelect(&i.Status).OptionGroups(
-				form.NewOptionGroup(channels.Label(channelEmail)).EnumOptions(channelEmail),
+				form.NewOptionGroup("Email").EnumOptions(channelEmail),
 				form.NewOptionGroup("Phone", form.Option("call", "Call")).EnumOptions(channelSMS),
 			),
 		)
@@ -664,7 +660,7 @@ func TestAnOptionGroupsHeadingAndEnumOptionsFromACatalogReadInEachRequest(t *tes
 	if got := headings(bound); !slices.Equal(got, []string{"Email:", "Email", "Phone:", "Call", "Text message"}) {
 		t.Errorf("the groups at boot are %q", got)
 	}
-	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	adjusted, err := bind.Adjust(channels.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}

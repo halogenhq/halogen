@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ability"
@@ -33,12 +34,12 @@ var ViewMedia = ability.New("ImagePolicy", "view_any", func(ctx context.Context,
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.editors_keep_images"))
+	return auth.Deny(lang.Get(ctx, "The editors keep the articles' images."))
 })
 
 // Images arrive through the rich editor of the article that shows them.
 var createMedia = ability.New("ImagePolicy", "create", func(ctx context.Context, _ *models.User) error {
-	return auth.Deny(models.Records.Message(ctx, "refusals.attach_from_editor"))
+	return auth.Deny(lang.Get(ctx, "Attach an image to an article from its editor."))
 })
 
 // UpdateMedia lets the editors rename an image.
@@ -57,7 +58,7 @@ var DeleteMedia = ability.NewRecord("ImagePolicy", "delete", func(ctx context.Co
 		return err
 	}
 	if shown {
-		return auth.Deny(models.Records.Message(ctx, "refusals.image_in_use"))
+		return auth.Deny(lang.Get(ctx, "An article shows this image: take it out of the article first."))
 	}
 
 	return nil
@@ -68,5 +69,5 @@ func keepsImages(ctx context.Context, user *models.User) error {
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.editors_keep_images"))
+	return auth.Deny(lang.Get(ctx, "The editors keep the articles' images."))
 }

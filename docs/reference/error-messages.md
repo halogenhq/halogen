@@ -209,9 +209,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `a public disk` | Choose a private disk. If anyone may download the files, call :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`]. |
 | `locale` … `has no messages` | Add the language with :rust[`translations`]:go[`Translations`]. |
 | `translations name messages` | Remove or correct the keys that Halogen doesn't have. |
-| `catalog has no` … `messages` | Translate your catalog into that language too. |
-| `messages lack` | Translate the missing keys. |
-| `messages name keys` | Remove the keys that the first language doesn't have. |
 | `isn't a time zone` | Use a name such as `Asia/Ho_Chi_Minh`. |
 | `isn't a BCP 47 language tag` | Use a dash, as in `vi-VN`. |
 | `ISO 4217` | Use the three letters of a currency, such as `EUR`. |
@@ -260,7 +257,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | Message | What to do |
 |---|---|
 | `so only one would be reachable` | Give the page or the resource another slug. |
-| `model label from a catalog derives no plural` | Add `PluralModelLabel` as well. |
 :::
 
 ### Related records

@@ -440,7 +440,7 @@ impl<E, B> Block<E, B> {
         self.name
     }
 
-    /// Names the block `label`, words or a catalog's key, in the picker, on its items and in its
+    /// Names the block `label`, in the picker, on its items and in its
     /// errors, rather than the variant's label.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.custom_label = Some(label.into());
@@ -454,7 +454,7 @@ impl<E, B> Block<E, B> {
         self
     }
 
-    /// Offers the block under the heading `group`, words or a catalog's key, in the picker, after
+    /// Offers the block under the heading `group`, in the picker, after
     /// the blocks of no group, with the other blocks of that group, in the order the groups are
     /// first named.
     pub fn group(mut self, group: impl Into<Label>) -> Self {
@@ -630,6 +630,7 @@ mod tests {
     use super::*;
     use crate::action::InputField;
     use crate::form::{FileUpload, FormComponentSpec, Select, TextInput, field};
+    use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::Post;
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -874,34 +875,22 @@ mod tests {
     }
 
     #[test]
-    fn a_blocks_label_and_group_may_be_a_catalogs_keys() {
-        let builder = Builder::<Post, ContentBlock>::new(Content).block(
-            ContentBlock::HEADING
-                .label(crate::i18n::TestCatalog::Calendar)
-                .group(crate::i18n::TestCatalog::Calendar),
-            |block| block,
-        );
+    fn a_block_takes_a_label_and_a_group() {
+        let builder = Builder::<Post, ContentBlock>::new(Content)
+            .block(ContentBlock::HEADING.label("Calendar").group("Calendar"), |block| block);
         let schema = serde_json::to_value(builder.spec.to_schema()).unwrap();
         assert_eq!(schema["blocks"][0]["label"], json!("Calendar"));
         assert_eq!(schema["blocks"][0]["group"], json!("Calendar"));
     }
 
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
     #[laravel::test(app = application)]
     fn a_blocks_fields_resolve_in_the_requests_locale(_app: laravel::Application) {
-        use crate::i18n::TestCatalog;
-
         let builder = Builder::<Post, ContentBlock>::new(Content).block(
-            ContentBlock::HEADING.label(TestCatalog::Calendar).icon(Icon::Calendar),
+            ContentBlock::HEADING.label("Calendar").icon(Icon::Calendar),
             |block| {
                 block.components((TextInput::new(Heading::CONTENT)
-                    .label(TestCatalog::Calendar)
-                    .placeholder(TestCatalog::Calendar),))
+                    .label("Calendar")
+                    .placeholder("Calendar"),))
             },
         );
         let shown = || {

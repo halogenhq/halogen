@@ -5,7 +5,6 @@
 use halogen_tags::{Tags, TagsPage, TagsPlugin, TagsUser};
 
 use crate::admin::navigation::Desk;
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Meetup, MeetupPolicy, User};
 
 /// The editors keep the topics, as they keep the posts' taxonomy.
@@ -27,8 +26,8 @@ pub fn plugin() -> TagsPlugin {
         .page(
             TagsPage::of_type("topic")
                 .slug("topics")
-                .model_label(Newsroom::TopicsModel)
-                .plural_model_label(Newsroom::TopicsPlural)
+                .model_label("topic")
+                .plural_model_label("Topics")
                 .navigation_group(Desk::Events)
                 .navigation_sort(4),
         )

@@ -261,7 +261,7 @@ func widgetSchema(ctx context.Context, widget bind.Widget, run bind.WidgetRun) s
 // locale, whose words the data holds.
 func (p *panel) widgetData(ctx context.Context, widget bind.Widget, run bind.WidgetRun) (jsontext.Value, error) {
 	resolve := func(ctx context.Context) (jsontext.Value, error) {
-		data, err := widget.Content(messages.With(ctx, p.languages.translator), run)
+		data, err := widget.Content(p.languages.carry(ctx), run)
 		if err != nil {
 			return nil, err
 		}

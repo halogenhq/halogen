@@ -35,7 +35,7 @@ func (p *Panel[U]) SSR() *Panel[U] {
 // ServerRendering returns what the SSR server renders the panel's pages with,
 // which halogen:ssr writes, and false for a panel without SSR. The application
 // has registered the panel.
-func (p *panel) ServerRendering() (ssr.Rendering, bool, error) {
+func (p *panel) ServerRendering(ctx context.Context) (ssr.Rendering, bool, error) {
 	if !p.ssr {
 		return ssr.Rendering{}, false, nil
 	}
@@ -45,7 +45,7 @@ func (p *panel) ServerRendering() (ssr.Rendering, bool, error) {
 	}
 	messages := map[string]map[string]string{}
 	for _, locale := range p.languages.translator.Locales() {
-		messages[p.catalogURLOf(locale)] = p.languages.translator.Catalog(locale)
+		messages[p.catalogURLOf(ctx, locale)] = p.languages.translator.Catalog(lang.WithLocale(ctx, locale))
 	}
 
 	return ssr.Rendering{Bundle: content, Messages: messages, Version: p.version}, true, nil
@@ -62,7 +62,7 @@ func (p *panel) ssrProblems() []error {
 
 func (p *panel) ssrFindings(ctx context.Context) ([]string, error) {
 	cfg := config.From(ctx)
-	rendering, ok, err := p.ServerRendering()
+	rendering, ok, err := p.ServerRendering(ctx)
 	if !ok || !cfg.Inertia.SSR {
 		return nil, err
 	}

@@ -53,6 +53,5 @@ Never compare a panel's ID or its path as a string.
 - A link inside a panel uses `url`, and a link into another panel `url_in::<Write>(..)`.
 - A handler is generic over the panel, so both panels route it under their own paths.
 - `resources_with(|resource, additions| ..)` adds actions and columns to every resource of one panel, as a plugin does. The resource's policy still decides.
-- The labels that a panel names differently come from a catalog that it adds with `.catalog::<C>()`.
 
 The Forge has both panels: the staff's `/admin` (`rust/examples/demo/src/admin/`) and the contributors' `/write` (`rust/examples/demo/src/write/`).

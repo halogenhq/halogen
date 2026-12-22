@@ -6,7 +6,6 @@ use laravel::rate_limit::Limit;
 use laravel::task;
 use laravel::time::ToSpan;
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::User;
 
 /// Puts a public deployment's data back to the seed, for a visitor who wants to start over. A deployment offers it
@@ -25,11 +24,14 @@ impl PanelAction<User> for ResetDemo {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label(Newsroom::ResetDemo)
+            .label("Reset the demo")
             .icon(Icon::RotateCcw)
             .color(Color::Danger)
             .requires_confirmation()
-            .modal_description(Newsroom::ResetDemoDescription)
+            .modal_description(
+                "Every visitor's changes and uploads are deleted, the sample data comes back, and \
+                 everyone signs in again.",
+            )
             .rate_limit(Limit::per_minute(1))
     }
 

@@ -35,7 +35,7 @@ const TOASTS: &str = "halogen.toasts";
 #[derive(Debug, Clone)]
 pub struct Notification {
     toast: schema::Notification,
-    // The words, which a label of a catalog's keeps until the notification is sent, in the locale that it is sent in.
+    // The words, which wait until the notification is sent, for the locale that it is sent in.
     title: Label,
     body: Option<Label>,
     actions: Vec<WordedAction>,
@@ -44,8 +44,8 @@ pub struct Notification {
 type WordedAction = (schema::Action, Option<Label>, Option<Label>);
 
 impl Notification {
-    /// A notification with the `Info` status until [`status`](Self::status) sets another, titled by words or by a
-    /// catalog's key, which reads in the locale that the notification is sent in.
+    /// A notification with the `Info` status until [`status`](Self::status) sets another, whose title reads in
+    /// the locale that the notification is sent in.
     pub fn new(title: impl Into<Label>) -> Self {
         Self {
             toast: schema::Notification {
@@ -66,7 +66,7 @@ impl Notification {
         }
     }
 
-    /// Text shown below the title, as it is written: words, or a catalog's key, which reads in the locale that the
+    /// Text shown below the title, as it is written, and reads in the locale that the
     /// notification is sent in.
     pub fn body(mut self, body: impl Into<Label>) -> Self {
         self.body = Some(body.into());
@@ -148,7 +148,7 @@ impl Notification {
 
     // The notification with its labels' words in `locale`, which any locale then reads.
     fn worded_in(self, locale: &str) -> Self {
-        let words = |label: Label| Label::from(label.text_in(locale));
+        let words = |label: Label| label.translated_in(locale);
         Self {
             title: words(self.title),
             body: self.body.map(words),
@@ -293,7 +293,7 @@ impl From<String> for Notification {
     }
 }
 
-/// A notification titled by a catalog's label, as `ActionResult::success(Label::count(..))` takes it.
+/// A notification titled by a label, as `ActionResult::success(Label::count(..))` takes it.
 impl From<Label> for Notification {
     fn from(title: Label) -> Self {
         Self::new(title)
@@ -333,7 +333,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::i18n::TestCatalog as Forge;
+    use crate::i18n::tests::localized;
 
     #[test]
     fn builds_the_toast_of_the_next_page() {
@@ -389,15 +389,18 @@ mod tests {
         assert_eq!(notification.body("Plain").toast.body_html, None);
     }
 
-    #[test]
-    fn a_catalogs_words_read_in_the_locale_that_the_notification_is_sent_in() {
-        let notification = Notification::new(Forge::Calendar)
-            .body(Label::count(Forge::MeetupsHeld, 2, &[("venue", &"Hanoi")]))
+    #[laravel::test(app = localized)]
+    fn a_notification_reads_in_the_locale_that_it_is_sent_in(_app: laravel::Application) {
+        let notification = Notification::new("Calendar")
+            .body(Label::count(
+                2,
+                ":count meetup at :venue",
+                ":count meetups at :venue",
+                &[("venue", &"Hanoi")],
+            ))
             .actions([
-                NotificationAction::new("Open")
-                    .label(Forge::Calendar)
-                    .url("/admin/calendar"),
-                NotificationAction::new(Forge::Calendar).url("/admin/calendar"),
+                NotificationAction::new("Open").label("Calendar").url("/admin/calendar"),
+                NotificationAction::new("Calendar").url("/admin/calendar"),
             ]);
         let english = notification.in_locale("en");
         assert_eq!(
@@ -408,7 +411,7 @@ mod tests {
             ),
             ("Calendar", Some("2 meetups at Hanoi"), "Calendar")
         );
-        // A catalog's action is named by its `en` words.
+        // An action is named by its English words.
         let vietnamese = notification.in_locale("vi");
         assert_eq!(vietnamese.actions[1].name, "calendar");
         assert_eq!(vietnamese.actions[1].label, vietnamese.title);

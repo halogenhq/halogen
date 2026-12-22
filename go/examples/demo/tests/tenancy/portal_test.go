@@ -158,7 +158,7 @@ func TestThePortalsLabelsAndTitlesFollowTheWritersLanguage(t *testing.T) {
 		AssertProp("resource.modelLabel", "bài viết").
 		AssertProp("resource.pluralModelLabel", "bài viết").
 		AssertProp("resource.navigationLabel", "Bài của tôi")
-	if got := labels(drafts); !slices.Equal(got, []string{"Bài của tôi", "Gặp mặt"}) {
+	if got := labels(drafts); !slices.Equal(got, []string{"Bài của tôi", "Buổi gặp mặt"}) {
 		t.Errorf("the top bar reads %q", got)
 	}
 

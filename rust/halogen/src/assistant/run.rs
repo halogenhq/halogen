@@ -22,7 +22,6 @@ use super::transcript::{self, Transcript};
 use crate::PanelUser;
 use crate::ai::Grant;
 use crate::events::Origin;
-use crate::i18n;
 use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
 use crate::schema::{ApprovalAnswer, ConversationPart, MessageChunk, SharedContext, ToolApproval, ToolMessagePart};
@@ -149,7 +148,7 @@ impl<U: PanelUser> Run<U> {
         let origin = Origin::Assistant {
             conversation: self.conversation.clone(),
         };
-        task::background(i18n::carrying_translations(async move {
+        task::background(async move {
             origin.enter();
             let parts: Vec<ConversationPart> = serde_json::from_value(self.row.parts.clone()).unwrap_or_default();
             let steps = Steps::read(&self.row.steps);
@@ -173,7 +172,7 @@ impl<U: PanelUser> Run<U> {
                 laravel::report(error);
             }
             Ok(())
-        }))
+        })
     }
 }
 

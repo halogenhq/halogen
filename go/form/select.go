@@ -29,19 +29,17 @@ import (
 type SelectOption struct {
 	// Value is the text that the option writes.
 	Value string
-	// Label is what the option shows: words, or a catalog's label, which
-	// reads in the request's locale.
+	// Label is what the option shows.
 	Label i18n.Label
 }
 
-// Option returns the option that writes value and shows label, words or a
-// catalog's label, which reads in the request's locale.
+// Option returns the option that writes value and shows label.
 func Option[T i18n.Words](value string, label T) SelectOption {
 	return SelectOption{Value: value, Label: i18n.LabelOf(label)}
 }
 
-// shownOptions returns options as they read at boot, and keeps a catalog's
-// labels in keys for each request to read in its locale.
+// shownOptions returns options as they read at boot, and keeps
+// their labels in keys for each request to read in its language.
 func shownOptions(options []SelectOption, keys *messages.Labels) []schema.SelectOption {
 	shown := make([]schema.SelectOption, len(options))
 	for i, option := range options {
@@ -59,10 +57,9 @@ type OptionGroup struct {
 	keys    messages.Labels
 }
 
-// NewOptionGroup returns options under label, words or a catalog's label,
-// which reads in the request's locale:
+// NewOptionGroup returns options under label:
 //
-//	form.NewOptionGroup(catalog.Label("levels.hands_on")).EnumOptions(models.LevelBeginner, models.LevelIntermediate)
+//	form.NewOptionGroup("Hands-on").EnumOptions(models.LevelBeginner, models.LevelIntermediate)
 func NewOptionGroup[T i18n.Words](label T, options ...SelectOption) *OptionGroup {
 	g := &OptionGroup{label: i18n.LabelOf(label)}
 	g.options = shownOptions(options, &g.keys)
@@ -80,15 +77,12 @@ func (g *OptionGroup) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *Opti
 	return g
 }
 
-// Labeled is a value with a label, such as a constant of an enum type,
-// which a select offers with [Select.EnumOptions]: the option writes the
-// value and shows its label, words or a catalog's label, which reads in the
-// request's locale. An enum's constants may be its catalog's keys:
+// Labeled is a value with a label, such as a constant of an enum type, which a
+// select offers with [Select.EnumOptions]: the option writes the value and
+// shows its label:
 //
-//	var kinds = i18n.NewCatalog("kinds", KindImage, KindVideo)
-//
-//	func (k Kind) Label() i18n.Label {
-//		return kinds.Label(k)
+//	func (k Kind) Label() string {
+//		return map[Kind]string{KindImage: "Image", KindVideo: "Video"}[k]
 //	}
 type Labeled[T i18n.Words] interface {
 	comparable
@@ -285,8 +279,7 @@ func (s *Select) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *Select {
 
 // OptionGroups adds options in groups under their headings, as
 // NewOptionGroup("Engineering", form.Option("go", "Go")) gives them, after
-// the groups that the select has. A catalog's heading and enum options read
-// in the request's locale.
+// the groups that the select has.
 func (s *Select) OptionGroups(groups ...*OptionGroup) *Select {
 	for _, group := range groups {
 		label := s.groupKeys.Add(strconv.Itoa(len(s.groups)), group.label)
@@ -546,7 +539,7 @@ func (s *Select) PivotData[J any](row J) *Select {
 }
 
 // Descriptions shows a line under the labels of the fixed options of their
-// values: words, or a catalog's label, which reads in the request's locale.
+// values.
 func (s *Select) Descriptions[T i18n.Words](given map[string]T) *Select {
 	s.descriptions = optionTextsOf("descriptions", given)
 
@@ -1184,8 +1177,7 @@ func (s *Select) optionDescriptions() messages.Labels {
 	return s.descriptions.keys
 }
 
-// The groups' headings and options in a request's locale, where a catalog
-// gives some.
+// The groups' headings and options in a request's language.
 func (s *Select) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
 	if len(s.groups) == 0 || len(s.groupKeys) == 0 && len(s.optionKeys) == 0 {
 		return nil

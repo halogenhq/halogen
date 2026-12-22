@@ -7,7 +7,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 	"demo/stores"
@@ -23,9 +22,9 @@ import (
 func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 	return halogen.NewStoreResource(stores.MediaStore{}, func(f *stores.MediaFile) *string { return &f.Name }).
 		Slug("media").
-		ModelLabel(newsroom.Words.Label("media.model")).
-		PluralModelLabel(newsroom.Words.Label("media.plural")).
-		NavigationLabel(newsroom.Words.Label("media.navigation")).
+		ModelLabel("image").
+		PluralModelLabel("images").
+		NavigationLabel("Media").
 		NavigationIcon(schema.IconImages).
 		NavigationGroup(deskNewsroom).
 		NavigationSort(3).
@@ -39,19 +38,19 @@ func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 		WithoutViewPage().
 		Form(func(f *stores.MediaFile) *form.Form {
 			return form.New(form.NewTextInput(&f.Name).
-				Label(newsroom.Words.Label("media.file_name")).
-				HelperText(newsroom.Words.Label("media.file_name_help")).
+				Label("File name").
+				HelperText("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.").
 				Required().
 				MaxLength(255))
 		}).
 		Table(func(f *stores.MediaFile) *table.Table {
 			return table.New(
-				table.NewTextColumn(&f.Name).Label(newsroom.Words.Label("media.file_name")).Searchable().Sortable(),
+				table.NewTextColumn(&f.Name).Label("File name").Searchable().Sortable(),
 				// In kilobytes of 1,000 bytes, as a photo is weighed for the web.
 				// An editor clearing the library reads what the files that her
 				// search finds weigh together.
 				table.NewTextColumn(&f.Size).DivideBy(1000).Numeric(1).Suffix(" kB").Sortable().Summarize(table.NewSum()),
-				table.NewTextColumn(&f.ModifiedAt).Label(newsroom.Words.Label("media.uploaded")).Since().Sortable(),
+				table.NewTextColumn(&f.ModifiedAt).Label("Uploaded").Since().Sortable(),
 			).DefaultSort(&f.ModifiedAt, table.SortDirectionDesc).Paginated(25, 50)
 		})
 }

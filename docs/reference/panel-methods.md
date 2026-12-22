@@ -258,8 +258,6 @@ These methods choose the words and the formats:
 | [For each user](../panels/languages.md#deciding-the-language-yourself) | `locale_with` | `LocaleFunc` | Decide the language in your code. |
 | [Choice](../panels/languages.md#choosing) | `locales`, `on_locale_changed` | `Locales`, `OnLocaleChanged` | Let users choose, and remember what they chose. |
 | [Translations](../panels/languages.md#translations) | `translations` | `Translations` | Add a language or change single messages. |
-| [Your own texts](../panels/languages.md#label-your-own-fields-from-a-catalog) | `catalog` | `Catalog` | Translate your labels. |
-| [Texts of a plugin](../panels/languages.md#translate-a-plugins-catalog) | `catalog_translations` | `CatalogTranslations` | Change what a plugin says. |
 | [Notifications](../panels/languages.md#notifications) | `preferred_locale_with` | `PreferredLocaleFunc` | Write to each user in their language. |
 | [Time zone](../panels/languages.md#time-zones) | `timezone`, `timezone_with` | `Timezone`, `TimezoneFunc` | Show times in another zone. |
 | [Numbers](../panels/languages.md#write-numbers-in-the-readers-locale) | `formatting_locale`, `formatting_locale_with` | `FormattingLocale`, `FormattingLocaleFunc` | Write numbers the way another country does. |

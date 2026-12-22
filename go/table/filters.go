@@ -148,16 +148,14 @@ func (f *TernaryFilter) AlwaysVisible() *TernaryFilter {
 	return f
 }
 
-// Label sets the filter's label in place of the one its column's name
-// gives: words, or a catalog's label, which reads in the request's locale.
+// Label sets the filter's label in place of the one its column's name gives.
 func (f *TernaryFilter) Label[T i18n.Words](label T) *TernaryFilter {
 	f.label, f.labelKey = messages.WordsOf(label)
 
 	return f
 }
 
-// Placeholder sets the label of the choice that keeps every record: words,
-// or a catalog's label, which reads in the request's locale.
+// Placeholder sets the label of the choice that keeps every record.
 func (f *TernaryFilter) Placeholder[T i18n.Words](placeholder T) *TernaryFilter {
 	words, key := messages.WordsOf(placeholder)
 	f.shown.Placeholder = &words
@@ -166,8 +164,7 @@ func (f *TernaryFilter) Placeholder[T i18n.Words](placeholder T) *TernaryFilter 
 	return f
 }
 
-// TrueLabel sets the label of the choice that keeps the true records:
-// words, or a catalog's label.
+// TrueLabel sets the label of the choice that keeps the true records.
 func (f *TernaryFilter) TrueLabel[T i18n.Words](label T) *TernaryFilter {
 	words, key := messages.WordsOf(label)
 	f.shown.TrueLabel = &words
@@ -176,8 +173,7 @@ func (f *TernaryFilter) TrueLabel[T i18n.Words](label T) *TernaryFilter {
 	return f
 }
 
-// FalseLabel sets the label of the choice that keeps the false records:
-// words, or a catalog's label.
+// FalseLabel sets the label of the choice that keeps the false records.
 func (f *TernaryFilter) FalseLabel[T i18n.Words](label T) *TernaryFilter {
 	words, key := messages.WordsOf(label)
 	f.shown.FalseLabel = &words
@@ -411,8 +407,7 @@ func (f *SelectFilter) AlwaysVisible() *SelectFilter {
 	return f
 }
 
-// Label sets the filter's label in place of the one its column's name
-// gives: words, or a catalog's label, which reads in the request's locale.
+// Label sets the filter's label in place of the one its column's name gives.
 func (f *SelectFilter) Label[T i18n.Words](label T) *SelectFilter {
 	f.label, f.labelKey = messages.WordsOf(label)
 
@@ -436,8 +431,8 @@ func enumOptions[E form.Labeled[T], T i18n.Words](values []E) []form.SelectOptio
 	return options
 }
 
-// shownOptions returns options as they read at boot, with the catalog's
-// labels among them for each request to read in its locale.
+// shownOptions returns options as they read at boot, with
+// their labels for each request to read in its language.
 func shownOptions(options []form.SelectOption) ([]schema.SelectOption, messages.Labels) {
 	var keys messages.Labels
 	shown := make([]schema.SelectOption, len(options))
@@ -526,8 +521,7 @@ func (f *SelectFilter) EmptyOption() *SelectFilter {
 	return f
 }
 
-// EmptyOptionLabel sets the label of the choice that EmptyOption adds:
-// words, or a catalog's label.
+// EmptyOptionLabel sets the label of the choice that EmptyOption adds.
 func (f *SelectFilter) EmptyOptionLabel[T i18n.Words](label T) *SelectFilter {
 	words, key := messages.WordsOf(label)
 	f.shown.EmptyOptionLabel = &words

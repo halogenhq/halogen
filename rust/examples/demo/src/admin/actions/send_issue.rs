@@ -1,13 +1,12 @@
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::Access;
 use laravel::db::{self, col};
+use laravel::lang;
 use laravel::mail;
 use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
 
 use super::send_test_issue::email;
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::IssueResource;
 use crate::events::IssueReachedReaders;
 use crate::models::{Issue, IssuePolicy, IssueStatus, Subscriber, SubscriberStatus, User};
@@ -25,9 +24,11 @@ impl Action<IssueResource> for SendIssue {
 
     fn definition(definition: ActionDefinition<Issue, ()>) -> ActionDefinition<Issue, ()> {
         definition
-            .label(Newsroom::IssuesSend)
+            .label("Send")
             .requires_confirmation()
-            .modal_description_with(|issue| Newsroom::IssuesSendDescription.message_with(&[("number", &issue.number)]))
+            .modal_description_with(|issue| {
+                lang::get!("Every subscribed reader receives #:number now.", number = issue.number)
+            })
             .queued()
             .visible_with(|issue| issue.status != IssueStatus::Sent)
             .disabled_with(|issue| issue.sections.0.is_empty())
@@ -58,9 +59,11 @@ impl Action<IssueResource> for SendIssue {
             .dispatch()
             .await?;
         }
-        Ok(ActionResult::success(
-            Newsroom::IssuesSentTo.message_count(readers.len() as u64, &[]),
-        ))
+        Ok(ActionResult::success(lang::choice!(
+            readers.len(),
+            "Sent to 1 reader.",
+            "Sent to :count readers."
+        )))
     }
 }
 

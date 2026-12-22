@@ -40,6 +40,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -54,6 +55,11 @@ import (
 
 //go:embed all:dist
 var dist embed.FS
+
+//go:embed lang/*.json
+var langFiles embed.FS
+
+var translations, _ = fs.Sub(langFiles, "lang")
 
 // The same files as the Rust crate's dist. fs.Sub fails only on a path that isn't valid, which this one is.
 var bundle, _ = fs.Sub(dist, "dist")
@@ -133,8 +139,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 }
 
 // NavigationGroup files the redirects, Check a link and the link to Search
-// Console under the application's sidebar group labeled label, words or a
-// catalog's label. Without it or Cluster, they lead the sidebar.
+// Console under the application's sidebar group labeled label. Without it or Cluster, they lead the sidebar.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
 	p.placement.NavigationGroup(label)
 
@@ -150,7 +155,7 @@ func (*Plugin[U]) ID() string { return "redirects" }
 func (*Plugin[U]) Schema() int { return 1 }
 
 // Install reads the plugin's settings from the application's environment,
-// and adds the redirects table and the listeners that keep a renamed post's
+// and adds the redirects table, the plugin's Vietnamese and the listeners that keep a renamed post's
 // old link in the save's transaction, once for the application.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 	settings := configFrom(app.Env())
@@ -159,6 +164,7 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 	}
 	app.Services(settings)
 	app.Migrations(migrations.All...)
+	app.Translations(translations)
 	posts := p.posts.Labels().Slug
 	app.Listeners(
 		laravel.ListenAtDispatch(func(ctx context.Context, e halogen.RecordUpdated) error {
@@ -186,13 +192,12 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		OpenURLInNewTab().
 		Icon(schema.IconSearchCheck).
 		VisibleFor(p.policy.create)
-	if group := p.placement.SidebarGroup(); group.Key() != "" {
+	if group := p.placement.SidebarGroup(); group.English() != "" {
 		searchConsole.Group(group)
 	}
 	resource.Placement(&p.placement)
 	page.Placement(&p.placement)
 	panel.
-		Catalog(Text).
 		Resources(resource).
 		// Only the application reads its posts' titles, so the list gets
 		// their column here.
@@ -200,7 +205,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 			if added != halogen.PanelResource[U](resource) {
 				return additions
 			}
-			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label(Text.Label("redirects.post")).Placeholder(Text.Label("redirects.added_by_an_editor")).
+			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label("Post").Placeholder("Added by an editor").
 				ToggleableHiddenByDefault())
 		}).
 		Pages(page).
@@ -301,8 +306,8 @@ func (p *Plugin[U]) notice(ctx context.Context, page halogen.HookPage) (NoticePr
 	props := NoticeProps{
 		PostPath:     configOf(ctx).PostPath,
 		OldLinks:     []string{},
-		Kept:         Text.Message(ctx, "notice.kept"),
-		OldLinksLead: Text.Message(ctx, "notice.old_links_lead"),
+		Kept:         lang.Get(ctx, "Renamed posts keep their old :path links."),
+		OldLinksLead: lang.Get(ctx, "This post's old links lead here: :links."),
 	}
 	postID := keyOf(page.RecordKey)
 	if postID == nil {
@@ -385,7 +390,7 @@ func claim(ctx context.Context, postID *int64, path string) error {
 	case err != nil:
 		return err
 	case redirect.PostID == nil || postID == nil || *redirect.PostID != *postID:
-		return web.Errorf(http.StatusConflict, "%s", Text.MessageWith(ctx, "redirects.old_link_taken", map[string]string{"path": path, "to": redirect.ToPath}))
+		return web.Errorf(http.StatusConflict, "%s", lang.Get(ctx, "The address \":path\" is an old link that leads to :to. Choose another title.", "path", path, "to", redirect.ToPath))
 	}
 	_, err = model.Query[Redirect]().WhereEq("id", redirect.ID).Delete(ctx)
 

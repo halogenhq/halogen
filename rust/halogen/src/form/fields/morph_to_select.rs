@@ -124,13 +124,13 @@ where
 
 impl<M, T, K> MorphToSelect<M, T, K> {
     /// Sets the label of the relation, which names its two selects together and the search of its
-    /// records, as words or a key of the application's [`Catalog`](crate::i18n::Catalog).
+    /// records.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.spec.record.field.set_label(label.into());
         self
     }
 
-    /// Text shown in the empty search of the records, words or a catalog's key.
+    /// Text shown in the empty search of the records.
     pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
         self.spec.record.field.set_placeholder(placeholder.into());
         self
@@ -342,8 +342,7 @@ impl<R: Model> MorphToSelectType<R> {
         }
     }
 
-    /// Sets the label that the user picks the type by, as words or a key of the application's
-    /// [`Catalog`](crate::i18n::Catalog).
+    /// Sets the label that the user picks the type by.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into());
         self

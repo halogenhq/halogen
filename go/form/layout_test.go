@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -241,11 +241,9 @@ func TestALayoutAndAFieldSpanColumnsByTheContainersSize(t *testing.T) {
 }
 
 func TestACalloutsHeadingAndDescriptionReadACatalogInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("portal", "sign_up.heading", "sign_up.notice").
-		Messages("en", []byte(`{"sign_up.heading": "Write for us", "sign_up.notice": "An editor adds you to the titles you write for."}`)).
-		Messages("vi", []byte(`{"sign_up.heading": "Cộng tác viết bài", "sign_up.notice": "Biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho."}`))
+	catalog := langtest.Words{"Write for us": "Cộng tác viết bài", "An editor adds you to the titles you write for.": "Biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho."}
 	bound, err := bindForm(t, func(*story) *form.Form {
-		return form.New(form.NewCallout(catalog.Label("sign_up.heading")).Description(catalog.Label("sign_up.notice")))
+		return form.New(form.NewCallout("Write for us").Description("An editor adds you to the titles you write for."))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -253,7 +251,7 @@ func TestACalloutsHeadingAndDescriptionReadACatalogInEachRequest(t *testing.T) {
 	if got := component(t, bound, 0); got["heading"] != "Write for us" || got["description"] != "An editor adds you to the titles you write for." {
 		t.Errorf("the callout at boot is %v", got)
 	}
-	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	adjusted, err := bind.Adjust(catalog.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,11 +262,9 @@ func TestACalloutsHeadingAndDescriptionReadACatalogInEachRequest(t *testing.T) {
 }
 
 func TestAnEmptyStatesWordsReadACatalogInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("forge", "none", "next").
-		Messages("en", []byte(`{"none": "No sponsor yet", "next": "Add a sponsor block."}`)).
-		Messages("vi", []byte(`{"none": "Chưa có nhà tài trợ", "next": "Hãy thêm khối nhà tài trợ."}`))
+	catalog := langtest.Words{"No sponsor yet": "Chưa có nhà tài trợ", "Add a sponsor block.": "Hãy thêm khối nhà tài trợ."}
 	bound, err := bindForm(t, func(*story) *form.Form {
-		return form.New(form.NewEmptyState(catalog.Label("none")).Description(catalog.Label("next")))
+		return form.New(form.NewEmptyState("No sponsor yet").Description("Add a sponsor block."))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -277,7 +273,7 @@ func TestAnEmptyStatesWordsReadACatalogInEachRequest(t *testing.T) {
 		"en": {"No sponsor yet", "Add a sponsor block."},
 		"vi": {"Chưa có nhà tài trợ", "Hãy thêm khối nhà tài trợ."},
 	} {
-		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		adjusted, err := bind.Adjust(catalog.In(t, locale), bound.Adjustments, bound.Schema)
 		if err != nil {
 			t.Fatal(err)
 		}

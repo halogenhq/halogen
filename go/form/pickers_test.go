@@ -1,7 +1,6 @@
 package form_test
 
 import (
-	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"reflect"
@@ -13,8 +12,8 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -137,13 +136,11 @@ func TestEachEndOfADateRangeTakesALabelOfItsOwn(t *testing.T) {
 		t.Errorf("the ends are named %q, not after their columns", got)
 	}
 
-	ends := i18n.NewCatalog("ends", "from", "to").
-		Messages("en", []byte(`{"from": "From", "to": "To"}`)).
-		Messages("vi", []byte(`{"from": "Từ", "to": "Đến"}`))
+	ends := langtest.Words{"From": "Từ", "To": "Đến"}
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
-		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt).StartLabel(ends.Label("from")).EndLabel(ends.Label("to")))
+		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt).StartLabel("From").EndLabel("To"))
 	})
-	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	adjusted, err := bind.Adjust(ends.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +153,7 @@ func TestEachEndOfADateRangeTakesALabelOfItsOwn(t *testing.T) {
 	if len(children) != 2 || children[0].Label != "Từ" || children[1].Label != "Đến" {
 		t.Errorf("the ends read %+v in vi", children)
 	}
-	vi := i18n.WithLocale(context.Background(), "vi")
+	vi := ends.In(t, "vi")
 	if got := []string{bound.Inputs[0].AttributeIn(vi), bound.Inputs[1].AttributeIn(vi)}; !slices.Equal(got, []string{"từ", "đến"}) {
 		t.Errorf("the validation messages name the ends %q in vi", got)
 	}

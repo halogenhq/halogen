@@ -36,20 +36,20 @@ type Formatter[S any] struct {
 	format    schema.TextFormat
 	rendering rendering
 	problems  []error
-	// The catalog's labels of the prefix and the suffix by their prop, which each request reads in its locale.
+	// The labels of the prefix and the suffix by their prop, which each request reads in its locale.
 	texts map[string]*i18n.Label
-	// The catalog's labels of the values, by their JSON.
+	// The labels of the values, by their JSON.
 	labels messages.Labels
 }
 
-// Texts returns the catalog's labels of f's prefix and suffix by their prop,
+// Texts returns the labels of f's prefix and suffix by their prop,
 // nil for words, which the column or the entry reads in each request's
 // locale.
 func Texts[S any](f *Formatter[S]) map[string]*i18n.Label {
 	return f.texts
 }
 
-// ValueLabels returns the catalog's labels among those of f's values, by
+// ValueLabels returns the labels among those of f's values, by
 // their JSON, which the column or the entry reads in each request's locale.
 func ValueLabels[S any](f *Formatter[S]) messages.Labels {
 	return f.labels
@@ -157,8 +157,8 @@ func (f *Formatter[S]) Colors(colors ...schema.ValueColor) S {
 }
 
 // Labels shows a label in place of each value that labels name, as
-// table.ValueLabel("published", "Live") gives one. A catalog's label reads in
-// the request's locale. A later label of a value replaces the earlier one.
+// table.ValueLabel("published", "Live") gives one. A later label of a
+// value replaces the earlier one.
 func (f *Formatter[S]) Labels(labels ...i18n.ValueLabel) S {
 	f.format.Labels = bind.AddLabels(f.format.Labels, &f.labels, labels)
 
@@ -333,8 +333,7 @@ func (f *Formatter[S]) Locale(locale string) S {
 	return f.self
 }
 
-// Prefix shows prefix before the value, such as a currency sign: words, or
-// a catalog's label, which reads in the request's locale.
+// Prefix shows prefix before the value, such as a currency sign.
 func (f *Formatter[S]) Prefix[T i18n.Words](prefix T) S {
 	var words string
 	f.setText("prefix", &words, any(prefix))
@@ -343,8 +342,7 @@ func (f *Formatter[S]) Prefix[T i18n.Words](prefix T) S {
 	return f.self
 }
 
-// Suffix shows suffix after the value, such as a unit: words, or a
-// catalog's label.
+// Suffix shows suffix after the value, such as a unit.
 func (f *Formatter[S]) Suffix[T i18n.Words](suffix T) S {
 	var words string
 	f.setText("suffix", &words, any(suffix))

@@ -1,9 +1,8 @@
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, ModelResource, Notification};
 use laravel::auth::Access;
+use laravel::lang;
 
-use crate::admin::newsroom::Newsroom;
-use crate::models::{Post, PostPolicy, Records, Stage, User};
+use crate::models::{Post, PostPolicy, Stage, User};
 
 /// Hands a draft to the editors: its stage moves from Draft to In review, where an editor picks it up. One action of
 /// every resource of the posts, written once: writers run it from a draft's row on Posts in `/admin`, and from the
@@ -18,9 +17,9 @@ impl SubmitForReview {
     pub(in crate::admin) fn access(user: &User, post: &Post) -> Access {
         match post.stage {
             Stage::Draft => PostPolicy::update(user, post),
-            Stage::InReview => Access::deny(Records::AlreadyInReview.message()),
-            Stage::Pitch => Access::deny(Records::PitchCommissioned.message()),
-            Stage::Ready => Access::deny(Records::AlreadyReviewed.message()),
+            Stage::InReview => Access::deny(lang::get!("The post is already in review.")),
+            Stage::Pitch => Access::deny(lang::get!("An editor commissions a pitch before it's written.")),
+            Stage::Ready => Access::deny(lang::get!("The post is already reviewed.")),
         }
     }
 }
@@ -30,9 +29,11 @@ impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview 
 
     fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {
         definition
-            .label(Newsroom::SubmitForReview)
+            .label("Submit for review")
             .requires_confirmation()
-            .modal_description_with(|post| Newsroom::SubmitForReviewDescription.message_with(&[("title", &post.title)]))
+            .modal_description_with(|post| {
+                lang::get!("The editors review “:title” before it's published.", title = post.title)
+            })
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
@@ -42,7 +43,7 @@ impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview 
     async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         post.update().stage(Stage::InReview).await?;
         Ok(ActionResult::success(
-            Notification::new(Newsroom::SentForReview.message()).body(post.title.clone()),
+            Notification::new(lang::get!("Sent for review.")).body(post.title.clone()),
         ))
     }
 }

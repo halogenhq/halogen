@@ -50,7 +50,10 @@ impl<U> AnyPanel<U> {
     }
 
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
-        i18n::replace(self.localization.translator.message(&i18n::locale(), key), replacements)
+        i18n::replace(
+            &self.localization.translator.message(&i18n::locale(), key),
+            replacements,
+        )
     }
 
     pub(crate) fn trans_choice(&self, key: &str, count: usize) -> String {
@@ -59,7 +62,7 @@ impl<U> AnyPanel<U> {
             .localization
             .translator
             .plural_message(&i18n::locale(), key, counted);
-        i18n::replace(message, &[("count", &count)])
+        i18n::replace(&message, &[("count", &count)])
     }
 
     // Where the browser loads the messages of the request's locale, at their hash. The panel's path holds no tenant, so

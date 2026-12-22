@@ -1,7 +1,6 @@
 package halogen
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -19,7 +19,7 @@ func TestARunThatDidPartOfItsWorkShowsAWarningThatListsItsSteps(t *testing.T) {
 	if problems := panel.languages.boot(); len(problems) > 0 {
 		t.Fatal(problems)
 	}
-	ctx := i18n.WithLocale(context.Background(), i18n.English)
+	ctx := langtest.Words{}.In(t, i18n.English)
 	partial := &bind.Partial{
 		Completed:  []bind.Step{{Label: i18n.LabelOf("Emailed the readers")}},
 		Incomplete: []bind.Step{{Label: i18n.LabelOf("Posted to the partner feed"), Reason: i18n.LabelOf("The feed is down")}},

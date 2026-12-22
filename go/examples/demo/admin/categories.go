@@ -8,7 +8,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -25,9 +24,9 @@ import (
 // leaves the field.
 func Categories() *Resource[models.Category] {
 	return panels.NewResource[models.Category]().
-		ModelLabel(newsroom.Words.Label("categories.model")).
-		PluralModelLabel(newsroom.Words.Label("categories.plural")).
-		NavigationLabel(newsroom.Words.Label("categories.navigation")).
+		ModelLabel("category").
+		PluralModelLabel("categories").
+		NavigationLabel("Categories").
 		TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
 		Simple().
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
@@ -48,12 +47,12 @@ func Categories() *Resource[models.Category] {
 					UniqueWhere(func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
 						return query.WhereNull("parent_id")
 					}).
-					ValidationMessage(form.RuleKindUnique, newsroom.Words.Label("categories.name_taken")),
+					ValidationMessage(form.RuleKindUnique, "A top-level category already has this :attribute."),
 				form.NewTextInput(&c.Slug).
 					DeriveFrom(&c.Name, schema.DeriveTransformSlug).
-					Hint(newsroom.Words.Label("categories.slug_hint")).
+					Hint("Follows the name until you edit it").
 					// A renamed section takes a slug of its new name again.
-					HintAction(action.NewSetClientAction(newsroom.Words.Label("categories.generate_slug"), &c.Slug, &c.Name, schema.DeriveTransformSlug)).
+					HintAction(action.NewSetClientAction("Generate from name", &c.Slug, &c.Name, schema.DeriveTransformSlug)).
 					Prefix("/categories/").
 					Required().
 					MaxLength(255).
@@ -68,14 +67,14 @@ func Categories() *Resource[models.Category] {
 				// which leaves out the section itself and refuses those under
 				// it.
 				form.NewTreeSelect(&c.ParentID, &c.Parent, "name", "parent_id").
-					Label(newsroom.Words.Label("categories.parent")).
+					Label("Parent").
 					IgnoreRecord(),
 				// The website's theme holds a palette of accents, which a new
 				// section picks from.
 				form.NewColorPicker(&c.Color).
 					Swatches("#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777").
-					HelperText(newsroom.Words.Label("categories.color_help")),
-				form.NewIconPicker(&c.Icon).HelperText(newsroom.Words.Label("categories.icon_help")),
+					HelperText("The section's accent on the website."),
+				form.NewIconPicker(&c.Icon).HelperText("Shown beside the section in the website's menu."),
 			)
 		}).
 		// The section's icon leads its row, as in the website's menu. Its
@@ -89,9 +88,9 @@ func Categories() *Resource[models.Category] {
 				table.NewIconColumn(&c.Icon),
 				table.NewTextColumn(&c.Name).Sortable().Searchable(),
 				table.NewTextColumn(&c.Slug),
-				table.NewColorColumn(&c.Color).Label(newsroom.Words.Label("categories.accent")).Copyable(),
-				table.NewCountTextColumn(&c.Posts).Label(newsroom.Words.Label("categories.posts")).Sortable(),
-				table.NewSparklineColumn(&c.Posts, "published_at").Per(schema.IntervalWeek).Last(12).Label(newsroom.Words.Label("categories.posts_per_week")),
+				table.NewColorColumn(&c.Color).Label("Accent").Copyable(),
+				table.NewCountTextColumn(&c.Posts).Label("Posts").Sortable(),
+				table.NewSparklineColumn(&c.Posts, "published_at").Per(schema.IntervalWeek).Last(12).Label("Posts per week"),
 			).ClientSide().
 				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).
 				Reorderable(&c.Position)

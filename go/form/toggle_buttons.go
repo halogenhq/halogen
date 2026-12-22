@@ -95,8 +95,7 @@ func (t *ToggleButtons) Icons(icons map[string]schema.Icon) *ToggleButtons {
 	return t
 }
 
-// Tooltips explains the button of each option of their values in a
-// tooltip: words, or a catalog's label, which reads in the request's locale.
+// Tooltips explains the button of each option of their values in a tooltip.
 func (t *ToggleButtons) Tooltips[T i18n.Words](given map[string]T) *ToggleButtons {
 	t.tooltips = optionTextsOf("tooltips", given)
 

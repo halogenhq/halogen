@@ -56,8 +56,8 @@ type recordPage struct {
 	visibleFor, submitFor *users.Named
 }
 
-// NewRecordPage returns the record page titled title, words or a catalog's
-// label, at the slug that the naming rule gives the title's words.
+// NewRecordPage returns the record page titled title, at the slug that the
+// naming rule gives the title's words.
 func (Typed[U]) NewRecordPage[D, M any, T i18n.Words](title T) *RecordPage[D, M, U] {
 	page := NewPage[D](title, func() auth.Ability[U] {
 		return func(context.Context, *U) error { return nil }
@@ -76,7 +76,7 @@ func (rp *RecordPage[D, M, U]) Slug(slug string) *RecordPage[D, M, U] {
 }
 
 // NavigationLabel sets the text of the page's item in the record's
-// sub-navigation, in place of its title: words, or a catalog's label.
+// sub-navigation, in place of its title.
 func (rp *RecordPage[D, M, U]) NavigationLabel[T i18n.Words](label T) *RecordPage[D, M, U] {
 	rp.engine.label, rp.engine.labelKey = messages.WordsOf(label)
 
@@ -98,8 +98,7 @@ func (rp *RecordPage[D, M, U]) MaxContentWidth(width schema.Width) *RecordPage[D
 	return rp
 }
 
-// SubmitLabel sets the text of the form's submit button: words, or a
-// catalog's label.
+// SubmitLabel sets the text of the form's submit button.
 func (rp *RecordPage[D, M, U]) SubmitLabel[T i18n.Words](label T) *RecordPage[D, M, U] {
 	rp.page.SubmitLabel(label)
 

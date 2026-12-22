@@ -217,9 +217,9 @@ In `RequestContext`, set the locale, handle a remembered login and resolve appea
 
 Change `packages/core/lang/en.json` and `packages/core/lang/vi.json` together. Include accessible names and check the interpolation variables in both locales. CI copies the catalogs to `rust/halogen/resources/lang/` and `go/internal/lang/`. See `i18n/mod.rs` for the Rust embeds. A host can offer `vi` directly and override individual messages with `Panel::translations`. The Forge's overrides live in `rust/examples/demo/resources/lang/overrides/`.
 
-For application labels, register a typed catalog with `Panel::catalog`. Supply panel-specific translations with `catalog_translations`. Cover all panel locales in the host. A plugin supplies English and can fall back to it for a locale it omits. Check every supplied locale for missing keys at boot. Ship complete English and Vietnamese catalogs for official plugins.
+An application's and a plugin's own words are translated by Laravel's `lang/<locale>.json` files, by their English text. A plugin registers its directory with `app.translations(laravel::embed!("lang"))` in its service provider. Official plugins ship `lang/vi.json`.
 
-Retain each `Label` until the request resolves it. Enter `AnyPanel::translating` for browser requests, API and MCP calls and queued jobs. This task scope lets `Label::text` and `Catalog::message` use the active overrides without copying catalogs into jobs. Carry the translations into a spawned future with `i18n::carrying_translations` and through a stream with `i18n::carrying_translations_through`.
+Retain each `Label` until the request resolves it. Enter `AnyPanel::translating` for browser requests, API and MCP calls and queued jobs. This task scope lets `Label::text` use the active overrides without copying catalogs into jobs. It also sets the framework's locale, so `lang::get!`, a mail and a dispatched job follow the panel. Carry the translations into a spawned future with `i18n::carrying_translations` and through a stream with `i18n::carrying_translations_through`.
 
 ### Crossing a queue
 

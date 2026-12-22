@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
+	"go.laravel.com/lang"
 	"go.laravel.com/schedule"
 
 	"halogenhq.dev/halogen/console"
@@ -20,6 +21,7 @@ import (
 	"demo/database/migrations"
 	"demo/database/seeders"
 	"demo/handlers/login"
+	"demo/lang"
 	"demo/models"
 	"demo/resources"
 	"demo/routes"
@@ -43,16 +45,17 @@ func Options() laravel.Options {
 		Configure: func(cfg *config.Config, _ *config.Env) {
 			cfg.Filesystems.Disks["backups"] = config.LocalDisk{Root: "storage/app/backups"}
 		},
-		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
-		Migrations: migrations.All,
-		Morphs:     []any{models.Post{}, models.Meetup{}},
-		Seeders:    seeders.All,
-		Views:      resources.Views,
-		Services:   laravel.BuildServices(services.New),
-		Packages:   []laravel.Package{console.New[models.User](), admin.MediaLibrary(), panel, admin.NewPersonas(panel), write.Panel()},
-		Schedule:   tasks,
-		Listeners:  append(admin.Listeners(), laravel.Listen(login.WatchForGuesses)),
-		Jobs:       []any{admin.ReindexPost{}, admin.SendIssueEmail{}, login.WarnOfGuesses{}},
+		Drivers:      []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
+		Migrations:   migrations.All,
+		Morphs:       []any{models.Post{}, models.Meetup{}},
+		Seeders:      seeders.All,
+		Views:        resources.Views,
+		Services:     laravel.BuildServices(services.New),
+		Packages:     []laravel.Package{console.New[models.User](), admin.MediaLibrary(), panel, admin.NewPersonas(panel), write.Panel()},
+		Translations: lang.Files,
+		Schedule:     tasks,
+		Listeners:    append(admin.Listeners(), laravel.Listen(login.WatchForGuesses)),
+		Jobs:         []any{admin.ReindexPost{}, admin.SendIssueEmail{}, login.WarnOfGuesses{}},
 	}
 }
 

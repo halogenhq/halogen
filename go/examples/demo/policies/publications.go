@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"demo/models"
 
@@ -22,5 +23,5 @@ func publishes(ctx context.Context, user *models.User) error {
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.publisher_admins"))
+	return auth.Deny(lang.Get(ctx, "The publisher's admins look after its titles."))
 }

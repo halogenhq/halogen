@@ -13,7 +13,7 @@ use super::spec::EntryPeek;
 use super::{EntryBase, EntryRelationSpec, EntrySpec, Peek, PeekSpec, entry, entry_component, form_entry};
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
-use crate::i18n::{self, CatalogLabels, Label};
+use crate::i18n::{self, KeyLabels, Label};
 use crate::model_column::{
     DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationValue, StandardCode, Text, TimeOfDay,
 };
@@ -57,7 +57,7 @@ struct TextEntrySpec {
     builtin: schema::TextEntry,
     prefix: Option<Label>,
     suffix: Option<Label>,
-    labels: CatalogLabels<Value>,
+    labels: KeyLabels<Value>,
     relation: Option<(TypeId, &'static str)>,
     aggregate: Option<(TypeId, RelationValue)>,
     rendering: Option<Rendering>,
@@ -278,7 +278,7 @@ impl<M, V, S> TextEntry<M, V, S> {
                 builtin: schema::TextEntry::default(),
                 prefix: None,
                 suffix: None,
-                labels: CatalogLabels::default(),
+                labels: KeyLabels::default(),
                 relation,
                 aggregate: None,
                 rendering: None,
@@ -359,9 +359,8 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Shows each value as a label, as in `[("draft", "Draft"), ("review", "In review")]`, or
-    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A catalog's
-    /// key reads in the request's locale. A value without one shows as it is. A later label for the
-    /// same value replaces the earlier one.
+    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A value
+    /// without one shows as it is. A later label for the same value replaces the earlier one.
     ///
     /// # Panics
     ///

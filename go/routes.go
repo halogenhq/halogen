@@ -40,10 +40,10 @@ func (p *panel) routes(route *routing.Router) {
 	// Each is a route without a wildcard, which a ServeMux refuses beside one
 	// that starts with {tenant}.
 	for _, locale := range p.languages.translator.Locales() {
-		catalog := p.languages.modules[locale]
-		route.Get(p.catalogPath(locale), catalog.Serve).Name("halogen." + p.id + ".lang." + locale)
+		serve := func(r *web.Request) *web.Response { return p.languages.module(r, locale).Serve(r) }
+		route.Get(p.catalogPath(locale), serve).Name("halogen." + p.id + ".lang." + locale)
 		if p.tenancy != nil && p.tenantOptions.domain != "" {
-			route.Domain(p.tenantOptions.domain).Get(p.catalogPath(locale), catalog.Serve)
+			route.Domain(p.tenantOptions.domain).Get(p.catalogPath(locale), serve)
 		}
 	}
 	// The browser fetches the manifest without the user's cookies.

@@ -340,8 +340,8 @@ struct IconSetReport {
     id: &'static str,
 }
 
-/// What `halogen:doctor` found: the panel's problems and each resource's, and the panel's plugins,
-/// themes and icon sets.
+/// What `halogen:doctor` found: the panel's problems and each resource's, the panel's plugins,
+/// themes and icon sets, and the words that its locales read in English.
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Report {
@@ -351,6 +351,16 @@ pub(crate) struct Report {
     themes: Vec<ThemeReport>,
     icon_sets: Vec<IconSetReport>,
     resources: Vec<ResourceReport>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    untranslated: Vec<LocaleReport>,
+}
+
+/// The words that one of the panel's locales reads in English, which the application's `lang` file of the locale
+/// lacks. They are advice, which counts as no problem.
+#[derive(Debug, Serialize)]
+struct LocaleReport {
+    locale: String,
+    words: Vec<String>,
 }
 
 impl Report {
@@ -381,7 +391,15 @@ impl PanelDoctor {
         let panel = Arc::clone(panel);
         Self(Arc::new(move || {
             let panel = Arc::clone(&panel);
-            Box::pin(async move { checkup(&panel).await })
+            Box::pin(async move {
+                let mut report = checkup(&panel).await?;
+                report.untranslated = panel
+                    .untranslated()
+                    .into_iter()
+                    .map(|(locale, words)| LocaleReport { locale, words })
+                    .collect();
+                Ok(report)
+            })
         }))
     }
 }
@@ -393,6 +411,7 @@ async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
         themes: themes(panel),
         icon_sets: icon_sets(panel),
         resources: Vec::new(),
+        untranslated: Vec::new(),
     };
     for resource in &panel.resources {
         report.resources.push(resource_report(resource.as_ref()).await?);
@@ -751,7 +770,7 @@ pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) 
 
 /// Check each panel: each resource against its model's table, with the policy method of each
 /// ability, and the panel's defaults that are unsafe outside local development, and list its
-/// plugins and themes. It reports and fails only with `--strict`.
+/// plugins, its themes and the words that each of its locales lacks a translation of. It reports and fails only with `--strict`.
 #[command("halogen:doctor")]
 pub(crate) async fn doctor(
     panels: Inject<Panels>,
@@ -876,6 +895,16 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
                     .map(|policy| [policy.ability, policy.method.as_str()]),
             );
             report_findings(console, &resource.findings);
+        }
+        for LocaleReport { locale, words } in &report.untranslated {
+            console.new_line();
+            console.info(format!(
+                "Words without a translation in `lang/{}.json`",
+                locale.replace('-', "_")
+            ));
+            for words in words {
+                console.line(words);
+            }
         }
         console.new_line();
     }

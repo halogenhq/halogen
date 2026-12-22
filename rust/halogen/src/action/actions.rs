@@ -157,7 +157,7 @@ impl<R: ModelResource> Actions<R> {
     /// actions
     ///     .in_panel::<Admin>(|actions| actions.add::<SubmitForReview>())
     ///     .in_panel::<Write>(|actions| {
-    ///         actions.add_with::<SubmitForReview>(|action| action.label(Portal::SubmitForReview).button())
+    ///         actions.add_with::<SubmitForReview>(|action| action.label("Submit for review").button())
     ///     })
     /// ```
     ///

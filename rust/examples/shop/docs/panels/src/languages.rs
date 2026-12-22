@@ -116,81 +116,32 @@ pub mod offer_choice_languages {
     //#endregion panels/languages/7
 }
 
-pub mod label_own_fields_catalog {
-    //#region panels/languages/9
-    use halogen::i18n::Catalog;
+pub mod translate_own_texts {
+    use crate::models::Product;
     use halogen::table::{Table, TextColumn};
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        //#region panels/languages/9
+        table.columns((TextColumn::new(Product::stock).label("In stock"),))
+        //#endregion panels/languages/9
+    }
+}
+
+pub mod read_texts {
+    //#region panels/languages/10
+    use laravel::lang;
 
     use crate::models::Product;
 
-    /// The words that Shop's pages show beside Halogen's messages.
-    #[derive(Clone, Copy, Catalog)]
-    #[catalog(
-        en = r#"{
-            "in_stock": "In stock",
-            "low_stock.one": ":count unit left",
-            "low_stock.other": ":count units left"
-        }"#,
-        es = r#"{
-            "in_stock": "En existencias",
-            "low_stock.one": "Queda :count unidad",
-            "low_stock.other": "Quedan :count unidades"
-        }"#
-    )]
-    pub enum ShopText {
-        #[key("in_stock")]
-        Stock,
-        LowStock,
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::stock).label(ShopText::Stock),))
-    }
-    //#endregion panels/languages/9
-}
-
-pub mod label_own_fields_catalog_2 {
-    use halogen::i18n::Catalog;
-    #[derive(Clone, Copy, Catalog)]
-    #[catalog(
-        en = r#"{ "low_stock.one": ":count unit left", "low_stock.other": ":count units left" }"#,
-        es = r#"{ "low_stock.one": "Queda :count unidad", "low_stock.other": "Quedan :count unidades" }"#
-    )]
-    pub enum ShopText {
-        LowStock,
-    }
-    //#region panels/languages/10
     /// "1 unit left" or "3 units left" in English, "Queda 1 unidad" or "Quedan 3 unidades" in
     /// Spanish.
-    pub fn low_stock(units: u64) -> String {
-        ShopText::LowStock.message_count(units, &[])
+    pub fn low_stock(units: i64) -> String {
+        lang::choice!(units, ":count unit left", ":count units left")
+    }
+
+    pub fn sku(product: &Product) -> String {
+        lang::get!("SKU :code", code = product.sku)
     }
     //#endregion panels/languages/10
-}
-
-pub mod register_every_used_catalog {
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-    use halogen::Panel;
-    use halogen::i18n::Catalog;
-    use halogen_react::React;
-    #[derive(Clone, Copy, Catalog)]
-    #[catalog(
-        en = r#"{ "in_stock": "In stock" }"#,
-        es = r#"{ "in_stock": "En existencias" }"#
-    )]
-    pub enum ShopText {
-        #[key("in_stock")]
-        Stock,
-    }
-    pub fn panel() -> Panel<User> {
-        //#region panels/languages/11
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .translations("es", r#"{ "resources.created": "Creado." }"#)
-            .catalog::<ShopText>()
-        //#endregion panels/languages/11
-    }
 }
 
 pub mod name_columns {
@@ -373,65 +324,16 @@ pub mod option_preferred_locale {
 }
 
 pub mod fill_placeholders {
-    //#region panels/languages/catalog-label-with
-    use halogen::i18n::{Catalog, Label};
+    //#region panels/languages/label-with
+    use halogen::i18n::Label;
 
     use crate::models::Product;
 
-    #[derive(Clone, Copy, Catalog)]
-    #[catalog(
-        en = r#"{
-            "sku": "SKU :code",
-            "low_stock.one": ":count unit left",
-            "low_stock.other": ":count units left"
-        }"#,
-        es = r#"{
-            "sku": "Referencia :code",
-            "low_stock.one": "Queda :count unidad",
-            "low_stock.other": "Quedan :count unidades"
-        }"#
-    )]
-    pub enum StockText {
-        Sku,
-        LowStock,
-    }
-
-    /// The labels that a page translates as it renders.
-    pub fn labels(product: &Product) -> [Label; 2] {
+    pub fn labels(product: &Product, units: u64) -> [Label; 2] {
         [
-            Label::with(StockText::Sku, &[("code", &product.sku)]),
-            Label::count(StockText::LowStock, 3, &[]),
+            Label::with("SKU :code", &[("code", &product.sku)]),
+            Label::count(units, ":count unit left", ":count units left", &[]),
         ]
     }
-    //#endregion panels/languages/catalog-label-with
-
-    //#region panels/languages/catalog-message-with
-    pub fn sku(product: &Product) -> String {
-        StockText::Sku.message_with(&[("code", &product.sku)])
-    }
-    //#endregion panels/languages/catalog-message-with
-}
-
-pub mod reword_plugin_catalog {
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-    use halogen::Panel;
-    use halogen::i18n::Catalog;
-    use halogen_react::React;
-    #[derive(Clone, Copy, Catalog)]
-    #[catalog(en = r#"{ "reorder": "Reorder at" }"#)]
-    pub enum StockAlertsText {
-        Reorder,
-    }
-    pub fn panel() -> Panel<User> {
-        //#region panels/languages/catalog-translations
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .catalog::<StockAlertsText>()
-            .catalog_translations::<StockAlertsText>(
-                "vi",
-                r#"{ "reorder": "Nhập thêm khi còn" }"#,
-            )
-        //#endregion panels/languages/catalog-translations
-    }
+    //#endregion panels/languages/label-with
 }

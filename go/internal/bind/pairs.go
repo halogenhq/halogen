@@ -23,7 +23,7 @@ func AddColors(colors, added []schema.ValueColor) []schema.ValueColor {
 }
 
 // AddLabels adds each of added to labels, in place of an earlier label of
-// its value, in its words as they read at boot, and keeps a catalog's label
+// its value, in its words as they read at boot, and keeps the labels
 // in keys, by its value's JSON, for each request to read in its locale.
 func AddLabels(labels []schema.ValueLabel, keys *messages.Labels, added []i18n.ValueLabel) []schema.ValueLabel {
 	for _, label := range added {

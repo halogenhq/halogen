@@ -102,8 +102,8 @@ func (g *ActionGroup) bindAction(target bind.ActionTarget) (bind.ActionItem, err
 	if g.maxHeight > 0 {
 		group.Schema.MaxHeight = &g.maxHeight
 	}
-	if g.catalogLabel != nil {
-		group.LabelFunc = g.catalogLabel.Message
+	if g.labelKey != nil {
+		group.LabelFunc = g.labelKey.Message
 	}
 	if g.tooltipKey != nil {
 		group.TooltipFunc = g.tooltipKey.Message

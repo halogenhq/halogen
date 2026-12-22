@@ -1,11 +1,10 @@
 use halogen::action::PanelAction;
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 use laravel::db;
+use laravel::lang;
 
-use crate::admin::newsroom::Newsroom;
-use crate::models::{Post, PostPolicy, Publication, Records, User};
+use crate::models::{Post, PostPolicy, Publication, User};
 
 /// Deletes the writer's own drafts of the current title at once, after they confirm, as when they start their
 /// pitches over. Their published posts stay.
@@ -17,18 +16,18 @@ impl PanelAction<User> for ClearMyDrafts {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label(Newsroom::ClearMyDrafts)
+            .label("Clear my drafts")
             .icon(Icon::Trash)
             .color(Color::Danger)
             .requires_confirmation()
-            .modal_description(Newsroom::ClearMyDraftsDescription)
+            .modal_description("Your unpublished posts are deleted. Your published posts stay.")
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
         Ok(if user.role.is_writer() {
             Access::allow()
         } else {
-            Access::deny(Records::WritersKeepDrafts.message())
+            Access::deny(lang::get!("Only writers keep drafts here."))
         })
     }
 
@@ -52,8 +51,10 @@ impl PanelAction<User> for ClearMyDrafts {
             Ok(count)
         })
         .await?;
-        Ok(ActionResult::success(
-            Newsroom::DraftsCleared.message_count(count as u64, &[]),
-        ))
+        Ok(ActionResult::success(lang::choice!(
+            count,
+            "Deleted :count draft.",
+            "Deleted :count drafts."
+        )))
     }
 }

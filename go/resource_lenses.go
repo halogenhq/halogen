@@ -63,8 +63,7 @@ func (Typed[U]) NewLens[M any](name string) *Lens[M, U] {
 	return &Lens[M, U]{&lens{name: name, label: label}}
 }
 
-// Label sets the lens's name in the sub-navigation and over its table:
-// words, or a catalog's label, which reads in the request's locale.
+// Label sets the lens's name in the sub-navigation and over its table.
 func (l *Lens[M, U]) Label[T i18n.Words](label T) *Lens[M, U] {
 	l.engine.label, l.engine.labelKey = messages.WordsOf(label)
 

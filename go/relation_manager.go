@@ -129,8 +129,7 @@ func (createAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: bind.NewBuiltinAction(bind.BuiltinCreate, bind.ActionPage)}, nil
 }
 
-// Title sets the text of the manager's tab and heading: words, or a
-// catalog's label, which reads in the request's locale.
+// Title sets the text of the manager's tab and heading.
 func (m *RelationManager[O, R, U]) Title[T i18n.Words](title T) *RelationManager[O, R, U] {
 	m.engine.title, m.engine.titleKey = messages.WordsOf(title)
 
@@ -1095,9 +1094,8 @@ type RelationGroup struct {
 	managers []RelationManagerItem
 }
 
-// NewRelationGroup returns a tab that says label, words or a catalog's
-// label, which reads in the request's locale, named for its words in en in
-// kebab case by the contract's naming rule, as "Writing work" is
+// NewRelationGroup returns a tab that says label,, named for its words in en
+// in kebab case by the contract's naming rule, as "Writing work" is
 // writing-work, holding managers.
 func NewRelationGroup[T i18n.Words](label T, managers ...RelationManagerItem) *RelationGroup {
 	words, key := messages.WordsOf(label)

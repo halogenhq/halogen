@@ -35,14 +35,15 @@ Open `http://localhost:8001/admin`. Admins and editors need a code as well as th
 | Path | What it holds |
 |---|---|
 | `bootstrap/app.go` | The application: its drivers, the panels, the plugin, the jobs and Halogen's commands |
-| `admin` | The staff's panel: its resources, pages, actions, widgets and catalog |
-| `write` | The contributors' portal, its sign-up and its catalog |
+| `admin` | The staff's panel: its resources, pages, actions and widgets |
+| `write` | The contributors' portal and its sign-up |
 | `models`, `policies` | The records, and what each role may do |
 | `stores` | Media, a record store over the articles' images |
 | `routes`, `handlers`, `events` | The website's home page, its login page, the email verification, a post's preview, a public post, the readers' comments and the 404 at any other address |
 | `services` | The application's own configuration, the address of the partners' feed |
 | `database/migrations`, `database/seeders` | The tables and the seed |
-| `resources` | The views of the website's pages and of the mails, and Halogen's messages in Vietnamese, a copy of the Rust Forge's |
+| `lang` | The magazine's own words in Vietnamese, a copy of the Rust Forge's |
+| `resources` | The views of the website's pages and of the mails, and the magazine's wording of Halogen's messages, a copy of the Rust Forge's |
 | `plugins/redirects` | The Redirects plugin with its migration, its embedded files and its tests |
 | `themes/forge` | The house style of both panels, a theme with the Rust Forge's stylesheet |
 | `tests` | The application's tests, a package for each area of the magazine |

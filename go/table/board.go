@@ -47,10 +47,9 @@ func NewBoard[V any](field *V) *Board {
 	return &Board{choice: NewSelectColumn(field)}
 }
 
-// Columns shows a column for each of values, such as each constant of an
-// enum type, in this order, headed by their Label method: words, or a
-// catalog's label, which reads in the request's locale. The board leaves
-// out the records of any other value.
+// Columns shows a column for each of values, such as each constant of an enum
+// type, in this order, headed by their Label method. The board leaves out the
+// records of any other value.
 func (b *Board) Columns[E form.Labeled[T], T i18n.Words](values ...E) *Board {
 	b.choice.EnumOptions(values...)
 	b.hasOnes = b.hasOnes || len(values) > 0
