@@ -437,7 +437,6 @@ func TestAListsLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
 	if err := hooks(resource).Boot(); err != nil {
 		t.Fatal(err)
 	}
-	ctx := laraveltest.New(t, laravel.Options{}).Context()
 	for locale, want := range map[string]string{"en": `"Entry"`, "vi": `"Bút toán"`} {
 		declared, err := hooks(resource).Declared(ledger.In(t, locale))
 		if err != nil {

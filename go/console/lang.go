@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 
@@ -43,8 +44,8 @@ func (*langCommand) Name() string { return "halogen:lang" }
 func (*langCommand) Description() string { return "Add Halogen's messages to a language file" }
 
 // Arguments declares LOCALE, the language to translate into.
-func (*langCommand) Arguments() []console.Argument {
-	return []console.Argument{{Name: "LOCALE", Description: "The language to translate into, such as es or pt_BR", Required: true}}
+func (*langCommand) Arguments() []laravel.Argument {
+	return []laravel.Argument{{Name: "LOCALE", Description: "The language to translate into, such as es or pt_BR", Required: true}}
 }
 
 // Run writes the language's file.

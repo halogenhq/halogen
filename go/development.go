@@ -11,8 +11,6 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/development"
-	"halogenhq.dev/halogen/internal/localize"
-	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/schema"
 )

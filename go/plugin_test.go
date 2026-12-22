@@ -8,8 +8,6 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/i18n"
-	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )

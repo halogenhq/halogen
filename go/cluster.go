@@ -363,7 +363,7 @@ func (p *panel) clusterProblems() []error {
 			name, group = member.sidebarPlace()
 		}
 		if group.English() != "" {
-			problems = append(problems, fmt.Errorf("halogen: %s joins the %s panel's cluster %q and the navigation group %q: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead", name, p.id, c.title, group.Key()))
+			problems = append(problems, fmt.Errorf("halogen: %s joins the %s panel's cluster %q and the navigation group %q: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead", name, p.id, c.title, group.English()))
 		}
 	}
 

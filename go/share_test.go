@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/table"
 )

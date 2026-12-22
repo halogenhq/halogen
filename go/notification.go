@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
+	"go.laravel.com/lang"
 	"go.laravel.com/notification"
 
 	"halogenhq.dev/halogen/databasenotifications"

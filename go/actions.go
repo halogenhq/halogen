@@ -12,7 +12,6 @@ import (
 	"sync"
 
 	"halogenhq.dev/halogen/action"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"

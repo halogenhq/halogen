@@ -13,7 +13,6 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"

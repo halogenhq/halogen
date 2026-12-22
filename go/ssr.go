@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"go.laravel.com/config"
+	"go.laravel.com/lang"
 
 	"halogenhq.dev/halogen/internal/ssr"
 )

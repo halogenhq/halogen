@@ -2,7 +2,6 @@ package halogen_test
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"

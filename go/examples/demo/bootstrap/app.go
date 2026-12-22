@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
-	"go.laravel.com/lang"
 	"go.laravel.com/schedule"
 
 	"halogenhq.dev/halogen/console"

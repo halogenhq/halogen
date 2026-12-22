@@ -366,7 +366,7 @@ var subscriberStatuses = []form.SelectOption{
 	form.Option(string(models.SubscriberStatusBounced), "Bounced"),
 }
 
-var locales = []form.SelectOption{languageOption("en"), languageOption("vi")}
+var locales = []form.SelectOption{form.Option("en", "English"), form.Option("vi", "Vietnamese")}
 
 func editions() []form.SelectOption {
 	options := make([]form.SelectOption, len(models.Editions))
