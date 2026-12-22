@@ -13,16 +13,10 @@ import { ComboboxList as ListPrimitive, type ComboboxQueryChangeReason } from '@
 import { useCallback, useId, useRef, useState } from 'react';
 import { fieldSurface } from '@/components/fields/control-state';
 import { CHECKBOX_ITEM, CheckboxMark, type FilterProps } from '@/components/filters/filter-select';
+import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
 import { PopupSearch } from '@/components/patterns/popup-search';
 import { Button } from '@/components/ui/button';
-import {
-    Combobox,
-    ComboboxContent,
-    ComboboxEmpty,
-    ComboboxItem,
-    ComboboxList,
-    ComboboxTrigger,
-} from '@/components/ui/combobox';
+import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
@@ -60,9 +54,11 @@ export function FilterCombobox({
     const summaryId = useId();
     const all: FilterOption = { value: '', label: placeholder(filter, t) };
     const withAll = (choices: FilterOption[]) => (multiple ? choices : [all, ...choices]);
-    const items = withAll(
-        remote ? [...options.filter((option) => option.value === EMPTY_OPTION), ...found.items] : options,
-    );
+    const items = !remote
+        ? withAll(options)
+        : query === ''
+          ? withAll([...options.filter((option) => option.value === EMPTY_OPTION), ...found.items])
+          : found.items;
     const virtual = items.length > VIRTUALIZE_THRESHOLD;
     const scroller = useRef<HTMLDivElement>(null);
     const [scrollTop, setScrollTop] = useState(0);
@@ -72,12 +68,18 @@ export function FilterCombobox({
         if (option?.offsetHeight) setRow(option.offsetHeight);
     }, []);
     const chosen = toList(value);
-    const empty =
+    const message =
         found.status === 'loading'
             ? t('forms.fields.select.searching')
             : found.status === 'error'
               ? t('forms.fields.select.failed')
               : t('forms.fields.select.empty');
+
+    // Beside "All" or what an earlier search found.
+    const noted =
+        remote &&
+        items.length > 0 &&
+        (found.status === 'error' || (found.status === 'loading' && found.items.length === 0 && !preloaded));
 
     const option = (choice: FilterOption, index?: number) => (
         <ComboboxItem
@@ -121,7 +123,7 @@ export function FilterCombobox({
                     label={t('table.filters.search', { label: filter.label })}
                     placeholder={t('table.filters.search', { label: filter.label })}
                 />
-                <ComboboxEmpty>{empty}</ComboboxEmpty>
+                <ComboboxEmpty>{message}</ComboboxEmpty>
                 {virtual ? (
                     <ListPrimitive
                         ref={scroller}
@@ -145,6 +147,7 @@ export function FilterCombobox({
                         {(choice: FilterOption) => option(choice)}
                     </ComboboxList>
                 )}
+                {noted && <ComboboxNote>{message}</ComboboxNote>}
             </ComboboxContent>
         </>
     );

@@ -1,19 +1,19 @@
 import { type Select, type SelectOption } from '@halogenhq/core';
-import { ComboboxClear, ComboboxInput, ComboboxStatus } from '@ui-sdk/react/combobox';
+import { ComboboxClear, ComboboxInput } from '@ui-sdk/react/combobox';
 import { type ListData } from '@ui-sdk/react/select';
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
-import { Fragment, type ComponentProps, type ReactNode, type RefObject } from 'react';
+import { Fragment, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { chipsBox, controlState, groupControlState } from '@/components/fields/control-state';
 import type { Choice, ListProps } from '@/components/fields/select';
 import { Icon } from '@/components/icon';
 import { ChipRemove } from '@/components/patterns/chip-remove';
+import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
 import { Button } from '@/components/ui/button';
 import {
     ComboboxChip,
     ComboboxChips,
     ComboboxChipsInput,
     ComboboxContent,
-    ComboboxEmpty,
     ComboboxGroup,
     ComboboxItem,
     ComboboxLabel,
@@ -264,12 +264,13 @@ export function Options({
                       )}
                 {create}
             </ComboboxList>
-            {total !== undefined && total > options.length && (
-                <ComboboxStatus className="border-t border-border px-2 py-1.5 text-xs text-muted-foreground">
+            {failed && options.length > 0 && <ComboboxNote>{messages.failed}</ComboboxNote>}
+            {!failed && total !== undefined && total > options.length && (
+                <ComboboxNote>
                     {(state) =>
                         state.loading ? null : t('forms.fields.select.showing', { count: state.count, total })
                     }
-                </ComboboxStatus>
+                </ComboboxNote>
             )}
         </ComboboxContent>
     );
