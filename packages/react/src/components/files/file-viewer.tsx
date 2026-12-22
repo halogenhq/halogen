@@ -26,6 +26,7 @@ import { useFileRefresh } from '@/components/files/file-refresh';
 import { DialogContent } from '@/components/patterns/dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -80,6 +81,8 @@ export function FileViewer({ files, index, open, onIndexChange, onClose, onClose
             onOpenChangeComplete={(next) => !next && onClosed()}
         >
             <DialogContent
+                // Out of the cell or the entry that opened it, whose styles cap an image.
+                container={body}
                 initialFocus="content"
                 className={cn(
                     'responsive-dialog modal gap-3 sm:max-w-5xl',

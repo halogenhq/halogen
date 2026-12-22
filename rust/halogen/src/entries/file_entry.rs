@@ -203,7 +203,9 @@ mod tests {
             ["the `body` entry lists files that it reads from no disk: add `disk(..)`"]
         );
         assert!(FileEntry::new(Post::BODY).disk("local").spec.problems().is_empty());
-        let linked = FileEntry::new(Post::BODY).disk("local").url_with(|_: &Post| "/posts".to_owned());
+        let linked = FileEntry::new(Post::BODY)
+            .disk("local")
+            .url_with(|_: &Post| "/posts".to_owned());
         assert_eq!(
             linked.spec.problems(),
             ["the `body` entry opens its files and links to a URL: remove its `url_with`"]

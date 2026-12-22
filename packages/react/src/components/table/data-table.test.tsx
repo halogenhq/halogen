@@ -432,7 +432,8 @@ describe('cards', () => {
         expect(card.querySelector('a[data-row-link]')).not.toBeNull();
         fireEvent.click(opener);
         await act(() => vi.dynamicImportSettled());
-        expect(screen.getByRole('dialog', { name: 'a.png' })).toBeTruthy();
+        // The card's styles cap an image, which a zoomed one passes.
+        expect(card.contains(screen.getByRole('dialog', { name: 'a.png' }))).toBe(false);
     });
 
     it("keeps the checkbox's room on a card that can't be selected, so that its lines start where the others' do", async () => {

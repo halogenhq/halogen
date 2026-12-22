@@ -92,7 +92,7 @@ pub(crate) async fn file_details(
     let read = async {
         let mut file = disk.read_stream(path).await?;
         let viewed = viewed_as(&head_of(&mut file).await?);
-        laravel::Result::Ok((file.metadata.size, viewed))
+        Ok::<_, laravel::Error>((file.metadata.size, viewed))
     };
     let (size, viewed) = match read.await {
         Ok((size, viewed)) => (Some(size), viewed),
@@ -220,8 +220,7 @@ pub(crate) struct PdfQuery {
 
 // The token is the authorization, as a signed URL's signature is, so the route has no session. Every refusal is the same
 // `404`. The file is read again, since another may have taken its path since the page showed.
-#[laravel::routing::debug_handler]
-pub(crate) async fn show_pdf(query: PdfQuery) -> laravel::Result<Response> {
+pub(crate) async fn show_pdf(Query(query): Query<PdfQuery>) -> laravel::Result<Response> {
     let not_found = || laravel::abort(404);
     let token = query
         .file
