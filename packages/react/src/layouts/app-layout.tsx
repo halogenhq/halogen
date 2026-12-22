@@ -41,6 +41,7 @@ import { useKeptList } from '@/hooks/use-kept-list';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
 import { useRouteFocus } from '@/hooks/use-route-focus';
+import { useScrolledPast } from '@/hooks/use-scrolled-past';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -93,11 +94,20 @@ function Shell({
     const heading = useRef<HTMLElement | null>(null);
     // Transfer focus from the placeholder only if the user left it there.
     const focused = useRef(false);
-    const headingRef = useCallback((node: HTMLElement | null) => {
-        if (!node) focused.current = heading.current === document.activeElement;
-        else if (focused.current) node.focus({ preventScroll: true });
-        heading.current = node;
-    }, []);
+    const [isHeadingPast, watchHeading] = useScrolledPast();
+    const headingRef = useCallback(
+        (node: HTMLElement) => {
+            if (focused.current) node.focus({ preventScroll: true });
+            heading.current = node;
+            const stop = watchHeading(node);
+            return () => {
+                focused.current = node === document.activeElement;
+                heading.current = null;
+                stop?.();
+            };
+        },
+        [watchHeading],
+    );
     const [palette, setPalette] = useState({ open: false, loaded: false });
     const [sheet, setSheet] = useState({ open: false, loaded: false });
     const openPalette = useCallback((open: boolean) => setPalette({ open, loaded: true }), []);
@@ -190,6 +200,7 @@ function Shell({
                             breadcrumbs={crumbs}
                             tabs={tabs}
                             place={place}
+                            isHeadingPast={isHeadingPast}
                             onSearch={search}
                         />
                     )}

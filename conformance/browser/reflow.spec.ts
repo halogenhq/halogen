@@ -488,6 +488,20 @@ test("a list's main action sits beside a phone's title, and a record's actions f
     await context.close();
 });
 
+test("a phone's top bar names the page once its heading has scrolled away", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin/forge/posts');
+    const heading = page.getByRole('heading', { level: 1, name: 'Posts' });
+    const name = page.getByRole('banner').getByText('Posts', { exact: true });
+    await expect(heading).toBeVisible();
+    await expect(name).toHaveCount(0);
+    await page.mouse.wheel(0, 600);
+    await expect(name).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 }), 'it is no second heading').toHaveCount(1);
+    await page.mouse.wheel(0, -600);
+    await expect(name).toHaveCount(0);
+});
+
 test("the comment queue's status and time sit level with each comment", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, 'moderator');

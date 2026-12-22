@@ -401,6 +401,49 @@ describe('the top navigation', () => {
     });
 });
 
+describe("the page's name in the top bar", () => {
+    let report: (entry: object) => void;
+
+    beforeEach(() => {
+        vi.stubGlobal(
+            'IntersectionObserver',
+            class {
+                observe = vi.fn();
+                disconnect = vi.fn();
+                constructor(callback: IntersectionObserverCallback) {
+                    report = (entry) => act(() => callback([entry as IntersectionObserverEntry], this as never));
+                }
+            },
+        );
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    const inBar = () => within(screen.getByRole('banner')).queryByText('Categories', { selector: '[aria-hidden]' });
+    const above = { isIntersecting: false, boundingClientRect: { height: 28, top: -40 } };
+
+    it('shows without its sidebar once the heading has scrolled under the bar, and is no second heading', () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        renderLayout('/admin/categories', {}, null, {}, []);
+        expect(inBar()).toBeNull();
+        report({ isIntersecting: false, boundingClientRect: { height: 28, top: 900 } });
+        expect(inBar(), 'the heading is further down').toBeNull();
+        report({ isIntersecting: false, boundingClientRect: { height: 0, top: 0 } });
+        expect(inBar(), 'a slow visit hides it').toBeNull();
+        report(above);
+        expect(inBar()).toBeTruthy();
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+        report({ isIntersecting: true, boundingClientRect: { height: 28, top: 80 } });
+        expect(inBar()).toBeNull();
+    });
+
+    it('stays out beside the open sidebar, whose item names the page', () => {
+        renderLayout('/admin/categories', {}, null, {}, []);
+        report(above);
+        expect(inBar()).toBeNull();
+    });
+});
+
 describe('the sidebar beside a docked side panel', () => {
     const state = () => screen.getByRole('complementary', { name: 'Sidebar' }).getAttribute('data-halogen-state');
     const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
