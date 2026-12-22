@@ -4,10 +4,10 @@ What an application does outside its requests, in a [Halogen](https://github.com
 
 ## Installation
 
-Add the module to your application:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-operations/go@main
+go get github.com/halogenhq/halogen-operations/go
 ```
 
 Say who sees the queued work and who changes it. The queue serves every tenant, so answer for your own staff:
@@ -59,7 +59,10 @@ On MySQL and MariaDB, the package's second migration fails, since it names a for
 
 ## Compatibility
 
-The module has no release yet, since it requires a commit of Halogen, which has no Go release yet. Both follow once Halogen tags it.
+| halogen | halogen-operations |
+|---|---|
+| 0.6 | 0.2 |
+| 0.5 | 0.1 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires.
 

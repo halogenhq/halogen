@@ -4,10 +4,10 @@ What an application does outside its requests, in a [Halogen](https://github.com
 
 ## Installation
 
-The crate has no release yet, so add it to your application from its repository:
+The crate requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-cargo add halogen-operations --git https://github.com/halogenhq/halogen-operations
+cargo add halogen-operations
 ```
 
 Say who sees the queued work and who changes it. The queue serves every tenant, so answer for your own staff:
@@ -90,6 +90,7 @@ Run `schedule-monitor:sync` after each deploy: until every task is synced, the m
 
 | halogen | halogen-operations |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each of these Halogen releases.
@@ -108,8 +109,6 @@ DATABASE_URL=mariadb://root@127.0.0.1/operations cargo test
 ```
 
 halogen enables laravel-rust's `database` feature, which compiles only beside a driver, and leaves the driver to the application. The tests take SQLite's, PostgreSQL's and MySQL's, which serves MariaDB too, from the dev-dependencies, and a check of the crate alone takes SQLite's through the `database-sqlite` feature, as its workflows and docs.rs do.
-
-crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
 
 ## License
 

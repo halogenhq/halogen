@@ -17,7 +17,16 @@ The sidebar counts the failed jobs, and the scheduled tasks that failed, are lat
 | [Laravel Rust](rust/README.md) | `halogen-operations` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-operations/go` |
 
-Neither package has a release yet. Each language's README has its installation from this repository, its settings and its tests.
+## Installation
+
+The plugin requires Halogen 0.6 on Laravel 0.5.
+
+```shell
+cargo add halogen-operations
+go get github.com/halogenhq/halogen-operations/go
+```
+
+Each language's README has its settings and its tests.
 
 The plugin draws with Halogen's own pages, widgets and tables, so it has no frontend of its own and runs on every renderer. It speaks English and Vietnamese, with the same translation of a text in Rust and Go.
 
@@ -66,7 +75,7 @@ The Schedule page reads Spatie's schedule monitor, [for Rust](https://spatie.be/
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 
