@@ -928,8 +928,8 @@ async fn run_all(
     }
 }
 
-// The title that the outcome and the toasts name `record` by: the one that the resource's `record_title` gives it, or else the value
-// of the column that titles the records, as text.
+// The title that the outcome and the toasts name `record` by: the one that the resource's `record_title` gives it, or
+// else the value of the column that titles the records, as text.
 pub(super) fn title_of(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
     if let Some(title) = engine.own_title(record)? {
         return Ok(Some(title));

@@ -116,7 +116,8 @@ export function InfolistRenderer({
     );
 }
 
-// `fallback` is the span of a component without a `columnSpan`, where a short fact still takes one column. An infolist holds no fields, so a field shows nothing.
+// `fallback` is the span of a component without a `columnSpan`, where a short fact still takes one column. An infolist
+// holds no fields, so a field shows nothing.
 function Items({
     components,
     columns,
