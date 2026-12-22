@@ -711,7 +711,7 @@ function isHidden(component: Component, form: FormSnapshot, operation: Operation
 }
 
 // In the form's order, inside layouts or not, but not those of a related record, whose form is its own.
-function sectionHeadings(components: Component[], form: FormSnapshot, operation: Operation): string[] {
+export function sectionHeadings(components: Component[], form: FormSnapshot, operation: Operation): string[] {
     return shownComponents(components, operation).flatMap((component) => {
         if (!isBuiltin(component) || !isLayout(component) || isRelated(component)) return [];
         if (isHidden(component, form, operation)) return [];

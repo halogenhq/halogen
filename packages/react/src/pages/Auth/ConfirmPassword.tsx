@@ -8,7 +8,7 @@ import {
 import { getPasskey, isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor-authentication';
+import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor/code-fields';
 import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,6 @@ import { Input } from '@/components/ui/input';
 import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { toast } from '@/lib/toast';
 import type { PageLayout } from '@/types';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
@@ -121,19 +120,21 @@ export default function ConfirmPassword({
                 </div>
             )}
             {others.length > 0 && (
-                <nav aria-label={t('auth.multi_factor.challenge.methods')} className="flex flex-col gap-2">
-                    <FieldSeparator>{t('auth.multi_factor.challenge.methods')}</FieldSeparator>
-                    {others.map((other) => (
-                        <Button
-                            key={other.id}
-                            variant="outline"
-                            className={cn('h-control', controlSurface)}
-                            render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
-                            onClick={() => setRecovery(false)}
-                        >
-                            {other.label}
-                        </Button>
-                    ))}
+                <nav aria-label={t('auth.multi_factor.challenge.methods')} className="flex flex-col gap-6">
+                    <FieldSeparator className="my-0">{t('auth.multi_factor.challenge.methods')}</FieldSeparator>
+                    <div className="flex flex-col gap-2">
+                        {others.map((other) => (
+                            <Button
+                                key={other.id}
+                                variant="outline"
+                                className={cn('h-control', controlSurface)}
+                                render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
+                                onClick={() => setRecovery(false)}
+                            >
+                                {other.label}
+                            </Button>
+                        ))}
+                    </div>
                 </nav>
             )}
             <AuthLink href={cancelUrl}>{t('actions.cancel')}</AuthLink>
@@ -148,10 +149,11 @@ function PasskeyConfirmation({ url, provider, options }: { url: string; provider
     const supported = isPasskeySupported() && !!options;
 
     const confirm = async () => {
+        setError(undefined);
         setPending(true);
         const code = await getPasskey(options as Parameters<typeof getPasskey>[0]);
         if (!code) {
-            void toast({ status: 'danger', title: t('auth.multi_factor.passkey.failed') });
+            setError(t('auth.multi_factor.passkey.failed'));
             setPending(false);
             return;
         }

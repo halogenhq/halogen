@@ -67,6 +67,13 @@ async function openDrawer(page: Page) {
     return drawer;
 }
 
+async function clearAll(page: Page) {
+    await drawerOf(page)
+        .getByRole('button', { name: t('actions.more') })
+        .click();
+    await page.getByRole('menuitem', { name: t('notifications.clear') }).click();
+}
+
 async function closeDrawer(page: Page) {
     await page.keyboard.press('Escape');
     await drawerOf(page).waitFor({ state: 'detached' });
@@ -98,7 +105,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     const empty = await openDrawer(page);
     // What a run on the same server that stopped halfway left behind.
     if ((await empty.getByRole('listitem').count()) > 0) {
-        await empty.getByRole('button', { name: t('notifications.clear') }).click();
+        await clearAll(page);
         await empty.getByText(EMPTY).waitFor();
         await page.reload();
         await openDrawer(page);
@@ -130,17 +137,17 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     await expect(rise, 'a live region reads out the rise').toHaveAttribute('aria-live', 'polite');
     await expect(rise).toHaveAttribute('aria-atomic', 'true');
 
-    // The drawer lists it with its body, date and action, and passes axe.
+    // The drawer lists it with its body and date, its title as the link to the post, and passes axe.
     let drawer = await openDrawer(page);
     let item = drawer.getByRole('listitem').first();
-    // The title reads with its unread label, which only screen readers see.
     await expect(
-        item.getByText(`${t('notifications.unread_label')} ${PUBLISHED}`, { exact: true }),
-        'the drawer shows the notification',
+        item.getByText(t('notifications.unread_label'), { exact: true }),
+        'the drawer says to a screen reader that the notification is unread',
     ).toHaveCount(1);
     await expect(item.getByRole('time'), 'with its date').toHaveCount(1);
     await expect(item.getByText(titles[0]), 'its body').toHaveCount(1);
-    await expect(item.getByRole('link', { name: OPEN_THE_POST }), 'and its action').toHaveCount(1);
+    const link = item.getByRole('link', { name: PUBLISHED, exact: true });
+    await expect(link, 'its title links to the post').toHaveAccessibleDescription(OPEN_THE_POST);
     await audit(page, 'the page with the drawer open');
 
     // Mark as read shows at once and survives a reload.
@@ -237,7 +244,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     item = drawer.getByRole('listitem').first();
     await item.getByRole('button', { name: MARK_AS_UNREAD }).click();
     await expect(label, 'the notification is unread again').toHaveAttribute('aria-label', unread(1));
-    await item.getByRole('link', { name: OPEN_THE_POST }).click();
+    await item.getByRole('link', { name: PUBLISHED, exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     await expect(label, 'the link to the post marks the notification as read as it opens').toHaveAttribute(
         'aria-label',
@@ -246,7 +253,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
 
     // Clear empties the drawer, and the dark page with the drawer open passes axe.
     drawer = await openDrawer(page);
-    await drawer.getByRole('button', { name: t('notifications.clear') }).click();
+    await clearAll(page);
     await drawer.getByText(EMPTY).waitFor();
     await page.reload();
     drawer = await openDrawer(page);

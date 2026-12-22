@@ -67,7 +67,7 @@ test("a viewer's 403 renders inside the panel's layout", async ({ browser, error
     await expect(page.getByRole('heading', { level: 1, name: 'Forbidden' })).toBeVisible();
     await expect(sidebar(page).getByRole('navigation', { name: 'Navigation' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Posts', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Go to Dashboard' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to Posts' })).toBeVisible();
 
     await audit(page, "a viewer's 403");
     const { violations } = await new AxeBuilder({ page }).withRules(['region']).analyze();

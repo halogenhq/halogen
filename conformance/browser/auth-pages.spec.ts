@@ -51,10 +51,10 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     const sentLinks = links(resetLinks).length;
     await page.getByLabel('Email address').fill(email);
     await page.getByRole('button', { name: 'Email password reset link' }).click();
-    await expect(
-        toast(page, "If an account matches, we've emailed it a link to reset its password."),
-        'the request shows the same toast whoever asks',
-    ).toBeVisible();
+    const answer = page.getByText(`If an account matches ${email}, we've emailed it a link to reset its password.`);
+    await expect(answer, 'the answer takes the place of the form').toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await audit(page, 'the answer to a reset request');
 
     // The link sets a new password, then leads to the login page.
     const reset = await nextLink(resetLinks, sentLinks);

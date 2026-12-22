@@ -135,15 +135,15 @@ Browsers only allow passkeys over HTTPS or on `localhost`. Set `APP_URL` to the 
 A passkey belongs to the host in `APP_URL`. If you move your panel to another host, the old passkeys stop working. The same happens if you rename the table of your users. Give your users another factor before you do either.
 :::
 
-### Signing in without a password [#sign-in-with-a-passkey]
+### Logging in without a password [#sign-in-with-a-passkey]
 
-You may also let users sign in with a passkey alone, using the panel's :rust[`passkey_login`]:go[`PasskeyLogin`] method:
+You may also let users log in with a passkey alone, using the panel's :rust[`passkey_login`]:go[`PasskeyLogin`] method:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/passkey-login]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/passkeylogin/panel.go#users-and-access/mfa/passkey-login]{meta='title="admin/panel.go"'}
 
-The login page then has a **Sign in with a passkey** button. The device already checks who the user is, so the panel asks for no password and no second step. The panel's [login limits](login.md) still apply. An unknown passkey takes as long to refuse as a known one.
+The login page then has a **Log in with a passkey** button. The device already checks who the user is, so the panel asks for no password and no second step. The panel's [login limits](login.md) still apply. An unknown passkey takes as long to refuse as a known one.
 
 This method needs passkeys and the panel's own login page. Password managers may find where users manage their passkeys at `/.well-known/passkey-endpoints`.
 
@@ -261,7 +261,7 @@ These belong to the panel:
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Factors | `multi_factor_authentication` | `MultiFactorAuthentication` | Choose the factors to offer. |
-| Passkey login | `passkey_login` | `PasskeyLogin` | Let users sign in without a password. |
+| Passkey login | `passkey_login` | `PasskeyLogin` | Let users log in without a password. |
 | One factor | `multi_factor_authentication_provider` | `MultiFactorAuthenticationProvider` | Add a factor beside the others. |
 
 These belong to the factors that you pass:

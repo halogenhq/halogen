@@ -2,6 +2,7 @@ import {
     breadcrumbItems,
     type ActionsEndpoint,
     type FormEndpoint,
+    type FormStore,
     type LiveEndpoint,
     type Operation,
     type SharedProps,
@@ -11,8 +12,10 @@ import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { chunks as controls } from '@/components/form/form-chunks';
-import { FormRenderer } from '@/components/form/form-renderer';
+import { FormRenderer, sectionHeadings } from '@/components/form/form-renderer';
+import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
+import { FormCard } from '@/components/patterns/form-card';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { SubmitButton } from '@/components/submit-button';
@@ -56,6 +59,7 @@ export default function Show({
     isProfile,
     multiFactorAuthentication,
     accountDeletion,
+    aiAccess,
     table,
     headerWidgets,
     footerWidgets,
@@ -73,6 +77,7 @@ export default function Show({
         () => page.form.components.filter((component) => component.component !== 'AiAccess'),
         [page.form.components],
     );
+    const hasAiAccess = components.length < page.form.components.length;
     const store = useFormStore({ components, operation, record: record ?? undefined, endpoint, live, actions });
     const isDirty = useFormSelector(store, (form) => form.isDirty);
     const processing = useFormSelector(store, (form) => form.processing);
@@ -84,6 +89,20 @@ export default function Show({
             <SubmitButton pending={processing}>{label ?? page.submitLabel ?? t('resources.form.save')}</SubmitButton>
         );
 
+    // A profile's form shares the page with the panel's own, so each is a card that holds its button.
+    const hasFormCard = isProfile && !!endpoint && !hasWizard(components);
+    const fields = (
+        <FormRenderer
+            store={store}
+            resourceUrl={url}
+            entryUrls={entryUrls}
+            optionLabels={optionLabels ?? undefined}
+            columns={page.form.columns}
+            files={{ target: { page: page.slug }, urls: fileUrls, downloadUrls }}
+            tableOfContents={page.form.tableOfContents && !isProfile}
+            fillsPage
+        />
+    );
     const form = components.length > 0 && (
         <form
             noValidate
@@ -102,19 +121,10 @@ export default function Show({
                 )}
                 <RenderHook hook="formStart" />
                 <WizardActions value={{ submit, cancel: null }}>
-                    <FormRenderer
-                        store={store}
-                        resourceUrl={url}
-                        entryUrls={entryUrls}
-                        optionLabels={optionLabels ?? undefined}
-                        columns={page.form.columns}
-                        files={{ target: { page: page.slug }, urls: fileUrls, downloadUrls }}
-                        tableOfContents={page.form.tableOfContents}
-                        fillsPage
-                    />
+                    {hasFormCard ? <FormCard footer={submit()}>{fields}</FormCard> : fields}
                 </WizardActions>
                 <RenderHook hook="formEnd" />
-                {endpoint && !hasWizard(components) && <div className="flex gap-2">{submit()}</div>}
+                {endpoint && !hasFormCard && !hasWizard(components) && <div className="flex gap-2">{submit()}</div>}
             </FieldGroup>
             <Suspense>
                 {conflicts.length > 0 && (
@@ -134,6 +144,17 @@ export default function Show({
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />
+                {isProfile && (
+                    <ProfileContents
+                        store={store}
+                        sections={[
+                            t('auth.profile.password.title'),
+                            multiFactorAuthentication && t('auth.multi_factor.title'),
+                            hasAiAccess && aiAccess && t('ai.title'),
+                            accountDeletion && t('auth.account_deletion.title'),
+                        ]}
+                    />
+                )}
                 {form}
                 {isProfile && <UpdatePasswordForm />}
                 {multiFactorAuthentication && (
@@ -141,7 +162,7 @@ export default function Show({
                         <MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} />
                     </Suspense>
                 )}
-                {components.length < page.form.components.length && (
+                {hasAiAccess && (
                     <Suspense fallback={null}>
                         <AiAccessContent />
                     </Suspense>
@@ -170,6 +191,12 @@ export default function Show({
             </div>
         </SubNavigation>
     );
+}
+
+// The links to the profile's sections, the form's and then the panel's own.
+function ProfileContents({ store, sections }: { store: FormStore; sections: (string | false | null | undefined)[] }) {
+    const headings = useFormSelector(store, (form) => sectionHeadings(form.components, form, form.operation));
+    return <TableOfContents headings={[...headings, ...sections.filter((section): section is string => !!section)]} />;
 }
 
 Show.layout = (props: Props & SharedProps): PageLayout => [

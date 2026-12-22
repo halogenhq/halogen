@@ -232,7 +232,7 @@ Most requests that write answer with a redirect, and Inertia loads the page agai
 | `recoveryCodes` | The codes for two-factor authentication. The user sees them only this once. |
 | `conflict` | What another user saved in the meantime. |
 
-A toast has a `title` and a `status`, which is `success`, `warning`, `danger` or `info`. `body` is plain text. `bodyHtml` is HTML that the server has cleaned. `duration` is in milliseconds, or `persistent` for a toast that stays.
+A toast has a `title` and a `status`, which is `success`, `warning`, `danger` or `info`. `body` is plain text. `bodyHtml` is HTML that the server has cleaned. `duration` is in milliseconds, or `persistent` for a toast that stays. Without one, a `danger` toast stays and any other closes after five seconds.
 
 ### A save that comes too late
 

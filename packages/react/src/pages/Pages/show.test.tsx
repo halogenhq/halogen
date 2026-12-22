@@ -44,3 +44,28 @@ it("asks which value to keep when another save overtook the page's, and saves th
     await vi.waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
     expect(patch.mock.calls[1][1]).toEqual({ site_name: 'The Kiln', version: 'v2' });
 });
+
+it("lists a profile's sections, the panel's own among them, and holds each form's button in its card", async () => {
+    const section = { component: 'Section', heading: 'About you', children: settings.page.form.components };
+    const profile = {
+        ...settings,
+        page: { ...settings.page, slug: 'profile', form: { columns: {}, components: [section] } },
+        isProfile: true,
+        accountDeletion: { url: '/admin/profile' },
+    } as unknown as Props;
+    render(<Show {...profile} />);
+    const contents = await screen.findByRole('navigation', { name: 'Contents' });
+    expect([...contents.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
+        'About you',
+        'Update password',
+        'Delete account',
+    ]);
+    expect(await screen.findByRole('button', { name: 'Delete account' })).toBeTruthy();
+    for (const link of contents.querySelectorAll('a')) {
+        expect(document.getElementById(link.hash.slice(1)), link.hash).not.toBeNull();
+    }
+    const cardOf = (button: string) => screen.getByRole('button', { name: button }).closest('.form-card');
+    expect(cardOf('Save changes')!.textContent).toContain('About you');
+    expect(cardOf('Update password')!.textContent).toContain('New password');
+    expect(cardOf('Update password')).not.toBe(cardOf('Save changes'));
+});

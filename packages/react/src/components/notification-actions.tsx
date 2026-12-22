@@ -1,7 +1,7 @@
 import { type Action, colorClass, isSafeUrl, isPanelUrl } from '@halogenhq/core';
 import { Link, router } from '@inertiajs/react';
 import { Button } from '@ui-sdk/react/button';
-import type { MouseEvent } from 'react';
+import type { ComponentProps, MouseEvent } from 'react';
 import { Icon } from '@/components/icon';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -35,6 +35,39 @@ export function NotificationActions({ actions, panelPath, onAction, onFailure, o
                 onClose={onClose}
             />
         ));
+}
+
+// The action that a notification's title links to: its first page. A danger action, a run and a link to a new tab, such as
+// a download, keep a control that says what it does.
+export function mainAction(actions: Action[] | undefined): Action | undefined {
+    return actions?.find(
+        (action) =>
+            !!action.url &&
+            isSafeUrl(action.url) &&
+            !action.runUrl &&
+            !action.openUrlInNewTab &&
+            action.color !== 'danger',
+    );
+}
+
+export function NotificationLink({
+    action,
+    panelPath,
+    onAction,
+    onClose,
+    ...props
+}: { action: Action } & Pick<NotificationActionsProps, 'panelPath' | 'onAction' | 'onClose'> &
+    Omit<ComponentProps<typeof Button>, 'action' | 'render' | 'onClick'>) {
+    return (
+        <Button
+            {...props}
+            onClick={(event: MouseEvent) => {
+                onAction?.(action, event);
+                onClose?.();
+            }}
+            render={link(action.url!, action, panelPath)}
+        />
+    );
 }
 
 function NotificationAction({

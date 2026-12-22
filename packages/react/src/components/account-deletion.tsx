@@ -2,22 +2,11 @@ import { afterVisits, type AccountDeletionState } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { InfoIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { sectionId } from '@/components/fields/section';
 import { Section } from '@/components/patterns/section';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { body } from '@/lib/body';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The confirm page returns to the profile with it, which opens the dialog again.
@@ -51,7 +40,12 @@ export function AccountDeletion({ state }: { state: AccountDeletionState }) {
     }, [url, state.denial]);
 
     return (
-        <Section aside title={t('auth.account_deletion.title')} description={t('auth.account_deletion.description')}>
+        <Section
+            id={sectionId(t('auth.account_deletion.title'))}
+            aside
+            title={t('auth.account_deletion.title')}
+            description={t('auth.account_deletion.description')}
+        >
             {state.denial ? (
                 <Alert role="note">
                     <InfoIcon aria-hidden />
@@ -64,31 +58,15 @@ export function AccountDeletion({ state }: { state: AccountDeletionState }) {
                     </Button>
                 </div>
             )}
-            <AlertDialog open={confirming} onOpenChange={setConfirming} container={body}>
-                <AlertDialogContent data-halogen-modal="" className="modal">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('auth.account_deletion.confirm.title')}</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t('auth.account_deletion.confirm.description')}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                            {t('actions.cancel')}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            className="h-control"
-                            onClick={() => {
-                                setConfirming(false);
-                                void afterVisits().then(() => router.delete(state.url, { preserveScroll: true }));
-                            }}
-                        >
-                            {t('auth.account_deletion.action')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={confirming}
+                onClose={() => setConfirming(false)}
+                title={t('auth.account_deletion.confirm.title')}
+                description={t('auth.account_deletion.confirm.description')}
+                submit={t('auth.account_deletion.action')}
+                danger
+                onConfirm={() => router.delete(state.url, { preserveScroll: true })}
+            />
         </Section>
     );
 }
