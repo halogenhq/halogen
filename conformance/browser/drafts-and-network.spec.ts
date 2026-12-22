@@ -1,11 +1,12 @@
 // Drafts and network failures. A writer's unsaved post comes back when they return to its form through the browser's
 // history, from another page of the panel or from another site, under a bar that discards it; the Staff form's draft
 // never keeps a password. Offline, a banner says so, a click in the sidebar toasts with Retry, and a save keeps the form,
-// says that nothing was saved, and goes once the browser is back online. It creates a staff member named for the run,
-// and two posts, which it deletes, as no writer holds more than 20 drafts.
+// says that nothing was saved, and goes once the browser is back online. An optimistic write that the network drops, an
+// editable cell's or an action's, rolls its row back under a toast. It creates a staff member and a pending comment named
+// for the run, and two posts, which it deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
 
-import { expect, navigation, staff, test, toast } from './support';
+import { expect, navigation, records, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -129,4 +130,40 @@ test('offline, the banner, a failed visit and a save that waits for the network'
     await expect(banner, 'the banner goes').toHaveCount(0);
     await expect(notSaved, 'and so does the not-saved notice').toHaveCount(0);
     await deletePost(page);
+});
+
+test('an editable cell and an action that the network drops roll back and say so', async ({ page, errors, run }) => {
+    errors.allow(/ERR_FAILED/);
+    const reader = `Dropped reader ${run}`;
+    await page.goto('/admin/forge/comments/create');
+    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
+    await page.getByLabel('Author name', { exact: true }).fill(reader);
+    await page.getByLabel('Author email', { exact: true }).fill(`dropped.${run}@example.net`);
+    await page.getByLabel('Body', { exact: true }).fill('Thanks for the write-up.');
+    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+    await page.getByRole('option', { name: 'Pending', exact: true }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
+    await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);
+    const row = records(page.getByRole('table', { name: 'Comments', exact: true })).filter({ hasText: reader });
+    await expect(row).toContainText('Pending');
+
+    await page.route('**/admin/forge/comments/**', (route) =>
+        route.request().method() === 'GET' ? route.continue() : route.abort(),
+    );
+    const dropped = toast(page, "The server couldn't be reached, so nothing was saved.");
+    await row.getByRole('combobox').click();
+    await page.getByRole('option', { name: 'Approved', exact: true }).click();
+    await expect(dropped, "the cell's dropped write toasts").toBeVisible();
+    await expect(row, 'and its row shows what the server holds').toContainText('Pending');
+    await dropped.hover();
+    await dropped.getByRole('button', { name: 'Close' }).click();
+    await expect(dropped).toHaveCount(0);
+
+    await row.getByRole('button', { name: 'Approve', exact: true }).click();
+    const approve = page.getByRole('dialog', { name: `Approve ${reader}'s comment?` });
+    await approve.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(dropped, "the action's dropped run toasts").toBeVisible();
+    await expect(row, 'and its row rolls back').toContainText('Pending');
 });
