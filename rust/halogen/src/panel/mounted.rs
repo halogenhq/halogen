@@ -3,7 +3,7 @@ use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use super::AnyPanel;
 use crate::PanelUser;
-use crate::boot::short_name;
+use crate::boot::{short, short_name};
 use crate::console::{PanelDoctor, PanelFiles, PanelSsr};
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::DevelopmentPanel;
@@ -11,6 +11,7 @@ use crate::discussions::notifications::PanelDiscussions;
 use crate::i18n::{self, Translator};
 use crate::panel_id::PanelKey;
 use crate::plugin::InstalledPlugin;
+use crate::schema::names;
 
 pub(crate) const CURRENT: &str = "halogen.panel_type";
 
@@ -29,6 +30,7 @@ pub(crate) struct Panels(RwLock<Vec<Mounted>>);
 
 struct Mounted {
     user: TypeId,
+    user_type: &'static str,
     name: String,
     key: PanelKey,
     domain: Option<String>,
@@ -85,6 +87,7 @@ impl Panels {
         }
         panels.push(Mounted {
             user: TypeId::of::<U>(),
+            user_type: std::any::type_name::<U>(),
             name: panel.name(),
             key,
             domain,
@@ -109,6 +112,21 @@ impl Panels {
             panel,
         });
         Ok(())
+    }
+
+    // What tells the keys of the users `U` from those of the application's other user types, or none with one type alone.
+    pub(crate) fn user_type<U: 'static>(&self) -> Option<String> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        let declared = std::any::type_name::<U>();
+        let mut others = panels
+            .iter()
+            .filter(|panel| panel.user != TypeId::of::<U>())
+            .map(|panel| panel.user_type)
+            .peekable();
+        others.peek()?;
+        let (name, whole) = type_names(declared);
+        let is_shared = others.any(|other| type_names(other).0 == name);
+        Some(if is_shared { whole } else { name })
     }
 
     pub(crate) fn files(&self) -> Vec<PanelFiles> {
@@ -198,6 +216,17 @@ pub(crate) async fn translator() -> laravel::Result<Arc<Translator>> {
         .iter()
         .find(|panel| name.as_deref() == Some(panel.key.name))
         .map_or_else(|| Arc::clone(&HALOGEN), |panel| Arc::clone(&panel.translator)))
+}
+
+// A user type's name by the contract's naming rule, as `customer`, and its whole path, since a channel's name takes no
+// colon.
+pub(crate) fn type_names(declared: &str) -> (String, String) {
+    (names::words(short(declared)).join("-"), declared.replace("::", ";"))
+}
+
+pub(crate) async fn user_type<U: 'static>() -> Option<String> {
+    // An application without a panel may send a user a notification too, and has no `Panels`.
+    laravel::resolve::<Panels>().await.ok()?.user_type::<U>()
 }
 
 /// The panel of the users `U` that the request reached, or that the request which dispatched the job

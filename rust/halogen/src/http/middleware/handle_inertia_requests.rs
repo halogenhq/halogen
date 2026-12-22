@@ -257,19 +257,21 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         // A notification broadcast to the user reloads their unread count, and shows as a toast.
         let live_count = match (&member, &panel_user) {
             (Some(_), Some(user)) if crate::broadcast::is_connected(&self.0) => {
-                Some(crate::broadcast::notifications_listener(&user.id))
+                Some(crate::broadcast::notifications_listener::<U>(&user.id).await)
             }
             _ => None,
         };
         // The user's queued runs, which each of their jobs reloads in a panel that broadcasts.
+        let runs_listener = match (&member, &panel_user) {
+            (Some(_), Some(user)) if crate::broadcast::is_connected(&self.0) => {
+                Some(crate::action::queued::runs_listener::<U>(&user.id).await)
+            }
+            _ => None,
+        };
         let queued_runs = member.clone().map(|user| {
             let panel = self.0.clone();
-            let listener = panel_user
-                .as_ref()
-                .filter(|_| crate::broadcast::is_connected(&self.0))
-                .map(|user| crate::action::queued::runs_listener(&user.id));
             let prop = inertia::lazy(async move || crate::action::queued::runs(&panel, &user).await);
-            match listener {
+            match runs_listener {
                 Some(listener) => crate::broadcast::live(prop, &[listener]),
                 None => prop,
             }

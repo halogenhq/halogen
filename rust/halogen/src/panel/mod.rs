@@ -29,7 +29,9 @@ pub use self::abilities::{
 pub(crate) use self::abilities::{Decider, before, checked};
 pub use self::branding::{Colors, Font, ThemeColor};
 pub(crate) use self::branding::{Theme, attribute, css_length};
-pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name, message, translator};
+pub(crate) use self::mounted::{
+    CURRENT, CURRENT_URL, Panels, current, current_id, current_name, message, translator, type_names, user_type,
+};
 pub use self::mounted::{panel, user_name};
 pub(crate) use self::pages::PageActionRunner;
 pub use self::provider::HalogenServiceProvider;

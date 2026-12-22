@@ -793,7 +793,7 @@ pub(crate) async fn progressed<U: PanelUser>(panel: &AnyPanel<U>, user: &U, id: 
     let Ok(key) = serde_json::to_value(user.auth_id()) else {
         return;
     };
-    let sent = laravel::broadcast::private(crate::broadcast::user_channel(&key))
+    let sent = laravel::broadcast::private(crate::broadcast::user_channel::<U>(&key).await)
         .send(PROGRESS_EVENT, json!({ "id": id }))
         .await;
     if let Err(error) = sent {
@@ -863,8 +863,13 @@ impl Followed {
     }
 }
 
-fn runs_key(owner: &str) -> String {
-    cache_key("halogen.queued-runs", &[&crate::export::owner_key(owner)])
+async fn runs_key<U: Authenticatable>(user: &U) -> String {
+    let owner = crate::export::owner(user);
+    let key = crate::export::owner_key(&owner);
+    match crate::panel::user_type::<U>().await {
+        Some(user_type) => cache_key("halogen.queued-runs", &[&user_type, &key]),
+        None => cache_key("halogen.queued-runs", &[&key]),
+    }
 }
 
 const RUNS_LOCK_SECONDS: i64 = 5;
@@ -891,7 +896,7 @@ where
 
 // An import that its user tries again before a page showed that it stopped is followed already.
 async fn follow<U: Authenticatable>(user: &U, followed: Followed) -> laravel::Result<()> {
-    change_runs(&runs_key(&crate::export::owner(user)), |mut runs| async move {
+    change_runs(&runs_key(user).await, |mut runs| async move {
         runs.retain(|run| run.source != followed.source);
         runs.push(followed);
         Ok((runs, ()))
@@ -976,7 +981,7 @@ pub(crate) async fn runs<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
 ) -> laravel::Result<Vec<schema::props::QueuedRun>> {
-    let key = runs_key(&crate::export::owner(user));
+    let key = runs_key(user).await;
     if !cache::has(&key).await? {
         return Ok(Vec::new());
     }
@@ -1008,17 +1013,15 @@ pub(crate) async fn runs<U: PanelUser>(
     .await
 }
 
-pub(crate) fn runs_listener(user: &Value) -> LiveListener {
+pub(crate) async fn runs_listener<U: 'static>(user: &Value) -> LiveListener {
     LiveListener::new(
-        LiveChannel::private(crate::broadcast::user_channel(user)),
+        LiveChannel::private(crate::broadcast::user_channel::<U>(user).await),
         [PROGRESS_EVENT],
     )
 }
 
 pub(crate) async fn cancel<U: PanelUser>(user: &U, id: &str) -> laravel::Result<()> {
-    let followed: Vec<Followed> = cache::get(&runs_key(&crate::export::owner(user)))
-        .await?
-        .unwrap_or_default();
+    let followed: Vec<Followed> = cache::get(&runs_key(user).await).await?.unwrap_or_default();
     let run = followed
         .into_iter()
         .find(|run| run.id() == id)
@@ -1162,9 +1165,7 @@ mod tests {
             follow_import(&user, import, run, "Import Subscribers".into(), 150, "/retry".into()).await?;
         }
 
-        let followed: Vec<Followed> = cache::get(&runs_key(&crate::export::owner(&user)))
-            .await?
-            .unwrap_or_default();
+        let followed: Vec<Followed> = cache::get(&runs_key(&user).await).await?.unwrap_or_default();
         let ids: Vec<String> = followed.iter().map(Followed::id).collect();
         assert_eq!(ids, ["01JB", "01JA"]);
         Ok(())

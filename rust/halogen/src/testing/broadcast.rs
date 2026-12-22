@@ -3,7 +3,10 @@ use laravel::broadcast::{BroadcastFake, Broadcasted};
 use serde::Serialize;
 
 use crate::Resource;
-use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, record_channel, resource_channel, user_channel};
+use crate::broadcast::{
+    NOTIFICATION_EVENT, RecordsChanged, key_text, record_channel, resource_channel, user_channel_of,
+};
+use crate::panel::type_names;
 
 /// Assertions on what a panel that [broadcasts](crate::Panel::broadcasting) sent, as the framework's
 /// broadcast fake recorded it:
@@ -71,15 +74,17 @@ impl AssertsHalogenBroadcasts for BroadcastFake {
     #[track_caller]
     fn assert_notification_broadcast<N: Authenticatable>(&self, user: &N, title: &str) -> &Self {
         let key = serde_json::to_value(user.auth_id()).expect("the user's key serializes to JSON");
-        let channel = format!("private-{}", user_channel(&key));
+        let (name, whole) = type_names(std::any::type_name::<N>());
+        let names = [None, Some(&*name), Some(&*whole)].map(|name| format!("private-{}", user_channel_of(name, &key)));
         let recorded: Vec<Broadcasted> = self
             .broadcast_named(NOTIFICATION_EVENT)
             .into_iter()
-            .filter(|broadcast| broadcast.channels.contains(&channel))
+            .filter(|broadcast| names.iter().any(|name| broadcast.channels.contains(name)))
             .collect();
         assert!(
             recorded.iter().any(|broadcast| broadcast.payload["title"] == title),
-            "expected a notification titled {title:?} on `{channel}`; recorded: {:#?}",
+            "expected a notification titled {title:?} on `{}`; recorded: {:#?}",
+            names[0],
             recorded.iter().map(|broadcast| &broadcast.payload).collect::<Vec<_>>(),
         );
         self
