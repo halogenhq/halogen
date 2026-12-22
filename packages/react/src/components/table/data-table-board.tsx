@@ -173,7 +173,7 @@ export function DataTableBoard({
                                         fixed={editOf(state) === null}
                                         className={cn(
                                             'rounded-lg data-dragging:opacity-40 data-drag-preview:opacity-100 data-drag-preview:shadow-lg data-moving:outline-2 data-moving:outline-offset-1 data-moving:outline-ring',
-                                            movable && 'pointer-fine:cursor-grab',
+                                            movable && 'pointer-fine:cursor-grab pointer-fine:select-none',
                                         )}
                                     >
                                         <RecordCard
