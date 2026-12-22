@@ -142,19 +142,6 @@ func CountryAboveForm(c *models.Customer) *form.Form {
 
 //#endregion forms/select/20
 
-//#region forms/select/21
-
-// DiscountPrefixForm names the discount before its choices.
-func DiscountPrefixForm(c *models.Customer) *form.Form {
-	return form.New(
-		form.NewSelect(&c.Discount).
-			Options(form.Option("0", "0"), form.Option("5", "5"), form.Option("10", "10"), form.Option("15", "15")).
-			Prefix("Discount"),
-	)
-}
-
-//#endregion forms/select/21
-
 //#region forms/select/22
 
 // DiscountSuffixForm shows the discount's unit after its choices.

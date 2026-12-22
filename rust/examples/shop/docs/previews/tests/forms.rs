@@ -478,10 +478,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_rich_fields::rich_editor::merge_tags::form(Form::new())),
         ),
         (
-            "forms/select/1",
-            form_scene(forms_fields::select::usage::form(Form::new())),
-        ),
-        (
             "forms/select/3",
             form_scene(forms_fields::select::options_1::form(Form::new())),
         ),
@@ -510,8 +506,48 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::select::reorderable::form(Form::new())),
         ),
         (
-            "forms/select/21",
-            form_scene(forms_fields::select::prefix::form(Form::new())),
+            "forms/select/5",
+            form_scene(forms_fields::select::option_groups::form(Form::new())),
+        ),
+        (
+            "forms/select/preferred",
+            form_scene(forms_fields::select::preferred::form(Form::new())),
+        ),
+        (
+            "forms/select/14",
+            form_scene(forms_fields::select::searchable::form(Form::new())),
+        ),
+        (
+            "forms/select/16",
+            form_scene(forms_fields::select::descriptions::form(Form::new())),
+        ),
+        (
+            "forms/select/17",
+            form_scene(forms_fields::select::icons::form(Form::new())),
+        ),
+        (
+            "forms/select/18",
+            form_scene(forms_fields::select::disabled_options::form(Form::new())),
+        ),
+        (
+            "forms/select/placeholder",
+            form_scene(forms_fields::select::placeholder::form(Form::new())),
+        ),
+        (
+            "forms/select/messages",
+            form_scene(forms_fields::select::search_results::messages(Form::new())),
+        ),
+        (
+            "forms/select/no-options-message",
+            form_scene(forms_fields::select::no_options_message::form(Form::new())),
+        ),
+        (
+            "forms/select/distinct-sibling-options",
+            form_scene(forms_fields::select::distinct_sibling_options::form(Form::new())),
+        ),
+        (
+            "forms/select/dependent",
+            form_scene(forms_fields::select::dependent::form(Form::new())),
         ),
         (
             "forms/select/22",
@@ -520,10 +556,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/select/23",
             form_scene(forms_fields::select::prefix_icon::form(Form::new())),
-        ),
-        (
-            "forms/select/24",
-            form_scene(forms_fields::select::suffix_icon::form(Form::new())),
         ),
         (
             "forms/slider/1",

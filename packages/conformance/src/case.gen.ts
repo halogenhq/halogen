@@ -227,6 +227,10 @@ export interface FormScene {
      * The record that the form shows, as the page receives it.
      */
     record: ResourceRecord;
+    /**
+     * The name of the field whose list the scene opens, such as a select's.
+     */
+    open?: string;
     props?: SceneProps;
 }
 /**

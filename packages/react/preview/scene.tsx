@@ -26,7 +26,7 @@ import {
     type Scene,
 } from '@halogenhq/conformance/scene';
 import { usePage } from '@inertiajs/react';
-import { useEffect, useEffectEvent, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
 import messages from '@halogenhq/core/lang/en.json';
 import { withLazyStates } from '@halogenhq/core/table';
@@ -196,7 +196,7 @@ function FormPage({ scene }: { scene: FormScene }) {
         live: scene.props?.live,
         actions,
     });
-    return (
+    const fields = (
         <FormRenderer
             store={store}
             resourceUrl="/admin/posts"
@@ -207,6 +207,60 @@ function FormPage({ scene }: { scene: FormScene }) {
             files={{ target: { resource: 'posts', record: operation === 'create' ? undefined : '1' } }}
             tableOfContents={form.tableOfContents}
         />
+    );
+    return scene.open ? <OpenedList field={scene.open}>{fields}</OpenedList> : fields;
+}
+
+// The room that an opened list has under its field, past which it scrolls, and the space under a shorter one.
+const LIST_ROOM = 304;
+const LIST_MARGIN = 24;
+
+// Opens the field's list as the keyboard does, once the field has drawn. The box grows to hold the list, which sits over
+// the page rather than in its flow, and the scene counts as loading until the list shows an option or a message.
+function OpenedList({ field, children }: { field: string; children: ReactNode }) {
+    const box = useRef<HTMLDivElement>(null);
+    const [height, setHeight] = useState(0);
+    const [opened, setOpened] = useState(false);
+    useEffect(() => {
+        let control: HTMLElement | null = null;
+        let list: HTMLElement | null = null;
+        const resizes = new ResizeObserver(() => {
+            if (!control || !list) return;
+            const top = box.current!.getBoundingClientRect().top;
+            const room = control.getBoundingClientRect().bottom + LIST_ROOM;
+            // Its offsets, as its box grows while it enters.
+            const bottom = list.offsetTop + list.offsetHeight + LIST_MARGIN;
+            // A shorter frame shortens a long list, so the box never shrinks.
+            setHeight((height) => Math.max(height, Math.min(bottom, room) - top));
+        });
+        const look = () => {
+            if (!control) {
+                // A select whose options depend on another field is disabled until they load.
+                control = box.current!.querySelector(`#${CSS.escape(field)}:enabled`);
+                control?.focus({ preventScroll: true });
+                control?.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+                );
+            }
+            const options = document.querySelector<HTMLElement>('[role="listbox"]');
+            if (list || !options?.childElementCount) return;
+            list = options.closest<HTMLElement>('[data-slot$="-content"]') ?? options;
+            resizes.observe(list);
+            setOpened(true);
+        };
+        const changes = new MutationObserver(look);
+        changes.observe(document.body, { attributeFilter: ['disabled'], childList: true, subtree: true });
+        look();
+        return () => {
+            changes.disconnect();
+            resizes.disconnect();
+        };
+    }, [field]);
+    return (
+        <div ref={box} style={{ minHeight: height }}>
+            {children}
+            {!opened && <Loading />}
+        </div>
     );
 }
 

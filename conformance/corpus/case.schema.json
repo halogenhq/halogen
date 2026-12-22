@@ -198,6 +198,10 @@
                     "tsType": "ResourceRecord",
                     "description": "The record that the form shows, as the page receives it."
                 },
+                "open": {
+                    "description": "The name of the field whose list the scene opens, such as a select's.",
+                    "type": "string"
+                },
                 "props": {
                     "$ref": "#/$defs/SceneProps"
                 }

@@ -132,5 +132,6 @@
     "props": {
         "optionLabels": {}
     },
-    "options": {}
+    "options": {},
+    "open": "newsletters"
 }
