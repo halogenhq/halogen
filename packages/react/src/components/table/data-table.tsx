@@ -387,7 +387,7 @@ export function ListTable({
             {beside === '3xl' && filtersLayout !== 'belowContent' && listed.inline}
 
             {toolbar && resource.table.filters.some((filter) => filters[filter.name] !== undefined) && (
-                <Suspense>
+                <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
                     <FilterIndicators
                         filters={resource.table.filters}
                         values={filters}
