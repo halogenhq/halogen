@@ -1,10 +1,13 @@
+import type { AssistantPanel } from '@halogenhq/core';
 import { MessageSquareTextIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
 import { usePageOffer } from '@/components/assistant/page-offer';
 import { useIsSidePanelOpen, useSidePanel } from '@/components/patterns/side-panel';
+import { Tip } from '@/components/patterns/tip';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
-import { useKeyBindings } from '@/hooks/use-key-bindings';
+import { availableKeys, useKeyBindings } from '@/hooks/use-key-bindings';
+import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
@@ -30,11 +33,13 @@ export function reachAssistant(): void {
     owners.forEach((owner) => owner.reach());
 }
 
+const keysOf = (assistant: AssistantPanel) => assistant.keyBindings ?? 'mod+j';
+
 // The assistant's place in the persistent layout, its shortcut and what the page offers to share. A panel without an
 // assistant, or a user who may not open it, has none of them.
 export function AssistantOwner() {
     const { assistant } = usePanel();
-    return assistant ? <Owner keys={assistant.keyBindings ?? 'mod+j'} description={assistant.description} /> : null;
+    return assistant ? <Owner keys={keysOf(assistant)} description={assistant.description} /> : null;
 }
 
 function Owner({ keys, description }: { keys: string; description?: string }) {
@@ -82,16 +87,23 @@ export function AssistantButton() {
     const isOpen = useIsSidePanelOpen('assistant');
     if (!assistant) return null;
     return (
-        <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('assistant.open')}
-            aria-expanded={isOpen}
-            onClick={toggleAssistant}
-            onPointerDown={() => void load()}
-            onFocus={() => void load()}
+        <Tip
+            type="label"
+            text={t('assistant.open')}
+            shortcut={availableKeys(keysOf(assistant)) || undefined}
+            container={body}
+            render={
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-expanded={isOpen}
+                    onClick={toggleAssistant}
+                    onPointerDown={() => void load()}
+                    onFocus={() => void load()}
+                />
+            }
         >
             <MessageSquareTextIcon aria-hidden="true" />
-        </Button>
+        </Tip>
     );
 }

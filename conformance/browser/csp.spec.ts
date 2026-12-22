@@ -122,7 +122,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     await posts(page).getByRole('button', { name: 'Publish', exact: true }).first().click();
     await expect(page.getByRole('dialog', { name: 'Publish' })).toBeVisible();
     await page.keyboard.press('Escape');
-    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
+    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' });
     await toggle.click();
     await navigation(page).getByRole('button', { name: 'Newsroom', exact: true }).click();
     await expect(page.getByRole('menuitem', { name: 'Posts', exact: true })).toBeVisible();

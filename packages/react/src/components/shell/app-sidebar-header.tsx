@@ -68,10 +68,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
     onSearch,
 }: HeaderProps) {
     const panel = usePanel();
-    const { overPage } = useShellSidebar();
-    // A sidebar that never collapses has its toggle only where it opens over the page.
-    const toggle =
-        place === 'sidebar' ? overPage || panel.sidebar?.collapsible !== 'none' : place === 'topbar' && overPage;
+    const { overPage, hasToggle: toggle } = useShellSidebar();
 
     return (
         <header

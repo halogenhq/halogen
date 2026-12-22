@@ -367,7 +367,7 @@ test('the sidebar opens over the page below 1024 px, the default lg breakpoint',
     await signIn(page, 'admin');
     await openDashboard(page);
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
-    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
+    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' });
 
     await page.setViewportSize({ width: 1024, height: 900 });
     await expect(sidebar.getByRole('navigation', { name: 'Navigation' }), 'docked from lg up').toBeVisible();
@@ -400,7 +400,7 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
     await expect(breadcrumbs).toBeHidden();
 
     // The top bar's toggle stays where it is as the page scrolls under the bar.
-    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
+    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' });
     const top = (await toggle.boundingBox())!.y;
     await page.mouse.wheel(0, 2000);
     await expect
@@ -946,7 +946,7 @@ test.describe("the panel's details hold (P72)", () => {
             // Audit 8: the sidebar frames the page, every item has an icon and a child's label lines up with its
             // parent's, group labels carry no icon, counts are text, and the tenant's menu names the tenant under its
             // label alone, which tells it from the brand above it.
-            if (variant.touch) await page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).click();
+            if (variant.touch) await page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' }).click();
             const sidebar = page.locator('[data-halogen-sidebar]').or(page.getByRole('dialog', { name: 'Sidebar' })).first();
             const navigation = sidebar.locator('[data-halogen-navigation]');
             await navigation.waitFor();

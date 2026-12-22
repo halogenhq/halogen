@@ -1,8 +1,9 @@
 import { createPopoverController, type PopoverController } from '@ui-sdk/react/popover';
 import { renderElement } from '@ui-sdk/react/primitive';
-import { createTooltipController, type TooltipController } from '@ui-sdk/react/tooltip';
+import { createTooltipController, TooltipShortcut, type TooltipController } from '@ui-sdk/react/tooltip';
 import { createContext, use, useId, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { Kbd } from '@/components/ui/kbd';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -46,20 +47,25 @@ type TipProps = {
     type?: 'label' | 'description';
     // The element that shows the tooltip, a button without one.
     render?: ReactElement;
+    // The keys that do what the trigger does, which the tooltip shows and doesn't bind.
+    shortcut?: string;
     className?: string;
     children?: ReactNode;
     // Where the tooltip renders, when a place can't hold it beside its trigger.
     container?: HTMLElement;
 };
 
-export function Tip({ text, type, render, container, ...trigger }: TipProps) {
+export function Tip({ text, type, render, shortcut, container, ...trigger }: TipProps) {
     const shared = use(SharedTipsContext);
     const id = useId();
     if (!shared)
         return (
-            <Tooltip type={type}>
+            <Tooltip type={type} shortcut={shortcut}>
                 <TooltipTrigger render={render} {...trigger} />
-                <TooltipContent container={container}>{text}</TooltipContent>
+                <TooltipContent container={container}>
+                    {text}
+                    {shortcut && <TooltipShortcut render={<Kbd />} data-slot="kbd" />}
+                </TooltipContent>
             </Tooltip>
         );
     // A shared tooltip refers to the trigger that opened it alone, so each one is named or described by its own copy.
@@ -88,7 +94,7 @@ export function Reason({
     render,
     container,
     children,
-}: Omit<TipProps, 'text' | 'type' | 'className'> & { text: string }) {
+}: Omit<TipProps, 'text' | 'type' | 'shortcut' | 'className'> & { text: string }) {
     const shared = use(SharedTipsContext);
     const id = useId();
     const trigger = (

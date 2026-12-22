@@ -126,12 +126,7 @@ function Shell({
             data-halogen-page-header=""
             breadcrumbs={
                 (panel.withoutTopbar || place === 'topbar') && (
-                    <ContentBreadcrumbs
-                        title={title}
-                        breadcrumbs={crumbs}
-                        tabs={tabs}
-                        withToggle={!!panel.withoutTopbar && place !== 'none'}
-                    />
+                    <ContentBreadcrumbs title={title} breadcrumbs={crumbs} tabs={tabs} />
                 )
             }
             title={headingText ?? title}
@@ -289,26 +284,21 @@ function MobileSidebar() {
     return overPage ? <AppSidebar /> : null;
 }
 
-// A sidebar that never collapses has its toggle only where it opens over the page, and a panel without navigation has
-// none.
 function ContentBreadcrumbs({
     title,
     breadcrumbs,
     tabs,
-    withToggle,
 }: {
     title: string;
     breadcrumbs: BreadcrumbItem[];
     tabs: SubNavigationItem[] | undefined;
-    withToggle: boolean;
 }) {
     const panel = usePanel();
-    const { overPage } = useShellSidebar();
-    const toggle = withToggle && (overPage || panel.sidebar?.collapsible !== 'none');
+    const { hasToggle } = useShellSidebar();
 
     return (
         <div className="flex min-h-control min-w-0 items-center gap-2 empty:hidden">
-            {toggle && <SidebarToggle />}
+            {panel.withoutTopbar && hasToggle && <SidebarToggle />}
             <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
             {panel.withoutTopbar && <EnvironmentBadge className="ms-auto" />}
         </div>
