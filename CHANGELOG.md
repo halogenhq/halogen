@@ -10,7 +10,7 @@ All notable changes to `halogen-backup` are documented in this file. The format 
 
 - The plugin requires Halogen 0.6 and Laravel 0.5.
 - The plugin's texts are translated with Laravel's language files. Your application's own `lang` files reword a text or add a language.
-- Go: the plugin requires laravel-backup-go 0.1.4 or later. A download and a delete reach a disk that `ResolveDisk` makes.
+- Go: the plugin requires laravel-backup-go 0.1.5 or later. A download and a delete reach a disk that `ResolveDisk` makes.
 
 ### Removed
 
