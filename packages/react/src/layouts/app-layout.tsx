@@ -157,8 +157,8 @@ function Shell({
                 data-without-topbar={panel.withoutTopbar ? '' : undefined}
                 style={
                     {
-                        ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
-                        ...(panel.sidebar?.collapsedWidth && { '--sidebar-width-icon': panel.sidebar.collapsedWidth }),
+                        '--sidebar-width': panel.sidebar?.width ?? 'var(--sidebar-width-open)',
+                        '--sidebar-width-icon': panel.sidebar?.collapsedWidth ?? 'var(--sidebar-width-rail)',
                     } as CSSProperties
                 }
             >
