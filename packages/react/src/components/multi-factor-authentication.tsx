@@ -13,9 +13,18 @@ import {
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { createPasskey, isPasskeySupported, qrCode } from '@halogenhq/core/multi-factor-authentication';
 import { Form, resetLayoutProps, router, setLayoutProps } from '@inertiajs/react';
-import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
+import {
+    CopyIcon,
+    KeyRoundIcon,
+    LoaderCircleIcon,
+    MailIcon,
+    ShieldCheckIcon,
+    SmartphoneIcon,
+    TriangleAlertIcon,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
+import { sectionId } from '@/components/fields/section';
 import { OneTimeCodeInputField } from '@/components/fields/one-time-code-input';
 import { Icon } from '@/components/icon';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -48,6 +57,9 @@ import { usePanel } from '@/lib/panel-context';
 // Under the panel's path.
 const BASE = 'multi-factor-authentication';
 
+// The count from which the user is told to make new ones.
+const LOW_RECOVERY_CODES = 3;
+
 // A wrong code leaves the dialog open, and the page's props then show the new state of each factor.
 const VISIT = { preserveScroll: true, preserveState: true } as const;
 
@@ -69,6 +81,7 @@ export function MultiFactorAuthentication({
 
     return (
         <Section
+            id={sectionId(t('auth.multi_factor.title'))}
             variant={variant}
             aside={aside}
             title={t('auth.multi_factor.title')}
@@ -191,9 +204,10 @@ function AppAuthentication({
             details={
                 app.isEnabled &&
                 app.isRecoverable && (
-                    <p className="text-sm text-muted-foreground">
-                        {t('auth.multi_factor.recovery_codes.remaining', { count: app.recoveryCodesRemaining })}
-                    </p>
+                    <RecoveryCodesRemaining
+                        count={app.recoveryCodesRemaining}
+                        canRegenerate={app.canRegenerateRecoveryCodes}
+                    />
                 )
             }
         >
@@ -250,6 +264,20 @@ function AppAuthentication({
                 onConfirm={() => router.delete(`${base}/app`, VISIT)}
             />
         </Factor>
+    );
+}
+
+function RecoveryCodesRemaining({ count, canRegenerate }: { count: number; canRegenerate: boolean }) {
+    const t = useTranslator();
+    const remaining = t('auth.multi_factor.recovery_codes.remaining', { count });
+    if (count > LOW_RECOVERY_CODES) return <p className="text-sm text-muted-foreground">{remaining}</p>;
+    return (
+        <p className="flex items-start gap-1.5 text-sm text-warning-text">
+            <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span>
+                {remaining}. {canRegenerate && t('auth.multi_factor.recovery_codes.running_low')}
+            </span>
+        </p>
     );
 }
 

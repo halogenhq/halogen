@@ -271,6 +271,7 @@
     "auth.multi_factor.recovery_codes.description": "Keep these codes somewhere safe. Each one logs you in once if you lose your authenticator app. They won't be shown again.",
     "auth.multi_factor.recovery_codes.remaining.one": ":count recovery code left",
     "auth.multi_factor.recovery_codes.remaining.other": ":count recovery codes left",
+    "auth.multi_factor.recovery_codes.running_low": "Make new ones. Without a code, losing your phone locks you out.",
     "auth.multi_factor.recovery_codes.regenerate": "New recovery codes",
     "auth.multi_factor.recovery_codes.regenerate_description": "You get a new set. The codes that you have now stop working.",
     "auth.multi_factor.recovery_codes.regenerated": "Your recovery codes have been replaced.",

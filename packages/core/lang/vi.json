@@ -263,6 +263,7 @@
     "auth.multi_factor.recovery_codes.title": "Mã khôi phục",
     "auth.multi_factor.recovery_codes.description": "Hãy cất các mã này ở nơi an toàn. Mỗi mã cho bạn đăng nhập một lần nếu bạn mất ứng dụng xác thực. Các mã sẽ không được hiện lại.",
     "auth.multi_factor.recovery_codes.remaining.other": "Còn :count mã khôi phục",
+    "auth.multi_factor.recovery_codes.running_low": "Hãy tạo mã mới. Khi hết mã, mất điện thoại là bạn không đăng nhập được nữa.",
     "auth.multi_factor.recovery_codes.regenerate": "Tạo mã khôi phục mới",
     "auth.multi_factor.recovery_codes.regenerate_description": "Bạn sẽ nhận một bộ mã mới. Các mã hiện có sẽ ngừng hoạt động.",
     "auth.multi_factor.recovery_codes.regenerated": "Các mã khôi phục của bạn đã được thay.",
