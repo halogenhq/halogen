@@ -574,9 +574,15 @@ A table with [data of its own](../tables/custom-data.md) may offer only what the
 | :rust[`doesn't apply`]:go[`source cannot apply filter`] | Apply the filter in the source, or remove it. |
 | `source table has no endpoint` | Don't let rows expand. |
 | `tabs, which narrow a model's query` | Use a filter in place of the tabs. |
+| `groups, which order a model's query` | Remove the groups. |
+| `which writes the positions through a model's query` | Don't let your team reorder the rows. |
 
 :::go
 `a table source takes numbered pages` means that this table can't use cursor pagination.
+:::
+
+:::rust
+`cursor pagination, which reads a model's query after a cursor` means that this table needs numbered pages.
 :::
 
 ## Imports
