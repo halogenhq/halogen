@@ -26,7 +26,7 @@ The commands are `#[command]` functions in `rust/halogen/src/console/`, which th
 |---|---|
 | `halogen:doctor` | Reports what a panel's boot can't know, such as a missing index or an unused key |
 | `halogen:prune` | Deletes what the panel's retention settings let go, one run at a time on the servers that share a cache store |
-| `halogen:ssr` | Writes the renderer's `ssr.js`, the panels' messages and their versions to `bootstrap/ssr`, for the panels with `Panel::ssr` |
+| `halogen:ssr` | Writes the renderer's server module, the panels' messages and their versions to `bootstrap/ssr`, for the panels with `Panel::ssr` |
 | `halogen:openapi` | Writes an API's OpenAPI document (`--panel`, `--output`) |
 | `halogen:down`, `halogen:up` | Hold the panels' requests and let them in again, through a marker in the cache |
 | `halogen:mcp` | Serves the docs, the declarations and the doctor to a coding agent over stdio, where `APP_ENV` is `local` or `testing` |

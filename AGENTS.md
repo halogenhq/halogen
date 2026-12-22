@@ -62,7 +62,7 @@ Published packages contain only their own directories. Each backend therefore ke
 
 | Source | Who writes its copies |
 |---|---|
-| `packages/react/dist/panel` and `packages/react/stubs` | CI |
+| `packages/react/dist/panel`, `packages/react/dist/ssr` and `packages/react/stubs` | CI |
 | `packages/core/lang/en.json` and `packages/core/lang/vi.json` | CI |
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | CI |
 | `docs`, each language's rendering of its pages with the shared ones as Markdown with their samples (`scripts/docs.mjs`) | CI |

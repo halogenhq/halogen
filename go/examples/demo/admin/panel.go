@@ -27,6 +27,7 @@ import (
 	"halogenhq.dev/halogen/imports/xlsx"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/react/ssr"
 	"halogenhq.dev/halogen/schema"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
 
@@ -153,7 +154,7 @@ func Panel() *halogen.Panel[models.User] {
 		ReadinessRoute().
 		// An editor opens the posts from a link many times a day, so a
 		// deploy that sets INERTIA_SSR sends the rows with the page.
-		SSR().
+		SSR(ssr.Module()).
 		// A tenant is a publication, in English as in Vietnamese.
 		Translations("en", resources.OverridesEn).
 		Translations("vi", resources.OverridesVi).

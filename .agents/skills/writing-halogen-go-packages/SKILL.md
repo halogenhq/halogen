@@ -318,7 +318,7 @@ Follow `currentVersion` in `assetmodules.go` for the Inertia version. It combine
 
 - In `stack.go`, `rootView` calls `inertia.WithoutSSR` when SSR is off. Guest and custom pages use `pages.RenderInBrowser` even when it's on.
 - Paint the shell in `views/app.html` only when `.SSR` is false. That covers a failed server render too.
-- `ServerRendering` returns an `ssr.Rendering` containing `ssr.js`, locale messages and the asset version. `halogen:ssr` and the doctor use `internal/ssr` to write and check the files in `bootstrap/ssr`.
+- `ServerRendering` returns an `ssr.Rendering` containing the renderer's server module, which the host passes to `SSR` from a package of its own (`react/ssr`), locale messages and the asset version. `halogen:ssr` and the doctor use `internal/ssr` to write and check the files in `bootstrap/ssr`.
 
 ## Serve programs
 

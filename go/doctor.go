@@ -115,11 +115,7 @@ func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 	for _, problem := range p.languages.wordless(ctx) {
 		findings = append(findings, str.UpperFirst(problem.Error())+".")
 	}
-	rendered, err := p.ssrFindings(ctx)
-	if err != nil {
-		return nil, err
-	}
-	findings = append(findings, rendered...)
+	findings = append(findings, p.ssrFindings(ctx)...)
 	if store := p.notifications.store; store != nil {
 		exists, err := store.HasTable(ctx)
 		if err != nil {

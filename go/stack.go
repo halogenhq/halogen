@@ -176,7 +176,7 @@ func (p *panel) caughtTenant(r *web.Request, next web.Next) *web.Response {
 func (p *panel) rootView(r *web.Request, next web.Next) *web.Response {
 	p.rootViewData(r)
 	// INERTIA_SSR is the application's, whose server may render its own pages alone.
-	if !p.ssr {
+	if len(p.ssr) == 0 {
 		inertia.WithoutSSR(r)
 	}
 

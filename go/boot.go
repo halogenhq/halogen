@@ -74,7 +74,6 @@ func (p *panel) check() error {
 	}
 	if p.renderer != nil {
 		problems = append(problems, p.rendererProblems()...)
-		problems = append(problems, p.ssrProblems()...)
 	}
 	booted := map[*resource]bool{}
 	for _, resource := range p.resources {

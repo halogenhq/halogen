@@ -19,6 +19,7 @@
     "files": [
         "dist",
         "!dist/panel",
+        "!dist/ssr",
         "src",
         "!src/test",
         "!src/**/*.test.ts",
@@ -46,7 +47,7 @@
         "format": "oxfmt",
         "cn:tables": "cn build --full --css ../core/css/preset.css --config cn.config.mjs --out src/lib/cn-tables.gen.ts --quiet",
         "check": "oxfmt --check && oxlint --deny-warnings && npm run cn:tables && git diff --exit-code -- src/lib/cn-tables.gen.ts && npm run bundle:check",
-        "bundle:check": "test -f dist/panel/app.js && test -f dist/panel/app.css.br && test -f dist/panel/ssr.js && { git grep --no-index -a -l -e 'data-agent-' -- dist/panel; test $? -eq 1; }",
+        "bundle:check": "test -f dist/panel/app.js && test -f dist/panel/app.css.br && test -f dist/ssr/ssr.js && { git grep --no-index -a -l -e 'data-agent-' -- dist/panel dist/ssr; test $? -eq 1; }",
         "test": "vitest run",
         "prepublishOnly": "npm run build:lib"
     },

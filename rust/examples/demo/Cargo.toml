@@ -41,7 +41,7 @@ halogen-translatable = { git = "https://github.com/halogenhq/halogen-translatabl
 halogen-operations = { git = "https://github.com/halogenhq/halogen-operations", branch = "main" }
 # The Permissions plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
 halogen-permissions = { git = "https://github.com/halogenhq/halogen-permissions", branch = "main" }
-halogen-react = { path = "../../halogen-react" }
+halogen-react = { path = "../../halogen-react", features = ["ssr"] }
 # The Settings plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
 halogen-settings = { git = "https://github.com/halogenhq/halogen-settings", branch = "main" }
 # The Tags plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.

@@ -73,7 +73,7 @@ type panel struct {
 	tenantOptions         tenantOptions
 	encryptHistory        bool
 	readiness             bool
-	ssr                   bool
+	ssr                   []byte
 	databaseTransactions  bool
 	createPageRedirect    RedirectPage
 	editPageRedirect      RedirectPage

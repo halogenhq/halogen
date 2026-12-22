@@ -105,7 +105,7 @@ type panel interface {
 	registry.Panel
 	Info() halogen.PanelInfo
 	Checkup(ctx context.Context) (doctor.Report, error)
-	ServerRendering(ctx context.Context) (ssr.Rendering, bool, error)
+	ServerRendering(ctx context.Context) (ssr.Rendering, bool)
 	Prune(ctx context.Context) (int, error)
 	OpenAPIDocument(ctx context.Context) (jsontext.Value, bool, error)
 }

@@ -5,6 +5,11 @@
         "writer": "ci"
     },
     {
+        "source": "packages/react/dist/ssr",
+        "targets": { "rust": "rust/halogen-react/ssr", "go": "go/react/ssr/dist" },
+        "writer": "ci"
+    },
+    {
         "source": "packages/react/stubs",
         "targets": { "rust": "rust/halogen-react/stubs", "go": "go/react/stubs" },
         "writer": "ci"

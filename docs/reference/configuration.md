@@ -157,6 +157,8 @@ Each is a Cargo feature of the `halogen` crate:
 | `testing` | Off | `FakeIdentityProvider` for your tests, and `FakeAuthenticator` if `passkeys` is on too. |
 
 To leave out one that is on, set `default-features = false` and list the others. Put `contract-checks` and `testing` under your dev-dependencies, since only tests need them.
+
+The `halogen-react` crate has one feature, `ssr`, which is off. It adds the script for [drawing pages on the server](../production/performance.md#server-rendering).
 :::
 
 :::go

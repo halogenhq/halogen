@@ -191,7 +191,7 @@ A screen is a page that the assistant composed, kept as queries and resolved for
 
 ## Rendering on the server
 
-`src/ssr.ts` renders the panel's pages for `Panel::ssr`. `vite.ssr.config.ts` builds it into `dist/panel/ssr.js`, one file with every package in it, which Node runs alone. `app.tsx` and `ssr.ts` share `lib/panel-app.tsx`, so the browser takes over the tree that the server drew.
+`src/ssr.ts` renders the panel's pages for `Panel::ssr`. `vite.ssr.config.ts` builds it into `dist/ssr/ssr.js`, one file with every package in it, which Node runs alone. Only a host that renders on the server embeds it: `halogen-react` has it behind the `ssr` feature, and Go in the package `react/ssr`. `app.tsx` and `ssr.ts` share `lib/panel-app.tsx`, so the browser takes over the tree that the server drew.
 
 - **No DOM in a render.** A component reads `window`, `document` and storage in an effect or a handler only, and a module reads none of them as it loads. `pageAddress()` and `resolveUrl(url)` of core stand for `window.location`, and `lib/body.ts` is the container of a popup.
 - **What only the browser knows** comes after hydration: `useBrowserState(rendered, read)` for a kept state, `useIsHydrated()` for anything else, both in `hooks/use-hydrated.ts`, and a server snapshot for `useSyncExternalStore`. The server draws at the width of a desk.
@@ -278,7 +278,7 @@ Core and every official plugin maintain two complete locales, English (`en`) and
 
 ## The bundle
 
-`packages/react/vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-react/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. A second config adds [`ssr.js`](#rendering-on-the-server). `writing-halogen-rust-packages` describes what the crate does with each.
+`packages/react/vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-react/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. A second config builds [`ssr.js`](#rendering-on-the-server) into `dist/ssr`. `writing-halogen-rust-packages` describes what the crate does with each.
 
 - **The shared modules** are core, its registry, Inertia's core and React adapter, the renderer's host API, TipTap's core and React itself. A module that a host must share joins the config and both backends' lists.
 - **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: `react`, `app`, `base`, the named `icons`, `form`, `panel`, `overlays`, `records`, `lists`, `record-form`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`, with no `icons`: `base` names the icons that the form draws, which the panel's pages draw too, and `icons` takes the rest that two chunks share. The dashboard takes `panel` beyond `base`, a list `panel`, `records`, `lists` and `table`, and Create, Edit and View `form`, `panel` and `records`, with `record-form` for Create and Edit and `record` for View. `panel` holds core's `formatted-date` and `progress`, which a stat and a column both use, so that a widget waits for no list's chunk. A record page's relation managers load with the page that has them, from a chunk of their own, since their tabs import the form's group. `overlays` holds what every modal, confirmation and dialog draws, which load together on a page's first one.
@@ -330,6 +330,7 @@ Edit the source. CI commits these files so a backend can serve a panel without N
 | Source | Copies |
 |---|---|
 | `packages/react/dist/panel` | `rust/halogen-react/dist`, `go/react/dist` |
+| `packages/react/dist/ssr` | `rust/halogen-react/ssr`, `go/react/ssr/dist` |
 | `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` |
 | `packages/core/lang/en.json`, `packages/core/lang/vi.json` | `rust/halogen/resources/lang/`, `go/internal/lang/` |
 | `node_modules/lucide-static/icon-nodes.json` | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` |

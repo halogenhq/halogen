@@ -122,7 +122,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `renderer` … `was built for schema version` | Use the version of the renderer that belongs to your version of Halogen. |
 | `version.json` … `isn't` | Build the renderer again, with the matching version of `@halogenhq/core`. |
 | `bundle has no` … `app.css` | Embed everything the build wrote, with the styles and fonts. |
-| `bundle has no` … `ssr.js` | Build the file for the server too, or turn off :rust[`ssr`]:go[`SSR`]. |
+| :rust[`has no module to render the pages on the server with`]:go[`SSR has no module`] | :rust[Turn on the `ssr` feature of `halogen-react`, or turn off `ssr`]:go[Pass `ssr.Module()` to `SSR`, or remove the call]. |
 | `but the panel's renderer is` | Build the module for the renderer you use, or write it with custom elements. |
 | :rust[`whose ID isn't a plain name`]:go[`isn't a renderer's ID`] | Give the renderer's ID, not the name of its package. |
 | `asset module` … `lists schema version` | Build the module again, with the matching version of `@halogenhq/core`. |

@@ -33,10 +33,7 @@ func (*ssrCommand) Run(ctx context.Context, c *console.Console) error {
 	var panels ssr.Panels
 	var first string
 	for _, panel := range panelsOf(ctx) {
-		rendering, ok, err := panel.ServerRendering(ctx)
-		if err != nil {
-			return fmt.Errorf("the %s panel: %w", panel.ID(), err)
-		}
+		rendering, ok := panel.ServerRendering(ctx)
 		if !ok {
 			continue
 		}

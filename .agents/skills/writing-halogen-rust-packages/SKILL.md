@@ -119,7 +119,7 @@ Follow the host's `.renderer::<React>()` from `halogen::Renderer` to the `PanelR
 | `PAGES`, `EXTENSION`    | A page such as `Halogen/Resources/Index` resolves to `src/pages/Resources/Index.tsx` in the manifest.                           |
 | `STUBS`                 | Each generator can look up its stub by name and read the embedded source.                                                       |
 
-Check for `app.js`, `app.css`, `fonts.css`, `manifest.json`, `version.json` and each shared entry in the browser bundle. Compare the `schema` in `version.json` with `schema::VERSION`. Server rendering also needs `ssr.js`. Panels using one renderer share its bundle route.
+Check for `app.js`, `app.css`, `fonts.css`, `manifest.json`, `version.json` and each shared entry in the browser bundle. Compare the `schema` in `version.json` with `schema::VERSION`. Server rendering also needs `Renderer::SSR`, which `halogen-react` has behind its `ssr` feature. Panels using one renderer share its bundle route.
 
 For an unexpected request on first paint, trace `PanelRenderer::chunks`. Follow static imports from the app and the opening page for preloads. A host page and `Halogen/Error` add no page chunk. Prefetch other panel pages, skipping guest pages, consent and errors. Read the manifest afresh in debug builds so local bundle changes reach the browser.
 

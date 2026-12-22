@@ -100,6 +100,7 @@ CI maintains these copies in the repository.
 | Source | Rust copy | Go copy |
 |---|---|---|
 | `packages/react/dist/panel` | `rust/halogen-react/dist` | `go/react/dist` |
+| `packages/react/dist/ssr` | `rust/halogen-react/ssr` | `go/react/ssr/dist` |
 | `packages/react/stubs` | `rust/halogen-react/stubs` | `go/react/stubs` |
 | `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/internal/lang/en.json` |
 | `packages/core/lang/vi.json` | `rust/halogen/resources/lang/vi.json` | `go/internal/lang/vi.json` |
