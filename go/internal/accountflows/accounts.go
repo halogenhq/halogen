@@ -61,17 +61,19 @@ type Services struct {
 	Path, Login, RegistrationSlug, LoginField, Intended string
 	Access                                              users.Check
 	// Factors is the panel's second factors, nil without any.
-	Factors       *MultiFactor
-	LoginLimit    rate.Limit
-	Trans         func(ctx context.Context, key string, replace map[string]string) string
-	Throttled     func(ctx context.Context, retry time.Duration) string
-	Notify        func(ctx context.Context, toast schema.Notification)
-	PasswordField func(ctx context.Context, name, key string) *schema.TextInput
-	AfterPassword func(r *web.Request, user auth.Authenticatable, remember bool) *web.Response
-	LoginFailed   func(r *web.Request, login string, user auth.Authenticatable)
-	LockedOut     func(r *web.Request, login string, retryAfter time.Duration)
-	Verification  bool
-	Verify        func(r *web.Request)
+	Factors    *MultiFactor
+	LoginLimit rate.Limit
+	Trans      func(ctx context.Context, key string, replace map[string]string) string
+	Throttled  func(ctx context.Context, retry time.Duration) string
+	// NotifyThrottled sends the toast that names the seconds left.
+	NotifyThrottled func(ctx context.Context, tooMany *rate.TooManyAttemptsError)
+	Notify          func(ctx context.Context, toast schema.Notification)
+	PasswordField   func(ctx context.Context, name, key string) *schema.TextInput
+	AfterPassword   func(r *web.Request, user auth.Authenticatable, remember bool) *web.Response
+	LoginFailed     func(r *web.Request, login string, user auth.Authenticatable)
+	LockedOut       func(r *web.Request, login string, retryAfter time.Duration)
+	Verification    bool
+	Verify          func(r *web.Request)
 }
 
 // Mount registers the account routes on the panel's stack: guest's for

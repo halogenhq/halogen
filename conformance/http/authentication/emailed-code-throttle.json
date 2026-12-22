@@ -1,0 +1,47 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A writer who sets up codes by email gets two codes a minute. The third request answers 429 with Retry-After, and the page they stay on names the wait in a toast.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "password": "password" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/multi-factor-authentication/email/codes",
+                "from": "/admin/forge/profile",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/profile" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/multi-factor-authentication/email/codes",
+                "from": "/admin/forge/profile",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/profile" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/multi-factor-authentication/email/codes",
+                "from": "/admin/forge/profile",
+                "json": {}
+            },
+            "response": { "status": 429, "headers": { "retry-after": "$any" } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/profile" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "status": "danger", "title": "Too many attempts", "body": "$any", "$etc": true }] }
+            }
+        }
+    ]
+}

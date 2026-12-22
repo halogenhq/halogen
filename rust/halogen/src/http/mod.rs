@@ -26,10 +26,13 @@ pub(crate) async fn throttle<U: PanelUser>(panel: &AnyPanel<U>, key: &str, limit
     let Err(too_many) = rate_limit::attempt(key, limit).await? else {
         return Ok(());
     };
-    let seconds = too_many.retry_after().as_millis().div_ceil(1000).max(1);
-    Notification::new(panel.trans("actions.throttled.title", &[]))
-        .body(panel.trans("actions.throttled.body", &[("seconds", &seconds)]))
-        .status(Status::Danger)
-        .send()?;
+    throttled_toast(panel, too_many.retry_after().as_millis().div_ceil(1000))?;
     Err(too_many.into())
+}
+
+pub(crate) fn throttled_toast<U: PanelUser>(panel: &AnyPanel<U>, seconds: u128) -> laravel::Result<()> {
+    Notification::new(panel.trans("actions.throttled.title", &[]))
+        .body(panel.trans("actions.throttled.body", &[("seconds", &seconds.max(1))]))
+        .status(Status::Danger)
+        .send()
 }

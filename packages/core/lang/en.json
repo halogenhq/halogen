@@ -314,8 +314,6 @@
     "auth.multi_factor.challenge.expired": "Your login has expired. Log in again.",
     "auth.multi_factor.challenge.required": "Confirm it's you before you go on.",
     "auth.multi_factor.challenge.code_sent": "We've emailed you a new code.",
-    "auth.multi_factor.challenge.code_throttled.one": "Wait :count second before you ask for a new code.",
-    "auth.multi_factor.challenge.code_throttled.other": "Wait :count seconds before you ask for a new code.",
     "auth.multi_factor.set_up.title": "Set up multi-factor authentication",
     "auth.multi_factor.set_up.description": "This panel asks for a second step besides your password. Turn one on to continue.",
     "auth.multi_factor.set_up.continue": "Continue",
