@@ -571,7 +571,7 @@ describe("a session's save", () => {
         session.setValue('title', 'Hello');
         session.submit('post', '/admin/posts?_another=1');
         visits[0].options.onNetworkError?.(new Error('dropped'));
-        visits[0].options.onFinish?.({} as ActiveVisit);
+        visits[0].options.onFinish?.({} as never);
         expect(form().failure).toBe(failure);
         session.setValue('title', 'Hello, world');
         session.retry();
