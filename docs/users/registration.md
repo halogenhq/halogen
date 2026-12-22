@@ -48,7 +48,7 @@ If your panel uses your application's own login page, add the link there yoursel
 ## Building the form
 
 :::rust
-Implement the `Registration` trait. Its `form` method receives the panel's fields as `RegistrationFields`: `name`, `login`, `password` and `password_confirmation`. You may arrange them and add your own rules.
+Implement the `Registration` trait. Its `form` method receives the panel's fields as `RegistrationFields`: `name`, `login`, `password` and `password_confirmation`. You may arrange them and add your own rules. If you leave one out other than the name, your application doesn't start and tells you which.
 :::
 
 :::go

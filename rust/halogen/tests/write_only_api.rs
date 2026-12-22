@@ -1,15 +1,18 @@
 //! A store whose records can't be read back, through the panel's HTTP API: a script that only writes gets the `201` of
-//! the record that it created, and not the failure of a read that it didn't ask for.
+//! the record that it created, and not the failure of a read that it didn't ask for. An action's refusal keeps its
+//! `409`, which isn't the `412` of a record that changed.
 
 use std::sync::Mutex;
 
+use halogen::action::{ActionResult, Actions, ResourceAction};
 use halogen::ai::Scope;
 use halogen::api::{Api, ApiAccess};
 use halogen::form::{Form, FormData, TextInput};
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Panel, Row, any_user};
+use halogen::{Action, ActionDefinition, Panel, Row, any_user};
+use laravel::auth::Access;
 use laravel::testing::prelude::*;
 use serde::Serialize;
 use serde_json::json;
@@ -88,8 +91,31 @@ impl halogen::StoreHooks for TipResource {
         table.columns((TextColumn::new(Tip::subject),))
     }
 
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_resource_action::<Publish>()
+    }
+
     fn api() -> ApiAccess<Self> {
-        ApiAccess::read().create()
+        ApiAccess::read().create().action::<Publish>()
+    }
+}
+
+#[derive(Action)]
+pub struct Publish;
+
+impl ResourceAction<TipResource> for Publish {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Err(laravel::abort_with(409, "The archive is being printed."))
     }
 }
 
@@ -122,4 +148,15 @@ async fn a_create_by_a_credential_that_only_writes_reads_nothing(app: Applicatio
             .header("location")
             .is_some_and(|location| location.ends_with("/admin/api/tips/leak"))
     );
+}
+
+#[laravel::test(app = create)]
+async fn an_action_that_refuses_to_run_answers_its_409(app: Application) {
+    app.halogen()
+        .api(&EDITOR)
+        .scopes([Scope::Actions])
+        .action::<Publish>(json!({}))
+        .await
+        .assert_status(409)
+        .assert_json_path("detail", "The archive is being printed.");
 }

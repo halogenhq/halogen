@@ -44,7 +44,8 @@ pub trait Registration: Send + Sync + 'static {
     type Data: Input;
 
     /// The sign-up form, built on `form` from the panel's `fields`: the name, the login, the password
-    /// and its confirmation, which it shows in that order unless it lays them out otherwise.
+    /// and its confirmation, which it shows in that order unless it lays them out otherwise. A panel
+    /// whose form leaves out any of them but the name doesn't boot.
     fn form(form: Form<Self::Data>, fields: RegistrationFields<Self::Data>) -> Form<Self::Data> {
         form.components(fields)
     }
