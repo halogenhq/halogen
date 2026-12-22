@@ -6,17 +6,8 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 
 | Bug | Who meets it | Size | Phase |
 |---|---|---|---|
-| A rich editor's custom blocks don't show on the View page | Anyone who reads a record written with blocks | M | P31 |
-| A finished import can stay at 100% and running until the next visit, in Rust with broadcasting | Anyone who imports | S | P17 |
-| **Replicate** reads in English in every language | Every reader of a translated panel | S | P35 |
 | A shared draft whose images can't be settled refuses later saves, in Rust | Editors of one text, very rarely | M | P61 |
-| A table source drops its tabs, groups and reordering without a word, in Rust | A developer. Go refuses them at boot | S | P49 |
-| A select filter without options shows an empty menu, in Rust | A developer. Go refuses it at boot | S | P25 |
-| `TextEntry::count` and `sum` show empty in an action's modal | A developer. Refuse them at boot | S | P33 |
-| A custom field in a filter's form gets text where its type says number | A developer of host components | S | P34 |
-| The Rust Forge sends one issue twice under a race, and lets two images or posts take one name | People who copy its code | S | P43 |
-| Some skeletons pulse under reduced motion | Users who asked for less motion | S | P35 |
-| The sidebar's shortcut does nothing visible on a tablet | Tablet users with a keyboard | S | P23 |
+| A custom field in a filter's form gets text where its type says number. Send the list the values that the server decoded, as a dashboard does | A developer of host components | M | P34 |
 
 ## Features
 

@@ -121,8 +121,8 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///
     /// # Panics
     ///
-    /// When the infolist has a lazy section, which the modal shows at once, a relationship entry,
-    /// whose relation only a resource's own infolist names, or an entry that can't show, such as a
+    /// When the infolist has a lazy section, which the modal shows at once, an entry of a relation, such
+    /// as its count, which only a resource's own infolist names, or an entry that can't show, such as a
     /// repeatable entry whose table has another number of columns than its schema has components.
     pub fn content(mut self, content: Infolist<M>) -> Self {
         assert!(

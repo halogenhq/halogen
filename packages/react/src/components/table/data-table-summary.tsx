@@ -54,10 +54,7 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                             {values ? (
                                 text.shown
                             ) : (
-                                <Skeleton
-                                    aria-hidden
-                                    className="inline-block h-4 w-16 align-middle motion-reduce:animate-none"
-                                />
+                                <Skeleton aria-hidden className="inline-block h-4 w-16 align-middle" />
                             )}
                         </span>
                     </div>
@@ -137,7 +134,7 @@ export function CardsSummary({ columns, heading, headingShown = true, values }: 
                     <div key={key} className="flex min-w-0 items-baseline gap-1">
                         <dt className="shrink-0 text-muted-foreground">{term}</dt>
                         <dd data-column={column} className={cn('font-medium tabular-nums', !values && 'flex')}>
-                            {values ? value : <Skeleton aria-hidden className="h-4 w-16 motion-reduce:animate-none" />}
+                            {values ? value : <Skeleton aria-hidden className="h-4 w-16" />}
                         </dd>
                     </div>
                 ))}

@@ -41,7 +41,7 @@ halogen-macros = { path = "../halogen-macros", version = "=0.5.0-dev.0" }
 halogen-schema.workspace = true
 # `database` without a driver, as laravel-rust's packages guide has a package depend on it: the host's driver
 # feature completes it, so Halogen names no driver.
-laravel-rust = { workspace = true, features = ["ai", "database"] }
+laravel-rust = { workspace = true, features = ["database"] }
 serde.workspace = true
 # `preserve_order` keeps the keys of the host's `package.json` in their order as a generator adds its scripts.
 serde_json = { workspace = true, features = ["preserve_order", "raw_value"] }

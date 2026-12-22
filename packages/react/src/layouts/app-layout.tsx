@@ -276,9 +276,9 @@ function PageSkeleton() {
     return (
         <div role="status" className="flex flex-col gap-region">
             <span className="sr-only">{t('controls.pending')}</span>
-            <Skeleton aria-hidden className="h-8 w-48 motion-reduce:animate-none" />
-            <Skeleton aria-hidden className="h-8 w-full max-w-96 motion-reduce:animate-none" />
-            <Skeleton aria-hidden className="h-80 w-full motion-reduce:animate-none" />
+            <Skeleton aria-hidden className="h-8 w-48" />
+            <Skeleton aria-hidden className="h-8 w-full max-w-96" />
+            <Skeleton aria-hidden className="h-80 w-full" />
         </div>
     );
 }
