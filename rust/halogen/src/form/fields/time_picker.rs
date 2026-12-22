@@ -275,10 +275,11 @@ mod tests {
     }
 
     #[test]
-    fn the_bounds_hint_the_strictest_times_and_reject_the_others() {
+    fn the_last_bounds_hint_the_times_and_reject_the_others() {
         let picker = TimePicker::new(Post::STARTS_AT)
+            .min_time(civil::time(9, 0, 0, 0))
             .min_time(civil::time(8, 0, 0, 0))
-            .min_time(civil::time(7, 0, 0, 0))
+            .max_time(civil::time(17, 0, 0, 0))
             .max_time(civil::time(18, 0, 0, 0));
         let bounded = schema(&picker);
         assert_eq!(
@@ -304,20 +305,5 @@ mod tests {
     #[should_panic(expected = "the `starts_at` picker's minutes step is 60, which isn't from 1 to 59")]
     fn a_step_is_less_than_its_unit() {
         let _ = TimePicker::<Post>::new(Post::STARTS_AT).minutes_step(60);
-    }
-
-    #[test]
-    fn a_second_bound_replaces_the_first() {
-        let bounded = TimePicker::new(Post::STARTS_AT)
-            .min_time(civil::time(9, 0, 0, 0))
-            .min_time(civil::time(7, 0, 0, 0))
-            .max_time(civil::time(10, 0, 0, 0))
-            .max_time(civil::time(12, 0, 0, 0));
-        assert_eq!(schema(&bounded)["minTime"], json!("07:00:00"));
-        assert_eq!(schema(&bounded)["maxTime"], json!("12:00:00"));
-        let form = Form::<Post>::new().components((bounded,));
-        assert_eq!(errors(&form, json!("08:00")), Vec::<String>::new());
-        assert_eq!(errors(&form, json!("11:00")), Vec::<String>::new());
-        assert_eq!(errors(&form, json!("06:00")).len(), 1);
     }
 }
