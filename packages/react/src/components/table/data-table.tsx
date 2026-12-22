@@ -248,6 +248,12 @@ export function ListTable({
     const narrowed =
         toolbar && (!!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0);
     const filtersLayout = resource.table.filtersLayout;
+    const { tabs } = resource.table;
+    const shown = shownTab(resource.table, query);
+    const emptyTab =
+        shown === shownTab(resource.table, { ...query, tab: null })
+            ? undefined
+            : tabs?.find((tab) => tab.name === shown);
     const { beside, ...listed } = listFilters(
         {
             table: resource.table,
@@ -284,6 +290,7 @@ export function ListTable({
                 resource,
                 narrowed,
                 createUrl: canCreate && !embedded && !editInModal ? `${base}/create` : null,
+                tab: emptyTab?.label,
                 headerActions,
                 states: toolbarStates,
                 onReset: session.reset,

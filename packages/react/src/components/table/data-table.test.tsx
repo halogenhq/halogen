@@ -1790,6 +1790,48 @@ describe('the summaries of a group', () => {
     });
 });
 
+describe('the empty state', () => {
+    it('names the tab that holds no records, unless it is the one that the list opens on', async () => {
+        const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        const tabs = {
+            tabs: [
+                { name: 'all', label: 'All' },
+                { name: 'drafts', label: 'Drafts' },
+            ],
+        } as Partial<Resource['table']>;
+        renderTable(undefined, tabs, { records: none, query: { ...query, tab: 'drafts' } });
+        await act(() => vi.dynamicImportSettled());
+        expect(await screen.findByText('No posts in Drafts')).toBeTruthy();
+        cleanup();
+        renderTable(undefined, tabs, { records: none });
+        expect(await screen.findByText('No posts')).toBeTruthy();
+    });
+
+    it('stands without the columns’ header, and a search that found nothing offers to clear it', async () => {
+        const onGet = vi.spyOn(router, 'get').mockImplementation(() => {});
+        await act(async () => {
+            renderTable(
+                undefined,
+                {},
+                {
+                    records: { ...records, data: [], total: 0, from: null, to: null } as unknown as Records,
+                    query: { ...query, search: 'nothing' },
+                },
+            );
+            await vi.dynamicImportSettled();
+        });
+        const table = screen.getByRole('table');
+        expect(within(table).queryAllByRole('columnheader')).toHaveLength(0);
+        expect(screen.getByText('No posts match')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+        expect(onGet).toHaveBeenCalled();
+    });
+});
+
+describe('editable cells', () => {
+    const featured = { ...column('featured', 'Featured'), component: 'ToggleColumn' };
+    const rows = {
+        ...records,
         data: [
             { id: 1, title: 'Rust in production', featured: false },
             { id: 2, title: 'Draft: async traits', featured: false, $cells: { featured: { disabled: true } } },

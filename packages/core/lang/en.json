@@ -899,6 +899,7 @@
     "table.actions.label": "Actions",
     "table.actions.open": "Open actions",
     "table.actions.open_bulk": "Bulk actions",
+    "table.empty_state.heading_in_tab": "No :label in :tab",
     "table.empty_state.heading": "No :label",
     "table.no_results.heading": "No :label match",
     "table.no_results.description": "Try another search or other filters.",
