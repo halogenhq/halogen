@@ -413,7 +413,7 @@ func TestALinkThatCantBeQueuedAnswersAsOneThatWas(t *testing.T) {
 	guest := client.Client.NewBrowser()
 	for _, email := range []string{"nobody@example.com", "ada@example.com"} {
 		answer := guest.From(page).PostJSON(page, map[string]any{"email": email}).AssertOK()
-		halogentest.AssertNotified(t, answer, schema.StatusSuccess, "If an account matches, we've emailed it a link to reset its password.")
+		halogentest.AssertNotNotified(t, answer)
 	}
 	client.AssertReported(errQueueDown)
 	events.AssertNotDispatched[auth.PasswordResetLinkSent[colleague]]()

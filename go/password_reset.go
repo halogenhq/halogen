@@ -134,7 +134,6 @@ func (p *panel) sendResetLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	NewNotification(p.trans(r, "auth.password_reset.request.sent", nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Back()
 }
