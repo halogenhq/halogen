@@ -119,7 +119,10 @@ Dashboard.layout = (props: Props & SharedProps): PageLayout => {
             breadcrumbs: breadcrumbItems(props.breadcrumbs),
             actions,
             headerFilters: filters && !dashboard.filtersInModal && (
-                <Suspense key={dashboard.url} fallback={<DashboardFiltersLoading filters={dashboard.filters!} />}>
+                <Suspense
+                    key={dashboard.url}
+                    fallback={<DashboardFiltersLoading filters={dashboard.filters!} values={filters.values} />}
+                >
                     <DashboardFilters {...filters} />
                 </Suspense>
             ),
