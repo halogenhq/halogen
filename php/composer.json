@@ -15,6 +15,7 @@
         "laravel/framework": "^13.47"
     },
     "require-dev": {
+        "cuyz/valinor": "^2.8.1",
         "larastan/larastan": "3.16.0",
         "laravel/pint": "1.32.4",
         "opis/json-schema": "^2.6.3",
@@ -32,6 +33,9 @@
         "psr-4": {
             "Halogen\\Tests\\": "tests/"
         }
+    },
+    "scripts": {
+        "icons": "@php scripts/icons.php"
     },
     "minimum-stability": "stable",
     "prefer-stable": true,

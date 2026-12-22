@@ -9,8 +9,9 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src` | `Resource`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn` |
 | `src/Form`, `src/Table` | The builders |
+| `src/Schema` | The wire's types, one for each definition of `contract/v1`. `Icon` is generated |
 | `src/PHPStan`, `extension.neon` | The extension that types `$post->title` for a host's analysis. `phpstan/extension-installer` loads it |
-| `tests` | Pest, under Testbench. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse |
+| `tests` | Pest, under Testbench. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus and the presence cases against `contract/v1` and the types |
 
 ## Commands
 
@@ -19,6 +20,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Install | `composer install` |
 | Format and lints | `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `composer validate --strict` and `composer audit` |
 | Tests | `vendor/bin/pest`, or one file's path |
+| After a change to the contract's icons | `composer icons` |
 
 Before a push, run Pint, PHPStan and the tests of what you changed.
 
@@ -30,6 +32,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Pin Laravel's floor in `composer.lock`.** Raise it and `composer.json` together. PHPStan, Larastan and Pint are exact in `composer.json`, since a release of each changes what it reports.
 - **Take a release once it's a week old,** unless the older ones have an advisory.
 - **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.
+- **Write a wire type by hand** as a `final readonly class` that extends `WireObject`, with the wire's property names. A property that may be absent takes `Absent`, and an object whose keys are data is a `Map`. List the type in `tests/Contract/Wire.php`, or the reason that a definition has none.
 - **Write `@extends \Halogen\Resource<Post>`** in full. Pint turns `Resource<Post>` into `resource<Post>`.
 
 ## Names
