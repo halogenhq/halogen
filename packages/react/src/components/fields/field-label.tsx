@@ -45,9 +45,8 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
         </span>
     );
     const icon = hintIcon && <Icon name={hintIcon} aria-hidden="true" className="size-3.5" />;
-    // An inline label's subgrid places the hint in the control's last column, at its end.
     const note = (hint || hintHtml || hintIcon || !!hintActions?.length) && (
-        <span className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 justify-self-end">
+        <span className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
             {(hint || hintHtml || hintIcon) && (
                 <span
                     id={hintId(id)}

@@ -2,8 +2,8 @@
 // the page's width (P72, audit 9); its `Flex::new().from(ContainerSize::Xl3)` row puts the Content section beside the
 // Publishing and Search engines sections, which keep an aside's width, once the form's own region is 48 rem (768 px)
 // wide, as it is beside the docked sidebar on a 1440 px window. On a 1024 px window the region is narrower and the
-// sections stack, whatever the window's breakpoint. A staff member's Posts and Reviews tabs, under their form, share
-// the form's left and right edges. It writes nothing.
+// sections stack, whatever the window's breakpoint. A staff member's form, without an aside, keeps 48 rem, while the
+// Posts and Reviews tabs under it take the page's width from the same left edge. It writes nothing.
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, records, staff, test } from './support';
@@ -71,15 +71,16 @@ test('the post form lays its sections out in two columns on a wide screen', asyn
     expect(under.width, 'and as wide as it').toBe(stacked.width);
 });
 
-test("a record's relation managers share its form's edges", async ({ page }) => {
+test("a form without an aside keeps 48 rem, over relation managers that take the page's width", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     // A writer's record, which has both tabs.
     await editFirst(page, 'staff?search=author%40example.com', 'Staff');
 
-    const form = await box(page.locator('[data-halogen-form]'));
+    const form = await box(page.locator('[data-halogen-form] > *').first());
+    expect(form.width, 'the form is 48 rem wide').toBe(768);
     const related = page.getByRole('region', { name: 'Related records' });
     await related.scrollIntoViewIfNeeded();
     const managers = await box(related);
     expect(managers.x, "the managers start at the form's left edge").toBe(form.x);
-    expect(managers.x + managers.width, 'and end at its right edge').toBe(form.x + form.width);
+    expect(managers.width, 'and take the room that is left').toBeGreaterThan(form.width);
 });

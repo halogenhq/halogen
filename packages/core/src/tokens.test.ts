@@ -209,6 +209,7 @@ describe('layout', () => {
     it('keeps a column at least 14 rem wide, the aside at 320 px and the content at 1280 px', () => {
         expect(light.get('--column-min')).toBe('14rem');
         expect(light.get('--aside-width')).toBe('20rem');
+        expect(light.get('--form-width')).toBe('48rem');
         expect(light.get('--content-width')).toBe('80rem');
         expect(light.get('--topbar-height')).toBe('3.5rem');
     });
@@ -219,6 +220,7 @@ describe('layout', () => {
         expect(light.get('--field-width-money')).toBe('13rem');
         expect(light.get('--field-width-time')).toBe('7rem');
         expect(light.get('--field-width-date-time')).toBe('20rem');
+        expect(light.get('--field-width-select')).toBe('20rem');
     });
 
     it('stacks the layers in order: raised, sticky, the shell, overlays, toasts', () => {

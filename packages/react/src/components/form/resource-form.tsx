@@ -24,7 +24,7 @@ import {
 import { usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
-import { FormActionsBar } from '@/components/form/form-actions-bar';
+import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { PanelLink } from '@/components/panel-link';
 import { Banner } from '@/components/patterns/banner';
@@ -37,6 +37,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
+import { focusError } from '@/hooks/use-focus-first-error';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
@@ -68,8 +69,8 @@ const ANOTHER = 'another';
 
 // A locked form, whose record the server refuses to save, shows no save button, binds no shortcut, never autosaves and
 // validates nothing, so that its wizard moves between steps freely. A collaborative field's edits start no autosave: its
-// shared draft keeps them, and only a save publishes them. A save that the network fails goes again once when the
-// browser is back online, which the record's version keeps from overwriting a later save. A live form tells the others
+// shared draft keeps them, and only a save publishes them. A save that the network fails goes again once the browser is
+// back online, which the record's version keeps from overwriting a later save. A live form tells the others
 // the field that its user is in, never its value, and another user's save reloads the record alone, whose changes go
 // into the fields that the user left alone.
 export function ResourceForm(props: Props) {
@@ -109,14 +110,11 @@ function DraftedForm({
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const url = record ? recordUrl(base, resource, record) : base;
-    const invalidateCacheTags = resourceCacheTag(resource.slug);
+    // A save that the network drops keeps the form's values, unsaved, and the form's status says so.
+    const options = { invalidateCacheTags: resourceCacheTag(resource.slug), onNetworkError: () => false };
     const endpoint: FormEndpoint = record
-        ? {
-              method: 'patch',
-              url: withList(url, url, listOf(page.url)),
-              options: { invalidateCacheTags },
-          }
-        : { method: 'post', url };
+        ? { method: 'patch', url: withList(url, url, listOf(page.url)), options }
+        : { method: 'post', url, options };
     const live: LiveEndpoint = record
         ? {
               url: `${base}/form-state`,
@@ -158,6 +156,12 @@ function DraftedForm({
     const processing = useFormSelector(store, (form) => form.processing);
     const busy = useFormSelector(store, (form) => form.processing || form.uploading);
     const autosave = useFormSelector(store, (form) => form.autosave);
+    const failure = useFormSelector(store, (form) => form.failure);
+    // As the tabs count them, a list with its items is one field.
+    const errors = useFormSelector(
+        store,
+        (form) => new Set(Object.keys(form.errors).map((name) => name.split('.')[0])).size,
+    );
     const conflicts = useFormSelector(store, (form) => form.conflicts);
     const recordConflicts = useFormSelector(store, (form) => form.recordConflicts);
     useUnsavedChanges(isDirty);
@@ -180,9 +184,10 @@ function DraftedForm({
                 : null,
         [channel, url, focusedOn, recordConflicts, change],
     );
-    const [offline, setOffline] = useState(false);
     const form = useRef<HTMLFormElement>(null);
-    // The button that sent the last save, which a retry presses again.
+    // Where the user was before the form's status.
+    const focused = useRef<Element>(null);
+    // The button that sent the last save.
     const [submitter, setSubmitter] = useState<HTMLElement | null>(null);
     const save = useRef<HTMLButtonElement>(null);
     const wizard = hasWizard(resource.form.components);
@@ -201,14 +206,14 @@ function DraftedForm({
               ],
     );
 
-    const retry = () => form.current?.requestSubmit(submitter);
-    const onOnline = useEffectEvent(retry);
+    const retry = useEffectEvent(() => store.retry());
+    const dropped = failure === 'offline' || failure === 'unreachable';
     useEffect(() => {
-        if (!offline) return;
-        const again = () => onOnline();
+        if (!dropped) return;
+        const again = () => retry();
         window.addEventListener('online', again, { once: true });
         return () => window.removeEventListener('online', again);
-    }, [offline]);
+    }, [dropped]);
 
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
     const sending = processing && autosave !== 'saving';
@@ -217,7 +222,12 @@ function DraftedForm({
     const submit = (label?: string) =>
         !locked && (
             <>
-                <SubmitButton ref={save} pending={sending && !another} disabled={busy}>
+                <SubmitButton
+                    ref={save}
+                    pending={sending && !another}
+                    disabled={busy}
+                    focusableWhenDisabled={processing}
+                >
                     {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
                 </SubmitButton>
                 {!record && resource.table.createAnother && (
@@ -233,6 +243,22 @@ function DraftedForm({
         </Button>
     );
 
+    const status = !locked && (
+        <FormStatus
+            saving={processing}
+            failure={failure}
+            errors={errors}
+            isDirty={isDirty}
+            saved={autosave === 'saved'}
+            onRetry={() => {
+                // The button goes with the failure.
+                save.current?.focus();
+                store.retry();
+            }}
+            onNextError={wizard ? undefined : () => form.current && focusError(form.current, focused.current)}
+        />
+    );
+
     return (
         // The handlers follow the focus inside the form, and take no key or click.
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
@@ -244,32 +270,18 @@ function DraftedForm({
                 if (locked) return;
                 const button = (event.nativeEvent as SubmitEvent).submitter;
                 setSubmitter(button);
-                setOffline(false);
-                // The form keeps its values, unsaved, rather than Inertia's rejecting the visit.
-                const onNetworkError = () => {
-                    setOffline(true);
-                    return false;
-                };
-                if (record) {
-                    store.submit(endpoint.method, endpoint.url, {
-                        invalidateCacheTags,
-                        onNetworkError,
-                    });
-                } else if (button?.getAttribute('name') === ANOTHER) {
+                if (!record && button?.getAttribute('name') === ANOTHER) {
                     // The server returns to this page, whose form then starts over blank unless the save failed.
                     store.submit('post', `${base}?_another=1`, {
-                        invalidateCacheTags,
-                        onNetworkError,
+                        ...options,
                         preserveState: (page) => Object.keys(page.props.errors ?? {}).length > 0 || failed(page),
                     });
                 } else {
-                    store.submit(endpoint.method, endpoint.url, {
-                        invalidateCacheTags,
-                        onNetworkError,
-                    });
+                    store.submit(endpoint.method, endpoint.url, options);
                 }
             }}
             onFocus={(event) => {
+                if (!event.target.closest('[data-form-status]')) focused.current = event.target;
                 if (form.current) presence.focus(fieldOf(event.target, form.current, names));
             }}
             onBlur={(event) => {
@@ -285,24 +297,6 @@ function DraftedForm({
                     onReview={() => setReviewing(true)}
                 />
                 <SuggestionsBanner store={store} />
-                {offline && (
-                    <Banner
-                        tone="danger"
-                        actions={
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className={cn('h-control-sm', controlSurface)}
-                                onClick={retry}
-                            >
-                                {t('network.retry')}
-                            </Button>
-                        }
-                    >
-                        {t('resources.form.offline')}
-                    </Banner>
-                )}
                 {draft && isDirty && (
                     <Banner
                         actions={
@@ -324,7 +318,17 @@ function DraftedForm({
                     </Banner>
                 )}
                 <RenderHook hook="formStart" />
-                <WizardActions value={{ submit, cancel }}>
+                <WizardActions
+                    value={{
+                        submit,
+                        cancel: (
+                            <>
+                                {cancel}
+                                {status}
+                            </>
+                        ),
+                    }}
+                >
                     <LiveFieldsContext value={liveFields}>
                         <FormRenderer
                             store={store}
@@ -348,9 +352,10 @@ function DraftedForm({
                 </WizardActions>
                 <RenderHook hook="formEnd" />
                 {!wizard && (
-                    <FormActionsBar sticky={!!resource.formActionsAreSticky} isDirty={isDirty} autosave={autosave}>
+                    <FormActionsBar sticky={!!resource.formActionsAreSticky}>
                         {submit()}
                         {cancel}
+                        {status}
                     </FormActionsBar>
                 )}
             </div>

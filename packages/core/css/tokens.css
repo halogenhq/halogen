@@ -37,6 +37,8 @@
     --sidebar-width-rail: 3rem;
     --content-width: 80rem;
     --aside-width: 20rem;
+    /* A form's cards, as wide as a form's main column beside an aside. */
+    --form-width: 48rem;
     /* A column of a form or a grid keeps at least this width (T64.3's rule for a bare `columns(n)`). */
     --column-min: 14rem;
     /* The schema supplies the separate date input's width, including room for its optional icon. */
@@ -45,6 +47,7 @@
     --field-width-code: 8rem;
     --field-width-time: 7rem;
     --field-width-date-time: 20rem;
+    --field-width-select: 20rem;
 
     /* Layers, for what doesn't open in the browser's top layer: popovers, menus and dialogs do, and need none. */
     --layer-raised: 1;

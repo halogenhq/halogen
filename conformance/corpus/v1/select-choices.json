@@ -15,7 +15,7 @@
                         "suffixIcon": "info",
                         "name": "status",
                         "label": "Status",
-                        "required": false,
+                        "required": true,
                         "options": [
                             {
                                 "value": "draft",
@@ -107,7 +107,7 @@
                         "searchDebounce": 500,
                         "name": "author_id",
                         "label": "Author",
-                        "required": false,
+                        "required": true,
                         "relationship": {
                             "titleAttribute": "name"
                         }

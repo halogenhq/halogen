@@ -33,7 +33,7 @@
                                 ],
                                 "name": "role",
                                 "label": "Role",
-                                "required": false
+                                "required": true
                             }
                         ],
                         "name": "credits",

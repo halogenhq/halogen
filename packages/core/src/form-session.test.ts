@@ -562,6 +562,35 @@ describe("a session's save", () => {
         expect(form().errors).toEqual({ title: 'Required' });
     });
 
+    it.each([
+        ['offline', false],
+        ['unreachable', true],
+    ])('keeps a save that the network dropped as %s, and sends it again with the latest values', (failure, onLine) => {
+        vi.stubGlobal('navigator', { onLine });
+        const { session, form } = open({ components: post });
+        session.setValue('title', 'Hello');
+        session.submit('post', '/admin/posts?_another=1');
+        visits[0].options.onNetworkError?.(new Error('dropped'));
+        visits[0].options.onFinish?.({} as never);
+        expect(form().failure).toBe(failure);
+        session.setValue('title', 'Hello, world');
+        session.retry();
+        expect(visits[1]).toMatchObject({ url: '/admin/posts?_another=1', data: { title: 'Hello, world' } });
+        expect(form().failure).toBeNull();
+    });
+
+    it('says that the server refused a save, and nothing of one that landed', async () => {
+        const { session, form } = open({ components: post });
+        session.submit('post', '/admin/posts');
+        await land(visits[0], page({}, { toasts: [{ status: 'danger', title: 'Not yours' }] }));
+        expect(form().failure).toBe('refused');
+        session.retry();
+        await land(visits[1], page({}));
+        expect(form().failure).toBeNull();
+        session.retry();
+        expect(visits).toHaveLength(2);
+    });
+
     it('starts over from the record as saved, and keeps what the user typed while the autosave ran', async () => {
         vi.useFakeTimers();
         const { session, form } = open({

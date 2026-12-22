@@ -10,7 +10,7 @@
                 "inline": true,
                 "name": "gift_wrap",
                 "label": "Gift wrap",
-                "required": false,
+                "required": true,
                 "boolean": true
             }
         ]

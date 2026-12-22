@@ -10,7 +10,7 @@
                 "searchable": true,
                 "name": "country",
                 "label": "Country",
-                "required": false,
+                "required": true,
                 "optionsSource": {
                     "kind": "country",
                     "codes": [

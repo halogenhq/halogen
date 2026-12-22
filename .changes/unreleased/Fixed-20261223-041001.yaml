@@ -1,0 +1,3 @@
+kind: Fixed
+body: A save that finds a wrong value in a closed tab opens the tab, and the tabs around it, and focuses the field.
+time: 2026-12-23T04:10:01.000000+07:00

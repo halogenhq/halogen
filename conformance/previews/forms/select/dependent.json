@@ -9,7 +9,7 @@
                 "component": "Select",
                 "name": "country",
                 "label": "Country",
-                "required": false,
+                "required": true,
                 "options": [
                     {
                         "value": "Canada",

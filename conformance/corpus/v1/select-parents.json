@@ -24,7 +24,7 @@
                         ],
                         "name": "status",
                         "label": "Status",
-                        "required": false
+                        "required": true
                     },
                     {
                         "component": "TextInput",

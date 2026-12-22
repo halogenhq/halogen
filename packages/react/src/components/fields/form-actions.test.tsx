@@ -126,6 +126,18 @@ async function renderForm(states: Record<string, RecordActionState>, operation: 
 }
 
 describe('a form action', () => {
+    it('leaves no empty row where none of a row shows', async () => {
+        await renderForm({ 'check-links': {} });
+        const row = (await screen.findByRole('button', { name: 'Check links' })).closest<HTMLElement>(
+            '[hidden], .grid > *',
+        )!;
+        expect(row.hidden).toBe(false);
+        cleanup();
+        await renderForm({});
+        const cells = [...document.querySelector('[data-halogen-form]')!.children] as HTMLElement[];
+        expect(cells.at(-1)!.hidden).toBe(true);
+    });
+
     it("runs on the server with the form's state, and shows the values it set without a reload", async () => {
         const store = await renderForm({ 'regenerate-api-token': {}, 'check-links': {} });
         fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));

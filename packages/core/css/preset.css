@@ -182,7 +182,7 @@
 
     /*
      * Spacing and layout: `p-page`, `gap-region`, `gap-section`, `p-section`, `gap-y-field`, `gap-x-field`, `h-topbar`
-     * and `top-topbar`, `max-w-content`, `w-aside`, `min-w-column` and `max-w-field-*`, each reading its token.
+     * and `top-topbar`, `max-w-content`, `max-w-form`, `w-aside`, `min-w-column` and `max-w-field-*`, each reading its token.
      */
     --spacing-page: var(--page-padding);
     --spacing-region: var(--region-gap);
@@ -199,12 +199,14 @@
     --spacing-nav-item: var(--nav-item-h);
     --container-content: var(--content-width);
     --container-aside: var(--aside-width);
+    --container-form: var(--form-width);
     --container-column: var(--column-min);
     --container-field-number: var(--field-width-number);
     --container-field-money: var(--field-width-money);
     --container-field-code: var(--field-width-code);
     --container-field-time: var(--field-width-time);
     --container-field-date-time: var(--field-width-date-time);
+    --container-field-select: var(--field-width-select);
 
     /*
      * Sizes of the dialogs' parts: `max-w-full-inset`, the container's width less 1rem on each side, and
