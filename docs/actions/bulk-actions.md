@@ -54,7 +54,7 @@ When someone selects a whole page, the bar offers to select every record that ma
 
 Someone may tick a few rows, or select everything that matches and leave some out. In the second case, Halogen runs the list's search and filters again on the server.
 
-It then takes the records one by one. Each record must still be visible, enabled and allowed for this action. If you turn on :rust[`database_transactions`]:go[`DatabaseTransactions`], each record gets a transaction of its own, and access is checked again inside it.
+It then takes the records one by one, in the order they were ticked. Everything that matches goes in the order of the records' keys. Each record must still be visible, enabled and allowed for this action. If you turn on :rust[`database_transactions`]:go[`DatabaseTransactions`], each record gets a transaction of its own, and access is checked again inside it.
 
 If you use :rust[`requires_version`]:go[`RequiresVersion`], a record that [changed since the user selected it](results-and-undo.md#requiring-the-version-the-user-saw) stays behind. This needs rows that were ticked one by one, so it doesn't work with everything selected.
 

@@ -732,8 +732,12 @@ fn run_on_keys<'a>(
                 break;
             }
             let records = trace.query(source.find_all(chunk)).await?;
+            let mut found = Vec::new();
             for record in records.iter(slug) {
-                let key = source.record().route_key_of(&record)?;
+                found.push((source.record().route_key_of(&record)?, record));
+            }
+            found.sort_by_key(|(key, _)| chunk.iter().position(|selected| selected == key));
+            for (key, record) in found {
                 let title = title_of(engine, &record)?;
                 match run
                     .attempt(running, &record, &key, &budget, database_transactions, together)
