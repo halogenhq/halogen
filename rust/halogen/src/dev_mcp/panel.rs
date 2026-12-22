@@ -321,7 +321,7 @@ impl<U: PanelUser> AnyPanel<U> {
     async fn page_schema_as(&self, slug: &str, page: ResourcePageName, key: &str) -> Outcome<Value> {
         self.enter();
         let id = self.id.id;
-        let (resource, development) = self.developed(slug)?;
+        let (resource, _) = self.developed(slug)?;
         let pages = pages(resource);
         if !pages.contains(&page) {
             let pages: Vec<_> = pages.into_iter().map(ResourcePageName::as_str).collect();
