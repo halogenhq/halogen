@@ -1,122 +1,163 @@
 ---
 title: Tags Input
-description: Store a list of tags or edit text pairs with optional ordering.
+description: Let your team type a list of short words, such as labels or keywords.
 type: reference
 related:
-  - forms/repeater
   - forms/select
+  - forms/relationship-select
+  - forms/key-value
   - forms/validation
+filament: TagsInput
+api:
+  rust: halogen::form::TagsInput
+  go: halogenhq.dev/halogen/form.TagsInput
 ---
 
-Use tags for a sequence of values and key-value rows when each value needs a name.
+## Introduction
 
-## TagsInput [#tags-input]
+A tags input lets your team type several short values into one field. Each value becomes a tag:
 
-`TagsInput` writes a list, with each tag shown as a chip.
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a Tags input holding wholesale and vip."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/1]{meta='title="src/admin/resources/customers.rs" preview="A Tags input holding the tags wholesale and vip."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/1]{meta='title="admin/customers.go"'}
 
-See [Field basics](field-basics.md) for shared options and [Setter grammar](setters.md) for naming conventions.
+:rust[The column's type is `Json<Vec<String>>`, or an `Option` of it.]:go[The field's type is `db.JSON[[]string]`, or a pointer to it.] It saves the tags as a JSON list.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Text storage | `TagsInput::separated` | `NewSeparatedTagsInput` | Join the tags with a separator in a text column. |
-| Suggestions | `suggestions` | `Suggestions` | Offer completions as the user types. |
-| Entry | `split_keys` | `SplitKeys` | Add keys that finish a tag besides `Enter`. |
-| Decoration | `tag_prefix`, `tag_suffix`, `color` | `TagPrefix`, `TagSuffix`, `Color` | Add text around each tag or color the chip. |
-| Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Bound the number of tags. |
-| Validation | `tag_rules` | `TagRules` | Check each tag separately. |
-| Order | `reorderable`, `reorderable_with_buttons` | `Reorderable`, `ReorderableWithButtons` | Allow dragging or add move buttons. |
-| Processing | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the 500-item request limit. |
+Pressing Enter adds a tag. If the user leaves the input with text still in it, that text becomes a tag as well. The input skips a tag that is already in the list.
 
-Prefer a list when a tag can contain the separator. See [Transform values](expressions.md#transforming-values) for cleaning input.
+If your team should only choose from a fixed list, use a [select](select.md). If each tag is a record of its own, use a [relationship select](relationship-select.md).
 
-<details>
-<summary>Separators, keys and chip appearance</summary>
+Like every field, a tags input has methods for its [label, help and required mark](fields.md).
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/3]{meta='preview="A Keywords tags input with over-ear, noise cancelling, bluetooth and travel chips, over helper text about shopper searches."'}
+## Saving the tags as text [#separated]
 
-::include[../../go/examples/shop/docs/forms/tags-input/admin/fields.go#forms/tags-input/3]{meta='title="admin/products.go"'}
+If you already keep the tags in a text column, you may join them with a separator. :rust[Pass it to `TagsInput::separated`:]:go[Pass it to `form.NewSeparatedTagsInput`:]
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/4]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/3]{meta='title="src/admin/resources/products.rs" preview="A Keywords input holding over-ear, noise cancelling, bluetooth and travel."'}
 
-::include[../../go/examples/shop/docs/forms/tags-input/admin/fields.go#forms/tags-input/4]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/3]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/5]{meta='preview="Tags chips displaying #wholesale and #vip."'}
+The column then holds text such as `over-ear,bluetooth`. If it's nullable and there are no tags, Halogen saves `null`.
 
-::include[../../go/examples/shop/docs/forms/tags-input/admin/fields.go#forms/tags-input/5]{meta='title="admin/customers.go"'}
+Typing the separator also adds a tag. This means a tag can't contain it. If yours might, save a JSON list instead. The separator can't be empty or only spaces, or the panel fails to start.
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/6]{meta='preview="Tags chips displaying wholesale customer and vip customer."'}
+## Suggesting tags
 
-::include[../../go/examples/shop/docs/forms/tags-input/admin/fields.go#forms/tags-input/6]{meta='title="admin/customers.go"'}
+You may offer the tags your team uses most with the :rust[`suggestions`]:go[`Suggestions`] method:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/7]{meta='preview="A Tags input with blue wholesale and vip chips, each with a # before the tag."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/suggestions]{meta='title="src/admin/resources/customers.rs" preview="An open Tags input suggesting wholesale, vip and press."'}
 
-::include[../../go/examples/shop/docs/forms/tags-input/admin/fields.go#forms/tags-input/7]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/suggestions]{meta='title="admin/customers.go"'}
 
-</details>
+The input still accepts any other tag.
 
-<details>
-<summary>Rules, order and cleaning</summary>
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/8]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/forms/tags-input/admin/fields.go#forms/tags-input/8]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/9]{meta='preview="Wholesale and vip tags in stored order, each with a drag handle."'}
-
-::include[../../go/examples/shop/docs/forms/tags-input/admin/fields.go#forms/tags-input/9]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/10]{meta='preview="Wholesale and vip tags with drag handles and backward and forward movement controls."'}
-
-::include[../../go/examples/shop/docs/forms/tags-input/admin/fields.go#forms/tags-input/10]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/11]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/forms/tags-input/admin/fields.go#forms/tags-input/11]{meta='title="admin/customers.go"'}
-
-</details>
-
-## KeyValue [#key-value]
-
-`KeyValue` edits a map of strings as two columns.
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/key_value.rs#forms/tags-input/key-value-1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its specifications as rows of keys and values, such as Weight and 250 g."'}
-
-::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/products.go#forms/tags-input/key-value-1]{meta='title="admin/products.go"'}
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Headings | `key_label`, `value_label` | `KeyLabel`, `ValueLabel` | Name the columns. |
-| Empty cells | `key_placeholder`, `value_placeholder` | `KeyPlaceholder`, `ValuePlaceholder` | Suggest a key and value. |
-| Rows | `without_adding`, `without_deleting` | `WithoutAdding`, `WithoutDeleting` | Remove add or delete controls. |
-| Cells | `without_editing_keys`, `without_editing_values` | `WithoutEditingKeys`, `WithoutEditingValues` | Lock one side of existing rows. |
-| Order | `reorderable_with_buttons` | `ReorderableWithButtons` | Add move buttons to ordered pairs. |
-
-:::rust
-<details>
-<summary>A description cannot store key-value pairs</summary>
-
-::include[../../rust/examples/shop/tests/compile_fail/forms/tags_input/key_value_description.rs#forms/tags-input/key-value-description]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
-
-</details>
+:::go
+You may also start the create page with some tags by passing each one to the `Default` method, as in `Default("wholesale", "vip")`. If you need to work them out, use [`DefaultFunc`](fields.md#setting-a-default).
 :::
 
-<details>
-<summary>Keep values fixed</summary>
+## Adding a tag with other keys
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/key_value.rs#forms/tags-input/key-value-3]{meta='preview="A Specifications list whose keys Weight, Battery and Bluetooth are locked beside their editable values, with no add or delete buttons."'}
+Some people separate tags with a comma or a space. You may let those keys add a tag using :rust[`split_keys`]:go[`SplitKeys`]:
 
-::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/products.go#forms/tags-input/key-value-3]{meta='title="admin/products.go"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/4]{meta='title="src/admin/resources/customers.rs"'}
 
-</details>
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/4]{meta='title="admin/customers.go"'}
 
-### Pairs in order
+You may choose from a comma, a semicolon, a space and Tab. Enter always works. If you include a space, nobody can type a tag of two words.
 
-A map can't preserve row order. Use a JSON list of two-string pairs to let users drag rows and keep that order on save.
+## Changing how the tags look
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/key_value.rs#forms/tags-input/key-value-support-hours]{meta='title="src/admin/pages/settings.rs" preview="Support hours as rows of Days and Hours, Monday to Friday, Saturday and Sunday, each with a handle, up and down buttons and a delete button."'}
+You may show some text before each tag using :rust[`tag_prefix`]:go[`TagPrefix`]:
 
-::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/products.go#forms/tags-input/key-value-support-hours]{meta='title="admin/settings.go"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/5]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a hash before it."'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/5]{meta='title="admin/customers.go"'}
+
+To show text after each tag, use :rust[`tag_suffix`]:go[`TagSuffix`]:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/6]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each followed by the word customer."'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/6]{meta='title="admin/customers.go"'}
+
+This text is only for display. The saved tag is still `wholesale`.
+
+By default, the tags are gray. You may give them another color using the :rust[`color`]:go[`Color`] method:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/7]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip in light blue."'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/7]{meta='title="admin/customers.go"'}
+
+## Checking the tags
+
+### Limiting the number of tags
+
+You may set how many tags the field needs and how many it takes:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/limits]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/limits]{meta='title="admin/customers.go"'}
+
+Once the field holds as many tags as :rust[`max_items`]:go[`MaxItems`] allows, the input adds no more. If the user removes every tag, :rust[`min_items(1)`]:go[`MinItems(1)`] refuses the empty list. To mark the field as required too, use :rust[`required`]:go[`Required`].
+
+### Checking each tag
+
+The :rust[`tag_rules`]:go[`TagRules`] method takes validation rules and checks every tag with them. These tags may only have letters, numbers, dashes and underscores, up to 20 characters:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/8]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/8]{meta='title="admin/customers.go"'}
+
+### Accepting very long lists
+
+As a safeguard, the server refuses more than 500 tags in one field. You may change this number using :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/processing]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/processing]{meta='title="admin/customers.go"'}
+
+To remove the check, use :rust[`without_max_items_for_processing`]:go[`WithoutMaxItemsForProcessing`].
+
+## Cleaning the tags
+
+If people type characters you don't want to save, you may remove them using :rust[`strip_characters`]:go[`StripCharacters`]. Here `#vip` is saved as `vip`:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/11]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/11]{meta='title="admin/customers.go"'}
+
+The input trims the spaces around each tag that the user types. By default, the server trims each tag too, unless your [panel's defaults](fields.md#setting-panel-defaults) turn this off. You may decide it for one field using :rust[`trim` or `without_trim`]:go[`Trim` or `WithoutTrim`], as on a [text input](text-input.md#cleaning-text-before-validation).
+
+## Reordering tags
+
+Tags are saved in the order they appear. You may let your team change that order using the :rust[`reorderable`]:go[`Reorderable`] method, which adds a handle to each tag:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/9]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle to drag it by."'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/9]{meta='title="admin/customers.go"'}
+
+The handles also work from the keyboard. Press Space to pick up a tag, move it with the arrow keys and press Space again.
+
+If you also want buttons that move a tag back or forward, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]. You don't need to call both methods:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/10]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle and two arrow buttons."'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/10]{meta='title="admin/customers.go"'}
+
+## Available methods
+
+A tags input also has the [methods fields share](fields.md).
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Tags | `TagsInput::new` | `NewTagsInput` | Edit a list of short values. |
+| Text column | `TagsInput::separated` | `NewSeparatedTagsInput` | Join the tags with a separator. |
+| Suggestions | `suggestions` | `Suggestions` | Offer tags without limiting the choices. |
+| Keys | `split_keys` | `SplitKeys` | Add a tag with other keys besides Enter. |
+| Text | `tag_prefix`, `tag_suffix` | `TagPrefix`, `TagSuffix` | Show text before or after each tag. |
+| Color | `color` | `Color` | Color the tags. |
+| Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Limit the number of tags. |
+| Rules | `tag_rules` | `TagRules` | Check each tag. |
+| Request limit | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the limit of 500. |
+| Cleaning | `strip_characters`, `trim`, `without_trim` | `StripCharacters`, `Trim`, `WithoutTrim` | Remove characters or surrounding spaces. |
+| Order | `reorderable`, `reorderable_with_buttons` | `Reorderable`, `ReorderableWithButtons` | Move the tags. |
+| Initial value | None | `Default`, `DefaultFunc` | Prefill the create page. |

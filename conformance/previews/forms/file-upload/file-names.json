@@ -1,0 +1,33 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "FileUpload",
+                "name": "manual",
+                "label": "Manual",
+                "required": false,
+                "fileNamesField": "manual_name"
+            },
+            {
+                "component": "Hidden",
+                "name": "manual_name",
+                "label": "Manual name",
+                "required": false
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "manual": "manuals/9f2c61d4.pdf",
+        "manual_name": "Aria Headphones Manual.pdf"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

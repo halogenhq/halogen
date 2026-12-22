@@ -3,45 +3,20 @@
 pub mod key_value;
 
 pub mod usage {
-    //#region forms/tags-input/1
-    use halogen::form::{Form, TagsInput, TextInput};
-    use halogen::table::{Table, TextColumn};
-    use laravel::validation::Rule;
-
-    use crate::models::{Customer, CustomerPolicy};
-
-    #[halogen::resource(
-        model = Customer,
-        policy = CustomerPolicy,
-        record_title_attribute = Customer::name
-    )]
-    impl halogen::ResourceHooks for CustomerResource {
-        fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((
-                TextInput::new(Customer::name).required().max_length(255),
-                TextInput::new(Customer::email).email().required().unique(),
-                TextInput::new(Customer::country).required().max_length(100),
-                TagsInput::new(Customer::tags)
-                    .suggestions(["wholesale", "vip", "press"])
-                    .tag_rules([Rule::alpha_dash(), Rule::max_length(20)])
-                    .max_items(5),
-            ))
-        }
-
-        fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
-        }
-    }
-    //#endregion forms/tags-input/1
-
-    pub fn form(form: halogen::form::Form<Customer>) -> halogen::form::Form<Customer> {
-        <CustomerResource as halogen::ResourceHooks>::form(form)
+    use crate::models::Customer;
+    use halogen::form::{Form, TagsInput};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/tags-input/1
+            TagsInput::new(Customer::tags),
+            //#endregion forms/tags-input/1
+        ))
     }
 }
 
 pub mod tagsinputseparated {
     use crate::models::Product;
-    use halogen::form::*;
+    use halogen::form::{Form, TagsInput};
     pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/tags-input/3
@@ -52,9 +27,21 @@ pub mod tagsinputseparated {
     }
 }
 
+pub mod suggestions {
+    use crate::models::Customer;
+    use halogen::form::{Form, TagsInput};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/tags-input/suggestions
+            TagsInput::new(Customer::tags).suggestions(["wholesale", "vip", "press"]),
+            //#endregion forms/tags-input/suggestions
+        ))
+    }
+}
+
 pub mod split_keys {
     use crate::models::Customer;
-    use halogen::form::*;
+    use halogen::form::{Form, SplitKey, TagsInput};
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
             //#region forms/tags-input/4
@@ -65,85 +52,107 @@ pub mod split_keys {
 }
 
 pub mod tag_prefix {
-    //#region forms/tags-input/5
-    use halogen::form::*;
-
     use crate::models::Customer;
-
+    use halogen::form::{Form, TagsInput};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TagsInput::new(Customer::tags).tag_prefix("#"),))
+        form.components((
+            //#region forms/tags-input/5
+            TagsInput::new(Customer::tags).tag_prefix("#"),
+            //#endregion forms/tags-input/5
+        ))
     }
-    //#endregion forms/tags-input/5
 }
 
 pub mod tag_suffix {
-    //#region forms/tags-input/6
-    use halogen::form::*;
-
     use crate::models::Customer;
-
+    use halogen::form::{Form, TagsInput};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TagsInput::new(Customer::tags).tag_suffix(" customer"),))
+        form.components((
+            //#region forms/tags-input/6
+            TagsInput::new(Customer::tags).tag_suffix(" customer"),
+            //#endregion forms/tags-input/6
+        ))
     }
-    //#endregion forms/tags-input/6
 }
 
 pub mod color {
-    //#region forms/tags-input/7
-    use halogen::Color;
-    use halogen::form::*;
-
     use crate::models::Customer;
-
+    use halogen::Color;
+    use halogen::form::{Form, TagsInput};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TagsInput::new(Customer::tags)
-            .tag_prefix("#")
-            .color(Color::Info),))
+        form.components((
+            //#region forms/tags-input/7
+            TagsInput::new(Customer::tags).color(Color::Info),
+            //#endregion forms/tags-input/7
+        ))
     }
-    //#endregion forms/tags-input/7
+}
+
+pub mod limits {
+    use crate::models::Customer;
+    use halogen::form::{Form, TagsInput};
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/tags-input/limits
+            TagsInput::new(Customer::tags).min_items(1).max_items(5),
+            //#endregion forms/tags-input/limits
+        ))
+    }
 }
 
 pub mod tag_rules {
-    //#region forms/tags-input/8
-    use halogen::form::*;
-    use laravel::validation::Rule;
-
     use crate::models::Customer;
-
+    use halogen::form::{Form, TagsInput};
+    use laravel::validation::Rule;
     fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TagsInput::new(Customer::tags)
-            .tag_rules([Rule::alpha_dash(), Rule::max_length(20)]),))
+        form.components((
+            //#region forms/tags-input/8
+            TagsInput::new(Customer::tags)
+                .tag_rules([Rule::alpha_dash(), Rule::max_length(20)]),
+            //#endregion forms/tags-input/8
+        ))
     }
-    //#endregion forms/tags-input/8
+}
+
+pub mod processing {
+    use crate::models::Customer;
+    use halogen::form::{Form, TagsInput};
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/tags-input/processing
+            TagsInput::new(Customer::tags).max_items_for_processing(1_000),
+            //#endregion forms/tags-input/processing
+        ))
+    }
 }
 
 pub mod reorderable {
-    //#region forms/tags-input/9
-    use halogen::form::*;
-
     use crate::models::Customer;
-
+    use halogen::form::{Form, TagsInput};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TagsInput::new(Customer::tags).reorderable(),))
+        form.components((
+            //#region forms/tags-input/9
+            TagsInput::new(Customer::tags).reorderable(),
+            //#endregion forms/tags-input/9
+        ))
     }
-    //#endregion forms/tags-input/9
 }
 
 pub mod reorderable_buttons {
-    //#region forms/tags-input/10
-    use halogen::form::*;
-
     use crate::models::Customer;
-
+    use halogen::form::{Form, TagsInput};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TagsInput::new(Customer::tags).reorderable_with_buttons(),))
+        form.components((
+            //#region forms/tags-input/10
+            TagsInput::new(Customer::tags).reorderable_with_buttons(),
+            //#endregion forms/tags-input/10
+        ))
     }
-    //#endregion forms/tags-input/10
 }
 
 pub mod strip_characters {
     use crate::models::Customer;
-    use halogen::form::*;
+    use halogen::form::{Form, TagsInput};
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
             //#region forms/tags-input/11

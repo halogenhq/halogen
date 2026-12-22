@@ -1,0 +1,27 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Slider",
+                "name": "discount",
+                "label": "Discount",
+                "required": false,
+                "minValue": 0.0,
+                "maxValue": 30.0
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "discount": 10
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}
