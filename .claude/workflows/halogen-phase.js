@@ -43,7 +43,7 @@ const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts
 // Cargo runs in rust/, the workspace's root, and npm at the repository's root.
 const FULL_CHECKS = 'npm run build && npm --prefix rust/examples/demo run build:theme && npm --prefix rust/examples/demo run build:halogen; (cd rust && cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo machete; cargo check -p halogen --features laravel-rust/database-postgres; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react --features laravel-rust/database-postgres); npm run check; npm run types:check; npm test'
 const CHECKS = codeOnly ? "(cd rust && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings); npm run types:check" : FULL_CHECKS
-const OUTPUT = 'rust/halogen-react/dist rust/examples/demo/public/build'
+const OUTPUT = 'rust/halogen-react/dist rust/halogen-react/ssr rust/examples/demo/public/build'
 const RULES_BASE = `
 Follow AGENTS.md. In particular:
 - Repository: ${REPO}. In your worktree root, before any cargo or npm command, run: ${SETUP}
