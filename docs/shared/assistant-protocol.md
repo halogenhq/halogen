@@ -94,7 +94,7 @@ const { toolName, input, result } = await toolCall(url, id, callId)
 
 ## Sending a message
 
-A message is a text of up to 10,000 characters, and it can't be blank. Count the spaces at its start and end as well:
+A message is a text of up to 10,000 characters, and it can't be blank. The server drops the spaces at its start and end before it counts:
 
 ```json
 { "text": "Which orders need attention?" }
