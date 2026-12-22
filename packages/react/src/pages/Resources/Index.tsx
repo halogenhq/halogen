@@ -129,7 +129,7 @@ export default function Index({
         <SubNavigation items={subNavigation}>
             <div className="flex flex-col gap-region">
                 <RenderHook hook="pageHeaderWidgetsBefore" />
-                <Widgets widgets={headerWidgets} collapsesOnPhone />
+                <Widgets widgets={headerWidgets} aboveList />
                 <RenderHook hook="pageHeaderWidgetsAfter" />
                 <RenderHook hook="listRecordsTableBefore" />
                 {schema.table.lazyLoaded ? (

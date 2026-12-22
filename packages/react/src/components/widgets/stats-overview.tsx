@@ -10,19 +10,20 @@ import {
 } from '@halogenhq/core';
 import { comparisonChange, comparisonMessage, statRangeMessage } from '@halogenhq/core/chart';
 import { formatValue, replaceValues } from '@halogenhq/core/formatted-value';
+import { fillingSpans, gridColumns, gridItem, statColumns } from '@halogenhq/core/grid';
 import { progressBar } from '@halogenhq/core/progress';
 import { Link } from '@inertiajs/react';
 import { ChartNoAxesColumnIcon, TrendingDownIcon, TrendingUpIcon } from 'lucide-react';
-import { controlSurface } from '@/components/fields/control-state';
+import type { CSSProperties } from 'react';
+import { controlSurface, quietSurface } from '@/components/fields/control-state';
+import { GridLayout } from '@/components/fields/grid';
 import { Icon } from '@/components/icon';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Sparkline } from '@/components/patterns/sparkline';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Suspense } from '@/components/suspense';
 import type { WidgetReload } from '@/components/widgets/widget-select';
-import { quietSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -38,12 +39,23 @@ export function StatsOverviewWidget({ data, name, prop }: { data: StatsOverview;
         return data.emptyState ? <WidgetEmptyStateView state={data.emptyState} framed /> : null;
     }
     const reload = name && prop ? { name, prop } : undefined;
+    const columns = gridColumns(statColumns(data.stats.length));
+    const spans = fillingSpans(
+        columns,
+        data.stats.map(() => ({})),
+        1,
+    );
     return (
-        <div className="tile-grid">
-            {data.stats.map((stat, index) => (
-                <StatCard key={index} stat={stat} reload={reload} />
-            ))}
-        </div>
+        <GridLayout columns={columns} className="gap-sections">
+            {data.stats.map((stat, index) => {
+                const span = gridItem(columns, { columnSpan: spans[index] }, 1);
+                return (
+                    <div key={index} className={cn('min-w-0', span.className)} style={span.style as CSSProperties}>
+                        <StatCard stat={stat} reload={reload} />
+                    </div>
+                );
+            })}
+        </GridLayout>
     );
 }
 
@@ -94,7 +106,7 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
         </Suspense>
     );
     const content = (
-        <CardContent className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 p-(--section-inset)">
             <dl className="flex flex-col gap-1">
                 <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
                     {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4" />}
@@ -149,38 +161,34 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
                     {description}
                 </p>
             )}
-        </CardContent>
+        </div>
     );
     if (!stat.url || picker)
         return (
-            <Card
-                size="sm"
-                data-halogen-card=""
-                data-halogen-stat=""
+            <div
+                {...STAT_CARD}
                 className={cn(
+                    'section-card h-full',
                     stat.url &&
                         'relative transition-colors has-[a:hover]:bg-muted/50 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
                 )}
             >
                 {content}
-            </Card>
+            </div>
         );
     return (
         <Link
             href={stat.url}
-            className="group/stat rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="group/stat block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-            <Card
-                size="sm"
-                data-halogen-card=""
-                data-halogen-stat=""
-                className="h-full transition-colors group-hover/stat:bg-muted/50"
-            >
+            <div {...STAT_CARD} className="section-card h-full transition-colors group-hover/stat:bg-muted/50">
                 {content}
-            </Card>
+            </div>
         </Link>
     );
 }
+
+const STAT_CARD = { 'data-halogen-card': '', 'data-halogen-stat': '', 'data-variant': 'compact' };
 
 const TREND_COLORS = { up: 'success', down: 'danger', flat: null } as const;
 
@@ -225,9 +233,9 @@ export function WidgetEmptyStateView({ state, framed = false }: { state: WidgetE
         />
     );
     return framed ? (
-        <Card size="sm" data-halogen-card="">
+        <div data-halogen-card="" data-variant="compact" className="section-card">
             {body}
-        </Card>
+        </div>
     ) : (
         body
     );
