@@ -10,7 +10,7 @@ repository = "https://github.com/halogenhq/halogen-media-library"
 homepage = "https://halogenhq.dev/plugins/media-library"
 keywords = ["halogen", "halogen-plugin", "media"]
 categories = ["web-programming"]
-# What the crate publishes: its sources, the bundle in `dist`, which it embeds, `lang`, its catalog's messages, which it
+# What the crate publishes: its sources, the bundle in `dist`, which it embeds, `lang`, its translations, which it
 # embeds too, and `resources`, with its components' props schemas. `cargo package --list` shows them.
 include = ["/src", "/dist", "/lang", "/resources", "/README.md", "/LICENSE"]
 

@@ -1,11 +1,34 @@
-import catalog from '../lang/en.json';
-import schema from '../resources/js/halogen/media-upload.schema.json';
 import type { MediaUploadProps, MediaUploadValue } from '../resources/js/halogen/media-upload.schema';
 
-// The element's words as the servers send them, from the plugin's catalog.
-export const labels = Object.fromEntries(
-    schema.$defs.MediaUploadLabels.required.map((key) => [key, catalog[key as keyof typeof catalog]]),
-) as MediaUploadProps['labels'];
+// The element's words as the servers send them.
+export const labels: MediaUploadProps['labels'] = {
+    drop: 'Drop files here, or choose them.',
+    maxSize: 'Up to :size each.',
+    rename: 'Name of :name',
+    uploading: 'Uploading :name',
+    remove: 'Remove :name',
+    moveUp: 'Move :name up',
+    moveDown: 'Move :name down',
+    crop: 'Crop :name',
+    cropped: 'Cropped',
+    cropHelp: 'Drag the selection or its corners, or give its place in pixels of the original.',
+    cropLeft: 'Left',
+    cropTop: 'Top',
+    cropWidth: 'Width',
+    cropHeight: 'Height',
+    cropApply: 'Apply',
+    cropRemove: 'Remove the crop',
+    cropCancel: 'Cancel',
+    cropLoading: 'Loading the image',
+    cropFailed: "The image couldn't be read.",
+    tooLarge: 'The file is larger than :size.',
+    wrongType: "The collection doesn't take this type of file.",
+    tooMany: 'The collection holds no more files.',
+    failed: "The file couldn't be uploaded.",
+    uploaded: ':name uploaded.',
+    removed: ':name removed.',
+    moved: ':name moved to place :position of :count.',
+};
 
 export const stage = {
     uuid: '9b2f6c1e-6f0a-4d6e-9a43-2f1f3b0c5d11',

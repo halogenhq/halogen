@@ -1,10 +1,8 @@
 use halogen::PanelUser;
-use halogen::i18n::Catalog;
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
+use laravel::lang;
 use serde::{Deserialize, Serialize};
-
-use crate::text::MediaLibraryText;
 
 /// What the plugin asks of the application's user for its Media page, as `impl MediaUser for User`. The page lists the
 /// media of every record and every tenant, so answer for the application's own staff, never for a tenant's
@@ -23,7 +21,7 @@ pub struct MediaPolicy;
 impl MediaPolicy {
     /// Opens the Media page.
     pub fn view_any<U: MediaUser>(user: &U) -> Access {
-        allow(user.can_view_media(), MediaLibraryText::CantView)
+        allow(user.can_view_media(), "You can't see the media library.")
     }
 
     /// Shows a media in the list.
@@ -48,15 +46,15 @@ impl MediaPolicy {
 
     /// Renames a media and regenerates its conversions.
     pub fn manage<U: MediaUser>(user: &U) -> Access {
-        allow(user.can_manage_media(), MediaLibraryText::CantManage)
+        allow(user.can_manage_media(), "You can't change the media library.")
     }
 }
 
-fn allow(allowed: bool, denial: MediaLibraryText) -> Access {
+fn allow(allowed: bool, denial: &str) -> Access {
     if allowed {
         Access::allow()
     } else {
-        Access::deny(denial.message())
+        Access::deny(lang::get!(denial))
     }
 }
 

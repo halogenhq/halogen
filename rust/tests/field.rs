@@ -332,21 +332,17 @@ async fn a_private_collections_edit_page_saves_after_its_links_change(app: Appli
     Ok(())
 }
 
-fn in_locale(locale: &str) -> Application {
-    configure(
-        panel(MediaLibraryPlugin::default())
-            .translations(locale, "{}")
-            .locale(locale.to_owned()),
-    )
-    .create()
-}
-
 fn in_vietnamese() -> Application {
-    in_locale("vi")
+    configure(panel(MediaLibraryPlugin::default()).locale("vi".to_owned())).create()
 }
 
 fn in_french() -> Application {
-    in_locale("fr")
+    configure(
+        panel(MediaLibraryPlugin::default())
+            .translations("fr", r#"{ "actions.cancel": "Annuler" }"#)
+            .locale("fr".to_owned()),
+    )
+    .create()
 }
 
 async fn drop_label(app: &Application) -> laravel::Result<Value> {

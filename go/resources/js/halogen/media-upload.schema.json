@@ -161,7 +161,7 @@
             "additionalProperties": false
         },
         "MediaUploadLabels": {
-            "description": "The words that the field shows, in the reader's language, from the plugin's catalog. `:name` is a media's name, `:size` a size that the field formats, and `:position` and `:count` a media's place in the list and the list's length.",
+            "description": "The words that the field shows, in the reader's language. `:name` is a media's name, `:size` a size that the field formats, and `:position` and `:count` a media's place in the list and the list's length.",
             "type": "object",
             "properties": {
                 "drop": {

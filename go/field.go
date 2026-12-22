@@ -10,13 +10,13 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
 	spatie "github.com/spatie/laravel-medialibrary-go"
 	laravel "go.laravel.com"
+	"go.laravel.com/lang"
 	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -52,10 +52,10 @@ func NewMediaUpload[M any](field *[]MediaItem, collection *MediaCollection[M]) *
 // together.
 func holdsAtMost(limit int) i18n.Label {
 	if limit == 1 {
-		return Catalog.Label(textHoldsAtMostOne)
+		return i18n.LabelOf("The :attribute field holds at most one file.")
 	}
 
-	return Catalog.LabelWith(textHoldsAtMost, map[string]string{"count": strconv.Itoa(limit)})
+	return i18n.LabelWith("The :attribute field holds at most :count files.", "count", limit)
 }
 
 // MediaUploadProps is what the MediaUpload element receives as props, which
@@ -115,41 +115,41 @@ type MediaUploadLabels struct {
 	Moved       i18n.Label `json:"moved"`
 }
 
-// mediaUploadLabels returns the words of the plugin's catalog, for a
-// collection of one file when single.
+// mediaUploadLabels returns the plugin's words, for a collection of one
+// file when single.
 func mediaUploadLabels(single bool) MediaUploadLabels {
-	drop := textDrop
+	drop := "Drop files here, or choose them."
 	if single {
-		drop = textDropOne
+		drop = "Drop a file here, or choose one."
 	}
 
 	return MediaUploadLabels{
-		Drop:        Catalog.Label(drop),
-		MaxSize:     Catalog.Label(textMaxSize),
-		Rename:      Catalog.Label(textRename),
-		Uploading:   Catalog.Label(textUploading),
-		Remove:      Catalog.Label(textRemove),
-		MoveUp:      Catalog.Label(textMoveUp),
-		MoveDown:    Catalog.Label(textMoveDown),
-		Crop:        Catalog.Label(textCrop),
-		Cropped:     Catalog.Label(textCropped),
-		CropHelp:    Catalog.Label(textCropHelp),
-		CropLeft:    Catalog.Label(textCropLeft),
-		CropTop:     Catalog.Label(textCropTop),
-		CropWidth:   Catalog.Label(textCropWidth),
-		CropHeight:  Catalog.Label(textCropHeight),
-		CropApply:   Catalog.Label(textCropApply),
-		CropRemove:  Catalog.Label(textCropRemove),
-		CropCancel:  Catalog.Label(textCropCancel),
-		CropLoading: Catalog.Label(textCropLoading),
-		CropFailed:  Catalog.Label(textCropFailed),
-		TooLarge:    Catalog.Label(textTooLarge),
-		WrongType:   Catalog.Label(textWrongType),
-		TooMany:     Catalog.Label(textTooMany),
-		Failed:      Catalog.Label(textFailed),
-		Uploaded:    Catalog.Label(textUploaded),
-		Removed:     Catalog.Label(textRemoved),
-		Moved:       Catalog.Label(textMoved),
+		Drop:        i18n.LabelOf(drop),
+		MaxSize:     i18n.LabelOf("Up to :size each."),
+		Rename:      i18n.LabelOf("Name of :name"),
+		Uploading:   i18n.LabelOf("Uploading :name"),
+		Remove:      i18n.LabelOf("Remove :name"),
+		MoveUp:      i18n.LabelOf("Move :name up"),
+		MoveDown:    i18n.LabelOf("Move :name down"),
+		Crop:        i18n.LabelOf("Crop :name"),
+		Cropped:     i18n.LabelOf("Cropped"),
+		CropHelp:    i18n.LabelOf("Drag the selection or its corners, or give its place in pixels of the original."),
+		CropLeft:    i18n.LabelOf("Left"),
+		CropTop:     i18n.LabelOf("Top"),
+		CropWidth:   i18n.LabelOf("Width"),
+		CropHeight:  i18n.LabelOf("Height"),
+		CropApply:   i18n.LabelOf("Apply"),
+		CropRemove:  i18n.LabelOf("Remove the crop"),
+		CropCancel:  i18n.LabelOf("Cancel"),
+		CropLoading: i18n.LabelOf("Loading the image"),
+		CropFailed:  i18n.LabelOf("The image couldn't be read."),
+		TooLarge:    i18n.LabelOf("The file is larger than :size."),
+		WrongType:   i18n.LabelOf("The collection doesn't take this type of file."),
+		TooMany:     i18n.LabelOf("The collection holds no more files."),
+		Failed:      i18n.LabelOf("The file couldn't be uploaded."),
+		Uploaded:    i18n.LabelOf(":name uploaded."),
+		Removed:     i18n.LabelOf(":name removed."),
+		Moved:       i18n.LabelOf(":name moved to place :position of :count."),
 	}
 }
 
@@ -311,13 +311,13 @@ func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []Media
 				return err
 			}
 			if upload == nil {
-				invalid.Add(at, Catalog.Message(ctx, textNoUpload))
+				invalid.Add(at, lang.Get(ctx, "The file's upload is gone. Upload it again."))
 			}
 			continue
 		}
 		id := canonical(item.UUID)
 		if !owned[id] || kept[id] {
-			invalid.Add(at, Catalog.Message(ctx, textNotThisRecords))
+			invalid.Add(at, lang.Get(ctx, "The media isn't one of this record's collection."))
 			continue
 		}
 		kept[id] = true
@@ -482,11 +482,11 @@ func itemProblem(ctx context.Context, item MediaItem) string {
 	name := strings.TrimSpace(item.Name)
 	switch {
 	case name == "":
-		return Catalog.Message(ctx, textNameMissing)
+		return lang.Get(ctx, "Give the media a name.")
 	case utf8.RuneCountInString(name) > longestName:
-		return Catalog.MessageWith(ctx, textNameTooLong, map[string]string{"count": strconv.Itoa(longestName)})
+		return lang.Get(ctx, "The media's name is longer than :count characters.", "count", longestName)
 	case item.Crop != nil && (item.Crop.Width == 0 || item.Crop.Height == 0):
-		return Catalog.Message(ctx, textCropEmpty)
+		return lang.Get(ctx, "The crop has no width or no height.")
 	}
 
 	return ""
@@ -517,7 +517,7 @@ func keptMedia(ctx context.Context, field string, items []MediaItem, existing []
 		id := canonical(item.UUID)
 		m, ok := stored[id]
 		if _, twice := kept[id]; !ok || twice {
-			invalid.Add(fmt.Sprintf("%s.%d", field, place), Catalog.Message(ctx, textNotThisRecords))
+			invalid.Add(fmt.Sprintf("%s.%d", field, place), lang.Get(ctx, "The media isn't one of this record's collection."))
 			continue
 		}
 		kept[id] = m
@@ -570,11 +570,11 @@ func refused(ctx context.Context, at string, err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, spatie.ErrRejected):
-		message = Catalog.Message(ctx, textWrongType)
+		message = lang.Get(ctx, "The collection doesn't take this type of file.")
 	case errors.Is(err, spatie.ErrTooLarge):
-		message = Catalog.Message(ctx, textTooLargeForLibrary)
+		message = lang.Get(ctx, "The file is larger than the media library takes.")
 	case errors.Is(err, spatie.ErrFileName):
-		message = Catalog.Message(ctx, textInvalidName)
+		message = lang.Get(ctx, "The file's name isn't one that the collection takes.")
 	default:
 		return err
 	}
