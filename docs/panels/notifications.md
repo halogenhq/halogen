@@ -109,13 +109,13 @@ You may replace the icon of the status using :rust[`icon`]:go[`Icon`], and its c
 
 ### Duration
 
-A toast closes by itself after five seconds. To give the user more time, use the :rust[`duration`]:go[`Duration`] method:
+A toast closes by itself after five seconds. A danger one stays until the user closes it, since it often says that something wasn't saved. To choose the time yourself, use the :rust[`duration`]:go[`Duration`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-13]{meta='title="src/notifications/saved.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/saved_for_ten_seconds.go#panels/notifications/reference-13]{meta='title="notifications/saved_for_ten_seconds.go"'}
 
-If they must not miss it, :rust[`persistent`]:go[`Persistent`] keeps it open until they close it:
+If the user must not miss a toast of another status, :rust[`persistent`]:go[`Persistent`] keeps it open until they close it:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-12]{meta='preview="A success toast titled Price list ready with a Download link and a close button."'}
 
@@ -304,7 +304,7 @@ These belong to a notification:
 | Body | `body`, `markdown_body` | `Body`, `MarkdownBody` | Add plain text or Markdown. |
 | Background | `color` | `Color` | Give it a colored background. |
 | Icon | `icon`, `icon_color` | `Icon`, `IconColor` | Replace the icon or its color. |
-| Time | `duration`, `persistent` | `Duration`, `Persistent` | Close it later, or only when the user does. |
+| Time | `duration`, `persistent` | `Duration`, `Persistent` | Close it after a time, or only when the user does. |
 | Actions | `actions` | `Actions` | Add links and buttons. |
 | Toast | `send` | `Send` | Show it on the next page. |
 | Bell | `send_to_database`, `queue_to_database` | `SendToDatabase`, `QueueToDatabase` | Store it at once or from the queue. |
