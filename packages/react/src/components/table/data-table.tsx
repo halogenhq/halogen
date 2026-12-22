@@ -181,7 +181,7 @@ export function ListTable({
     const { loading: visiting, pending, searched } = useSnapshot(session, (snapshot) => snapshot);
     const loading = embedded?.source?.loading ?? visiting;
 
-    const { table, sorting, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
+    const { table, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
         resource,
         records,
         query,
@@ -279,7 +279,6 @@ export function ListTable({
             selectable={selectable && embedded?.choosing?.multiple !== false}
             columns={shownColumns}
             linkColumn={linkColumns[0]}
-            sorting={sorting}
             loading={loading}
             tableRef={elements.tableElement}
             stateOf={stateOf}

@@ -859,7 +859,7 @@ describe('the table’s query', () => {
         const sort = within(within(table).getAllByRole('columnheader')[1]).getByRole('button');
         expect(sort.className).toMatch(/(^|\s)text-sm(\s|$)/);
         expect(sort.className).toMatch(/(^|\s)px-2(\s|$)/);
-        expect(sort.className).toMatch(/(^|\s)-ms-2(\s|$)/);
+        expect(sort.className).toMatch(/(^|\s)-ms-2\.25(\s|$)/);
     });
 
     it("ends an end-aligned header's label at its values' end, its arrows before it", () => {
@@ -870,12 +870,27 @@ describe('the table’s query', () => {
         const table = renderTable(undefined, { columns } as Partial<Resource['table']>);
         const [, title, status] = within(table).getAllByRole('columnheader');
         expect(within(status).getByRole('button').className.split(' ')).toEqual(
-            expect.arrayContaining(['-me-2', 'flex-row-reverse']),
+            expect.arrayContaining(['-me-2.25', 'flex-row-reverse']),
         );
         expect(within(title).getByRole('button').className.split(' ')).not.toContain('flex-row-reverse');
     });
 
-    it("numbers no level while the sort's first level has no header to show it (UX-042)", () => {
+    it('marks the first level of the order in a column that does not sort, and numbers the second after it', () => {
+        const columns = [{ ...column('title', 'Title'), sortable: true }, column('stage', 'Stage')];
+        const sort = [
+            { name: 'stage', descending: true },
+            { name: 'title', descending: false },
+        ];
+        const table = renderTable(undefined, { columns } as Partial<Resource['table']>, { query: { ...query, sort } });
+        const [title, stage] = within(table).getAllByRole('columnheader').slice(1, 3);
+        expect(stage.getAttribute('aria-sort')).toBe('descending');
+        expect(stage.textContent).toBe('Stage1');
+        expect(within(stage).queryByRole('button')).toBeNull();
+        expect(title.getAttribute('aria-sort')).toBe('none');
+        expect(title.textContent).toBe('Title2');
+    });
+
+    it('numbers a second level though the column of the first is hidden', () => {
         const table = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>, {
             query: {
                 ...query,
@@ -885,7 +900,7 @@ describe('the table’s query', () => {
                 ],
             },
         });
-        expect(within(within(table).getAllByRole('columnheader')[1]).getByRole('button').textContent).toBe('Title');
+        expect(within(table).getAllByRole('columnheader')[1].textContent).toBe('Title2');
     });
 
     it('runs the rows of a grouped page under their groups’ rows, which collapse them', async () => {
@@ -1789,7 +1804,7 @@ describe('the summaries of a group', () => {
             status: { count: 2 },
         });
         expect(within(plain).queryByRole('definition')).toBeNull();
-        expect(screen.getByRole('rowheader', { name: 'Draft' })).toBeTruthy();
+        expect(screen.getByRole('rowheader', { name: /^Draft/ })).toBeTruthy();
     });
 });
 

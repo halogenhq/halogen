@@ -116,8 +116,6 @@ type Props = {
     layout: TableLayout;
     schemaColumns: Map<string, Column>;
     runs: Runs;
-    // The headers number each level of a sort by more than one, whose first shows with its sort button.
-    multiSort: boolean;
     loading: boolean;
     tableRef: RefObject<HTMLTableElement | null>;
     stateOf: RowStateOf;
@@ -141,7 +139,6 @@ export function DataTableGrid({
     layout,
     schemaColumns,
     runs,
-    multiSort,
     loading,
     tableRef,
     stateOf,
@@ -213,29 +210,43 @@ export function DataTableGrid({
 
     const headCell = (header: ColumnHeader, rowSpan?: number) => {
         const column = schemaColumns.get(header.column.id);
+        const direction = header.column.getIsSorted();
+        // The levels of a sort by more than one, for the eye: ARIA gives `aria-sort` to the first's header alone.
+        const level = direction && table.state.sorting.length > 1 && (
+            <span aria-hidden="true" className="text-xs text-muted-foreground tabular-nums">
+                {header.column.getSortIndex() + 1}
+            </span>
+        );
         const content = header.isPlaceholder ? null : header.column.getCanSort() ? (
             <Button
                 variant="ghost"
                 size="sm"
-                // The button's padding is the cell's, and its margin takes it back, so its label lines up with the
-                // cells below and the button keeps to its own cell. An end-aligned label ends the button, its arrows
-                // before it, so it lines up with the values' end whether the arrows show or not.
+                // The button's padding is the cell's, and its margin takes it back with its border, so its label lines
+                // up with the cells below and the button keeps to its own cell. An end-aligned label ends the button,
+                // its arrows before it, so it lines up with the values' end whether the arrows show or not.
                 className={cn(
                     'px-2 text-sm',
-                    column?.alignment === 'end' ? '-me-2 flex-row-reverse' : '-ms-2',
-                    header.column.getIsSorted() && 'text-foreground',
+                    column?.alignment === 'end' ? '-me-2.25 flex-row-reverse' : '-ms-2.25',
+                    direction && 'text-foreground',
                 )}
                 onClick={header.column.getToggleSortingHandler()}
             >
                 <table.FlexRender header={header} />
-                <SortIcon direction={header.column.getIsSorted()} />
-                {/* For the eye: ARIA gives `aria-sort` to the first level's header alone. */}
-                {multiSort && header.column.getIsSorted() && (
-                    <span aria-hidden="true" className="text-xs text-muted-foreground tabular-nums">
-                        {header.column.getSortIndex() + 1}
-                    </span>
-                )}
+                <SortIcon direction={direction} />
+                {level}
             </Button>
+        ) : direction ? (
+            // The list's own order may start with a column that the user can't sort by.
+            <span
+                className={cn(
+                    'inline-flex items-center gap-1 text-foreground [&_svg]:size-3.5',
+                    column?.alignment === 'end' && 'flex-row-reverse',
+                )}
+            >
+                <table.FlexRender header={header} />
+                <SortIcon direction={direction} />
+                {level}
+            </span>
         ) : (
             <table.FlexRender header={header} />
         );
@@ -253,8 +264,8 @@ export function DataTableGrid({
                 )}
                 style={cellStyle(header.column)}
                 aria-sort={
-                    header.column.getCanSort()
-                        ? ariaSort(header.column.getSortIndex() === 0 && header.column.getIsSorted())
+                    header.column.getCanSort() || header.column.getSortIndex() === 0
+                        ? ariaSort(header.column.getSortIndex() === 0 && direction)
                         : undefined
                 }
             >
