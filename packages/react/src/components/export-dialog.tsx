@@ -10,11 +10,11 @@ import {
 } from '@halogenhq/core';
 import { recordsTotal } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
-import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { chunks } from '@/components/actions/action-chunks';
 import { recordHeading } from '@/components/actions/builtin-actions';
 import { controlSurface } from '@/components/fields/control-state';
+import { PendingLabel } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -212,11 +212,13 @@ export function ExportDialog({
                     <Button
                         className={cn('h-control', colorClass('primary', 'solid'))}
                         disabled={columns.length === 0 || processing || (!!exporter.options && !options)}
+                        focusableWhenDisabled={processing}
                         aria-busy={processing || undefined}
                         onClick={submit}
                     >
-                        {processing && <LoaderCircleIcon className="animate-spin" />}
-                        {action.modalSubmitActionLabel ?? t('exports.dialog.submit')}
+                        <PendingLabel pending={processing}>
+                            {action.modalSubmitActionLabel ?? t('exports.dialog.submit')}
+                        </PendingLabel>
                     </Button>
                 </DialogFooter>
             </ResponsiveDialogContent>

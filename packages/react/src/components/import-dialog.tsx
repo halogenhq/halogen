@@ -1,9 +1,10 @@
 import { colorClass, errorsUnder, resourceCacheTag, type Action, type FormStore, type Importer } from '@halogenhq/core';
 import { guessHeader, IMPORT_HEADER_BYTES, importHeaders, importMapping, isWorkbook } from '@halogenhq/core/import';
 import { router } from '@inertiajs/react';
-import { DownloadIcon, LoaderCircleIcon } from 'lucide-react';
+import { DownloadIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { chunks } from '@/components/actions/action-chunks';
+import { PendingLabel } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -252,11 +253,13 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                     <Button
                         className={cn('h-control', colorClass('primary', 'solid'))}
                         disabled={!file || processing || (!!importer.options && !options)}
+                        focusableWhenDisabled={processing}
                         aria-busy={processing || undefined}
                         onClick={submit}
                     >
-                        {processing && <LoaderCircleIcon className="animate-spin" />}
-                        {action.modalSubmitActionLabel ?? t('imports.dialog.submit')}
+                        <PendingLabel pending={processing}>
+                            {action.modalSubmitActionLabel ?? t('imports.dialog.submit')}
+                        </PendingLabel>
                     </Button>
                 </DialogFooter>
             </ResponsiveDialogContent>

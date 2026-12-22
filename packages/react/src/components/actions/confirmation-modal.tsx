@@ -67,7 +67,7 @@ export function ConfirmationModal(props: ModalProps) {
                     </AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
-                        className={cn('h-control', colorClass(action.color ?? 'primary', 'solid'))}
+                        className={cn('relative h-control', colorClass(action.color ?? 'primary', 'solid'))}
                         disabled={processing || loaded.loading}
                         aria-busy={processing || loaded.loading || undefined}
                         onClick={run}

@@ -232,6 +232,16 @@ describe('RecordActions', () => {
         );
     });
 
+    it('keeps the label in place under the spinner while the action runs', () => {
+        vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([archive], { archive: {} });
+        const trigger = screen.getByRole('button', { name: 'Archive' });
+        fireEvent.click(trigger);
+        expect(trigger.getAttribute('aria-busy')).toBe('true');
+        expect(trigger.textContent).toBe('Archive');
+        expect(trigger.querySelector('svg')!.classList).toContain('absolute');
+    });
+
     it('asks to confirm by naming the record, with its button on the action, before it runs', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         renderActions([publish], { publish: {} });

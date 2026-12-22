@@ -1,5 +1,4 @@
 import { colorClass, type FormAction, type FormStore, type RecordActionState } from '@halogenhq/core';
-import { LoaderCircleIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
@@ -14,6 +13,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { controlSurface } from '@/components/fields/control-state';
+import { PendingLabel } from '@/components/submit-button';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormSelector } from '@/hooks/use-form-store';
@@ -102,8 +102,10 @@ function AffixTrigger({
             className="data-disabled:cursor-not-allowed data-disabled:opacity-50"
             onClick={onRun}
         >
-            {running ? <LoaderCircleIcon className="animate-spin" /> : <ActionIcon action={action} />}
-            {!iconOnly && label}
+            <PendingLabel pending={running}>
+                <ActionIcon action={action} />
+                {!iconOnly && label}
+            </PendingLabel>
         </InputGroupButton>
     );
     if (!tooltip) return trigger;

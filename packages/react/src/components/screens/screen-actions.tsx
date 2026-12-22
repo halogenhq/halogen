@@ -1,9 +1,10 @@
 import { colorClass, isBlankText, type SavedScreen, type ScreenSource } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
-import { EllipsisIcon, LoaderCircleIcon, RefreshCwIcon } from 'lucide-react';
+import { EllipsisIcon, RefreshCwIcon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { SubmitButton } from '@/components/submit-button';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -206,15 +207,9 @@ function RenameDialog({ title: current, url, onClose }: { title: string; url: st
                         >
                             {t('actions.cancel')}
                         </Button>
-                        <Button
-                            type="submit"
-                            className={cn('h-control', colorClass('primary', 'solid'))}
-                            disabled={isBlankText(title) || processing}
-                            aria-busy={processing || undefined}
-                        >
-                            {processing && <LoaderCircleIcon className="animate-spin" />}
+                        <SubmitButton pending={processing} disabled={isBlankText(title)}>
                             {t('screens.rename')}
-                        </Button>
+                        </SubmitButton>
                     </DialogFooter>
                 </form>
             </ResponsiveDialogContent>
