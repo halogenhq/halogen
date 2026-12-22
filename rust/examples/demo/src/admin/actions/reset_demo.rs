@@ -25,6 +25,7 @@ impl PanelAction<User> for ResetDemo {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Reset the demo")
+            .past_label("Reset the demo's data")
             .icon(Icon::RotateCcw)
             .color(Color::Danger)
             .requires_confirmation()

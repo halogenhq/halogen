@@ -286,7 +286,7 @@ type RemindPendingReaders struct{}
 
 // Definition queues the reminder on the mail queue, one at a time.
 func (RemindPendingReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Remind pending readers").
+	return d.Label("Remind pending readers").PastLabel("Reminded pending readers").
 		Icon(schema.IconMailCheck).
 		RequiresConfirmation().
 		ModalDescription("Each reader who hasn't confirmed their address gets the link again.").
@@ -342,7 +342,7 @@ type UnsubscribeSelected struct{}
 // Definition asks the editor to confirm, and offers the readers who still
 // get the newsletter.
 func (UnsubscribeSelected) Definition(d *action.Definition[models.Subscriber, struct{}]) *action.Definition[models.Subscriber, struct{}] {
-	return d.Label("Unsubscribe").
+	return d.Label("Unsubscribe").PastLabel("Unsubscribed").
 		RequiresConfirmation().
 		VisibleFunc(func(s *models.Subscriber) bool { return s.Status != models.SubscriberStatusUnsubscribed }).
 		Queued()

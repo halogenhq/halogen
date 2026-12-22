@@ -70,6 +70,9 @@ type Action struct {
 	Optimistic map[string]jsontext.Value `json:"optimistic,omitzero"`
 	// Outlined is whether a button shows its color as an outline on the card, rather than filled.
 	Outlined *bool `json:"outlined,omitzero"`
+	// PastLabel is what the activity log says of a run, as `Approved` for an action labelled
+	// `Approve`. It stays on the server.
+	PastLabel *string `json:"-"`
 	// Queued is whether the action runs on the queue rather than during the request: its run answers
 	// at once, and the shared `queuedRuns` prop reports its progress until a notification sums it up.
 	Queued *bool `json:"queued,omitzero"`

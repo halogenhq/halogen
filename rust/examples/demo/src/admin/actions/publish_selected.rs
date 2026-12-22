@@ -22,6 +22,7 @@ impl BulkAction<PostResource> for PublishSelected {
     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
         definition
             .label("Publish")
+            .past_label("Published")
             .requires_confirmation()
             .modal_description("Readers see the selected posts that are ready at once.")
             .deselect_records_after_completion()

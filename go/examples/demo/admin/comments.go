@@ -194,9 +194,9 @@ func decision(d *action.Definition[models.Comment, struct{}], status models.Comm
 	d.VisibleFunc(func(c *models.Comment) bool { return c.Status != status }).
 		Optimistic(func(c *models.Comment) *action.RowPatch { return action.NewRowPatch().Set(&c.Status, status) })
 	if status == models.CommentStatusApproved {
-		return d.Label("Approve").Undoable()
+		return d.Label("Approve").PastLabel("Approved").Undoable()
 	}
-	return d.Label("Mark as spam")
+	return d.Label("Mark as spam").PastLabel("Marked as spam")
 }
 
 // Approve shows a comment on the website, from the comment queue or a
@@ -208,7 +208,7 @@ type Approve struct{ moderate }
 // Definition shows the comment and when it was posted in the modal, and
 // offers to undo an approval.
 func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusApproved).Icon(schema.IconCheck).Color(schema.ColorSuccess).IconButton().Tooltip("Show on the website").
+	return decision(d, models.CommentStatusApproved).Icon(schema.IconCheck).Color(schema.ColorSuccess).Tooltip("Show on the website").
 		ModalHeadingFunc(func(_ context.Context, c *models.Comment) i18n.Label {
 			return i18n.LabelWith("Approve :author's comment?", "author", c.AuthorName)
 		}).

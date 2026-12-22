@@ -109,7 +109,7 @@ type PurgeCache struct{}
 // Definition warns that the website slows down for a while, and tells a user
 // who may not purge it why.
 func (PurgeCache) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Purge the website's cache").
+	return d.Label("Purge the website's cache").PastLabel("Purged the website's cache").
 		Icon(schema.IconRefreshCw).
 		RequiresConfirmation().
 		ModalDescription("Every page renders afresh on its next visit, which slows the website for a while.").
@@ -139,7 +139,7 @@ type RebuildSearchIndex struct{}
 
 // Definition queues the rebuild on the search queue, one at a time.
 func (RebuildSearchIndex) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Rebuild the search index").
+	return d.Label("Rebuild the search index").PastLabel("Rebuilt the search index").
 		Icon(schema.IconScanSearch).
 		RequiresConfirmation().
 		ModalDescription("Every post of the title goes into the website's search again, in the background.").
@@ -177,7 +177,7 @@ type SendTestEmail struct{}
 
 // Definition allows five emails an hour and says when the next one may go.
 func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *action.Definition[Settings, struct{}] {
-	return d.Label("Send a test email").RateLimit(rate.PerHour(5)).
+	return d.Label("Send a test email").PastLabel("Sent a test email").RateLimit(rate.PerHour(5)).
 		RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
 			return halogen.NewNotification("Five test emails an hour").
 				Body(i18n.LabelWith("Send the next one in :minutes minutes.", "minutes", math.Ceil(wait.Minutes()))).

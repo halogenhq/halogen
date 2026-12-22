@@ -16,6 +16,7 @@ impl BulkAction<SubscriberResource> for UnsubscribeSelected {
     fn definition(definition: ActionDefinition<Subscriber>) -> ActionDefinition<Subscriber> {
         definition
             .label("Unsubscribe")
+            .past_label("Unsubscribed")
             .requires_confirmation()
             .visible_with(|subscriber| subscriber.status != SubscriberStatus::Unsubscribed)
             .queued()

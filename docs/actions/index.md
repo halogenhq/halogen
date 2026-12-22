@@ -222,6 +222,10 @@ By default, an action's label comes from its name, so `CancelOrder` becomes "Can
 
 You may call these methods in the action's definition to change it everywhere. :rust[Call them in `add_with`]:go[Call them on the listed action] to change one place.
 
+### Naming what it did
+
+The [activity log](../resources/activity-log.md) writes "Ran Cancel order" when someone runs this action. Use :rust[`past_label`]:go[`PastLabel`] in the definition to give it words of its own, such as "Cancelled the order".
+
 ### Choosing a style
 
 An action may look like a :rust[`button`]:go[`Button`], a :rust[`link`]:go[`Link`], an :rust[`icon_button`]:go[`IconButton`] or a :rust[`badge`]:go[`Badge`]. An icon button shows its label when someone points at it. Use :rust[`tooltip`]:go[`Tooltip`] to say something more helpful:
@@ -420,6 +424,7 @@ This table lists the methods on this page. An action also has methods for its [m
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Text and color | `label`, `icon`, `color` | `Label`, `Icon`, `Color` | Name the button and set its icon and color. |
+| Activity | `past_label` | `PastLabel` | Say in the activity log what a run did. |
 | Per record | `label_with`, `icon_with`, `color_with`, `badge_with` | `LabelFunc`, `IconFunc`, `ColorFunc`, `BadgeFunc` | Read the text, icon, color or badge from the record. |
 | Style | `button`, `link`, `icon_button`, `badge` | `Button`, `Link`, `IconButton`, `Badge` | Choose how the action looks. |
 | Border and size | `outlined`, `size` | `Outlined`, `Size` | Draw a border or change the size. |

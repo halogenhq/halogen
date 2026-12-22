@@ -188,6 +188,7 @@ pub struct ActionDefinition<M, I = ()> {
 #[derive(Default)]
 pub(super) struct ActionSpec {
     trigger: Trigger,
+    past_label: Option<Label>,
     pub(super) per_record: PerRecord,
     requires_confirmation: bool,
     requires_password_confirmation: bool,
@@ -263,6 +264,13 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     trigger_methods!(spec.trigger);
 
     trigger_style_methods!(spec.trigger);
+
+    /// What the activity log says of a run, as "Approved" for an action labelled "Approve". Without it, the log says
+    /// "Ran Approve", or what the panel's translations give `activity.event.approve`.
+    pub fn past_label(mut self, label: impl Into<Label>) -> Self {
+        self.spec.past_label = Some(label.into());
+        self
+    }
 
     /// The trigger's label on each record, in place of [`label`](Self::label), as one action that
     /// features a post or unfeatures it reads "Feature" or "Unfeature". The modal's heading follows
@@ -772,6 +780,7 @@ impl ActionSpec {
             requires_version: self.requires_version,
             optimistic: self.optimistic.clone(),
             queued: self.queued,
+            past_label: self.past_label.as_ref().map(Label::text),
             ..schema::Action::default()
         };
         let label = self
@@ -787,6 +796,7 @@ impl ActionSpec {
 
     pub(super) fn words(&self) -> Words {
         Words {
+            past_label: self.past_label.clone(),
             modal_heading: self.modal.heading.clone(),
             modal_description: self.modal.description.clone(),
             modal_submit_action_label: self.modal.submit_action_label.clone(),
@@ -869,6 +879,7 @@ impl<M: 'static> ActionDefinition<M, ()> {
 pub(crate) struct Words {
     pub(crate) label: Option<Label>,
     pub(crate) tooltip: Option<Label>,
+    pub(crate) past_label: Option<Label>,
     pub(crate) modal_heading: Option<Label>,
     pub(crate) modal_description: Option<Label>,
     pub(crate) modal_submit_action_label: Option<Label>,
@@ -881,6 +892,9 @@ pub(super) fn localized(mut schema: schema::Action, words: &Words) -> schema::Ac
     }
     if words.tooltip.is_some() {
         schema.tooltip = text(&words.tooltip);
+    }
+    if words.past_label.is_some() {
+        schema.past_label = text(&words.past_label);
     }
     if words.modal_heading.is_some() {
         schema.modal_heading = text(&words.modal_heading);

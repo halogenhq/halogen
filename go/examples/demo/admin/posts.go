@@ -581,7 +581,7 @@ type Publish struct {
 // Definition shows the action on the posts that aren't published yet, with
 // the headline that readers will see in its modal.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
-	return d.Label("Publish").
+	return d.Label("Publish").PastLabel("Published").
 		Color(schema.ColorSuccess).
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(_ context.Context, post *models.Post) i18n.Label {
@@ -680,7 +680,7 @@ type SchedulePost struct{}
 
 // Definition asks for a time to come.
 func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInput]) *action.Definition[models.Post, SchedulePostInput] {
-	return d.Label("Schedule instead").
+	return d.Label("Schedule instead").PastLabel("Scheduled").
 		Schema(func(in *SchedulePostInput) []form.Component {
 			return []form.Component{
 				form.NewDateTimePicker(&in.PublishOn).
@@ -723,7 +723,7 @@ type PublishSelected struct{}
 
 // Definition asks the editor to confirm, and clears the selection after.
 func (PublishSelected) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Label("Publish").
+	return d.Label("Publish").PastLabel("Published").
 		RequiresConfirmation().
 		ModalDescription("Readers see the selected posts that are ready at once.").
 		DeselectRecordsAfterCompletion().
@@ -756,7 +756,7 @@ type PublishNow struct{}
 
 // Definition labels the action, a button beside the section's heading.
 func (PublishNow) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Label("Publish now")
+	return d.Label("Publish now").PastLabel("Published")
 }
 
 // Authorize lets the staff who publish posts run it.
@@ -957,7 +957,7 @@ type feedArticle struct {
 
 // Definition asks the editor to confirm, and says what the sync does.
 func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Sync partner feed").
+	return d.Label("Sync partner feed").PastLabel("Synced the partner feed").
 		RequiresConfirmation().
 		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
 }

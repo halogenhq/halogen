@@ -40,7 +40,7 @@ type RegenerateAPIToken struct{}
 // Definition asks the admin to confirm, since the current token stops
 // working.
 func (RegenerateAPIToken) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
-	return d.Label("Regenerate").
+	return d.Label("Regenerate").PastLabel("Regenerated the API token").
 		Icon(schema.IconRefreshCw).
 		IconButton().
 		RequiresConfirmation().

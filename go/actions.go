@@ -578,6 +578,7 @@ func (a actionAnswer) action(action *bind.Action) (schema.Action, error) {
 	}
 	for key, field := range map[string]**string{
 		"tooltip":                &shown.Tooltip,
+		"pastLabel":              &shown.PastLabel,
 		"modalHeading":           &shown.ModalHeading,
 		"modalDescription":       &shown.ModalDescription,
 		"modalSubmitActionLabel": &shown.ModalSubmitActionLabel,

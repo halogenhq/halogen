@@ -21,6 +21,7 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
     fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
         definition
             .label("Approve")
+            .past_label("Approved")
             .icon(Icon::Check)
             .color(Color::Success)
             .icon_button()
@@ -67,6 +68,7 @@ impl BulkAction<CommentResource> for ApproveSelected {
 
     fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
         definition
+            .past_label("Approved")
             .label("Approve")
             .visible_with(|comment| comment.status != CommentStatus::Approved)
             .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Approved))
