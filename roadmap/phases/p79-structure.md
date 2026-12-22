@@ -1,14 +1,14 @@
 # P79: The repository's structure
 
 - **Status:** in progress
-- **Effort:** eleven tasks in five rounds, each round a few pull requests
+- **Effort:** twelve tasks in six rounds, each round a few pull requests
 - **Source:** the audit of 2026-12-21, `roadmap/research/structure-2026-12-21.md`, and the maintainer's four answers to it (D86)
 - **Milestone:** M6
-- **Depends on:** D85 for the word `language`. T79.2 and T79.3 wait for the F1 wave's pull requests to merge, T79.4 to T79.6 for 0.5.0, T79.7 to T79.10 for an empty queue of the competitor waves, and T79.11 for 0.6.0.
+- **Depends on:** D85 for the word `language`. T79.2 and T79.3 wait for the F1 wave's pull requests to merge, T79.4 to T79.6 for 0.5.0, T79.7 to T79.10 for an empty queue of the competitor waves, T79.11 for 0.6.0, and T79.12 for T79.9 and T79.10.
 - **Priority:** must-v1
 - **Goal:** each language's folder holds only what is that language's, every list of languages in the tooling and CI is data that a third language extends by one entry, and no file takes every pull request's changes.
 
-**Binding rules.** A task moves files or rewrites tooling and changes no behaviour, so each one passes the suites it touches unchanged. A move never shares a commit with a copy commit. A move that touches only examples, CI or tooling lands on `main` and `release/0.5` as a pair while that branch is open. A path that the website or the docs' includes read moves in the same pull request as their readers. Each rewritten README and skill starts from a blank file.
+**Binding rules.** A task moves files or rewrites tooling and changes no behaviour, so each one passes the suites it touches unchanged. T79.12 also removes code, and only what has no effect, what has no user or what the 0.6 upgrade guide names, so the suites that remain pass unchanged but for the tests that it removes and the uses of an API that the guide names. A move never shares a commit with a copy commit. A move that touches only examples, CI or tooling lands on `main` and `release/0.5` as a pair while that branch is open. A path that the website or the docs' includes read moves in the same pull request as their readers. Each rewritten README and skill starts from a blank file.
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
@@ -23,8 +23,9 @@
 | T79.9 | **The examples' shared half at the top.** `examples/forge` holds The Forge's frontend workspace, catalogs, seed media, public assets, plugin elements, theme source, the README's shared sections and the coverage map. `examples/shop` holds Shop's shared files. Each language's app stays in `<language>/examples`, and the Go Forge reads `examples/forge` where it reads the Rust tree today. | `examples/`, `rust/examples`, `go/examples`, the Copies table | todo |
 | T79.10 | **The Go engine in `internal`.** The root package's engine moves to `go/internal/engine`, one cluster a pull request: resource, assistant, plugin, tools. The root package keeps what a host calls, and no import path changes. | `go/*.go`, `go/internal/engine` | todo |
 | T79.11 | **One name for the account area.** Rust's `halogen::auth` becomes `halogen::accounts`, the name Go's package has, in 0.6.0, with its upgrade note. | `rust/halogen/src/auth`, docs, the skills | todo |
+| T79.12 | **A sweep for what the linters can't see,** over the whole repository: duplicated code, public functions that nothing uses, tests that repeat each other or test the framework, stale docs, comments and roadmap files, and scripts or CI steps that nothing calls. Removals from the public API ship in 0.6.0 with their upgrade notes. | The whole repository, `docs/upgrade` | todo |
 
-**Order.** T79.1 now. T79.2 and T79.3 once the F1 wave's pull requests have merged. T79.4 to T79.6 after 0.5.0 is published. T79.7 to T79.10 once the competitor waves' queue is empty, T79.9 last of them. T79.11 with 0.6.0. PHP's folder and its split for Packagist belong to P78.
+**Order.** T79.1 now. T79.2 and T79.3 once the F1 wave's pull requests have merged. T79.4 to T79.6 after 0.5.0 is published. T79.7 to T79.10 once the competitor waves' queue is empty, T79.9 last of them. T79.11 with 0.6.0. T79.12 after T79.9 and T79.10, so that nothing is read twice, and before 0.6.0 is cut. PHP's folder and its split for Packagist belong to P78.
 
 **Record**
 
