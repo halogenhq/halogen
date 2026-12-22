@@ -296,11 +296,6 @@ impl<M: 'static> ImportAction<M> {
         self
     }
 
-    /// Whether the import only updates records, which [`update_only`](Self::update_only) sets.
-    pub(crate) fn is_update_only(&self) -> bool {
-        self.importer.is_update_only
-    }
-
     /// Writes `value` to `column` when a row creates a record, as `"import"` to a subscriber's
     /// `source`. Its form field validates it as it does a column's.
     pub fn fill_on_create<C>(mut self, column: C, value: impl Into<<C::Value as FormValue>::Input>) -> Self
