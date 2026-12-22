@@ -51,20 +51,6 @@ When the password is saved, the user is logged out everywhere else and returns t
 
 A network may send the first form twice a minute. It may also send the second one twice a minute, and so may one address.
 
-## Changing the addresses
-
-The two pages are at `/forgot-password` and `/reset-password` under the panel. You may rename them using :rust[`request_password_reset_route_slug` and `reset_password_route_slug`]:go[`RequestPasswordResetRouteSlug` and `ResetPasswordRouteSlug`]:
-
-::include[../../rust/examples/shop/docs/users-and-access/src/password_reset.rs#users-and-access/password-reset/route-slugs]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/password-reset/slugs/panel.go#users-and-access/password-reset/route-slugs]{meta='title="admin/panel.go"'}
-
-The link in the email follows the second name. Its token comes after that name, as in `/admin/new-password/{token}`.
-
-:::go
-If the [store](tenancy.md) comes right after the panel in your addresses, the token comes before the name: `/admin/{token}/new-password`.
-:::
-
 ## Changing the forms
 
 You may replace both pages, the same way you [change the login form](login.md#changing-the-login-form). :rust[Implement `RequestPasswordReset` for the first one. Its `form` method receives the email field as `RequestPasswordResetFields`:]:go[Create the first one with `accounts.NewRequestPasswordReset`. Its `Form` method receives the email field as `accounts.RequestPasswordResetFields`:]
@@ -113,8 +99,6 @@ These are the methods of the panel:
 |---|---|---|---|
 | Password reset | `password_reset` | `PasswordReset` | Add the two pages and the link on the login page. |
 | Pages of your own | `password_reset_pages` | `PasswordResetPages` | Use your own forms. |
-| First address | `request_password_reset_route_slug` | `RequestPasswordResetRouteSlug` | Rename `forgot-password`. |
-| Second address | `reset_password_route_slug` | `ResetPasswordRouteSlug` | Rename `reset-password`. |
 
 A page of your own has these:
 

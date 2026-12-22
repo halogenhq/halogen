@@ -156,19 +156,6 @@ func LongNewslettersForm(c *models.Customer) *form.Form {
 
 //#endregion forms/checkbox-list/max-items-for-processing
 
-//#region forms/checkbox-list/without-max-items-for-processing
-
-// UncappedNewslettersForm reads every value of a request.
-func UncappedNewslettersForm(c *models.Customer) *form.Form {
-	return form.New(
-		form.NewCheckboxList(&c.Newsletters).
-			EnumOptions(models.Newsletters...).
-			WithoutMaxItemsForProcessing(),
-	)
-}
-
-//#endregion forms/checkbox-list/without-max-items-for-processing
-
 //#region forms/checkbox-list/bulk-toggleable
 
 // AllNewslettersForm checks or clears every newsletter at once.

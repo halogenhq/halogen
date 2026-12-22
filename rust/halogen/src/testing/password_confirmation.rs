@@ -2,7 +2,7 @@ use laravel::auth::Authenticatable;
 use laravel::testing::TestRequest;
 use serde_json::Map;
 
-use crate::auth::confirmation::{CONFIRMED, Confirmed};
+use crate::accounts::confirmation::{CONFIRMED, Confirmed};
 
 /// Sends a request whose session confirmed it's `user` just now, as the panel's confirm page leaves
 /// it, so that an action that

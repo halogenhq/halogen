@@ -137,9 +137,8 @@ type Tab struct {
 	components []Component
 }
 
-// NewTab returns a tab whose text is label, words or a catalog's label, which
-// reads in the request's locale, and whose key in the tab query string is
-// the slug of its words in en.
+// NewTab returns a tab whose text is label,, and whose key in the tab query
+// string is the slug of its words in en.
 func NewTab[T i18n.Words](label T) *Tab {
 	words, key := messages.WordsOf(label)
 	t := &Tab{label: words}
@@ -163,8 +162,7 @@ func (t *Tab) Icon(icon schema.Icon) *Tab {
 	return t
 }
 
-// Badge sets the badge after the tab's text: words, or a catalog's label,
-// which reads in the request's locale.
+// Badge sets the badge after the tab's text.
 func (t *Tab) Badge[T i18n.Words](badge T) *Tab {
 	var key *i18n.Label
 	t.badge, key = messages.WordsOf(badge)

@@ -188,7 +188,7 @@ func TestPurgingTheCacheStartsANewGenerationOfTheWebsitesPages(t *testing.T) {
 // queue, as one job on no record that puts every post of the title back,
 // and none of its sister title's, then tells the editor how many it holds.
 // A second rebuild meanwhile is refused. The editor reads the panel in
-// Vietnamese, the action's label from The Forge's catalog included.
+// Vietnamese, the action's label from The Forge's lang file included.
 func TestTheSearchIndexIsRebuiltOnTheQueueForTheTitlesPosts(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

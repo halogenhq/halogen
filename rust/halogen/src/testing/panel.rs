@@ -1731,8 +1731,7 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
 
 impl<U: PanelUser, T> TestPanel<'_, U, T> {
     /// Runs `callback` in a context of its own as the panel's request runs its code: in the panel,
-    /// with its [`catalog_translations`](crate::Panel::catalog_translations), and under the tenant that
-    /// [`tenant`](Self::tenant) names. Work that the test runs itself, rather
+    /// and under the tenant that [`tenant`](Self::tenant) names. Work that the test runs itself, rather
     /// than through a request, reaches the tenant's records and builds its URLs under the tenant this
     /// way, as `PostResource::url(..)`, a queued import that the test stores, or a resource's records
     /// as the editor reaches them:
@@ -1758,7 +1757,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             .scope(async || {
                 let panel = self.registered().await?;
                 self.workplace(&panel)?.enter();
-                panel.translating(callback()).await
+                callback().await
             })
             .await
     }

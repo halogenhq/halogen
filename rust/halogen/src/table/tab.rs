@@ -82,7 +82,7 @@ impl<M> Tab<M> {
         }
     }
 
-    /// The tab's text, as words or a key of the application's [`Catalog`](crate::i18n::Catalog).
+    /// The tab's text.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.spec.label = Some(label.into());
         self

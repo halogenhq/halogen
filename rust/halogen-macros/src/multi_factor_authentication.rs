@@ -160,7 +160,7 @@ const EMAIL_AUTHENTICATION: Column = Column {
 
 const PASSKEYS: Column = Column {
     name: "passkeys",
-    ty: "Option<Json<Vec<halogen::auth::Passkey>>>",
+    ty: "Option<Json<Vec<halogen::accounts::Passkey>>>",
     secret: true,
 };
 
@@ -175,7 +175,7 @@ pub(crate) fn expand_app(input: DeriveInput) -> syn::Result<TokenStream> {
 
     Ok(quote! {
         #[automatically_derived]
-        impl ::halogen::auth::HasAppAuthentication for #ident {
+        impl ::halogen::accounts::HasAppAuthentication for #ident {
             fn app_authentication_secret(&self) -> ::core::option::Option<&str> {
                 ::core::option::Option::map(
                     ::core::option::Option::as_ref(&self.app_authentication_secret),
@@ -245,7 +245,7 @@ pub(crate) fn expand_recovery(input: DeriveInput) -> syn::Result<TokenStream> {
 
     Ok(quote! {
         #[automatically_derived]
-        impl ::halogen::auth::HasAppAuthenticationRecovery for #ident {
+        impl ::halogen::accounts::HasAppAuthenticationRecovery for #ident {
             fn app_authentication_recovery_codes(&self) -> ::core::option::Option<&[::std::string::String]> {
                 ::core::option::Option::map(
                     ::core::option::Option::as_ref(&self.app_authentication_recovery_codes),
@@ -284,7 +284,7 @@ pub(crate) fn expand_email(input: DeriveInput) -> syn::Result<TokenStream> {
 
     Ok(quote! {
         #[automatically_derived]
-        impl ::halogen::auth::HasEmailAuthentication for #ident {
+        impl ::halogen::accounts::HasEmailAuthentication for #ident {
             fn has_email_authentication(&self) -> bool {
                 self.has_email_authentication
             }
@@ -326,8 +326,8 @@ pub(crate) fn expand_passkeys(input: DeriveInput) -> syn::Result<TokenStream> {
 
     Ok(quote! {
         #[automatically_derived]
-        impl ::halogen::auth::HasPasskeys for #ident {
-            fn passkeys(&self) -> &[::halogen::auth::Passkey] {
+        impl ::halogen::accounts::HasPasskeys for #ident {
+            fn passkeys(&self) -> &[::halogen::accounts::Passkey] {
                 ::core::option::Option::map_or(
                     ::core::option::Option::as_ref(&self.passkeys),
                     &[],
@@ -344,7 +344,7 @@ pub(crate) fn expand_passkeys(input: DeriveInput) -> syn::Result<TokenStream> {
                 change: F,
             ) -> impl ::core::future::Future<Output = ::laravel::Result<bool>> + ::core::marker::Send + 'a
             where
-                F: ::core::ops::FnOnce(&mut ::std::vec::Vec<::halogen::auth::Passkey>) -> bool
+                F: ::core::ops::FnOnce(&mut ::std::vec::Vec<::halogen::accounts::Passkey>) -> bool
                     + ::core::marker::Send
                     + 'a,
             {
@@ -361,6 +361,10 @@ pub(crate) fn expand_passkeys(input: DeriveInput) -> syn::Result<TokenStream> {
                     let holds = ::halogen::macro_support::holds_passkey::<Self>(&id)?;
                     Self::query().filter(holds).first().await
                 }
+            }
+
+            fn passkey_user_type() -> &'static str {
+                <Self as ::laravel::model::Model>::META.table
             }
 
             #find

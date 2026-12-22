@@ -1,13 +1,12 @@
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::Access;
 use laravel::db::{self, col};
+use laravel::lang;
 use laravel::mail;
 use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
 
 use super::send_test_issue::email;
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::IssueResource;
 use crate::events::IssueReachedReaders;
 use crate::models::{Issue, IssuePolicy, IssueStatus, Subscriber, SubscriberStatus, User};
@@ -25,9 +24,11 @@ impl Action<IssueResource> for SendIssue {
 
     fn definition(definition: ActionDefinition<Issue, ()>) -> ActionDefinition<Issue, ()> {
         definition
-            .label(Newsroom::IssuesSend)
+            .label("Send")
             .requires_confirmation()
-            .modal_description_with(|issue| Newsroom::IssuesSendDescription.message_with(&[("number", &issue.number)]))
+            .modal_description_with(|issue| {
+                lang::get!("Every subscribed reader receives #:number now.", number = issue.number)
+            })
             .queued()
             .visible_with(|issue| issue.status != IssueStatus::Sent)
             .disabled_with(|issue| issue.sections.0.is_empty())
@@ -43,13 +44,20 @@ impl Action<IssueResource> for SendIssue {
             .filter(Subscriber::status.eq(SubscriberStatus::Subscribed))
             .get()
             .await?;
-        issue
+        // Two editors may send one issue at once: the write that finds it unsent queues its emails.
+        let claimed = Issue::query()
+            .filter(Issue::id.eq(issue.id))
+            .filter(Issue::status.ne(IssueStatus::Sent))
             .update()
             .status(IssueStatus::Sent)
             .sent_at(Some(Timestamp::now()))
             .readers(Some(i32::try_from(readers.len())?))
             .reached(Some(0))
             .await?;
+        if claimed == 0 {
+            return Err(laravel::abort_with(403, lang::get!("The issue is already sent.")));
+        }
+        issue.refresh().await?;
         for reader in &readers {
             SendIssueEmail {
                 issue: issue.id,
@@ -58,9 +66,11 @@ impl Action<IssueResource> for SendIssue {
             .dispatch()
             .await?;
         }
-        Ok(ActionResult::success(
-            Newsroom::IssuesSentTo.message_count(readers.len() as u64, &[]),
-        ))
+        Ok(ActionResult::success(lang::choice!(
+            readers.len(),
+            "Sent to 1 reader.",
+            "Sent to :count readers."
+        )))
     }
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "halogen-shop-docs-test-and-deploy"
-version = "0.5.0-dev.0"
+version = "0.6.0-dev.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -17,7 +17,7 @@ doctest = false
 [dependencies]
 app = { package = "halogen-shop", path = "../.." }
 halogen = { path = "../../../../halogen" }
-halogen-react = { path = "../../../../halogen-react" }
+halogen-react = { path = "../../../../halogen-react", features = ["ssr"] }
 laravel-rust.workspace = true
 serde.workspace = true
 

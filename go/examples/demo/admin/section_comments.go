@@ -9,7 +9,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -19,22 +18,22 @@ import (
 // none: a has_many_through relation only reads, and its header stays empty.
 func SectionComments() *halogen.RelationManager[models.Category, models.Comment, models.User] {
 	return panels.NewRelationManager(func(c *models.Category) *[]models.Comment { return &c.Comments }).
-		Title(newsroom.Words.Label("comments.navigation")).
+		Title("Comments").
 		Icon(schema.IconMessageSquare).
 		RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
 		Form(func(c *models.Comment) *form.Form {
 			return form.New(
-				form.NewTextInput(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Required().MaxLength(255),
+				form.NewTextInput(&c.AuthorName).Label("Author").Required().MaxLength(255),
 				form.NewMarkdownEditor(&c.Body).Required(),
 			)
 		}).
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(
-				table.NewTextColumn(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Searchable(),
-				table.NewRelationshipTextColumn(&c.Post, "title").Label(newsroom.Words.Label("comments.post")).Limit(40),
+				table.NewTextColumn(&c.AuthorName).Label("Author").Searchable(),
+				table.NewRelationshipTextColumn(&c.Post, "title").Label("Post").Limit(40),
 				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow(),
 				table.NewTextColumn(&c.Status).Badge().EnumLabels(moderation...).EnumColors(moderation...),
-				table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().Sortable(),
+				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().Sortable(),
 			).Filters(table.NewSelectFilter(&c.Status).EnumOptions(moderation...)).
 				DefaultSort(&c.CreatedAt, table.SortDirectionDesc)
 		}).
@@ -45,17 +44,18 @@ func SectionComments() *halogen.RelationManager[models.Category, models.Comment,
 // and a row action that leads there. A panel that lists no comments takes
 // Categories alone.
 func withSectionComments(categories *Resource[models.Category]) *Resource[models.Category] {
+	comments := SectionComments()
+
 	return categories.
 		RecordActions(action.NewActionGroup(
 			action.NewViewAction().InModal(),
-			action.NewURLAction[models.Category](newsroom.Words.Label("comments.navigation")).
+			action.NewURLAction[models.Category]("Comments").
 				Icon(schema.IconMessageSquare).
 				URLFunc(func(ctx context.Context, c *models.Category) (string, error) {
-					section, err := categories.ViewURL(ctx, c)
-					return section + "/comments", err
+					return categories.RelationURL(ctx, c, comments)
 				}),
 			action.NewEditAction(),
 			action.NewDeleteAction(),
 		)).
-		RecordSubNavigation(panels.NewSubNavigation[models.Category]().View().Relation(SectionComments()))
+		RecordSubNavigation(panels.NewSubNavigation[models.Category]().View().Relation(comments))
 }

@@ -2,7 +2,7 @@
     "description": "DateTimePicker's and DatePicker's calendar, steps and native input.",
     "cases": [
         {
-            "name": "a calendar on Monday with unavailable dates and an open month, and a time in 15-minute steps",
+            "name": "a calendar on Monday with unavailable dates, and a time in 15-minute steps",
             "operation": "edit",
             "form": {
                 "columns": {
@@ -23,7 +23,6 @@
                     },
                     {
                         "component": "DateTimePicker",
-                        "defaultFocusedDate": "2026-12-01",
                         "name": "embargo_on",
                         "label": "Embargo on",
                         "required": false,
@@ -32,8 +31,7 @@
                         "firstDayOfWeek": 1,
                         "disabledDates": [
                             "2026-12-25"
-                        ],
-                        "withoutClosingOnDateSelection": true
+                        ]
                     },
                     {
                         "component": "DateTimePicker",

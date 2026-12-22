@@ -53,12 +53,12 @@ impl std::fmt::Debug for NotificationAction {
 }
 
 impl NotificationAction {
-    /// An action labelled `label`, words or a catalog's key, which reads in the locale of the notification's
+    /// An action labelled `label`, which reads in the locale of the notification's
     /// reader, and which `url` points somewhere or `run` runs on the server.
     pub fn new(label: impl Into<Label>) -> Self {
         let label: Label = label.into();
         Self {
-            name: names::kebab(&label.text_in(crate::i18n::FALLBACK)),
+            name: names::kebab(&label.english()),
             trigger: Trigger {
                 label: Some(label),
                 ..Trigger::default()

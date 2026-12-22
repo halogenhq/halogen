@@ -2,7 +2,7 @@
     "description": "A Builder's block picker, block icons, previews and per-block limits, and a Repeater's items whose options another item chose.",
     "cases": [
         {
-            "name": "a block picker of icons in groups and columns, searchable, with one quote at most",
+            "name": "a block picker of icons in groups, searchable, with one quote at most",
             "operation": "edit",
             "form": {
                 "columns": {
@@ -55,13 +55,7 @@
                             }
                         ],
                         "addActionLabel": "Add a block",
-                        "blockPickerColumns": {
-                            "default": 1,
-                            "md": 2
-                        },
-                        "blockPickerWidth": "lg",
-                        "searchable": true,
-                        "withoutBlockNumbers": true
+                        "searchable": true
                     }
                 ]
             },

@@ -89,7 +89,7 @@ By default, the manager opens as a popover with one list. For a table with many 
 
 By default, clicking a row opens the record's edit page. If the user may only view the record, it opens the view page instead.
 
-You may send the user to another address using :rust[`record_url_with`]:go[`RecordURLFunc`]. Here a click opens the product's page in the store. The :rust[`open_record_url_in_new_tab`]:go[`OpenRecordURLInNewTab`] method keeps the list open:
+You may send the user to another address using :rust[`record_url_with`]:go[`RecordURLFunc`]. Here a click opens the product's page in the store:
 
 ::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/record-url]{meta='title="src/admin/resources/products.rs"'}
 
@@ -251,7 +251,7 @@ You may use these methods on a table. The last rows list the parts of a card.
 | Shared heading | `column_group`, `ColumnGroup` | `ColumnGroup`, `NewColumnGroup` | Put a heading over several columns. |
 | Heading style | `alignment`, `wrap_header` | `Alignment`, `WrapHeader` | Align a group's heading or let it wrap. |
 | Column manager | `column_manager_layout`, `column_manager_columns` | `ColumnManagerLayout`, `ColumnManagerColumns` | Choose a popover or modal with one to four lists. |
-| Row link | `record_url_with`, `without_record_url`, `open_record_url_in_new_tab` | `RecordURLFunc`, `WithoutRecordURL`, `OpenRecordURLInNewTab` | Choose where a row leads and in which tab. |
+| Row link | `record_url_with`, `without_record_url` | `RecordURLFunc`, `WithoutRecordURL` | Choose where a row leads. |
 | Row click | `record_click` | `RecordClick` | Open, preview, select or expand the record. |
 | Selection | `selectable` | `Selectable` | Show checkboxes for row actions that read the selection. |
 | Expansion | `expand`, `expand_single` | `Expand`, `ExpandSingle` | Show details under a row. |

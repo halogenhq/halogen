@@ -20,7 +20,7 @@ use crate::form::{
     Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
     RuleKind, SchemaError, field, item_fields, located,
 };
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn, StandardCode};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::BoxFuture;
@@ -51,8 +51,8 @@ pub(super) struct SelectSpec {
     pub(super) field: Field,
     options: Vec<SelectOption>,
     option_groups: Vec<OptionGroup>,
-    group_labels: CatalogLabels<usize>,
-    option_labels: CatalogLabels<String>,
+    group_labels: KeyLabels<usize>,
+    option_labels: KeyLabels<String>,
     codes: Option<CodeOptions>,
     // Whether `options`, `enum_options` or `option_groups` gave the options, which a query may leave empty.
     fixed: bool,
@@ -87,11 +87,7 @@ type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 #[derive(Debug, Clone, Default)]
 struct Words {
-    loading_message: Option<Label>,
-    searching_message: Option<Label>,
-    no_search_results_message: Option<Label>,
-    no_options_message: Option<Label>,
-    search_prompt: Option<Label>,
+    empty_message: Option<Label>,
     prefix: Option<Label>,
     suffix: Option<Label>,
 }
@@ -99,11 +95,7 @@ struct Words {
 impl Words {
     fn apply(&self, select: &mut schema::Select) {
         let text = |label: &Option<Label>| label.as_ref().map(Label::text);
-        select.loading_message = text(&self.loading_message);
-        select.searching_message = text(&self.searching_message);
-        select.no_search_results_message = text(&self.no_search_results_message);
-        select.no_options_message = text(&self.no_options_message);
-        select.search_prompt = text(&self.search_prompt);
+        select.empty_message = text(&self.empty_message);
         select.prefix = text(&self.prefix);
         select.suffix = text(&self.suffix);
     }
@@ -123,7 +115,7 @@ impl<M, V: FormValue> Select<M, V> {
     /// and allows only their values. A value serializes to a string or a number of the column's
     /// type, or of its items' type on a list column, as in `[(Status::Draft, "Draft")]` or
     /// `[(1, "Low"), (2, "High")]`.
-    /// A label is words or a catalog's key, which reads in the request's locale.
+    /// A label reads in the request's locale.
     ///
     /// # Panics
     ///
@@ -156,8 +148,7 @@ impl<M, V: FormValue> Select<M, V> {
 
     /// Adds groups of options under headings, as `(heading, options)` pairs, each group's options as
     /// [`options`](Self::options) takes them, after the groups the select has, and shown after any
-    /// options without a group. A heading is words or a catalog's key, which reads in the request's
-    /// locale, as an option's label does. A value is one option across the groups.
+    /// options without a group. A heading reads as an option's label does. A value is one option across the groups.
     ///
     /// # Panics
     ///
@@ -583,7 +574,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         field.set_json_schema(V::json_schema);
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
-            field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
+            field.set_max_items_for_processing(MAX_ITEMS_FOR_PROCESSING);
         }
         let mut spec = SelectSpec {
             field,
@@ -591,8 +582,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             option_groups: Vec::new(),
             codes: None,
             fixed: false,
-            group_labels: CatalogLabels::default(),
-            option_labels: CatalogLabels::default(),
+            group_labels: KeyLabels::default(),
+            option_labels: KeyLabels::default(),
             descriptions: BTreeMap::new(),
             icons: BTreeMap::new(),
             disabled: None,
@@ -693,16 +684,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     where
         V: List,
     {
-        self.spec.field.set_max_items_for_processing(Some(items));
-        self
-    }
-
-    /// Processes every option that a multiple select's input holds, however many there are.
-    pub fn without_max_items_for_processing(mut self) -> Self
-    where
-        V: List,
-    {
-        self.spec.field.set_max_items_for_processing(None);
+        self.spec.field.set_max_items_for_processing(items);
         self
     }
 }
@@ -729,34 +711,10 @@ impl<M, V, R> Select<M, V, R> {
         self
     }
 
-    /// Shows `message` while the first options load, in place of the panel's.
-    pub fn loading_message(mut self, message: impl Into<Label>) -> Self {
-        self.spec.words.loading_message = Some(message.into());
-        self
-    }
-
-    /// Shows `message` while a search runs, in place of the panel's.
-    pub fn searching_message(mut self, message: impl Into<Label>) -> Self {
-        self.spec.words.searching_message = Some(message.into());
-        self
-    }
-
-    /// Shows `message` when a search finds no option, in place of the panel's.
-    pub fn no_search_results_message(mut self, message: impl Into<Label>) -> Self {
-        self.spec.words.no_search_results_message = Some(message.into());
-        self
-    }
-
-    /// Shows `message` when there is no option at all, in place of the panel's.
-    pub fn no_options_message(mut self, message: impl Into<Label>) -> Self {
-        self.spec.words.no_options_message = Some(message.into());
-        self
-    }
-
-    /// Shows `message` while the search is empty, inviting the user to type, in place of the
+    /// Shows `message` when there is no option to choose, or a search finds none, in place of the
     /// panel's.
-    pub fn search_prompt(mut self, message: impl Into<Label>) -> Self {
-        self.spec.words.search_prompt = Some(message.into());
+    pub fn empty_message(mut self, message: impl Into<Label>) -> Self {
+        self.spec.words.empty_message = Some(message.into());
         self
     }
 
@@ -771,12 +729,6 @@ impl<M, V, R> Select<M, V, R> {
     /// no room below.
     pub fn position(mut self, position: SelectPosition) -> Self {
         self.spec.presentation.position = Some(position);
-        self
-    }
-
-    /// Cuts an option's label that is wider than the list short, rather than wrapping it.
-    pub fn without_option_label_wrapping(mut self) -> Self {
-        self.spec.presentation.without_option_label_wrapping = true;
         self
     }
 
@@ -1492,7 +1444,7 @@ pub(super) fn unmatched_option<'a>(
 pub(super) fn labelled<'a>(
     values: impl IntoIterator<Item = String>,
     options: impl IntoIterator<Item = &'a SelectOption>,
-    catalog: &CatalogLabels<String>,
+    catalog: &KeyLabels<String>,
 ) -> Vec<(String, Label)> {
     let words: BTreeMap<&str, &str> = options
         .into_iter()
@@ -1522,7 +1474,7 @@ mod tests {
     use crate::form::{
         CheckboxList, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater, TextInput, Wording,
     };
-    use crate::i18n::TestCatalog;
+    use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::{Comment, Post};
     use crate::options::fixtures::Status as Stage;
     use crate::resource::{Write, WriteKind};
@@ -2055,7 +2007,7 @@ mod tests {
         assert_eq!(errors(open(), json!("maybe")).len(), 1);
     }
 
-    /// A plan of the shelf, whose calendar a catalog labels.
+    /// A plan of the shelf.
     #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
     #[serde(rename_all = "snake_case")]
     enum Plan {
@@ -2066,7 +2018,7 @@ mod tests {
     impl HasLabel for Plan {
         fn label(&self) -> Label {
             match self {
-                Self::Calendar => TestCatalog::Calendar.into(),
+                Self::Calendar => "Calendar".into(),
                 Self::Draft => "Draft".into(),
             }
         }
@@ -2076,17 +2028,11 @@ mod tests {
         const VALUES: &'static [Self] = &[Self::Calendar, Self::Draft];
     }
 
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
     #[laravel::test(app = application)]
-    fn a_catalogs_option_labels_and_headings_read_in_the_requests_locale(_app: laravel::Application) {
+    fn option_labels_and_headings_read_in_the_requests_locale(_app: laravel::Application) {
         let plan = Column::<Plan>("plan", PhantomData);
         let select = Select::<Post, _>::new(plan).enum_options();
-        let grouped = Select::<Post, _>::new(plan).option_groups([(TestCatalog::Calendar, Plan::options())]);
+        let grouped = Select::<Post, _>::new(plan).option_groups([("Calendar", Plan::options())]);
         let group = |select: &Select<Post, Plan>| {
             serde_json::to_value(select.spec.to_schema()).unwrap()["optionGroups"][0]["label"].clone()
         };
@@ -2111,7 +2057,7 @@ mod tests {
         assert_eq!(
             options(&select),
             json!([{ "value": "calendar", "label": "Lịch" }, { "value": "draft", "label": "Draft" }]),
-            "the catalog's label reads in each request's locale, the words as they are"
+            "the translated label reads in each request's locale, the other as written"
         );
         assert_eq!(
             group(&grouped),
@@ -2481,27 +2427,17 @@ mod tests {
     fn the_presentation_props_reach_the_schema() {
         let select = tags()
             .search_debounce(Duration::from_millis(750))
-            .loading_message("Loading tags…")
-            .searching_message("Looking…")
-            .no_search_results_message("No such tag.")
-            .no_options_message("No tags yet.")
-            .search_prompt("Type a tag")
+            .empty_message("No tags yet.")
             .without_selectable_placeholder()
             .position(SelectPosition::Top)
-            .without_option_label_wrapping()
             .prefix("#")
             .suffix_icon(Icon::Tag)
             .reorderable();
         let schema = schema(select);
         assert_eq!(schema["searchDebounce"], 750);
-        assert_eq!(schema["loadingMessage"], "Loading tags…");
-        assert_eq!(schema["searchingMessage"], "Looking…");
-        assert_eq!(schema["noSearchResultsMessage"], "No such tag.");
-        assert_eq!(schema["noOptionsMessage"], "No tags yet.");
-        assert_eq!(schema["searchPrompt"], "Type a tag");
+        assert_eq!(schema["emptyMessage"], "No tags yet.");
         assert_eq!(schema["withoutSelectablePlaceholder"], true);
         assert_eq!(schema["position"], "top");
-        assert_eq!(schema["withoutOptionLabelWrapping"], true);
         assert_eq!(schema["prefix"], "#");
         assert_eq!(schema["suffixIcon"], "tag");
         assert_eq!(schema["reorderable"], true);

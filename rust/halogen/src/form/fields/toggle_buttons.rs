@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::radio::choice;
 use super::select::{labelled, options_problem};
 use crate::form::{Field, FormValue, List, SchemaError, field};
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn};
 use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, SelectOption};
 
@@ -34,7 +34,7 @@ pub struct ToggleButtons<M, V, Tip = Untipped> {
 struct ToggleButtonsSpec {
     field: Field,
     options: Vec<SelectOption>,
-    option_labels: CatalogLabels<String>,
+    option_labels: KeyLabels<String>,
     // Whether `options` gave the options, which a query may leave empty.
     fixed: bool,
     colors: BTreeMap<String, Color>,
@@ -80,7 +80,7 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
             field,
             options: Vec::new(),
             fixed: false,
-            option_labels: CatalogLabels::default(),
+            option_labels: KeyLabels::default(),
             colors: BTreeMap::new(),
             icons: BTreeMap::new(),
             boolean: false,
@@ -104,7 +104,7 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
     /// Shows a tooltip on the buttons of some options, as `(value, text)` pairs, such as
     /// `[("wifi", "Wi-Fi for every guest")]`, which
     /// [`hidden_button_labels`](ToggleButtons::hidden_button_labels) needs, before or after the
-    /// options. A text is words or a catalog's key, which reads in the request's locale. The panel
+    /// options. A text reads in the request's locale. The panel
     /// fails to boot when a value isn't one of the options.
     ///
     /// # Panics
@@ -152,7 +152,7 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
     /// and allows only their values. A value serializes to a string, a number or a boolean of the
     /// column's type, or of its items' type on a list column, as in `[(Status::Draft, "Draft")]`,
     /// `[(1, "Low"), (2, "High")]` or `[(true, "Open"), (false, "Closed")]`.
-    /// A label is words or a catalog's key, which reads in the request's locale.
+    /// A label reads in the request's locale.
     ///
     /// # Panics
     ///

@@ -2,7 +2,6 @@ use halogen::custom::CustomField;
 use halogen::i18n::Label;
 use serde::Serialize;
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::Location;
 
 /// What the `MapPicker` control receives besides its field's props, which
@@ -31,12 +30,12 @@ impl MapPickerProps {
         Self {
             center,
             zoom,
-            map: Newsroom::PickerMap.into(),
-            latitude: Newsroom::PickerLatitude.into(),
-            lat: Newsroom::PickerLat.into(),
-            longitude: Newsroom::PickerLongitude.into(),
-            lng: Newsroom::PickerLng.into(),
-            use_center: Newsroom::PickerUseCenter.into(),
+            map: "Map: click to place the pin".into(),
+            latitude: "Latitude".into(),
+            lat: "Lat".into(),
+            longitude: "Longitude".into(),
+            lng: "Lng".into(),
+            use_center: "Use the center".into(),
         }
     }
 }

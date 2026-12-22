@@ -58,8 +58,8 @@ func New(users users.Users) *Accounts {
 // its access ability, its second factors and login limit, its messages,
 // and the steps of its login that the flows share.
 type Services struct {
-	Path, Login, RegistrationSlug, LoginField, Intended string
-	Access                                              users.Check
+	Path, Login, LoginField, Intended string
+	Access                            users.Check
 	// Factors is the panel's second factors, nil without any.
 	Factors    *MultiFactor
 	LoginLimit rate.Limit
@@ -74,6 +74,8 @@ type Services struct {
 	LockedOut       func(r *web.Request, login string, retryAfter time.Duration)
 	Verification    bool
 	Verify          func(r *web.Request)
+	// ReaderLocale returns the language that a mail to user is written in.
+	ReaderLocale func(ctx context.Context, user auth.Authenticatable) string
 }
 
 // The URL path of path under the panel, whose own ends in a slash at the root of a host.
@@ -88,8 +90,8 @@ func (s Services) url(path string) string {
 func (a *Accounts) Mount(route, guest, signedIn, challenged, member *routing.Router, services Services) {
 	a.services = services
 	if a.Registration != nil {
-		guest.Get("/"+services.RegistrationSlug, a.showRegistration).Name("register")
-		guest.Post("/"+services.RegistrationSlug, a.register)
+		guest.Get("/register", a.showRegistration).Name("register")
+		guest.Post("/register", a.register)
 	}
 	for _, provider := range a.SocialProviders {
 		settings := provider.BindProvider()

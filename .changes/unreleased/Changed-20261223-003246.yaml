@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** Rust: `halogen::auth` is `halogen::accounts`, as in Go, and `ProviderActions` is `MultiFactorAuthenticationProviderActions`.'
+time: 2026-12-23T00:32:46.565896+07:00

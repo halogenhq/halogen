@@ -21,7 +21,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -428,20 +428,17 @@ func TestAFillHookChangesTheEditPageAndNotTheRecord(t *testing.T) {
 }
 
 func TestAListsLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
-	ledger := i18n.NewCatalog("ledger", "entry").
-		Messages("en", []byte(`{"entry": "Entry"}`)).
-		Messages("vi", []byte(`{"entry": "Bút toán"}`))
+	ledger := langtest.Words{"Entry": "Bút toán"}
 	resource := panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table {
-			return table.New(table.NewTextColumn(&e.Title).Label(ledger.Label("entry")))
+			return table.New(table.NewTextColumn(&e.Title).Label("Entry"))
 		})
 	if err := hooks(resource).Boot(); err != nil {
 		t.Fatal(err)
 	}
-	ctx := laraveltest.New(t, laravel.Options{}).Context()
 	for locale, want := range map[string]string{"en": `"Entry"`, "vi": `"Bút toán"`} {
-		declared, err := hooks(resource).Declared(i18n.WithLocale(ctx, locale))
+		declared, err := hooks(resource).Declared(ledger.In(t, locale))
 		if err != nil {
 			t.Fatal(err)
 		}

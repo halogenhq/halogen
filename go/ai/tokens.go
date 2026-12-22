@@ -15,11 +15,13 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/str"
 	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/credentials"
 )
 
-// MaxTokenLifetime is the longest that a personal access token lasts unless
-// [AccessTokens.MaxLifetime] lowers or raises it.
-const MaxTokenLifetime = 90 * 24 * time.Hour
+const defaultMaxLifetime = 90 * 24 * time.Hour
+
+type tokensBinding = credentials.TokensBinding
 
 // AccessTokens keeps the users' personal access tokens in a table of the
 // application's database, which a panel takes with AccessTokens. Several
@@ -30,6 +32,8 @@ const MaxTokenLifetime = 90 * 24 * time.Hour
 // CRC32 of both, by which a secret scanner checks a leaked one offline. The
 // table holds the SHA-256 of the random part.
 type AccessTokens struct {
+	tokensBinding
+
 	table       string
 	prefix      string
 	maxLifetime time.Duration
@@ -40,12 +44,12 @@ type AccessTokens struct {
 // name, token_hash, scopes (JSON), expires_at, last_used_at, revoked_at and
 // created_at.
 func NewAccessTokens(table string) *AccessTokens {
-	return &AccessTokens{table: table, prefix: "halogen_", maxLifetime: MaxTokenLifetime}
-}
+	t := &AccessTokens{table: table, prefix: "halogen_", maxLifetime: defaultMaxLifetime}
+	t.tokensBinding = func() credentials.Tokens {
+		return credentials.Tokens{Table: t.table, MaxLifetime: t.maxLifetime}
+	}
 
-// Table returns the name of the tokens' table.
-func (t *AccessTokens) Table() string {
-	return t.table
+	return t
 }
 
 // Prefix starts the tokens with prefix, such as "shop_", in place of
@@ -63,11 +67,6 @@ func (t *AccessTokens) MaxLifetime(lifetime time.Duration) *AccessTokens {
 	t.maxLifetime = lifetime
 
 	return t
-}
-
-// LongestLifetime returns the longest that a token lasts.
-func (t *AccessTokens) LongestLifetime() time.Duration {
-	return t.maxLifetime
 }
 
 // AccessToken is a user's personal access token as its table keeps it, without
@@ -153,18 +152,6 @@ func (r tokenRow) token() AccessToken {
 
 func (t *AccessTokens) mine(panel, user string) *db.Query {
 	return db.Table(t.table).WhereEq("user_id", user).WhereEq("panel", panel).WhereNull("revoked_at")
-}
-
-// HasTable reports whether the database has the tokens' table.
-func (t *AccessTokens) HasTable(ctx context.Context) (bool, error) {
-	return db.From(ctx).Schema().HasTable(ctx, t.table)
-}
-
-// CountWithoutPanel returns how many tokens that are neither revoked nor
-// expired have no panel, which every panel refuses, and which halogen:doctor
-// counts.
-func (t *AccessTokens) CountWithoutPanel(ctx context.Context) (int, error) {
-	return db.Table(t.table).WhereEq("panel", "").WhereNull("revoked_at").WhereGt("expires_at", now(ctx)).Count(ctx)
 }
 
 // Create stores token as one of the tokens of the user whose key is user, which

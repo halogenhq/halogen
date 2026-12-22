@@ -44,8 +44,7 @@ type (
 const Path = "/write"
 
 // Panel returns the portal, in Vietnamese, or in English for a writer who
-// chooses it in the user menu, which keeps the choice on their account, with
-// its own words from the Portal catalog. It has no login page of its own:
+// chooses it in the user menu, which keeps the choice on their account. It has no login page of its own:
 // writers log in on the magazine's login page, /login, which links new
 // freelance writers to the portal's sign-up, whose own link to log in leads
 // back there. A writer works under each publication they write for and
@@ -84,7 +83,6 @@ func Panel() *halogen.Panel[models.User] {
 		Translations("vi", resources.OverridesVi).
 		LocaleFunc(locale).
 		OnLocaleChanged(saveLocale).
-		Catalog(Words).
 		Timezone("Asia/Ho_Chi_Minh").
 		TopNavigation().
 		// Browsers revalidate the portal's pages, and keep no copy of a
@@ -125,8 +123,8 @@ type byline struct {
 
 func signUpForm(p *byline) *form.Form {
 	return form.New(
-		form.NewCallout(Words.Label(PortalSignUpHeading)).Description(Words.Label(PortalSignUpNotice)).Status(schema.StatusInfo),
-		form.NewTextInput(&p.Name).Label("Họ và tên").Required().MaxLength(255).Autocomplete(schema.AutocompleteName).Autofocus().HelperText(Words.Label(PortalSignUpByline)),
+		form.NewCallout("Write for us").Description("Once you verify your email address, an editor adds you to the publications you write for.").Status(schema.StatusInfo),
+		form.NewTextInput(&p.Name).Label("Họ và tên").Required().MaxLength(255).Autocomplete(schema.AutocompleteName).Autofocus().HelperText("Printed under your articles."),
 		form.NewTextInput(&p.Email).Label("Địa chỉ email").Email().Required().MaxLength(255).Autocomplete(schema.AutocompleteUsername),
 	).Columns(1)
 }

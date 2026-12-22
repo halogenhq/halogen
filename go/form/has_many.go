@@ -63,7 +63,7 @@ type recordHook struct {
 // table, a search or actions of their own. A repeater suits a few that make
 // sense only with their owner, such as the lines of an order.
 func NewHasManyRepeater[R any](relation *[]R) *Repeater {
-	r := &Repeater{list: list{listCounts: listCounts{processing: new(maxItemsForProcessing)}, withoutReordering: true}}
+	r := &Repeater{list: list{listCounts: listCounts{processing: maxItemsForProcessing}, withoutReordering: true}}
 	r.field = newField(r, relation)
 	r.related = reflect.TypeFor[R]()
 	r.column = func(probe *bind.Probe) (bind.Field, error) {

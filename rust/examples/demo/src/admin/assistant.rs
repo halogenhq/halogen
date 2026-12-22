@@ -7,17 +7,14 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::LazyLock;
 
-use halogen::assistant::Settings;
-use halogen::i18n::Catalog;
-use laravel::ai::{
-    ContentPart, FinishReason, Message, ProviderTarget, Role, StepEvent, StepRequest, StepResponse, StepStream,
-    TextProvider, ToolCall, ToolResult, custom_provider,
+use halogen::assistant::{
+    BoxTextProvider, ContentPart, FinishReason, Message, Role, Settings, StepEvent, StepRequest, StepResponse,
+    StepStream, TextProvider, ToolCall, ToolResult, is_failoverable,
 };
+use laravel::lang;
 use laravel::stream::StreamExt;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::Value;
-
-use crate::admin::newsroom::Newsroom;
 
 /// The script, which the Go Forge reads too, from its copy.
 static SCRIPT: LazyLock<Script> = LazyLock::new(|| {
@@ -28,19 +25,18 @@ static SCRIPT: LazyLock<Script> = LazyLock::new(|| {
 #[derive(Deserialize)]
 struct Script {
     questions: Vec<Question>,
-    otherwise: Words,
+    otherwise: String,
     #[serde(rename = "otherwiseNone")]
-    otherwise_none: Words,
+    otherwise_none: String,
     // The answer to a failed call, by the code of its error, or else `default`.
-    failed: BTreeMap<String, Words>,
-    declined: Words,
+    failed: BTreeMap<String, String>,
+    declined: String,
     #[serde(rename = "declinedSome")]
-    declined_some: Words,
+    declined_some: String,
 }
 
 #[derive(Deserialize)]
 struct Question {
-    key: Words,
     ask: String,
     #[serde(default)]
     roles: Vec<crate::models::Role>,
@@ -49,29 +45,12 @@ struct Question {
 
 #[derive(Deserialize)]
 struct Step {
-    key: Option<Words>,
-    // The `{n/pointer}` of the number whose plural form the words take.
+    say: Option<String>,
+    // The words in the singular, and the `{n/pointer}` of the number that picks between the two.
+    one: Option<String>,
     count: Option<String>,
     #[serde(default)]
     calls: Vec<Call>,
-}
-
-/// Words of the script, by their key in the newsroom catalog.
-#[derive(Clone, Copy)]
-struct Words(Newsroom);
-
-impl<'de> Deserialize<'de> for Words {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let key = String::deserialize(deserializer)?;
-        newsroom(&key)
-            .map(Self)
-            .ok_or_else(|| serde::de::Error::custom(format!("the newsroom catalog has no key `{key}`")))
-    }
-}
-
-// The newsroom catalog's words of `key`.
-fn newsroom(key: &str) -> Option<Newsroom> {
-    Newsroom::KEYS.iter().copied().find(|words| words.key() == key)
 }
 
 #[derive(Deserialize)]
@@ -81,12 +60,12 @@ struct Call {
 }
 
 /// The questions of the script that an empty conversation offers `role`: those that the role may do.
-pub fn suggestions(role: crate::models::Role) -> Vec<Newsroom> {
+pub fn suggestions(role: crate::models::Role) -> Vec<&'static str> {
     SCRIPT
         .questions
         .iter()
         .filter(|question| question.roles.contains(&role))
-        .map(|question| question.key.0)
+        .map(|question| question.ask.as_str())
         .collect()
 }
 
@@ -103,33 +82,65 @@ pub fn screen(title: &str) -> Option<halogen::schema::Screen> {
         .and_then(|input| serde_json::from_value(input).ok())
 }
 
-/// The provider that `AI_PROVIDER` names, which the SDK fails over to the script for a step that it refuses as busy, or
-/// else the script, as `role` asks it.
-pub async fn provider(role: crate::models::Role) -> laravel::Result<ProviderTarget> {
+/// The provider that `AI_PROVIDER` names, with the script in its place for a step that it refuses as busy, or else the
+/// script, as `role` asks it.
+pub async fn provider(role: crate::models::Role) -> laravel::Result<BoxTextProvider> {
     let named = laravel::config()
         .section::<Settings>()
         .provider()
         .map_err(laravel::Error::msg)?;
     Ok(match named {
-        Some(live) => live.or(custom_provider(Busy(role))),
-        None => custom_provider(Scripted(role)),
+        Some(model) => BoxTextProvider::new(Live {
+            model,
+            busy: Busy(role),
+        }),
+        None => BoxTextProvider::new(Scripted(role)),
     })
 }
 
+// A model, with `busy` in its place for a step that it refuses before its first event.
+struct Live {
+    model: BoxTextProvider,
+    busy: Busy,
+}
+
+impl TextProvider for Live {
+    fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send {
+        let (model, busy, request) = (self.model.clone(), self.busy, request.clone());
+        async move {
+            let mut events = match model.stream_step(&request).await {
+                Err(error) if is_failoverable(&error) => return busy.stream_step(&request).await,
+                events => events?,
+            };
+            match events.next().await {
+                Some(Err(error)) if is_failoverable(&error) => busy.stream_step(&request).await,
+                Some(first) => Ok(laravel::stream::iter([first]).chain(events).boxed()),
+                None => Ok(events),
+            }
+        }
+    }
+}
+
 // The script in the model's place, for a step that the model refused as rate-limited, out of credits, overloaded or
-// unreachable, as the SDK's failover reads it. The turn's first such step opens with a line that says so. A turn whose
+// unreachable, as `is_failoverable` reads it. The turn's first such step opens with a line that says so. A turn whose
 // steps the model had begun ends there instead, with a line that asks for the question again in a minute.
 #[derive(Debug, Clone, Copy)]
 struct Busy(crate::models::Role);
 
 impl TextProvider for Busy {
     fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send {
-        let note = Newsroom::AssistantBusy.message();
+        let note = lang::get!("The live model is busy, so the demo's script answers this one.");
         let asked = turn_of(&request.messages);
         let events = match scripted_since(&request.messages, &note) {
             Some(scripted) => answer(&scripted, self.0),
             None if asked.len() < request.messages.len() => Ok(finish(
-                format!("{note}\n\n{}", Newsroom::AssistantBusyRetry.message()),
+                format!(
+                    "{note}\n\n{}",
+                    lang::get!(
+                        "The model had already started on this question, so ask it again in a minute for its full \
+                         answer."
+                    )
+                ),
                 Vec::new(),
             )),
             None => answer(asked, self.0).map(|events| noted(events, &note)),
@@ -171,13 +182,7 @@ fn noted(mut events: Vec<StepEvent>, note: &str) -> Vec<StepEvent> {
     } else {
         note.to_owned()
     };
-    events.insert(
-        0,
-        StepEvent::TextDelta {
-            id: "text".to_owned(),
-            delta,
-        },
-    );
+    events.insert(0, StepEvent::TextDelta { delta });
     events
 }
 
@@ -206,28 +211,31 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
         .questions
         .iter()
         .filter(|known| known.roles.contains(&role))
-        .find(|known| asked_for(&known.key.0.message()) || asked_for(&known.ask))
+        .find(|known| asked_for(&lang::get!(&known.ask)) || asked_for(&known.ask))
     else {
-        let questions: Vec<String> = suggestions(role).into_iter().map(Newsroom::message).collect();
+        let questions: Vec<String> = suggestions(role)
+            .into_iter()
+            .map(|question| lang::get!(question))
+            .collect();
         let words = if questions.is_empty() {
-            SCRIPT.otherwise_none.0.message()
+            lang::get!(&SCRIPT.otherwise_none)
         } else {
             let list: Vec<String> = questions.iter().map(|question| format!("- {question}")).collect();
-            SCRIPT.otherwise.0.message_with(&[("questions", &list.join("\n"))])
+            lang::get!(&SCRIPT.otherwise, questions = list.join("\n"))
         };
         return Ok(finish(words, Vec::new()));
     };
     let results: Vec<&ToolResult> = since.iter().flat_map(tool_results).collect();
     // The error's message is the panel's words for the model, so the answer says what its code means.
     if let Some(failed) = results.iter().find(|result| result.failed && !result.denied) {
-        let code = serde_json::from_str::<Value>(&failed.output.as_text())
+        let code = serde_json::from_str::<Value>(&failed.output)
             .ok()
             .and_then(|output| output.get("error").and_then(Value::as_str).map(str::to_owned));
         let words = code
             .and_then(|code| SCRIPT.failed.get(&code))
             .or_else(|| SCRIPT.failed.get("default"))
             .expect("script.schema.json requires the failed answers' default");
-        return Ok(finish(words.0.message(), Vec::new()));
+        return Ok(finish(lang::get!(words), Vec::new()));
     }
     // The last step's results answer its proposals, which the user may decline all or some of.
     let last: Vec<&ToolResult> = since
@@ -238,11 +246,11 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
     let declined = last.iter().filter(|result| result.denied).count();
     if declined > 0 {
         let words = if declined == last.len() {
-            SCRIPT.declined
+            &SCRIPT.declined
         } else {
-            SCRIPT.declined_some
+            &SCRIPT.declined_some
         };
-        return Ok(finish(words.0.message(), Vec::new()));
+        return Ok(finish(lang::get!(words), Vec::new()));
     }
     let answered = since.iter().filter(|message| message.role == Role::Assistant).count();
     let Some(step) = script.steps.get(answered) else {
@@ -250,7 +258,7 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
     };
     let outputs: Vec<Value> = results
         .iter()
-        .map(|result| serde_json::from_str(&result.output.as_text()).unwrap_or(Value::Null))
+        .map(|result| serde_json::from_str(&result.output).unwrap_or(Value::Null))
         .collect();
     // Each step numbers its calls from 0 again, as some endpoints do: the panel names the calls itself.
     let calls = step
@@ -262,18 +270,17 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
                 id: format!("call_{index}"),
                 name: call.tool.clone(),
                 arguments: resolved(&call.input, &outputs)?,
-                result_id: None,
             })
         })
         .collect::<laravel::Result<_>>()?;
-    let words = match (step.key, &step.count) {
+    let words = match (&step.say, &step.count) {
         (Some(words), Some(count)) => {
             let count = looked_up(count, &outputs)
                 .and_then(|count| count.as_u64())
                 .unwrap_or_default();
-            words.0.message_count(count, &[])
+            lang::choice!(count, step.one.as_deref().unwrap_or(words), words)
         }
-        (Some(words), None) => words.0.message(),
+        (Some(words), None) => lang::get!(words),
         (None, _) => String::new(),
     };
     Ok(finish(filled(&words, &outputs), calls))
@@ -335,11 +342,8 @@ fn resolved(input: &Value, outputs: &[Value]) -> laravel::Result<Value> {
         }),
         Value::Array(items) => items.iter().map(|item| resolved(item, outputs)).collect(),
         Value::Object(fields) if fields.contains_key("$words") => {
-            let key = fields["$words"].as_str().unwrap_or_default();
-            let words = newsroom(key).ok_or_else(|| {
-                laravel::Error::msg(format!("the script names `{key}`, which the newsroom catalog lacks"))
-            })?;
-            Ok(Value::String(words.message()))
+            let words = fields["$words"].as_str().unwrap_or_default();
+            Ok(Value::String(lang::get!(words)))
         }
         Value::Object(fields) => match fields.get("$each").and_then(Value::as_str) {
             Some(each) => {
@@ -406,12 +410,10 @@ fn finish(text: String, calls: Vec<ToolCall>) -> Vec<StepEvent> {
     if !text.is_empty() {
         let half = words.len().div_ceil(2);
         events.push(StepEvent::TextDelta {
-            id: "text".to_owned(),
             delta: words[..half].join(" "),
         });
         if half < words.len() {
             events.push(StepEvent::TextDelta {
-                id: "text".to_owned(),
                 delta: format!(" {}", words[half..].join(" ")),
             });
         }
@@ -442,14 +444,14 @@ mod tests {
         events
             .iter()
             .filter_map(|event| match event {
-                StepEvent::TextDelta { delta, .. } => Some(delta.as_str()),
+                StepEvent::TextDelta { delta } => Some(delta.as_str()),
                 _ => None,
             })
             .collect()
     }
 
-    #[test]
-    fn a_question_that_the_script_knows_gets_its_first_step() {
+    #[laravel::test(app = crate::testing::create)]
+    fn a_question_that_the_script_knows_gets_its_first_step(_app: laravel::Application) {
         let events = answer(
             &[Message::user(
                 "  approve the pending comments that aren't spam \n\n<context>\nToday</context>",
@@ -465,16 +467,17 @@ mod tests {
         assert_eq!(response.tool_calls[0].name, "list-records");
     }
 
-    #[test]
-    fn another_question_hears_that_the_assistant_runs_a_script_and_the_questions_that_the_role_may_ask() {
+    #[laravel::test(app = crate::testing::create)]
+    fn another_question_hears_that_the_assistant_runs_a_script_and_the_questions_that_the_role_may_ask(
+        _app: laravel::Application,
+    ) {
         let poem = [Message::user("Write me a poem")];
         let moderator = text_of(&answer(&poem, Staff::Moderator).unwrap());
         assert!(moderator.starts_with("This assistant runs a script"));
-        assert!(
-            moderator.ends_with(
-                ":\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments\n- Clear the comment queue"
-            )
-        );
+        assert!(moderator.ends_with(
+            ":\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments\n- Clear the \
+             comment queue"
+        ));
         assert!(!moderator.contains("Publish the ready ones"));
         let viewer = text_of(&answer(&poem, Staff::Viewer).unwrap());
         assert!(viewer.ends_with(":\n\n- Delete the spam comments"), "{viewer}");
@@ -491,21 +494,18 @@ mod tests {
                     ContentPart::ToolResult(ToolResult {
                         id: format!("call_{index}"),
                         name: "run-action".to_owned(),
-                        arguments: json!({}),
-                        output: output.to_string().into(),
-                        result_id: None,
+                        output: output.to_string(),
                         failed: false,
                         denied: *denied,
                     })
                 })
                 .collect(),
             replay_blocks: Vec::new(),
-            replay_provider: None,
         }
     }
 
-    #[test]
-    fn a_declined_proposal_ends_the_script_with_what_ran_and_what_the_user_declined() {
+    #[laravel::test(app = crate::testing::create)]
+    fn a_declined_proposal_ends_the_script_with_what_ran_and_what_the_user_declined(_app: laravel::Application) {
         let cleared = |declined: [bool; 2]| {
             let step = results(&[(json!({}), declined[0]), (json!({}), declined[1])]);
             text_of(&answer(&[Message::user("Clear the comment queue"), step], Staff::Moderator).unwrap())
@@ -517,13 +517,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_closing_words_take_the_plural_form_of_their_count() {
+    #[laravel::test(app = crate::testing::create)]
+    fn the_closing_words_take_the_plural_form_of_their_count(_app: laravel::Application) {
         let answered = Message {
             role: Role::Assistant,
             content: Vec::new(),
             replay_blocks: Vec::new(),
-            replay_provider: None,
         };
         let published = |count: u64| {
             let messages = [
@@ -539,8 +538,8 @@ mod tests {
         assert_eq!(published(3), "Published the 3 posts that were ready.");
     }
 
-    #[test]
-    fn a_refused_call_ends_the_script_with_what_its_code_means_and_not_its_message() {
+    #[laravel::test(app = crate::testing::create)]
+    fn a_refused_call_ends_the_script_with_what_its_code_means_and_not_its_message(_app: laravel::Application) {
         let refused = |error: Value| {
             let messages = [
                 Message::user("Approve the pending comments that aren't spam"),
@@ -549,14 +548,11 @@ mod tests {
                     content: vec![ContentPart::ToolResult(ToolResult {
                         id: "call_0".to_owned(),
                         name: "list-records".to_owned(),
-                        arguments: json!({}),
-                        output: error.to_string().into(),
-                        result_id: None,
+                        output: error.to_string(),
                         failed: true,
                         denied: false,
                     })],
                     replay_blocks: Vec::new(),
-                    replay_provider: None,
                 },
             ];
             text_of(&answer(&messages, Staff::Moderator).unwrap())
@@ -572,8 +568,8 @@ mod tests {
         assert_eq!(refused(json!("not JSON of an error")), "I couldn't do that.");
     }
 
-    #[test]
-    fn a_question_that_the_role_may_not_ask_hears_the_questions_that_it_may() {
+    #[laravel::test(app = crate::testing::create)]
+    fn a_question_that_the_role_may_not_ask_hears_the_questions_that_it_may(_app: laravel::Application) {
         let asked = [Message::user("Publish the ready ones")];
         let moderator = text_of(&answer(&asked, Staff::Moderator).unwrap());
         assert!(moderator.starts_with("This assistant runs a script"), "{moderator}");

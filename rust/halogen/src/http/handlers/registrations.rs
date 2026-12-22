@@ -7,7 +7,9 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::{Map, Value};
 
-use crate::auth::{AuthSlugs, NewAccount, Registration, RegistrationFields, confirmation, login_key, validate};
+use crate::accounts::{
+    NewAccount, REGISTRATION_PATH, Registration, RegistrationFields, confirmation, login_key, validate,
+};
 use crate::events::{Registered, dispatch_reported, dispatch_security};
 use crate::form::{Form, FormSpec, Wording};
 use crate::http::handlers::auth::throttled;
@@ -17,17 +19,16 @@ use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{Write, WriteKind};
 use crate::schema::PageComponent;
-use crate::{Panel, auth};
+use crate::{Panel, accounts};
 use crate::{PanelId, PanelUser};
 
 const NETWORK_LIMIT: Limit = Limit::per_minute(2);
 
 const LOGIN_LIMIT: Limit = Limit::per_minute(2);
 
-pub(crate) fn routes<P: Registration, I: PanelId>(route: &mut Router, slugs: &AuthSlugs) {
-    let path = format!("/{}", slugs.registration);
-    route.get(&path, create::<P, I>);
-    route.post(&path, store::<P, I>);
+pub(crate) fn routes<P: Registration, I: PanelId>(route: &mut Router) {
+    route.get(REGISTRATION_PATH, create::<P, I>);
+    route.post(REGISTRATION_PATH, store::<P, I>);
 }
 
 #[laravel::input]
@@ -101,7 +102,7 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     };
     let text = |key: &str| values.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
     let account = NewAccount {
-        name: text(auth::registration::NAME),
+        name: text(accounts::registration::NAME),
         login: text(login_field),
         password,
         data,
@@ -154,5 +155,5 @@ fn form<P: Registration>(panel: &AnyPanel<P::User>) -> FormSpec {
 }
 
 pub(crate) fn url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
-    panel.url(&format!("/{}", panel.auth.slugs.registration))
+    panel.url(REGISTRATION_PATH)
 }

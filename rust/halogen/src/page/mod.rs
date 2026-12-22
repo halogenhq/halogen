@@ -82,8 +82,7 @@ pub trait PanelPage: Send + Sync + 'static {
     /// shows the cluster's sub-navigation rather than an item of the panel's navigation.
     const CLUSTER: Option<ClusterInfo> = None;
 
-    /// The page's heading and the title of its browser tab: words, or a key of a
-    /// [`Catalog`](crate::i18n::Catalog), which resolves in the request's locale. The panel refuses
+    /// The page's heading and the title of its browser tab, which resolves in the request's locale. The panel refuses
     /// to boot a page at a slug without one. The home dashboard's, unless set, is the panel's own
     /// "Dashboard", translated.
     fn title() -> Label {
@@ -209,6 +208,9 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
     fn header_actions(&self) -> &dyn Any;
 
+    // Reads the text of every label that the page declares, for `halogen:doctor`.
+    fn read_labels(&self) {}
+
     // The names of its header actions that run on the queue, which the panel's database notifications run.
     fn queued_actions(&self) -> Vec<String> {
         Vec::new()
@@ -256,17 +258,14 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
 #[cfg(test)]
 mod tests {
-    use std::future::Future;
-    use std::sync::LazyLock;
-
     use super::*;
     use crate::custom::{CustomPage, RegisteredPage};
     use crate::dashboard::{Dashboard, RegisteredDashboard};
     use crate::form::Form;
-    use crate::i18n::{Catalog, Messages};
     use crate::testing::FixtureUser as User;
     use crate::widgets::Widgets;
     use crate::{Admin, Cluster};
+    use std::future::Future;
 
     #[test]
     fn a_write_without_transactions_runs_alone_outside_any_application() {
@@ -426,25 +425,6 @@ mod tests {
         assert!(navigation::<Hidden>().is_none());
     }
 
-    #[derive(Clone, Copy)]
-    enum Forge {
-        Website,
-    }
-
-    impl Catalog for Forge {
-        const KEYS: &'static [Self] = &[Self::Website];
-        const LOCALES: &'static [(&'static str, &'static str)] = &[("en", r#"{ "website": "Website" }"#)];
-
-        fn key(self) -> &'static str {
-            "website"
-        }
-
-        fn messages() -> &'static Messages {
-            static MESSAGES: LazyLock<Messages> = LazyLock::new(|| Messages::new(Forge::LOCALES));
-            &MESSAGES
-        }
-    }
-
     struct Settings;
 
     impl PanelPage for Settings {
@@ -452,7 +432,7 @@ mod tests {
         const SLUG: &'static str = "settings";
 
         fn title() -> Label {
-            Forge::Website.into()
+            "Website".into()
         }
     }
 
@@ -462,7 +442,7 @@ mod tests {
         const SLUG: &'static str = "website";
 
         fn title() -> Label {
-            Forge::Website.into()
+            "Website".into()
         }
 
         fn breadcrumb() -> Label {

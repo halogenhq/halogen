@@ -70,6 +70,7 @@ These options choose its words, its address and its place in the menu:
 | [Cluster](../resources/labels-and-urls.md#sharing-a-url-prefix) | `cluster` | `Cluster` | Group the resource with other pages. |
 | [Record name](../resources/labels-and-urls.md#name-individual-records) | `record_title_attribute`, `record_title()` | `RecordTitleAttribute`, `RecordTitleFunc` | Name each record by a column, or in your code. |
 | [Headings](../resources/labels-and-urls.md#changing-page-headings) | `page_heading()`, `record_heading()` | `PageHeadingFunc`, `RecordHeadingFunc` | Change the title at the top of a page. |
+| [Related records](../resources/record-pages.md#linking-to-the-related-records) | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | Link to a manager's page of a record. |
 | [Second copy](../resources/labels-and-urls.md#registering-the-same-resource-twice) | `configuration`, `configured_table()` | `Clone` | Register the resource again with other settings. |
 
 :::rust

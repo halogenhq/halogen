@@ -6,8 +6,8 @@ use laravel::session::Session;
 use serde_json::Value;
 
 use crate::PanelId;
-use crate::auth::impersonation::Impersonation;
-use crate::auth::{HasImpersonation, impersonation, user_param};
+use crate::accounts::impersonation::Impersonation;
+use crate::accounts::{HasImpersonation, impersonation, user_param};
 use crate::events::{ImpersonationStarted, ImpersonationStopped, dispatch_security};
 use crate::http::handlers::dashboard;
 use crate::http::throttle;

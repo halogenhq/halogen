@@ -15,7 +15,6 @@ import (
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -25,12 +24,12 @@ type MeetupCard struct {
 	MeetupID int64 `json:"meetup_id"`
 }
 
-var meetupCard = form.NewCustomBlock("meetup-card", newsroom.Words.Label("posts.meetup_card"), func(ctx context.Context, c *MeetupCard) ([]form.Component, error) {
+var meetupCard = form.NewCustomBlock("meetup-card", "Meetup card", func(ctx context.Context, c *MeetupCard) ([]form.Component, error) {
 	upcoming, err := upcomingMeetups(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return []form.Component{form.NewSelect(&c.MeetupID).Label(newsroom.Words.Label("posts.meetup")).Options(upcoming...).Required()}, nil
+	return []form.Component{form.NewSelect(&c.MeetupID).Label("Meetup").Options(upcoming...).Required()}, nil
 }).Icon(schema.IconCalendarDays).RenderFunc(renderMeetupCard)
 
 // A deleted meetup leaves nothing in the article.
@@ -88,7 +87,7 @@ func contentEditor(p *models.Post) *form.RichEditor {
 	return form.NewRichEditor(&p.Content).
 		Collaborative().
 		DisabledWhen(form.Field(&p.Stage).Eq(models.StageReady)).
-		Hint(newsroom.Words.Label("posts.content_locked")).
+		Hint("Locked while the post is Ready.").
 		ToolbarItems(
 			[]form.ToolbarItem{
 				form.Tool(schema.RichEditorToolBold),
@@ -100,7 +99,7 @@ func contentEditor(p *models.Post) *form.RichEditor {
 				form.Tool(schema.RichEditorToolLink),
 			},
 			[]form.ToolbarItem{
-				form.NewToolbarButtonGroup(newsroom.Words.Label("posts.heading_tools"), schema.RichEditorToolH2, schema.RichEditorToolH3, schema.RichEditorToolH4).TextualButtons(),
+				form.NewToolbarButtonGroup("Heading", schema.RichEditorToolH2, schema.RichEditorToolH3, schema.RichEditorToolH4).TextualButtons(),
 				form.Tool(schema.RichEditorToolLead),
 			},
 			[]form.ToolbarItem{

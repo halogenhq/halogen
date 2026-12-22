@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/credentials"
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/oauth"
 	"halogenhq.dev/halogen/internal/providers"
@@ -546,10 +547,10 @@ func (p *panel) openActionProblems(opens string, refs []bind.ActionRef) []error 
 func (p *panel) credentialTables() []string {
 	var tables []string
 	if p.ai.tokens != nil {
-		tables = append(tables, p.ai.tokens.Table())
+		tables = append(tables, p.ai.tokens.BindAccessTokens().Table)
 	}
 	if p.ai.declared != nil {
-		tables = append(tables, p.ai.declared.TablePrefix())
+		tables = append(tables, p.ai.declared.BindOAuthServer().TablePrefix)
 	}
 
 	return tables
@@ -573,10 +574,11 @@ func (p *panel) pruneCredentials(ctx context.Context) error {
 func (p *panel) credentialFindings(ctx context.Context) []doctor.Finding {
 	var findings []doctor.Finding
 	if p.ai.tokens != nil {
-		missing := tableFinding(ctx, p.ai.tokens.HasTable, "personal access tokens", "the MCP server checks")
+		tokens := p.ai.tokens.BindAccessTokens()
+		missing := tableFinding(ctx, tokens.HasTable, "personal access tokens", "the MCP server checks")
 		findings = append(findings, missing...)
 		if missing == nil {
-			findings = append(findings, tokensWithoutPanel(ctx, p.ai.tokens)...)
+			findings = append(findings, tokensWithoutPanel(ctx, tokens)...)
 		}
 	}
 	if p.ai.oauth != nil {
@@ -586,7 +588,7 @@ func (p *panel) credentialFindings(ctx context.Context) []doctor.Finding {
 	return findings
 }
 
-func tokensWithoutPanel(ctx context.Context, tokens *ai.AccessTokens) []doctor.Finding {
+func tokensWithoutPanel(ctx context.Context, tokens credentials.Tokens) []doctor.Finding {
 	count, err := tokens.CountWithoutPanel(ctx)
 	switch {
 	case err != nil:

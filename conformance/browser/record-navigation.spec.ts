@@ -19,7 +19,7 @@ async function filePending(page: Page, name: string) {
     await page.getByLabel('Email người bình luận', { exact: true }).fill('reader@example.net');
     await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
     await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
-    await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
+    await page.getByRole('option', { name: 'Đang chờ', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }

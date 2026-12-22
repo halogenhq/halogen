@@ -1,13 +1,12 @@
 use halogen::action::FooterAction;
 use halogen::form::{Date, DateTimePicker};
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
 use laravel::auth::Access;
+use laravel::lang;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::PublishInput;
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
@@ -27,13 +26,13 @@ impl Action<PostResource> for SchedulePost {
 
     fn definition(definition: ActionDefinition<Post, SchedulePostInput>) -> ActionDefinition<Post, SchedulePostInput> {
         definition
-            .label(Newsroom::ScheduleInstead)
+            .label("Schedule instead")
             .schema((DateTimePicker::new(SchedulePostInput::publish_on)
                 .required()
                 .after_date(Date::Now)
-                .helper_text(Newsroom::PublishOnHelp),))
-            .modal_heading(Newsroom::ScheduleHeading)
-            .modal_submit_action_label(Newsroom::Schedule)
+                .helper_text("The post waits in the editorial calendar until then."),))
+            .modal_heading("Schedule the post")
+            .modal_submit_action_label("Schedule post")
             .modal_icon(Icon::CalendarClock)
     }
 
@@ -48,7 +47,7 @@ impl Action<PostResource> for SchedulePost {
             .published_at(input.publish_on)
             .lock_version(lock_version)
             .await?;
-        Ok(ActionResult::success(Newsroom::Scheduled.message()))
+        Ok(ActionResult::success(lang::get!("Scheduled.")))
     }
 }
 

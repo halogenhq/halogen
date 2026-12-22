@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Alignment, FieldBase, Responsive, is_false};
-use crate::{Component, Icon, Width};
+use super::{FieldBase, Responsive, is_false};
+use crate::{Component, Icon};
 
 /// A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
 /// JSON array of `{ "type": .., "data": .. }` objects, `data` holding the values of the block's
@@ -21,8 +21,6 @@ pub struct Builder {
     pub max_items: Option<u32>,
     /// The label of the button that adds a block. The renderer's default is the catalog's.
     pub add_action_label: Option<String>,
-    /// Where the button that adds a block sits under the list: at its start unless set.
-    pub add_action_alignment: Option<Alignment>,
     /// Whether a button between two blocks adds one there.
     #[serde(default, skip_serializing_if = "is_false")]
     pub add_between: bool,
@@ -50,19 +48,9 @@ pub struct Builder {
     /// Whether collapsible blocks start collapsed.
     #[serde(default, skip_serializing_if = "is_false")]
     pub collapsed: bool,
-    /// The columns that the picker of the types of block lays them out in, one when unset.
-    pub block_picker_columns: Option<Responsive<u8>>,
-    /// How wide the picker of the types of block is at most.
-    pub block_picker_width: Option<Width>,
     /// Whether the picker filters the types of block by label as the user types.
     #[serde(default, skip_serializing_if = "is_false")]
     pub searchable: bool,
-    /// Omits the block number from each heading.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub without_block_numbers: bool,
-    /// Lets long block headings wrap.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub without_block_label_truncation: bool,
     /// Whether each block's heading carries its type's icon, which the picker shows anyway.
     #[serde(default, skip_serializing_if = "is_false")]
     pub block_icons: bool,
@@ -129,10 +117,7 @@ mod tests {
             add_action_label: Some("Add block".into()),
             without_deleting: true,
             collapsed: true,
-            block_picker_columns: Some(2.into()),
-            block_picker_width: Some(Width::TwoExtraLarge),
             searchable: true,
-            without_block_numbers: true,
             block_icons: true,
             block_previews: true,
             ..Builder::default()
@@ -157,10 +142,7 @@ mod tests {
                 "addActionLabel": "Add block",
                 "withoutDeleting": true,
                 "collapsed": true,
-                "blockPickerColumns": { "default": 2 },
-                "blockPickerWidth": "2xl",
                 "searchable": true,
-                "withoutBlockNumbers": true,
                 "blockIcons": true,
                 "blockPreviews": true,
             })
@@ -170,14 +152,7 @@ mod tests {
             field: field("content"),
             ..Builder::default()
         }));
-        for absent in [
-            "blockPickerColumns",
-            "blockPickerWidth",
-            "searchable",
-            "withoutBlockNumbers",
-            "blockIcons",
-            "blockPreviews",
-        ] {
+        for absent in ["searchable", "blockIcons", "blockPreviews"] {
             assert!(plain.get(absent).is_none(), "{absent}");
         }
     }

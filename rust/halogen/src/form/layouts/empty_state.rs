@@ -39,8 +39,7 @@ impl<M> std::fmt::Debug for EmptyState<M> {
 }
 
 impl<M> EmptyState<M> {
-    /// A placeholder headed `heading`, which says what has nothing to show, as words or a key of the
-    /// application's [`Catalog`](crate::i18n::Catalog).
+    /// A placeholder headed `heading`, which says what has nothing to show.
     pub fn new(heading: impl Into<Label>) -> Self {
         Self {
             spec: EmptyStateSpec {
@@ -91,7 +90,7 @@ mod tests {
 
     use super::*;
     use crate::form::{FormComponentSpec, Operation};
-    use crate::i18n::TestCatalog;
+    use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::Post;
 
     #[test]
@@ -113,15 +112,9 @@ mod tests {
         );
     }
 
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
     #[laravel::test(app = application)]
     fn its_words_read_in_the_requests_locale(_app: laravel::Application) {
-        let empty = EmptyState::<Post>::new(TestCatalog::Calendar).description(TestCatalog::Calendar);
+        let empty = EmptyState::<Post>::new("Calendar").description("Calendar");
         let shown = || serde_json::to_value(empty.spec.to_schema()).unwrap();
         assert_eq!(
             shown(),

@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"demo/models"
 
@@ -18,7 +19,7 @@ var ViewPanel = ability.New("AdminPolicy", "view_panel", allow)
 
 // ViewAnalytics lets the admins and editors open the website's analytics
 // from the sidebar.
-var ViewAnalytics = ability.New("AdminPolicy", "view_analytics", editors("refusals.editors_read_analytics"))
+var ViewAnalytics = ability.New("AdminPolicy", "view_analytics", editors("Only editors read the analytics."))
 
 // RequiresMultiFactorAuthentication asks the admins and the editors, who
 // publish, change the settings and keep the staff, for a second factor: the
@@ -42,7 +43,7 @@ var ViewStyleGuide = ability.New("AdminPolicy", "view_style_guide", func(ctx con
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.style_guide_writers"))
+	return auth.Deny(lang.Get(ctx, "The style guide is the writers'."))
 })
 
 // ViewSettings lets the editors, and the viewers and authors who read them,
@@ -52,25 +53,24 @@ var ViewSettings = ability.New("AdminPolicy", "view_settings", func(ctx context.
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.editors_keep_settings"))
+	return auth.Deny(lang.Get(ctx, "The editors keep the publication's settings."))
 })
 
 // UpdateSettings lets only the editors save the publication's settings.
-var UpdateSettings = ability.New("AdminPolicy", "update_settings", editors("refusals.editors_change_settings"))
+var UpdateSettings = ability.New("AdminPolicy", "update_settings", editors("Only editors change the settings."))
 
 func allow(context.Context, *models.User) error {
 	return nil
 }
 
-// The refusal is a key of the Records catalog, read in the request's
-// language.
+// The refusal is in English, and reads in the request's language.
 func editors(refusal string) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
 		if user.Role.CanEdit() {
 			return nil
 		}
 
-		return auth.Deny(models.Records.Message(ctx, refusal))
+		return auth.Deny(lang.Get(ctx, refusal))
 	}
 }
 

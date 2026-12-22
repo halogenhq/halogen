@@ -10,13 +10,13 @@ Pass pointers to model fields into the builders. The panel resolves them to colu
 
 ## Install
 
-Use Go 1.27 or later and Laravel Go 0.4. Halogen 0.5 requires `go.laravel.com v0.4.0`.
+Use Go 1.27 or later. Halogen 0.6 runs on Laravel Go 0.5, and Halogen 0.5 on Laravel Go 0.4.
 
 ```shell
-go get halogenhq.dev/halogen@v0.5.0
+go get halogenhq.dev/halogen@latest
 ```
 
-The first Go tag, `go/v0.5.0`, points to the same commit as `v0.5.0` for the crates and npm packages. Each release uses that pair of tags with its own version. See the [support policy](https://halogenhq.dev/go/docs/0.x/prologue/support-policy) for fix coverage.
+Each release tags the module with `go/vX.Y.Z` on the same commit as `vX.Y.Z`, the tag of the crates and npm packages. The first is 0.5.0. See the [support policy](https://halogenhq.dev/go/docs/0.x/prologue/support-policy) for fix coverage.
 
 Follow the [installation guide](https://halogenhq.dev/go/docs/0.x/getting-started/installation) to register the commands, panel and renderer.
 

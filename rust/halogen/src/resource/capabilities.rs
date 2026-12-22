@@ -1,6 +1,6 @@
 use std::any::TypeId;
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -25,6 +25,7 @@ use crate::ResourcePage;
 use crate::action::run::RunInput;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
+use crate::ai::Scope;
 use crate::broadcast::LiveEvent;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
@@ -1203,6 +1204,19 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// manager of the model checks its records. A record of another model is a `500`.
     fn access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>, ability: RecordAbility)
     -> BoxFuture<'a, Access>;
+
+    /// Those of `scopes` that `user` can use on the resource through `accesses`: the policy lets them
+    /// update or delete one of their latest records, or `authorize` lets them run an opened action. A
+    /// token's scopes are offered by it to a user who may not create records. None by default.
+    fn usable_scopes<'a>(
+        &'a self,
+        user: &'a U,
+        accesses: &'a [&'a Exposure],
+        scopes: BTreeSet<Scope>,
+    ) -> BoxFuture<'a, BTreeSet<Scope>> {
+        let _ = (user, accesses, scopes);
+        Box::pin(async { Ok(BTreeSet::new()) })
+    }
 
     /// What the policy's optional `revoke_ai_access` says of `user` seeing and revoking the AI access
     /// of `record`, a user of the panel, as an admin does from that user's View page: their personal

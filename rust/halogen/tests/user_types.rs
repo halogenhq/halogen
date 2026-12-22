@@ -1,8 +1,8 @@
 //! Two panels of two user types behind one session, as a browser that stays logged in to both holds it: a staff member
 //! and a customer who have one key pass their second factor and confirm their password each for themselves.
 
+use halogen::accounts::MultiFactorAuthentication;
 use halogen::action::PanelAction;
-use halogen::auth::MultiFactorAuthentication;
 use halogen::form::Form;
 use halogen::testing::AssertsHalogenBroadcasts;
 use halogen::testing::{ConfirmsPasswords, FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges};

@@ -15,41 +15,38 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
-	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
-// Group is a group of the sidebar, which items join by its label's key, a
-// catalog's key or the words themselves, and which shows in the order that
+// Group is a group of the sidebar, which items join by its label's
+// English, and which shows in the order that
 // the panel declares its groups.
 type Group struct {
-	label       i18n.Label
-	icon        schema.Icon
-	collapsible bool
-	collapsed   bool
+	groupBinding
+
+	bound bind.NavigationGroup
 }
 
-// NewGroup returns the group labeled label: words, or a catalog's label,
-// which reads in the request's locale. An item joins it by the same words
-// or label:
-//
-//	navigation.NewGroup(newsroom.Label(DeskNewsroom))
+// NewGroup returns the group labeled label. An item joins it by the same words.
 func NewGroup[T i18n.Words](label T) *Group {
-	return &Group{label: i18n.LabelOf(label)}
+	group := &Group{bound: bind.NavigationGroup{Label: i18n.LabelOf(label)}}
+	group.groupBinding = bind.NavigationGroupOf(&group.bound)
+
+	return group
 }
 
 // Icon sets the icon that stands for the group in a sidebar collapsed to its
 // icons.
 func (g *Group) Icon(icon schema.Icon) *Group {
-	g.icon = icon
+	g.bound.Icon = icon
 
 	return g
 }
 
 // Collapsible lets the user fold the group away.
 func (g *Group) Collapsible() *Group {
-	g.collapsible = true
+	g.bound.Collapsible = true
 
 	return g
 }
@@ -57,26 +54,9 @@ func (g *Group) Collapsible() *Group {
 // Collapsed folds the group away until the user opens it, which makes it
 // collapsible.
 func (g *Group) Collapsed() *Group {
-	g.collapsible, g.collapsed = true, true
+	g.bound.Collapsible, g.bound.Collapsed = true, true
 
 	return g
-}
-
-// Label returns the group's label, whose key its items name.
-func (g *Group) Label() i18n.Label {
-	return g.label
-}
-
-// Schema returns the group as the sidebar receives it in the locale of ctx,
-// with no items yet.
-func (g *Group) Schema(ctx context.Context) schema.NavigationGroup {
-	return schema.NavigationGroup{
-		Label:       new(g.label.Message(ctx)),
-		Icon:        g.icon,
-		Collapsible: optional.Of(g.collapsible),
-		Collapsed:   optional.Of(g.collapsed),
-		Items:       []schema.NavigationItem{},
-	}
 }
 
 // Item is an item of the sidebar: a link beside the resources' and pages'
@@ -91,6 +71,7 @@ type Item struct {
 // Their own names keep the bindings' and the binders' types out of the
 // documentation.
 type (
+	groupBinding       = bind.NavigationGroupBinding
 	itemBinding        = bind.NavigationItemBinding
 	itemsBinding       = bind.NavigationItemsBinding
 	menuItemBinding    = bind.MenuItemBinding
@@ -109,13 +90,10 @@ func newItem(bound bind.NavigationItem) *Item {
 }
 
 // NewItem returns the item labeled label, which leads nowhere until URL or
-// URLFunc sets where: words, or a catalog's label, which reads in the
-// request's locale:
-//
-//	navigation.NewItem(portal.Label(PortalMeetups))
+// URLFunc sets where.
 func NewItem[T i18n.Words](label T) *Item {
 	item := newItem(bind.NavigationItem{})
-	item.bound.Label, item.bound.CatalogLabel = messages.WordsOf(label)
+	item.bound.Label, item.bound.LabelKey = messages.WordsOf(label)
 
 	return item
 }
@@ -204,8 +182,7 @@ func (i *Item) ActiveIcon(icon schema.Icon) *Item {
 	return i
 }
 
-// Group puts the item in the group labeled label: words, or a catalog's
-// label, matched by its key.
+// Group puts the item in the group labeled label, matched by its English.
 func (i *Item) Group[T i18n.Words](label T) *Item {
 	i.bound.Group = i18n.LabelOf(label)
 
@@ -263,14 +240,14 @@ func (i *Item) BadgeFunc[U any](badge func(ctx context.Context, user *U) (*schem
 type Builder struct {
 	itemsBinding
 
-	groups []*Group
+	groups []*bind.NavigationGroup
 	items  []bind.GroupedItem
 }
 
 // NewBuilder returns a navigation without items.
 func NewBuilder() *Builder {
 	b := &Builder{}
-	b.itemsBinding = bind.NavigationItemsOf(&b.items)
+	b.itemsBinding = bind.NavigationItemsOf(&b.groups, &b.items)
 
 	return b
 }
@@ -290,27 +267,24 @@ func (b *Builder) Items(items ...*Item) *Builder {
 // settings, takes from the second those that the first leaves unset, and
 // takes the items of both.
 func (b *Builder) Group(group *Group, items ...*Item) *Builder {
-	index := slices.IndexFunc(b.groups, func(known *Group) bool { return known.label.Equal(group.label) })
+	index := slices.IndexFunc(b.groups, func(known *bind.NavigationGroup) bool {
+		return known.Label.English() == group.bound.Label.English()
+	})
 	if index < 0 {
 		// A copy, since a host may add one group to the builders of many
 		// requests.
-		b.groups = append(b.groups, new(*group))
+		b.groups = append(b.groups, new(group.bound))
 	} else {
 		known := b.groups[index]
-		known.icon = cmp.Or(known.icon, group.icon)
-		known.collapsible = known.collapsible || group.collapsible
-		known.collapsed = known.collapsed || group.collapsed
+		known.Icon = cmp.Or(known.Icon, group.bound.Icon)
+		known.Collapsible = known.Collapsible || group.bound.Collapsible
+		known.Collapsed = known.Collapsed || group.bound.Collapsed
 	}
 	for _, item := range items {
-		b.items = append(b.items, bind.GroupedItem{Group: group.label, Item: &item.bound})
+		b.items = append(b.items, bind.GroupedItem{Group: group.bound.Label, Item: &item.bound})
 	}
 
 	return b
-}
-
-// Groups returns the groups that the builder adds, in their order.
-func (b *Builder) Groups() []*Group {
-	return b.groups
 }
 
 // MenuItem is an item of the user menu: a link, or an action that runs
@@ -333,11 +307,11 @@ func newMenuItem(bound bind.MenuItem) *MenuItem {
 	return item
 }
 
-// NewMenuItem returns the user menu's link labeled label, words or a
-// catalog's label, which leads nowhere until URL or URLFunc sets where.
+// NewMenuItem returns the user menu's link labeled label, which leads nowhere
+// until URL or URLFunc sets where.
 func NewMenuItem[T i18n.Words](label T) *MenuItem {
 	item := newMenuItem(bind.MenuItem{})
-	item.bound.Label, item.bound.CatalogLabel = messages.WordsOf(label)
+	item.bound.Label, item.bound.LabelKey = messages.WordsOf(label)
 
 	return item
 }

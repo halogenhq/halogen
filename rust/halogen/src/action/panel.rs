@@ -190,7 +190,7 @@ impl<U: PanelUser> AnyPanelAction<U> {
     async fn run(&self, user: &U, input: RunInput) -> laravel::Result<ActionResult> {
         self.authorize(user).await?;
         let check = input.check.as_ref();
-        crate::auth::confirmation::require::<U>(&self.schema, None, check).await?;
+        crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
         throttle(self.rate_limit.as_ref(), user, &format!("panel|{}", self.name()), check).await?;
         let values = validated(self.form.as_ref(), user, input).await?;
         let result = self.runner.run(user, values)?.await?;

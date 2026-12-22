@@ -42,7 +42,7 @@ A pull request runs The Forge on SQLite and PostgreSQL. The full round adds the 
 
 - **Find the framework's docs** for the resolved version, beside the module source, with `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh`.
 - **Never use `go.laravel.com/internal/...`, `//go:linkname` or reflection into unexported fields.** They reach the framework's internals.
-- **Pin Laravel in `go.mod`.** `main` holds a commit of `0.x`. `release/0.5` builds on `go.laravel.com v0.4.0`.
+- **Pin Laravel in `go.mod`.** `main` builds on `go.laravel.com v0.5.0`, and `release/0.5` on `v0.4.0`.
 - **Mount the panel with `app.Bare`.** It carries Halogen's own middleware stack.
 - **Leave the database driver to `laravel.Options.Drivers`** in the host. Branch on the connection's dialect.
 
@@ -76,4 +76,4 @@ A pull request runs The Forge on SQLite and PostgreSQL. The full round adds the 
 
 Load `writing-halogen-go-packages` for work in the module: the panel, its stack, accounts, resources, builders, renderer and test kit.
 
-`.agents/skills` copies the skills of `laravel/go`'s `0.x` at `595768d0fcb69bfdf842e04bc1d3ebd6c31f3297`: `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.
+`.agents/skills` copies the skills of `laravel/go`'s `v0.5.0`, `c849ba1bbb40510e741e1e896210f492895a72f8`: `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go`, `ai-sdk`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.

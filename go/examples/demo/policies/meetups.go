@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"demo/models"
@@ -47,7 +48,7 @@ var DeleteMeetup = ability.NewRecord("MeetupPolicy", "delete", func(ctx context.
 		return err
 	}
 	if confirmed {
-		return auth.Deny(models.Records.Message(ctx, "refusals.agenda_has_confirmed_slot"))
+		return auth.Deny(lang.Get(ctx, "Its agenda has a confirmed slot, which can't be removed, only rescheduled."))
 	}
 	if user.Role.CanEdit() {
 		return nil
@@ -57,7 +58,7 @@ var DeleteMeetup = ability.NewRecord("MeetupPolicy", "delete", func(ctx context.
 		return err
 	}
 	if planned {
-		return auth.Deny(models.Records.Message(ctx, "refusals.editors_clear_agenda"))
+		return auth.Deny(lang.Get(ctx, "The editors set the programme: they clear its agenda first."))
 	}
 
 	return nil
@@ -68,5 +69,5 @@ func organises(ctx context.Context, user *models.User) error {
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.community_organises_meetups"))
+	return auth.Deny(lang.Get(ctx, "The community team organises meetups."))
 }

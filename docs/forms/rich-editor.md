@@ -220,6 +220,16 @@ In the editor, a block looks as it does on your site. You may show something sho
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/blocks/description.go#forms/rich-editor/block-preview]{meta='title="admin/product_card.go"'}
 
+### Showing blocks on the View page
+
+If the resource has an [infolist](../infolists/index.md), name the block on the [text entry](../infolists/text-entry.md) that shows the HTML using :rust[`custom_block`]:go[`CustomBlock`]:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/block-entry]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/rich-editor/admin/cards.go#forms/rich-editor/block-entry]{meta='title="admin/products.go"'}
+
+The page shows the HTML that the block returns, as your site does. It leaves out a block that the entry doesn't name. Without an infolist, the View page shows the editor's own blocks as the editor previews them.
+
 ## Mentioning records
 
 You may let your team mention a record by typing `@` and a few letters of its name. :rust[Pass the column to show to `Mentions::new`. The editor searches that column, unless you list the columns to search with `searchable_columns`:]:go[Pass the column to show to the `Mentions` method. The editor searches that column, unless you list the columns to search after it:]

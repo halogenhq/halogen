@@ -7,7 +7,9 @@ use laravel::validation::{Rule, Rules};
 use serde_json::Value;
 
 use crate::discussions::context::{self, Context, DiscussionKey};
-use crate::discussions::{DiscussionDelivery, DiscussionReason, NewMessage, StoredMessage, markdown, mentions};
+use crate::discussions::{
+    DiscussionDelivery, DiscussionReason, NewMessage, StoredMessage, markdown, mentions, notifications,
+};
 use crate::form::Wording;
 use crate::page::Page;
 use crate::panel::AnyPanel;
@@ -432,12 +434,7 @@ async fn notify<U: PanelUser>(
         return Ok(());
     }
     let name = mentions::shown(panel, author)?.name;
-    let key = match reason {
-        DiscussionReason::Mention => "discussions.notifications.mentioned",
-        DiscussionReason::Reply => "discussions.notifications.replied",
-    };
-    let title = panel.trans(key, &[("name", &name), ("title", &context.title)]);
-    let notification = Notification::new(title)
+    let notification = Notification::new(notifications::title(panel, reason, &name, &context.title))
         .body(excerpt(body))
         .icon(schema::Icon::MessageCircle)
         .actions([
@@ -449,6 +446,7 @@ async fn notify<U: PanelUser>(
         context_key: context.key.clone(),
         tenant: context.tenant.clone(),
         reason,
+        author: name,
         notification: notification.into(),
     };
     (discussions(panel)?.notify)(users, delivery).await

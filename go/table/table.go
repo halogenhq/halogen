@@ -417,9 +417,8 @@ func (t *Table) SearchDebounce(delay time.Duration) *Table {
 
 // ModelLabel names one record in a relation manager's table, in place of
 // the related resource's model label, as the modal's heading and the Create
-// action's label read it: words, from which the plural derives, or a
-// catalog's label, which needs PluralModelLabel too. A resource's own table
-// takes the resource's ModelLabel.
+// action's label read it. The plural derives from it, unless set. A
+// resource's own table takes the resource's ModelLabel.
 func (t *Table) ModelLabel[T i18n.Words](label T) *Table {
 	t.modelLabel, t.modelLabelKey = messages.WordsOf(label)
 
@@ -427,17 +426,15 @@ func (t *Table) ModelLabel[T i18n.Words](label T) *Table {
 }
 
 // PluralModelLabel names several records in a relation manager's table, in
-// place of the related resource's plural model label: words, or a catalog's
-// label.
+// place of the related resource's plural model label.
 func (t *Table) PluralModelLabel[T i18n.Words](label T) *Table {
 	t.pluralLabel, t.pluralLabelKey = messages.WordsOf(label)
 
 	return t
 }
 
-// SearchPlaceholder sets the search input's placeholder, in place of the
-// one that names the searched columns, as in "Search title or slug": words,
-// or a catalog's label, which reads in the request's locale.
+// SearchPlaceholder sets the search input's placeholder, in place of the one
+// that names the searched columns, as in "Search title or slug".
 func (t *Table) SearchPlaceholder[T i18n.Words](placeholder T) *Table {
 	var key *i18n.Label
 	t.searchPlaceholder, key = messages.WordsOf(placeholder)
@@ -446,8 +443,7 @@ func (t *Table) SearchPlaceholder[T i18n.Words](placeholder T) *Table {
 	return t
 }
 
-// EmptyStateHeading sets the heading that an empty list shows: words, or a
-// catalog's label.
+// EmptyStateHeading sets the heading that an empty list shows.
 func (t *Table) EmptyStateHeading[T i18n.Words](heading T) *Table {
 	var key *i18n.Label
 	t.emptyHeading, key = messages.WordsOf(heading)
@@ -456,8 +452,7 @@ func (t *Table) EmptyStateHeading[T i18n.Words](heading T) *Table {
 	return t
 }
 
-// EmptyStateDescription sets the text under an empty list's heading:
-// words, or a catalog's label.
+// EmptyStateDescription sets the text under an empty list's heading.
 func (t *Table) EmptyStateDescription[T i18n.Words](description T) *Table {
 	var key *i18n.Label
 	t.emptyDescription, key = messages.WordsOf(description)
@@ -905,9 +900,6 @@ func (t *Table) labels() (*bind.TableLabels, error) {
 	}
 	labels := &bind.TableLabels{Model: t.modelLabel, ModelKey: t.modelLabelKey, Plural: t.pluralLabel, PluralKey: t.pluralLabelKey}
 	if labels.Plural == "" {
-		if labels.ModelKey != nil {
-			return nil, errors.New("the table's ModelLabel from a catalog derives no plural: give PluralModelLabel too")
-		}
 		labels.Plural = names.Plural(labels.Model)
 	}
 

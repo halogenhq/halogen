@@ -174,7 +174,7 @@ By default, a menu opens from a button with three dots. You may give the group a
 
 ::include[../../go/examples/shop/docs/actions/index/triggers/group.go#actions/index/group-trigger]{meta='title="admin/orders.go"'}
 
-By default, the menu opens below the button, aligned with its trailing edge. Use :rust[`dropdown_placement`]:go[`DropdownPlacement`] to open it somewhere else. It's as wide as its longest label unless you set :rust[`dropdown_width`]:go[`DropdownWidth`]. To make a long menu scroll, set its height in pixels with :rust[`max_height`]:go[`MaxHeight`]:
+By default, the menu opens below the button, aligned with its trailing edge. Use :rust[`dropdown_placement`]:go[`DropdownPlacement`] to open it somewhere else. It's as wide as its longest label. To make a long menu scroll, set its height in pixels with :rust[`max_height`]:go[`MaxHeight`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/group-menu]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -436,7 +436,7 @@ This table lists the methods on this page. An action also has methods for its [m
 | Panel | `in_panel` |  | List actions for one panel only. |
 | Group | `group`, `ActionGroup`, `BulkActionGroup`, `PageActionGroup` | `NewActionGroup` | Put actions in a menu or a section. |
 | Joined buttons | `button_group` | `ButtonGroup` | Join a group's buttons. |
-| Menu | `dropdown_placement`, `dropdown_width`, `max_height` | `DropdownPlacement`, `DropdownWidth`, `MaxHeight` | Choose where a menu opens and how large it is. |
+| Menu | `dropdown_placement`, `max_height` | `DropdownPlacement`, `MaxHeight` | Choose where a menu opens and how tall it is. |
 | Record link | `UrlAction`, `add_url`, `url_with` | `NewURLAction`, `URLFunc` | Open an address built from the record. |
 | List link | `ResourceUrlAction`, `add_resource_url` | `NewResourceURLAction` | Open an address from a list's header. |
 | Link options | `visible_for`, `open_url_in_new_tab` | `VisibleFor`, `OpenURLInNewTab` | Check a policy first or open another tab. |

@@ -3,7 +3,7 @@
 pub mod turn_on {
     //#region users-and-access/mfa/turn-on
     use halogen::Panel;
-    use halogen::auth::{AppAuthentication, MultiFactorAuthentication};
+    use halogen::accounts::{AppAuthentication, MultiFactorAuthentication};
     use halogen_react::React;
 
     use crate::admin::pages::ProfilePage;
@@ -23,7 +23,7 @@ pub mod turn_on {
 
 pub mod require_everyone {
     //#region users-and-access/mfa/required
-    use halogen::auth::{AppAuthentication, MultiFactorAuthentication};
+    use halogen::accounts::{AppAuthentication, MultiFactorAuthentication};
 
     use crate::models::User;
 
@@ -37,7 +37,7 @@ pub mod require_everyone {
 
 pub mod require_admins {
     //#region users-and-access/mfa/1
-    use halogen::auth::{AppAuthentication, MultiFactorAuthentication};
+    use halogen::accounts::{AppAuthentication, MultiFactorAuthentication};
     use laravel::auth::policy;
 
     use crate::models::User;
@@ -62,7 +62,7 @@ pub mod require_admins {
 pub mod sign_in_with_passkey {
     //#region users-and-access/mfa/passkey-login
     use halogen::Panel;
-    use halogen::auth::{MultiFactorAuthentication, PasskeyAuthentication};
+    use halogen::accounts::{MultiFactorAuthentication, PasskeyAuthentication};
     use halogen_react::React;
 
     use crate::admin::pages::ProfilePage;
@@ -83,7 +83,7 @@ pub mod sign_in_with_passkey {
 
 pub mod add_storage_user_model {
     //#region users-and-access/mfa/2
-    use halogen::auth::{
+    use halogen::accounts::{
         HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
         HasPasskeys, Passkey,
     };
@@ -151,7 +151,7 @@ pub mod add_storage_user_model_2 {
 
 pub mod configure_authenticator_codes {
     //#region users-and-access/mfa/brand-name
-    use halogen::auth::AppAuthentication;
+    use halogen::accounts::AppAuthentication;
 
     use crate::models::User;
 
@@ -163,7 +163,7 @@ pub mod configure_authenticator_codes {
 
 pub mod give_recovery_codes {
     //#region users-and-access/mfa/4
-    use halogen::auth::AppAuthentication;
+    use halogen::accounts::AppAuthentication;
 
     use crate::models::User;
 
@@ -177,7 +177,7 @@ pub mod give_recovery_codes {
 
 pub mod keep_recovery_codes {
     //#region users-and-access/mfa/without-recovery-code-regeneration
-    use halogen::auth::AppAuthentication;
+    use halogen::accounts::AppAuthentication;
 
     use crate::models::User;
 
@@ -191,7 +191,7 @@ pub mod keep_recovery_codes {
 
 pub mod email_codes {
     //#region users-and-access/mfa/code-expiry
-    use halogen::auth::{EmailAuthentication, MultiFactorAuthentication};
+    use halogen::accounts::{EmailAuthentication, MultiFactorAuthentication};
     use laravel::time::ToSpan;
 
     use crate::models::User;
@@ -205,7 +205,7 @@ pub mod email_codes {
 
 pub mod offer_passkeys {
     //#region users-and-access/mfa/passkeys
-    use halogen::auth::{MultiFactorAuthentication, PasskeyAuthentication};
+    use halogen::accounts::{MultiFactorAuthentication, PasskeyAuthentication};
 
     use crate::models::User;
 
@@ -217,9 +217,9 @@ pub mod offer_passkeys {
 
 pub mod write_provider {
     //#region users-and-access/mfa/custom-provider
-    use halogen::auth::{
-        Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared,
-        ProviderActions,
+    use halogen::accounts::{
+        Challenge, ChallengeInput, MultiFactorAuthenticationProvider,
+        MultiFactorAuthenticationProviderActions, Prepared,
     };
     use halogen::custom::BoxFuture;
     use halogen::i18n::Label;
@@ -281,7 +281,10 @@ pub mod write_provider {
             })
         }
 
-        fn actions(&self, actions: ProviderActions<User>) -> ProviderActions<User> {
+        fn actions(
+            &self,
+            actions: MultiFactorAuthenticationProviderActions<User>,
+        ) -> MultiFactorAuthenticationProviderActions<User> {
             actions.add::<ReportLostFob>()
         }
     }
@@ -326,7 +329,7 @@ pub mod add_provider {
     use super::write_provider::KeyFobs;
 
     //#region users-and-access/mfa/provider
-    use halogen::auth::{AppAuthentication, MultiFactorAuthentication};
+    use halogen::accounts::{AppAuthentication, MultiFactorAuthentication};
 
     use crate::models::User;
 
@@ -360,7 +363,9 @@ pub mod add_provider_to_panel {
 
 pub mod ask_in_own_page {
     //#region users-and-access/mfa/ask-again
-    use halogen::auth::{Challenge, EmailAuthentication, Prepared, attempt_challenge};
+    use halogen::accounts::{
+        Challenge, EmailAuthentication, Prepared, attempt_challenge,
+    };
 
     use crate::models::User;
 
@@ -383,7 +388,7 @@ pub mod ask_in_own_page {
 
 pub mod reset_users_factors {
     //#region users-and-access/mfa/5
-    use halogen::auth::{
+    use halogen::accounts::{
         HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
         HasPasskeys,
     };

@@ -1,4 +1,4 @@
-use halogen::auth::{AppAuthentication, HasAppAuthentication};
+use halogen::accounts::{AppAuthentication, HasAppAuthentication};
 use laravel::auth::Authenticatable;
 use laravel::hash::PasswordHash;
 

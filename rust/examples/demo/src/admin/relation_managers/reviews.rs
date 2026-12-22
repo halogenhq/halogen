@@ -4,7 +4,6 @@ use halogen::relation_manager::HeaderActions;
 use halogen::table::{Table, TextColumn};
 use halogen::{Badge, Color, Icon};
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Post, User};
 
 /// The posts a staff member reviews, which their record assigns to them and releases, among the
@@ -15,17 +14,13 @@ use crate::models::{Post, User};
     relationship = User::reviewed_posts,
     foreign_key = Post::reviewer_id,
     record_title_attribute = Post::title,
-    title = Newsroom::StaffReviews,
+    title = "Reviews",
     icon = Icon::ClipboardCheck
 )]
 impl halogen::RelationManagerHooks for ReviewsRelationManager {
     async fn badge(owner: &User) -> laravel::Result<Option<Badge>> {
         let awaiting = owner.reviewed_posts().filter(Post::published.eq(false)).count().await?;
-        Ok((awaiting > 0).then(|| {
-            Badge::new(awaiting)
-                .color(Color::Warning)
-                .tooltip(Newsroom::StaffAwaitingReview)
-        }))
+        Ok((awaiting > 0).then(|| Badge::new(awaiting).color(Color::Warning).tooltip("Awaiting review")))
     }
 
     fn form(form: Form<Post>) -> Form<Post> {
@@ -41,7 +36,7 @@ impl halogen::RelationManagerHooks for ReviewsRelationManager {
                 TextColumn::new(Post::title).searchable(),
                 // A reviewer takes a writer's drafts together, so the queue sorts by its author, through its cursor too.
                 TextColumn::relationship(Post::user, User::name)
-                    .label(Newsroom::Author)
+                    .label("Author")
                     .url_to_related()
                     .sortable(),
             ))

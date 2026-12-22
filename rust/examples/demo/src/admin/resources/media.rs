@@ -4,7 +4,6 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Sum, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
-use crate::admin::newsroom::Newsroom;
 use crate::policies::ImagePolicy;
 use crate::stores::{MediaFile, MediaStore};
 
@@ -17,9 +16,9 @@ use crate::stores::{MediaFile, MediaStore};
     store = MediaStore,
     policy = ImagePolicy,
     slug = "media",
-    model_label = Newsroom::MediaModel,
-    plural_model_label = Newsroom::MediaPlural,
-    navigation_label = Newsroom::MediaNavigation,
+    model_label = "image",
+    plural_model_label = "images",
+    navigation_label = "Media",
     navigation_icon = Icon::Images,
     navigation_group = Desk::Newsroom,
     navigation_sort = 3,
@@ -30,8 +29,8 @@ use crate::stores::{MediaFile, MediaStore};
 impl halogen::StoreHooks for MediaResource {
     fn form(form: Form<MediaFile>) -> Form<MediaFile> {
         form.components((TextInput::new(MediaFile::name)
-            .label(Newsroom::FileName)
-            .helper_text(Newsroom::FileNameHelp)
+            .label("File name")
+            .helper_text("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.")
             .required()
             .max_length(255),))
     }
@@ -40,7 +39,7 @@ impl halogen::StoreHooks for MediaResource {
         table
             .columns((
                 TextColumn::new(MediaFile::name)
-                    .label(Newsroom::FileName)
+                    .label("File name")
                     .sortable()
                     .searchable(),
                 // In kilobytes of 1,000 bytes, as a photo is weighed for the web. An editor clearing the
@@ -52,7 +51,7 @@ impl halogen::StoreHooks for MediaResource {
                     .sortable()
                     .summarize(Sum::new()),
                 TextColumn::new(MediaFile::modified_at)
-                    .label(Newsroom::FileUploaded)
+                    .label("Uploaded")
                     .since()
                     .sortable(),
             ))

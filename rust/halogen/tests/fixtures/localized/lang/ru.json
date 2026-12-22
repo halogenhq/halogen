@@ -1,0 +1,10 @@
+{
+    ":count rows imported.": {
+        "one": ":count строка.",
+        "few": ":count строки.",
+        "many": ":count строк.",
+        "other": ":count строки"
+    },
+    "Created.": "Создано.",
+    "Deleted.": "Удалено."
+}

@@ -1,10 +1,10 @@
-use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
+use laravel::lang;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Post, Records, User};
+use crate::models::{Post, User};
 
 /// Where a comment is in the moderation queue, whose badge on a post's comments reads in its color.
 #[derive(
@@ -23,13 +23,13 @@ use crate::models::{Post, Records, User};
 #[serde(rename_all = "snake_case")]
 pub enum CommentStatus {
     /// Waiting for a moderator; the website doesn't show it yet.
-    #[label(Records::CommentPending)]
+    #[label("Pending")]
     #[color(Warning)]
     Pending,
-    #[label(Records::CommentApproved)]
+    #[label("Approved")]
     #[color(Success)]
     Approved,
-    #[label(Records::CommentSpam)]
+    #[label("Spam")]
     #[color(Danger)]
     Spam,
 }
@@ -102,7 +102,7 @@ fn moderates(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny(Records::ModerateComments.message())
+        Access::deny(lang::get!("Only moderators and editors moderate comments."))
     }
 }
 

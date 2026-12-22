@@ -261,6 +261,11 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         &self.path
     }
 
+    fn read_labels(&self) {
+        P::title().text();
+        drop(self.header_actions_schema());
+    }
+
     fn navigation(&self) -> Option<Navigation> {
         navigation::<P>().map(|navigation| self.options.navigation(navigation))
     }

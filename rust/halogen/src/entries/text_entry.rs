@@ -11,14 +11,15 @@ use serde_json::{Map, Value};
 use super::relation::{aggregate_key, column_of, related_column};
 use super::spec::EntryPeek;
 use super::{EntryBase, EntryRelationSpec, EntrySpec, Peek, PeekSpec, entry, entry_component, form_entry};
-use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
+use crate::form::fields::rich_editor::{Rules, rewrite_images, sanitize_html, sanitize_html_with};
 use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
-use crate::i18n::{self, CatalogLabels, Label};
+use crate::i18n::{self, KeyLabels, Label};
 use crate::model_column::{
     DateTime, HasRelation, LocaleMap, MappedValue, Marker, ModelColumn, Numeric, RelationValue, StandardCode, Text,
     TimeOfDay,
 };
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
+use crate::rich_content::{CustomBlock, replace_nodes};
 use crate::schema::{
     self, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, TextSize, ValueColor,
     ValueLabel,
@@ -58,11 +59,13 @@ struct TextEntrySpec {
     builtin: schema::TextEntry,
     prefix: Option<Label>,
     suffix: Option<Label>,
-    labels: CatalogLabels<Value>,
+    labels: KeyLabels<Value>,
     relation: Option<(TypeId, &'static str)>,
     aggregate: Option<(TypeId, RelationValue)>,
     rendering: Option<Rendering>,
     attachments: Option<FileStorage>,
+    // The custom blocks that the HTML keeps.
+    rules: Rules,
     loader: Option<Loader>,
     peek: Option<EntryPeek>,
 }
@@ -279,11 +282,12 @@ impl<M, V, S> TextEntry<M, V, S> {
                 builtin: schema::TextEntry::default(),
                 prefix: None,
                 suffix: None,
-                labels: CatalogLabels::default(),
+                labels: KeyLabels::default(),
                 relation,
                 aggregate: None,
                 rendering: None,
                 attachments: None,
+                rules: Rules::default(),
                 loader: None,
                 peek: None,
             },
@@ -357,9 +361,8 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Shows each value as a label, as in `[("draft", "Draft"), ("review", "In review")]`, or
-    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A catalog's
-    /// key reads in the request's locale. A value without one shows as it is. A later label for the
-    /// same value replaces the earlier one.
+    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A value
+    /// without one shows as it is. A later label for the same value replaces the earlier one.
     ///
     /// # Panics
     ///
@@ -602,6 +605,23 @@ impl<M, V, S> TextEntry<M, V, S> {
         self
     }
 
+    /// Shows the custom blocks of type `B` in the [`html`](Self::html), each by its
+    /// [`render`](CustomBlock::render), as in `TextEntry::new(Post::content).html().custom_block::<MeetupCard>()`.
+    /// Name each block of the [`RichEditor`](crate::form::RichEditor) that writes the column, since
+    /// the page leaves out any other.
+    ///
+    /// # Panics
+    ///
+    /// When the infolist takes an entry that doesn't render [`html`](Self::html), so that the panel
+    /// fails to boot.
+    pub fn custom_block<B: CustomBlock>(mut self) -> Self
+    where
+        V: Text,
+    {
+        self.spec.rules.add_block::<B>();
+        self
+    }
+
     /// Reads the images of the [`html`](Self::html) by the paths that their `data-id` holds on the
     /// disk named `disk`, as a [`RichEditor`](crate::form::RichEditor)'s
     /// [`file_attachments_disk`](crate::form::RichEditor::file_attachments_disk) stores them, and
@@ -785,6 +805,28 @@ impl TextEntrySpec {
     }
 }
 
+async fn with_attachments(html: &str, storage: &FileStorage) -> laravel::Result<String> {
+    let mut urls = BTreeMap::new();
+    rewrite_images(html, |attributes| {
+        if let Some((_, path)) = attributes.iter().find(|(name, _)| name == "data-id") {
+            urls.insert(path.clone(), String::new());
+        }
+    });
+    for (path, url) in &mut urls {
+        *url = storage.url(path).await?;
+    }
+    Ok(rewrite_images(html, |attributes| {
+        let url = attributes
+            .iter()
+            .find(|(name, _)| name == "data-id")
+            .and_then(|(_, path)| urls.get(path).cloned());
+        if let Some(url) = url {
+            attributes.retain(|(name, _)| name != "src");
+            attributes.push(("src".to_owned(), url));
+        }
+    }))
+}
+
 /// A value that a [`TextEntry`] shows as a list: a list column's or a computed list, or a
 /// relationship's, whose relation may relate many records.
 #[diagnostic::on_unimplemented(
@@ -823,42 +865,29 @@ impl EntrySpec for TextEntrySpec {
         if let (Some(rendering), Value::String(text)) = (self.rendering, &mut value) {
             *text = match rendering {
                 Rendering::Markdown => form::Text::markdown(&*text).html().unwrap_or_default(),
-                Rendering::Html => sanitize_html(text),
+                Rendering::Html if self.rules.blocks.is_empty() => sanitize_html(text),
+                Rendering::Html => sanitize_html_with(text, &self.rules),
             };
         }
         Ok(value)
     }
 
-    /// Puts in each image of the HTML that holds a path on the attachments' disk its URL.
+    /// Puts in each image of the HTML that holds a path on the attachments' disk its URL, and in place of each custom
+    /// block its HTML.
     fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             if let Some(load) = &self.loader {
                 *state = load(state.take()).await?;
             }
-            let (Some(storage), Some(Rendering::Html), Value::String(html)) =
-                (&self.attachments, self.rendering, &mut *state)
-            else {
+            let (Some(Rendering::Html), Value::String(html)) = (self.rendering, &mut *state) else {
                 return Ok(());
             };
-            let mut urls = BTreeMap::new();
-            rewrite_images(html, |attributes| {
-                if let Some((_, path)) = attributes.iter().find(|(name, _)| name == "data-id") {
-                    urls.insert(path.clone(), String::new());
-                }
-            });
-            for (path, url) in &mut urls {
-                *url = storage.url(path).await?;
+            if let Some(storage) = &self.attachments {
+                *html = with_attachments(html, storage).await?;
             }
-            *html = rewrite_images(html, |attributes| {
-                let url = attributes
-                    .iter()
-                    .find(|(name, _)| name == "data-id")
-                    .and_then(|(_, path)| urls.get(path).cloned());
-                if let Some(url) = url {
-                    attributes.retain(|(name, _)| name != "src");
-                    attributes.push(("src".to_owned(), url));
-                }
-            });
+            if !self.rules.blocks.is_empty() {
+                *html = replace_nodes(html, &self.rules, None).await?;
+            }
             Ok(())
         })
     }
@@ -868,6 +897,11 @@ impl EntrySpec for TextEntrySpec {
             self.attachments.is_none() || matches!(self.rendering, Some(Rendering::Html)),
             "the `{}` entry's `file_attachments_disk` and `file_attachments_visibility` read the images of HTML, which \
              it doesn't render: add `html()`, or drop them",
+            self.entry.name()
+        );
+        assert!(
+            self.rules.blocks.is_empty() || matches!(self.rendering, Some(Rendering::Html)),
+            "the `{}` entry's `custom_block` shows a block of HTML, which it doesn't render: add `html()`, or drop it",
             self.entry.name()
         );
         if let Some((relation, value)) = self.aggregate {
@@ -924,6 +958,7 @@ mod tests {
     use crate::entries::{Alignment, EntryRelation, Infolist};
     use crate::form::{FieldAccess, Form, Operation, TextInput};
     use crate::model_column::fixtures::{Comment, Post, Tag, User};
+    use crate::rich_content::tests::Quote;
 
     fn schema<V, S>(entry: &TextEntry<Post, V, S>) -> Value {
         serde_json::to_value(entry.spec.to_builtin()).unwrap()
@@ -1243,6 +1278,34 @@ mod tests {
             Value::Object(states.values),
             json!({ "comments_count": 3, "comments_sum_votes": 12 })
         );
+    }
+
+    #[test]
+    fn html_shows_the_custom_blocks_that_the_entry_declares() {
+        let quote = r#"<p>Hi</p><div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;A &amp;lt; B&quot;}"></div>"#;
+        let shown = |entry: TextEntry<Post, String>| {
+            let infolist = Infolist::new().components((entry.html(),));
+            let attributes = Map::from_iter([("title".to_owned(), json!(quote))]);
+            ready(
+                infolist
+                    .spec
+                    .entry_states(&record(&Post), &attributes, &Default::default()),
+            )
+            .unwrap()
+            .values["title"]
+                .clone()
+        };
+        assert_eq!(
+            shown(TextEntry::new(Post::TITLE).custom_block::<Quote>()),
+            json!("<p>Hi</p><aside>A &amp;lt; B</aside>")
+        );
+        assert_eq!(shown(TextEntry::new(Post::TITLE)), json!("<p>Hi</p>"));
+    }
+
+    #[test]
+    #[should_panic(expected = "the `title` entry's `custom_block` shows a block of HTML, which it doesn't render")]
+    fn a_custom_block_needs_the_html_that_holds_it() {
+        let _ = Infolist::new().components((TextEntry::new(Post::TITLE).custom_block::<Quote>(),));
     }
 
     #[test]

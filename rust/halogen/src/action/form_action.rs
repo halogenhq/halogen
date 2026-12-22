@@ -12,7 +12,7 @@ use super::trigger::{Trigger, trigger_methods};
 use super::{ActionDefinition, ActionName, ActionResult, RateLimit, assert_not_builtin};
 use crate::form::state::Reach;
 use crate::form::{Derive, Field, FieldAccess, FormSpec, FormState, Operation};
-use crate::i18n::{self, Label};
+use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::macro_support::hooked;
 use crate::model_column::{ModelColumn, Text};
@@ -115,7 +115,7 @@ impl<M> std::fmt::Debug for ClientAction<M> {
 impl<M> ClientAction<M> {
     fn new(label: Label, transform: FormTransform) -> Self {
         Self {
-            name: names::kebab(&label.text_in(i18n::FALLBACK)),
+            name: names::kebab(&label.english()),
             trigger: Trigger {
                 label: Some(label),
                 ..Trigger::default()
@@ -125,8 +125,7 @@ impl<M> ClientAction<M> {
         }
     }
 
-    /// An action labelled `label`, words or a key of the application's
-    /// [`Catalog`](crate::i18n::Catalog), that sets the field of `column` from that of `from`, as
+    /// An action labelled `label`, that sets the field of `column` from that of `from`, as
     /// `using` turns its value, as if the user had typed it: `set("Generate from title", Post::slug,
     /// Post::title, Derive::Slug)`.
     pub fn set<C, F>(label: impl Into<Label>, column: C, from: F, using: Derive) -> Self
@@ -146,7 +145,7 @@ impl<M> ClientAction<M> {
         )
     }
 
-    /// An action labelled `label`, words or a catalog's key, that copies the value of `column`'s field
+    /// An action labelled `label`, that copies the value of `column`'s field
     /// to the clipboard.
     pub fn copy<C: ModelColumn<M>>(label: impl Into<Label>, column: C) -> Self {
         Self::new(
@@ -454,7 +453,7 @@ impl<'a> FormActionRunner<'a> {
             return Err(laravel::abort(403));
         }
         // A form action's route takes no Precognition request.
-        crate::auth::confirmation::require::<U>(action, None, None).await?;
+        crate::accounts::confirmation::require::<U>(action, None, None).await?;
         super::run::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}"), None).await?;
         let mut state = self.reach.state(input);
         let panel = crate::panel::current::<U>().await?;

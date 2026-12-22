@@ -389,7 +389,7 @@
             "error": "`as` must be a string."
         },
         {
-            "description": "The doctor finds nothing wrong with The Forge.",
+            "description": "The doctor finds nothing wrong with The Forge, whose panels have every word in Vietnamese.",
             "tool": "doctor",
             "arguments": {},
             "answer": {
@@ -418,7 +418,8 @@
                                     }
                                 ]
                             }
-                        }
+                        },
+                        { "id": "write", "findings": [], "untranslated": "$absent", "$etc": true }
                     ]
                 },
                 "problems": 0

@@ -71,7 +71,7 @@ func (w *Wizard) StartOnStep(position int) *Wizard {
 }
 
 // SubmitLabel writes label on the button that submits the form on the last
-// step, rather than the page's own: words, or a catalog's label.
+// step, rather than the page's own.
 func (w *Wizard) SubmitLabel[T i18n.Words](label T) *Wizard {
 	var key *i18n.Label
 	w.submitLabel, key = messages.WordsOf(label)
@@ -138,9 +138,8 @@ type Step struct {
 	afterValidation func(ctx context.Context, state *State) error
 }
 
-// NewStep returns a step named label, words or a catalog's label, which
-// reads in the request's locale, and whose key in the step query string is
-// the slug of its words in en.
+// NewStep returns a step named label,, and whose key in the step query string
+// is the slug of its words in en.
 func NewStep[T i18n.Words](label T) *Step {
 	words, key := messages.WordsOf(label)
 	s := &Step{label: words}
@@ -157,8 +156,7 @@ func (s *Step) Schema(components ...Component) *Step {
 	return s
 }
 
-// Description sets the text under the step's name: words, or a catalog's
-// label.
+// Description sets the text under the step's name.
 func (s *Step) Description[T i18n.Words](description T) *Step {
 	var key *i18n.Label
 	s.description, key = messages.WordsOf(description)

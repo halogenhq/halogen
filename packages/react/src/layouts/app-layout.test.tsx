@@ -604,6 +604,23 @@ describe("the sidebar's breakpoint", () => {
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
     });
 
+    it('opens and closes over the page from its shortcut, except where an editor takes the key', async () => {
+        windowWidth(900);
+        renderLayout('/admin/posts');
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        const content = screen.getByText('Content');
+        content.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+        fireEvent.keyDown(content, { key: 'b', ctrlKey: true });
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        fireEvent.keyDown(content, { key: 'b', ctrlKey: true });
+        await screen.findByRole('dialog', { name: 'Sidebar' });
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        fireEvent.keyDown(document.body, { key: 'b', metaKey: true });
+        await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
+        // The docked sidebar keeps its state for a wider window.
+        expect(document.cookie).not.toContain('sidebar_state');
+    });
+
     it('docks from the breakpoint that the panel sets', () => {
         windowWidth(900);
         renderLayout('/admin/posts', { sidebar: { breakpoint: 'md' } });

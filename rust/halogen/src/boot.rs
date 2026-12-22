@@ -252,11 +252,6 @@ impl BootChecks {
         self.problems.push(problem);
     }
 
-    /// The ID of the plugin whose `register` runs, or `None` for the host's builder.
-    pub(crate) fn plugin(&self) -> Option<&'static str> {
-        self.plugin.as_ref().map(|plugin| plugin.id)
-    }
-
     // A security setting that a plugin turned off would weaken every host that installs it, set or not.
     pub(crate) fn host_only(&mut self, setting: &'static str) {
         if self.plugin.is_some() {
@@ -829,15 +824,11 @@ mod tests {
 
     #[test]
     fn a_slug_of_the_panels_own_paths_or_its_login_pages_is_a_problem() {
-        let checks = slugs(&[
-            ("LoginResource", "login"),
-            ("SignInPage", "sign-in"),
-            ("UploadsPage", "uploads"),
-        ]);
+        let checks = slugs(&[("LoginResource", "login"), ("UploadsPage", "uploads")]);
         assert_eq!(
-            checks.slug_problems(&["sign-in"]),
+            checks.slug_problems(&["login"]),
             [
-                "SignInPage's slug `sign-in` is one of the panel's own paths, whose routes would shadow it: give it \
+                "LoginResource's slug `login` is one of the panel's own paths, whose routes would shadow it: give it \
               another",
                 "UploadsPage's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it \
               another",

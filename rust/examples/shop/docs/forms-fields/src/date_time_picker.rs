@@ -187,32 +187,6 @@ pub mod minutes_step {
     }
 }
 
-pub mod hours_step {
-    use crate::models::Order;
-    use halogen::form::{DateTimePicker, Form};
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            //#region forms/date-time-picker/hours-step
-            DateTimePicker::new(Order::shipped_at)
-                .hours_step(2)
-                .minutes_step(30),
-            //#endregion forms/date-time-picker/hours-step
-        ))
-    }
-}
-
-pub mod seconds_step {
-    use crate::models::Order;
-    use halogen::form::{DateTimePicker, Form};
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            //#region forms/date-time-picker/seconds-step
-            DateTimePicker::new(Order::shipped_at).seconds_step(15),
-            //#endregion forms/date-time-picker/seconds-step
-        ))
-    }
-}
-
 pub mod first_day_week {
     use crate::models::Order;
     use halogen::form::{DateTimePicker, Form};
@@ -222,32 +196,6 @@ pub mod first_day_week {
             //#region forms/date-time-picker/12
             DateTimePicker::new(Order::shipped_at).first_day_of_week(Weekday::Monday),
             //#endregion forms/date-time-picker/12
-        ))
-    }
-}
-
-pub mod focused_date {
-    use crate::models::Product;
-    use halogen::form::{DateTimePicker, Form};
-    use laravel::time::civil;
-    pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            //#region forms/date-time-picker/focused-date
-            DateTimePicker::new(Product::sale_starts_at)
-                .default_focused_date(civil::date(2026, 11, 27)),
-            //#endregion forms/date-time-picker/focused-date
-        ))
-    }
-}
-
-pub mod without_closing {
-    use crate::models::Order;
-    use halogen::form::{DateTimePicker, Form};
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            //#region forms/date-time-picker/without-closing
-            DateTimePicker::new(Order::shipped_at).without_closing_on_date_selection(),
-            //#endregion forms/date-time-picker/without-closing
         ))
     }
 }

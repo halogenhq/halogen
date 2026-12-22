@@ -78,7 +78,6 @@
                     }
                 ],
                 "addActionLabel": "Add a block",
-                "addActionAlignment": "center",
                 "addBetween": true
             }
         ]

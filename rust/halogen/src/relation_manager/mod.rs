@@ -73,6 +73,9 @@ pub(crate) const RELATION: &str = "relation";
 pub trait OwnedBy<M> {
     /// The related model, whose records the manager's form writes.
     type Related: 'static;
+
+    /// The relation's name, such as `posts` for `User::posts`.
+    const RELATIONSHIP: &'static str;
 }
 
 /// The relation manager of work that runs off the request, such as a queued action's run or a queued
@@ -259,7 +262,7 @@ impl<U> RelationManager<U> {
 
     /// Whether the manager is a relation page, whose table shows on a page of its own rather than in
     /// a tab, and whose writes need the owner's `view` alone.
-    pub fn is_page(&self) -> bool {
+    pub(crate) fn is_page(&self) -> bool {
         self.page
     }
 
@@ -270,7 +273,7 @@ impl<U> RelationManager<U> {
     }
 
     /// Whether the manager's table comes with the page.
-    pub fn is_eager(&self) -> bool {
+    pub(crate) fn is_eager(&self) -> bool {
         self.eager
     }
 
@@ -292,7 +295,7 @@ impl<U> RelationManager<U> {
     }
 
     /// Whether the manager shows on the record's `page`, [`Operation::Edit`] or [`Operation::View`].
-    pub fn is_shown_on(&self, page: Operation) -> bool {
+    pub(crate) fn is_shown_on(&self, page: Operation) -> bool {
         self.hidden_on != Some(page)
     }
 
@@ -307,7 +310,7 @@ impl<U> RelationManager<U> {
 
     /// Whether the managers' tabs follow the form's, in one row of tabs
     /// ([`RelationManagers::combine_with_form_tabs`]).
-    pub fn is_combined_with_form_tabs(&self) -> bool {
+    pub(crate) fn is_combined_with_form_tabs(&self) -> bool {
         self.combined
     }
 }
@@ -490,13 +493,12 @@ impl<R: ModelResource> std::fmt::Debug for RelationGroup<R> {
 }
 
 impl<R: ModelResource> RelationGroup<R> {
-    /// A group whose tab says `label`, words or a catalog's key, which reads in the request's locale, and is
-    /// named for its `en` words in kebab case by the contract's naming rule, as "Writing work" is `writing-work`.
+    /// A group whose tab says `label`, and is named for its `en` words in kebab case by the contract's naming rule, as "Writing work" is `writing-work`.
     pub fn new(label: impl Into<Label>) -> Self {
         let label = label.into();
         Self {
             group: Arc::new(Group {
-                name: names::kebab(&label.text_in(crate::i18n::FALLBACK)),
+                name: names::kebab(&label.english()),
                 label,
                 icon: None,
             }),
@@ -1130,6 +1132,7 @@ mod tests {
 
     impl<const N: usize> OwnedBy<Tag> for Manager<N> {
         type Related = Tag;
+        const RELATIONSHIP: &'static str = ["posts", "reviews", "tags"][N];
     }
 
     #[test]

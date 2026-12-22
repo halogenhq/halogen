@@ -14,7 +14,7 @@ related:
 
 Halogen names its methods in the same way everywhere. Once you know the endings, you can often guess a method without looking it up.
 
-For example, :rust[`label`]:go[`Label`] takes a text or its key in a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog). A name that ends in :rust[`_with`]:go[`Func`] usually takes a function that runs on the server. This holds for a field, a column, a widget or the panel.
+For example, :rust[`label`]:go[`Label`] takes a text, which you may [translate](../panels/languages.md#translating-your-own-texts). A name that ends in :rust[`_with`]:go[`Func`] usually takes a function that runs on the server. This holds for a field, a column, a widget or the panel.
 
 ## Endings
 

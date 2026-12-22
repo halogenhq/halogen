@@ -203,13 +203,13 @@ describe('SelectField', () => {
     });
 
     it('shows its own message when there is no option', async () => {
-        renderSelect(null, { ...reviewer, searchable: true, noOptionsMessage: 'No reviewers yet.' });
+        renderSelect(null, { ...reviewer, searchable: true, emptyMessage: 'No reviewers yet.' });
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
         expect(await screen.findByText('No reviewers yet.')).toBeTruthy();
     });
 
     it('says that a list without a search has no options', async () => {
-        renderSelect(null, { ...reviewer, options: [], noOptionsMessage: 'No reviewers yet.' });
+        renderSelect(null, { ...reviewer, options: [], emptyMessage: 'No reviewers yet.' });
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
         const option = await screen.findByRole('option', { name: 'No reviewers yet.' });
         expect(option.getAttribute('aria-disabled')).toBe('true');

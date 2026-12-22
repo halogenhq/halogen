@@ -3,12 +3,12 @@ use std::sync::Arc;
 
 use super::{AnyPanel, LOGIN_PAGE, Panel, any_panel, root};
 use crate::PanelUser;
-use crate::auth::PanelLogin;
+use crate::accounts::PanelLogin;
 use crate::boot::short_name;
 use crate::http::routes;
 use crate::panel_id::{PanelId, PanelKey};
 use crate::plugin::Target;
-use crate::renderer::{PanelRenderer, Renderer, SSR};
+use crate::renderer::{PanelRenderer, Renderer};
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Names the panel by the ID type `W`, as Filament's `id('write')`: the container holds it as
@@ -147,10 +147,10 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         None if !panel.has_ui => {}
         Some(renderer) => {
             problems.extend(renderer.problems());
-            if panel.http.ssr && renderer.ssr().is_none() {
+            if panel.http.ssr && renderer.ssr.is_none() {
                 problems.push(format!(
-                    "the renderer `{}` ({})'s bundle has no `{SSR}`, which `ssr()` renders the pages with: update the \
-                     renderer, or drop `ssr()`",
+                    "the renderer `{}` ({}) has no module to render the pages on the server with: turn on the `ssr` \
+                     feature of its crate, or drop `ssr()`",
                     renderer.id(),
                     renderer.name(),
                 ));

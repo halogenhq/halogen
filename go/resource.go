@@ -160,15 +160,14 @@ type resource struct {
 	lens  *lens
 	pages pageSettings
 	// Set on a relation manager's resource bound to an owner.
-	relation       *relationBinding
-	managed        bool
-	activitySource *resource
-	in             *Cluster
-	nested         *nesting
-	subNavigation  *subNavigation
-	records        records
-	titleFunc      func(ctx context.Context, record any) string
-	// A catalog's label derives neither the plural nor the navigation label, so the host sets both.
+	relation                 *relationBinding
+	managed                  bool
+	activitySource           *resource
+	in                       *Cluster
+	nested                   *nesting
+	subNavigation            *subNavigation
+	records                  records
+	titleFunc                func(ctx context.Context, record any) string
 	pluralSet, navigationSet bool
 
 	// The resource that Clone copied, nil on one that is no copy.
@@ -327,29 +326,29 @@ func (r *resource) hasEditPage() bool {
 	return !r.pages.withoutEdit
 }
 
-// ModelLabel sets the name of one record, such as "product": words, or a
-// catalog's label, which reads in the request's locale:
-//
-//	drafts.ModelLabel(portal.Label(PortalPost))
+// ModelLabel sets the name of one record, such as "product". The plural and
+// the navigation label follow from it, unless set.
 func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.engine.labels.ModelLabel, r.engine.labels.catalog.model = messages.WordsOf(label)
+	r.engine.labels.ModelLabel, r.engine.labels.given.model = messages.WordsOf(label)
+	r.engine.labels = r.engine.labels.withDerived(r.engine.pluralSet, r.engine.navigationSet)
 
 	return r
 }
 
-// PluralModelLabel sets the name of several records, such as "products":
-// words, or a catalog's label.
+// PluralModelLabel sets the name of several records, such as "products". The
+// navigation label follows from it, unless set.
 func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.engine.labels.PluralModelLabel, r.engine.labels.catalog.plural = messages.WordsOf(label)
+	r.engine.labels.PluralModelLabel, r.engine.labels.given.plural = messages.WordsOf(label)
 	r.engine.pluralSet = true
+	r.engine.labels = r.engine.labels.withDerived(true, r.engine.navigationSet)
 
 	return r
 }
 
 // NavigationLabel sets the label of the resource's item in the panel's
-// navigation, such as "Products": words, or a catalog's label.
+// navigation, such as "Products".
 func (r *Resource[M, U]) NavigationLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.engine.labels.NavigationLabel, r.engine.labels.catalog.navigation = messages.WordsOf(label)
+	r.engine.labels.NavigationLabel, r.engine.labels.given.navigation = messages.WordsOf(label)
 	r.engine.navigationSet = true
 
 	return r
@@ -1092,12 +1091,6 @@ func (r *resource) bootProblems() []error {
 	}
 	if !names.IsKebab(r.labels.Slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, names.Kebab(r.labels.Slug)))
-	}
-	if r.labels.catalog.model != nil && !r.pluralSet {
-		problems = append(problems, errors.New("its model label from a catalog derives no plural: give PluralModelLabel too"))
-	}
-	if r.labels.catalog.plural != nil && !r.navigationSet {
-		problems = append(problems, errors.New("its plural model label from a catalog derives no navigation label: give NavigationLabel too"))
 	}
 	if r.in != nil {
 		r.labels.Slug = r.in.path(r.labels.Slug)

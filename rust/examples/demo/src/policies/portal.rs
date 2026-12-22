@@ -1,7 +1,7 @@
-use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
+use laravel::lang;
 
-use crate::models::{Records, Role, User};
+use crate::models::{Role, User};
 
 /// The contributors' portal at `/write`, where the magazine's writers pitch and draft their posts.
 pub struct PortalPolicy;
@@ -13,7 +13,7 @@ impl PortalPolicy {
         if user.role.is_writer() {
             Access::allow()
         } else {
-            Access::deny(Records::PortalForWriters.message())
+            Access::deny(lang::get!("The portal is for the magazine's writers."))
         }
     }
 
@@ -23,7 +23,7 @@ impl PortalPolicy {
         if user.role == Role::Contributor {
             Access::allow()
         } else {
-            Access::deny(Records::AdminsCloseStaffAccounts.message())
+            Access::deny(lang::get!("An admin closes a staff account from the Staff list."))
         }
     }
 }

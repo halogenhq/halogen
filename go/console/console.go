@@ -20,8 +20,9 @@
 // and lists their plugins, halogen:ssr, which writes what Inertia's SSR
 // server renders the panels with, halogen:prune, which deletes the
 // panels' stale files, halogen:down and halogen:up, which hold the panels
-// behind a maintenance page and bring them back, and halogen:openapi, which
-// writes the OpenAPI document of a panel's HTTP API. A build with the tag halogen_dev_mcp has
+// behind a maintenance page and bring them back, halogen:openapi, which
+// writes the OpenAPI document of a panel's HTTP API, and halogen:lang, which
+// adds Halogen's messages to a language file. A build with the tag halogen_dev_mcp has
 // halogen:mcp too, which answers a coding agent. The application lists New,
 // for its user type, among its packages beside its panels, whose renderers
 // the generators write for, which halogen:doctor checks, halogen:ssr writes
@@ -96,6 +97,7 @@ func (*Console[U]) Register(app *laravel.Registrar) error {
 		&downCommand{},
 		&upCommand{},
 		&openAPICommand{},
+		&langCommand{},
 	)
 	app.Commands(developmentCommands()...)
 
@@ -107,7 +109,7 @@ type panel interface {
 	Info() halogen.PanelInfo
 	Admits(ctx context.Context, user auth.Authenticatable) (bool, error)
 	Checkup(ctx context.Context) (doctor.Report, error)
-	ServerRendering() (ssr.Rendering, bool, error)
+	ServerRendering(ctx context.Context) (ssr.Rendering, bool)
 	Prune(ctx context.Context) (int, error)
 	OpenAPIDocument(ctx context.Context) (jsontext.Value, bool, error)
 }

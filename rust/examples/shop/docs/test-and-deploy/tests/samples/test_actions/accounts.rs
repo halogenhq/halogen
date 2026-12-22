@@ -4,7 +4,7 @@ mod pass_multi_factor_challenge {
     //#region test-and-deploy/test-actions/accounts-1
     use app::admin::resources::OrderResource;
     use app::models::User;
-    use halogen::auth::HasEmailAuthentication;
+    use halogen::accounts::HasEmailAuthentication;
     use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
 

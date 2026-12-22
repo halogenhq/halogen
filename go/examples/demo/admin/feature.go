@@ -4,13 +4,13 @@ import (
 	"context"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -22,12 +22,12 @@ type Feature struct{}
 
 // Definition words the trigger by whether the post is featured.
 func (Feature) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Label(newsroom.Words.Label("posts.feature")).
+	return d.Label("Feature").
 		LabelFunc(func(_ context.Context, post *models.Post) i18n.Label {
 			if post.Featured {
-				return newsroom.Words.Label("posts.unfeature")
+				return i18n.LabelOf("Unfeature")
 			}
-			return newsroom.Words.Label("posts.feature")
+			return i18n.LabelOf("Feature")
 		}).
 		IconFunc(func(post *models.Post) schema.Icon {
 			if post.Featured {
@@ -42,7 +42,7 @@ func (Feature) Definition(d *action.Definition[models.Post, struct{}]) *action.D
 			return schema.ColorPrimary
 		}).
 		AuthorizationNotification().
-		AuthorizationMessage(newsroom.Words.Label("posts.feature_denied")).
+		AuthorizationMessage("An editor features posts on the home page.").
 		VisibleFunc(func(post *models.Post) bool { return post.Published || post.Featured })
 }
 
@@ -58,8 +58,8 @@ func (Feature) Handle(ctx context.Context, post *models.Post, _ *models.User, _ 
 		return nil, err
 	}
 	if featured {
-		return action.Success(newsroom.Words.Message(ctx, "posts.featured")), nil
+		return action.Success(lang.Get(ctx, "Featured on the home page.")), nil
 	}
 
-	return action.Success(newsroom.Words.Message(ctx, "posts.unfeatured")), nil
+	return action.Success(lang.Get(ctx, "Taken off the home page.")), nil
 }

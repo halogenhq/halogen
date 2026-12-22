@@ -1,5 +1,5 @@
 {
-    "description": "The limits that each implementation's provider holds to, which its provider tests compare with its own: Go's wires hold all three, and Rust's adapter over Laravel's AI SDK the attempts and the idle time, since the SDK reads each event whole. A request goes `attempts` times at most, the first included, and only before its first event. A stream that writes nothing for `idleSeconds` fails the step, since a model may think for minutes before it answers. An event of more than `eventBytes`, from its first line to the line break that ends its last, fails the step before the stream holds it whole.",
+    "description": "The limits that every wire of both implementations holds to, which each implementation's provider tests compare with its own. A request goes `attempts` times at most, the first included, and only before its first event. A stream that writes nothing for `idleSeconds` fails the step, since a model may think for minutes before it answers. An event of more than `eventBytes`, from its first line to the line break that ends its last, fails the step before the stream holds it whole.",
     "attempts": 3,
     "idleSeconds": 300,
     "eventBytes": 1048576

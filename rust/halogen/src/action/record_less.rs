@@ -243,7 +243,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     /// Whether the action destroys or unlinks what it runs on (see [`ActionDefinition::destructive`]).
-    pub fn is_destructive(&self) -> bool {
+    pub(crate) fn is_destructive(&self) -> bool {
         self.destructive
     }
 
@@ -379,6 +379,14 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         runner.authorize(user).await?.authorize()
     }
 
+    // What `authorize` answers alone, whether or not the page shows the action.
+    pub(crate) async fn is_authorized(&self, user: &U) -> laravel::Result<bool> {
+        match &self.runner {
+            Some(runner) => Ok(runner.authorize(user).await?.allowed()),
+            None => Ok(false),
+        }
+    }
+
     /// The form of the action's modal, once it checks that the action is offered to `user`, as
     /// [`authorize`](Self::authorize) does. An action without one is a `404`.
     pub(crate) async fn form_for(&self, user: &U) -> laravel::Result<&FormSpec> {
@@ -457,7 +465,7 @@ impl<U: PanelUser> RecordLessAction<U> {
         if self.schema.queued && super::queued::is_running() {
             return Ok(());
         }
-        crate::auth::confirmation::require::<U>(&self.schema, None, check).await?;
+        crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
         throttle(
             self.rate_limit.as_ref(),
             user,

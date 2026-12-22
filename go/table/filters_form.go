@@ -135,8 +135,8 @@ type FiltersSection struct {
 	filters     []string
 }
 
-// NewFiltersSection returns a section under heading, words or a catalog's
-// label, which reads in the request's locale, whose filters take one column.
+// NewFiltersSection returns a section under heading,, whose filters take one
+// column.
 func NewFiltersSection[T i18n.Words](heading T) *FiltersSection {
 	words, key := messages.WordsOf(heading)
 	s := &FiltersSection{heading: words}
@@ -145,8 +145,7 @@ func NewFiltersSection[T i18n.Words](heading T) *FiltersSection {
 	return s
 }
 
-// Description sets the text under the heading: words, or a catalog's label,
-// which reads in the request's locale.
+// Description sets the text under the heading.
 func (s *FiltersSection) Description[T i18n.Words](description T) *FiltersSection {
 	var key *i18n.Label
 	s.description, key = messages.WordsOf(description)

@@ -1,8 +1,7 @@
-use halogen::i18n::Catalog;
 use halogen::widgets::{ChartWidget, Context, Interval, Trend, Widget};
+use laravel::lang;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Subscriber, User};
 
 /// The readers who subscribed each month of the last year, or each year of the last ten,
@@ -18,10 +17,10 @@ pub struct AudienceGrowth;
 pub enum GrowthPeriod {
     /// Each month of the last twelve.
     #[default]
-    #[label(Newsroom::Last12Months)]
+    #[label("Last 12 months")]
     LastYear,
     /// Each year of the last ten.
-    #[label(Newsroom::ByYear)]
+    #[label("By year")]
     Yearly,
 }
 
@@ -31,7 +30,7 @@ impl Widget for AudienceGrowth {
     type Content = ChartWidget;
 
     fn heading(_context: &Context<'_, Self>) -> Option<String> {
-        Some(Newsroom::AudienceGrowth.message())
+        Some(lang::get!("Audience growth"))
     }
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
@@ -44,7 +43,7 @@ impl Widget for AudienceGrowth {
         .count()
         .await?;
         Ok(ChartWidget::area()
-            .trend(Newsroom::Subscribers.message(), &buckets)
+            .trend(lang::get!("Subscribers"), &buckets)
             .filter(&period))
     }
 }

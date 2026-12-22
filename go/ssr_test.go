@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"testing/fstest"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -32,6 +31,9 @@ const (
 	// The address of a server that a command needs none of.
 	unasked = "http://127.0.0.1:13714"
 )
+
+// The fixture's server module, which no test runs.
+var serverModule = []byte("export async function render() {\n    return null;\n}\n\nexport async function serve() {}\n")
 
 type askedPage struct {
 	Component string `json:"component"`
@@ -110,8 +112,8 @@ func TestAPanelAsksTheSSRServerForItsPagesOnlyWithSSR(t *testing.T) {
 		asked   []string
 	}{
 		"by default":          {staffPanel("admin", renderer), true, []string{}},
-		"with SSR":            {staffPanel("admin", renderer).SSR(), true, []string{"Halogen/Dashboard"}},
-		"without INERTIA_SSR": {staffPanel("admin", renderer).SSR(), false, []string{}},
+		"with SSR":            {staffPanel("admin", renderer).SSR(serverModule), true, []string{"Halogen/Dashboard"}},
+		"without INERTIA_SSR": {staffPanel("admin", renderer).SSR(serverModule), false, []string{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := answering(t, http.StatusOK, drawn)
@@ -136,7 +138,7 @@ func TestAPanelAsksTheSSRServerForItsPagesOnlyWithSSR(t *testing.T) {
 func TestAGuestsPageStaysInTheBrowser(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	server := answering(t, http.StatusOK, drawn)
-	client := ssrClient(t, t.TempDir(), server.url, true, staffPanel("admin", renderer).SSR())
+	client := ssrClient(t, t.TempDir(), server.url, true, staffPanel("admin", renderer).SSR(serverModule))
 	body := client.Get("/admin/login").AssertOK().Body
 	if !strings.Contains(body, "data-halogen-login") || len(server.components()) != 0 {
 		t.Errorf("the login page is the server's, which was asked for %v:\n%s", server.components(), body)
@@ -154,7 +156,7 @@ func TestAFailedRenderAnswersWithThePaintedShell(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := answering(t, answer.status, answer.body)
-			client := ssrClient(t, t.TempDir(), server.url, true, staffPanel("admin", renderer).SSR())
+			client := ssrClient(t, t.TempDir(), server.url, true, staffPanel("admin", renderer).SSR(serverModule))
 			body := client.ActingAs(&member{ID: 1}).Get("/admin").AssertOK().Body
 			if !strings.Contains(body, appShell) || len(server.components()) != 1 {
 				t.Errorf("the page isn't the painted shell, after the server was asked for %v:\n%s", server.components(), body)
@@ -167,8 +169,8 @@ func TestTheCommandWritesTheServerOfEveryPanelWithSSR(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	server := answering(t, http.StatusOK, drawn)
 	base := t.TempDir()
-	write := staffPanel("write", renderer).Path("/write").SSR()
-	client := ssrClient(t, base, server.url, true, staffPanel("admin", renderer).SSR(), write, staffPanel("desk", renderer).Path("/desk"))
+	write := staffPanel("write", renderer).Path("/write").SSR(serverModule)
+	client := ssrClient(t, base, server.url, true, staffPanel("admin", renderer).SSR(serverModule), write, staffPanel("desk", renderer).Path("/desk"))
 	client.Command("halogen:doctor").AssertErrorOutputContains(staleFiles)
 
 	client.Command("halogen:ssr").AssertSuccessful()
@@ -183,12 +185,8 @@ func TestTheCommandWritesTheServerOfEveryPanelWithSSR(t *testing.T) {
 	if app := read("app.js"); app != "import { serve } from './halogen.js';\n\nawait serve();\n" {
 		t.Errorf("app.js is %q", app)
 	}
-	bundled, err := renderer.Bundle().Assets.Open("ssr.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if content, err := io.ReadAll(bundled); err != nil || read("halogen.js") != string(content) {
-		t.Errorf("halogen.js is %q: %v", read("halogen.js"), err)
+	if read("halogen.js") != string(serverModule) {
+		t.Errorf("halogen.js is %q", read("halogen.js"))
 	}
 	var written struct {
 		Messages map[string]map[string]string `json:"messages"`
@@ -228,7 +226,7 @@ func TestTheCommandKeepsTheApplicationsOwnServer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ssrClient(t, base, unasked, true, staffPanel("admin", renderer).SSR()).Command("halogen:ssr").AssertSuccessful().
+	ssrClient(t, base, unasked, true, staffPanel("admin", renderer).SSR(serverModule)).Command("halogen:ssr").AssertSuccessful().
 		AssertErrorOutputContains("`bootstrap/ssr/app.js` is the application's own")
 
 	if content, err := os.ReadFile(file); err != nil || string(content) != own {
@@ -242,29 +240,9 @@ func TestTheCommandFailsWhenNoPanelRendersOnTheServer(t *testing.T) {
 		AssertErrorOutputContains("no panel renders on the server: add SSR() to one")
 }
 
-// browserOnly is the fixture without its server module.
-type browserOnly struct{ *halogentest.FixtureRenderer }
-
-func (r browserOnly) Bundle() halogen.RendererBundle {
-	built := r.FixtureRenderer.Bundle()
-	assets := fstest.MapFS{}
-	for name, file := range built.Assets.(fstest.MapFS) {
-		if name != "ssr.js" {
-			assets[name] = file
-		}
-	}
-	built.Assets = assets
-
-	return built
-}
-
-func TestARendererWithoutAServerModuleFailsTheBootWithSSR(t *testing.T) {
-	renderer := browserOnly{halogentest.NewFixtureRenderer()}
-	if err := staffPanel("admin", renderer).Check(); err != nil {
-		t.Errorf("a panel without SSR doesn't boot: %v", err)
-	}
-	err := staffPanel("admin", renderer).SSR().Check()
-	if err == nil || !strings.Contains(err.Error(), "the renderer fixture's bundle has no ssr.js") {
-		t.Errorf("the panel with SSR answers %v", err)
+func TestAnEmptyServerModuleFailsTheBoot(t *testing.T) {
+	err := staffPanel("admin", halogentest.NewFixtureRenderer()).SSR(nil).Check()
+	if err == nil || !strings.Contains(err.Error(), "SSR has no module to render the pages with") {
+		t.Errorf("the panel answers %v", err)
 	}
 }

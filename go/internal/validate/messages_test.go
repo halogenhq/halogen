@@ -11,7 +11,7 @@ import (
 
 	"go.laravel.com/validation"
 
-	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/internal/messages"
 )
 
@@ -91,7 +91,7 @@ type kinds struct {
 // The catalog's English is the framework's own message of each rule, for
 // each kind of value that the vector names.
 func TestCoreCatalogsEnglishIsTheFrameworksOwn(t *testing.T) {
-	ctx := i18n.WithLocale(t.Context(), "en")
+	ctx := langtest.Words{}.In(t, "en")
 	for _, rule := range readVector(t).Rules {
 		target := kinds{Text: "abc", Number: 4, Items: []string{"a"}, File: upload{}}
 		field := func(target *kinds) any {

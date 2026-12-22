@@ -75,6 +75,8 @@ Until a provider is set up, the assistant doesn't appear in the panel. If you ca
 
 You may also [set the provider in code](#setting-the-provider-in-code).
 
+Laravel's own AI features read `AI_PROVIDER` too, and support more names, such as `gemini` and `laravel-cloud`. With one of those, the assistant stays off. If your application needs it, keep the name in your `.env` file and set the assistant's provider in code.
+
 ## Choosing who may use it
 
 By default, everyone who can open the panel can use the assistant. To limit it, pass a rule to the :rust[`visible_for`]:go[`VisibleFor`] method. Here, only admins may use it:
@@ -211,7 +213,7 @@ If different users need different models, pass a function to the :rust[`provider
 ::include[../../go/examples/shop/docs/integrations/assistant/peruser/assistant.go#integrations/assistant/providers-provider-for-each-user]{meta='title="admin/assistant.go"'}
 
 :::rust
-`Settings::provider` returns the provider in the environment, `None` if there is none, or an error if a setting is missing.
+The function returns a `BoxTextProvider`, so each branch may use another kind of provider. `Settings::provider` returns the provider in the environment, `None` if there is none, or an error if a setting is missing.
 :::
 
 :::go
@@ -227,7 +229,7 @@ If none of these fits, you may write a provider yourself. Its one method receive
 ::include[../../go/examples/shop/docs/integrations/assistant/paused/provider.go#integrations/assistant/providers-provider-of-your-own]{meta='title="admin/assistant.go"'}
 
 :::rust
-Implement `TextProvider` and wrap your type in `custom_provider`. Send a `StepEvent::TextDelta` for each piece of text, one `ToolCall` event for each complete call, and `Finish` at the end. To fall back to a second provider when the first one can't start, join them with `ProviderTarget::or`.
+Implement `TextProvider`. Send a `StepEvent::TextDelta` for each piece of text, a `ToolCall` for each complete call and a `Usage` when you know the tokens, then `Finish` at the end. To fall back to a second provider, call it when the first one fails to start with an error that `is_failoverable` accepts.
 :::
 
 :::go

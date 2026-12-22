@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A select has one message of its own, `empty_message` (`EmptyMessage` in Go), shown when there is no option to choose or a search finds none. It replaces `no_options_message` and `no_search_results_message`. `loading_message`, `searching_message` and `search_prompt` are gone: `placeholder` invites the user to type, and the panel''s translations hold the rest.'
+time: 2026-12-22T17:23:24.083325+07:00

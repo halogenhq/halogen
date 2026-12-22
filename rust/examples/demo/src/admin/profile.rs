@@ -1,11 +1,10 @@
 use halogen::form::{AiAccess, FileUpload, FileVisibility, Form, Radio, Section, TextInput, Textarea};
-use halogen::i18n::Catalog;
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
+use laravel::lang;
 use laravel::validation::{DatabaseRules, Rule, Rules};
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
@@ -33,23 +32,23 @@ pub struct Profile {
 /// authenticator app with its recovery codes, codes by email, and passkeys, such as the admin's
 /// laptop's fingerprint reader. Their AI access follows: the personal access tokens with which their AI
 /// clients work in the newsroom as them, such as an editor's read-only token for Claude Code.
-#[halogen::page(title = Newsroom::Profile, policy = AdminPolicy::view_panel)]
+#[halogen::page(title = "Profile", policy = AdminPolicy::view_panel)]
 impl halogen::Page for ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((
             // Each section beside its heading, as the panel's own on this page.
-            Section::new(Newsroom::ProfileAccount).aside().schema((
+            Section::new("Account").aside().schema((
                 TextInput::new(Profile::name).required().max_length(255),
                 TextInput::new(Profile::email).email().required().max_length(255),
                 TextInput::new(Profile::current_password)
                     .password()
                     .current_password()
-                    .hint(Newsroom::ProfileCurrentPasswordHint),
+                    .hint("Needed to change your email address."),
             )),
-            Section::new(Newsroom::ProfileAboutYou).aside().schema((
+            Section::new("About you").aside().schema((
                 // The staff form's portrait: a square that the editor crops round.
                 FileUpload::new(Profile::avatar)
-                    .label(Newsroom::ProfilePortrait)
+                    .label("Portrait")
                     .avatar()
                     .circle_cropper()
                     .disk("public")
@@ -59,9 +58,9 @@ impl halogen::Page for ProfilePage {
                 Textarea::new(Profile::bio)
                     .rows(3)
                     .max_length(500)
-                    .helper_text(Newsroom::ProfileBioHelp),
+                    .helper_text("Printed under your articles."),
                 Radio::new(Profile::locale)
-                    .label(Newsroom::ProfileLanguage)
+                    .label("Language")
                     .options([("en", "English"), ("vi", "Tiếng Việt")])
                     .required()
                     .inline(),
@@ -98,7 +97,7 @@ impl halogen::Page for ProfilePage {
                 .field("email", [Rule::unique(User::email).ignore(user.id)])
                 .validate(&input)
                 .await?;
-            halogen::auth::request_email_change(user, &profile.email).await?;
+            halogen::accounts::request_email_change(user, &profile.email).await?;
         }
 
         user.clone()
@@ -108,6 +107,6 @@ impl halogen::Page for ProfilePage {
             .bio(profile.bio)
             .locale(profile.locale)
             .await?;
-        Ok(ActionResult::success(Newsroom::ProfileSaved.message()))
+        Ok(ActionResult::success(lang::get!("Profile saved.")))
     }
 }

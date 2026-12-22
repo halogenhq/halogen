@@ -7,16 +7,17 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
-use crate::auth::timebox::Timebox;
-use crate::auth::{
-    AuthSlugs, EMAIL, RequestPasswordReset, RequestPasswordResetFields, ResetPassword, ResetPasswordFields, login_key,
-    validate,
+use crate::accounts::timebox::Timebox;
+use crate::accounts::{
+    EMAIL, REQUEST_PASSWORD_RESET_PATH, RESET_PASSWORD_PATH, RequestPasswordReset, RequestPasswordResetFields,
+    ResetPassword, ResetPasswordFields, login_key, validate,
 };
 use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
 use crate::form::{Form, FormSpec, Wording};
 use crate::http::handlers::auth::throttled;
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
+use crate::mail::Reader;
 use crate::panel::AnyPanel;
 use crate::resource::{Write, WriteKind};
 use crate::schema::PageComponent;
@@ -27,18 +28,16 @@ const REQUEST_LIMIT: Limit = Limit::per_minute(2);
 
 const RESET_LIMIT: Limit = Limit::per_minute(2);
 
-pub(crate) fn routes<Q, R, I: PanelId>(route: &mut Router, slugs: &AuthSlugs)
+pub(crate) fn routes<Q, R, I: PanelId>(route: &mut Router)
 where
     Q: RequestPasswordReset,
     R: ResetPassword<User = Q::User>,
     for<'a> &'a Q::User: Into<Address>,
 {
-    let request = format!("/{}", slugs.request_password_reset);
-    let reset = format!("/{}", slugs.reset_password);
-    route.get(&request, show_forgot_password::<Q, I>);
-    route.post(&request, send_reset_link::<Q, I>);
-    route.get(&format!("{reset}/{{token}}"), show_reset_password::<R, I>);
-    route.post(&reset, reset_password::<R, I>);
+    route.get(REQUEST_PASSWORD_RESET_PATH, show_forgot_password::<Q, I>);
+    route.post(REQUEST_PASSWORD_RESET_PATH, send_reset_link::<Q, I>);
+    route.get(&format!("{RESET_PASSWORD_PATH}/{{token}}"), show_reset_password::<R, I>);
+    route.post(RESET_PASSWORD_PATH, reset_password::<R, I>);
 }
 
 #[laravel::input]
@@ -135,7 +134,11 @@ where
         .send_reset_link_with(email, async |user, token| {
             panel.access.rule.check(&user).await?.authorize()?;
             let url = reset_url(panel, &token, email);
-            mail::to(&user).queue(ResetPasswordEmail { url, token }).await
+            let reader = Reader::of(&user).await?;
+            mail::to(&user)
+                .locale(&reader.locale)
+                .queue(ResetPasswordEmail { url, token })
+                .await
         })
         .await;
     if let Err(error) = sent {
@@ -165,7 +168,7 @@ pub(crate) async fn show_reset_password<R: ResetPassword, I: PanelId>(
         props! {
             iconNodes => icon_nodes::of(&form),
             form,
-            url => panel.url(&format!("/{}", panel.auth.slugs.reset_password)),
+            url => panel.url(RESET_PASSWORD_PATH),
             token,
             email,
             isExpired => !is_valid,
@@ -236,7 +239,7 @@ pub(crate) fn reset_form<R: ResetPassword>(panel: &AnyPanel<R::User>) -> FormSpe
 }
 
 fn request_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
-    panel.url(&format!("/{}", panel.auth.slugs.request_password_reset))
+    panel.url(REQUEST_PASSWORD_RESET_PATH)
 }
 
 async fn validated_email(input: &Map<String, Value>) -> laravel::Result<&str> {
@@ -251,5 +254,5 @@ fn reset_url<U: PanelUser>(panel: &AnyPanel<U>, token: &str, email: &str) -> Str
     let query = form_urlencoded::Serializer::new(String::new())
         .append_pair(EMAIL, email)
         .finish();
-    panel.url(&format!("/{}/{token}?{query}", panel.auth.slugs.reset_password))
+    panel.url(&format!("{RESET_PASSWORD_PATH}/{token}?{query}"))
 }

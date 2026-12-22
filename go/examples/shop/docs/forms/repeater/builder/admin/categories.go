@@ -68,20 +68,6 @@ func LabelledBlocksForm(c *models.Category) *form.Form {
 	)
 }
 
-// UnnumberedBlocksForm heads each block with its whole label alone.
-func UnnumberedBlocksForm(c *models.Category) *form.Form {
-	return form.New(
-		//#region forms/repeater/builder-numbers
-		form.NewBuilder(&c.Page).
-			Block(form.NewBuilderBlock(models.PageBlockText, textFields)).
-			Block(form.NewBuilderBlock(models.PageBlockProduct, productFields).
-				Label("Product that the team recommends")).
-			WithoutBlockNumbers().
-			WithoutBlockLabelTruncation(),
-		//#endregion forms/repeater/builder-numbers
-	)
-}
-
 // PreviewedBlocksForm shows what each block holds until someone edits it.
 func PreviewedBlocksForm(c *models.Category) *form.Form {
 	return form.New(
@@ -91,20 +77,6 @@ func PreviewedBlocksForm(c *models.Category) *form.Form {
 			Block(form.NewBuilderBlock(models.PageBlockProduct, productFields)).
 			BlockPreviews(),
 		//#endregion forms/repeater/builder-previews
-	)
-}
-
-// PickerForm offers the blocks in two columns of a large picker.
-func PickerForm(c *models.Category) *form.Form {
-	return form.New(
-		//#region forms/repeater/builder-5
-		form.NewBuilder(&c.Page).
-			Block(form.NewBuilderBlock(models.PageBlockBanner, bannerFields).Icon(schema.IconImage)).
-			Block(form.NewBuilderBlock(models.PageBlockText, textFields).Icon(schema.IconType)).
-			Block(form.NewBuilderBlock(models.PageBlockProduct, productFields).Icon(schema.IconPackage)).
-			BlockPickerColumns(2).
-			BlockPickerWidth(schema.WidthLG),
-		//#endregion forms/repeater/builder-5
 	)
 }
 
@@ -159,7 +131,7 @@ func LongPageForm(c *models.Category) *form.Form {
 	)
 }
 
-// AddBlockForm names the button, centers it and adds blocks between others.
+// AddBlockForm names the button and adds blocks between others.
 func AddBlockForm(c *models.Category) *form.Form {
 	return form.New(
 		//#region forms/repeater/builder-adding
@@ -167,7 +139,6 @@ func AddBlockForm(c *models.Category) *form.Form {
 			Block(form.NewBuilderBlock(models.PageBlockText, textFields)).
 			Block(form.NewBuilderBlock(models.PageBlockProduct, productFields)).
 			AddActionLabel("Add a block").
-			AddActionAlignment(schema.AlignmentCenter).
 			AddBetween(),
 		//#endregion forms/repeater/builder-adding
 	)

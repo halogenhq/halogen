@@ -33,7 +33,7 @@ impl SearchEngine {
 
 /// The most related records whose keys a search of a relationship's column reads before it filters
 /// the list by them. Past it, the list filters through a subquery instead.
-pub const MAX_RELATED_MATCHES: u64 = 1000;
+pub(crate) const MAX_RELATED_MATCHES: u64 = 1000;
 
 // InnoDB's full-text indexes leave these out by default (`INFORMATION_SCHEMA.INNODB_FT_DEFAULT_STOPWORD`), so a search
 // can't require them.

@@ -3,8 +3,8 @@ use laravel::prelude::*;
 use laravel::session::Session;
 use laravel::validation::{Rule, Rules};
 
-use crate::auth::Challenge;
-use crate::auth::multi_factor_authentication::{self as mfa, PasskeyManagement};
+use crate::accounts::Challenge;
+use crate::accounts::multi_factor_authentication::{self as mfa, PasskeyManagement};
 use crate::form::Wording;
 use crate::http::handlers::app_authentication::invalid;
 use crate::http::handlers::multi_factor_challenge::{attempt, factor_changed, multi_factor_authentication};

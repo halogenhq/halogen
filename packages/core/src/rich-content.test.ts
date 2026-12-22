@@ -9,6 +9,7 @@ import {
     searchMentions,
     storedBlockPreview,
     withImageSources,
+    withStoredBlocks,
 } from './rich-content';
 
 function client(request: (...args: unknown[]) => Promise<unknown>) {
@@ -94,5 +95,29 @@ describe('Markdown images', () => {
         expect(withImageSources(`See ${image} and ${image}`, new Map([['tok3n==', 'blob:x']]))).toBe(
             'See ![screen \\[1\\].png](blob:x) and ![screen \\[1\\].png](blob:x)',
         );
+    });
+});
+
+describe('withStoredBlocks', () => {
+    it('shows each block as the server previews it, and says so of one that it refuses', async () => {
+        const refused = { status: 404, data: '{}', headers: {} };
+        const request = vi.fn(async (config: unknown) => {
+            if (!(config as { url: string }).url.includes('/meetup-card/')) {
+                throw new HttpResponseError('Request failed with status 404', refused);
+            }
+            return { status: 200, data: '{"config":{},"preview":"<aside>Rust night</aside>"}', headers: {} };
+        });
+        client(request);
+        const block = (id: string) =>
+            `<div data-type="customBlock" data-id="${id}" data-config="{&quot;meetup_id&quot;:12}"></div>`;
+        const shown = await withStoredBlocks(
+            '/admin/posts/fields/content',
+            `<p>Hi</p>${block('meetup-card')}${block('poll')}`,
+            'No preview',
+        );
+        expect(shown).toContain('<p>Hi</p>');
+        expect(shown).toContain('<aside>Rust night</aside></div>');
+        expect(shown).toContain('>No preview</div>');
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ data: { meetup_id: 12 } }));
     });
 });

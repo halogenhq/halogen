@@ -2,11 +2,16 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DateRangePickerField } from '@/components/fields/date-range-picker';
 import { picker } from '@/test/fields';
 
-afterEach(cleanup);
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-03-01T12:00:00Z') }));
+
+afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+});
 
 describe('DateRangePickerField', () => {
     const range = { label: 'When', children: [] };
@@ -16,9 +21,8 @@ describe('DateRangePickerField', () => {
         label: 'Starts at',
         timezone: 'UTC',
         minutesStep: 15,
-        defaultFocusedDate: '2027-03-01',
     };
-    const ends = { ...starts, name: 'ends_at', label: 'Ends at', defaultFocusedDate: undefined };
+    const ends = { ...starts, name: 'ends_at', label: 'Ends at' };
 
     // Records what each end writes.
     function rangeOf(start: string | null, end: string | null, component = range) {

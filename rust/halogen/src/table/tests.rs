@@ -23,7 +23,9 @@ fn table() -> Table<Post> {
         .filters((
             TernaryFilter::new(Post::PUBLISHED_AT).name("scheduled"),
             TernaryFilter::new(Post::PUBLISHED),
-            SelectFilter::new(Post::TITLE).label("Exact title"),
+            SelectFilter::new(Post::TITLE)
+                .label("Exact title")
+                .options([("Hello", "Hello")]),
         ))
 }
 
@@ -1210,7 +1212,6 @@ fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
         .columns((TextColumn::new(Post::TITLE),))
         .record_click(RecordClick::Select)
         .record_color_with(|_: &Post| Some(Color::Danger))
-        .open_record_url_in_new_tab()
         .striped()
         .column_borders()
         .heading("Posts")
@@ -1224,7 +1225,6 @@ fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
     let schema = serde_json::to_value(table.to_schema()).unwrap();
     for (key, value) in [
         ("recordClick", json!("select")),
-        ("openRecordUrlInNewTab", json!(true)),
         ("striped", json!(true)),
         ("columnBorders", json!(true)),
         ("heading", json!("Posts")),

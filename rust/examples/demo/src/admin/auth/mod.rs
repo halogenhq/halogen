@@ -1,6 +1,6 @@
 //! The panel's login page, which a public deployment of the demo fills in with the account that its visitors share.
 
-use halogen::auth::{Login, LoginFields};
+use halogen::accounts::{Login, LoginFields};
 use halogen::form::Form;
 
 use crate::models::User;

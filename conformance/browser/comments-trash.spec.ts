@@ -18,7 +18,7 @@ async function filePending(page: Page, name: string) {
         .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
     await page.getByLabel('Nội dung', { exact: true }).fill('A fair point about lifetimes.');
     await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
-    await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
+    await page.getByRole('option', { name: 'Đang chờ', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 }

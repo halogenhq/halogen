@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/internal/textformat"
+	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -30,7 +31,9 @@ type TextEntry struct {
 	translatable bool
 	// The disk of the HTML's images, or nil to leave their sources as stored.
 	attachments *files.Storage
-	peek        *bind.Peek
+	// What the HTML keeps beside the editor's defaults, or nil for no custom block.
+	rules *richtext.Rules
+	peek  *bind.Peek
 }
 
 // Translatable shows a translatable column's value in the page's content
@@ -235,6 +238,22 @@ func (e *TextEntry) IconPosition(position schema.IconPosition) *TextEntry {
 	return e
 }
 
+// CustomBlock shows the custom blocks of block's type in the HTML that HTML
+// renders, each by its RenderFunc. Name each block of the form.RichEditor
+// that writes the column, since the page leaves out any other:
+//
+//	entries.NewTextEntry(&p.Content).HTML().CustomBlock(meetupCard)
+//
+// The panel refuses to boot an entry that sets it without HTML.
+func (e *TextEntry) CustomBlock(block richcontent.Block) *TextEntry {
+	if e.rules == nil {
+		e.rules = &richtext.Rules{}
+	}
+	e.rules.Blocks = append(e.rules.Blocks, block)
+
+	return e
+}
+
 // FileAttachmentsDisk reads the images of the HTML that HTML renders by the
 // paths that their data-id holds on the disk named disk, as a
 // form.RichEditor's FileAttachmentsDisk stores them, and shows each by its
@@ -282,6 +301,9 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	if e.attachments != nil && !textformat.RendersHTML(&e.formatter) {
 		formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML, or drop them", b.entry.Name))
 	}
+	if e.rules != nil && !textformat.RendersHTML(&e.formatter) {
+		formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry's CustomBlock shows a block of HTML, which it doesn't render: add HTML, or drop it", b.entry.Name))
+	}
 	if e.peek != nil {
 		var peekErr error
 		b.entry.Peek, peekErr = e.bindPeek(probe, place, b)
@@ -308,12 +330,20 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 			if !ok {
 				return value, nil
 			}
-			if e.attachments == nil {
-				return render(source), nil
+			if e.rules != nil {
+				source = richtext.SanitizeHTML(source, e.rules)
+			} else {
+				source = render(source)
 			}
-			return richtext.ShowAttachments(render(source), func(path string) (string, error) {
-				return e.attachments.URL(ctx, path)
-			})
+			if e.attachments != nil {
+				source, err = richtext.ShowAttachments(source, func(path string) (string, error) {
+					return e.attachments.URL(ctx, path)
+				})
+			}
+			if err != nil || e.rules == nil {
+				return source, err
+			}
+			return richtext.ReplaceNodes(ctx, source, e.rules, nil)
 		}
 	}
 

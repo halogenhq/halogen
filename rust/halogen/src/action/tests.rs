@@ -417,6 +417,8 @@ fn a_built_in_is_in_the_panels_words_until_the_host_words_it() {
     assert_eq!(key("force-delete", "Force delete"), Some("actions.force_delete"));
     assert_eq!(key("export", "Export"), Some("table.export"));
     assert_eq!(key("export", "Take the list home"), None);
+    assert_eq!(key("replicate", "Replicate"), Some("actions.replicate"));
+    assert_eq!(key("replicate", "Duplicate"), None);
     assert_eq!(key("publish", "Publish"), None);
 }
 
@@ -1287,7 +1289,6 @@ fn a_group_holds_sections_of_its_own() {
                 .add::<Publish>()
                 .group(ActionGroup::new().label("Danger zone").add::<Archive>())
                 .dropdown_placement(schema::DropdownPlacement::TopEnd)
-                .dropdown_width(crate::Width::Small)
                 .max_height(240),
         ),
     );
@@ -1296,7 +1297,6 @@ fn a_group_holds_sections_of_its_own() {
     assert_eq!(schema[0]["group"][1]["label"], json!("Danger zone"));
     assert_eq!(schema[0]["group"][1]["group"][0]["name"], json!("archive"));
     assert_eq!(schema[0]["dropdownPlacement"], json!("top-end"));
-    assert_eq!(schema[0]["dropdownWidth"], json!("sm"));
     assert_eq!(schema[0]["maxHeight"], json!(240));
     assert!(actions.find("archive").is_ok());
     let states = serde_json::to_value(ready(actions.states(&(), &record("mine"))).unwrap()).unwrap();

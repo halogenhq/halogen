@@ -296,7 +296,6 @@ pub mod group_trigger {
 
 pub mod group_menu {
     //#region actions/index/group-menu
-    use halogen::Width;
     use halogen::action::{ActionGroup, Actions};
     use halogen::schema::DropdownPlacement;
 
@@ -307,7 +306,6 @@ pub mod group_menu {
         actions.group(
             ActionGroup::new()
                 .dropdown_placement(DropdownPlacement::BottomStart)
-                .dropdown_width(Width::Small)
                 .max_height(240)
                 .add::<DownloadPackingSlip>()
                 .add::<ResendConfirmation>(),

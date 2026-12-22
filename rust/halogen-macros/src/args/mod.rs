@@ -226,35 +226,6 @@ pub(crate) fn navigation_structure(
     Ok(())
 }
 
-// Halogen derives neither label from a translation.
-pub(crate) fn check_labels(
-    model: &Option<Expr>,
-    plural: &Option<Expr>,
-    navigation: Option<&Option<Expr>>,
-) -> syn::Result<()> {
-    if let (Some(model), None) = (model, plural)
-        && is_catalog_key(model)
-    {
-        return Err(syn::Error::new_spanned(
-            model,
-            "a model label from a catalog derives no plural: give `plural_model_label` too",
-        ));
-    }
-    if let (Some(plural), Some(None)) = (plural, navigation)
-        && is_catalog_key(plural)
-    {
-        return Err(syn::Error::new_spanned(
-            plural,
-            "a plural model label from a catalog derives no navigation label: give `navigation_label` too",
-        ));
-    }
-    Ok(())
-}
-
-fn is_catalog_key(label: &Expr) -> bool {
-    !matches!(label, Expr::Lit(ExprLit { lit: Lit::Str(_), .. }))
-}
-
 pub(crate) fn expr(value: Option<PreservedStrExpr>) -> Option<Expr> {
     value.map(|value| value.0)
 }
@@ -305,8 +276,7 @@ mod tests {
 
     #[test]
     fn a_label_keeps_its_string_literal() {
-        let labels =
-            parse::<Labels<()>>(quote!(model_label = "Article", plural_model_label = Forge::Articles)).unwrap();
+        let labels = parse::<Labels<()>>(quote!(model_label = "Article", plural_model_label = ARTICLES)).unwrap();
         let model = expr(labels.model_label).unwrap();
         assert!(matches!(model, Expr::Lit(ExprLit { lit: Lit::Str(_), .. })));
         let plural = expr(labels.plural_model_label).unwrap();

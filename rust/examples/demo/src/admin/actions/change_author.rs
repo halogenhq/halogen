@@ -1,11 +1,10 @@
 use halogen::form::Select;
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Width};
 use laravel::auth::Access;
+use laravel::lang;
 use laravel::rate_limit::Limit;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
@@ -25,15 +24,15 @@ impl Action<PostResource> for ChangeAuthor {
 
     fn definition(definition: ActionDefinition<Post, ChangeAuthorInput>) -> ActionDefinition<Post, ChangeAuthorInput> {
         definition
-            .label(Newsroom::ChangeAuthor)
+            .label("Change author")
             .icon(Icon::UserPen)
             .schema((Select::relationship(ChangeAuthorInput::user_id, User::name)
-                .label(Newsroom::NewAuthor)
+                .label("New author")
                 .required(),))
             .fill_with(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
-            .modal_heading(Newsroom::ChangeAuthorHeading)
-            .modal_description(Newsroom::ChangeAuthorDescription)
-            .modal_submit_action_label(Newsroom::ChangeAuthor)
+            .modal_heading("Hand the post over")
+            .modal_description("The new author can edit, publish and delete it.")
+            .modal_submit_action_label("Change author")
             .modal_icon(Icon::UserPen)
             .modal_width(Width::Medium)
             .rate_limit(Limit::per_minute(5))
@@ -48,17 +47,17 @@ impl Action<PostResource> for ChangeAuthor {
         if post.user_id == author.id {
             return Err(laravel::abort_with(
                 409,
-                Newsroom::AlreadyWrites.message_with(&[("name", &author.name)]),
+                lang::get!(":name already writes this post.", name = author.name),
             ));
         }
         post.update().user_id(author.id).await?;
         // Stored in the action's transaction, so a change that rolls back notifies nobody.
         if author.id != user.id {
-            PostResource::open_the_post(Notification::new(Newsroom::PostIsYours), post, [])?
+            PostResource::open_the_post(Notification::new("A post is yours"), post, [])?
                 .icon(Icon::UserPen)
                 .send_to_database(&author)
                 .await?;
         }
-        Ok(ActionResult::success(Newsroom::AuthorChanged.message()))
+        Ok(ActionResult::success(lang::get!("Author changed.")))
     }
 }

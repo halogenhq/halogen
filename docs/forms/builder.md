@@ -75,14 +75,6 @@ By default, a block is named after its :rust[variant, so `TwoColumns` reads "Two
 
 The menu shows the icons. The :rust[`block_icons`]:go[`BlockIcons`] method of the builder shows them in the headings too.
 
-### Changing how the heading reads
-
-Each heading ends with the position of the block, and a long label is cut off at the end of the line. You may remove the position using :rust[`without_block_numbers`]:go[`WithoutBlockNumbers`], and let the label take several lines using :rust[`without_block_label_truncation`]:go[`WithoutBlockLabelTruncation`]:
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-numbers]{meta='title="src/admin/resources/categories.rs" preview="A block headed Product that the team recommends, without a number."'}
-
-::include[../../go/examples/shop/docs/forms/repeater/builder/admin/categories.go#forms/repeater/builder-numbers]{meta='title="admin/categories.go"'}
-
 ### Showing blocks as they read
 
 If your team mostly reads the blocks, you may show their values rather than their forms using :rust[`block_previews`]:go[`BlockPreviews`]:
@@ -94,14 +86,6 @@ If your team mostly reads the blocks, you may show their values rather than thei
 The values look as they do on a View page. The pencil opens the form of one block. A block that was just added, or that has an error, shows its form at once.
 
 ## Customizing the menu
-
-### Using several columns
-
-If you have many blocks, you may show them in columns using :rust[`block_picker_columns`]:go[`BlockPickerColumns`] and widen the menu using :rust[`block_picker_width`]:go[`BlockPickerWidth`]:
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-5]{meta='title="src/admin/resources/categories.rs" preview="An open menu offering Banner, Text and Product in two columns."'}
-
-::include[../../go/examples/shop/docs/forms/repeater/builder/admin/categories.go#forms/repeater/builder-5]{meta='title="admin/categories.go"'}
 
 ### Grouping the blocks
 
@@ -139,17 +123,13 @@ By default, a list may hold 500 blocks when a record is opened or saved. With mo
 
 ::include[../../go/examples/shop/docs/forms/repeater/builder/admin/categories.go#forms/repeater/builder-processing]{meta='title="admin/categories.go"'}
 
-To remove the limit, call :rust[`without_max_items_for_processing`]:go[`WithoutMaxItemsForProcessing`].
-
 ## Adding blocks
 
-You may change the text of the add button using :rust[`add_action_label`]:go[`AddActionLabel`] and its place using :rust[`add_action_alignment`]:go[`AddActionAlignment`]. The :rust[`add_between`]:go[`AddBetween`] method adds a button between every two blocks:
+By default, the add button says "Add to" and the field's label. You may change this using :rust[`add_action_label`]:go[`AddActionLabel`]. The :rust[`add_between`]:go[`AddBetween`] method adds a button between every two blocks:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-adding]{meta='title="src/admin/resources/categories.rs" preview="Two product blocks with a plus button between them and a centered Add a block button."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-adding]{meta='title="src/admin/resources/categories.rs" preview="Two product blocks with a plus button between them and an Add a block button under them."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/builder/admin/categories.go#forms/repeater/builder-adding]{meta='title="admin/categories.go"'}
-
-By default, the button says "Add to" and the field's label, and sits at the start of the line.
 
 ## Moving, copying and deleting blocks
 
@@ -186,14 +166,13 @@ A builder also has the [methods fields share](fields.md).
 | Builder | `Builder::new`, `block` | `NewBuilder`, `Block`, `NewBuilderBlock` | Edit blocks of different kinds. |
 | Columns | `columns` on the block's form | `Columns` on the block | Put the fields side by side. |
 | Block label | `label`, `icon` on the block | `Label`, `Icon` on the block | Name a block and give it an icon. |
-| Headings | `block_icons`, `without_block_numbers`, `without_block_label_truncation` | `BlockIcons`, `WithoutBlockNumbers`, `WithoutBlockLabelTruncation` | Change what a heading shows. |
+| Headings | `block_icons` | `BlockIcons` | Show each block's icon in its heading. |
 | Previews | `block_previews` | `BlockPreviews` | Show the values until someone edits them. |
-| Menu | `block_picker_columns`, `block_picker_width` | `BlockPickerColumns`, `BlockPickerWidth` | Set the menu's columns and width. |
 | Groups | `group` on the block | `Group` on the block | Put blocks under a heading in the menu. |
 | Search | `searchable` | `Searchable` | Search the menu. |
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Limit the list, or one kind of block. |
-| Processing | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Limit the blocks that the server reads. |
-| Add button | `add_action_label`, `add_action_alignment` | `AddActionLabel`, `AddActionAlignment` | Change the button's text and place. |
+| Processing | `max_items_for_processing` | `MaxItemsForProcessing` | Limit the blocks that the server reads. |
+| Add button | `add_action_label` | `AddActionLabel` | Change the button's text. |
 | Insert | `add_between` | `AddBetween` | Add a block between two others. |
 | Copy | `cloneable` | `Cloneable` | Copy a block. |
 | Order | `reorderable_with_buttons`, `without_reordering` | `ReorderableWithButtons`, `WithoutReordering` | Add buttons to move blocks, or keep them in place. |

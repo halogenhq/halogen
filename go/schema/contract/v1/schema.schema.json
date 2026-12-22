@@ -65,10 +65,6 @@
                     "description": "Whether a notification's action marks the notification as unread.",
                     "type": "boolean"
                 },
-                "modalAlignment": {
-                    "$ref": "#/$defs/Alignment",
-                    "description": "How the modal aligns its heading, description and content: at the start, or for a modal of\n`sm` width or less, in its center."
-                },
                 "modalContent": {
                     "$ref": "#/$defs/Infolist",
                     "description": "The entries that the modal shows of the record, above its fields, with their states in the\nrecord's `ActionModal`."
@@ -161,18 +157,6 @@
                     "description": "Whether the modal slides over from the side of the page, rather than opening in its middle.",
                     "type": "boolean"
                 },
-                "slideOverPosition": {
-                    "$ref": "#/$defs/SlideOverPosition",
-                    "description": "The side of the page that a slide-over enters from, which defaults to its end."
-                },
-                "stickyModalFooter": {
-                    "description": "Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.",
-                    "type": "boolean"
-                },
-                "stickyModalHeader": {
-                    "description": "Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.",
-                    "type": "boolean"
-                },
                 "tooltip": {
                     "description": "The trigger's tooltip. An icon button shows its label there unless this sets another.",
                     "type": "string"
@@ -215,10 +199,6 @@
                 "dropdownPlacement": {
                     "$ref": "#/$defs/DropdownPlacement",
                     "description": "Where the menu opens beside its trigger, which defaults to below it, up to its end."
-                },
-                "dropdownWidth": {
-                    "$ref": "#/$defs/Width",
-                    "description": "How wide the menu is, which defaults to its longest label."
                 },
                 "group": {
                     "description": "The actions in the menu, and its sections, in order.",
@@ -608,10 +588,6 @@
                 {
                     "type": "object",
                     "properties": {
-                        "addActionAlignment": {
-                            "$ref": "#/$defs/Alignment",
-                            "description": "Where the button that adds a block sits under the list: at its start unless set."
-                        },
                         "addActionLabel": {
                             "description": "The label of the button that adds a block. The renderer's default is the catalog's.",
                             "type": "string"
@@ -623,14 +599,6 @@
                         "blockIcons": {
                             "description": "Whether each block's heading carries its type's icon, which the picker shows anyway.",
                             "type": "boolean"
-                        },
-                        "blockPickerColumns": {
-                            "$ref": "#/$defs/ResponsiveCount",
-                            "description": "The columns that the picker of the types of block lays them out in, one when unset."
-                        },
-                        "blockPickerWidth": {
-                            "$ref": "#/$defs/Width",
-                            "description": "How wide the picker of the types of block is at most."
                         },
                         "blockPreviews": {
                             "description": "Whether each block shows its values as a View page would, and its form only once the user\nedits it.",
@@ -679,14 +647,6 @@
                         },
                         "withoutAdding": {
                             "description": "Prevents adding to the list.",
-                            "type": "boolean"
-                        },
-                        "withoutBlockLabelTruncation": {
-                            "description": "Lets long block headings wrap.",
-                            "type": "boolean"
-                        },
-                        "withoutBlockNumbers": {
-                            "description": "Omits the block number from each heading.",
                             "type": "boolean"
                         },
                         "withoutDeleting": {
@@ -3854,10 +3814,6 @@
                 {
                     "type": "object",
                     "properties": {
-                        "defaultFocusedDate": {
-                            "description": "The date the calendar opens on while the input is empty, as `YYYY-MM-DD`, rather than today.",
-                            "type": "string"
-                        },
                         "disabledDates": {
                             "description": "The dates that can't be picked, as `YYYY-MM-DD`.",
                             "items": {
@@ -3869,12 +3825,6 @@
                             "description": "The day the calendar's weeks start on, from 0 for Sunday to 6 for Saturday, or the locale's.",
                             "maximum": 6,
                             "minimum": 0,
-                            "type": "integer"
-                        },
-                        "hoursStep": {
-                            "description": "The step of the hours: the time's hour is a multiple of it.",
-                            "maximum": 23,
-                            "minimum": 1,
                             "type": "integer"
                         },
                         "inputWidth": {
@@ -3903,12 +3853,6 @@
                             "$ref": "./icons.schema.json#/$defs/Icon",
                             "description": "The icon before the input."
                         },
-                        "secondsStep": {
-                            "description": "The step of the seconds: the time's second is a multiple of it.",
-                            "maximum": 59,
-                            "minimum": 1,
-                            "type": "integer"
-                        },
                         "suffixIcon": {
                             "$ref": "./icons.schema.json#/$defs/Icon",
                             "description": "The icon after the input."
@@ -3916,10 +3860,6 @@
                         "timezone": {
                             "description": "The IANA time zone, such as `Asia/Ho_Chi_Minh`, that the input shows an instant in, rather\nthan the browser's. The wire still carries the instant in UTC.",
                             "type": "string"
-                        },
-                        "withoutClosingOnDateSelection": {
-                            "description": "Keeps the calendar open after the user picks a date.",
-                            "type": "boolean"
                         },
                         "withoutSeconds": {
                             "description": "Whether the input picks hours and minutes only, without seconds.",
@@ -7980,10 +7920,6 @@
                 {
                     "type": "object",
                     "properties": {
-                        "addActionAlignment": {
-                            "$ref": "#/$defs/Alignment",
-                            "description": "Where the button that adds an item sits under the list: at its start unless set."
-                        },
                         "addActionLabel": {
                             "description": "The label of the button that adds an item. The renderer's default is the catalog's.",
                             "type": "string"
@@ -8078,10 +8014,6 @@
                         },
                         "withoutDeleting": {
                             "description": "Prevents deleting from the list.",
-                            "type": "boolean"
-                        },
-                        "withoutItemLabelTruncation": {
-                            "description": "Lets long item headings wrap.",
                             "type": "boolean"
                         },
                         "withoutReordering": {
@@ -9032,8 +8964,8 @@
                             "description": "Whether the user may edit the chosen related record in a modal, through the related resource's\nform, which the field's option-form endpoint serves and saves.",
                             "type": "boolean"
                         },
-                        "loadingMessage": {
-                            "description": "The text shown while the first options load, in place of the catalog's.",
+                        "emptyMessage": {
+                            "description": "The text shown when there is no option to choose, or a search finds none, in place of the\ncatalog's.",
                             "type": "string"
                         },
                         "maxItems": {
@@ -9049,14 +8981,6 @@
                         "multiple": {
                             "description": "Whether the user chooses several options, which the field writes as a list.",
                             "type": "boolean"
-                        },
-                        "noOptionsMessage": {
-                            "description": "The text shown when there is no option to choose at all, in place of the catalog's.",
-                            "type": "string"
-                        },
-                        "noSearchResultsMessage": {
-                            "description": "The text shown when a search finds no option, in place of the catalog's.",
-                            "type": "string"
                         },
                         "nullable": {
                             "description": "Whether the column takes `null`, which the renderer sends when the choice is cleared.",
@@ -9109,10 +9033,6 @@
                             "minimum": 0,
                             "type": "integer"
                         },
-                        "searchPrompt": {
-                            "description": "The text that invites the user to type, shown while the search is empty, in place of the\ncatalog's.",
-                            "type": "string"
-                        },
                         "searchResults": {
                             "description": "Whether the server finds the options as the user types, from the field-options endpoint's\n`?search=`, rather than the select holding them. With `optionsFrom`, each search carries the\nvalues of those fields as `parent`, the select offers nothing while one of them has no value,\nand a change of one clears the choice, as the type of a polymorphic relation does its record.",
                             "type": "boolean"
@@ -9120,10 +9040,6 @@
                         "searchable": {
                             "description": "Whether the user can filter the options by typing.",
                             "type": "boolean"
-                        },
-                        "searchingMessage": {
-                            "description": "The text shown while a search runs, in place of the catalog's.",
-                            "type": "string"
                         },
                         "suffix": {
                             "description": "Text shown after the select.",
@@ -9143,10 +9059,6 @@
                             },
                             "description": "The modals that the record select of a polymorphic relation opens for each of its types, by\nthe morph name that the type field holds: the select offers the chosen type's alone, and its\noption-form and table endpoints take the type as `parent`. A type that offers the user none is\nleft out.",
                             "type": "object"
-                        },
-                        "withoutOptionLabelWrapping": {
-                            "description": "Whether an option's label that is wider than the list is cut short rather than wrapped.",
-                            "type": "boolean"
                         },
                         "withoutSelectablePlaceholder": {
                             "description": "Whether the user can't go back to no choice once one is made, even on a nullable column.",
@@ -9358,19 +9270,6 @@
             ],
             "type": "object",
             "additionalProperties": false
-        },
-        "SlideOverPosition": {
-            "description": "The side of the page that a slide-over enters from: its start, the left in a left-to-right\nlanguage, or its end.",
-            "oneOf": [
-                {
-                    "const": "start",
-                    "description": "The start of the page."
-                },
-                {
-                    "const": "end",
-                    "description": "The end of the page."
-                }
-            ]
         },
         "Slider": {
             "description": "A slider over a number, or with `range`, over a pair of numbers from a low end to a high end,\nwhose thumbs move from `minValue` to `maxValue` by `step`. The wire carries the number, or the pair\nas a JSON array.",
@@ -10048,10 +9947,6 @@
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991
-                },
-                "openRecordUrlInNewTab": {
-                    "description": "Whether a row's URL opens in a new tab.",
-                    "type": "boolean"
                 },
                 "paginationPageOptions": {
                     "description": "The page sizes that the per-page selector offers, the only ones a request may ask for.",

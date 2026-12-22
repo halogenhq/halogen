@@ -125,7 +125,6 @@ func Customers() *Resource[models.Customer] {
 							entries.NewTextEntry(&a.Country),
 						}
 					}).
-					WithoutMaxItemsForProcessing().
 					ColumnSpanFull(),
 			)
 		}).

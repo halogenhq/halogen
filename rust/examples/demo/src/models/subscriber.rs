@@ -1,11 +1,11 @@
-use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
+use laravel::lang;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Publication, Records, Role, User};
+use crate::models::{Publication, Role, User};
 
 /// The newsletter's editions, which a reader subscribes to.
 pub const EDITIONS: [(&str, &str); 4] = [
@@ -22,14 +22,14 @@ pub const EDITIONS: [(&str, &str); 4] = [
 #[serde(rename_all = "snake_case")]
 pub enum SubscriberStatus {
     /// Hasn't opened the confirmation email yet.
-    #[label(Records::SubscriberPending)]
+    #[label("Pending")]
     Pending,
-    #[label(Records::SubscriberSubscribed)]
+    #[label("Subscribed")]
     Subscribed,
-    #[label(Records::SubscriberUnsubscribed)]
+    #[label("Unsubscribed")]
     Unsubscribed,
     /// Their address no longer takes mail.
-    #[label(Records::SubscriberBounced)]
+    #[label("Bounced")]
     Bounced,
 }
 
@@ -111,7 +111,7 @@ impl SubscriberPolicy {
     pub fn export(user: &User) -> Access {
         match user.role {
             Role::Admin | Role::Moderator => Access::allow(),
-            _ => Access::deny(Records::ExportMailingList.message()),
+            _ => Access::deny(lang::get!("Only admins and moderators export the mailing list.")),
         }
     }
 }
@@ -120,7 +120,7 @@ fn manages(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny(Records::AddressesPrivate.message())
+        Access::deny(lang::get!("Readers' addresses are private."))
     }
 }
 

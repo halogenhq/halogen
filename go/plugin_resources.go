@@ -110,16 +110,14 @@ func NewPanelColumn[U auth.Authenticatable](name string, values func(ctx context
 	}}}
 }
 
-// Label sets the column's header in place of the one its name gives: words,
-// or a catalog's label, which reads in the request's locale.
+// Label sets the column's header in place of the one its name gives.
 func (c *PanelColumn[U]) Label[T i18n.Words](label T) *PanelColumn[U] {
 	c.engine.label, c.engine.labelKey = messages.WordsOf(label)
 
 	return c
 }
 
-// Placeholder shows text, words or a catalog's label, in the cell of a
-// record without a value.
+// Placeholder shows text, in the cell of a record without a value.
 func (c *PanelColumn[U]) Placeholder[T i18n.Words](text T) *PanelColumn[U] {
 	c.engine.placeholder = new(i18n.LabelOf(text))
 

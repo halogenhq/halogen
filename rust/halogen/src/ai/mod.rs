@@ -42,15 +42,15 @@ pub use tokens::{
 pub use tools::Tool;
 
 /// The prefix of a panel's personal access tokens unless [`Mcp::token_prefix`] sets another.
-pub const DEFAULT_TOKEN_PREFIX: &str = "halogen_";
+pub(crate) const DEFAULT_TOKEN_PREFIX: &str = "halogen_";
 
 /// The tool calls that a credential, and a user, make a minute unless [`Mcp::rate_limit`] sets
 /// another limit.
-pub const DEFAULT_RATE_LIMIT: Limit = Limit::per_minute(120);
+pub(crate) const DEFAULT_RATE_LIMIT: Limit = Limit::per_minute(120);
 
 /// The calls of tools that write or run actions that a credential, and a user, make a minute unless
 /// [`Mcp::write_rate_limit`] sets another limit, beside [`DEFAULT_RATE_LIMIT`].
-pub const DEFAULT_WRITE_RATE_LIMIT: Limit = Limit::per_minute(30);
+pub(crate) const DEFAULT_WRITE_RATE_LIMIT: Limit = Limit::per_minute(30);
 
 /// The settings of a panel's AI access.
 ///
@@ -150,7 +150,7 @@ impl Mcp {
     /// Whether a request whose `Origin` header is `origin` may reach the panel's MCP server, whose
     /// own origin is `panel_origin`, such as `https://forge.test`: the panel's own origin or one of
     /// the [`allowed_origins`](Self::allowed_origins). An opaque origin, `null`, never may.
-    pub fn is_allowed_origin(&self, origin: &str, panel_origin: &str) -> bool {
+    pub(crate) fn is_allowed_origin(&self, origin: &str, panel_origin: &str) -> bool {
         let origin = normalized(origin);
         origin != "null" && (origin == normalized(panel_origin) || self.allowed_origins.contains(&origin))
     }

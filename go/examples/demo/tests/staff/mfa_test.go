@@ -1,6 +1,8 @@
 package staff
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"encoding/json/jsontext"
 	"net/http"
 	"slices"
@@ -9,11 +11,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/pquerna/otp/totp"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -247,6 +251,19 @@ func TestEmailCodesAreBoundToTheBrowserExpireAndAreReplaced(t *testing.T) {
 	browser.Get("/admin/forge").AssertOK()
 }
 
+func TestAnEmailedCodeIsInItsReadersLanguage(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
+	if _, err := model.Query[models.User]().WhereEq("id", author.ID).Update(client.Context(), db.Values{"has_email_authentication": true, "locale": "vi"}); err != nil {
+		t.Fatal(err)
+	}
+	passwordStep(client, author).WithHeader("Accept-Language", "en").Get(challenge).AssertOK()
+	emails.AssertQueued(func(_ accounts.EmailAuthenticationCode, email mail.QueuedEmail) bool {
+		return email.Subject == "Mã đăng nhập của bạn" && strings.Contains(email.Text, "Nhập mã này để hoàn tất đăng nhập") && strings.Contains(email.Text, "Mã hết hạn sau 4 phút.")
+	})
+}
+
 // A browser in which the member confirmed it's them.
 func confirmed(client *laraveltest.Client, member *models.User) *webtest.Client {
 	return tests.AsUser(halogentest.WithPasswordConfirmed(client.NewBrowser(), member), member).WithoutRedirects()
@@ -326,6 +343,32 @@ func TestAPasskeySignsItsWriterInFromTheLoginPageUntilTheyRemoveIt(t *testing.T)
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.LoginFailed) bool {
 		return e.Login == "passkey" && e.Reason == halogen.LoginFailureCredentials
 	})
+}
+
+func TestAPasskeyOfHalogen05AnswersTheChallengeAndSignsItsWriterIn(t *testing.T) {
+	client := tests.New(t).Freeze()
+	ctx, author := client.Context(), tests.Staff(t, client.Context(), models.RoleAuthor)
+	laptop := halogentest.NewFakeAuthenticator()
+	browser := confirmed(client, author).From(profile)
+	var options map[string]map[string]any
+	if err := json.Unmarshal(browser.GetJSON(base + "/passkeys/create").AssertOK().JSON[jsontext.Value](), &options); err != nil {
+		t.Fatal(err)
+	}
+	// 0.5 made the handle of the ID alone.
+	former := uuid.NewSHA1(uuid.MustParse("6a7c1f0e-4d2b-5e83-9c41-0b6f2d8a73e5"), []byte(author.AuthIdentifier()))
+	options["publicKey"]["user"].(map[string]any)["id"] = base64.RawURLEncoding.EncodeToString(former[:])
+	asked, err := json.Marshal(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser.PostJSON(base+"/passkeys", map[string]string{"name": "Work laptop", "credential": laptop.Create(t, ctx, asked)}).AssertRedirect(profile)
+
+	browser = passwordStep(client, author)
+	browser.PostJSON(challenge, map[string]string{"provider": "passkey", "code": laptop.Get(t, ctx, passkeyOptions(browser, challenge), 1)}).
+		AssertRedirect("/admin")
+	browser = client.Client.NewBrowser().WithoutRedirects()
+	login := browser.GetJSON("/admin/login/passkey").AssertOK().JSON[jsontext.Value]()
+	browser.PostJSON("/admin/login/passkey", map[string]any{"credential": laptop.Get(t, ctx, login, 2), "remember": false}).AssertRedirect("/admin")
 }
 
 func TestAPasskeyWhoseCounterDoesntGrowIsACopys(t *testing.T) {

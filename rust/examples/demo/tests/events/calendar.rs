@@ -66,7 +66,7 @@ async fn the_meetups_of_the_week_count_in_the_badge_of_each_panel(app: Applicati
         .await
         .equals(
             "navigationBadges./write/forge/meetups",
-            json!({ "label": "2", "tooltip": "Gặp mặt tuần này" }),
+            json!({ "label": "2", "tooltip": "Buổi gặp mặt tuần này" }),
         );
     Ok(())
 }

@@ -15,8 +15,7 @@
                         "label": "Sale starts at",
                         "required": false,
                         "inputWidth": "10rem",
-                        "firstDayOfWeek": 1,
-                        "defaultFocusedDate": "2027-02-14"
+                        "firstDayOfWeek": 1
                     },
                     {
                         "component": "DateTimePicker",
@@ -24,8 +23,7 @@
                         "label": "Sale ends at",
                         "required": false,
                         "inputWidth": "10rem",
-                        "firstDayOfWeek": 1,
-                        "defaultFocusedDate": "2027-02-14"
+                        "firstDayOfWeek": 1
                     }
                 ]
             }

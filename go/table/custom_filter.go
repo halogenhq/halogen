@@ -72,8 +72,7 @@ func (f *CustomFilter[I]) adjustment() bind.TableAdjustment {
 	return adjustment
 }
 
-// Label sets the filter's label in place of the one its name gives: words,
-// or a catalog's label, which reads in the request's locale.
+// Label sets the filter's label in place of the one its name gives.
 func (f *CustomFilter[I]) Label[T i18n.Words](label T) *CustomFilter[I] {
 	f.label, f.labelKey = messages.WordsOf(label)
 

@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -30,7 +31,7 @@ func TestAPickerWithoutAZoneBoundsItsDaysInTheRequestsZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inHanoi := i18n.WithTimezone(context.Background(), hanoi)
+	inHanoi := localize.WithTimezone(context.Background(), hanoi)
 	passes := func(ctx context.Context, instant time.Time) bool {
 		for _, bound := range bounds {
 			if bound.Validate(ctx, validation.Field{Path: "published_at", Value: instant, Present: true}) != nil {
@@ -64,6 +65,10 @@ func TestAPickerWithoutAZoneChecksItsDisabledDaysAndStepsInTheRequestsZone(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
+	kolkata, err := i18n.LoadZone("Asia/Kolkata")
+	if err != nil {
+		t.Fatal(err)
+	}
 	passes := func(ctx context.Context, configure func(*form.DateTimePicker) *form.DateTimePicker, instant time.Time) bool {
 		t.Helper()
 		bound, err := bindForm(t, func(s *story) *form.Form { return form.New(configure(form.NewDateTimePicker(&s.PublishedAt))) })
@@ -77,9 +82,10 @@ func TestAPickerWithoutAZoneChecksItsDisabledDaysAndStepsInTheRequestsZone(t *te
 		}
 		return true
 	}
-	inHanoi, inNewYork := i18n.WithTimezone(context.Background(), hanoi), i18n.WithTimezone(context.Background(), newYork)
+	inHanoi, inNewYork := localize.WithTimezone(context.Background(), hanoi), localize.WithTimezone(context.Background(), newYork)
+	inKolkata := localize.WithTimezone(context.Background(), kolkata)
 	disabled := func(picker *form.DateTimePicker) *form.DateTimePicker { return picker.DisabledDates(fifth) }
-	stepped := func(picker *form.DateTimePicker) *form.DateTimePicker { return picker.HoursStep(6) }
+	stepped := func(picker *form.DateTimePicker) *form.DateTimePicker { return picker.MinutesStep(45) }
 	dateOnly := func(picker *form.DateTimePicker) *form.DateTimePicker {
 		return picker.DisabledDates(fifth).WithoutTime()
 	}
@@ -93,9 +99,9 @@ func TestAPickerWithoutAZoneChecksItsDisabledDaysAndStepsInTheRequestsZone(t *te
 	if !passes(context.Background(), disabled, early) || passes(context.Background(), disabled, late) {
 		t.Error("outside a request, the disabled day isn't UTC's")
 	}
-	// 23:00 UTC is 06:00 in Hanoi.
-	if passes(inHanoi, stepped, early) || !passes(inHanoi, stepped, time.Date(2026, 3, 4, 23, 0, 0, 0, time.UTC)) {
-		t.Error("the hours' steps aren't Hanoi's hours")
+	// 18:00 UTC is 23:30 in Kolkata.
+	if passes(inKolkata, stepped, early) || !passes(inKolkata, stepped, early.Add(30*time.Minute)) {
+		t.Error("the minutes' step isn't on Kolkata's clock")
 	}
 	// A date that a picker without its time writes is midnight UTC, the
 	// evening before in New York.

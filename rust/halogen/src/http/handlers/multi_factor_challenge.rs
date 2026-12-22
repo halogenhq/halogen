@@ -8,8 +8,8 @@ use laravel::prelude::*;
 use laravel::session::Session;
 use laravel::validation::{InvalidInput, Rule, Rules};
 
-use crate::auth::multi_factor_authentication::{self as mfa, PendingChallenge, PendingState};
-use crate::auth::{
+use crate::accounts::multi_factor_authentication::{self as mfa, PendingChallenge, PendingState};
+use crate::accounts::{
     Challenge, ChallengeInput, MultiFactorAuthentication, Prepared, attempt_challenge, confirmation, impersonation,
 };
 use crate::events::{LoggedIn, SecondFactorChanged, SecondFactorFailed, dispatch_security};

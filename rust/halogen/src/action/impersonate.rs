@@ -2,7 +2,7 @@ use laravel::auth::Access;
 
 use super::{Action, ActionDefinition, ActionName, ActionResult};
 use crate::Icon;
-use crate::auth::{HasImpersonation, user_param};
+use crate::accounts::{HasImpersonation, user_param};
 use crate::resource::ModelResource;
 
 /// Acts as the record's user, as Filament's impersonation plugins do: the panel then shows what that

@@ -26,10 +26,10 @@ type Byline struct {
 // A token of the portal reaches their drafts alone: the newsroom's MCP server
 // and API refuse it, as the portal refuses the newsroom's.
 func ProfilePage() *halogen.Page[Byline, models.User] {
-	return halogen.NewPage[Byline](Words.Label(PortalProfile), policies.ViewPortal).
+	return halogen.NewPage[Byline]("Profile", policies.ViewPortal).
 		Form(func(b *Byline) *form.Form {
 			return form.New(
-				form.NewTextInput(&b.Name).Required().MaxLength(255).HelperText(Words.Label(PortalSignUpByline)),
+				form.NewTextInput(&b.Name).Required().MaxLength(255).HelperText("Printed under your articles."),
 				form.NewAIAccess(),
 			)
 		}).
@@ -41,6 +41,6 @@ func ProfilePage() *halogen.Page[Byline, models.User] {
 				return nil, err
 			}
 
-			return halogen.NewNotification(Words.Label(PortalProfileSaved)).Status(schema.StatusSuccess), nil
+			return halogen.NewNotification("Profile saved.").Status(schema.StatusSuccess), nil
 		})
 }

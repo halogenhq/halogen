@@ -121,15 +121,13 @@ where
 }
 
 impl<M, S, E> DateRangePicker<M, S, E> {
-    /// Sets the label of the range, which names its inputs together, as words or a key of the
-    /// application's [`Catalog`](crate::i18n::Catalog).
+    /// Sets the label of the range, which names its inputs together.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.spec.label = Some(label.into());
         self
     }
 
-    /// Labels the range's first end, in place of its column's name, as words or a key of the
-    /// application's [`Catalog`](crate::i18n::Catalog).
+    /// Labels the range's first end, in place of its column's name.
     pub fn start_label(mut self, label: impl Into<Label>) -> Self {
         self.spec.start.field.set_label(label.into());
         self
@@ -206,21 +204,6 @@ impl<M, S, E> DateRangePicker<M, S, E> {
         both!(self, first_day_of_week(day))
     }
 
-    /// Opens the calendar on `date` while the range is empty.
-    pub fn default_focused_date(self, date: civil::Date) -> Self {
-        both!(self, default_focused_date(date))
-    }
-
-    /// Lets each end's hour be a multiple of `step` only, as [`DateTimePicker::hours_step`] does.
-    ///
-    /// # Panics
-    ///
-    /// When `step` isn't from 1 to 23, so that the panel fails to boot.
-    #[track_caller]
-    pub fn hours_step(self, step: u8) -> Self {
-        both!(self, hours_step(step))
-    }
-
     /// Lets each end's minute be a multiple of `step` only, as [`DateTimePicker::minutes_step`]
     /// does.
     ///
@@ -230,17 +213,6 @@ impl<M, S, E> DateRangePicker<M, S, E> {
     #[track_caller]
     pub fn minutes_step(self, step: u8) -> Self {
         both!(self, minutes_step(step))
-    }
-
-    /// Lets each end's second be a multiple of `step` only, as [`DateTimePicker::seconds_step`]
-    /// does.
-    ///
-    /// # Panics
-    ///
-    /// When `step` isn't from 1 to 59, so that the panel fails to boot.
-    #[track_caller]
-    pub fn seconds_step(self, step: u8) -> Self {
-        both!(self, seconds_step(step))
     }
 
     /// Sets how many of its grid's columns the range spans: a number at every container size,

@@ -115,14 +115,6 @@ To protect your server, Halogen refuses a request that sends more than 500 value
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/max-items-for-processing]{meta='title="admin/customers.go"'}
 
-If your list can really be larger than any number you would choose, you may remove the limit using :rust[`without_max_items_for_processing`]:go[`WithoutMaxItemsForProcessing`]:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/without-max-items-for-processing]{meta='title="src/admin/resources/customers.rs"'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/without-max-items-for-processing]{meta='title="admin/customers.go"'}
-
-Halogen then reads every value of a request, however many there are, so a higher limit is usually the better choice.
-
 ## Disabling options
 
 Sometimes you want to show an option without letting anyone check it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`] method:
@@ -241,7 +233,7 @@ This table lists every method on this page. A checkbox list also has the [method
 | Starting options | `default`, `default_with` | `Default`, `DefaultFunc` | Check options in advance on the create page. |
 | Bulk selection | `bulk_toggleable` | `BulkToggleable` | Add a link that checks or clears every option. |
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Bound the number of checked options. |
-| Request limit | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the 500-value processing limit. |
+| Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | Change the 500-value processing limit. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc` | Show options that nobody can check or save. |
 | Details | `descriptions` | `Descriptions` | Explain each option under its label. |
 | Columns | `columns` | `Columns`, `ResponsiveColumns` | Split the options into columns. |

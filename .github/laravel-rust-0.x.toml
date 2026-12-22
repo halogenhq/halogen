@@ -1,3 +1,5 @@
-# laravel-rust from its 0.x branch, which laravel.yml passes to Cargo with `--config`.
+# laravel-rust from its 0.x branch, which laravel.yml passes to Cargo with `--config`, and the macros of its models,
+# which Spatie's ports name.
 [patch.crates-io]
 laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
+laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }

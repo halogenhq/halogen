@@ -11,7 +11,6 @@ use serde_json::{Map, Value};
 use super::column::Column;
 use super::{ExportAction, ExportFormat, ExportedColumn, QueuedExport, Sheet};
 use crate::dialog_options::OptionsForm;
-use crate::i18n;
 use crate::model_column::RelationKey;
 use crate::relation_manager::Managed;
 use crate::resource::engine::records::Records;
@@ -212,7 +211,7 @@ impl ExportSpec {
             max_rows,
             is_queued: self.is_queued || !format.is_streamed(),
             // The server reads the body once the panel's middleware has returned.
-            body: format.write(columns.clone(), Box::pin(i18n::carrying_translations_through(cells))),
+            body: format.write(columns.clone(), Box::pin(cells)),
             format,
             file_disk: self.file_disk.clone(),
             request,

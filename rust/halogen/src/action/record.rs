@@ -20,7 +20,7 @@ use super::run::{
 };
 use super::url::{UrlAbility, UrlActionSpec, safe_url};
 use super::{Action, Definition, Footer};
-use crate::auth::confirmation;
+use crate::accounts::confirmation;
 use crate::form::{FormSpec, StoredFiles, UploadTarget};
 use crate::http::precognition::Precognition;
 use crate::i18n::Label;
@@ -462,7 +462,11 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     ///
     /// Fails for an action that collects input or opens a URL, which a toast can't run, and when the
     /// resource's URLs do.
-    pub async fn undo_offer(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Option<NotificationAction>> {
+    pub(crate) async fn undo_offer(
+        &self,
+        user: &U,
+        record: &ErasedRecord<'_>,
+    ) -> laravel::Result<Option<NotificationAction>> {
         let run = match &self.kind {
             Kind::Run(run) if self.schema.schema.is_none() && run.page.is_none() => run,
             _ => {
@@ -482,7 +486,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     /// What the action is on `record` for `user`, as the page receives it: `None` when the record
     /// hides it, and the URL of a URL action or of a built-in action that opens a page. A disabled
     /// action has no URL, so that its trigger can't open the page.
-    pub async fn record_state(
+    pub(crate) async fn record_state(
         &self,
         user: &U,
         record: &ErasedRecord<'_>,
@@ -519,6 +523,11 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             return Err(laravel::abort(403));
         }
         run.runner.authorize(user, record).await?.authorize()
+    }
+
+    // What `authorize` answers alone, whether or not the record shows the action.
+    pub(crate) async fn is_authorized(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        Ok(self.running()?.runner.authorize(user, record).await?.allowed())
     }
 
     /// Validates `input` against the action's modal, decodes it into the action's input and runs the
@@ -607,12 +616,12 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     }
 
     /// Whether the action destroys or unlinks its record (see [`ActionDefinition::destructive`]).
-    pub fn is_destructive(&self) -> bool {
+    pub(crate) fn is_destructive(&self) -> bool {
         self.destructive
     }
 
     /// Whether a run offers to put back the fields that it changed (see [`ActionDefinition::undoable`]).
-    pub fn is_undoable(&self) -> bool {
+    pub(crate) fn is_undoable(&self) -> bool {
         self.undoable
     }
 
@@ -718,7 +727,7 @@ impl<U: PanelUser> RecordAction<U> {
     /// record by `model_label`, and which the page shows as a danger toast. The page sends a version
     /// for an action that requires it, and an API client for any delete that its `If-Match` names. A
     /// run that sends no version passes.
-    pub async fn check_version(
+    pub(crate) async fn check_version(
         &self,
         sent: Option<&str>,
         current: Option<&Value>,

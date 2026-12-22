@@ -560,6 +560,9 @@ pub(crate) fn own_ability<A: ActionName + 'static>(takes_record: bool) -> Option
 // The renderer words a built-in with its default label by its name in the panel's catalog, so the server does too where
 // it words one.
 pub(crate) fn builtin_label_key(name: &str, label: &str) -> Option<&'static str> {
+    if name == <ReplicateAction as ActionName>::NAME {
+        return (label == "Replicate").then_some("actions.replicate");
+    }
     let builtin = BuiltinActionName::ALL
         .into_iter()
         .find(|builtin| builtin.as_str() == name)?;

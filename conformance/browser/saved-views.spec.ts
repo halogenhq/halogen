@@ -17,7 +17,7 @@ test("the moderator's default view opens the comments queue", async ({ page }) =
     await page.keyboard.press('Escape');
 
     // Another tab leaves the view, and the queue keeps the tab the moderator chose.
-    await page.getByRole('tab', { name: /^Chờ duyệt \d+$/ }).click();
+    await page.getByRole('tab', { name: /^Đang chờ \d+$/ }).click();
     await page.waitForURL(/[?&]tab=pending/);
     await page.getByRole('button', { name: 'Hiển thị', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Chế độ xem', exact: true })).toBeVisible();

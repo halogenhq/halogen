@@ -117,7 +117,7 @@ On 2026-12-05 Dan Harrin committed a draft cross-language Filament specification
 - **A capability contract, not an API:** the specification leaves each language's API to its implementation (its future-scope, "Open decisions"). Halogen meets each capability its own way, in every language it runs on (D62): typed builders and typed actions (D23), one contract that every language is tested against (D1), its naming rules (D6), and Filament 6.x's names where a concept is shared (D10). It copies neither the specification's terms nor PHP's methods.
 - **Its later scope stays later:** the specification's approved later features and open ideas aren't v1 requirements. Where Halogen ships one already, it keeps it: the activity log (P53), which the specification defers as "history", and soft deletes (P37), which it lists as an idea.
 - **Its agent and API interfaces are in v1 (D60):** the MCP server and the agent chat of "Collaboration and agents" (P55 with T55.8, P56) and the API interface with API-only panels (P59) come before the gate, so 1.0 covers the whole initial scope, record collaboration (P60, P61) and resources beyond one ORM (P62) included. The MCP server is stable at 1.0 (D68). Only the assistant's provider layer waits for the framework's AI SDK (D51). The assistant's part in a discussion follows P56 in a phase of its own.
-- **Each revision is reviewed again:** the specification is a draft. When it changes, the matrix is redone against the revision's commit, and each gap it adds becomes a task the same way.
+- **Later revisions are read for ideas:** the review of 2026-12-05 stands, and a revision opens no task by itself.
 - **One contract in every language:** the Rust edition meets it at 1.0, and the Go edition at Go parity, through the same conformance suites (D62).
 
 Why: the specification is the yardstick against which users will measure any admin on a Laravel edition, and Filament builds its PHP, Rust and Go panels to it. Halogen already meets most of it and goes further in places (stale-write protection by default, typed actions, one wire contract tested in every language, the activity log in v1), so closing the rest before the launch leaves no capability of the contract that only the official port has.
@@ -502,7 +502,7 @@ The panel ships an assistant in core, free, off until the host configures a prov
 - **A standard stream, and a client of our own:** the AI SDK's UI message stream, which is documented for any server and which Laravel's own SDK writes, read by a small client in `@halogenhq/core` that every renderer shares (D57). `useChat` weighs 73 kB gzipped without React itself, has a release most days, and its defaults are what a server-held conversation replaces. AG-UI was the alternative protocol; its React layer is CopilotKit's.
 - **Cost:** a rate limit, a daily token budget and a step limit for each user, with defaults that the host changes.
 
-**The provider layer is the framework's AI SDK where the edition's Laravel has one, and Halogen's own where it doesn't.** Rust answers through `laravel::ai` ([#909](https://github.com/laravel/rust-framework/pull/909), on Laravel for Rust's `0.x` since `7b2ec14`), with one adapter (P56 T56.17). Go keeps one method that streams one step of a model, under the SDK's names, with adapters for Anthropic, OpenAI and every OpenAI-compatible endpoint, until [laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741) merges (U41). The evidence for Halogen's own while an edition waits, read on 2026-12-17:
+**The provider layer is the framework's AI SDK where the edition's Laravel has one without a bug that reaches a user, and Halogen's own elsewhere.** Rust's is `laravel::ai` ([#909](https://github.com/laravel/rust-framework/pull/909), in laravel-rust 0.5.0). Each implementation keeps one method that streams one step of a model, under the SDK's names, with adapters for Anthropic, OpenAI and every OpenAI-compatible endpoint. The evidence for Halogen's own while an edition waits, read on 2026-12-17:
 
 | | Halogen's own | rig-core, and the official SDKs in Go | Waiting for Laravel's |
 |---|---|---|---|
@@ -511,7 +511,7 @@ The panel ships an assistant in core, free, off until the host configures a prov
 | Tests | The frameworks' HTTP fakes see every request | Each library brings an HTTP client of its own | Its own fakes |
 | Cost | Three adapters a language. #909's three are about 2,500 lines of Rust | An adapter for each library all the same | None in Rust, and no Go |
 
-In Rust, one adapter over the SDK replaced the three wires for 0.5 (P56 T56.17, D38), and in Go it does when #741 merges. A host's `.env` keeps its names in both editions, and a provider named in code takes the SDK's types. The run, the approvals, the stream and the storage stay Halogen's: the SDK asks for approval without reading the database, sends the browser what it sends the model, and ends with the connection. The SDK's limits that the assistant meets are upstream asks, listed in P56. Go's provider layer is experimental at 1.0 until #741 (D60).
+In Rust, one adapter over the SDK replaced the three wires (P56 T56.17, D38). The wires came back while [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304) and [#1339](https://github.com/laravel/rust-framework/issues/1339) are open (P82 T82.4), and Go's stay for its SDK's bugs (P70 T70.60). A host's `.env` keeps its names in both editions, and a provider named in code takes the SDK's types once its implementation is on it. The run, the approvals, the stream and the storage stay Halogen's: the SDK asks for approval without reading the database, sends the browser what it sends the model, and ends with the connection. The SDK's limits that the assistant meets are upstream asks, listed in P56. Go's provider layer is experimental at 1.0 until #741 (D60).
 
 The assistant meets the specification's "Agent interfaces" (D55) but for its part in a record's discussion, whose answer would have to hold what its least reader may see. That follows P56 in a phase of its own.
 
@@ -778,7 +778,7 @@ The maintainer tied Halogen's minor to Laravel's on 2026-12-16, the day Laravel 
 - **Between two minors, patches.** Halogen's own work ships without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
 - **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0` for 0.5. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
 - **Laravel's own, and ours for the rest.** What a Laravel release covers goes from Halogen in the first minor that requires it. Halogen keeps the part that Laravel's lacks and a person sees.
-- **Work waits for no tag.** `main` builds on Laravel's `0.x`, at a commit that the lock files hold. A minor on a Laravel minor that `main` has left is cut from a release branch on that minor's tag, as 0.5.0 is from `release/0.5` (D83).
+- **Work waits for no tag.** Before a Laravel minor is tagged, `main` builds on its `0.x`, at a commit that the lock files hold. From the tag on, `main` builds on the release, as it has on 0.5.0 since 2026-12-23, so that a package and a first install resolve as a host's do. `laravel.yml` keeps testing `0.x`. A minor on a Laravel minor that `main` has left is cut from a release branch on that minor's tag, as 0.5.0 is from `release/0.5` (D83).
 - **0.4.0 was cut from `main`** on 2026-12-17 with P74 and P75. 0.5.0 is the Go edition's first release, one commit with two tags (D8, P70 T70.44). An emergency 0.4 patch is cut from `v0.4.1`, whose `.craft.yml` has no Go target, so it tags no Go module.
 
 D8, D20 and D29 carry it, and D79 adds 1.0.
@@ -788,7 +788,7 @@ D8, D20 and D29 carry it, and D79 adds 1.0.
 On 2026-12-20 the maintainer decided:
 - **0.5.0 ships on Laravel 0.4:** laravel-rust 0.4.0 from crates.io and `go.laravel.com v0.4.0`.
 - **It is cut from a `release/0.5` branch.** `main` stays on Laravel's `0.x`, with its AI SDK.
-- **Rust's assistant in 0.5 calls its providers through Halogen's own AI clients,** for Anthropic, OpenAI and Groq, because laravel-rust 0.4.0 has no AI SDK. `main` keeps P56 T56.17's adapter over `laravel::ai`.
+- **Rust's assistant in 0.5 calls its providers through Halogen's own AI clients,** for Anthropic, OpenAI and Groq, because laravel-rust 0.4.0 has no AI SDK. `main` kept P56 T56.17's adapter over `laravel::ai` until 2026-12-22, and has Halogen's own clients while [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304) and [#1339](https://github.com/laravel/rust-framework/issues/1339) are open (P82 T82.4).
 - **Halogen 0.6.0 moves to Laravel 0.5.**
 
 Why: the maintainer wants the features out without waiting for an unscheduled Laravel 0.5. A build on 0.4.0 fails only on `laravel::ai` in Rust, and on one IPv6 helper in Go.
@@ -1177,19 +1177,19 @@ The maintainer set this rule for both editions on 2026-12-11 (D62), and limited 
 
 ### D17: Localization
 
-Halogen owns the message keys and resolves the locale per request. Core maintains English and Vietnamese (D82). Both backends embed the same English fallback, `packages/core/lang/en.json` (P69 T69.2). The catalog's shape is the contract's (D1). The browser gets a locale's merged messages as one ES module at `{panel}/lang/{locale}.js`, immutable at its content's hash, which `panel.catalogUrl` names, the document preloads and the renderer awaits before it draws the page (P74 T74.9). As a prop, the catalog was 54 kB of each first document. Halogen's layouts support right-to-left languages, and its numbers, money, dates and times follow a configurable locale, as Filament's cross-language specification requires (D55, P35 T35.6–T35.7). Hosts add locales and override messages through their own catalogs (P35 T35.4). Neither edition has a translation module: Taylor Otwell's prototype for laravel-rust is open upstream (#309, U7), and Laravel for Go closed #462 and #475. Halogen's catalogs are its own in both (D38), with a host API kept close to #309's.
+Halogen owns the message keys and resolves the locale per request. Core maintains English and Vietnamese (D82). Both backends embed the same English fallback, `packages/core/lang/en.json` (P69 T69.2). The catalog's shape is the contract's (D1). The browser gets a locale's merged messages as one ES module at `{panel}/lang/{locale}.js`, immutable at its content's hash, which `panel.catalogUrl` names, the document preloads and the renderer awaits before it draws the page (P74 T74.9). As a prop, the catalog was 54 kB of each first document. Halogen's layouts support right-to-left languages, and its numbers, money, dates and times follow a configurable locale, as Filament's cross-language specification requires (D55, P35 T35.6–T35.7). Hosts add locales and override messages with `translations` (P35 T35.4). Both frameworks have translations since 2026-12-21, keyed by the English text, and an application's and a plugin's own words live in those `lang` files (P35 T35.12–T35.15, D36).
 
 ### D82: English and Vietnamese are Halogen's official locales
 
 On 2026-12-19 the maintainer decided:
 - **Halogen maintains English (`en`) and Vietnamese (`vi`).** Core and every official plugin ship complete catalogs in both locales. A change to a message includes both translations.
-- **The boot check and CI keep both complete.** At boot Halogen checks every key in every locale a registered catalog supplies, even one the panel doesn't use (#821). CI boots the plugins and checks Vietnamese against core's English keys, allowing each language its own plural forms.
+- **The boot check and CI keep both complete.** CI checks Vietnamese against core's English keys, allowing each language its own plural forms. `halogen:doctor` lists the words of an application or a plugin that a panel's locale leaves in English.
 
 Why: the maintainer made Vietnamese a supported locale for every host. The translations already cover core's messages, including validation (#816), and the official plugins (#826). The Forge uses them alongside its own Vietnamese labels and messages (#842, #850).
 
 Amends:
 - **D16:** the v1 scope expands from English to English and Vietnamese.
-- **D17:** English remains the fallback. Hosts add other locales through their own catalogs.
+- **D17:** English remains the fallback. Hosts add other locales with `translations` or Laravel's `lang` files.
 
 ### D19: Soft deletes
 

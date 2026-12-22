@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useCloseOnVisit } from '@/hooks/use-close-on-visit';
 import { useCoversWindowBottom } from '@/hooks/use-covers-window-bottom';
-import { useShellSidebar } from '@/hooks/use-shell-sidebar';
+import { useShellSidebar, useShortcutOverPage } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useDirection, useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -72,6 +72,7 @@ export const AppSidebar = memo(function AppSidebar() {
     const panel = usePanel();
     const t = useTranslator();
     const { overPage, collapsed, openOverPage, setOpenOverPage } = useShellSidebar();
+    useShortcutOverPage();
     useCoversWindowBottom(overPage && openOverPage);
     useCloseOnVisit(
         overPage && openOverPage,

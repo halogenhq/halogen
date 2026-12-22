@@ -22,18 +22,18 @@ func Meetups() *Resource[models.Meetup] {
 			Update:  policies.UpdateMeetup,
 			Delete:  policies.DeleteMeetup,
 		}).
-		ModelLabel(Words.Label(PortalMeetup)).
-		PluralModelLabel(Words.Label(PortalMeetups)).
-		NavigationLabel(Words.Label(PortalMeetupsItem)).
+		ModelLabel("meetup").
+		PluralModelLabel("meetups").
+		NavigationLabel("Meetups").
 		NavigationIcon(schema.IconCalendarDays).
 		NavigationSort(2).
-		NavigationBadgeFunc(admin.WeekBadge(Words.Label(PortalMeetupsThisWeek))).
+		NavigationBadgeFunc(admin.WeekBadge).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Table(func(m *models.Meetup) *table.Table {
 			return table.New(
 				table.NewTextColumn(&m.Title).Searchable().Sortable().CardTitle(),
 				table.NewTextColumn(&m.StartsAt).DateTime().Sortable().CardMeta(),
-				table.NewRelationshipTextColumn(&m.Venue, "name").Label(Words.Label(PortalVenue)).Placeholder(Words.Label(PortalOnline)).CardMeta(),
+				table.NewRelationshipTextColumn(&m.Venue, "name").Label("Venue").Placeholder("Online").CardMeta(),
 			).
 				DefaultSort(&m.StartsAt, table.SortDirectionDesc).
 				Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).WithoutMoves())

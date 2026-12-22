@@ -21,7 +21,7 @@ Work in `rust/`. Short source paths below start at `rust/halogen/src/`. The pack
 
 ## Package boundaries
 
-Resolve framework questions against `rust/Cargo.lock`. The workspace asks for `laravel-rust` 0.4.0 and patches it from `0.x`. In `rust/`, locate that checkout's guides with `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`. Read `packages.md` and `container.md` for a provider. For a page, follow `routing.md`, `middleware.md`, `requests.md` and `inertia.md`. For work that outlives the response, check `events.md`, `context.md` and `queues.md`. Verify the public signatures in the source beside the guides and cite the file and line.
+Resolve framework questions against `rust/Cargo.lock`. The workspace requires `laravel-rust` 0.5 from crates.io. In `rust/`, locate the resolved version's guides with `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`. Read `packages.md` and `container.md` for a provider. For a page, follow `routing.md`, `middleware.md`, `requests.md` and `inertia.md`. For work that outlives the response, check `events.md`, `context.md` and `queues.md`. Verify the public signatures in the source beside the guides and cite the file and line.
 
 - Use the library path `laravel`, including in expansions that call `laravel::embed!`. Leave the framework's `#[doc(hidden)]` items and names starting with two underscores alone. Look for a public trait or a documented convention first. Examples include `HasKey::KEY_COLUMN` for a model's key and `url.intended` for a return visit.
 - Keep `ai` and `database` on the package's normal framework dependency. The host chooses the database driver. A standalone CI job that needs a driver can select `--features laravel-rust/database-postgres`. Check optional dependencies against `rust/deny.toml` and the feature list in [Console](references/console.md).
@@ -119,7 +119,7 @@ Follow the host's `.renderer::<React>()` from `halogen::Renderer` to the `PanelR
 | `PAGES`, `EXTENSION`    | A page such as `Halogen/Resources/Index` resolves to `src/pages/Resources/Index.tsx` in the manifest.                           |
 | `STUBS`                 | Each generator can look up its stub by name and read the embedded source.                                                       |
 
-Check for `app.js`, `app.css`, `fonts.css`, `manifest.json`, `version.json` and each shared entry in the browser bundle. Compare the `schema` in `version.json` with `schema::VERSION`. Server rendering also needs `ssr.js`. Panels using one renderer share its bundle route.
+Check for `app.js`, `app.css`, `fonts.css`, `manifest.json`, `version.json` and each shared entry in the browser bundle. Compare the `schema` in `version.json` with `schema::VERSION`. Server rendering also needs `Renderer::SSR`, which `halogen-react` has behind its `ssr` feature. Panels using one renderer share its bundle route.
 
 For an unexpected request on first paint, trace `PanelRenderer::chunks`. Follow static imports from the app and the opening page for preloads. A host page and `Halogen/Error` add no page chunk. Prefetch other panel pages, skipping guest pages, consent and errors. Read the manifest afresh in debug builds so local bundle changes reach the browser.
 
@@ -217,9 +217,9 @@ In `RequestContext`, set the locale, handle a remembered login and resolve appea
 
 Change `packages/core/lang/en.json` and `packages/core/lang/vi.json` together. Include accessible names and check the interpolation variables in both locales. CI copies the catalogs to `rust/halogen/resources/lang/` and `go/internal/lang/`. See `i18n/mod.rs` for the Rust embeds. A host can offer `vi` directly and override individual messages with `Panel::translations`. The Forge's overrides live in `rust/examples/demo/resources/lang/overrides/`.
 
-For application labels, register a typed catalog with `Panel::catalog`. Supply panel-specific translations with `catalog_translations`. Cover all panel locales in the host. A plugin supplies English and can fall back to it for a locale it omits. Check every supplied locale for missing keys at boot. Ship complete English and Vietnamese catalogs for official plugins.
+An application's and a plugin's own words are translated by Laravel's `lang/<locale>.json` files, by their English text. A plugin registers its directory with `app.translations(laravel::embed!("lang"))` in its service provider. Official plugins ship `lang/vi.json`.
 
-Retain each `Label` until the request resolves it. Enter `AnyPanel::translating` for browser requests, API and MCP calls and queued jobs. This task scope lets `Label::text` and `Catalog::message` use the active overrides without copying catalogs into jobs. Carry the translations into a spawned future with `i18n::carrying_translations` and through a stream with `i18n::carrying_translations_through`.
+Retain each `Label` until the request resolves it. Enter `AnyPanel::translating` for browser requests, API and MCP calls and queued jobs. This task scope lets `Label::text` use the active overrides without copying catalogs into jobs. It also sets the framework's locale, so `lang::get!`, a mail and a dispatched job follow the panel. Carry the translations into a spawned future with `i18n::carrying_translations` and through a stream with `i18n::carrying_translations_through`.
 
 ### Crossing a queue
 
@@ -309,7 +309,7 @@ Reserve `Panel::assistant` for the host. Register the conversation models with `
 | Files in `assistant/`                      | Responsibilities                                                                     |
 | ------------------------------------------ | ------------------------------------------------------------------------------------ |
 | `mod.rs`                                   | Admission, rate, daily budget, step limit, retention, instructions and panel actions |
-| `settings.rs`, `provider.rs`, `providers/` | `AI_PROVIDER`, provider selection, step types and the Laravel AI SDK adapter         |
+| `settings.rs`, `provider.rs`, `providers/` | `AI_PROVIDER`, provider selection, step types and the three providers' wires         |
 | `conversation.rs`, `store.rs`              | `Assisted`, message checks, persistence, sending, approval, following and stopping   |
 | `run.rs`, `steps.rs`, `calls.rs`           | Background work, model history, tools, proposals and approved calls                  |
 | `stream.rs`, `transcript.rs`               | UI message chunks and replay from the stored answer                                  |
@@ -332,10 +332,10 @@ Check ownership in `http/handlers/screens.rs` and sharing permission for changes
 
 ## Guest pages
 
-In `auth/pages.rs`, follow `Login`, `RequestPasswordReset` and `ResetPassword`. For `Registration`, see `auth/registration.rs`. Each page declares typed input and builds its form from the supplied fields. Use `authenticate` for request checks on login and reset, and `register` for registration. Specialize routes by page and panel with paths from `AuthSlugs`. Keep validation in `auth::validate`. Supply an explicit column through `unique_in` for uniqueness on a form without a model table.
+In `accounts/pages.rs`, follow `Login`, `RequestPasswordReset` and `ResetPassword`. For `Registration`, see `accounts/registration.rs`. Each page declares typed input and builds its form from the supplied fields. Use `authenticate` for request checks on login and reset, and `register` for registration. Specialize routes by page and panel with paths from `AuthRoutes`. Keep validation in `accounts::validate`. Supply an explicit column through `unique_in` for uniqueness on a form without a model table.
 
 - Check credentials and panel admission in `http/handlers/auth.rs` before logging in. Start a pending challenge for a user with an enabled factor. Otherwise record the login, dispatch the security event and redirect to the intended destination or the dashboard.
-- Count failures for the normalized login on a network and for the whole network. `auth::login_key` folds case and accents. Serialize the check, validation and failure count with a cache lock per network. Use `rate_limit::attempt` when every attempt counts. Return throttling as a field error.
+- Count failures for the normalized login on a network and for the whole network. `accounts::login_key` folds case and accents. Serialize the check, validation and failure count with a cache lock per network. Use `rate_limit::attempt` when every attempt counts. Return throttling as a field error.
 - Use email for the password broker even when `LOGIN_FIELD` differs. In `http/handlers/password_resets.rs`, refuse a denied user inside the link callback so the broker can forget the token. Report delivery failures and keep the public reply uniform. Respect `Panel::timebox` on login and reset link requests.
 - Check which events the guard dispatches. Emit each applicable attempt, failure, throttle and registration event once. With `without_login()`, leave sign-in to the host. Use an Inertia location response when sending a visit out of the panel to the host's login page.
 

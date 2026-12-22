@@ -1,5 +1,5 @@
 //! Halogen's commands: `halogen:doctor`, `halogen:prune` and `halogen:openapi`, which need the
-//! panel, `halogen:down` and `halogen:up`, with the `dev-mcp` feature, `halogen:mcp`, and, with the
+//! panel, `halogen:lang`, `halogen:down` and `halogen:up`, with the `dev-mcp` feature, `halogen:mcp`, and, with the
 //! `generators` feature, the `halogen:install` and `halogen:stubs` commands and the `make:halogen-*`
 //! generators, which `HalogenServiceProvider` and the panel register.
 
@@ -10,6 +10,7 @@ mod down;
 mod edit;
 #[cfg(feature = "generators")]
 mod install;
+mod lang;
 #[cfg(feature = "generators")]
 mod make_action;
 #[cfg(feature = "generators")]

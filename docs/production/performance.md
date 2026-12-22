@@ -136,7 +136,19 @@ By default, the browser draws the panel after its scripts arrive. You may draw t
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/server-rendering/admin/panel.go#test-and-deploy/performance/server-rendering-panel]{meta='title="admin/panel.go"'}
 
-This needs Node 26 or later beside your application. First, turn it on in the environment:
+:::rust
+The script for Node adds about 2.4 MB to your application, so the React renderer leaves it out until you turn on its `ssr` feature:
+
+```sh
+cargo add halogen-react --features ssr
+```
+:::
+
+:::go
+The script for Node adds about 2.4 MB to your application. It's in a package of its own, `halogenhq.dev/halogen/react/ssr`, so only an application that imports the package has it.
+:::
+
+You also need Node 26 or later beside your application. Turn on server rendering in the environment:
 
 ```ini
 INERTIA_SSR=true
@@ -159,7 +171,7 @@ Only the first page of a visit is drawn this way. The dashboard, your [pages wit
 
 If your application already renders pages of its own, the command keeps your `app.js`. In it, pass each page whose name starts with `Halogen/` to `halogen.render(page)` from the `halogen.js` beside it. In Vite, use `output.entryFileNames` to keep the name `app.js`.
 
-All panels that use this must share one renderer. The one for React supports it. If you wrote your own, its files must include `ssr.js`, or the panel won't start.
+All panels that use this must share one renderer. The one for React supports it. If you wrote your own, it has to [bring a script for Node](../shared/renderer-contract.md#render-on-the-server).
 
 ## Available methods
 

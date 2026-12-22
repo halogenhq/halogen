@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
@@ -12,7 +13,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -35,17 +35,17 @@ type ClearMyDrafts struct{}
 
 // Definition asks the writer to confirm, and says what stays.
 func (ClearMyDrafts) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label(newsroom.Words.Label("menu.clear_my_drafts")).
+	return d.Label("Clear my drafts").
 		Icon(schema.IconTrash).
 		Color("danger").
 		RequiresConfirmation().
-		ModalDescription(newsroom.Words.Label("menu.clear_my_drafts_description"))
+		ModalDescription("Your unpublished posts are deleted. Your published posts stay.")
 }
 
 // Authorize offers the action to the writers alone, who keep drafts here.
 func (ClearMyDrafts) Authorize(ctx context.Context, user *models.User) error {
 	if !user.Role.IsWriter() {
-		return auth.Deny(models.Records.Message(ctx, "refusals.writers_keep_drafts"))
+		return auth.Deny(lang.Get(ctx, "Only writers keep drafts here."))
 	}
 
 	return nil
@@ -80,5 +80,5 @@ func (ClearMyDrafts) Handle(ctx context.Context, user *models.User, _ struct{}) 
 	if err != nil {
 		return nil, err
 	}
-	return action.Success(newsroom.Words.MessageCount(ctx, "menu.drafts_cleared", count, nil)), nil
+	return action.Success(lang.Choice(ctx, count, "Deleted :count draft.", "Deleted :count drafts.")), nil
 }

@@ -3,12 +3,7 @@ import { FieldLegend, FieldSet } from '@/components/ui/field';
 
 // Placeholders of what loads from a chunk of its own, as high as what they stand in for.
 export function ControlPlaceholder() {
-    return (
-        <div
-            aria-hidden="true"
-            className="h-control animate-pulse rounded-lg border border-input bg-muted/40 motion-reduce:animate-none"
-        />
-    );
+    return <div aria-hidden="true" className="h-control animate-pulse rounded-lg border border-input bg-muted/40" />;
 }
 
 export function RangeFieldPlaceholder({ component }: { component: DateRangePicker }) {

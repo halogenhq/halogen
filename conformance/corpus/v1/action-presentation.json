@@ -131,7 +131,7 @@
             }
         },
         {
-            "name": "a menu with a labelled section, placed above its trigger, narrow and short",
+            "name": "a menu with a labelled section, placed above its trigger, short",
             "resource": {
                 "v": 1,
                 "slug": "posts",
@@ -180,7 +180,6 @@
                                 }
                             ],
                             "dropdownPlacement": "top-start",
-                            "dropdownWidth": "sm",
                             "maxHeight": 240
                         }
                     ],

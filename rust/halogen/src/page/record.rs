@@ -72,7 +72,7 @@ pub trait RecordPage: Send + Sync + 'static {
     /// The page's path segment under its record, such as `seo-preview`.
     const SLUG: &'static str;
 
-    /// The page's heading: words, or a key of a [`Catalog`](crate::i18n::Catalog), which resolves in
+    /// The page's heading, which resolves in
     /// the request's locale.
     fn title() -> Label;
 

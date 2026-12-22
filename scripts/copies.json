@@ -5,6 +5,11 @@
         "writer": "ci"
     },
     {
+        "source": "packages/react/dist/ssr",
+        "targets": { "rust": "rust/halogen-react/ssr", "go": "go/react/ssr/dist" },
+        "writer": "ci"
+    },
+    {
         "source": "packages/react/stubs",
         "targets": { "rust": "rust/halogen-react/stubs", "go": "go/react/stubs" },
         "writer": "ci"
@@ -22,6 +27,11 @@
     {
         "source": "node_modules/lucide-static/icon-nodes.json",
         "targets": { "rust": "rust/halogen/resources/icon-nodes.json", "go": "go/internal/icons/icon-nodes.json" },
+        "writer": "ci"
+    },
+    {
+        "source": "rust/examples/demo/lang/vi.json",
+        "targets": { "go": "go/examples/demo/lang/vi.json" },
         "writer": "ci"
     },
     {

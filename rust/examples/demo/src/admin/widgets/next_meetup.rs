@@ -1,12 +1,11 @@
 use halogen::ResourcePage;
-use halogen::i18n::Catalog;
 use halogen::i18n::timezone;
 use halogen::widgets::{Context, CustomWidget, Widget};
+use laravel::lang;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
 use crate::admin::dashboard::DashboardFilters;
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::MeetupResource;
 use crate::models::{Location, Meetup, User, Venue};
 
@@ -46,13 +45,13 @@ pub struct NextMeetupWords {
 impl NextMeetupWords {
     fn new() -> Self {
         Self {
-            none: Newsroom::NoMeetupPlanned.message(),
-            in_person: Newsroom::InPerson.message(),
-            online: Newsroom::MeetupOnline.message(),
-            when: Newsroom::MeetupWhen.message(),
-            where_: Newsroom::MeetupWhere.message(),
-            calendar: Newsroom::CalendarMonth.message(),
-            open_map: Newsroom::OpenMap.message(),
+            none: lang::get!("No meetup is planned."),
+            in_person: lang::get!("In person"),
+            online: lang::get!("Online"),
+            when: lang::get!("When"),
+            where_: lang::get!("Where"),
+            calendar: lang::get!("See the month on the calendar"),
+            open_map: lang::get!("Open the map at :place"),
         }
     }
 }
@@ -85,7 +84,7 @@ impl Widget for NextMeetup {
     type Content = NextMeetupData;
 
     fn heading(_context: &Context<'_, Self>) -> Option<String> {
-        Some(Newsroom::NextMeetup.message())
+        Some(lang::get!("Next meetup"))
     }
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<NextMeetupData> {

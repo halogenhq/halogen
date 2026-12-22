@@ -1,25 +1,23 @@
 package halogen
 
 import (
-	"context"
 	"testing"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
 func TestAGroupsTriggerReadsItsCatalogsWordsInTheRequestsLocale(t *testing.T) {
-	tools := i18n.NewCatalog("tools", "tools", "upkeep").
-		Messages("en", []byte(`{"tools": "Tools", "upkeep": "The website's upkeep"}`)).
-		Messages("vi", []byte(`{"tools": "Công cụ", "upkeep": "Bảo trì trang web"}`))
-	label, tooltip := tools.Label("tools"), tools.Label("upkeep")
+	tools := langtest.Words{"Tools": "Công cụ", "The website's upkeep": "Bảo trì trang web"}
+	label, tooltip := i18n.LabelOf("Tools"), i18n.LabelOf("The website's upkeep")
 	items := []bind.ActionItem{{Group: &bind.ActionGroup{
 		Schema:      schema.ActionGroup{Label: new("Tools")},
 		LabelFunc:   label.Message,
 		TooltipFunc: tooltip.Message,
 	}}}
-	shown, err := actionSchema(i18n.WithLocale(context.Background(), "vi"), items)
+	shown, err := actionSchema(tools.In(t, "vi"), items)
 	if err != nil {
 		t.Fatal(err)
 	}

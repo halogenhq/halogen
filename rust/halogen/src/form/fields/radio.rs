@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::select::{as_text, labelled, options_problem};
 use crate::form::{Field, FormValue, field};
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
 use crate::schema::{self, GridDirection, Responsive, SelectOption};
@@ -33,7 +33,7 @@ pub struct Radio<M, V> {
 struct RadioSpec {
     field: Field,
     options: Vec<SelectOption>,
-    option_labels: CatalogLabels<String>,
+    option_labels: KeyLabels<String>,
     // Whether `options` or `enum_options` gave the options, which a query may leave empty.
     fixed: bool,
     descriptions: BTreeMap<String, Label>,
@@ -75,7 +75,7 @@ impl<M, V: FormValue> Radio<M, V> {
             field,
             options: Vec::new(),
             fixed: false,
-            option_labels: CatalogLabels::default(),
+            option_labels: KeyLabels::default(),
             descriptions: BTreeMap::new(),
             boolean: false,
             inline: false,
@@ -94,7 +94,7 @@ impl<M, V: FormValue> Radio<M, V> {
     /// allows only their values. A value serializes to a string, a number or a boolean of the
     /// column's type, as in `[(Visibility::Public, "Public")]`, `[(1, "Low"), (2, "High")]` or
     /// `[(true, "Open"), (false, "Closed")]`.
-    /// A label is words or a catalog's key, which reads in the request's locale.
+    /// A label reads in the request's locale.
     ///
     /// # Panics
     ///

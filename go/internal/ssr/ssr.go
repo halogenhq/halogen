@@ -15,9 +15,6 @@ import (
 	"slices"
 )
 
-// File is the renderer's bundle's file that renders the pages on the server.
-const File = "ssr.js"
-
 const (
 	bundleFile = "halogen.js"
 	panelsFile = "halogen.json"
@@ -29,7 +26,7 @@ const panelsAlone = "import { serve } from './halogen.js';\n\nawait serve();\n"
 
 // Rendering is what Inertia's SSR server renders one panel's pages with.
 type Rendering struct {
-	// Bundle is the ssr.js of the panel's renderer.
+	// Bundle is the panel's renderer's server module.
 	Bundle []byte
 	// Messages are the messages of each of the panel's locales, by the URL
 	// that its pages load them from.

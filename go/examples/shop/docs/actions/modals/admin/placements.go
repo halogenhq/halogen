@@ -3,7 +3,6 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
-	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -14,19 +13,16 @@ func PhoneOrders(customers *halogen.Resource[models.Customer, models.User], orde
 	//#region actions/modals/long-form
 	return customers.RecordActions(
 		action.NewRecordAction(TakePhoneOrder{Orders: orders}).
-			StickyModalHeader().
-			StickyModalFooter().
 			WithoutClosingByClickingAway(),
 	)
 	//#endregion actions/modals/long-form
 }
 
-// RestockFromTheSide is Restock, whose fields slide over from the start of
+// RestockFromTheSide is Restock, whose fields slide over from the side of
 // the page.
 func RestockFromTheSide() *action.RecordAction[models.Product, models.User, RestockInput] {
 	//#region actions/modals/slide-over
 	return action.NewRecordAction(Restock{}).
-		SlideOver().
-		SlideOverPosition(schema.SlideOverPositionStart)
+		SlideOver()
 	//#endregion actions/modals/slide-over
 }

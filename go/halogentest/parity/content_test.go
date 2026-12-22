@@ -232,11 +232,8 @@ func listItems(t testing.TB) []conformance.Parts {
 			}).Icon("quote").Group("Text").MaxItems(1)).
 			Block(figureBlock().Icon("image").Group("Media")).
 			AddActionLabel("Add a block").
-			BlockPickerColumns(2).
-			BlockPickerWidth(schema.WidthLG).
 			Searchable().
-			BlockIcons().
-			WithoutBlockNumbers())
+			BlockIcons())
 	})
 	previews := formOf(t, func(s *credited) *form.Form {
 		return form.New(form.NewBuilder(&s.Blocks).Block(figureBlock()).BlockPreviews())
@@ -279,13 +276,11 @@ func listModes(t testing.TB) []conformance.Parts {
 			Grid(2).
 			ItemLabel(name).
 			ItemNumbers().
-			WithoutItemLabelTruncation().
 			ReorderableWithButtons().
 			RequiresDeleteConfirmation().
 			ExtraItemActions(func(c *credit) []form.Action {
 				return []form.Action{action.NewCopyClientAction("Copy name", &c.Name)}
-			}).
-			AddActionAlignment(schema.AlignmentEnd))
+			}))
 	})
 	simple := formOf(t, func(s *credited) *form.Form {
 		return form.New(form.NewRepeater(&s.Credits).
@@ -305,10 +300,8 @@ func listModes(t testing.TB) []conformance.Parts {
 				return []form.Component{form.NewTextInput(&q.Text)}
 			})).
 			AddBetween().
-			AddActionAlignment(schema.AlignmentCenter).
 			ReorderableWithButtons().
-			RequiresDeleteConfirmation().
-			WithoutBlockLabelTruncation())
+			RequiresDeleteConfirmation())
 	})
 	reordered := formOf(t, func(p *presented) *form.Form {
 		return form.New(

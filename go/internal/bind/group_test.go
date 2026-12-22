@@ -7,7 +7,7 @@ import (
 
 	"go.laravel.com/date"
 
-	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/localize"
 )
 
 func TestADayHoldsTheRecordsFromItsFirstMomentToItsLastInTheRequestsTimeZone(t *testing.T) {
@@ -15,7 +15,7 @@ func TestADayHoldsTheRecordsFromItsFirstMomentToItsLastInTheRequestsTimeZone(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := i18n.WithTimezone(context.Background(), hanoi)
+	ctx := localize.WithTimezone(context.Background(), hanoi)
 	instants := Group{Column: "created_at", Date: true}
 	first, last, ok := instants.Day(ctx, "2026-03-04")
 	if !ok {

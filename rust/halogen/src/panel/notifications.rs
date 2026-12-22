@@ -58,7 +58,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 
     /// Words the toast of a request that fails with `status`, in place of Halogen's own, as
-    /// Filament's `registerErrorNotification` does, with words or a catalog's keys:
+    /// Filament's `registerErrorNotification` does:
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel).error_notification(

@@ -77,7 +77,6 @@ pub(crate) fn debug_detail(error: &laravel::Error, debug: bool) -> Option<String
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::i18n::TestCatalog;
 
     #[test]
     fn a_status_takes_the_panels_wording_or_else_halogens() {
@@ -100,12 +99,11 @@ mod tests {
     }
 
     #[test]
-    fn a_status_may_be_worded_by_a_catalogs_keys() {
+    fn a_status_may_be_worded_by_the_application() {
         let mut notifications = ErrorNotifications::default();
-        notifications.statuses.insert(
-            404,
-            (TestCatalog::Calendar.into(), "Someone deleted the meetup.".into()),
-        );
+        notifications
+            .statuses
+            .insert(404, ("Calendar".into(), "Someone deleted the meetup.".into()));
         let worded = &notifications.statuses()[&404];
         assert_eq!(
             (worded.title.as_str(), worded.body.as_deref()),

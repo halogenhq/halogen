@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -130,24 +131,22 @@ type shelf struct {
 	Stage string `json:"stage"`
 }
 
-var shelfWords = i18n.NewCatalog("shelf", "plan", "calendar", "planned").
-	Messages("en", []byte(`{"plan": "Plan", "calendar": "Calendar", "planned": "Planned"}`)).
-	Messages("vi", []byte(`{"plan": "Kế hoạch", "calendar": "Lịch", "planned": "Đã lên kế hoạch"}`))
+var shelfWords = langtest.Words{"Plan": "Kế hoạch", "Calendar": "Lịch", "Planned": "Đã lên kế hoạch"}
 
 func TestAWritesChoicesReadInTheRequestsLocale(t *testing.T) {
 	probe, s := bind.NewProbe[shelf]()
 	bound, err := form.New(
-		form.NewSelect(&s.Plan).Label(shelfWords.Label("plan")).
-			Options(form.Option("calendar", shelfWords.Label("calendar")), form.Option("draft", "Draft")),
+		form.NewSelect(&s.Plan).Label("Plan").
+			Options(form.Option("calendar", i18n.LabelOf("Calendar")), form.Option("draft", "Draft")),
 		form.NewSelect(&s.Stage).
-			OptionGroups(form.NewOptionGroup(shelfWords.Label("planned"), form.Option("calendar", shelfWords.Label("calendar")), form.Option("archived", "Archived"))).
+			OptionGroups(form.NewOptionGroup("Planned", form.Option("calendar", i18n.LabelOf("Calendar")), form.Option("archived", "Archived"))).
 			DisabledOptions("archived"),
 	).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
 	described := func(locale string) []string {
-		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		adjusted, err := bind.Adjust(shelfWords.In(t, locale), bound.Adjustments, bound.Schema)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -20,8 +20,7 @@ pub struct EnvironmentIndicator {
 }
 
 impl EnvironmentIndicator {
-    /// An indicator that names the environment `label`: words, or a key of a
-    /// [`Catalog`](crate::i18n::Catalog) in the request's locale.
+    /// An indicator that names the environment `label`.
     pub fn new(label: impl Into<Label>) -> Self {
         Self {
             label: label.into(),

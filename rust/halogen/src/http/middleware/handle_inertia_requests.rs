@@ -6,7 +6,7 @@ use laravel::inertia::{self, Config, IntoProp, LiveListener, Props, RootPage, pr
 use laravel::view::Html;
 use serde_json::Value;
 
-use crate::auth::impersonation::Impersonation;
+use crate::accounts::impersonation::Impersonation;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::middleware::share_navigation::Viewer;
 use crate::http::middleware::{appearance, is_dark, is_held, request_user};
@@ -157,7 +157,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         // admin acts as them, so that nobody reads a colleague's conversations.
         let is_impersonating = request
             .session()
-            .is_ok_and(crate::auth::impersonation::is_impersonating);
+            .is_ok_and(crate::accounts::impersonation::is_impersonating);
         let assistant = match (member.as_ref(), &self.0.ai.assistant) {
             (Some(user), Some(assistant)) if !outside_tenant && !is_impersonating => {
                 assistant

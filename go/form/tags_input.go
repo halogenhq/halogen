@@ -34,7 +34,7 @@ type TagsInput struct {
 	color                  schema.Color
 	minItems               *int
 	maxItems               *int
-	processing             *int
+	processing             int
 	tagRules               []validation.Rule
 	reorderable            bool
 	reorderableWithButtons bool
@@ -46,7 +46,7 @@ type TagsInput struct {
 //
 //	form.NewTagsInput(&p.Tags).Suggestions("go", "rust")
 func NewTagsInput[V any](field *V) *TagsInput {
-	t := &TagsInput{processing: new(maxItemsForProcessing)}
+	t := &TagsInput{processing: maxItemsForProcessing}
 	t.field = newField(t, field)
 	t.textCleaning = textCleaning[*TagsInput]{self: t}
 
@@ -123,14 +123,7 @@ func (t *TagsInput) MaxItems(count int) *TagsInput {
 // MaxItemsForProcessing refuses a request of more than count tags before any
 // other rule reads them, in place of 500.
 func (t *TagsInput) MaxItemsForProcessing(count int) *TagsInput {
-	t.processing = new(count)
-
-	return t
-}
-
-// WithoutMaxItemsForProcessing reads a request however many tags it holds.
-func (t *TagsInput) WithoutMaxItemsForProcessing() *TagsInput {
-	t.processing = nil
+	t.processing = count
 
 	return t
 }
@@ -184,9 +177,7 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 		problems = append(problems, fmt.Errorf("the %s tags input collects a list, which its column, of type %s, can't hold: use a list column, such as a db.JSON[[]string], or NewSeparatedTagsInput", column.Column, column.Type))
 	}
 	var own []validation.Rule
-	if t.processing != nil {
-		own = append(own, itemsCap{max: *t.processing})
-	}
+	own = append(own, itemsCap{max: t.processing})
 	own = append(own, rule.List)
 	if t.minItems != nil {
 		own = append(own, rule.Min(*t.minItems))

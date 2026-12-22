@@ -296,29 +296,15 @@ pub mod option_density {
 pub mod option_light_only {
     use crate::models::User;
     use crate::policies::AdminPolicy;
-    use halogen::Panel;
+    use halogen::{Panel, ThemeMode};
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
         //#region panels/branding/light-only
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .without_dark_mode()
-        //#endregion panels/branding/light-only
-    }
-}
-
-pub mod option_without_theme_switcher {
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-    use halogen::{Panel, ThemeMode};
-    use halogen_react::React;
-    pub fn panel() -> Panel<User> {
-        //#region panels/branding/without-theme-switcher
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .default_theme_mode(ThemeMode::System)
+            .default_theme_mode(ThemeMode::Light)
             .without_theme_switcher()
-        //#endregion panels/branding/without-theme-switcher
+        //#endregion panels/branding/light-only
     }
 }
 

@@ -5,6 +5,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/react/ssr"
 
 	"shop/models"
 	"shop/policies"
@@ -14,7 +15,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
-		SSR()
+		SSR(ssr.Module())
 }
 
 //#endregion test-and-deploy/performance/server-rendering-panel

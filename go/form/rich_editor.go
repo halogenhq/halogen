@@ -73,8 +73,7 @@ type ToolbarButtonGroup struct {
 	labelKey *i18n.Label
 }
 
-// NewToolbarButtonGroup returns a dropdown named label, words or a catalog's
-// label, which reads in the request's locale, which holds tools:
+// NewToolbarButtonGroup returns a dropdown named label,, which holds tools:
 //
 //	form.NewToolbarButtonGroup("Heading", schema.RichEditorToolH2, schema.RichEditorToolH3).TextualButtons()
 func NewToolbarButtonGroup[T i18n.Words](label T, tools ...schema.RichEditorTool) *ToolbarButtonGroup {
@@ -132,7 +131,7 @@ type RichEditor struct {
 	field[*RichEditor]
 
 	toolbar [][]schema.RichEditorToolbarItem
-	// The catalog's labels of the toolbar's dropdowns, by their words.
+	// The labels of the toolbar's dropdowns, by their words.
 	toolbarKeys     messages.Labels
 	floating        map[string][]schema.RichEditorTool
 	textColors      []*richcontent.TextColor
@@ -214,9 +213,9 @@ func (e *RichEditor) ToolbarItems(groups ...[]ToolbarItem) *RichEditor {
 }
 
 // The toolbar's dropdowns, the merge tags and the custom blocks named in the
-// request's locale, where a catalog names some.
+// request's language.
 func (e *RichEditor) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
-	namedBlocks := slices.ContainsFunc(e.blocks, func(block richcontent.Block) bool { return !messages.IsWords(block.BlockLabel()) })
+	namedBlocks := len(e.blocks) > 0
 	if len(e.toolbarKeys) == 0 && len(e.mergeTagKeys) == 0 && !namedBlocks {
 		return nil
 	}
@@ -413,9 +412,8 @@ func (e *RichEditor) Mentions[R any](title string, searchable ...string) *RichEd
 }
 
 // MergeTags lets the user insert tags by typing {{ or from the merge tags
-// tool, schema.RichEditorToolMergeTags, each a form.Option of its name and
-// its label, words or a catalog's label, which reads in the request's
-// locale. The content stores a tag by its name and keeps only these; a
+// tool, schema.RichEditorToolMergeTags, each a form.Option of its name and its
+// label,. The content stores a tag by its name and keeps only these; a
 // renderer replaces each with its value.
 func (e *RichEditor) MergeTags(tags ...SelectOption) *RichEditor {
 	e.mergeTags, e.mergeTagKeys = make([]schema.MergeTag, len(tags)), nil
@@ -543,9 +541,10 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		editor.Extensions = append(editor.Extensions, extension.Name)
 	}
 	for _, color := range e.colors() {
-		problems = append(problems, color.Problems()...)
-		editor.TextColors = append(editor.TextColors, color.Schema())
-		rules.Colors = append(rules.Colors, color.Name())
+		offered, problem := color.BindTextColor()
+		problems = append(problems, problem)
+		editor.TextColors = append(editor.TextColors, offered)
+		rules.Colors = append(rules.Colors, offered.Name)
 	}
 	for _, tag := range e.mergeTags {
 		rules.MergeTags = append(rules.MergeTags, tag.Name)

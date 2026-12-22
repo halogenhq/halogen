@@ -171,8 +171,7 @@ impl<M, V> ExportColumn<M, V> {
         Self::of(Column::new(name, Some(RelationSource::of::<R>(value))))
     }
 
-    /// Sets the header, as words or a key of the application's [`Catalog`](crate::i18n::Catalog),
-    /// which defaults to the table column's label, or to the column's name, as in "Canonical url".
+    /// Sets the header, which defaults to the table column's label, or to the column's name, as in "Canonical url".
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.column.label = Some(label.into());
         self
@@ -246,14 +245,14 @@ impl<M, V> ExportColumn<M, V> {
         self
     }
 
-    /// Writes `prefix`, words or a catalog's key, which reads in the export's locale, before each cell's
+    /// Writes `prefix`, which reads in the export's locale, before each cell's
     /// text that isn't empty.
     pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
         self.column.prefix = Some(prefix.into());
         self
     }
 
-    /// Writes `suffix`, words or a catalog's key, which reads in the export's locale, after each cell's
+    /// Writes `suffix`, which reads in the export's locale, after each cell's
     /// text that isn't empty.
     pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
         self.column.suffix = Some(suffix.into());

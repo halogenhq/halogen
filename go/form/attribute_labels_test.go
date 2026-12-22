@@ -7,17 +7,18 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/schema"
 )
 
 // The panel's attribute map, as its Vietnamese translations give it.
-func inVietnamese() context.Context {
-	attributes := localize.Translations{localize.Attributes: {"vi": {"slug": "đường dẫn", "status": "trạng thái"}}}
+func inVietnamese(t *testing.T) context.Context {
+	t.Helper()
+	attributes := localize.Attributes{"vi": {"slug": "đường dẫn", "status": "trạng thái"}}
 
-	return localize.WithTranslations(i18n.WithLocale(context.Background(), "vi"), attributes)
+	return localize.WithAttributes(langtest.Words{}.In(t, "vi"), attributes)
 }
 
 func TestAFieldThatSetsNoLabelReadsThePanelsAttributeMap(t *testing.T) {
@@ -42,7 +43,7 @@ func TestAFieldThatSetsNoLabelReadsThePanelsAttributeMap(t *testing.T) {
 	if got, want := labels(bound.Schema.Components), []string{"Slug", "State", "Keywords"}; !slices.Equal(got, want) {
 		t.Errorf("the labels at boot are %q, not %q", got, want)
 	}
-	ctx := inVietnamese()
+	ctx := inVietnamese(t)
 	adjusted, err := bind.Adjust(ctx, bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)

@@ -28,24 +28,24 @@ csv = "1.4.0"
 halogen = { path = "../../halogen" }
 # The Backup plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`. It dumps
 # the database with the engine's own feature.
-halogen-backup = { git = "https://github.com/halogenhq/halogen-backup", branch = "main" }
+halogen-backup = { git = "https://github.com/halogenhq/halogen-backup", branch = "halogen-0-6" }
 # The house style of both panels, a crate of the workspace, as an application adds a published theme.
 halogen-forge-theme = { path = "themes/forge" }
 # The Health plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
-halogen-health = { git = "https://github.com/halogenhq/halogen-health", branch = "main" }
+halogen-health = { git = "https://github.com/halogenhq/halogen-health", branch = "halogen-0-6" }
 # The Media library plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
-halogen-media-library = { git = "https://github.com/halogenhq/halogen-media-library", branch = "main" }
+halogen-media-library = { git = "https://github.com/halogenhq/halogen-media-library", branch = "halogen-0-6" }
 # The Translatable plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
-halogen-translatable = { git = "https://github.com/halogenhq/halogen-translatable", branch = "main" }
+halogen-translatable = { git = "https://github.com/halogenhq/halogen-translatable", branch = "halogen-0-6" }
 # The Operations plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
-halogen-operations = { git = "https://github.com/halogenhq/halogen-operations", branch = "main" }
+halogen-operations = { git = "https://github.com/halogenhq/halogen-operations", branch = "halogen-0-6" }
 # The Permissions plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
-halogen-permissions = { git = "https://github.com/halogenhq/halogen-permissions", branch = "main" }
-halogen-react = { path = "../../halogen-react" }
+halogen-permissions = { git = "https://github.com/halogenhq/halogen-permissions", branch = "halogen-0-6" }
+halogen-react = { path = "../../halogen-react", features = ["ssr"] }
 # The Settings plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
-halogen-settings = { git = "https://github.com/halogenhq/halogen-settings", branch = "main" }
+halogen-settings = { git = "https://github.com/halogenhq/halogen-settings", branch = "halogen-0-6" }
 # The Tags plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
-halogen-tags = { git = "https://github.com/halogenhq/halogen-tags", branch = "main" }
+halogen-tags = { git = "https://github.com/halogenhq/halogen-tags", branch = "halogen-0-6" }
 # The Redirects plugin, a crate of the workspace, as an application adds a published plugin.
 halogen-redirects = { path = "plugins/redirects" }
 laravel-rust = { workspace = true, features = ["reverb"] }

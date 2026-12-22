@@ -8,7 +8,7 @@ use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::{Deserialize, Serialize};
 
-use crate::auth::multi_factor_authentication::{self as mfa, AppManagement};
+use crate::accounts::multi_factor_authentication::{self as mfa, AppManagement};
 use crate::form::Wording;
 use crate::http::handlers::multi_factor_challenge::{attempt, factor_changed, multi_factor_authentication};
 use crate::panel::AnyPanel;

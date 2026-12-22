@@ -97,7 +97,7 @@ You build the table with the same columns as any other. Pass it to your page tog
 The second argument of `NewSourceTable` chooses the key.
 :::
 
-Anyone who may open the page sees the table. Its rows have no pages or actions of their own. A source table can't use :rust[expanded rows or a summary you wrote yourself]:go[tabs, groups, reordering, cursor pagination, expanded rows or a summary you wrote yourself].
+Anyone who may open the page sees the table. Its rows have no pages or actions of their own. A source table can't use tabs, groups, reordering, cursor pagination, expanded rows or a summary you wrote yourself.
 
 A [built-in summary](summaries.md) adds up only the rows it has. It covers the whole list if one page holds every row.
 
