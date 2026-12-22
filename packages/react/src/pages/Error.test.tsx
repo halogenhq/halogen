@@ -54,6 +54,11 @@ describe('the error page', () => {
         expect(screen.getByRole('link', { name: 'Go to The Forge' }).getAttribute('href')).toBe('/write');
     });
 
+    it('leads to the root of a host that the panel serves whole', () => {
+        renderError({ path: '' }, { id: 1, name: 'Ada' });
+        expect(screen.getByRole('link', { name: 'Go to Dashboard' }).getAttribute('href')).toBe('/');
+    });
+
     it("says a member's message under the panel's title, with only the ways on in the page", () => {
         const error = { status: 403, message: 'Only editors publish posts.' };
         const { container, layout } = renderError({ navigation: drafts }, { id: 1, name: 'Ada' }, error);
