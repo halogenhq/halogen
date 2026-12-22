@@ -41,6 +41,21 @@ updates:
       go:
         patterns: ['*']
 
+  - package-ecosystem: composer
+    directory: /php
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    versioning-strategy: increase-if-necessary
+    # The lock file holds Laravel's minimum, which every pull request tests; full.yml tests its latest (D20).
+    ignore:
+      - dependency-name: laravel/framework
+    groups:
+      composer:
+        patterns: ['*']
+
   - package-ecosystem: npm
     directories: ['/', '/rust/examples/demo/deploy/cloudflare']
     schedule:

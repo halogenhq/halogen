@@ -1,0 +1,73 @@
+---
+title: Project Status
+description: Find out who maintains Halogen, how changes are checked, what the security reviews found and what is still missing.
+type: explanation
+related:
+  - prologue/support-policy
+  - prologue/release-notes
+  - production/security
+  - prologue/contributing
+---
+
+## Introduction
+
+Before your team builds on Halogen, you may want to know who stands behind it. This page answers that, and links to where you can check each answer.
+
+## Who maintains it
+
+Halogen has one maintainer, who decides what goes in and approves each release. There is no company behind it. The [list of contributors](https://github.com/halogenhq/halogen/graphs/contributors) shows who has committed.
+
+AI agents write much of the code, the tests and this documentation. The maintainer directs them. The [instructions they follow](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and the [reasons for each decision](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md) are in the repository.
+
+## How a change is checked
+
+Changes land through pull requests, which anyone can read. Each one runs the lints and tests of the areas it touches:
+
+- Rust and Go answer the same HTTP requests in the tests, and their builders are compared with the same [stored output](https://github.com/halogenhq/halogen/tree/main/conformance).
+- The code samples on these pages come from [two example stores](../getting-started/index.md#example-apps), which are built and tested too.
+- The browser suite, with its accessibility checks, runs before a release. A pull request runs it only on request.
+
+Most pull requests merge once their checks pass. The maintainer may also merge sooner, and does so at times. The checks then run on the merged code.
+
+No second person has to approve a change. If your rules ask for that, Halogen doesn't meet them. You may read the [merged pull requests](https://github.com/halogenhq/halogen/pulls?q=is%3Apr+is%3Amerged) to judge for yourself.
+
+A release has to pass more: every supported database, the browser suite, and a first installation in a fresh application. The [release workflow](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) then waits for the maintainer's approval.
+
+## What the security reviews found
+
+The project reviews its own security, and the [notes of those reviews](https://github.com/halogenhq/halogen/blob/main/roadmap/phases/p36-release-hardening.md) are public. The repository has no report from an outside auditor.
+
+There are eight [published advisories](https://github.com/halogenhq/halogen/security/advisories) up to version 0.5.1, all rated moderate. They concern the Rust packages before 0.5.0, the first release for Go:
+
+| What went wrong | Advisories | Fixed in |
+|---|---|---|
+| Users who may open a record could read values that the application hides from them | [GHSA-96w2-q767-c8qm](https://github.com/halogenhq/halogen/security/advisories/GHSA-96w2-q767-c8qm), [GHSA-x2j2-5hpq-p2w2](https://github.com/halogenhq/halogen/security/advisories/GHSA-x2j2-5hpq-p2w2) | 0.4.1, 0.5.0 |
+| A table over a custom source showed HTML that wasn't cleaned | [GHSA-cwc6-8xxg-x63c](https://github.com/halogenhq/halogen/security/advisories/GHSA-cwc6-8xxg-x63c) | 0.4.1 |
+| Access tokens, OAuth clients and AI clients reached or learned more than they should | [GHSA-2mph-pvpr-vgxg](https://github.com/halogenhq/halogen/security/advisories/GHSA-2mph-pvpr-vgxg), [GHSA-c7qq-r7rq-f34x](https://github.com/halogenhq/halogen/security/advisories/GHSA-c7qq-r7rq-f34x), [GHSA-6mp2-65vx-9f9r](https://github.com/halogenhq/halogen/security/advisories/GHSA-6mp2-65vx-9f9r) | 0.5.0 |
+| Anyone could make the server fetch a public HTTPS address | [GHSA-r88r-523q-6pjm](https://github.com/halogenhq/halogen/security/advisories/GHSA-r88r-523q-6pjm) | 0.5.0 |
+| Rate limits could be avoided over IPv6 | [GHSA-v92p-8rq4-jjxv](https://github.com/halogenhq/halogen/security/advisories/GHSA-v92p-8rq4-jjxv) | 0.5.0 |
+
+Not every security fix has an advisory. The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists them all, under **Security** for each release.
+
+If you find a hole, [report it privately](support-policy.md#security-policy). The [support policy](support-policy.md) says which versions receive fixes.
+
+## If the maintainer stops
+
+No successor is named. This is what you would still have:
+
+- **The code.** Halogen has the [MIT license](https://github.com/halogenhq/halogen/blob/main/LICENSE.md), so you may fix it, change it and publish your own version. The tests, these pages and the release workflow are in the same repository.
+- **The running panel.** It is part of your application, which also serves its frontend. No page of the panel calls a server of ours, and there is no license key to check.
+- **Your data.** It stays in your own database, in your own tables.
+
+You wouldn't receive fixes any more, or a version for the next release of Laravel. Each minor release of Halogen [runs on one of Laravel](support-policy.md#laravel-versions), so you would have to do that work yourself.
+
+A few features do reach other servers, and only if you use them. The [assistant](../ai-and-api/assistant.md) calls the AI provider you choose. The `halogen:doctor` command downloads a list of plugin problems from GitHub when you [ask for it](../production/health-checks.md#running-the-checks-in-a-release).
+
+## What isn't there yet
+
+- **Version 1.0.** Until then, a minor release may break your code. Its [upgrade guide](upgrade/index.md) tells you what to change.
+- **Many users.** Halogen's first release came out in December 2026, and few teams outside the project are known to use it. You may be the first to meet a problem.
+- **A reliable nightly run.** Each night, the full set of checks runs on the development branch, and it often fails. Look at its [latest results](https://github.com/halogenhq/halogen/actions/workflows/ci.yml?query=event%3Aschedule).
+- **A measured edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
+
+The [roadmap](https://github.com/halogenhq/halogen/blob/main/roadmap/README.md) shows what comes next, and what has to happen before 1.0.

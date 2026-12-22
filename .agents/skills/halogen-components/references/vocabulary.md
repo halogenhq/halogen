@@ -56,7 +56,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | infolist | The entries and layouts on a record's View page | detail view, show page |
 | column | A value a table shows for each record | field, cell, attribute |
 | table column | A heading and presentation in a repeater or repeatable entry, declared with `TableColumn` | repeater column |
-| model column | A typed model member such as `Post::title` or a pointer to a probe's field such as `&p.Title` | attribute, property, key |
+| model column | A typed model member such as `Post::title` or a pointer to a probe's field such as `&p.Title`. In PHP, a property read from `Columns`, such as `$post->title` | attribute, property, key |
 | probe | The zero value whose field addresses identify Go model columns or input members | template, dummy, instance |
 | option group | A heading and the choices under it in a select or checkbox list | category, section |
 | filter | A table control that narrows the matching records | scope, condition |
@@ -182,17 +182,17 @@ A secret stays plain text in memory and JSON. A page store or action handler enc
 
 Name the setter for what it takes. A caller should be able to tell where a rule runs.
 
-| Rust | Go | Meaning |
-|---|---|---|
-| `x(value)` | `X(value)` | Sets fixed data, as in `max_length(120)` |
-| `x()` | `X()` | Turns a setting on, as in `searchable()` |
-| `without_x()` | `WithoutX()` | Turns a default off, as in `without_grammarly()` |
-| `x_on(operation)` | `XOn(operation)` | Applies on the server for an `Operation`, as in `hidden_on(Operation::Edit)` |
-| `x_when(expression)` | `XWhen(expression)` | Evaluates form state in the browser and on the server, as in `visible_when` |
-| `x_with(closure)` | `XFunc(function)` | Runs on the server, as in `label_with`, `default_with`, `query_with` and `provider_with` |
-| `x_with_options(closure)` | `XOptionsFunc(function)` | Passes export or import dialog options last, as in `state_with_options` and `StateOptionsFunc` |
-| `x_for(ability)` | `XFor(ability)` | Asks a plain or named ability on the server, as in `visible_for(ability!(ProductPolicy::view_cost))`, `VisibleFor(ViewCost)` and `share_screens_for` |
-| `x_from(size)` | `XFrom(size)` | Applies from a container width upwards, as in `visible_from` |
+| Rust | Go | PHP | Meaning |
+|---|---|---|---|
+| `x(value)` | `X(value)` | `x($value)` | Sets fixed data, as in `max_length(120)` |
+| `x()` | `X()` | `x()` | Turns a setting on, as in `searchable()` |
+| `without_x()` | `WithoutX()` | `withoutX()` | Turns a default off, as in `without_grammarly()` |
+| `x_on(operation)` | `XOn(operation)` | `xOn($operation)` | Applies on the server for an `Operation`, as in `hidden_on(Operation::Edit)` |
+| `x_when(expression)` | `XWhen(expression)` | `xWhen($expression)` | Evaluates form state in the browser and on the server, as in `visible_when` |
+| `x_with(closure)` | `XFunc(function)` | `xUsing($closure)` | Runs on the server, as in `label_with`, `default_with`, `query_with` and `provider_with` |
+| `x_with_options(closure)` | `XOptionsFunc(function)` | `xWithOptionsUsing($closure)` | Passes export or import dialog options last, as in `state_with_options` and `StateOptionsFunc` |
+| `x_for(ability)` | `XFor(ability)` | `xFor('ability')` | Asks a plain or named ability on the server, as in `visible_for(ability!(ProductPolicy::view_cost))`, `VisibleFor(ViewCost)` and `share_screens_for` |
+| `x_from(size)` | `XFrom(size)` | `xFrom($size)` | Applies from a container width upwards, as in `visible_from` |
 
 A flag takes no boolean. Offer both choices when the panel sets a default, as with `trim()` and `without_trim()`. Use an enum for several choices. A macro argument may be a literal boolean.
 
@@ -313,3 +313,16 @@ These declarations belong to the named branches. Check the target branch before 
 | Manager over a nested resource (`feat/nested-resource-manager`) | `RelationManagers::resource::<AgendaItemResource>()` reuses the nested resource. `resource_with` configures its manager | `halogen.NewResourceRelationManager(agenda)` takes the nested resource value |
 | Manager visibility (`feat/nested-resource-manager`) | `RelationManager::hidden_on(Operation::Edit)` omits the manager on Edit. Only Edit and View have managers | `HiddenOn(schema.OperationEdit)` applies to ordinary and resource managers |
 | Shared join-row values (`p28/pivot-data`) | `Select::pivot_data` takes values convertible to `JoinValues<J>` for the relation's join row | `PivotData` takes a struct of columns. Both implementations write the same values on every added or retained link |
+
+## Where PHP's shape differs
+
+An Eloquent model declares no columns, and PHP has no reference to a property. PHPStan checks a declaration through Halogen's extension, and the boot check lists what the models and the tables contradict.
+
+| Concept | Rust | PHP and reason |
+|---|---|---|
+| Panel registration | `Panel::new` in the application's packages | A provider that extends `PanelProvider`, whose `panel()` returns `Panel::make('admin')`. A Laravel PHP host registers everything through providers |
+| Constructors | `TextInput::new`, `Select::relationship` | `TextInput::make`, as Laravel's `Validator::make`. A named constructor keeps its name |
+| Model column | `TextInput::new(Product::name)` | `TextInput::make($product->name)`. `form` and `table` take a `Columns` of the model, which reads no record |
+| Related column | `TextColumn::relationship(Order::customer, Customer::name)` | `TextColumn::relationship($order->customer->name)`. One path names both, so the relation and the column can't disagree |
+| Server closures | `label_with` | `labelUsing`, Laravel PHP's suffix |
+| Enums | `Operation::Edit` | `Operation::Edit`, a backed enum in `Halogen\Schema` |

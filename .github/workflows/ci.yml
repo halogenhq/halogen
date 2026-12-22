@@ -3,7 +3,7 @@ name: ci
 # The checks of every pull request and of every push to main and to a release branch, reported by the `ci` job, the
 # only required check (D73). A pull request runs the jobs of the areas it changes; a push runs them all. Each night on
 # main, each push to a release branch and a dispatch with `full` add the full matrix (full.yml), so a night tests what a
-# release waits for through `ci`, on one commit. rust.yml and go.yml hold each language's jobs.
+# release waits for through `ci`, on one commit. rust.yml, go.yml and php.yml hold each language's jobs.
 
 on:
   pull_request:
@@ -41,6 +41,8 @@ jobs:
       cargo: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.cargo == 'true' }}
       go: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.go == 'true' }}
       gomod: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.gomod == 'true' }}
+      php: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.php == 'true' }}
+      composer: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.composer == 'true' }}
       docs: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.docs == 'true' }}
     steps:
       # The copies carry the docs and feed every backend's tests, so every change but the roadmap's and CI's own runs the
@@ -65,6 +67,7 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/workflows/e2e.yml'
               - '.github/workflows/go.yml'
+              - '.github/workflows/php.yml'
               - '.github/workflows/rust.yml'
               - '.github/actions/**'
             # What Rust's tests read, the copies of the frontend among them; `cargo`, what its lints read.
@@ -91,6 +94,19 @@ jobs:
               - 'rust/examples/demo/resources/**'
               - 'rust/examples/demo/vite.halogen.config.ts'
               - 'rust/halogen-react/stubs/**'
+            composer:
+              - 'php/**'
+            # What PHP's tests read in place, and the sources of its copies.
+            php:
+              - 'php/**'
+              - 'contract/**'
+              - 'conformance/contract/**'
+              - 'conformance/corpus/**'
+              - 'conformance/vectors/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'scripts/**'
             docs:
               - 'docs/**'
               - '**/README.md'
@@ -253,6 +269,24 @@ jobs:
       round: test
       lint-shop: ${{ needs.changes.outputs.gomod == 'true' }}
 
+  php-lint:
+    needs: changes
+    if: needs.changes.outputs.composer == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/php.yml
+    with:
+      round: lint
+
+  php-test:
+    needs: [changes, frontend]
+    if: ${{ !cancelled() && needs.changes.outputs.php == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/php.yml
+    with:
+      round: test
+
   # The links of the docs, the READMEs, the changelog and the community files, offline (full.yml checks the web's), and
   # each language's rendering of the pages: their structure, includes and anchors, which lychee can't read from the
   # site's custom heading IDs or the language blocks.
@@ -275,7 +309,7 @@ jobs:
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
             'docs/**/*.md' README.md CHANGELOG.md .github/SECURITY.md .github/CONTRIBUTING.md
-            contract/README.md conformance/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
+            contract/README.md conformance/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md php/README.md
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
             rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
             go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
@@ -345,6 +379,8 @@ jobs:
       - rust-test
       - go-lint
       - go-test
+      - php-lint
+      - php-test
       - docs
       - e2e
       - full
@@ -355,5 +391,5 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           allowed-skips: >-
-            frontend, rust-lint, rust-test, go-lint, go-test, docs, e2e, full
+            frontend, rust-lint, rust-test, go-lint, go-test, php-lint, php-test, docs, e2e, full
           jobs: ${{ toJSON(needs) }}

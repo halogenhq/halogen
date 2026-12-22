@@ -18,6 +18,7 @@ Each implementation has its own directory, toolchain and guide. **Read a languag
 |---|---|---|---|---|
 | [Laravel Rust](https://laravel.com/rust) | [`rust/AGENTS.md`](rust/AGENTS.md) | `rust` | The crate `laravel-rust` | The crates `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react` |
 | [Laravel Go](https://laravel.com/go) | [`go/AGENTS.md`](go/AGENTS.md) | `go` | The module `go.laravel.com` | The module `halogenhq.dev/halogen` |
+| [Laravel PHP](https://laravel.com/php), unpublished | [`php/AGENTS.md`](php/AGENTS.md) | `php` | The package `laravel/framework` | The package `halogenhq/halogen` |
 
 Another language joins with a row here and a directory that holds its `AGENTS.md` and a `CLAUDE.md` of one line, `@AGENTS.md`. Claude Code reads a nested guide through that import, once it opens a file beside it. Codex joins the guides from the root to the directory it starts in and drops what passes 32 KiB, so keep this file and any one language's under that together.
 
@@ -98,7 +99,7 @@ Check formatting, lints and types for the areas you touched. Catching a failure 
 
 The only required check is `ci`. Auto-merge lands the pull request when it passes (D72, D73).
 
-- **Each language's jobs** are in a workflow of its name, such as `rust.yml`, which the workflows below call with a round: `lint`, `test`, `full`, `laravel` or `bench`. Another language adds its file and a call for each round.
+- **Each language's jobs** are in a workflow of its name, such as `rust.yml`, which the workflows below call with a round: `lint`, `test`, `full`, `laravel` or `bench`. PHP has the first three. Another language adds its file and a call for each round.
 - **Pull requests** run the jobs for the affected areas. The frontend job builds the copies used by every backend job. Each language runs its lints and its tests, with its Forge on the engines that its guide names. The docs job checks links and pages.
 - **Pushes to `main`** run every job, one run at a time. Never cancel a run on `main`. Let it finish so its result tells us whether `main` is sound. The most recent push runs next.
 - **The `e2e` label** adds the browser suite and a trace against every Forge on PostgreSQL.

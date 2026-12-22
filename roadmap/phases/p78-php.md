@@ -1,6 +1,6 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** next, once 0.6.0 is out (D91). No Halogen release for Rust or Go waits for it.
+- **Status:** PH0 started: T78.2 to T78.4 are done, T78.1 in part. The rest is next, once 0.6.0 is out (D91). No Halogen release for Rust or Go waits for it.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
@@ -50,7 +50,7 @@ D86 puts PHP's package in `php/`, beside `rust/` and `go/`, as Go's module is `g
 
 - **One package.** Composer has no workspaces and no package inside a package, so the renderers are namespaces of `halogenhq/halogen`, as they are packages of Go's module, and a host selects one with `->renderer(React::class)`.
 - **What ships:** `php/.gitattributes` marks `examples/` and `tests/` `export-ignore`, so the archive that Packagist serves holds the package alone.
-- **The applications** require the package through a path repository to `../..`, which symlinks it, as Filament Neo's demo does. They commit `composer.lock`; the package doesn't.
+- **The applications** require the package through a path repository to `../..`, which symlinks it, as Filament Neo's demo does. They commit `composer.lock`, and so does the package, for its own CI (`roadmap/spike/s7-php.md`).
 - **Tools:** Pint, PHPStan and Larastan, as development dependencies of the package and each application.
 - **The neutrality boundary (D57)** covers `php/` but `php/react`, `php/README.md` and `php/examples`.
 - **The copies** are entries of `scripts/copies.json` (T79.3): `contract/v1`, the catalogs, the icons' drawings, the development server's `server.json` and `docs.json`, the theme's contrast and contract files and the plugin stubs into `php/resources/` and `php/stubs/`, the bundle and stubs into `php/react/`, and The Forge's script into `php/examples/demo`, each written by whoever writes the Rust and Go copies of the same source.
@@ -58,17 +58,18 @@ D86 puts PHP's package in `php/`, beside `rust/` and `go/`, as Go's module is `g
 
 ## Declarations
 
-Eloquent declares no columns: they live in the database and its migrations. PHP has no reference to a property. So a PHP field names its column as Laravel's own APIs do, by string, and Halogen checks the string three times.
+Eloquent declares no columns: they live in the database and its migrations. PHP has no reference to a property. So `form()` and `table()` take a `Columns` of the model, and a field names its column by reading it, as `$post->title` or `$post->author->name` (D92, [S7](../spike/s7-php.md)). Halogen checks that name three times.
 
 | Check | When | Against |
 |---|---|---|
-| **Analysis** | In the host's PHPStan run | Halogen's PHPStan rules over Larastan's model properties, which Larastan reads from the migrations. A resource names its model through a generic (`@extends Resource<Post>`), a relation's model comes from Larastan's relation generics, and actions, pages and enums are class-strings (`suffixAction(Publish::class)`, D26) |
+| **Analysis** | In the host's PHPStan run | The types that Halogen's PHPStan extension gives `$post->title`, from Larastan's model properties, which it reads from the migrations, against each builder's `@param`. A resource names its model through a generic (`@extends \Halogen\Resource<Post>`), a relation's model comes from Larastan's relation generics, and actions, pages and enums are class-strings (`suffixAction(Publish::class)`, D26) |
 | **Boot** | In debug mode, on the boot that builds a resource, and in `halogen:cache`, which `php artisan optimize` runs through `optimizes()` and which refuses to cache a panel with problems | What the model declares in PHP: its casts, its relation methods (one called builds a `Relation` and runs no query), accessors, enums, and the abilities of its policy (`visibleFor('viewFee')` against `PostPolicy`) |
 | **Schema** | In the host's tests (`Halogen\Testing`'s `assertPanelBoots()`) and in `halogen:doctor` | The migrated database's columns and types, through `Schema::getColumns()` |
 
 - **Problems are collected,** as Go's builders do: the panel throws one exception that lists them all, rather than stopping at the first.
 - **The extension ships in `halogenhq/halogen`,** loaded by `phpstan/extension-installer` from `extra.phpstan.includes`, as Carbon ships its own inside `nesbot/carbon`. PHPStan stays out of Halogen's runtime requirements.
-- **Rejected:** strings with no check (Filament's), typed or hooked properties on each model (they hide Eloquent's attributes), `#[Column]` attributes (a second schema that drifts from the migrations), generated column classes (a generated map, which AGENTS.md rules out), and a probe closure (Eloquent's `__get` can't record a name without a subclass of every model).
+- **A host needs** PHPStan at level 5 or higher and `parseModelCastsMethod: true`, which `halogen:install` writes and `halogen:doctor` checks.
+- **Rejected:** strings, with a rule or without (S7 has the comparison), typed or hooked properties on each model (they hide Eloquent's attributes), `#[Column]` attributes (a second schema that drifts from the migrations) and generated column classes (a generated map, which AGENTS.md rules out).
 - **The docs say it plainly.** Rust checks a column at compile time, Go at boot, and PHP in analysis, at boot and in tests. `reference/compile-errors` gives the PHP messages of each check verbatim.
 
 ## Names
@@ -96,7 +97,7 @@ Eloquent declares no columns: they live in the database and its migrations. PHP 
 
 ## Wire types
 
-- **`final readonly class`** for each of the contract's `$defs` and backed enums for its enums, written by hand as Rust's serde types and Go's are, each with `jsonSerialize()` and a named constructor from decoded JSON. `Halogen\Schema\Icon` is written from `icons.schema.json` by the package's generator, as `go generate` writes `icons.go`, and CI checks it.
+- **`final readonly class`** for each of the contract's `$defs` and backed enums for its enums, written by hand as Rust's serde types and Go's are, each with `jsonSerialize()` and, where a request sends one, a named constructor from decoded JSON. `Halogen\Schema\Icon` is written from `icons.schema.json` by the package's generator, as `go generate` writes `icons.go`, and CI checks it.
 - **Absent and `null`:** a field that may be absent or `null` is `T|null|Absent`, with a one-case enum `Absent` that `jsonSerialize()` leaves out.
 - **JSON traps,** each caught by a round trip of the corpus:
   - an empty PHP array encodes as `[]` where the contract wants `{}`;
@@ -109,8 +110,8 @@ Eloquent declares no columns: they live in the database and its migrations. PHP 
 ## The bundle and the panel's stack
 
 - **A route by default.** The panel serves `dist/` from the package at the path that Rust and Go use, hashed and immutable, as Livewire serves its script. A host needs no Node, no publish step and no Vite.
-- **Publishing for a web server or a CDN:** `vendor:publish --tag=laravel-assets` copies the bundle to `public/vendor/halogen`, and the skeleton's `post-update-cmd` republishes it on each `composer update`. `halogen:doctor` reports a published copy whose hash isn't the package's.
-- **The root view** is the package's Blade view. It writes the import map and the `modulepreload` links from the bundle's manifest, with the request's nonce, as Rust's and Go's root views do.
+- **Publishing for a web server or a CDN:** `vendor:publish --tag=laravel-assets` copies the bundle to `public/vendor/halogen-react`, the path that the route answers at, and the skeleton's `post-update-cmd` republishes it on each `composer update`. `halogen:doctor` reports a published copy whose hash isn't the package's.
+- **The root view** is the package's Blade view. It writes the `modulepreload` links from the bundle's manifest, with the request's nonce, as Rust's and Go's root views do, and the import map on a panel with asset modules (T78.23).
 - **The nonce** comes from Halogen's CSP middleware, which hands it to `Vite::useCspNonce()`, so a host's own tags on a custom page carry it.
 - **Halogen's own stack.** The panel's routes run its own middleware group: Laravel's cookie, session, error-sharing, request-forgery and binding middleware, then Halogen's. They never run the host's `web` group, whose `HandleInertiaRequests` would set another root view and asset version (LG1's 409).
 - **Inertia:** Halogen's middleware extends `Inertia\Middleware`, with its root view and a `version()` that hashes the bundle and the host's theme. Its props use inertia-laravel 3's `optional`, `defer`, `merge`, `once`, `scroll` and `live`.
@@ -184,7 +185,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **PHP's own pages** keep the shared slugs:
   - `getting-started/installation` (`composer require`, `halogen:install`);
   - `reference/compile-errors` (the three checks' messages);
-  - `getting-started/coming-from-filament`, which maps Filament's PHP API to Halogen's: `make()` and string names in both, `xUsing` against Filament's overloads, abilities by name, an Inertia SPA with a prebuilt bundle against Livewire.
+  - `getting-started/coming-from-filament`, which maps Filament's PHP API to Halogen's: `make()` in both, `$post->title` against Filament's strings, `xUsing` against Filament's overloads, abilities by name, an Inertia SPA with a prebuilt bundle against Livewire.
 - **The site** lists PHP once it ships (D85), in its language switch, install commands and docs. The site's repository is the maintainer's.
 
 ## The Forge and Shop in PHP
@@ -246,10 +247,10 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T78.1 | **The layout, the tools and CI.** See the notes below. | `php/**` (created), `.github/workflows/php.yml` (created) and its callers, `scripts/copies.json`'s PHP entries, AGENTS.md, `php/AGENTS.md` (created), `.agents/skills/writing-halogen-php-packages/**` (created), `vocabulary.md` | todo |
-| T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | todo |
-| T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | todo |
-| T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | todo |
+| T78.1 | **The layout, the tools and CI.** See the notes below. | `php/**` (created), `.github/workflows/php.yml` (created) and its callers, `scripts/copies.json`'s PHP entries, AGENTS.md, `php/AGENTS.md` (created), `.agents/skills/writing-halogen-php-packages/**` (created), `vocabulary.md` | in part, see the notes |
+| T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | done but for the select of codes, see the notes |
+| T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | done |
+| T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | done |
 | T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | todo |
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | todo |
 | T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` (`php`, unused until T78.43) | todo |
@@ -308,25 +309,46 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **AGENTS.md** gains PHP's row in each of its tables, and `php/AGENTS.md` holds PHP's commands, names and rules (D86), each rewritten whole.
 - **The vocabulary** gains the PHP column and "Where PHP's shape differs", from the Names section above.
 
+- **Done:** the package, its tools, `php.yml` with its callers, `php/AGENTS.md` and the vocabulary. A pull request tests the versions of `composer.lock` on PHP 8.4. The full round tests the oldest versions on 8.4 and the latest on 8.6.
+- **Left:** `writing-halogen-php-packages`, which waits for the panel (T78.5); PHP's entries in `scripts/copies.json`, each with the first task that ships its copy; and PHP in `laravel.yml` and `bench.yml`, which need an application.
+- **Boost's skills** are templates for an application, chosen by its packages, and the skeleton ships none. `php/` carries none.
+
 **T78.2 notes**
 - **The corpus and the presence cases** validate under Opis and Ajv with the same verdicts. A disagreement fails the suite and names the keyword.
 - **The wire types** of PH1's page props round-trip every corpus file and presence case that they cover, byte for byte after a canonical sort, with numbers compared as numbers.
 - **The vectors:** the naming rule against `names.json`, the expressions and field states, `ability-names.json`, `stored-names.json` and `averages.json`, each read by a Pest dataset.
 - **The data keys:** `php` joins the lists of languages that T79.3 gives the HTTP cases' schema and the development server's cases.
 
+- **Done: the wire types.** Every definition of `contract/v1` has a class, an enum or an interface in `Halogen\Schema`, is a type that PHP has, or is in `Definitions::UNTYPED` with its reason. The suite compares each class's properties with its definition, and round-trips samples written from every schema, the corpus and the presence cases.
+- **The paginators have no type of Halogen's.** Laravel's own write the four shapes, which the suite checks, so a page's `records` takes Laravel's paginator contracts.
+- **Done: the vectors** of names, labels, ability names, stored names, averages, stat ranges, expressions, field states, icon search, icon sets and validation messages.
+- **Left: `codes.json` and `code-cases.json`,** which ask for a select of codes, its boot and its writes (T78.9). An ability whose PHP method is in camel case and whose wire name is in snake case takes its conversion with the policies (T78.5).
+- **Plurals** come from Laravel's `Str::plural()`, which passes every case. A host that calls `Pluralizer::useLanguage()` changes the slugs that Halogen derives, so T78.5 decides whether to ask Doctrine's English rules directly.
+- **Opis against Ajv:** 54,487 verdicts on the cases and on broken copies of them (a value set to null, removed, retyped, or an unknown property added) had no disagreement. That ran once, in a scratch directory. In CI each validator accepts the same cases in its own suite, so a disagreement on a case fails one of them.
+- **Reading JSON** is the tests' alone. The types have no named constructor from JSON until a request needs one.
+- **Later:** PHP's steps in `contract/README.md`, with the copy of `contract/v1` that the test kit ships (T78.5).
+
 **T78.3 notes**
 - **The spike** builds, in a scratch app with a `Post` model, its migration and its policy: a resource with a text input, a select over a relation, a column and an ability.
 - **It proves each check:**
-  - a PHPStan rule that reports a misspelt column, a column of the wrong type for its builder and a relation of the wrong kind, over Larastan's model properties;
+  - an analysis that reports a misspelt column, a column of the wrong type for its builder and a relation of the wrong kind, over Larastan's model properties;
   - the boot check of casts, relations and abilities, with all problems in one exception;
   - `assertPanelBoots()` against the migrated database.
 - **It measures** the cost of building the resource on a request under PHP-FPM, against the boot under Octane.
-- **It records** in `roadmap/spike/s7-php.md`: what each check catches, what it misses, and what the rule needs from Larastan's public API. If the analysis can't be built on PHPStan's and Larastan's documented extension points, the docs say that PHP checks at boot and in tests, and the record says why.
+- **It records** in `roadmap/spike/s7-php.md`: what each check catches, what it misses, and what the analysis needs from Larastan's public API. If the analysis can't be built on PHPStan's and Larastan's documented extension points, the docs say that PHP checks at boot and in tests, and the record says why.
 
 **T78.4 notes**
 - **The login page** of a scratch app draws from the package's `dist/` with no Node, under a strict CSP, from the route and from a published copy.
 - **The panel's routes** take Halogen's own middleware group, and a host's `HandleInertiaRequests` in `web` doesn't touch them: an HTTP case visits the panel with both installed and gets no 409.
 - **The renderer** is selected with `->renderer(React::class)`, as `.renderer::<React>()` and `.Renderer(react.New())` select it.
+
+- **Done.** A scratch Laravel 13.49 application drew the login page in Chromium from the route and from a published copy, with routes cached, no Node, no violation of the policy and no console error. The suites cover the rest: `php/tests/Http` on a small bundle of its own, and `php/react/tests` on the renderer's.
+- **A host registers a panel** with a provider that extends `Halogen\PanelProvider`, whose `panel()` returns the `Panel`. The provider registers the routes, the middleware group `halogen.{id}` and the published files.
+- **`ASSET_URL`'s origin** joins the policy's styles and fonts, since the page loads the bundle from there.
+- **The host's `inertia.ssr` and `inertia.pages` settings** are off for a panel's request: its server renders no page of the panel and has no file of one.
+- **The bundle's hash** reads five files on each request and its manifest on each document, about 9 ms for the whole login page on the maintainer's Mac. T78.27 measures it under load.
+- **For T78.5:** the login's `POST`, the guest check and the error page. Symfony adds a scope to `Cache-Control`, so a revalidated file goes out as `no-cache, public`, and the cases in `conformance/http/assets` that expect `no-cache` take a `php` entry.
+- **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the host's translations and the user's locale (T78.11), the import map (T78.23), the shell and the login form that the page paints before the bundle runs (T78.42), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
 
 **T78.7 notes**
 - **The domain, the seed and the personas** of the Rust Forge, by `Role`. The seed gives the same keys, so each HTTP case's records are the same.
@@ -423,7 +445,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | The PHP floor | 8.4, by D76's dependencies and Laravel 14, with D20 amended |
 | Laravel PHP's majors | One major per Halogen minor, with a floor minor, and a major starts a Halogen minor (D75) |
 | MCP in PHP | `laravel/mcp` for both servers, amending D68, since `mcp/sdk` is experimental |
-| The declarations | Strings checked in analysis, at boot and in tests |
 | The constructor | `make()` |
 | The closure suffix | `Using` |
 | A plugin's PHP package | A root `composer.json` into `php/`, with no split |

@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+use Carbon\CarbonImmutable;
+use Halogen\Form\Condition;
+use Halogen\Form\FieldStates;
+use Halogen\Form\FormValues;
+use Halogen\Icons\IconSearch;
+use Halogen\Icons\IconSet;
+use Halogen\Schema\Absent;
+use Halogen\Schema\Expr;
+use Halogen\Schema\FieldBase;
+use Halogen\Support\AbilityName;
+use Halogen\Support\Name;
+use Halogen\Support\StoredName;
+use Halogen\Table\Average;
+use Halogen\Tests\Contract\Contract;
+use Halogen\Tests\Contract\Definitions;
+use Halogen\Tests\Contract\Reader;
+use Halogen\Widgets\StatRange;
+
+/** @return array<string, mixed> */
+function vectors(string $file): array
+{
+    /** @var array<string, mixed> */
+    return json_decode((string) file_get_contents(Contract::root()."/conformance/vectors/{$file}.json"), true, flags: JSON_THROW_ON_ERROR);
+}
+
+/** @return Closure(): iterable<string, array{array<string, mixed>}> */
+function vectorCases(string $file, string $list, string $label): Closure
+{
+    return function () use ($file, $list, $label): iterable {
+        /** @var list<array<string, mixed>> $cases */
+        $cases = vectors($file)[$list];
+        foreach ($cases as $index => $case) {
+            yield $index.' '.mb_strimwidth((string) json_encode($case[$label], JSON_UNESCAPED_UNICODE), 0, 90, '...') => [$case];
+        }
+    };
+}
+
+function condition(mixed $expr): Expr|Absent
+{
+    if ($expr === null) {
+        return Absent::Property;
+    }
+    $condition = Reader::read('Expr', json_decode((string) json_encode($expr)));
+    assert($condition instanceof Expr);
+
+    return $condition;
+}
+
+/** @return list<string> */
+function moments(CarbonImmutable ...$moments): array
+{
+    return array_map(fn (CarbonImmutable $moment): string => $moment->format('Y-m-d\TH:i:s\Z'), array_values($moments));
+}
+
+it('derives a wire ID, a title, a slug and the labels', function (array $case) {
+    /** @var array{name: string} $case */
+    $name = new Name($case['name']);
+
+    expect([
+        'name' => $case['name'],
+        'id' => $name->id(),
+        'title' => $name->title(),
+        'slug' => $name->slug(),
+        'modelLabel' => $name->modelLabel(),
+        'pluralModelLabel' => $name->pluralModelLabel(),
+        'navigationLabel' => $name->navigationLabel(),
+    ])->toBe($case);
+})->with(vectorCases('names', 'cases', 'name'));
+
+it('derives a key from a label', function (array $case) {
+    /** @var array{label: string, key: string} $case */
+    expect((new Name($case['label']))->id())->toBe($case['key']);
+})->with(vectorCases('names', 'labels', 'label'));
+
+it('names an ability', function (array $case) {
+    /** @var array{go: array{owner: string, method: string}, name: ?string, reason?: string} $case */
+    $of = fn (): string => AbilityName::of($case['go']['owner'], $case['go']['method']);
+
+    if ($case['name'] === null) {
+        expect($of)->toThrow(InvalidArgumentException::class, $case['reason'] ?? '');
+    } else {
+        expect($of())->toBe($case['name']);
+    }
+})->with(vectorCases('ability-names', 'cases', 'go'));
+
+it('stores a name in 255 characters', function (array $case) {
+    /** @var array{name: string, stored: string} $case */
+    expect(StoredName::of($case['name']))->toBe($case['stored']);
+})->with(vectorCases('stored-names', 'names', 'name'));
+
+it('hashes the parts of a key', function (array $case) {
+    /** @var array{name: string, parts: list<string>, key: string} $case */
+    expect(StoredName::key($case['name'], ...$case['parts']))->toBe($case['key']);
+})->with(vectorCases('stored-names', 'keys', 'name'));
+
+it('averages a decimal column', function (array $case) {
+    /** @var array{sum: string, count: int, average: string} $case */
+    expect(Average::of($case['sum'], $case['count']))->toBe($case['average']);
+})->with(vectorCases('averages', 'cases', 'sum'));
+
+it('compares the periods of a range', function (array $case) {
+    /** @var array{now: string, range: string} $case */
+    $range = new StatRange($case['range'], CarbonImmutable::parse($case['now']));
+
+    expect([
+        'now' => $case['now'],
+        'range' => $case['range'],
+        'previous' => moments(...$range->previous()),
+        'current' => moments(...$range->current()),
+        'days' => $range->days(),
+    ])->toBe($case);
+})->with(vectorCases('stat-ranges', 'cases', 'range'));
+
+it('refuses a range that the contract lacks', function (string $range) {
+    new StatRange($range, CarbonImmutable::now());
+})->with(['0d', '07d', '7', '7d ', "7d\n", 'week'])->throws(InvalidArgumentException::class);
+
+it('evaluates an expression', function (array $case) {
+    /** @var array{expr: mixed, values: array<string, mixed>, expected: bool, translatable?: list<string>, locale?: string} $case */
+    $values = new FormValues($case['values'], $case['translatable'] ?? [], $case['locale'] ?? null);
+    $condition = condition($case['expr']);
+    assert($condition instanceof Expr);
+
+    expect(Condition::holds($condition, $values))->toBe($case['expected']);
+})->with(vectorCases('expr-cases', 'cases', 'name'));
+
+it("settles the fields' conditions", function (array $case) {
+    /** @var array{fields: list<array<string, mixed>>, values: array<string, mixed>, excluded?: list<string>, required?: list<string>, unsettled?: list<string>} $case */
+    $fields = [];
+    foreach ($case['fields'] as $field) {
+        assert(is_string($field['name']));
+        $fields[] = new FieldBase(
+            label: '',
+            name: $field['name'],
+            required: false,
+            visibleWhen: condition($field['visibleWhen'] ?? null),
+            hiddenWhen: condition($field['hiddenWhen'] ?? null),
+            requiredWhen: condition($field['requiredWhen'] ?? null),
+            disabledWhen: condition($field['disabledWhen'] ?? null),
+        );
+    }
+    $states = FieldStates::resolve($fields, new FormValues($case['values']));
+
+    expect($states->unsettled)->toBe($case['unsettled'] ?? []);
+    if (! isset($case['unsettled'])) {
+        expect($states->excluded)->toBe($case['excluded'] ?? null)->and($states->required)->toBe($case['required'] ?? null);
+    }
+})->with(vectorCases('field-state-cases', 'cases', 'name'));
+
+it('reads a hidden field that submits its value all the same', function () {
+    $never = condition(['op' => 'or', 'exprs' => []]);
+    $fields = [
+        new FieldBase('Slug', 'slug', false, dehydratedWhenHidden: true, visibleWhen: $never),
+        new FieldBase('Note', 'note', false, requiredWhen: condition(['op' => 'filled', 'field' => 'slug'])),
+    ];
+    $states = FieldStates::resolve($fields, new FormValues(['slug' => 'hello']));
+
+    expect($states->excluded)->toBe([])->and($states->required)->toBe(['note']);
+});
+
+it('finds icons', function (array $case) {
+    /** @var array{search: string, finds: list<string>} $case */
+    /** @var list<string> $icons */
+    $icons = vectors('icon-search')['icons'];
+
+    expect(IconSearch::find($icons, $case['search']))->toBe($case['finds']);
+})->with(vectorCases('icon-search', 'cases', 'description'));
+
+it('checks an icon set', function (array $case) {
+    /** @var array{id: string, drawings: array<mixed>, icons: array<string, string>, problems: list<string>, covers: bool} $case */
+    $set = new IconSet($case['id'], $case['drawings'], $case['icons']);
+
+    expect($set->problems())->toBe($case['problems'])->and($set->covers())->toBe($case['covers']);
+})->with(vectorCases('icon-sets', 'cases', 'description'));
+
+it('draws with the elements and the attributes of the contract', function () {
+    /** @var array{prefixItems: array{array{enum: list<string>}, array{propertyNames: array{enum: list<string>}}}} $element */
+    $element = Definitions::at('IconElement');
+
+    expect(IconSet::ELEMENTS)->toBe($element['prefixItems'][0]['enum'])
+        ->and(IconSet::ATTRIBUTES)->toBe($element['prefixItems'][1]['propertyNames']['enum']);
+});
+
+it("words Laravel's rules as Laravel does", function (array $case) {
+    /** @var array{rule: string, kind?: string, key: string} $case */
+    /** @var array<string, string> $catalog */
+    $catalog = json_decode((string) file_get_contents(Contract::root().'/packages/core/lang/en.json'), true, flags: JSON_THROW_ON_ERROR);
+    $message = $case['rule'].(isset($case['kind']) ? ".{$case['kind']}" : '');
+    $laravel = require dirname(__DIR__).'/vendor/laravel/framework/src/Illuminate/Translation/lang/en/validation.php';
+    assert(is_array($laravel));
+
+    expect($case['key'])->toBe("validation.{$message}")->and($catalog[$case['key']])->toBe(data_get($laravel, $message));
+})->with(vectorCases('validation-messages', 'rules', 'key'));
