@@ -147,7 +147,7 @@ func (pg *resourcePages) authorizeAction(r *web.Request, action *bind.Action, re
 		if pg.resource == nil {
 			return auth.DenyAsNotFound()
 		}
-		return pg.decisions.of(nil, "create", func() error { return pg.resource.authorizeCreate(r) })
+		return pg.authorizeReplicate(r, record)
 	}
 	// A page's action runs through pages of no resource.
 	if pg.resource != nil {
@@ -184,6 +184,20 @@ func (pg *resourcePages) authorizeAction(r *web.Request, action *bind.Action, re
 	}
 
 	return pg.authorize(r, ability, record)
+}
+
+// A policy without Replicate leaves a copy to its View and its Create.
+func (pg *resourcePages) authorizeReplicate(r *web.Request, record any) error {
+	if err := pg.authorize(r, schema.RecordAbilityView, record); err != nil {
+		return err
+	}
+	if err := pg.decisions.of(nil, "create", func() error { return pg.resource.authorizeCreate(r) }); err != nil {
+		return err
+	}
+
+	return pg.decisions.of(record, "replicate", func() error {
+		return pg.resource.asks(r, "replicate", pg.resource.policy.replicate, record)
+	})
 }
 
 func (pg *resourcePages) actionState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {

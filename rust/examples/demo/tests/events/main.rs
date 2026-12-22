@@ -22,6 +22,7 @@ mod number_rules;
 mod photos;
 mod reactivity;
 mod relation_pages;
+mod replicate;
 mod selects;
 mod slides;
 mod speakers;

@@ -1,0 +1,3 @@
+kind: Changed
+body: '`ReplicateAction` asks the policy for `view` on the record as well as `create`, and a copy leaves out the related values whose fields the user may not see or change'
+time: 2026-12-23T00:30:01+07:00

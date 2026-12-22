@@ -153,6 +153,7 @@
                             "meetups · AddSpeakersToSelected::authorize": "Depends on the record",
                             "meetups · MeetupPolicy::create": "Denied",
                             "meetups · MeetupPolicy::delete": "Depends on the record",
+                            "meetups · MeetupPolicy::replicate": "Depends on the record",
                             "meetups · MeetupPolicy::update": "Depends on the record",
                             "meetups · MeetupPolicy::view_any": "Allowed",
                             "meetups · TestStream::authorize": "Depends on the record",

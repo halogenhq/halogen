@@ -55,6 +55,8 @@ pub enum RecordMethod {
     Restore,
     /// `force_delete`, which a resource that soft-deletes its records requires.
     ForceDelete,
+    /// `replicate`, which further limits a copy that `view` and `create` allow.
+    Replicate,
     /// `view_activity`, which what stands for `view` stands for.
     ViewActivity,
     /// `discuss`, which a user who reads the record has by default.
@@ -73,6 +75,7 @@ impl RecordMethod {
             Self::Delete => "delete",
             Self::Restore => "restore",
             Self::ForceDelete => "force_delete",
+            Self::Replicate => "replicate",
             Self::ViewActivity => "view_activity",
             Self::Discuss => "discuss",
             Self::ModerateDiscussion => "moderate_discussion",
@@ -237,6 +240,23 @@ impl<U: PanelUser> Policy<U> {
         decided_at(self.resource, user, record, ability, ask).await
     }
 
+    /// What the policy says of a copy of `record` by `user`, who reads the record and creates another, unless its
+    /// `replicate` refuses.
+    pub async fn replicate(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Access> {
+        let viewed = self.allows(Some(user), record, RecordAbility::View).await?;
+        if !viewed.allowed() {
+            return Ok(viewed);
+        }
+        let created = self.create(user).await?;
+        if !created.allowed() {
+            return Ok(created);
+        }
+        match self.declared_of(RecordMethod::Replicate, user, record)? {
+            Some(check) => check.await,
+            None => Ok(created),
+        }
+    }
+
     /// What the policy's `view_activity` says of `record` for `user`, after the panel's hooks, or what stands for it.
     pub(super) async fn view_activity(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Access> {
         match self.declared_of(RecordMethod::ViewActivity, user, record)? {
@@ -306,6 +326,7 @@ impl<U> Policy<U> {
     pub(super) fn declared(&self) -> Vec<PolicyAbility> {
         let users = [UserMethod::Export, UserMethod::Import, UserMethod::ShareViews].map(|method| self.ability(method));
         let records = [
+            RecordMethod::Replicate,
             RecordMethod::ViewActivity,
             RecordMethod::Discuss,
             RecordMethod::ModerateDiscussion,
@@ -336,6 +357,7 @@ pub trait OptionalMethods {
     const export: Missing = Missing;
     const import: Missing = Missing;
     const share_views: Missing = Missing;
+    const replicate: Missing = Missing;
     const view_activity: Missing = Missing;
     const discuss: Missing = Missing;
     const moderate_discussion: Missing = Missing;
@@ -347,8 +369,8 @@ impl<P: ?Sized> OptionalMethods for P {}
 /// An optional method of a policy, declared or [`Missing`]. `M` tells the two apart.
 #[diagnostic::on_unimplemented(
     message = "a method of the resource's policy takes other arguments than Halogen gives it",
-    note = "`export`, `import` and `share_views` take the user, and `view`, `view_activity`, `discuss`, \
-            `moderate_discussion` and `revoke_ai_access` the user and the record"
+    note = "`export`, `import` and `share_views` take the user, and `view`, `replicate`, `view_activity`, \
+            `discuss`, `moderate_discussion` and `revoke_ai_access` the user and the record"
 )]
 pub trait OptionalMethod<'a, U, A, M> {
     /// Whether the policy declares the method.
@@ -389,8 +411,10 @@ mod tests {
     use super::*;
     use crate::testing::FixtureUser;
 
+    #[derive(Default)]
     struct Post {
         is_locked: bool,
+        is_cancelled: bool,
     }
 
     struct OpenPolicy;
@@ -398,6 +422,10 @@ mod tests {
     impl OpenPolicy {
         fn view(_: &FixtureUser, post: &Post) -> bool {
             !post.is_locked
+        }
+
+        fn replicate(_: &FixtureUser, post: &Post) -> bool {
+            !post.is_cancelled
         }
     }
 
@@ -427,6 +455,7 @@ mod tests {
         Ok(match method {
             RecordMethod::View => OptionalMethod::<_, &Post, _>::ask(OpenPolicy::view, user, post),
             RecordMethod::Update => Some(answer(Access::from(false))),
+            RecordMethod::Replicate => OptionalMethod::<_, &Post, _>::ask(OpenPolicy::replicate, user, post),
             _ => None,
         })
     }
@@ -455,7 +484,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_policys_view_comes_before_the_update_that_stands_for_it() {
-        let post = Post { is_locked: false };
+        let post = Post::default();
         let record = ErasedRecord::new("posts", &post);
         let view = async |declares| {
             let access = policy(declares)
@@ -465,6 +494,44 @@ mod tests {
         };
         assert!(view(true).await);
         assert!(!view(false).await);
+    }
+
+    #[tokio::test]
+    async fn a_copy_needs_the_view_and_the_create_whatever_replicate_says() {
+        let creates_as_ann = Policy {
+            ask: |method, user| match method {
+                UserMethod::Create => Some(answer(Access::from(user == Some(&ann())))),
+                _ => None,
+            },
+            ..policy(true)
+        };
+        let undeclared = Policy {
+            ask_of: |method, user, record| match method {
+                RecordMethod::Replicate => Ok(None),
+                method => ask_of(method, user, record),
+            },
+            ..creates_as_ann
+        };
+        let copies = async |policy: Policy<FixtureUser>, user: FixtureUser, post: Post| {
+            let access = policy.replicate(&user, &ErasedRecord::new("posts", &post)).await;
+            access.unwrap().allowed()
+        };
+        let locked = || Post {
+            is_locked: true,
+            ..Post::default()
+        };
+        let cancelled = || Post {
+            is_cancelled: true,
+            ..Post::default()
+        };
+
+        assert!(copies(creates_as_ann, ann(), Post::default()).await);
+        assert!(!copies(creates_as_ann, ann(), cancelled()).await);
+        assert!(!copies(creates_as_ann, ann(), locked()).await);
+        assert!(!copies(creates_as_ann, FixtureUser::new(2, "Bao"), Post::default()).await);
+
+        assert!(copies(undeclared, ann(), cancelled()).await);
+        assert!(!copies(undeclared, ann(), locked()).await);
     }
 
     #[tokio::test]

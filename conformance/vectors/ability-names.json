@@ -3,6 +3,7 @@
     "cases": [
         { "rust": "PostPolicy::view_fee", "go": { "owner": "PostPolicy", "method": "view_fee" }, "name": "PostPolicy::view_fee" },
         { "rust": "crate::models::post::PostPolicy::update", "go": { "owner": "PostPolicy", "method": "update" }, "name": "PostPolicy::update" },
+        { "rust": "PostPolicy::replicate", "go": { "owner": "PostPolicy", "method": "replicate" }, "name": "PostPolicy::replicate" },
         { "rust": "policies::view_reports", "go": { "owner": "policies", "method": "view_reports" }, "name": "policies::view_reports" },
         { "rust": "UserPolicy::revoke_ai_access", "go": { "owner": "UserPolicy", "method": "revoke_ai_access" }, "name": "UserPolicy::revoke_ai_access" },
         { "rust": "ApiKeyPolicy::view_api_keys", "go": { "owner": "ApiKeyPolicy", "method": "view_api_keys" }, "name": "ApiKeyPolicy::view_api_keys" },

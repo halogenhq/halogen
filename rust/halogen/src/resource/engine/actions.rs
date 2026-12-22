@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use laravel::auth::Access;
 use serde_json::Value;
@@ -6,6 +7,7 @@ use serde_json::Value;
 use super::ResourceEngine;
 use super::deletes::{DeleteWrite, delete_in};
 use super::finders::{find, find_locked};
+use super::related_values::Copied;
 use super::writer::{Writer, Writing};
 use super::writes::{lock_reason, record_object, refuse_locked, store_copy, transaction};
 use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
@@ -15,7 +17,7 @@ use crate::action::run::RunInput;
 use crate::action::undo::keep_version;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip};
 use crate::events::{ActionRan, BulkActionRan, Origin};
-use crate::form::{StoredFiles, UploadTarget};
+use crate::form::{FieldAccess, StoredFiles, UploadTarget};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, written_by};
 use crate::resource::pages::replicated;
@@ -83,6 +85,8 @@ trait RecordRun: Send + Sync {
 
     fn replica(&self) -> Option<&Replica>;
 
+    fn form_access(&self) -> BoxFuture<'_, Arc<FieldAccess>>;
+
     // The result of a `ReplicateAction`'s run, once the create wrote `copy`.
     fn replicated(&self, copy: SavedRecord) -> BoxFuture<'_, ActionResult>;
 
@@ -127,6 +131,10 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
 
     fn replica(&self) -> Option<&Replica> {
         self.action.replica()
+    }
+
+    fn form_access(&self) -> BoxFuture<'_, Arc<FieldAccess>> {
+        self.resource.schema().form_access(self.user)
     }
 
     fn replicated(&self, copy: SavedRecord) -> BoxFuture<'_, ActionResult> {
@@ -232,7 +240,12 @@ async fn run_on_key(
         check,
         ..Write::new(WriteKind::Replica, input, None)
     };
-    let copy = boxed(|| store_copy(engine, &*writer, edit.form, write, Some((&record, replica)))).await?;
+    let source = Copied {
+        record: &record,
+        replica,
+        access: run.form_access().await?,
+    };
+    let copy = boxed(|| store_copy(engine, &*writer, edit.form, write, Some(source))).await?;
     run.replicated(copy).await
 }
 

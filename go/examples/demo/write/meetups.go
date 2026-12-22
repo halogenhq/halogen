@@ -16,11 +16,12 @@ func Meetups() *Resource[models.Meetup] {
 	return panels.NewResource[models.Meetup]().
 		WithoutTenantScope().
 		Policy(Policy[models.Meetup]{
-			Owner:   "MeetupPolicy",
-			ViewAny: policies.ViewAnyMeetups,
-			Create:  policies.CreateMeetup,
-			Update:  policies.UpdateMeetup,
-			Delete:  policies.DeleteMeetup,
+			Owner:     "MeetupPolicy",
+			ViewAny:   policies.ViewAnyMeetups,
+			Create:    policies.CreateMeetup,
+			Update:    policies.UpdateMeetup,
+			Delete:    policies.DeleteMeetup,
+			Replicate: policies.ReplicateMeetup,
 		}).
 		ModelLabel("meetup").
 		PluralModelLabel("meetups").

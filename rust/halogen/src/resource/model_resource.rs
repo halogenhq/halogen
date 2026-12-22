@@ -21,9 +21,24 @@ pub trait ModelResource: Send + Sync + 'static {
         ability: RecordAbility,
     ) -> impl Future<Output = laravel::Result<Access>> + Send;
 
-    /// Whether `user` may create a record under the resource's policy, which a copy of a record
-    /// asks.
+    /// Whether `user` may create a record under the resource's policy.
     fn check_create(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// Whether `user` may copy `record` under the resource's policy: its `view` and its `create`, then its optional
+    /// `replicate`, which [`ReplicateAction`](crate::action::ReplicateAction) asks.
+    fn check_replicate(
+        user: &Self::User,
+        record: &Self::Model,
+    ) -> impl Future<Output = laravel::Result<Access>> + Send {
+        async move {
+            let viewed = Self::check(user, record, RecordAbility::View).await?;
+            if viewed.allowed() {
+                Self::check_create(user).await
+            } else {
+                Ok(viewed)
+            }
+        }
+    }
 
     /// Whether `user` may export the resource's records, [`ResourceAbility::Export`], which
     /// [`ExportBulkAction`](crate::export::ExportBulkAction) asks. Denied unless the resource says

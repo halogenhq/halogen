@@ -43,15 +43,16 @@ pub struct DeleteAction;
 #[derive(Debug)]
 pub struct DeleteBulkAction;
 
-/// Creates a copy of a record through the resource's create form, for the users whom the policy's
-/// `create` allows, after the user confirms, then goes to the copy's edit page. The copy starts from
+/// Creates a copy of a record through the resource's create form, for the users whom the policy's `view` lets read the
+/// record and whom its `create` allows, unless its optional `replicate` refuses, after the user confirms, then goes to the copy's edit page. The copy starts from
 /// the record's values of the form's fields, as its edit page shows them, without passwords, then
 /// leaves out the definition's [`excluded_attributes`](ActionDefinition::excluded_attributes) and
 /// takes what [`mutate_record_data_with`](ActionDefinition::mutate_record_data_with) changes. The
 /// create's validation, hooks and [`RecordCreated`](crate::events::RecordCreated) follow, as for the
 /// create page's save, so an invalid copy, such as one whose unique slug the record holds, is a
 /// `422` that writes nothing. A has-many repeater's records stay the record's own, and a related value that copies
-/// itself, such as a media collection's files, goes to the copy unless `excluded_attributes` names it.
+/// itself, such as a media collection's files, goes to the copy unless `excluded_attributes` names it or the user may
+/// not see or change its field. A relation manager's rows can't show it.
 ///
 /// ```ignore
 /// actions.add_with::<ReplicateAction>(|definition| {
@@ -414,8 +415,8 @@ impl<R: ModelResource> Action<R> for ReplicateAction {
         definition.icon(Icon::Copy).requires_confirmation()
     }
 
-    async fn authorize(user: &R::User, _record: &R::Model) -> laravel::Result<Access> {
-        R::check_create(user).await
+    async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
+        R::check_replicate(user, record).await
     }
 
     /// The resource makes the copy through its create form, rather than the action's run.

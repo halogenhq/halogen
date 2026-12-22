@@ -41,6 +41,7 @@ The other abilities are optional, and you add them when you need them. In this e
 ::include[../../go/examples/shop/docs/users-and-access/policies/admin/products.go#users-and-access/policies/records]{meta='title="admin/products.go"'}
 
 - :rust[`view`]:go[`View`] opens a record to read it. Without it, the users who may edit a record may also read it.
+- :rust[`replicate`]:go[`Replicate`] limits which records may be [copied](../actions/built-in-actions.md#copying-a-record). A copy always needs :rust[`view` and `create`]:go[`View` and `Create`] too. Without it, those two decide.
 - :rust[`view_activity`]:go[`ViewActivity`] shows the record's [history](../resources/activity-log.md). Without it, everyone who may read the record sees it.
 - :rust[`restore`]:go[`Restore`] and :rust[`force_delete`]:go[`ForceDelete`] take a record out of the trash, or remove it for good. You need both if your model uses [soft deletes](../resources/deleting-records.md).
 
@@ -166,6 +167,7 @@ These depend on what the resource offers:
 | Trash | `restore`, `force_delete` | `Restore`, `ForceDelete` | Needed with soft deletes. |
 | Order | `reorder` | `Reorder` | Needed for a reorderable table. |
 | View | `view` | `View` | Users who may edit may read. |
+| Copy | `replicate` | `Replicate` | Users who may read a record and create one may copy it. They always need both. |
 | History | `view_activity` | `ViewActivity` | Users who may read may see it. |
 | Export | `export` | `Export` | Users who may list may export. They always need the list. |
 | Import | `import` | `Import` | Users who may create may import. If it only updates, users who may list may. |

@@ -51,11 +51,12 @@ func Meetups() *Resource[models.Meetup] {
 		MaxContentWidth(schema.WidthFull).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Policy(Policy[models.Meetup]{
-			Owner:   "MeetupPolicy",
-			ViewAny: policies.ViewAnyMeetups,
-			Create:  policies.CreateMeetup,
-			Update:  policies.UpdateMeetup,
-			Delete:  policies.DeleteMeetup,
+			Owner:     "MeetupPolicy",
+			ViewAny:   policies.ViewAnyMeetups,
+			Create:    policies.CreateMeetup,
+			Update:    policies.UpdateMeetup,
+			Delete:    policies.DeleteMeetup,
+			Replicate: policies.ReplicateMeetup,
 		}).
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(

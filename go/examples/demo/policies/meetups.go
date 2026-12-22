@@ -33,6 +33,12 @@ var UpdateMeetup = ability.NewRecord("MeetupPolicy", "update", func(ctx context.
 	return organises(ctx, user)
 })
 
+// ReplicateMeetup keeps a meetup that was called off from having a copy: next
+// month's follows one that went ahead.
+var ReplicateMeetup = ability.NewRecord("MeetupPolicy", "replicate", func(_ context.Context, _ *models.User, meetup *models.Meetup) error {
+	return auth.Allow(meetup.CancelledAt == nil)
+})
+
 // DeleteMeetup lets the community team delete a meetup, with its agenda,
 // which asks what removing each slot asks: the editors set the programme,
 // and a confirmed slot is never removed.

@@ -778,11 +778,16 @@ func (v pluginValue) versioned(_ context.Context, _ *resource, record any, attri
 }
 
 // replicateRelated gives replica, the record that a replicate created of source, the plugins' values of source that copy
-// themselves, in the replica's save, apart from those of the fields that excluded names.
+// themselves, in the replica's save, apart from those of the fields that excluded names and that the user on ctx may not
+// see or change.
 func (r *resource) replicateRelated(ctx context.Context, source, replica any, excluded []string) error {
+	access, err := r.fieldAccess(ctx)
+	if err != nil {
+		return err
+	}
 	replicated := map[string]bool{}
 	for _, input := range r.resolved.inputs {
-		if input.RelatedValue == nil || replicated[input.Field.Column] || slices.Contains(excluded, input.Field.Column) {
+		if input.RelatedValue == nil || replicated[input.Field.Column] || slices.Contains(excluded, input.Field.Column) || access.IsLocked(input.Field.Column) {
 			continue
 		}
 		replicated[input.Field.Column] = true

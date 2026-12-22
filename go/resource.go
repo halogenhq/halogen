@@ -78,6 +78,9 @@ type Policy[M any, U auth.Authenticatable] struct {
 	ForceDelete func(record *M) auth.Ability[U]
 	Export      func() auth.Ability[U]
 	Import      func() auth.Ability[U]
+	// Replicate can further restrict a copy of a record, which needs View and
+	// Create.
+	Replicate func(record *M) auth.Ability[U]
 	// ViewActivity can further restrict a record's timeline.
 	ViewActivity func(record *M) auth.Ability[U]
 	// ShareViews lets a user share their views of the list with the team.
