@@ -147,12 +147,15 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 - **A page resolves** with the panel's asset modules and the code of the render hooks that paint with it. `renderHooksOn(page)` picks the hooks by page and resource. Its layout is an import of its own, so the manifest lists it and the backends preload it. Only the error page's is chosen as it resolves.
 - **A hook with `propsKey`** gets its props from the optional `renderHookProps`, once it scrolls into view. The heading's hooks load with the page all the same.
 - **An error page** draws in the layout for a member, and alone for a guest.
-- **A slow visit** to another page shows that page's skeleton after `SLOW_VISIT_DELAY`. `awaitsAnotherPage` leaves out prefetches, partial reloads and writes.
+- **A slow visit** to another page shows a skeleton after `SLOW_VISIT_DELAY`, headed by the label of the navigation's item when it goes to one. `awaitsAnotherPage` leaves out prefetches, partial reloads and writes.
 - **What the pages share** has contexts of its own in `lib/panel-context.tsx`: `usePanel`, `useAuth`, `useLocale` (which `useTranslator`, `useTimeZone` and `useFormattingLocale` read) and `usePlace`. `usePage` renders its component on every response, so it is for a prop that no context holds.
 - **`PanelProvider`** provides them, in both layouts and around a page without one, and keeps the identity of what a response brings unchanged (`useKept`, over core's `keepSame`).
 - **The shell's parts** are memoized, and take what they show. `app-layout-renders.test.tsx` counts their renders, with and without an assistant.
 - **The focus** moves to the new page's heading (`use-route-focus.ts`).
-- **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes.
+- **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes. `ShellSidebarProvider` collapses it below `xl` while the side panel is docked, unless the user opens it, and gives back the user's own choice as the panel closes.
+- **The page's name** shows in the top bar once its heading has scrolled under it, where the sidebar is hidden (`use-scrolled-past.ts`). It is hidden from assistive technology, which has the heading.
+- **A phone's page header** keeps the actions on the title's line (`useFoldsActions`): a list's main action stays, and a record's share one menu.
+- **The palette** finds the user's and the tenant's menus once the user types. `use-user-menu.ts` and `use-tenant-menu.ts` run them for the menus and the palette alike.
 - **Sticky parts** sit at `--sticky-offset`, so that the focus is never under a bar.
 - **Links** are prefetched with `linkCacheTags`, and a write invalidates `resourceCacheTag(slug)`. A link of the shell to a page of the panel is a `PanelLink`, which opens a list or a dashboard on the [query that the browser remembers](references/lists.md#the-query).
 - **Deferred props** have a skeleton of their size. `WhenShown` loads a widget or a relation manager in view, once, after a write in flight.

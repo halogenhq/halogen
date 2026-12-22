@@ -230,7 +230,7 @@ An action may look like a :rust[`button`]:go[`Button`], a :rust[`link`]:go[`Link
 
 ::include[../../go/examples/shop/docs/actions/index/triggers/styles.go#actions/index/trigger-styles]{meta='title="admin/orders.go"'}
 
-On a narrow screen, the header moves most of its actions into a menu.
+If the header has no room for all of its actions, the rest go into a menu. On a phone, a list keeps its main action beside the title, and a record puts all of its actions in the menu.
 
 ### Changing the size and icon position
 
