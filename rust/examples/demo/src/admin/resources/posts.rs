@@ -1070,7 +1070,8 @@ fn may_move(user: &User, post: &Post, to: Stage) -> Access {
     Access::allow()
 }
 
-async fn unique_slug(post: &Post) -> laravel::Result<()> {
+/// The website addresses a post by its slug, so another post of its title never has it.
+pub(crate) async fn unique_slug(post: &Post) -> laravel::Result<()> {
     let taken = Post::query()
         .filter(Post::publication_id.eq(post.publication_id))
         .filter(Post::slug.eq(post.slug.as_str()))

@@ -10,7 +10,7 @@ use super::send_test_issue::email;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::IssueResource;
 use crate::events::IssueReachedReaders;
-use crate::models::{Issue, IssuePolicy, IssueStatus, Subscriber, SubscriberStatus, User};
+use crate::models::{Issue, IssuePolicy, IssueStatus, Records, Subscriber, SubscriberStatus, User};
 
 /// Sends an issue to every subscribed reader, from its View page, where the editor reads it through
 /// first. Its note greets each reader by their own name. The send runs on the queue, since the list
@@ -43,13 +43,20 @@ impl Action<IssueResource> for SendIssue {
             .filter(Subscriber::status.eq(SubscriberStatus::Subscribed))
             .get()
             .await?;
-        issue
+        // Two editors may send one issue at once: the write that finds it unsent queues its emails.
+        let claimed = Issue::query()
+            .filter(Issue::id.eq(issue.id))
+            .filter(Issue::status.ne(IssueStatus::Sent))
             .update()
             .status(IssueStatus::Sent)
             .sent_at(Some(Timestamp::now()))
             .readers(Some(i32::try_from(readers.len())?))
             .reached(Some(0))
             .await?;
+        if claimed == 0 {
+            return Err(laravel::abort_with(403, Records::IssueSent.message()));
+        }
+        issue.refresh().await?;
         for reader in &readers {
             SendIssueEmail {
                 issue: issue.id,
