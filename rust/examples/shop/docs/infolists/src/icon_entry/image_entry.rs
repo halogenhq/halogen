@@ -188,3 +188,18 @@ pub mod wrap {
         ))
     }
 }
+
+pub mod openable {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist.components((
+            //#region infolists/image-entry/openable
+            ImageEntry::new(Product::images)
+                .alt("Photo of the product")
+                .disk("public")
+                .openable(),
+            //#endregion infolists/image-entry/openable
+        ))
+    }
+}

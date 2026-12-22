@@ -674,6 +674,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_rich_fields::file_upload::grid::form(Form::new())),
         ),
         (
+            "forms/file-upload/links",
+            form_scene(forms_rich_fields::file_upload::links::form(Form::new())),
+        ),
+        (
             "forms/file-upload/without-deleting",
             form_scene(forms_rich_fields::file_upload::without_deleting::form(
                 Form::new(),

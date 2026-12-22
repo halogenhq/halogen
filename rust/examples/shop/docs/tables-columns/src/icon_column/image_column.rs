@@ -177,3 +177,18 @@ pub mod card {
         ))
     }
 }
+
+pub mod openable {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            //#region tables/image-column/openable
+            ImageColumn::new(Product::images)
+                .alt("Product photo")
+                .disk("public")
+                .openable(),
+            //#endregion tables/image-column/openable
+        ))
+    }
+}

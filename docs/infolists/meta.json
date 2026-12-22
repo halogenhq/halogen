@@ -7,6 +7,7 @@
     "text-entry",
     "icon-entry",
     "image-entry",
+    "file-entry",
     "color-and-progress-entries",
     "sparkline-entry",
     "code-and-key-value-entries",
