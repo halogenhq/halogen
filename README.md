@@ -7,9 +7,18 @@ Spatie's tags in a [Halogen](https://github.com/halogenhq/halogen) panel, over [
 | [Laravel Rust](rust/README.md) | `halogen-tags` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-tags/go` |
 
-Neither package has a release yet. Each language's README has its installation from this repository, its settings and its tests.
+## Installation
 
-The field is a custom element that imports no framework, so it runs on every renderer, and the pages draw with Halogen's own list and actions. Every word that the plugin shows is a key of its catalog, `lang/en.json` and `lang/vi.json`, the same in Rust and Go.
+The plugin requires Halogen 0.6 on Laravel 0.5.
+
+```shell
+cargo add halogen-tags
+go get github.com/halogenhq/halogen-tags/go
+```
+
+Each package embeds the field's element, so an application installs nothing from npm. Each language's README has its setup, its settings and its tests.
+
+The field is a custom element that imports no framework, so it runs on every renderer, and the pages draw with Halogen's own list and actions. The plugin speaks English and Vietnamese, the same in Rust and Go.
 
 ## What it does differently from Filament's plugin
 
@@ -30,7 +39,6 @@ Spatie's tags have no tenant column, so under a tenant each type is the tenant's
 |---|---|---|
 | The assignments' table | Spatie's `Config`, from the application's configuration | `TAGS_TABLE` and `TAGS_MORPH_NAME` in the process's environment, as the port reads them, since it exports no configuration |
 | A deleted owner's tags | Spatie's listener of the model's `Deleted` event | A listener of `model.Deleted` in the delete's transaction, which calls the port's `DetachAll` |
-| Another language than English and Vietnamese | Waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293) | The application gives the plugin's catalog each locale's messages, as the [Go README](go/README.md#languages) shows |
 
 ## What it leaves out
 
@@ -39,7 +47,7 @@ Spatie's tags have no tenant column, so under a tenant each type is the tenant's
 
 ## The element
 
-`ui/` holds the field's element, its stylesheet, its props' schema and the catalog, which `npm run build` copies into each language's package:
+`ui/` holds the field's element, its stylesheet, its props' schema and the plugin's translations, which `npm run build` copies into each language's package:
 
 ```shell
 cd ui
@@ -52,7 +60,7 @@ npm run build
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 

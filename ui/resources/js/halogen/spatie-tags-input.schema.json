@@ -12,7 +12,7 @@
     "additionalProperties": false,
     "$defs": {
         "SpatieTagsInputLabels": {
-            "description": "The words that the field shows, in the reader's language, from the plugin's catalog. `:name` is a tag's name, which the field fills.",
+            "description": "The words that the field shows, in the reader's language. `:name` is a tag's name, which the field fills.",
             "type": "object",
             "properties": {
                 "remove": {

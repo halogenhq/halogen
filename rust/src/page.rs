@@ -3,11 +3,12 @@ use std::collections::{BTreeMap, HashMap};
 use halogen::action::{Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction};
 use halogen::cluster::ClusterInfo;
 use halogen::form::{Form, FormData, KeyValue};
-use halogen::i18n::{Catalog, Label};
+use halogen::i18n::Label;
 use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Cluster, Icon, Input, Placement, ResourceConfiguration};
 use laravel::auth::Access;
 use laravel::db::{self, Builder, Json, col};
+use laravel::lang;
 use laravel::model::Model;
 use laravel::str::Str;
 use laravel::validation::InvalidInput;
@@ -15,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use spatie_tags::{Config, TagModel};
 
-use crate::{TagsModel, TagsText, TagsUser, types};
+use crate::{TagsModel, TagsUser, types};
 
 /// The page of one type's tags, which [`TagsPlugin::page`](crate::TagsPlugin::page) adds to the panel: the tags with
 /// how many records carry them, in the order that Spatie keeps, where the users whom [`TagsUser::can_manage_tags`]
@@ -49,8 +50,8 @@ impl TagsPage {
         let tag_type = tag_type.into();
         Self {
             slug: format!("{}-tags", tag_type.kebab()),
-            model_label: Label::with(TagsText::TypeTag, &[("type", &tag_type)]),
-            plural_model_label: Label::with(TagsText::TypeTags, &[("type", &tag_type)]),
+            model_label: Label::with(":type tag", &[("type", &tag_type)]),
+            plural_model_label: Label::with(":type tags", &[("type", &tag_type)]),
             ..Self::of(Some(tag_type))
         }
     }
@@ -65,8 +66,8 @@ impl TagsPage {
             tag_type,
             shared: false,
             slug: "tags".to_owned(),
-            model_label: TagsText::Tag.into(),
-            plural_model_label: TagsText::Tags.into(),
+            model_label: "tag".into(),
+            plural_model_label: "tags".into(),
             placement: Placement::default(),
             navigation_sort: None,
         }
@@ -158,11 +159,11 @@ impl TagPolicy {
     }
 
     pub fn create<U: TagsUser>(_user: &U) -> Access {
-        Access::deny(TagsText::CantWrite.message())
+        Access::deny(lang::get!("A field creates the tags, and the page renames them."))
     }
 
     pub fn update<U: TagsUser, T>(_user: &U, _tag: &T) -> Access {
-        Access::deny(TagsText::CantWrite.message())
+        Access::deny(lang::get!("A field creates the tags, and the page renames them."))
     }
 
     pub fn delete<U: TagsUser, T>(user: &U, _tag: &T) -> Access {
@@ -182,7 +183,7 @@ fn manages<U: TagsUser>(user: &U) -> Access {
     if user.can_manage_tags() {
         Access::allow()
     } else {
-        Access::deny(TagsText::CantManage.message())
+        Access::deny(lang::get!("You can't manage the tags."))
     }
 }
 
@@ -215,10 +216,8 @@ impl<U: TagsUser, T: TagsModel> halogen::ResourceHooks for TagResource<U, T> {
     fn table(table: Table<T>) -> Table<T> {
         table
             .columns((
-                TextColumn::computed("name", |tag: &T| name_of(tag, &halogen::i18n::locale()))
-                    .label(TagsText::NameColumn),
-                TextColumn::loaded("records", |tag: &T| *<T as Model>::META.key.get(tag), carried)
-                    .label(TagsText::RecordsColumn),
+                TextColumn::computed("name", |tag: &T| name_of(tag, &halogen::i18n::locale())).label("Name"),
+                TextColumn::loaded("records", |tag: &T| *<T as Model>::META.key.get(tag), carried).label("Records"),
             ))
             .search_with(|query: Builder<T>, _user: &U, search: &str| {
                 let name = format!("{}->{}", T::NAME.name(), halogen::i18n::locale());
@@ -288,13 +287,13 @@ impl<U: TagsUser, T: TagsModel> Action<TagResource<U, T>> for RenameTag {
 
     fn definition(definition: ActionDefinition<T, RenameTagInput>) -> ActionDefinition<T, RenameTagInput> {
         definition
-            .label(TagsText::Rename)
+            .label("Rename")
             .icon(Icon::Languages)
             .schema((KeyValue::new(RenameTagInput::names)
-                .label(TagsText::Names)
-                .key_label(TagsText::Language)
-                .value_label(TagsText::Name)
-                .key_placeholder(TagsText::LanguagePlaceholder)
+                .label("Names")
+                .key_label("Language")
+                .value_label("Name")
+                .key_placeholder("vi")
                 .without_deleting()
                 .without_editing_keys(),))
             .fill_with(|tag: &T, _: &U| {
@@ -309,9 +308,9 @@ impl<U: TagsUser, T: TagsModel> Action<TagResource<U, T>> for RenameTag {
                 names.entry(halogen::i18n::locale()).or_default();
                 RenameTagInput { names: Json(names) }
             })
-            .modal_heading(TagsText::RenameHeading)
-            .modal_description(TagsText::RenameDescription)
-            .modal_submit_action_label(TagsText::Rename)
+            .modal_heading("Rename the tag")
+            .modal_description("Name it in each language that its readers use. A blank name keeps the one it has.")
+            .modal_submit_action_label("Rename")
     }
 
     async fn authorize(user: &U, tag: &T) -> laravel::Result<Access> {
@@ -332,7 +331,13 @@ impl<U: TagsUser, T: TagsModel> Action<TagResource<U, T>> for RenameTag {
         let key = <T as Model>::META.key;
         for (locale, name) in &renamed {
             if !is_locale(locale) {
-                errors.add("names", TagsText::NotALanguage.message_with(&[("language", locale)]));
+                errors.add(
+                    "names",
+                    lang::get!(
+                        "`:language` isn't a language tag, such as `en` or `pt-BR`.",
+                        language = locale
+                    ),
+                );
                 continue;
             }
             let taken = spatie_tags::Tags::for_model::<T>(locale.as_str())?
@@ -343,7 +348,11 @@ impl<U: TagsUser, T: TagsModel> Action<TagResource<U, T>> for RenameTag {
             if taken {
                 errors.add(
                     "names",
-                    TagsText::NameTaken.message_with(&[("name", name), ("language", locale)]),
+                    lang::get!(
+                        "Another tag of this type is named :name in `:language`.",
+                        name = name,
+                        language = locale
+                    ),
                 );
             }
         }
@@ -353,7 +362,7 @@ impl<U: TagsUser, T: TagsModel> Action<TagResource<U, T>> for RenameTag {
         for (locale, name) in renamed {
             spatie_tags::Tags::for_model::<T>(locale)?.rename(tag, &name).await?;
         }
-        Ok(ActionResult::success(TagsText::Renamed.message()))
+        Ok(ActionResult::success(lang::get!("Tag renamed.")))
     }
 }
 

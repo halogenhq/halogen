@@ -4,10 +4,10 @@ Spatie's tags in a [Halogen](https://github.com/halogenhq/halogen) panel, over [
 
 ## Installation
 
-Add the module to your application:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-tags/go@main
+go get github.com/halogenhq/halogen-tags/go
 ```
 
 Say who manages the tags on their pages:
@@ -63,7 +63,7 @@ entries.New(topics.Entry("topic_names"))
 |---|---|
 | `tags.NewUntypedPage()` | The page of the untyped tags, at `{panel}/tags` |
 | `Slug("topics")` | Serves the page at `{panel}/topics` |
-| `ModelLabel(..)`, `PluralModelLabel(..)` | Names a tag and the tags, in words or a catalog's label |
+| `ModelLabel(..)`, `PluralModelLabel(..)` | Names a tag and the tags, in English |
 | `NavigationGroup(..)`, `NavigationSort(2)` | Files the page in your sidebar group, at its place |
 | `Cluster(cluster)` | Files it in your cluster instead |
 
@@ -81,19 +81,21 @@ tags.New[models.User]().Page(tags.NewPage("topic")).SharedType("language")
 
 ## Languages
 
-The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. Give it each other locale of your panel from a file that you keep as `lang/vendor/halogen-tags/<locale>.json`, with the same keys:
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/go/docs/0.x/localization), which come before the plugin's:
 
-```go
-//go:embed lang/vendor/halogen-tags/vi.json
-var tagsVi []byte
-
-panel.CatalogTranslations(tags.Catalog, "vi", tagsVi)
+```json
+{
+    "Rename the tag": "Cambiar el nombre de la etiqueta"
+}
 ```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## Compatibility
 
 | halogen | halogen-tags |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
 ## Development

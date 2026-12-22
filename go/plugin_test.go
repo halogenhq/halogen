@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
+	"go.laravel.com/lang"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
@@ -403,5 +404,12 @@ func TestAFieldRefusesAModelWithoutAnIntegerKey(t *testing.T) {
 	}
 	if problems := topics().Problems(); len(problems) != 0 {
 		t.Errorf("a field over an integer key fails with %v", problems)
+	}
+}
+
+func TestThePluginBringsItsVietnamese(t *testing.T) {
+	ctx := lang.WithLocale(newApp(t, panel()).Context(), "vi")
+	if label := lang.Get(ctx, "tags"); label != "thẻ" {
+		t.Errorf("the label is %q", label)
 	}
 }

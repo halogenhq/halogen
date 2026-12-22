@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use halogen::custom::CustomField;
 use halogen::form::{Change, Check, Read, RelatedValue, Save};
-use halogen::i18n::{Catalog, Label};
+use halogen::i18n::Label;
 use laravel::auth::Ability;
 use laravel::db::{self, Builder, col};
+use laravel::lang;
 use laravel::model::Model;
 use laravel::validation::InvalidInput;
 use schemars::JsonSchema;
@@ -15,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use spatie_tags::{Config, HasTags, TagModel};
 
-use crate::{TagsText, types};
+use crate::types;
 
 /// A tag that a field holds: one that exists by its `id`, with its `name` in the reader's locale, or one to create by
 /// its `name` alone, in the locale of the user who saves.
@@ -50,13 +51,13 @@ pub struct SpatieTagsInputLabels {
 }
 
 impl SpatieTagsInputProps {
-    /// The words of the plugin's catalog.
+    /// The plugin's words.
     pub(crate) fn new() -> Self {
         Self {
             labels: SpatieTagsInputLabels {
-                remove: TagsText::Remove.into(),
-                create: TagsText::Create.into(),
-                empty: TagsText::Empty.into(),
+                remove: "Remove :name".into(),
+                create: "Create “:name”".into(),
+                empty: "No tags match.".into(),
             },
         }
     }
@@ -253,13 +254,19 @@ impl<M: HasTags + Send + Sync + 'static> RelatedValue<M> for Tags<M> {
         for (at, tag) in value.iter().enumerate() {
             match tag.id {
                 Some(id) if !known.contains(&id) => {
-                    errors.add(format!("{}.{at}", check.field()), TagsText::UnknownTag.message());
+                    errors.add(
+                        format!("{}.{at}", check.field()),
+                        lang::get!("The tag isn't one of this field's."),
+                    );
                 }
                 None if tag.name.trim().is_empty() => {
-                    errors.add(format!("{}.{at}", check.field()), TagsText::UnnamedTag.message());
+                    errors.add(format!("{}.{at}", check.field()), lang::get!("A new tag needs a name."));
                 }
                 None if !creates => {
-                    errors.add(format!("{}.{at}", check.field()), TagsText::ExistingTags.message());
+                    errors.add(
+                        format!("{}.{at}", check.field()),
+                        lang::get!("Choose one of the tags that exist."),
+                    );
                 }
                 _ => {}
             }

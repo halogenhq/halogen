@@ -28,7 +28,7 @@
 //! a user whom `creates_tags_for` allows. A field writes its own type alone, so a tag of another type, such as a role,
 //! is never attached through it. Under a tenant, each type is the tenant's own, stored as `topic:Publication:3`, unless
 //! [`shared_type`](TagsPlugin::shared_type) shares it. The plugin brings Spatie's tables, which `migrate` runs with the
-//! application's, and says every word from its catalog, `lang/en.json`.
+//! application's, and speaks English and Vietnamese.
 //!
 //! An application that keeps its tags in a model of its own, as Spatie's custom tag models do, implements [`TagsModel`]
 //! for it and names it with [`tag_model`](TagsPlugin::tag_model), so the Tags pages list its tags.
@@ -36,7 +36,6 @@
 mod display;
 mod page;
 mod tags;
-mod text;
 mod types;
 
 use std::marker::PhantomData;
@@ -56,7 +55,6 @@ use spatie_tags::{HasTags, Tag, TagModel};
 
 pub use self::page::{RenameTag, RenameTagInput, TagPolicy, TagResource, TagsPage};
 pub use self::tags::{SpatieTagsInput, SpatieTagsInputLabels, SpatieTagsInputProps, TagChoice, Tags};
-pub use self::text::TagsText;
 use self::types::SharedTypes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -132,6 +130,7 @@ pub struct TagsServiceProvider {
 impl ServiceProvider for TagsServiceProvider {
     fn register(&self, app: &mut Registrar) {
         app.migrations().add(migrations());
+        app.translations(laravel::embed!("lang"));
         app.instance(self.shared.clone());
         for listen in &self.owners {
             listen(app.events());
@@ -217,7 +216,7 @@ impl<U: TagsUser, P: PanelId, T: TagsModel> Plugin<U, P> for TagsPlugin<T> {
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        let panel = panel.catalog::<TagsText>().asset_module(
+        let panel = panel.asset_module(
             AssetModule::embedded(CustomElements, "tags", BUNDLE, "halogen-tags.js")
                 .components([<SpatieTagsInput as halogen::custom::CustomField>::COMPONENT])
                 .stylesheets(["halogen-tags.css"])

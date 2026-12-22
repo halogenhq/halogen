@@ -4,10 +4,10 @@ Spatie's tags in a [Halogen](https://github.com/halogenhq/halogen) panel, over [
 
 ## Installation
 
-The crate has no release yet, so add it to your application from its repository:
+The crate requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-cargo add halogen-tags --git https://github.com/halogenhq/halogen-tags
+cargo add halogen-tags
 ```
 
 A model that carries tags has a morph alias and implements laravel-tags' `HasTags`, which the crate re-exports:
@@ -83,7 +83,7 @@ infolist.components((topics().entry("topic_names"),))
 |---|---|
 | `TagsPage::untyped()` | The page of the untyped tags, at `{panel}/tags` |
 | `slug("topics")` | Serves the page at `{panel}/topics` |
-| `model_label(..)`, `plural_model_label(..)` | Names a tag and the tags, in words or a catalog's key |
+| `model_label(..)`, `plural_model_label(..)` | Names a tag and the tags, in English |
 | `navigation_group(..)`, `navigation_sort(2)` | Files the page in your sidebar group, at its place |
 | `cluster::<C>()` | Files it in your cluster instead |
 
@@ -119,12 +119,21 @@ TagsPlugin::default()
 
 ## Languages
 
-The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. An application can't give it another language yet, which waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293).
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/rust/docs/0.x/localization), which come before the plugin's:
+
+```json
+{
+    "Rename the tag": "Cambiar el nombre de la etiqueta"
+}
+```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## Compatibility
 
 | halogen | halogen-tags |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
 ## Development
@@ -139,8 +148,6 @@ DATABASE_URL=postgres://127.0.0.1/tags cargo test
 ```
 
 `dist`, `lang` and `resources/js` are what `ui/` builds, so change them there.
-
-crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
 
 ## License
 
