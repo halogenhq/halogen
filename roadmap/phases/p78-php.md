@@ -58,19 +58,18 @@ D86 puts PHP's package in `php/`, beside `rust/` and `go/`, as Go's module is `g
 
 ## Declarations
 
-[S7](../spike/s7-php.md) recommends another spelling than this section's strings, `$post->title` on a `Columns` of the model, and the package builds that one. The maintainer decides. The three checks are the same.
-
-Eloquent declares no columns: they live in the database and its migrations. PHP has no reference to a property. So a PHP field names its column as Laravel's own APIs do, by string, and Halogen checks the string three times.
+Eloquent declares no columns: they live in the database and its migrations. PHP has no reference to a property. So `form()` and `table()` take a `Columns` of the model, and a field names its column by reading it, as `$post->title` or `$post->author->name` (D92, [S7](../spike/s7-php.md)). Halogen checks that name three times.
 
 | Check | When | Against |
 |---|---|---|
-| **Analysis** | In the host's PHPStan run | Halogen's PHPStan rules over Larastan's model properties, which Larastan reads from the migrations. A resource names its model through a generic (`@extends Resource<Post>`), a relation's model comes from Larastan's relation generics, and actions, pages and enums are class-strings (`suffixAction(Publish::class)`, D26) |
+| **Analysis** | In the host's PHPStan run | The types that Halogen's PHPStan extension gives `$post->title`, from Larastan's model properties, which it reads from the migrations, against each builder's `@param`. A resource names its model through a generic (`@extends \Halogen\Resource<Post>`), a relation's model comes from Larastan's relation generics, and actions, pages and enums are class-strings (`suffixAction(Publish::class)`, D26) |
 | **Boot** | In debug mode, on the boot that builds a resource, and in `halogen:cache`, which `php artisan optimize` runs through `optimizes()` and which refuses to cache a panel with problems | What the model declares in PHP: its casts, its relation methods (one called builds a `Relation` and runs no query), accessors, enums, and the abilities of its policy (`visibleFor('viewFee')` against `PostPolicy`) |
 | **Schema** | In the host's tests (`Halogen\Testing`'s `assertPanelBoots()`) and in `halogen:doctor` | The migrated database's columns and types, through `Schema::getColumns()` |
 
 - **Problems are collected,** as Go's builders do: the panel throws one exception that lists them all, rather than stopping at the first.
 - **The extension ships in `halogenhq/halogen`,** loaded by `phpstan/extension-installer` from `extra.phpstan.includes`, as Carbon ships its own inside `nesbot/carbon`. PHPStan stays out of Halogen's runtime requirements.
-- **Rejected:** strings with no check (Filament's), typed or hooked properties on each model (they hide Eloquent's attributes), `#[Column]` attributes (a second schema that drifts from the migrations), generated column classes (a generated map, which AGENTS.md rules out), and a probe closure (Eloquent's `__get` can't record a name without a subclass of every model).
+- **A host needs** PHPStan at level 5 or higher and `parseModelCastsMethod: true`, which `halogen:install` writes and `halogen:doctor` checks.
+- **Rejected:** strings, with a rule or without (S7 has the comparison), typed or hooked properties on each model (they hide Eloquent's attributes), `#[Column]` attributes (a second schema that drifts from the migrations) and generated column classes (a generated map, which AGENTS.md rules out).
 - **The docs say it plainly.** Rust checks a column at compile time, Go at boot, and PHP in analysis, at boot and in tests. `reference/compile-errors` gives the PHP messages of each check verbatim.
 
 ## Names
@@ -186,7 +185,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **PHP's own pages** keep the shared slugs:
   - `getting-started/installation` (`composer require`, `halogen:install`);
   - `reference/compile-errors` (the three checks' messages);
-  - `getting-started/coming-from-filament`, which maps Filament's PHP API to Halogen's: `make()` and string names in both, `xUsing` against Filament's overloads, abilities by name, an Inertia SPA with a prebuilt bundle against Livewire.
+  - `getting-started/coming-from-filament`, which maps Filament's PHP API to Halogen's: `make()` in both, `$post->title` against Filament's strings, `xUsing` against Filament's overloads, abilities by name, an Inertia SPA with a prebuilt bundle against Livewire.
 - **The site** lists PHP once it ships (D85), in its language switch, install commands and docs. The site's repository is the maintainer's.
 
 ## The Forge and Shop in PHP
@@ -328,11 +327,11 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 **T78.3 notes**
 - **The spike** builds, in a scratch app with a `Post` model, its migration and its policy: a resource with a text input, a select over a relation, a column and an ability.
 - **It proves each check:**
-  - a PHPStan rule that reports a misspelt column, a column of the wrong type for its builder and a relation of the wrong kind, over Larastan's model properties;
+  - an analysis that reports a misspelt column, a column of the wrong type for its builder and a relation of the wrong kind, over Larastan's model properties;
   - the boot check of casts, relations and abilities, with all problems in one exception;
   - `assertPanelBoots()` against the migrated database.
 - **It measures** the cost of building the resource on a request under PHP-FPM, against the boot under Octane.
-- **It records** in `roadmap/spike/s7-php.md`: what each check catches, what it misses, and what the rule needs from Larastan's public API. If the analysis can't be built on PHPStan's and Larastan's documented extension points, the docs say that PHP checks at boot and in tests, and the record says why.
+- **It records** in `roadmap/spike/s7-php.md`: what each check catches, what it misses, and what the analysis needs from Larastan's public API. If the analysis can't be built on PHPStan's and Larastan's documented extension points, the docs say that PHP checks at boot and in tests, and the record says why.
 
 **T78.4 notes**
 - **The login page** of a scratch app draws from the package's `dist/` with no Node, under a strict CSP, from the route and from a published copy.
@@ -434,7 +433,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | The PHP floor | 8.4, by D76's dependencies and Laravel 14, with D20 amended |
 | Laravel PHP's majors | One major per Halogen minor, with a floor minor, and a major starts a Halogen minor (D75) |
 | MCP in PHP | `laravel/mcp` for both servers, amending D68, since `mcp/sdk` is experimental |
-| The declarations | `$post->title` on a `Columns` of the model, checked in analysis, at boot and in tests (S7), over strings with the same checks |
 | The constructor | `make()` |
 | The closure suffix | `Using` |
 | A plugin's PHP package | A root `composer.json` into `php/`, with no split |

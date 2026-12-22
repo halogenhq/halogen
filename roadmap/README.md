@@ -43,7 +43,7 @@ API resources, MCP and `RequirePassword` aren't in Laravel 0.5. Halogen keeps it
 [P78](phases/p78-php.md): every feature in PHP, over the same contract, test cases and React renderer. It lands in waves, each complete with its docs.
 
 1. P79 T79.9 first: The Forge's shared files move to `examples/`, so that three languages read them from one place.
-2. PH0 settles the declarations: how a PHP field names its column, and how that name is checked.
+2. PH0 lays the foundation, on declarations that name a column as `$post->title` (D92).
 3. PH1 to PH12 follow Rust's order. The first wave that a team could use ships as a preview, so that people can answer before the rest is written.
 
 ### 3. Halogen 0.7.0, on Laravel 1.0

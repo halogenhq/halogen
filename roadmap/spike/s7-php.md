@@ -110,6 +110,6 @@ PHP's built-in server answered the requests, a single process with opcache as an
 
 ## Changes to P78
 
-1. A declaration names its columns through `Columns`. The maintainer decides, since P78 lists strings as its recommendation.
+1. A declaration names its columns through `Columns`, as the maintainer decided on 2026-12-23 (D92).
 2. The boot check alone misses a misspelt column. In debug mode, check the resource that a request serves against its tables too, once PostgreSQL's cost is measured.
 3. `php/composer.lock` is committed, against P78's Layout. With no lock, a pull request resolves whatever came out that day. Eight of the locked packages are under a week old because older releases have advisories, and Composer refuses those.
