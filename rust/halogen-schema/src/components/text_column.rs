@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{CodeKind, ColumnBase, ValueColor, ValueLabel, is_false, present};
+use super::{CodeKind, ColumnBase, PhoneFormat, ValueColor, ValueLabel, is_false, present};
 use crate::{Color, Icon};
 
 /// A column that shows its value as text, or as a badge, a number in the viewer's locale and a
@@ -32,6 +32,8 @@ pub struct TextColumn {
     pub numeric: Option<NumberFormat>,
     /// Shows the name of the code that the value holds, such as "Vietnam" for `VN`.
     pub name_of: Option<CodeKind>,
+    /// Shows a phone number that the value holds in E.164 in this format, with a link that calls it.
+    pub phone: Option<PhoneFormat>,
     /// Text before the value, such as a currency sign.
     pub prefix: Option<String>,
     /// Text after the value, such as a unit.

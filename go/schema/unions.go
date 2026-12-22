@@ -40,6 +40,7 @@ type BuiltinComponent struct {
 	FileUpload       *FileUpload
 	Hidden           *Hidden
 	IconPicker       *IconPicker
+	PhoneInput       *PhoneInput
 	KeyValue         *KeyValue
 	OneTimeCodeInput *OneTimeCodeInput
 	Radio            *Radio
@@ -111,6 +112,8 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "ColorPicker", b.ColorPicker)
 	case b.IconPicker != nil:
 		return encodeTagged(enc, "IconPicker", b.IconPicker)
+	case b.PhoneInput != nil:
+		return encodeTagged(enc, "PhoneInput", b.PhoneInput)
 	case b.DateRangePicker != nil:
 		return encodeTagged(enc, "DateRangePicker", b.DateRangePicker)
 	case b.DateTimePicker != nil:
@@ -230,6 +233,9 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "IconPicker":
 		*b = BuiltinComponent{IconPicker: new(IconPicker)}
 		return decodeTagged(value, b.IconPicker)
+	case "PhoneInput":
+		*b = BuiltinComponent{PhoneInput: new(PhoneInput)}
+		return decodeTagged(value, b.PhoneInput)
 	case "DateRangePicker":
 		*b = BuiltinComponent{DateRangePicker: new(DateRangePicker)}
 		return decodeTagged(value, b.DateRangePicker)

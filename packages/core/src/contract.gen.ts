@@ -7780,6 +7780,9 @@ export type BuiltinComponent =
           component: 'IconPicker';
       } & IconPicker)
     | ({
+          component: 'PhoneInput';
+      } & PhoneInput)
+    | ({
           component: 'TimePicker';
       } & TimePicker)
     | ({
@@ -8675,6 +8678,38 @@ export type ColorPicker = FieldBase & {
 export type IconPicker = FieldBase & {
     /**
      * Whether the column takes `null`, which a button clears the icon to.
+     */
+    nullable?: boolean;
+};
+/**
+ * A phone number input. The wire carries the number in E.164, as in `+842438260199`, and the text as typed
+ * where it isn't a number, which the server refuses.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "PhoneInput".
+ */
+export type PhoneInput = FieldBase & {
+    /**
+     * What the browser may fill the input with. It defaults to `tel`.
+     */
+    autocomplete?: Autocomplete;
+    /**
+     * The ISO 3166-1 alpha-2 codes of the countries whose numbers the input takes, in the order that it offers
+     * them. Without it, the input takes any country's.
+     *
+     * @minItems 1
+     */
+    countries?: [string, ...string[]];
+    /**
+     * The ISO 3166-1 alpha-2 code of the country that a number without a calling code belongs to.
+     */
+    defaultCountry?: string;
+    /**
+     * How the input shows a number. It defaults to `international`.
+     */
+    format?: PhoneFormat;
+    /**
+     * Whether the column takes `null`, which an empty input then sends.
      */
     nullable?: boolean;
 };
@@ -10961,6 +10996,13 @@ export type PageComponent =
  */
 export type PanelLayout = 'list' | 'grid';
 /**
+ * How a phone number is written. The value itself stays in E.164, as in `+842438260199`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "PhoneFormat".
+ */
+export type PhoneFormat = 'international' | 'national';
+/**
  * What kind of value a query builder's constraint compares.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -12154,6 +12196,10 @@ export interface TextFormat {
      * Shows a number in the viewer's locale, or an amount of money in a currency.
      */
     numeric?: NumberFormat;
+    /**
+     * Shows a phone number that the value holds in E.164 in this format, with a link that calls it.
+     */
+    phone?: PhoneFormat;
     /**
      * Text before the value, such as a currency sign.
      */
