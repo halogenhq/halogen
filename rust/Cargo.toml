@@ -1,6 +1,6 @@
 [package]
 name = "halogen-tags"
-version = "0.1.0"
+version = "0.2.0"
 description = "Spatie's tags in a Halogen panel: a tags field over one type, a column, an entry and a filter."
 readme = "README.md"
 edition = "2024"
@@ -21,7 +21,7 @@ include = ["/src", "/dist", "/lang", "/resources", "/database", "/build.rs", "/R
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.6.0-dev.0", default-features = false }
+halogen = { version = "0.6.0", default-features = false }
 laravel-rust = { version = "0.5.0", default-features = false }
 schemars = { version = "1.2.3", default-features = false, features = ["std", "derive"] }
 serde = { version = "1", features = ["derive"] }
@@ -29,8 +29,8 @@ serde_json = "1"
 spatie-laravel-tags = "0.1.4"
 
 [dev-dependencies]
-halogen = { version = "0.6.0-dev.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.6.0-dev.0"
+halogen = { version = "0.6.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.6.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 
@@ -41,9 +41,3 @@ spatie-laravel-tags = "spatie_tags"
 
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
-
-# Halogen 0.6.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
-# its repository until it requires a release.
-[patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
