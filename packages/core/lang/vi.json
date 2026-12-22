@@ -194,7 +194,6 @@
     "pages.dashboard.title": "Bảng điều khiển",
 
     "auth.login.title": "Đăng nhập vào tài khoản của bạn",
-    "auth.login.description": "Nhập :login và mật khẩu để đăng nhập",
     "auth.login.fields.email": "Địa chỉ email",
     "auth.login.fields.password": "Mật khẩu",
     "auth.login.fields.remember": "Ghi nhớ đăng nhập",

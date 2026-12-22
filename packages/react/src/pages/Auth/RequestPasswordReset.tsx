@@ -1,4 +1,10 @@
-import { failed, translator, type AuthRequestPasswordResetProps, type FormStore, type SharedProps } from '@halogenhq/core';
+import {
+    failed,
+    translator,
+    type AuthRequestPasswordResetProps,
+    type FormStore,
+    type SharedProps,
+} from '@halogenhq/core';
 import { resetLayoutProps, setLayoutProps } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { FormRenderer } from '@/components/form/form-renderer';

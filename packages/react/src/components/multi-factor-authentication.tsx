@@ -41,7 +41,6 @@ import { copyText } from '@/lib/clipboard';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
-import { toast } from '@/lib/toast';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 import { usePanel } from '@/lib/panel-context';
@@ -488,10 +487,11 @@ function AddPasskey({ base, confirmUrl, onDone }: { base: string; confirmUrl: st
 
     const add = async () => {
         if (!options) return;
+        setErrors({});
         setPending(true);
         const credential = await createPasskey(options).catch(() => null);
         if (!credential) {
-            void toast({ status: 'danger', title: t('auth.multi_factor.passkey.failed') });
+            setErrors({ credential: t('auth.multi_factor.passkey.failed') });
             setPending(false);
             return;
         }

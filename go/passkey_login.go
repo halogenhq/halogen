@@ -22,7 +22,7 @@ import (
 // The W3C's well-known URL for passkey endpoints, which password managers read at the root of the panel's host.
 const passkeyEndpointsPath = "/.well-known/passkey-endpoints"
 
-// PasskeyLogin offers "Sign in with a passkey" on the login page, and the
+// PasskeyLogin offers "Log in with a passkey" on the login page, and the
 // browser's passkey autofill in its login field: a passkey that the user
 // added on their profile signs them in without a password, past the second
 // factor, since it proves possession of the device and its biometric or PIN.
