@@ -129,9 +129,17 @@ export function CardsSummary({ columns, heading, headingShown = true, values }: 
     );
 }
 
-// At the end of a group's heading, for a group that sums up a single column.
-export function GroupSummary({ columns, values }: { columns: Column[]; values: ColumnSummaries }) {
-    return <SummaryItems items={useSummaryItems(columns, values)} />;
+// At the end of a group's heading, for a group that is collapsed or sums up a single column.
+export function GroupSummary({
+    columns,
+    values,
+    className,
+}: {
+    columns: Column[];
+    values: ColumnSummaries;
+    className?: string;
+}) {
+    return <SummaryItems items={useSummaryItems(columns, values)} className={className} />;
 }
 
 type SummaryItem = { key: string; column: string; term: string; value: ReactNode };
@@ -150,9 +158,17 @@ function useSummaryItems(columns: Column[], values: ColumnSummaries | undefined)
     );
 }
 
-function SummaryItems({ items, loading = false }: { items: SummaryItem[]; loading?: boolean }) {
+function SummaryItems({
+    items,
+    loading = false,
+    className,
+}: {
+    items: SummaryItem[];
+    loading?: boolean;
+    className?: string;
+}) {
     return (
-        <dl className="ms-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-3 gap-y-0.5">
+        <dl className={cn('ms-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-3 gap-y-0.5', className)}>
             {items.map(({ key, column, term, value }) => (
                 <div key={key} className="flex min-w-0 items-baseline gap-1">
                     <dt className="shrink-0 text-muted-foreground">{term}</dt>

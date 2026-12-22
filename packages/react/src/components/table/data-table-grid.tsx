@@ -204,16 +204,21 @@ export function DataTableGrid({
         .map((column) => schemaColumns.get(column.id))
         .filter((column) => column !== undefined && summarizers(column).length > 0) as Column[];
     const summed = (group: RecordGroup | null) =>
-        summarized.length > 0 && !!group?.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group);
-    // A single column's summary fits the group's heading, so the group needs no row for it.
+        summarized.length > 0 && !!group?.summaries && Object.keys(group.summaries).length > 0;
+    // A single column's summary fits the group's heading, and a collapsed group shows nothing but its heading.
+    const inHeading = (group: RecordGroup) => summarized.length === 1 || isCollapsed(group);
     const headingSummary = (group: RecordGroup) =>
-        summarized.length === 1 && summed(group) ? (
+        summed(group) && inHeading(group) ? (
             <Suspense failed={null}>
-                <GroupSummary columns={summarized} values={group.summaries as ColumnSummaries} />
+                <GroupSummary
+                    columns={summarized}
+                    values={group.summaries as ColumnSummaries}
+                    className="ms-0 justify-start"
+                />
             </Suspense>
         ) : null;
     const groupSummaries = (group: RecordGroup | null) =>
-        summarized.length > 1 && group && summed(group) ? (
+        group && summed(group) && !inHeading(group) ? (
             <Suspense failed={null}>
                 <DataTableSummaryRow
                     cells={summaryCells}
