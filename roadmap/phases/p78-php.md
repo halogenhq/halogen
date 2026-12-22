@@ -1,6 +1,6 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** next, once 0.6.0 is out (D91). No Halogen release for Rust or Go waits for it.
+- **Status:** PH0 started: T78.3 is done, T78.1 and T78.2 in part. The rest is next, once 0.6.0 is out (D91). No Halogen release for Rust or Go waits for it.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
@@ -50,13 +50,15 @@ D86 puts PHP's package in `php/`, beside `rust/` and `go/`, as Go's module is `g
 
 - **One package.** Composer has no workspaces and no package inside a package, so the renderers are namespaces of `halogenhq/halogen`, as they are packages of Go's module, and a host selects one with `->renderer(React::class)`.
 - **What ships:** `php/.gitattributes` marks `examples/` and `tests/` `export-ignore`, so the archive that Packagist serves holds the package alone.
-- **The applications** require the package through a path repository to `../..`, which symlinks it, as Filament Neo's demo does. They commit `composer.lock`; the package doesn't.
+- **The applications** require the package through a path repository to `../..`, which symlinks it, as Filament Neo's demo does. They commit `composer.lock`, and so does the package, for its own CI (`roadmap/spike/s7-php.md`).
 - **Tools:** Pint, PHPStan and Larastan, as development dependencies of the package and each application.
 - **The neutrality boundary (D57)** covers `php/` but `php/react`, `php/README.md` and `php/examples`.
 - **The copies** are entries of `scripts/copies.json` (T79.3): `contract/v1`, the catalogs, the icons' drawings, the development server's `server.json` and `docs.json`, the theme's contrast and contract files and the plugin stubs into `php/resources/` and `php/stubs/`, the bundle and stubs into `php/react/`, and The Forge's script into `php/examples/demo`, each written by whoever writes the Rust and Go copies of the same source.
 - **The skills:** `writing-halogen-php-packages` at the root, beside the Go one. Laravel PHP's skeleton ships no skills, only `AGENTS.md` and Boost's guidelines. T78.1 reads what `boost:install` writes and records whether `php/` carries Boost's skills as `rust/` and `go/` carry their skeletons'.
 
 ## Declarations
+
+[S7](../spike/s7-php.md) recommends another spelling than this section's strings, `$post->title` on a `Columns` of the model, and the package builds that one. The maintainer decides. The three checks are the same.
 
 Eloquent declares no columns: they live in the database and its migrations. PHP has no reference to a property. So a PHP field names its column as Laravel's own APIs do, by string, and Halogen checks the string three times.
 
@@ -246,9 +248,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T78.1 | **The layout, the tools and CI.** See the notes below. | `php/**` (created), `.github/workflows/php.yml` (created) and its callers, `scripts/copies.json`'s PHP entries, AGENTS.md, `php/AGENTS.md` (created), `.agents/skills/writing-halogen-php-packages/**` (created), `vocabulary.md` | todo |
-| T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | todo |
-| T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | todo |
+| T78.1 | **The layout, the tools and CI.** See the notes below. | `php/**` (created), `.github/workflows/php.yml` (created) and its callers, `scripts/copies.json`'s PHP entries, AGENTS.md, `php/AGENTS.md` (created), `.agents/skills/writing-halogen-php-packages/**` (created), `vocabulary.md` | in part, see the notes |
+| T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | in part, see the notes |
+| T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | done |
 | T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | todo |
 | T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | todo |
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | todo |
@@ -308,11 +310,20 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **AGENTS.md** gains PHP's row in each of its tables, and `php/AGENTS.md` holds PHP's commands, names and rules (D86), each rewritten whole.
 - **The vocabulary** gains the PHP column and "Where PHP's shape differs", from the Names section above.
 
+- **Done:** the package, its tools, `php.yml` with its callers, `php/AGENTS.md` and the vocabulary. A pull request tests the versions of `composer.lock` on PHP 8.4. The full round tests the oldest versions on 8.4 and the latest on 8.6.
+- **Left:** `writing-halogen-php-packages`, which waits for the panel (T78.5); PHP's entries in `scripts/copies.json`, each with the first task that ships its copy; and PHP in `laravel.yml` and `bench.yml`, which need an application.
+- **Boost's skills** are templates for an application, chosen by its packages, and the skeleton ships none. `php/` carries none.
+
 **T78.2 notes**
 - **The corpus and the presence cases** validate under Opis and Ajv with the same verdicts. A disagreement fails the suite and names the keyword.
 - **The wire types** of PH1's page props round-trip every corpus file and presence case that they cover, byte for byte after a canonical sort, with numbers compared as numbers.
 - **The vectors:** the naming rule against `names.json`, the expressions and field states, `ability-names.json`, `stored-names.json` and `averages.json`, each read by a Pest dataset.
 - **The data keys:** `php` joins the lists of languages that T79.3 gives the HTTP cases' schema and the development server's cases.
+
+- **Done, whole files:** `catalog`, `errors`, `icons`, `query`, `records` and `uploads`, with `CellState` and `Color` from `schema`. `php/tests/Contract/Wire.php` lists the type of each definition, or why it has none. The corpus and the presence cases validate under Opis, and Laravel's own paginators match `paginator`.
+- **Opis against Ajv:** 54,487 verdicts on the cases and on broken copies of them (a value set to null, removed, retyped, or an unknown property added) had no disagreement. That ran once, in a scratch directory. In CI each validator accepts the same cases in its own suite, so a disagreement on a case fails one of them.
+- **Reading JSON** is the tests' alone, through `cuyz/valinor`. The types have no named constructor from JSON until a request needs one.
+- **Left:** the types of `flash`, `paginator`, `broadcast`, `shared`, `api`, `pages`, `schema`, `screens` and `assistant`; the vectors, with the logic that they test; `php` in the languages of the HTTP and development server cases, with T79.3; and PHP's steps in `contract/README.md`.
 
 **T78.3 notes**
 - **The spike** builds, in a scratch app with a `Post` model, its migration and its policy: a resource with a text input, a select over a relation, a column and an ability.
@@ -423,7 +434,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | The PHP floor | 8.4, by D76's dependencies and Laravel 14, with D20 amended |
 | Laravel PHP's majors | One major per Halogen minor, with a floor minor, and a major starts a Halogen minor (D75) |
 | MCP in PHP | `laravel/mcp` for both servers, amending D68, since `mcp/sdk` is experimental |
-| The declarations | Strings checked in analysis, at boot and in tests |
+| The declarations | `$post->title` on a `Columns` of the model, checked in analysis, at boot and in tests (S7), over strings with the same checks |
 | The constructor | `make()` |
 | The closure suffix | `Using` |
 | A plugin's PHP package | A root `composer.json` into `php/`, with no split |
