@@ -425,7 +425,7 @@ export function ListTable({
             {!embedded?.withoutPagination && !infinite && !board && !calendar && (
                 <DataTablePagination
                     records={paged}
-                    table={resource.table}
+                    resource={resource}
                     searchCapped={searchCapped}
                     label={
                         embedded

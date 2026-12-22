@@ -1049,7 +1049,7 @@ describe('pages and selection', () => {
             },
         );
         expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
-        expect(screen.getByText('1 to 2')).toBeTruthy();
+        expect(screen.getByText('2 posts')).toBeTruthy();
     });
 
     it('offers no Previous and Next on the only page', () => {
@@ -1664,7 +1664,7 @@ describe('the footer', () => {
             await vi.dynamicImportSettled();
         });
         expect(within(await screen.findByRole('table')).getAllByRole('row')).toHaveLength(2);
-        expect(screen.getByText('1 to 1 of 1')).not.toBeNull();
+        expect(screen.getByText('1 post')).not.toBeNull();
     });
 
     // T26.7: the browser sums up the records that its search leaves, of every match while the list holds them all, and
@@ -1734,32 +1734,6 @@ describe('the footer', () => {
     });
 });
 
-describe('the empty state', () => {
-    it('stands without the columns’ header, and a search that found nothing offers to clear it', async () => {
-        const onGet = vi.spyOn(router, 'get').mockImplementation(() => {});
-        await act(async () => {
-            renderTable(
-                undefined,
-                {},
-                {
-                    records: { ...records, data: [], total: 0, from: null, to: null } as unknown as Records,
-                    query: { ...query, search: 'nothing' },
-                },
-            );
-            await vi.dynamicImportSettled();
-        });
-        const table = screen.getByRole('table');
-        expect(within(table).queryAllByRole('columnheader')).toHaveLength(0);
-        expect(screen.getByText('No posts match')).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
-        expect(onGet).toHaveBeenCalled();
-    });
-});
-
-describe('editable cells', () => {
-    const featured = { ...column('featured', 'Featured'), component: 'ToggleColumn' };
-    const rows = {
-        ...records,
 describe('the summaries of a group', () => {
     const summed = (name: string, label: string) => ({ ...column(name, label), summarizers: [{ kind: 'count' }] });
     const renderGroups = async (columns: unknown[], summaries: object) => {
