@@ -343,7 +343,7 @@ func (pg *resourcePages) recordPage(r *web.Request, record, slug string, update 
 	if !update {
 		pg = pg.reading()
 	}
-	if manager := pg.relationPage(slug); manager != nil && !update {
+	if manager := pg.relationPageAt(slug); manager != nil && !update {
 		return pg.relatedPage(r, manager, record)
 	}
 	page := pg.recordPageAt(slug)

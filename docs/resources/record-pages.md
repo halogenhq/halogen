@@ -137,15 +137,9 @@ A [relation manager](managing-relationships.md) usually sits below the record's 
 
 ::include[../../go/examples/shop/docs/resources/record-pages/relation/customers.go#resources/record-pages/4]{meta='title="admin/customers.go"'}
 
-The orders of customer 12 are then at `/admin/customers/12/orders`. To open the page, a user needs permission to view the customer and to list orders. The orders' policy decides what they can change there.
+The orders of customer 12 are then at `/admin/customers/12/orders`. The last part is the relation's name with dashes, so `support_tickets` becomes `support-tickets`. To open the page, a user needs permission to view the customer and to list orders. The orders' policy decides what they can change there.
 
-:::rust
-A manager with `is_visible` can't have its own page. Remove the hook, or keep the manager below the form.
-:::
-
-:::go
-If the manager has `VisibleFunc`, the page follows it.
-:::
+If the manager has :rust[`is_visible`]:go[`VisibleFunc`], the page follows it. A customer without the manager has no link to the page, and opening its address answers `404`.
 
 ## Moving the sub-navigation
 

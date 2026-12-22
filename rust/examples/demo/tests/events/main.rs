@@ -19,6 +19,7 @@ mod mcp;
 mod meetup_photos;
 mod photos;
 mod reactivity;
+mod relation_pages;
 mod selects;
 mod slides;
 mod speakers;

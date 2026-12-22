@@ -110,7 +110,7 @@ func (r *resource) subNavigationProblems() []error {
 				errs = append(errs, err)
 				continue
 			}
-			key = item.relation.name()
+			key = relationSlug(item.relation.name())
 			if names.IsRecordSegment(key) {
 				problems = append(problems, "its relation page uses a reserved slug: "+key)
 			}
@@ -155,7 +155,7 @@ func (pg *resourcePages) recordSubNavigation(r *web.Request, record any, key, ac
 			item = schema.SubNavigationItem{Label: pg.panel.trans(r, "resources.pages.edit.breadcrumb", nil), Icon: schema.IconPencil, URL: base + "/edit"}
 		case sub.relation != nil:
 			tab := sub.relation.tab(r.Context())
-			sub.key = tab.Name
+			sub.key = relationSlug(tab.Name)
 			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
 				related, ok := pg.panel.resourceOf(sub.relation.relatedModel())
 				allowed = ok && sub.relation.isVisibleFor(record)
@@ -163,7 +163,7 @@ func (pg *resourcePages) recordSubNavigation(r *web.Request, record any, key, ac
 					allowed, err = isAllowed(related.authorizeViewAny(r))
 				}
 			}
-			item = schema.SubNavigationItem{Label: tab.Label, Icon: tab.Icon, URL: base + "/" + tab.Name}
+			item = schema.SubNavigationItem{Label: tab.Label, Icon: tab.Icon, URL: base + "/" + sub.key}
 		case sub.page != nil:
 			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
 				allowed, err = sub.page.allowsOn(r, record)

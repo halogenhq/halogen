@@ -147,7 +147,10 @@ async fn relation_page<U: PanelUser>(
     let name = manager.relationship();
     let slug = relation_slug(name);
     let (owner, items) = owner(panel, user, &**resource, key, &slug).await?;
-    related_for(panel, user, manager.related_model()).await?;
+    let related = related_for(panel, user, manager.related_model()).await?;
+    if manager.has_visibility() && !manager.bind(&owner, related)?.is_visible() {
+        return Err(laravel::abort(404));
+    }
     enter_record_page(&**resource, &owner);
     let title = manager.title();
     let breadcrumbs = record_breadcrumbs(panel, &**resource, &owner, key, title.clone())?;
