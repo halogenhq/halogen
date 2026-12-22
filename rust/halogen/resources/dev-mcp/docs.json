@@ -529,12 +529,17 @@
     {
      "depth": 2,
      "heading": "Introduction",
-     "markdown": "You install Halogen in an existing Laravel Rust application that has a `User` model and a database. An application from `laravel new` has both.\n\nThe installer writes the panel for you, and the panel's frontend is already built. Run every command on this page from the root of your application."
+     "markdown": "You install Halogen in an existing Laravel Rust application that has a `User` model and a database. If you don't have one, [create it](#creating-an-application) first.\n\nThe installer writes the panel for you, and the panel's frontend is already built. Run every command on this page from the root of your application."
     },
     {
      "depth": 2,
      "heading": "Requirements",
      "markdown": "Halogen 0.5 needs:\n\n- Rust 1.99 or later\n- A C compiler, for the TLS dependencies\n- `laravel-rust` 0.4, with the feature of your [database](../reference/databases.md)\n- PostgreSQL, MySQL, MariaDB or SQLite\n\nThe database features are `database-postgres`, `database-mysql` for MySQL and MariaDB, and `database-sqlite`. Set `DB_CONNECTION` and `DATABASE_URL` to match.\n\nEach Halogen minor supports one Laravel minor, so stay on Laravel 0.4 while you use Halogen 0.5. The [support policy](../prologue/support-policy.md) lists the versions that go together.\n\nYou don't need Node to run a panel. Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).\n\nIn production, serve the panel over HTTPS. Browsers only allow the encryption that protects the panel's history on HTTPS and on `localhost`."
+    },
+    {
+     "depth": 2,
+     "heading": "Creating an application",
+     "markdown": "Skip this section if you have a Laravel 0.4 application.\n\nThe `laravel new` command makes a Laravel 0.5 application, which [Halogen 0.5 doesn't support](../prologue/support-policy.md#laravel-versions). To start on Laravel 0.4, copy Laravel's starter at its `v0.4.0` tag. You need Git, Node and the [Laravel CLI](https://laravel.com/rust/docs/installation#installing-the-laravel-cli):\n\n```sh\ngit clone --depth 1 --branch v0.4.0 https://github.com/laravel/rust my-app\ncd my-app\nrm -rf .git\nnpm install\nlaravel key:generate\n```\n\nThe last command creates your `.env` file with an application key. The starter uses PostgreSQL, and `DATABASE_URL` in `.env` holds the connection. For another database, change the feature in `Cargo.toml` too, as the [requirements](#requirements) describe."
     },
     {
      "depth": 2,
@@ -819,7 +824,7 @@
     {
      "depth": 2,
      "heading": "Setting up the shop",
-     "markdown": "You need the [tools that Halogen requires](../getting-started/installation.md#requirements), the Laravel CLI, Node for the starter's frontend and an empty PostgreSQL database named `shop`.\n\nCreate the application and add Halogen. When the command asks for a language, choose Rust:\n\n```sh\nlaravel new shop\ncd shop\ncargo add halogen halogen-react\n```\n\nEnable the `database-postgres` feature of `laravel-rust` in `Cargo.toml`. Then set the name and the connection in `.env`:\n\n```ini\nAPP_NAME=Shop\nDB_CONNECTION=postgres\nDATABASE_URL=postgres://postgres@127.0.0.1/shop\n```"
+     "markdown": "You need the [tools that Halogen requires](../getting-started/installation.md#requirements), the Laravel CLI, Git, Node for the starter's frontend and an empty PostgreSQL database named `shop`.\n\nThe `laravel new` command makes a Laravel 0.5 application, which [Halogen 0.5 doesn't support](../prologue/support-policy.md#laravel-versions). Shop starts from Laravel's 0.4 starter instead.\n\nCreate the application and add Halogen:\n\n```sh\ngit clone --depth 1 --branch v0.4.0 https://github.com/laravel/rust shop\ncd shop\nrm -rf .git\nnpm install\nlaravel key:generate\ncargo add halogen@0.5 halogen-react@0.5\n```\n\nThe starter already uses PostgreSQL. Set the name and the connection in `.env`:\n\n```ini\nAPP_NAME=Shop\nDB_CONNECTION=postgres\nDATABASE_URL=postgres://postgres@127.0.0.1/shop\n```"
     },
     {
      "depth": 3,

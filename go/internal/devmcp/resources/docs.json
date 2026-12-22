@@ -529,12 +529,17 @@
     {
      "depth": 2,
      "heading": "Introduction",
-     "markdown": "You install Halogen in an existing Laravel Go application that has a `models.User` and a database. An application from `laravel new --go` has both.\n\nThe installer writes the panel for you, and the panel's frontend is already built. Run every command on this page from the root of your application."
+     "markdown": "You install Halogen in an existing Laravel Go application that has a `models.User` and a database. If you don't have one, [create it](#creating-an-application) first.\n\nThe installer writes the panel for you, and the panel's frontend is already built. Run every command on this page from the root of your application."
     },
     {
      "depth": 2,
      "heading": "Requirements",
      "markdown": "Halogen 0.5 needs:\n\n- Go 1.27 or later\n- `go.laravel.com` v0.4.0 or a later 0.4 patch\n- PostgreSQL, MySQL, MariaDB or SQLite\n\nList the driver of your [database](../reference/databases.md) in `laravel.Options.Drivers`. The drivers are `postgres.Driver`, `mysql.Driver` for MySQL and MariaDB, and `sqlite.Driver`. Set `DATABASE_URL` to match, and start it with `mariadb://` for MariaDB.\n\nEach Halogen minor supports one Laravel minor, so stay on Laravel 0.4 while you use Halogen 0.5. The [support policy](../prologue/support-policy.md) lists the versions that go together.\n\nYou don't need Node to run a panel. Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).\n\nIn production, serve the panel over HTTPS. Browsers only allow the encryption that protects the panel's history on HTTPS and on `localhost`."
+    },
+    {
+     "depth": 2,
+     "heading": "Creating an application",
+     "markdown": "Skip this section if you have a Laravel 0.4 application.\n\nThe `laravel new` command makes a Laravel 0.5 application, which [Halogen 0.5 doesn't support](../prologue/support-policy.md#laravel-versions). To start on Laravel 0.4, copy Laravel's starter at its `v0.4.0` tag. You need Git, Node and the [Laravel CLI](https://laravel.com/go/docs/installation#installing-the-laravel-cli):\n\n```sh\ngit clone --depth 1 --branch v0.4.0 https://github.com/laravel/go my-app\ncd my-app\nrm -rf .git\nnpm install\nlaravel key:generate\n```\n\nThe last command creates your `.env` file with an application key. The starter uses PostgreSQL, and `DATABASE_URL` in `.env` holds the connection. For another database, change the driver in `bootstrap/app.go` too, as the [requirements](#requirements) describe."
     },
     {
      "depth": 2,
@@ -819,7 +824,7 @@
     {
      "depth": 2,
      "heading": "Setting up the shop",
-     "markdown": "You need the [tools that Halogen requires](../getting-started/installation.md#requirements), the Laravel CLI, Node for the starter's frontend and an empty PostgreSQL database named `shop`.\n\nCreate the application and add Halogen:\n\n```sh\nlaravel new shop --go\ncd shop\ngo get halogenhq.dev/halogen/console\n```\n\nCheck that `bootstrap/app.go` lists `postgres.Driver` in `Drivers`. Then set the name and the connection in `.env`, and keep the application key that is already there:\n\n```ini\nAPP_NAME=Shop\nDATABASE_URL=postgres://localhost/shop\n```\n\nThe samples import packages from a module called `shop`. If yours has another name, change the imports to match."
+     "markdown": "You need the [tools that Halogen requires](../getting-started/installation.md#requirements), the Laravel CLI, Git, Node for the starter's frontend and an empty PostgreSQL database named `shop`.\n\nThe `laravel new` command makes a Laravel 0.5 application, which [Halogen 0.5 doesn't support](../prologue/support-policy.md#laravel-versions). Shop starts from Laravel's 0.4 starter instead.\n\nCreate the application and add Halogen:\n\n```sh\ngit clone --depth 1 --branch v0.4.0 https://github.com/laravel/go shop\ncd shop\nrm -rf .git\nnpm install\nlaravel key:generate\ngo get halogenhq.dev/halogen/console@v0.5.1\n```\n\nThe starter already uses PostgreSQL. Set the name and the connection in `.env`, and keep the application key that is already there:\n\n```ini\nAPP_NAME=Shop\nDATABASE_URL=postgres://localhost/shop\n```\n\nThe samples import packages from a module called `shop`. The starter's module is called `app`, so write `app/models` where a sample has `shop/models`."
     },
     {
      "depth": 3,
