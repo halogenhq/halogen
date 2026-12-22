@@ -1,0 +1,398 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator's AI client asks her to delete the ten spam comments. Another comment becomes spam before she answers: her yes deletes the ten that the question was about and leaves the other in the tab. Her yes to one comment's deletion is about the comment as she saw it, so a comment approved since then stays.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                },
+                "persona": "moderator"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "moderator",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": {
+                    "name": "Spam sweeper",
+                    "scopes": ["read", "delete", "actions"],
+                    "resources": ["comments"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "agent"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "run-action"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "run-action",
+                        "arguments": {
+                            "resource": "comments",
+                            "action": "delete",
+                            "selection": {
+                                "all": true,
+                                "read": "spam"
+                            }
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "resultType": "input_required",
+                        "requestState": {
+                            "$capture": "sweep"
+                        },
+                        "inputRequests": {
+                            "confirm": {
+                                "method": "elicitation/create",
+                                "params": {
+                                    "mode": "form",
+                                    "message": "$any",
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/mark-selected-as-spam",
+                "headers": {
+                    "authorization": "Bearer {agent}"
+                },
+                "json": {
+                    "selection": {
+                        "keys": ["2"]
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": "$any"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": ["tabCounts"]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "tabCounts": {
+                        "pending": 39,
+                        "spam": 11
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "run-action"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "run-action",
+                        "arguments": {
+                            "resource": "comments",
+                            "action": "delete",
+                            "selection": {
+                                "all": true,
+                                "read": "spam"
+                            }
+                        },
+                        "inputResponses": {
+                            "confirm": {
+                                "action": "accept",
+                                "content": {
+                                    "confirm": true
+                                }
+                            }
+                        },
+                        "requestState": "{sweep}",
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "resource": "comments",
+                            "action": "delete",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": ["tabCounts"]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "tabCounts": {
+                        "pending": 39,
+                        "spam": 1
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "delete-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "delete-record",
+                        "arguments": {
+                            "resource": "comments",
+                            "key": "3"
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "resultType": "input_required",
+                        "requestState": {
+                            "$capture": "one"
+                        },
+                        "inputRequests": {
+                            "confirm": {
+                                "method": "elicitation/create",
+                                "params": {
+                                    "mode": "form",
+                                    "message": "$any",
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": {
+                    "authorization": "Bearer {agent}"
+                },
+                "json": {
+                    "selection": {
+                        "keys": ["3"]
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": "$any"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "delete-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "delete-record",
+                        "arguments": {
+                            "resource": "comments",
+                            "key": "3"
+                        },
+                        "inputResponses": {
+                            "confirm": {
+                                "action": "accept",
+                                "content": {
+                                    "confirm": true
+                                }
+                            }
+                        },
+                        "requestState": "{one}",
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "stale",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": ["tabCounts"]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "tabCounts": {
+                        "pending": 38,
+                        "spam": 1
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

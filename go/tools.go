@@ -62,6 +62,8 @@ type proposal struct {
 	input   []schema.ProposalInput
 	// resource is the slug of the resource whose records keys names, where it isn't the call's, as a relation's.
 	resource string
+	// place says whose relation the records are linked to or unlinked from, after their names.
+	place string
 }
 
 // answered is the reply of a tool that did what it was asked.

@@ -96,15 +96,8 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		}
 	}
 	r.apply(record, written)
-	if tenant, ok := tenantOf(ctx); ok && r.resolved.ownerField != nil {
-		if err := setField(reflect.ValueOf(record).Elem().FieldByIndex(r.resolved.ownerField.Index), tenant.Key); err != nil {
-			return nil, fmt.Errorf("halogen: the %s resource's tenant's column: %w", r.labels.Slug, err)
-		}
-	}
-	if r.relation != nil && r.relation.fill != nil {
-		if err := r.relation.fill(record); err != nil {
-			return nil, fmt.Errorf("halogen: the %s relation manager's foreign key: %w", r.labels.Slug, err)
-		}
+	if err := r.fillOwners(ctx, record); err != nil {
+		return nil, err
 	}
 	// A replaced create may write before it fails.
 	stored.Hold(ctx)
@@ -112,10 +105,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	if err != nil {
 		return nil, err
 	}
-	for column, key := range keys {
-		field, _ := bind.ColumnField(r.model.Type(), column)
-		reflect.ValueOf(record).Elem().FieldByIndex(field.Index).Set(reflect.ValueOf(key))
-	}
+	r.takeKeys(record, keys)
 	if err := r.translate(ctx, record, nil, &written); err != nil {
 		return nil, err
 	}
@@ -189,6 +179,30 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		Actor:    auth.ID(ctx),
 		Changes:  append(changes, relatedChanges...),
 	})
+}
+
+// fillOwners gives a record to create the tenant and the relation manager's owner that it belongs to.
+func (r *resource) fillOwners(ctx context.Context, record any) error {
+	if tenant, ok := tenantOf(ctx); ok && r.resolved.ownerField != nil {
+		if err := setField(reflect.ValueOf(record).Elem().FieldByIndex(r.resolved.ownerField.Index), tenant.Key); err != nil {
+			return fmt.Errorf("halogen: the %s resource's tenant's column: %w", r.labels.Slug, err)
+		}
+	}
+	if r.relation != nil && r.relation.fill != nil {
+		if err := r.relation.fill(record); err != nil {
+			return fmt.Errorf("halogen: the %s relation manager's foreign key: %w", r.labels.Slug, err)
+		}
+	}
+
+	return nil
+}
+
+// takeKeys sets the foreign keys that record takes from the related values that precede it.
+func (r *resource) takeKeys(record any, keys db.Values) {
+	for column, key := range keys {
+		field, _ := bind.ColumnField(r.model.Type(), column)
+		reflect.ValueOf(record).Elem().FieldByIndex(field.Index).Set(reflect.ValueOf(key))
+	}
 }
 
 // A version, a form that may lock, a related value, a file or a tree's check needs the transaction. A save in
