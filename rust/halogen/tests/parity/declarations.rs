@@ -3120,10 +3120,10 @@ fn repeated_setters() -> Vec<Built> {
                     .datalist(["Rust"])
                     .datalist(["Laravel"]),
                 DatePicker::new(Post::embargo_on)
-                    .min_date(date(2026, 1, 1))
-                    .min_date(date(2025, 1, 1))
-                    .max_date(date(2026, 12, 31))
-                    .max_date(date(2027, 6, 30)),
+                    .min_date(civil::date(2026, 1, 1))
+                    .min_date(civil::date(2025, 1, 1))
+                    .max_date(civil::date(2026, 12, 31))
+                    .max_date(civil::date(2027, 6, 30)),
                 TagsInput::new(Post::tags)
                     .suggestions(["rust"])
                     .suggestions(["ops"])
