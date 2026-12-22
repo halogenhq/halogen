@@ -174,12 +174,16 @@ fn a_choice_takes_no_blank_text_and_an_empty_one_chooses_nothing() {
     assert_eq!(mark(&title), json!(true));
     assert_eq!(errors(&title, Operation::Edit, json!({ "title": "  " })).len(), 1);
     for nothing in [json!(""), Value::Null] {
+        let write = title
+            .spec
+            .validate(Operation::Create, input(json!({ "title": nothing })), None, no_unique);
+        let error = ready(write).expect_err("a column that can't be empty");
         assert_eq!(
-            errors(&title, Operation::Create, json!({ "title": nothing })),
-            [("title".to_owned(), vec!["The title field is required.".to_owned()])]
+            error.downcast_ref::<InvalidInput>().expect("an error bag").errors()["title"],
+            ["The title field is required."]
         );
     }
-    assert!(errors(&title, Operation::Create, json!({})).is_empty());
+    assert_eq!(validated(&title, Operation::Create, json!({})), Ok(json!({})));
     let none = Form::<Post>::new().components((Select::new(Post::TITLE).options([("", "None"), ("a", "A")]),));
     assert_eq!(mark(&none), json!(false));
 }
