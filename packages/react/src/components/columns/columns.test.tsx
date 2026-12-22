@@ -314,6 +314,14 @@ describe('ImageColumnCell', () => {
         expect(screen.getByRole('dialog', { name: 'b.png' })).toBeTruthy();
     });
 
+    it('opens a stack of images at its first from one button', async () => {
+        const photo = (name: string): FileDetails => ({ name, type: 'image/png', viewer: 'image', url: `/${name}` });
+        image({ alt: 'Hall', openable: true, stacked: true }, [photo('a.png'), photo('b.png')]);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Hall, 1 of 2' }));
+        await act(() => vi.dynamicImportSettled());
+        expect(screen.getByRole('dialog', { name: 'a.png' })).toBeTruthy();
+    });
+
     it('stacks the first images of a list', () => {
         const avatars = image({ alt: 'Member', stacked: true, limit: 2 }, ['/a.png', '/b.png', '/c.png']);
         expect(avatars.querySelectorAll('img')).toHaveLength(2);

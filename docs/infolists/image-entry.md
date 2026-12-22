@@ -143,7 +143,7 @@ You may let your team open a photo in full size over the page using :rust[`opena
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/image_entry.go#infolists/image-entry/openable]{meta='title="admin/products.go"'}
 
-In the viewer, they may zoom in, download the photo and walk through the others with the arrow keys. If the entry has a limit, the viewer also shows the photos that the entry only counts. The [file entry](file-entry.md#opening-a-file) opens its files in the same viewer.
+In the viewer, they may zoom in, download the photo and walk through the others with the arrow keys. A stack of photos opens at the first one. If the entry has a limit, the viewer also shows the photos that the entry only counts. The [file entry](file-entry.md#opening-a-file) opens its files in the same viewer.
 
 The server reads the first bytes of each photo, and only a PNG, JPEG, GIF, WebP or AVIF image opens. An SVG shows in the entry as usual, but doesn't open.
 

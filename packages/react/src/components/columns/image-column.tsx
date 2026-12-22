@@ -58,46 +58,67 @@ export function ImageValue({
     const width = format.imageWidth ?? (cropped ? height : 'auto');
     const overlap = format.overlap ?? OVERLAP;
     const ring = format.ring ?? RING;
+    // The images of a stack cover each other, so the stack is one button that opens at its first.
+    const opensStack = !!format.stacked && files.length > 0;
+
+    const drawn = shown.map(({ url, file }, index) => {
+        const alt = format.decorative ? '' : (format.alt ?? '');
+        const rounded = format.circular ? 'rounded-full' : 'rounded-sm';
+        const button = !!file && !format.stacked;
+        const image = (
+            <img
+                key={index}
+                src={url}
+                alt={button || opensStack ? '' : alt}
+                loading="lazy"
+                style={{
+                    height,
+                    width,
+                    ...(format.stacked && {
+                        marginInlineStart: index ? -overlap : 0,
+                        boxShadow: `0 0 0 ${ring}px var(--color-background)`,
+                    }),
+                }}
+                className={cn('max-w-none object-cover', rounded)}
+            />
+        );
+        if (!button) return image;
+        const place = files.indexOf(file);
+        return (
+            <button
+                key={index}
+                type="button"
+                aria-label={openLabel(t, alt || file.name, place, files.length)}
+                className={cn(OPENS_IMAGE, 'shrink-0', rounded)}
+                {...opener(place)}
+            >
+                {image}
+            </button>
+        );
+    });
 
     return (
         <span
             data-cell-values=""
             className={cn('inline-flex items-center', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')}
         >
-            {shown.map(({ url, file }, index) => {
-                const alt = format.decorative ? '' : (format.alt ?? '');
-                const rounded = format.circular ? 'rounded-full' : 'rounded-sm';
-                const stack = format.stacked && {
-                    marginInlineStart: index ? -overlap : 0,
-                    boxShadow: `0 0 0 ${ring}px var(--color-background)`,
-                };
-                const className = cn('max-w-none object-cover', rounded);
-                if (!file) {
-                    return (
-                        <img
-                            key={index}
-                            src={url}
-                            alt={alt}
-                            loading="lazy"
-                            style={{ height, width, ...stack }}
-                            className={className}
-                        />
-                    );
-                }
-                const place = files.indexOf(file);
-                return (
-                    <button
-                        key={index}
-                        type="button"
-                        aria-label={openLabel(t, alt || file.name, place, files.length)}
-                        style={{ ...stack }}
-                        className={cn(OPENS_IMAGE, 'shrink-0', rounded)}
-                        {...opener(place)}
-                    >
-                        <img src={url} alt="" loading="lazy" style={{ height, width }} className={className} />
-                    </button>
-                );
-            })}
+            {opensStack ? (
+                <button
+                    type="button"
+                    aria-label={openLabel(t, (!format.decorative && format.alt) || files[0].name, 0, files.length)}
+                    className={cn(
+                        OPENS_IMAGE,
+                        'inline-flex items-center',
+                        format.wrap && 'flex-wrap',
+                        format.circular ? 'rounded-full' : 'rounded-sm',
+                    )}
+                    {...opener(0)}
+                >
+                    {drawn}
+                </button>
+            ) : (
+                drawn
+            )}
             {more > 0 && (
                 <span className={cn('text-xs text-muted-foreground', format.stacked && 'ps-3')}>
                     {t('table.list.more', { count: more })}
