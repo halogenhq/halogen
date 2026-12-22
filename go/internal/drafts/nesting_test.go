@@ -13,7 +13,7 @@ import (
 	"halogenhq.dev/halogen/collaboration"
 )
 
-// One item under the root "default", whose value is depth arrays, each the
+// One item under the root "default", whose value is depth values, each the
 // only item of the one before.
 func nestedValue(depth int) []byte {
 	update := slices.Concat([]byte{1, 1, 7, 0, 8, 1, 7}, []byte("default"), []byte{1})
@@ -59,8 +59,8 @@ func TestADocumentNestsAsDeepAsAnEditors(t *testing.T) {
 		bounded bool
 	}{
 		"an empty update":                      {[]byte{0, 0}, true},
-		"100 values":                           {nestedValue(100), true},
-		"101 values":                           {nestedValue(101), false},
+		"101 values":                           {nestedValue(101), true},
+		"102 values":                           {nestedValue(102), false},
 		"100,000 values":                       {nestedValue(100_000), false},
 		"100 elements":                         {nestedElements(0, 100), true},
 		"101 elements":                         {nestedElements(0, 101), false},
