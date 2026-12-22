@@ -197,6 +197,19 @@ pub mod search_results {
             .option_label_with(shipping_country),))
     }
     //#endregion forms/select/7
+
+    fn messages(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/select/messages
+            Select::new(Order::shipping_country)
+                .search_results_with(countries_matching)
+                .option_label_with(shipping_country)
+                .search_prompt("Type the name of a country.")
+                .searching_message("Looking for countries...")
+                .no_search_results_message("We don't ship there yet."),
+            //#endregion forms/select/messages
+        ))
+    }
 }
 
 pub mod option_label {
@@ -470,4 +483,89 @@ pub mod suffix_icon {
             .suffix_icon(halogen::Icon::Truck),))
     }
     //#endregion forms/select/24
+}
+
+pub mod no_options_message {
+    use crate::models::Customer;
+    use halogen::form::{Form, Select};
+    async fn regions(
+        _country: String,
+    ) -> laravel::Result<Vec<(&'static str, &'static str)>> {
+        Ok(Vec::new())
+    }
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/select/no-options-message
+            Select::new(Customer::region)
+                .options_with(Customer::country, regions)
+                .loading_message("Loading the regions...")
+                .no_options_message("Addresses in this country have no region."),
+            //#endregion forms/select/no-options-message
+        ))
+    }
+}
+
+pub mod placeholder {
+    use crate::models::Customer;
+    use halogen::form::{Form, Select};
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/select/placeholder
+            Select::new(Customer::region)
+                .options([("CA", "California"), ("NY", "New York"), ("TX", "Texas")])
+                .placeholder("Choose a state")
+                .without_selectable_placeholder(),
+            //#endregion forms/select/placeholder
+        ))
+    }
+}
+
+pub mod wrapping {
+    use crate::models::Customer;
+    use halogen::form::{Form, Select};
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/select/wrapping
+            Select::new(Customer::newsletters)
+                .enum_options()
+                .without_option_label_wrapping(),
+            //#endregion forms/select/wrapping
+        ))
+    }
+}
+
+pub mod max_items_for_processing {
+    use crate::models::Customer;
+    use halogen::form::{Form, Select};
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/select/max-items-for-processing
+            Select::new(Customer::newsletters)
+                .enum_options()
+                .multiple()
+                .max_items_for_processing(20),
+            //#endregion forms/select/max-items-for-processing
+        ))
+    }
+}
+
+pub mod distinct_sibling_options {
+    use crate::models::{Address, Customer};
+    use halogen::form::{Form, Repeater, Select};
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/select/distinct-sibling-options
+            Repeater::new(Customer::addresses).schema(|address: Form<Address>| {
+                address.components((Select::new(Address::label)
+                    .options([
+                        ("home", "Home"),
+                        ("work", "Work"),
+                        ("warehouse", "Warehouse"),
+                    ])
+                    .distinct_sibling_options()
+                    .required(),))
+            }),
+            //#endregion forms/select/distinct-sibling-options
+        ))
+    }
 }

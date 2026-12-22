@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
@@ -165,3 +167,81 @@ func DiscountSuffixForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/select/22
+
+//#region forms/select/placeholder
+
+// StateForm keeps the state once the team has chosen one.
+func StateForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewSelect(&c.Region).
+			Options(form.Option("CA", "California"), form.Option("NY", "New York"), form.Option("TX", "Texas")).
+			Placeholder("Choose a state").
+			WithoutSelectablePlaceholder(),
+	)
+}
+
+//#endregion forms/select/placeholder
+
+//#region forms/select/no-options-message
+
+// RegionMessagesForm says why some countries offer no region.
+func RegionMessagesForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewSelect(&c.Region).
+			OptionsFunc(regions, &c.Country).
+			LoadingMessage("Loading the regions...").
+			NoOptionsMessage("Addresses in this country have no region."),
+	)
+}
+
+//#endregion forms/select/no-options-message
+
+// regions offers none.
+func regions(context.Context, []string) ([]schema.SelectOption, error) {
+	return nil, nil
+}
+
+//#region forms/select/wrapping
+
+// OneLineNewslettersForm keeps each newsletter on one line.
+func OneLineNewslettersForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewSelect(&c.Newsletters).
+			EnumOptions(models.Newsletters...).
+			WithoutOptionLabelWrapping(),
+	)
+}
+
+//#endregion forms/select/wrapping
+
+//#region forms/select/max-items-for-processing
+
+// CappedNewslettersForm refuses a request that sends more than 20.
+func CappedNewslettersForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewSelect(&c.Newsletters).
+			EnumOptions(models.Newsletters...).
+			Multiple().
+			MaxItemsForProcessing(20),
+	)
+}
+
+//#endregion forms/select/max-items-for-processing
+
+//#region forms/select/distinct-sibling-options
+
+// AddressLabelsForm gives each kind of address to one address alone.
+func AddressLabelsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewRepeater(&c.Addresses).Schema(func(a *models.Address) []form.Component {
+			return []form.Component{
+				form.NewSelect(&a.Label).
+					Options(form.Option("home", "Home"), form.Option("work", "Work"), form.Option("warehouse", "Warehouse")).
+					DistinctSiblingOptions().
+					Required(),
+			}
+		}),
+	)
+}
+
+//#endregion forms/select/distinct-sibling-options
