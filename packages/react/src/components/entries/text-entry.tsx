@@ -25,7 +25,15 @@ const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 // Formats a value as a text column does (`TextColumnCell`), in the page's foreground. A timestamp without a `format`
 // shows as a date and a time.
-export function TextEntryContent({ component, value }: { component: TextEntry; value: unknown }) {
+export function TextEntryContent({
+    component,
+    value,
+    linked = false,
+}: {
+    component: TextEntry;
+    value: unknown;
+    linked?: boolean;
+}) {
     const t = useTranslator();
     const timeZone = useTimeZone();
     const locale = useFormattingLocale();
@@ -42,6 +50,7 @@ export function TextEntryContent({ component, value }: { component: TextEntry; v
     const hidden = component.limitList ? items.length - component.limitList : 0;
     const format = (item: unknown): TextFormat => ({
         ...component,
+        linked,
         format: component.format ?? (typeof item === 'string' && instant.test(item) ? 'dateTime' : undefined),
     });
     const type = cn(

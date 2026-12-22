@@ -13,6 +13,7 @@ require (
 	github.com/mazznoer/csscolorparser v0.2.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/modelcontextprotocol/go-sdk v1.9.1
+	github.com/nyaruka/phonenumbers/v2 v2.1.1
 	github.com/oklog/ulid/v2 v2.1.2
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.62.1

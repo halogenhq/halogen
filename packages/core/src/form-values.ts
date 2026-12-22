@@ -15,6 +15,7 @@ import type {
     OneTimeCodeInput,
     Operation,
     OptionLabel,
+    PhoneInput,
     RecordActionState,
     TextInput,
     Textarea,
@@ -188,6 +189,7 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
         case 'IconPicker':
             return typeof value === 'string' && value !== '' ? value : null;
         case 'ColorPicker':
+        case 'PhoneInput':
         case 'OneTimeCodeInput':
             return textValue(component, value == null ? '' : String(value));
         case 'TagsInput':
@@ -249,7 +251,7 @@ export function isAnotherRecord({ key }: RelatedRecord, a: unknown, b: unknown):
 }
 
 // An empty text of a nullable column stores no value.
-export function textValue(component: TextInput | Textarea | ColorPicker | OneTimeCodeInput, text: string) {
+export function textValue(component: TextInput | Textarea | ColorPicker | PhoneInput | OneTimeCodeInput, text: string) {
     return component.nullable && text === '' ? null : text;
 }
 

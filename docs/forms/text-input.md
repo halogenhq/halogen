@@ -33,7 +33,7 @@ The :rust[`email`]:go[`Email`] method asks the browser for an email address and 
 
 ::include[../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/3]{meta='title="admin/customers.go"'}
 
-For a phone number, use :rust[`tel`]:go[`Tel`]. This asks for a phone keypad on a touch screen and checks the format of the number:
+For a phone number, use :rust[`tel`]:go[`Tel`]. This asks for a phone keypad on a touch screen and checks which characters the number has. To choose the country, check the whole number and save it in one format, use a [phone input](phone-input.md) instead:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/4]{meta='title="src/admin/resources/customers.rs"'}
 

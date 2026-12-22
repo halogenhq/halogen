@@ -524,6 +524,20 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::slider::icon_picker::default::form(Form::new())),
         ),
         (
+            "forms/phone-input/1",
+            form_scene(forms_fields::slider::phone_input::usage::form(Form::new())),
+        ),
+        (
+            "forms/phone-input/only",
+            form_scene(forms_fields::slider::phone_input::only::form(Form::new())),
+        ),
+        (
+            "forms/phone-input/national",
+            form_scene(forms_fields::slider::phone_input::national::form(
+                Form::new(),
+            )),
+        ),
+        (
             "forms/slider/1",
             form_scene(forms_fields::slider::usage::form(Form::new())),
         ),

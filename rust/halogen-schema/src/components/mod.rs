@@ -77,6 +77,7 @@ mod key_value_entry;
 mod markdown_editor;
 mod one_time_code_input;
 mod panel_user;
+mod phone_input;
 mod progress;
 mod radio;
 mod repeatable_entry;
@@ -144,6 +145,7 @@ pub use key_value_entry::KeyValueEntry;
 pub use markdown_editor::{MarkdownEditor, MarkdownEditorTool};
 pub use one_time_code_input::OneTimeCodeInput;
 pub use panel_user::PanelUser;
+pub use phone_input::{PhoneFormat, PhoneInput};
 pub use progress::{ProgressColumn, ProgressEntry, ProgressThreshold, StatProgress};
 pub use radio::Radio;
 pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
@@ -234,6 +236,8 @@ pub enum BuiltinComponent {
     ColorPicker(ColorPicker),
     /// An [`IconPicker`].
     IconPicker(IconPicker),
+    /// A [`PhoneInput`].
+    PhoneInput(PhoneInput),
     /// A [`TimePicker`].
     TimePicker(TimePicker),
     /// A [`CheckboxList`].

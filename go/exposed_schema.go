@@ -165,6 +165,9 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value, access bind.
 		descriptions = append(descriptions, input.Codes.Description())
 		offerCodes(described, input.Codes.Only)
 	}
+	if input.Describes != "" {
+		descriptions = append(descriptions, input.Describes)
+	}
 	if len(descriptions) > 0 {
 		described["description"] = strings.Join(descriptions, " ")
 	}

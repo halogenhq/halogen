@@ -2,6 +2,7 @@ package admin
 
 import (
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -14,6 +15,15 @@ func NameInfolist(c *models.Customer) *entries.Infolist {
 }
 
 //#endregion infolists/text-entry/1
+
+//#region infolists/text-entry/phone
+
+// PhoneInfolist shows a customer's number with a link that calls it.
+func PhoneInfolist(c *models.Customer) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&c.Phone).Phone(schema.PhoneFormatInternational))
+}
+
+//#endregion infolists/text-entry/phone
 
 //#region infolists/text-entry/country-name
 

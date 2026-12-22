@@ -71,6 +71,8 @@ describe('initialValue', () => {
         ],
         ['no pairs in order', field('KeyValue', { reorderable: true }), null, []],
         ['a color', field('ColorPicker'), '#fff', '#fff'],
+        ['a phone number', field('PhoneInput'), '+842438260199', '+842438260199'],
+        ['no number of a nullable column', field('PhoneInput', { nullable: true }), null, null],
         ['an icon', field('IconPicker'), 'newspaper', 'newspaper'],
         ['no icon', field('IconPicker', { nullable: true }), '', null],
         ['no color of a nullable column', field('ColorPicker', { nullable: true }), null, null],

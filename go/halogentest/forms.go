@@ -637,7 +637,7 @@ func initialValue(component *formComponent, value any, present bool) (any, bool)
 		return nil, true
 	case kind == "TextInput" && field["type"] == "password":
 		return textValue(field, ""), true
-	case kind == "TextInput", kind == "Textarea", kind == "ColorPicker", kind == "IconPicker", kind == "OneTimeCodeInput":
+	case kind == "TextInput", kind == "Textarea", kind == "ColorPicker", kind == "IconPicker", kind == "PhoneInput", kind == "OneTimeCodeInput":
 		return textValue(field, text()), true
 	case (kind == "Select" || kind == "ToggleButtons") && multiple:
 		return list(), true

@@ -1331,6 +1331,27 @@
                     "unevaluatedProperties": false
                 },
                 {
+                    "description": "A `PhoneInput`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "PhoneInput"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/PhoneInput"
+                        }
+                    ],
+                    "unevaluatedProperties": false
+                },
+                {
                     "description": "A `TimePicker`.",
                     "type": "object",
                     "allOf": [
@@ -2106,6 +2127,7 @@
                 "KeyValue",
                 "ColorPicker",
                 "IconPicker",
+                "PhoneInput",
                 "TimePicker",
                 "CheckboxList",
                 "Fieldset",
@@ -7352,6 +7374,57 @@
                 }
             ]
         },
+        "PhoneFormat": {
+            "description": "How a phone number is written. The value itself stays in E.164, as in `+842438260199`.",
+            "oneOf": [
+                {
+                    "const": "international",
+                    "description": "With the country's calling code, as in `+84 24 3826 0199`."
+                },
+                {
+                    "const": "national",
+                    "description": "As its own country dials it, as in `024 3826 0199`."
+                }
+            ]
+        },
+        "PhoneInput": {
+            "description": "A phone number input. The wire carries the number in E.164, as in `+842438260199`, and the text as typed\nwhere it isn't a number, which the server refuses.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/FieldBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "autocomplete": {
+                            "$ref": "#/$defs/Autocomplete",
+                            "description": "What the browser may fill the input with. It defaults to `tel`."
+                        },
+                        "countries": {
+                            "description": "The ISO 3166-1 alpha-2 codes of the countries whose numbers the input takes, in the order that it offers\nthem. Without it, the input takes any country's.",
+                            "items": {
+                                "type": "string"
+                            },
+                            "minItems": 1,
+                            "type": "array"
+                        },
+                        "defaultCountry": {
+                            "description": "The ISO 3166-1 alpha-2 code of the country that a number without a calling code belongs to.",
+                            "type": "string"
+                        },
+                        "format": {
+                            "$ref": "#/$defs/PhoneFormat",
+                            "description": "How the input shows a number. It defaults to `international`."
+                        },
+                        "nullable": {
+                            "description": "Whether the column takes `null`, which an empty input then sends.",
+                            "type": "boolean"
+                        }
+                    }
+                }
+            ]
+        },
         "ProgressColumn": {
             "description": "A column that shows a number as a bar that fills as the value nears its maximum, beside both as text, as \"6 of 80\".\nA value above the maximum fills the bar and one below zero leaves it empty, and the text keeps the value\nas it is.",
             "type": "object",
@@ -10539,6 +10612,10 @@
                 "numeric": {
                     "$ref": "#/$defs/NumberFormat",
                     "description": "Shows a number in the viewer's locale, or an amount of money in a currency."
+                },
+                "phone": {
+                    "$ref": "#/$defs/PhoneFormat",
+                    "description": "Shows a phone number that the value holds in E.164 in this format, with a link that calls it."
                 },
                 "prefix": {
                     "description": "Text before the value, such as a currency sign.",

@@ -110,6 +110,11 @@
     max-height: min(15.75rem, max(var(--available-height), 12rem) - 2.25rem);
 }
 
+/* The registry shows this message by a `data-empty` of the popup, which UI SDK sets on the message alone. */
+[data-slot='combobox-empty'][data-empty] {
+    display: flex;
+}
+
 /*
  * A sheet slides in through a transition of its `translate`; under reduced motion a popup's content only fades. Outside
  * the layers, over the registry's `transition`.

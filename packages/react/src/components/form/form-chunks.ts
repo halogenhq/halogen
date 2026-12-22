@@ -27,6 +27,7 @@ export const chunks = {
     KeyValue: () => import('@/components/fields/key-value'),
     ColorPicker: () => import('@/components/fields/color-picker'),
     IconPicker: () => import('@/components/fields/icon-picker'),
+    PhoneInput: () => import('@/components/fields/phone-input'),
     OneTimeCodeInput: () => import('@/components/fields/one-time-code-input'),
     Slider: () => import('@/components/fields/slider'),
     FileUpload: () => import('@/components/fields/file-upload'),
