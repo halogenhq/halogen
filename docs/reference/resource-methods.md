@@ -1,72 +1,229 @@
 ---
 title: Resource Methods
-description: Choose a record source, bind a policy and configure the pages, writes and clients that use the resource.
+description: Look up every option of a resource and the page that explains it.
 type: reference
 related:
-  - resources
-  - resources/pages
-  - resources/labels-and-urls
-  - resources/lifecycle-hooks
-  - resources/record-stores
+  - resources/index
+  - reference/panel-methods
+  - reference/method-names
+  - resources/custom-data-sources
 filament: Resource
 api:
   rust: halogen::ResourceHooks
   go: halogenhq.dev/halogen.Resource
 ---
 
-A resource binds one record source to a policy and declares how people and clients use those records.
+## Introduction
+
+A resource gives your team pages to manage one kind of record. This one lists the orders of a store and lets people find, create and edit them:
 
 ::include[../../rust/examples/shop/docs/resources/src/definition.rs#resources/definition/1]{meta='title="src/admin/resources/orders.rs" preview="An Orders list that spans the whole width of the page, with a search field and a sortable Number column."'}
 
 ::include[../../go/examples/shop/docs/resources/definition/admin/orders.go#resources/definition/1]{meta='title="admin/orders.go"'}
 
-## Options
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Source | `model`, `store` | `NewResource`, `NewStoreResource` | Choose a model or a [record store](record-stores.md). |
-| [Access](../users-and-access/authorization.md) | `policy`, `user` | `Policy`, `For` | Use the panel's user type. |
-| [Scope](../users-and-access/authorization.md) | `query`, `scoped_query` | `QueryFunc`, `ScopedQuery` | Narrow reads and reuse the restriction in your own queries. |
-| [Pages](pages.md) | `table`, `form`, `infolist` | `Table`, `Form`, `Infolist` | List records, edit fields and choose what View shows. |
-| [Record navigation](pages.md#move-through-the-list) | `without_record_navigation` | `WithoutRecordNavigation` | Hide previous and next records on View and Edit. |
-| [Extra input](../forms/field-basics.md) | `input` | `FormWithExtra` | Pass values outside the model to hooks. |
-| Validation | `rules` | `RulesFunc` | Add rules for the user or record. |
-| Row actions | `record_actions` | `RecordActions` | Replace the Edit and Delete menu. |
-| Selection | `toolbar_actions` | `ToolbarActions` | Replace bulk Delete. |
-| Other lists | `lenses` | `Lenses` | Declare [lenses](lenses.md). |
-| Related records | `relation_managers` | `RelationManagers` | Show [related tables](relation-managers.md). |
-| Record pages | `record_sub_navigation` | `RecordSubNavigation` | Link [destinations](record-pages.md) for a record. |
-| Registration | `configuration`, `configured_table` | `Clone`, `Table` | Vary the [list and navigation](labels-and-urls.md) by registration. |
-| Projection | `without_projection` | `WithoutProjection` | Send whole records. Check for [private fields](../test-and-deploy/security.md) first. |
-| Discussions | `discussions` | `Discussions` | Open a [thread](../panels/collaboration.md) on Edit and View. |
-| [Ownership](../users-and-access/tenancy.md) | `tenant`, `tenant_ownership_relationship`, `without_tenant_scope` | `TenantOwnershipRelationship`, `WithoutTenantScope` | Name the tenant relationship or share records across tenants. |
-| [Billing](../users-and-access/tenant-pages.md) | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | Override the panel's subscription requirement. |
-| Clients | `ai`, `api` | `AI`, `API` | Set AI and HTTP access independently. |
-
-## Choose the page structure
+This page lists every option you may add. The first column of each table leads to the page that explains the option, with an example.
 
 :::rust
-Put `#[halogen::resource]` on an implementation of `ResourceHooks` for a model or `StoreHooks` for a store. The macro declares the resource type. Keep your own functions in a separate implementation. The user defaults to `crate::models::User`.
+You set an option in one of two places. A name with parentheses, such as `form()`, is a method that you write in the `impl` block. Any other name, such as `slug`, is an argument of `#[halogen::resource]`. If an argument has no value, such as `simple`, write only its name.
 
-Read the registration's `identity()` for its slug and labels. Actions can use `ModelResource` to check policy abilities with `check`, `check_create` and `check_export`, link with `page_url` and delete with `delete`.
+The block may only hold the methods in these tables. Put your own functions in another `impl` block.
 :::
 
 :::go
-Start with `halogen.For[U]()` and build the resource with the panel's user type. Register the finished value. Check the error from registration for invalid bindings and incompatible options.
-
-Read `Labels()` for the slug and labels. Omit individual routes with `WithoutCreatePage`, `WithoutEditPage` or `WithoutViewPage`. Remove actions that need those pages.
+Each option is a method of the resource that `panels.NewResource` returns. The `panels` variable is `halogen.For[models.User]()`, which gives every resource your user type. If you combine options that don't fit together, your application tells you when it starts.
 :::
 
-A form needs a table. To [serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages), omit both. Provide a :rust[`representation`]:go[`Representation`] for reads and :rust[`input`]:go[`Input`] for writes.
+## Choosing the records
 
-## Choose what to configure
+These options connect the resource to your data and say who may use it:
 
-Use [labels and URLs](labels-and-urls.md) for names, navigation and registrations. Set headers, widgets, modals and redirects on [resource pages](pages.md). [Lifecycle hooks](lifecycle-hooks.md) control writes and version checks. Configure [global search](global-search.md), [soft deletes](soft-deletes.md), [file transfers](exports.md) and [activity history](activity-log.md) separately.
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [Model](../resources/index.md#generating-a-resource) | `model` | `NewResource` | Choose the model whose records it manages. |
+| [Another source](../resources/custom-data-sources.md) | `store` | `NewStoreResource` | Read and save records that aren't in your database. |
+| [Policy](../users/policies.md) | `policy` | `Policy` | Decide who may see and change the records. |
+| [User](../users/authorization.md) | `user` | `For` | Name the user model. :rust[The default is `crate::models::User`.] |
+| [Scope](../users/authorization.md#scoping) | `query()` | `QueryFunc` | Choose the records that each user reaches. |
+| [Same scope elsewhere](../users/authorization.md#reuse-the-scope-in-your-own-code) | `scoped_query` | `ScopedQuery` | Start a query of your own from those records. |
+| [Trash](../resources/deleting-records.md) | `soft_deletes` | `SoftDeletes` | Keep deleted records so that they can be restored. |
+| [All columns](../production/security.md#sending-whole-records) | `without_projection` | `WithoutProjection` | Send whole records to the browser. |
 
-## Set client access
+:::warning
+By default, the browser receives only the values that a page shows. Without the projection, it receives every column of the record, including the ones you don't display.
+:::
 
-AI clients start with read access under the policy. The HTTP API starts closed. Register **Mark as shipped** as a record action before exposing it to AI clients. Both clients omit order notes here.
+## Naming the resource
+
+These options choose its words, its address and its place in the menu:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [Address](../resources/labels-and-urls.md) | `slug` | `Slug` | Change the last part of the URL. |
+| [Names](../resources/labels-and-urls.md) | `model_label`, `plural_model_label` | `ModelLabel`, `PluralModelLabel` | Change what one record and several are called. |
+| [Menu label](../resources/labels-and-urls.md) | `navigation_label` | `NavigationLabel` | Use another name in the menu. |
+| [Icon](../resources/labels-and-urls.md#arranging-the-sidebar) | `navigation_icon`, `navigation_active_icon` | `NavigationIcon`, `NavigationActiveIcon` | Choose the icon, and another for the open page. |
+| [Place](../resources/labels-and-urls.md#arranging-the-sidebar) | `navigation_group`, `navigation_sort`, `navigation_parent_item` | `NavigationGroup`, `NavigationSort`, `NavigationParentItem` | Put the item in a group, in an order or under another item. |
+| [Count](../resources/labels-and-urls.md#showing-a-count) | `navigation_badge()` | `NavigationBadgeFunc` | Show a number beside the item. |
+| [No menu item](../resources/labels-and-urls.md#hiding-an-item) | `navigation = false` | `WithoutNavigation` | Leave the resource out of the menu. |
+| [Cluster](../resources/labels-and-urls.md#sharing-a-url-prefix) | `cluster` | `Cluster` | Group the resource with other pages. |
+| [Record name](../resources/labels-and-urls.md#name-individual-records) | `record_title_attribute`, `record_title()` | `RecordTitleAttribute`, `RecordTitleFunc` | Name each record by a column, or in your code. |
+| [Headings](../resources/labels-and-urls.md#changing-page-headings) | `page_heading()`, `record_heading()` | `PageHeadingFunc`, `RecordHeadingFunc` | Change the title at the top of a page. |
+| [Second copy](../resources/labels-and-urls.md#registering-the-same-resource-twice) | `configuration`, `configured_table()` | `Clone` | Register the resource again with other settings. |
+
+:::rust
+You may read the names back from the `resources` method of [the panel](panel-methods.md#reading-a-panel-in-your-code), which gives the slug and labels of each resource.
+:::
+
+:::go
+You may read the names back with `Labels`. In a plugin, use [`Placement`](../panels/navigation.md#letting-the-application-choose) to let the application choose the place in the menu.
+:::
+
+## Building the pages
+
+These options decide what each page shows:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [List](../tables/index.md) | `table()` | `Table` | Choose the columns, filters and tabs. |
+| [Form](../forms/index.md) | `form()` | `Form` | Choose the fields for creating and editing. |
+| [View page](../infolists/index.md) | `infolist()` | `Infolist` | Choose what the View page shows. |
+| [Lenses](../resources/lenses.md) | `lenses()` | `Lenses` | Add other lists of the same records. |
+| [Modals](../resources/listing-records.md#simple-resources) | `simple` | `Simple` | Create and edit without leaving the list. |
+| [Fewer pages](../resources/index.md#leaving-out-pages) | `without_create_page`, `without_edit_page`, `without_view_page` | `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Leave out a page. |
+| [Width](../resources/listing-records.md#making-room-for-more-columns) | `max_content_width` | `MaxContentWidth` | Make the pages wider or narrower. |
+| [Widgets](../widgets/dashboards.md#resource-widgets) | `header_widgets()`, `footer_widgets()` | `HeaderWidgets`, `FooterWidgets` | Show figures above or below a page. |
+| [Next and previous](../resources/viewing-records.md#hiding-the-navigation-buttons) | `without_record_navigation` | `WithoutRecordNavigation` | Hide the buttons that move through the list. |
+| [Save buttons](../forms/drafts-and-autosave.md#keeping-the-buttons-at-the-end-of-the-form) | `without_sticky_form_actions` | `WithoutStickyFormActions` | Keep the buttons at the end of the form. |
+| [Discussions](../panels/collaboration.md#turning-it-on-for-a-resource) | `discussions` | `Discussions` | Let your team comment on a record. |
+
+A resource with a form needs a table too. :rust[Only a resource with a `store` may leave out its Create, Edit or View page.]
+
+## Adding actions
+
+These options place [buttons](../actions/index.md) on the pages. If you list your own, the built-in ones aren't added, so include the ones you want to keep:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [On each row](../resources/listing-records.md#choosing-actions-for-a-row-or-selection) | `record_actions()` | `RecordActions` | Replace the menu with Edit and Delete. |
+| [On a selection](../resources/listing-records.md#choosing-actions-for-a-row-or-selection) | `toolbar_actions()` | `ToolbarActions` | Replace the Delete button for selected records. |
+| [Above the list](../resources/listing-records.md#adding-actions-to-the-header) | `index_header_actions()` | `IndexHeaderActions` | Add buttons to the list page. |
+| [Above the Create form](../resources/creating-records.md#adding-a-link-above-the-form) | `create_header_actions()` | `CreateHeaderActions` | Add buttons to the Create page. |
+| [Above the Edit form](../resources/editing-records.md) | `edit_header_actions()` | `EditHeaderActions` | Add buttons to the Edit page. |
+| [Above a record](../resources/viewing-records.md#adding-actions-above-the-record) | `view_header_actions()` | `ViewHeaderActions` | Add buttons to the View page. |
+| [Export](../resources/exporting.md) | `export()` | `Export` | Let users download the records. |
+| [Import](../resources/importing.md) | `import()` | `Import` | Let users upload records from a file. |
+| [Import with a question](../resources/importing.md#asking-for-the-value) | `import()` | `ImportWithExtra` | Ask for a value that the file doesn't have. |
+
+## Connecting related records
+
+These options show records that belong to another one:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [Relation managers](../resources/managing-relationships.md) | `relation_managers()` | `RelationManagers` | Show tables of related records under the form. |
+| [Form in a tab](../resources/managing-relationships.md#placing-the-form-in-a-tab) | `relation_managers()` | `CombineRelationManagersWithFormTabs` | Show the form and the tables as tabs of one row. |
+| [Record pages](../resources/record-pages.md#adding-the-page-to-the-sub-navigation) | `record_sub_navigation()` | `RecordSubNavigation` | Add more pages for one record. |
+| [Parent](../resources/nested-resources.md#nesting-a-resource-under-its-parent) | `parent`, `parent_relationship` | `ParentResource` | Put the resource under a record of another one. |
+| [Count on the parent](../resources/nested-resources.md#showing-a-count) | `navigation_badge()` | `ParentNavigationBadgeFunc` | Show how many records the parent has. |
+
+## Saving records
+
+These options run your code around a save, or change how it works:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [Rules](../forms/validation.md#depending-on-the-user-or-the-record) | `rules()` | `RulesFunc` | Check values depending on the user or the record. |
+| [Lock](../resources/editing-records.md#locking-the-form) | `form_locked()` | `FormLockedFunc` | Stop changes to some records. |
+| [Extra values](../resources/lifecycle-hooks.md#reading-extra-input) | `input` | `FormWithExtra` | Ask for values that aren't columns of the model. |
+| [Before the form](../resources/lifecycle-hooks.md#changing-the-values-a-form-shows) | `mutate_before_fill()` | `MutateBeforeFill` | Change the values that the form starts with. |
+| [Submitted values](../resources/lifecycle-hooks.md#change-the-forms-values-before-theyre-written) | `mutate_before_create()`, `mutate_before_save()` | `MutateBeforeCreate`, `MutateBeforeSave` | Change the values before they are saved. |
+| [Before](../resources/lifecycle-hooks.md#running-checks-before-a-write) | `before_create()`, `before_save()`, `before_delete()`, `before_reorder()` | `BeforeCreate`, `BeforeSave`, `BeforeDelete`, `BeforeReorder` | Run a check, and stop if it fails. |
+| [After](../resources/lifecycle-hooks.md#working-with-the-saved-record) | `after_create()`, `after_save()`, `after_delete()`, `after_reorder()` | `AfterCreate`, `AfterSave`, `AfterDelete`, `AfterReorder` | Work with the record once it is saved. |
+| [Replace](../resources/lifecycle-hooks.md#replacing-writes) | `create_record()`, `save_record()`, `delete_record()` | `CreateRecordFunc`, `SaveRecordFunc`, `DeleteRecordFunc` | Save or delete in a way of your own. |
+| [Next page](../resources/creating-records.md#choosing-where-to-go-after-creation) | `create_page_redirect()`, `edit_page_redirect()` | `CreatePageRedirectFunc`, `EditPageRedirectFunc` | Choose the page that opens after a save. |
+| [Message](../resources/creating-records.md#changing-the-confirmation) | `created_notification()`, `saved_notification()` | `CreatedNotificationFunc`, `SavedNotificationFunc` | Change the confirmation, or leave it out. |
+| [Transactions](../resources/lifecycle-hooks.md#rolling-back-a-failed-write) | `database_transactions` | `WithoutDatabaseTransactions` | Choose another setting than the panel's. |
+| [Autosave](../resources/editing-records.md#saving-automatically) | `autosave` | `Autosave` | Save the Edit page as the user types. |
+
+Two people may edit the same record. These options decide [what happens then](../resources/editing-records.md#stale-saves), and what the history keeps:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [Version](../resources/editing-records.md#counting-saves) | `version` | `Version` | Count the saves in a column, to notice every conflict. |
+| [No check](../resources/editing-records.md#allowing-one-save-to-overwrite-another) | `without_version_check` | `WithoutVersionCheck` | Let the last save win. |
+| [No history](../resources/activity-log.md#leaving-a-resource-out) | `without_activity_log` | `WithoutActivityLog` | Leave the resource out of the activity log. |
+| [Restore](../resources/activity-log.md#restoring-an-earlier-value) | `restorable` | `Restorable` | Bring back an earlier value from the log. |
+
+## Finding records
+
+These options put the records in the panel's [global search](../resources/global-search.md):
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [Fields](../resources/global-search.md#choosing-what-to-search) | `globally_searchable_attributes` | `GloballySearchableAttributes` | Choose the columns to search. |
+| [Whole phrase](../resources/global-search.md#matching-the-whole-phrase) | `split_global_search_terms = false` | `WithoutSplitGlobalSearchTerms` | Look for the typed text as one phrase. |
+| [Each word](../resources/global-search.md#matching-the-whole-phrase) | `split_global_search_terms = true` | `SplitGlobalSearchTerms` | Look for each word on its own. This is the default. |
+| [Number and order](../resources/global-search.md#limiting-and-ordering-the-results) | `global_search_results_limit`, `global_search_sort` | `GlobalSearchResultsLimit`, `GlobalSearchSort` | Limit the results, and place the group among the others. |
+| [Query](../resources/global-search.md#limiting-and-ordering-the-results) | `modify_global_search_query()` | `ModifyGlobalSearchQueryFunc` | Narrow or order the records. |
+| [Title and link](../resources/global-search.md#changing-the-title-and-link) | `global_search_result_title()`, `global_search_result_url()` | `GlobalSearchResultTitleFunc`, `GlobalSearchResultURLFunc` | Change what a result says and where it leads. |
+| [Details](../resources/global-search.md#adding-details) | `global_search_result_details()` | `GlobalSearchResultDetailsFunc` | Add facts under the title. |
+| [Buttons](../resources/global-search.md#adding-more-links) | `global_search_result_actions()` | `GlobalSearchResultActionsFunc` | Add more links to a result. |
+
+## Working with tenants
+
+These options matter in a panel with [several stores](../users/tenancy.md):
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [Tenant](../users/tenancy.md#ownership) | `tenant` | `Tenant` on the panel | Name the model that owns the records. |
+| [Owner](../users/tenancy.md#ownership) | `tenant_ownership_relationship` | `TenantOwnershipRelationship` | Choose the relationship that leads to the store. |
+| [Shared records](../users/tenancy.md#by-every-store) | `without_tenant_scope` | `WithoutTenantScope` | Show the records in every store. |
+| [Subscription](../users/tenant-domains-and-billing.md#choosing-which-pages-need-it) | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | Choose another setting than the panel's. |
+
+## Opening the resource to AI and scripts
+
+By default, an [AI app](../ai-and-api/resource-access.md) may read the records that its user may see, and the [HTTP API](../ai-and-api/http-api.md) is closed. In this example, an AI app may also ship orders, and a script may read them. Neither receives the notes:
 
 ::include[../../rust/examples/shop/docs/resources/src/definition.rs#resources/definition/3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/definition/clients/orders.go#resources/definition/3]{meta='title="admin/orders.go"'}
+
+Add the action to the resource's row actions as well, since a client can only run an action that the resource has.
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [AI apps](../ai-and-api/resource-access.md) | `ai()` | `AI` | Choose what AI apps may read, write and run. |
+| [HTTP API](../ai-and-api/http-api.md#opening-a-resource) | `api()` | `API` | Choose what scripts may read, write and run. |
+| [What they read](../ai-and-api/http-api.md#choosing-the-fields-yourself) | `representation` | `Representation` | Send a type of your own to scripts. |
+| [What they send](../ai-and-api/http-api.md#choosing-the-fields-yourself) | `input` | `Input` | Accept a type of your own from scripts. |
+
+If only scripts use the records, you may [leave out the table and the form](../ai-and-api/http-api.md#serve-a-resource-without-pages).
+
+## Using the resource in your code
+
+These methods build a link to a page of the resource:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| [Pages](../resources/labels-and-urls.md#linking) | `url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | Link to a page. |
+| [Another panel](../resources/labels-and-urls.md#choosing-a-panel) | `url_in` | `IndexURLIn`, `CreateURLIn`, `ViewURLIn`, `EditURLIn` | Link to a page of another panel. |
+| [Filled form](../resources/labels-and-urls.md#prefill) | `create_url_with` | `CreateURL` | Open the Create form with values in it. |
+| [Action](../resources/labels-and-urls.md#opening-an-action) | `action_url` | `ActionURL`, `RunURL` | Open an action, or run it from a button. |
+| [Nested resource](../resources/nested-resources.md#linking-from-elsewhere) | `url` | `Under` | Name the parent record first. |
+
+:::rust
+An action receives the resource and may ask it about the current user. Import `halogen::ModelResource` for these methods, which work for a resource with a model:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Ask the policy | `check`, `check_create`, `check_export` | The policy itself | Tell whether the user may do something. |
+| Link to a page | `page_url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | Link to a page of the resource in the current panel. |
+| Delete | `delete` | The model itself | Delete a record as the panel does, with its hooks and events. |
+| Look in the trash | `is_trashed` | The model itself | Tell whether a record is deleted. |
+
+A resource with `soft_deletes` also has `restore` and `force_delete`, from `halogen::SoftDeletes`.
+:::
+
+:::go
+To ask what a user may do, call your policy's functions. To read or change records as one user, use the panel's [`Records`](panel-methods.md#reading-a-panel-in-your-code) method.
+:::

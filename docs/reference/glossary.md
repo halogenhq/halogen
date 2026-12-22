@@ -1,119 +1,159 @@
 ---
 title: Glossary
-description: Distinguish the terms Halogen uses for declarations, stored data, access checks, browser state and client protocols.
+description: Look up a word that these docs use and find out what it means.
 type: reference
 related:
+  - getting-started/how-it-works
+  - reference/method-names
+  - reference/filament-map
   - shared/schema
-  - shared/pages
-  - shared/records
 ---
 
-A resource describes how people work with records. A table draws a row for each record it shows. A form edits the record through fields. For familiar names from Filament, see the [Filament map](../reference/filament-map.md).
+## Introduction
+
+These docs use one word for one thing. If a word is unclear, look it up here.
+
+Three of them appear on almost every page. A **resource** describes how your team works with one kind of record. Its **table** lists the records, and its **form** changes them.
+
+If you know the words from Filament, use the [Filament map](filament-map.md).
 
 ## Panels and pages
 
-| Term | Meaning |
+These words name the places that a user visits:
+
+| Word | Meaning |
 |---|---|
-| Panel | An area of the application with its own path, access rule, renderer and registrations. |
-| Panel user | Someone signed in to the panel. |
-| Tenant | The store, team or other group a user works in. |
-| Ownership | How a record belongs to a tenant through a column, parent or join table. |
-| Resource | A declaration of pages and operations over a model or record store. |
-| Resource slug | Path identifying a resource registration. |
-| Simple resource | A resource with create and edit modals on its list. |
-| Nested resource | A resource reached through a parent record. |
-| Page | An Inertia destination at a URL. |
-| Page component | The name Inertia sends to select the frontend page. |
-| Schema page | A page assembled from declared components. |
-| Custom page | An application component with its own page props. |
-| Record page | A page under one record's route key. |
-| Relation manager | A table for working with a record's relationship. |
-| Relation page | A record page dedicated to a relation manager. |
-| Cluster | Pages and resources sharing a path prefix and navigation. |
-| Navigation item, navigation group | A destination and a labelled collection of destinations. |
-| Sub-navigation | Links within a record or cluster. |
-| Dashboard, widget | A page of widgets and an individual display of data. |
-| Global search | Search across allowed destinations. |
-| Command palette | Keyboard interface for finding destinations and running commands. |
-| Side panel | Space beside the page shared by discussions and the assistant. |
+| Panel | A part of your application with an address, a menu and users of its own. |
+| Panel user | Someone who is signed in to the panel. |
+| Tenant | The store, team or other group that a user works in. |
+| Ownership | How a record belongs to a tenant: through a column, a parent or a join table. |
+| Resource | The pages and rules for one kind of record, such as products. |
+| Resource slug | The part of the address that names a resource, such as `products`. |
+| Simple resource | A resource that creates and edits its records in a modal on the list. |
+| Nested resource | A resource whose records you reach through a parent record. |
+| Page | Anything with an address of its own in the panel. |
+| Page component | The name of the frontend component that draws a page. |
+| Schema page | A page you build from fields, entries and layouts, without any frontend code. |
+| Custom page | A page that your own component draws. |
+| Record page | A page about one record. |
+| Relation manager | A table of related records under a record, such as the lines of an order. |
+| Relation page | A page of its own for a relation manager. |
+| Cluster | Pages and resources that share one menu item and the start of their address. |
+| Navigation item | One link in the menu. |
+| Navigation group | Several links in the menu under one heading. |
+| Sub-navigation | A second menu, inside a cluster or a record. |
+| Dashboard | A page of widgets. |
+| Widget | A box that shows a number, a chart or a table. |
+| Global search | The search that finds records of every resource. |
+| Command palette | The box that opens with `mod+k`, to go to a page or run a command. |
+| Side panel | The space beside the page, for discussions and the assistant. |
 
 ## Records and lists
 
-| Term | Meaning |
+These words name your data and the ways to list it:
+
+| Word | Meaning |
 |---|---|
-| Model, model column | The application's data type and one stored member. |
-| Record, attribute | One stored instance and a projected column value. |
-| Record store | A resource's alternative to a model table. |
-| Projection | Attributes selected for a particular reader and page. |
-| Query | A database request a callback can narrow. |
-| Scope | A resource restriction applied to reads and writes. |
-| Table source | Provider of rows outside a model query. |
-| Row, column | One displayed item and a way to present its data. |
-| Editable column | A column that accepts changes within a row. |
-| Lens | Another list for a resource with its own query and table. |
-| Filter, tab | A query control and a named list choice. |
-| Saved view | A stored list query and optional layout. |
-| Join row | The link between records in a many-to-many relationship. |
-| Related value | Data stored outside a record and saved in its transaction. |
+| Model | A type in your code that stands for a table in the database. |
+| Record | One row of that table, such as one product. |
+| Attribute | One value of a record, as the browser receives it. |
+| Record store | Your own code that reads and saves records, in place of a model. |
+| Projection | Sending the browser only the values that a page shows and the user may see. |
+| Query | A request to the database. You may narrow it to fewer records. |
+| Scope | A limit on the records of a resource, for reading and for saving. |
+| Table source | Your own code that gives a table its rows, in place of a model. |
+| Row | One record in a table. |
+| Column | One value in every row of a table. |
+| Editable column | A column whose value the user changes in the table itself. |
+| Lens | Another list of the same resource, with its own columns and query. |
+| Filter | A control that narrows the list. |
+| Tab | A ready-made choice above the list, such as "Pending". |
+| Saved view | A search, a sort and filters that a user has saved under a name. |
+| Join row | The row that links two records in a many-to-many relationship. |
+| Related value | A value kept outside the record and saved together with it. |
 
-## Declarations and conditions
+## Forms and conditions
 
-| Term | Meaning |
+These words name the parts of a form and what decides how they behave:
+
+| Word | Meaning |
 |---|---|
-| Field, state | An input control and the data it holds in the browser. |
-| Value | Typed contents of a column or input member. |
-| Input | Typed data collected by a modal, filter, extra fields or transfer options. |
-| Form data | Typed values that resource hooks read or change. |
-| Password field | A field whose stored value stays off the page. Blank input preserves it. |
-| Secret | Text with redacted debug output. Storage still needs protection. |
-| Live field | A field that asks the server to recompute form state. |
-| Infolist, entry | Read-only presentation and one displayed value. |
-| Layout, content component | Arrangement of children and fixed content among them. |
-| Fixed value | A setting that applies as declared. |
-| Operation | Create, Edit or View. |
-| Container size | Width at which a responsive setting begins to apply. |
-| Expression | Calculation over form state evaluated by both browser and server. |
-| Rule | A Laravel validation requirement. |
-| Callback, hook | Server function and a callback named for when it runs. |
-| Ability, policy | An access check and the type grouping checks for a record. |
-| Boot check | Verification of declarations at startup. |
+| Field | One input of a form. |
+| State | What the fields of an open form hold in the browser. |
+| Value | What a column or a field holds, in its own type. |
+| Input | The values a modal, a filter or an export asks for. |
+| Form data | The values of a sent form, which your own code may read or change. |
+| Password field | A field that never shows what is saved. If it stays empty, the saved value stays too. |
+| Secret | A text that your logs don't show. You still have to store it safely. |
+| Live field | A field that asks the server for changes to the form as the user types. |
+| Infolist | The view page of a record, which you read but can't edit. |
+| Entry | One value in an infolist. |
+| Layout | A part that arranges others, such as a section, a grid or tabs. |
+| Content component | Fixed content between fields, such as a text or an image. |
+| Fixed value | A setting that is the same for everyone. |
+| Operation | What the page does: create, edit or view. |
+| Container size | The width from which a setting applies. |
+| Expression | A condition or a sum over the fields. The browser and the server both work it out. |
+| Rule | A validation rule, as in Laravel. |
+| Callback | A function of yours that Halogen calls on the server. |
+| Hook | A callback that runs at a certain moment, such as before a save. |
+| Ability | One question about a user, such as "may they delete this order?" |
+| Policy | The type that answers these questions for a resource. |
+| Boot check | A check that runs when the application starts. |
 
-## Actions and writes
+## Actions and saving
 
-| Term | Meaning |
+These words name what a user does, and what happens next:
+
+| Word | Meaning |
 |---|---|
-| Action, trigger | An operation a user invokes and the control that invokes it. |
-| Action group | Actions collected under one trigger. |
-| Resource action | Runs without selecting a record. |
-| Bulk action | Runs on a selection. |
-| Form action | Works with unsaved input. |
-| Write, replaced write | A record change and an implementation supplied within the usual write path. |
-| Version, stale save | A concurrency token and a write refused because that token is outdated. |
-| Soft delete | Removal that retains a restorable record. |
-| Undo | A follow-up action reversing a change. |
-| Origin, write event | Where a change started and the event reporting its actor, origin and fields. |
-| Activity log | Stored history of operations. |
-| Discussion | Messages attached to a record or page. |
-| Notification, toast | A message and its temporary on-screen presentation. |
-| Database notification | A stored message in the user's inbox. |
+| Action | Something a user may run, such as "Mark as shipped". |
+| Trigger | The button or link that starts an action. |
+| Action group | Several actions behind one button. |
+| Resource action | An action that needs no record. |
+| Bulk action | An action on the selected records. |
+| Form action | An action that works with a form before it is saved. |
+| Write | Any change to a record. |
+| Replaced write | A save that your own code does in place of Halogen. |
+| Version | A mark that tells whether a record has changed since you opened it. |
+| Stale save | A save that is refused because someone else saved first. |
+| Soft delete | A delete that you can take back. |
+| Undo | The button that takes back what an action did. |
+| Origin | Where a change came from, such as a form, an import or the API. |
+| Write event | The event that tells your code who changed what, and from where. |
+| Activity log | The saved history of these changes. |
+| Discussion | Messages about a record or a page. |
+| Notification | A message to a user. |
+| Toast | A notification that appears for a moment on the page. |
+| Database notification | A notification that stays in the user's inbox. |
 
-## Shared boundaries
+## Looks, plugins and other programs
 
-| Term | Meaning |
+These words matter when you extend the panel or connect something to it:
+
+| Word | Meaning |
 |---|---|
-| Wire, contract | Exchanged JSON and the rules defining it. |
-| Schema | Versioned description produced by builders. |
-| Renderer | Frontend that draws the schema. |
-| Plugin | Package contributing panel behavior or presentation. |
-| Component, custom component | A named part and an application-defined part. |
-| Asset module | Browser code registering extensions. |
-| Custom element | A browser element following Halogen's property and event contract. |
-| Render hook | A named place to insert content. |
-| Catalog, label | Translated messages and words or a key naming something. |
-| Icon alias, icon set | A replaceable icon location and a package of drawings or assignments. |
-| Theme, theme contract | A stylesheet and its supported styling interface. |
-| Design token, CSS hook | A style variable and a selectable panel part. |
-| Assistant | Conversational interface inside the panel. |
-| MCP server, HTTP API | Tools for clients and endpoints for scripts. |
-| Credential, credential scope | Personal or OAuth access token and the operations it permits, such as `read`, `write`, `delete` or `actions`. |
-| Conformance suite | Shared cases checking implementations against the contract. |
+| Schema | The description of a page that your code builds and sends to the browser. |
+| Renderer | The frontend that draws this description. |
+| Wire | The JSON that goes between the server and the browser. |
+| Contract | The rules for that JSON. |
+| Conformance suite | The tests that every renderer and every language of Halogen must pass. |
+| Plugin | A package that adds something to a panel. |
+| Component | One part that a page is made of. |
+| Custom component | A part that you draw yourself. |
+| Asset module | A JavaScript file that adds your components to the panel. |
+| Custom element | A component made with the browser's own standard, for any frontend framework. |
+| Render hook | A place in the panel where you may add content. |
+| Catalog | The texts of the panel in one language. |
+| Label | The text that names something, or its key in a catalog. |
+| Icon alias | The name of a place that shows an icon, so that you can replace it. |
+| Icon set | A package of icons. |
+| Theme | A stylesheet that changes how the panel looks. |
+| Theme contract | The list of what a theme may change. |
+| Design token | One value of the design, such as a color or a spacing. |
+| CSS hook | An attribute or a class on a part of the panel, for your styles. |
+| Assistant | The chat with an AI model inside the panel. |
+| MCP server | What lets an AI client outside the panel work with your records. |
+| HTTP API | What lets your scripts work with your records. |
+| Credential | A token that lets a program act for a user. |
+| Credential scope | What such a token may do: `read`, `write`, `delete` or `actions`. |

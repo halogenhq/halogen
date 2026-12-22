@@ -51,3 +51,24 @@ pub mod files {
     }
     //#endregion panels/configuration/3
 }
+
+pub mod reading {
+    //#region reference/panel-methods/records
+    use halogen::records::ListQuery;
+
+    use crate::models::User;
+
+    /// The keys of the pending orders that `user` may see.
+    pub async fn pending_orders(user: &User) -> laravel::Result<Vec<String>> {
+        let panel = halogen::panel::<User>().await?;
+        let orders = panel.records(user, "orders").await?;
+        let page = orders
+            .list(ListQuery {
+                read: Some("pending".to_owned()),
+                ..ListQuery::default()
+            })
+            .await?;
+        Ok(page.records.into_iter().map(|order| order.key).collect())
+    }
+    //#endregion reference/panel-methods/records
+}

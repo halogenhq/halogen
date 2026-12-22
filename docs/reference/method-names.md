@@ -1,34 +1,92 @@
 ---
 title: Method Names
-description: Read a builder method by the kind of argument it accepts.
+description: Learn how Halogen names its methods, so that you can guess the one you need.
 type: reference
 related:
-  - forms/field-basics
-  - forms/expressions
-  - forms/layout
+  - forms/fields
+  - forms/conditional-fields
+  - users/authorization
+  - reference/panel-methods
+  - reference/resource-methods
 ---
 
-The ending of a setter tells you what to pass. Look for the same pattern on fields, columns and layouts.
+## Introduction
+
+Halogen names its methods in the same way everywhere. Once you know the endings, you can often guess a method without looking it up.
+
+For example, `label` always takes a fixed text. A name that ends in :rust[`_with`]:go[`Func`] always takes a function that runs on the server. This is true for a field, a column, a widget or the panel.
+
+## Endings
+
+The ending tells you what to pass:
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Value | `label` | `Label` | Takes a fixed value. |
-| Flag | `required` | `Required` | Turns a feature on without an argument. |
-| Opt out | `without_trim` | `WithoutTrim` | Turns a default off. |
-| Operation | `required_on` | `RequiredOn` | Applies to an operation such as Edit. |
-| Expression | `visible_when` | `VisibleWhen` | Tests form values in the browser and on the server. |
-| Callback | `default_with` | `DefaultFunc` | Computes a value on the server. |
-| Ability | `visible_for` | `VisibleFor` | Checks a policy ability. |
-| Container size | `visible_from` | `VisibleFrom` | Shows a table column from a given container width upward. |
+| A fixed value | `label("SKU")` | `Label("SKU")` | Set the value. |
+| Nothing | `required()` | `Required()` | Turn a feature on. |
+| Without | `without_trim()` | `WithoutTrim()` | Turn a default off. |
+| On a page | `required_on(..)` | `RequiredOn(..)` | Apply only while creating, editing or viewing. |
+| When | `visible_when(..)` | `VisibleWhen(..)` | Apply while a [condition](../forms/conditional-fields.md) on the form is true. |
+| Your function | `default_with(..)` | `DefaultFunc(..)` | Ask a function that runs on the server. |
+| For some users | `visible_for(..)` | `VisibleFor(..)` | Ask a [policy](../users/authorization.md). |
+| From a width | `visible_from(..)` | `VisibleFrom(..)` | Apply when the table or the dashboard has at least this width. |
 
-## Choose a condition
+Not every method has all of these. A field has only the ones that make sense for it, and its page lists them.
 
-Use an operation when a value is required only on Create. Use an [expression](expressions.md) when another field decides. When access depends on the signed-in user, choose an [ability](../users-and-access/authorization.md).
+## Choosing between them
 
-Each builder offers the forms that make sense for that option. For example, [Select](select.md) can take fixed choices or load choices from other fields.
+Several endings may answer the same question, such as whether a field is visible. Choose by what the answer depends on:
 
-## Recognize a hook
+- **The page.** If the field matters only while someone creates a record, use :rust[`visible_on`]:go[`VisibleOn`].
+- **Another field.** If the answer changes as the user types, use :rust[`visible_when`]:go[`VisibleWhen`]. The browser reacts at once, and the server checks the same condition again.
+- **The user.** If only some of your team may see it, use :rust[`visible_for`]:go[`VisibleFor`]. The value then never reaches the browser of the others.
 
-Lifecycle hooks name the moment they run. For example, :rust[`after_state_updated`]:go[`AfterStateUpdated`] runs after the user changes a field. The prefixes :rust[`on_`, `before_` and `after_`]:go[`On`, `Before` and `After`] distinguish hooks from callbacks that supply a value.
+## Methods that run at a moment
 
-Laravel [validation rules](validation.md#validation-rules) keep their own names. In :rust[`required_with`]:go[`RequiredWith`], the argument identifies another field.
+A name that starts with :rust[`before_`, `after_` or `on_`]:go[`Before`, `After` or `On`] takes a function that runs at that moment. For example, :rust[`after_state_updated`]:go[`AfterStateUpdated`] runs after the user changes a field, and :rust[`on_boot`]:go[`OnBoot`] runs when the panel starts.
+
+## Methods named after Laravel
+
+A [validation rule](../forms/validation.md) keeps the name it has in Laravel, even when its ending means something else here. In :rust[`required_with`]:go[`RequiredWith`], for example, you pass another field and not a function.
+
+The names of fields, columns and actions come from Filament. If you know them from there, use the [Filament map](filament-map.md).
+
+## Looking up a signature [#package-apis]
+
+Each page of these docs explains what a method does. For its exact arguments, open the documentation of the code:
+
+:::rust
+| Crate | Holds |
+|---|---|
+| [halogen](https://docs.rs/halogen/latest/halogen/) | Panels, resources, forms, tables and the test helpers |
+| [halogen-macros](https://docs.rs/halogen-macros/latest/halogen_macros/) | The attributes, such as `#[halogen::resource]` |
+| [halogen-schema](https://docs.rs/halogen-schema/latest/halogen_schema/) | The types that a renderer receives |
+| [halogen-react](https://docs.rs/halogen-react/latest/halogen_react/) | The renderer |
+
+You may also open it on your computer, for the version you use. Name the [optional features](configuration.md#optional-features) whose methods you want to see:
+
+```sh
+cargo doc --open -p halogen --features search,testing
+```
+:::
+
+:::go
+| Area | Packages |
+|---|---|
+| Panels and pages | [halogen](https://pkg.go.dev/halogenhq.dev/halogen), [navigation](https://pkg.go.dev/halogenhq.dev/halogen/navigation), [react](https://pkg.go.dev/halogenhq.dev/halogen/react), [views](https://pkg.go.dev/halogenhq.dev/halogen/views) |
+| Constants and types | [schema](https://pkg.go.dev/halogenhq.dev/halogen/schema) |
+| Forms, tables and actions | [form](https://pkg.go.dev/halogenhq.dev/halogen/form), [table](https://pkg.go.dev/halogenhq.dev/halogen/table), [entries](https://pkg.go.dev/halogenhq.dev/halogen/entries), [action](https://pkg.go.dev/halogenhq.dev/halogen/action), [widgets](https://pkg.go.dev/halogenhq.dev/halogen/widgets), [richcontent](https://pkg.go.dev/halogenhq.dev/halogen/richcontent) |
+| Users and languages | [ability](https://pkg.go.dev/halogenhq.dev/halogen/ability), [accounts](https://pkg.go.dev/halogenhq.dev/halogen/accounts), [tenancy](https://pkg.go.dev/halogenhq.dev/halogen/tenancy), [i18n](https://pkg.go.dev/halogenhq.dev/halogen/i18n) |
+| Data the panel keeps | [activitylog](https://pkg.go.dev/halogenhq.dev/halogen/activitylog), [savedviews](https://pkg.go.dev/halogenhq.dev/halogen/savedviews), [databasenotifications](https://pkg.go.dev/halogenhq.dev/halogen/databasenotifications), [collaboration](https://pkg.go.dev/halogenhq.dev/halogen/collaboration), [discussions](https://pkg.go.dev/halogenhq.dev/halogen/discussions) |
+| Exports and imports | [export](https://pkg.go.dev/halogenhq.dev/halogen/export), [export/xlsx](https://pkg.go.dev/halogenhq.dev/halogen/export/xlsx), [imports](https://pkg.go.dev/halogenhq.dev/halogen/imports), [imports/xlsx](https://pkg.go.dev/halogenhq.dev/halogen/imports/xlsx) |
+| AI and API | [ai](https://pkg.go.dev/halogenhq.dev/halogen/ai), [api](https://pkg.go.dev/halogenhq.dev/halogen/api), [assistant](https://pkg.go.dev/halogenhq.dev/halogen/assistant), [mcp](https://pkg.go.dev/halogenhq.dev/halogen/mcp) |
+| Commands and tests | [console](https://pkg.go.dev/halogenhq.dev/halogen/console), [halogentest](https://pkg.go.dev/halogenhq.dev/halogen/halogentest), [halogentest/conformance](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance) |
+
+You may also read it in your terminal, for the version you use:
+
+```sh
+go doc halogenhq.dev/halogen/form.TextInput
+```
+:::
+
+If you write a renderer of your own, the [schema reference](../shared/schema.md) describes what the server sends.

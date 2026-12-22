@@ -1,130 +1,168 @@
 ---
 title: Configuration
-description: Look up environment variables, provider defaults, plugin settings and optional server capabilities.
+description: Look up the environment variables a panel reads, and the features you may turn on or leave out.
 type: reference
 related:
-  - panels/configuration
-  - reference/commands
+  - reference/panel-methods
   - reference/databases
-  - test-and-deploy/deployment
-  - integrations/assistant
+  - production/deployment
+  - production/security
+  - ai-and-api/assistant
 ---
 
-Set [panel options](../panels/configuration.md) in code. Check the values Laravel resolved with :rust[`laravel::config()`]:go[`config.From(ctx)`] and restart web processes and workers after environment changes.
+## Introduction
 
-## Environment variables
+You set up a panel in two places. What belongs to your code, such as its pages and colors, goes in the [panel's methods](panel-methods.md). What differs between your computer and your server, such as a password, goes in the environment.
 
-| Variable | Effect |
+This page lists the environment. Laravel reads most of these variables, and the panel uses the result. A plugin may [read variables of its own](#settings-of-a-plugin).
+
+You may keep them in the `.env` file on your computer. After a change, restart your web server and your queue workers.
+
+## Application
+
+| Variable | Does |
 |---|---|
-| `APP_NAME` | Default brand. Override with :rust[`brand_name`]:go[`BrandName`]. |
-| `APP_ENV` | Set `production` for deployment. Generated access and coding tools expect `local` or `testing`. |
-| `APP_DEBUG` | Use `false` in production. |
-| `APP_KEY` | Share across instances for cookies and encrypted data. |
-| `APP_URL` | Public origin for mail and passkeys. Restrict the panel's host with :rust[`domain`]:go[`Domain`]. |
-| `APP_BASE_PATH` | Application directory for files. |
-| `DATABASE_URL` | [Connection and dialect](databases.md). |
-| `SESSION_DRIVER`, `SESSION_LIFETIME` | Use server storage such as `database`. Idle timeout defaults to 120 minutes. |
-| `SESSION_SECURE_COOKIE` | Set `true` for HTTPS. |
-| `SESSION_DOMAIN` | Share a domain such as `.example.com` across tenant hosts. |
-| `CACHE_STORE` | Shared throttles and locks. |
-| `FILESYSTEM_DISK` | Private working storage. Override with :rust[`files_disk`]:go[`FilesDisk`]. Public disks require :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`]. |
-| `QUEUE_CONNECTION` | Worker connection. `sync` runs jobs during requests. |
-| `BROADCAST_CONNECTION` | Use `reverb` for [live updates](../panels/realtime.md). |
-| `REVERB_APP_ID`, `REVERB_APP_SECRET` | Server credentials. |
-| `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Browser connection. |
-| `REVERB_APP_MAX_MESSAGE_SIZE` | Client message limit, 10,000 bytes by default. |
-| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` | Pair with each provider's `_CLIENT_SECRET` for [social login](../users-and-access/social-login.md). |
+| `APP_NAME` | Names your application. The panel shows it unless you set :rust[`brand_name`]:go[`BrandName`]. |
+| `APP_ENV` | Says where the application runs. Use `production` on your server. A few tools for developers only work with `local` or `testing`. |
+| `APP_DEBUG` | Shows the details of an error. Use `false` in production. |
+| `APP_KEY` | Encrypts cookies and secrets. Every server needs the same key. |
+| `APP_PREVIOUS_KEYS` | Lists older keys, separated by commas, so that you can change `APP_KEY`. |
+| `APP_URL` | Gives your public address. Emails and passkeys use it. |
+| `APP_BASE_PATH` | Gives your application's directory, if your server starts it from another one. |
+| `DATABASE_URL` | Connects to [your database](databases.md). |
+| `INERTIA_SSR` | Set it to `true` to [draw pages on the server](../production/performance.md#server-rendering). |
 
-:rust[`TMPDIR` selects temporary storage for workbooks.]
+`APP_URL` doesn't limit where the panel answers. To give the panel an address of its own, use the :rust[`domain`]:go[`Domain`] method.
 
-### Resolved settings
+:::rust
+Exports to Excel write a temporary file. If the usual directory is full or read-only, choose another with `TMPDIR`.
+:::
 
-| Section | Usage |
+## Sessions and cache
+
+| Variable | Does |
 |---|---|
-| :rust[`app`]:go[`App`] | Brand, links and environment |
-| :rust[`session`]:go[`Session`] | Browser sessions |
-| :rust[`database`, `cache`]:go[`Database`, `Cache`] | Queries, throttles and locks |
-| :rust[`filesystems`]:go[`Filesystems`] | Disks and working storage |
-| :rust[`broadcasting`]:go[`Broadcasting`, `Reverb`] | Live updates |
-| :rust[`social`]:go[`Social`] | Sign-in clients |
-| :rust[`queue`]:go[`Queue`] | Background jobs |
-| :rust[`mail`]:go[`Mail`] | Message delivery |
+| `SESSION_DRIVER` | Chooses where sessions are kept. Use one on the server, such as `database`. |
+| `SESSION_LIFETIME` | Ends a session after this many minutes without use. The default is 120. |
+| `SESSION_SECURE_COOKIE` | Set it to `true` to send the cookie over HTTPS only. |
+| `SESSION_DOMAIN` | Shares a login between subdomains, as in `.example.com`. |
+| `CACHE_STORE` | Chooses the cache. It holds the limits on logins and the locks, so all your servers must share it. |
 
-## Assistant and enterprise access
+## Files, queues and live updates
 
-Unset `AI_PROVIDER` disables the environment provider. Override with :rust[`Assistant::provider` or `provider_with`]:go[`Provider` or `ProviderFunc`].
-
-| `AI_PROVIDER` | Required | Overrides | Default model |
-|---|---|---|---|
-| `anthropic` | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL`, `ANTHROPIC_BASE_URL` | `claude-sonnet-5-5` |
-| `openai` | `OPENAI_API_KEY` | `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
-| `ollama` | `OLLAMA_MODEL` | `OLLAMA_URL` (default `http://localhost:11434/v1`), `OLLAMA_API_KEY` | None |
-
-### Enterprise authorization
-
-| Variable | Effect |
+| Variable | Does |
 |---|---|
-| `HALOGEN_MCP_IDP_ISSUER` | Enables [enterprise authorization](../integrations/oauth.md#enterprise). Match the issuer to `iss`. |
-| `HALOGEN_MCP_IDP_JWKS_URI` | Required HTTPS address of the issuer's public keys. |
-| `HALOGEN_MCP_IDP_ALGORITHMS` | Comma-separated algorithms, default `RS256,ES256`. |
-| `HALOGEN_MCP_IDP_TENANT` | Requires a particular `tenant` claim when set. |
+| `FILESYSTEM_DISK` | Chooses the disk for uploads and exports. The default is `local`. You may choose another with :rust[`files_disk`]:go[`FilesDisk`]. |
+| `QUEUE_CONNECTION` | Chooses the queue. With `sync`, jobs run inside the request. |
+| `BROADCAST_CONNECTION` | Set it to `reverb` for [live updates](../panels/realtime.md). |
+| `REVERB_APP_ID`, `REVERB_APP_SECRET` | Identify your application to Reverb. |
+| `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Tell the browser where to connect. |
+| `REVERB_APP_MAX_MESSAGE_SIZE` | Limits the size of a message from the browser. The default is 10,000 bytes. |
 
-## Plugin settings
+The disk must be private, since anyone with the address can download a file from a public one. See [keeping private files private](../production/queues-and-files.md#files).
 
-Shop reads `STOCK_ALERTS_THRESHOLD` as a positive stock level, default 10.
+## Logging in with another service
+
+Each service of a [social login](../users/social-login.md) needs an ID and a secret:
+
+| Service | Variables |
+|---|---|
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+| Microsoft | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` |
+
+Microsoft also reads `MICROSOFT_TENANT`, which limits the login to one organization. The default is `common`, which accepts any account.
+
+## Assistant
+
+The [assistant](../ai-and-api/assistant.md) reads its provider from `AI_PROVIDER`. If you leave it empty, choose the provider [in your code](../ai-and-api/assistant.md#setting-the-provider-in-code) instead:
+
+| `AI_PROVIDER` | You also need | Default model |
+|---|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-5-5` |
+| `openai` | `OPENAI_API_KEY` | `gpt-6.2-sol` |
+| `ollama` | `OLLAMA_MODEL` | None |
+
+These variables change a provider's settings:
+
+| Variable | Does |
+|---|---|
+| `ANTHROPIC_MODEL`, `OPENAI_MODEL` | Choose another model. |
+| `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` | Send requests to another address, such as a gateway. |
+| `OLLAMA_URL` | Gives the address of Ollama. The default is `http://localhost:11434/v1`. |
+| `OLLAMA_API_KEY` | Sends a key, if your Ollama server asks for one. |
+
+## AI apps for a whole company
+
+These variables let your company's identity provider [connect AI apps](../ai-and-api/oauth.md#enterprise) for its users:
+
+| Variable | Does |
+|---|---|
+| `HALOGEN_MCP_IDP_ISSUER` | Names the provider, and turns the feature on. |
+| `HALOGEN_MCP_IDP_JWKS_URI` | Gives the HTTPS address of its public keys. You always need it with an issuer. |
+| `HALOGEN_MCP_IDP_ALGORITHMS` | Lists the signatures you accept. The default is `RS256,ES256`. |
+| `HALOGEN_MCP_IDP_TENANT` | Accepts one organization, if the provider serves several. |
+
+## Settings of a plugin
+
+A plugin may read its own settings. This one reads the stock level below which it warns you, from `STOCK_ALERTS_THRESHOLD`:
 
 ::include[../../rust/examples/shop/docs/reference/src/configuration.rs#reference/configuration/1]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 ::include[../../go/examples/shop/admin/plugins/stock_alerts.go#reference/configuration/1]{meta='title="admin/plugins/stock_alerts.go"'}
 
-:::rust
-The application discovers local sections. A plugin crate discovers its section in its provider. Use `type Config = ()` without settings.
-:::
+If you leave the variable out, the level is 10. The guide on [building a plugin](../plugins/build-a-plugin.md#adding-settings) shows how the plugin uses it.
 
-:::go
-`Install` registers settings once per application. Read `laravel.ServicesOf[*Settings](ctx).Threshold`.
-:::
+## Reading the settings in your code
+
+You may read what Laravel understood with :rust[`laravel::config()`]:go[`config.From(ctx)`]. These are the parts that matter to a panel:
+
+| Part | Holds |
+|---|---|
+| :rust[`app`]:go[`App`] | The name, address and environment |
+| :rust[`session`]:go[`Session`] | How sessions are kept |
+| :rust[`database`]:go[`Database`] | The database connections |
+| :rust[`cache`]:go[`Cache`] | The cache stores |
+| :rust[`filesystems`]:go[`Filesystems`] | The disks |
+| :rust[`queue`]:go[`Queue`] | The queue connections |
+| :rust[`broadcasting`]:go[`Broadcasting`, `Reverb`] | Live updates |
+| :rust[`mail`]:go[`Mail`] | How emails are sent |
+| :rust[`social`]:go[`Social`] | The services to log in with |
 
 ## Optional features
 
-Select the [database driver](databases.md) in the application.
+Some features add code that not every application needs. You may leave them out for a smaller build, or turn on the ones that are off.
 
 :::rust
-Use `default-features = false` to select individual Cargo features.
+Each is a Cargo feature of the `halogen` crate:
 
-| Feature | Default | Enables |
+| Feature | Default | Adds |
 |---|---|---|
-| `xlsx` | On | `Xlsx` exports and workbook imports alongside CSV with `rust_xlsxwriter` and `calamine` |
-| `generators` | On | Installation, stubs and generators with `syn` and `proc-macro2` |
-| `passkeys` | On | `PasskeyAuthentication` and `passkey_login` with `webauthn-rs` |
-| `search` | Off | `search_engine` for `#[model(searchable)]` |
-| `dev-mcp` | Off | `halogen:mcp`, macro support and `DevMcp` |
-| `contract-checks` | Off | Response validation in tests |
-| `testing` | Off | `FakeIdentityProvider` and, with passkeys, `FakeAuthenticator` |
+| `xlsx` | On | Excel files in [exports](../resources/exporting.md#choosing-the-format) and [imports](../resources/importing.md#reading-excel-workbooks). |
+| `generators` | On | The [commands](commands.md) that write files. |
+| `passkeys` | On | [Passkeys](../users/multi-factor-authentication.md#offering-passkeys). |
+| `search` | Off | Searching a table [through your search engine](../tables/searching.md#engine). |
+| `dev-mcp` | Off | The server for [coding agents](../getting-started/ai-coding-agents.md). |
+| `contract-checks` | Off | A check of each response in your tests. |
+| `testing` | Off | Test doubles for passkeys and for an identity provider. |
 
-Keep the last two in dev-dependencies.
-
-| Crate | Features |
-|---|---|
-| `halogen-react` | None |
-| `halogen-schema` | None |
-| `halogen-macros` | `dev-mcp`, enabled through `halogen` |
-
-Inspect gated APIs with `cargo doc --open -p halogen --features search,testing`.
+To leave out one that is on, set `default-features = false` and list the others. Put `contract-checks` and `testing` under your dev-dependencies, since only tests need them.
 :::
 
 :::go
-| Capability | Registration |
-|---|---|
-| Commands | `console.New[models.User]()` in `laravel.Options.Packages` |
-| Export | `Export` defaults to CSV. Give `Formats` `export.CSV{}` and `xlsx.Workbook{}` from `export/xlsx` for both formats. |
-| Import | `Import` reads CSV. `WorkbookImports(xlsx.Reader{})` from `imports/xlsx` adds first-sheet support panel-wide. |
-| Search | `SearchMode(schema.SearchModeEngine)` and `laravel.Options.Searchable` |
-| Second factors | Profile, `MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().App(...))` and optional `PasskeyLogin` |
-| AI | `ai.NewAccessTokens`, `ai.NewOAuthServer` and the `mcp` server |
-| Agent tools | `halogen_dev_mcp` build tag |
-| Contract checks | `halogentest` validates props, flash and errors. |
-| Test fakes | `halogentest.NewFakeIdentityProvider` and `halogentest.NewFakeAuthenticator` |
+You turn most of them on by importing a package:
 
-Omit both workbook packages to exclude excelize. Check imports with `go list -deps .`. `Renderer(react.New())` serves the embedded bundle. `schema.Contract()` exposes the contract.
+| Feature | How to turn it on |
+|---|---|
+| Commands | List `console.New[models.User]()` in `Packages`, in your `laravel.Options`. |
+| Excel exports | Add `xlsx.Workbook{}` from `export/xlsx` to the [formats of an export](../resources/exporting.md#choosing-the-format). |
+| Excel imports | Pass `xlsx.Reader{}` from `imports/xlsx` to the panel's [`WorkbookImports`](../resources/importing.md#reading-excel-workbooks). |
+| A search engine | List your model in `Searchable`, in your `laravel.Options`. See [using a search engine](../tables/searching.md#engine). |
+| Coding agents | Build with the `halogen_dev_mcp` tag. See [AI coding agents](../getting-started/ai-coding-agents.md). |
+
+If you import neither `xlsx` package, your binary doesn't contain the Excel library. To see what it contains, run `go list -deps .`.
+
+The `halogentest` package checks each response in your tests without any setup.
 :::
+
+You choose the [database driver](databases.md) in your application too.
