@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -14,6 +15,15 @@ func CustomerSinceTable(c *models.Customer) *table.Table {
 			Label("Customer since").
 			Date(),
 		//#endregion tables/text-column/text-formatting-2
+	)
+}
+
+// PhoneTable shows each customer's number with a link that calls it.
+func PhoneTable(c *models.Customer) *table.Table {
+	return table.New(
+		//#region tables/text-column/text-formatting-phone
+		table.NewTextColumn(&c.Phone).Phone(schema.PhoneFormatInternational),
+		//#endregion tables/text-column/text-formatting-phone
 	)
 }
 

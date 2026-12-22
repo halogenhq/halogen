@@ -104,6 +104,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(infolist: Order, OrderPolicy, infolists::text_entry::money::infolist),
         ),
         (
+            "infolists/text-entry/phone",
+            preview!(infolist: Customer, CustomerPolicy, infolists::text_entry::phone::infolist),
+        ),
+        (
             "infolists/text-entry/country-name",
             preview!(infolist: Customer, CustomerPolicy, infolists::text_entry::country_name::infolist),
         ),
