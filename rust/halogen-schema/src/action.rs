@@ -6,8 +6,7 @@ use serde_json::{Map, Value};
 use crate::components::is_false;
 use crate::props::OptionLabels;
 use crate::{
-    Alignment, Color, Component, ContainerSize, EntryStates, Icon, IconNodes, Infolist, KeyBinding, NavigationBadge,
-    Width,
+    Color, Component, ContainerSize, EntryStates, Icon, IconNodes, Infolist, KeyBinding, NavigationBadge, Width,
 };
 
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
