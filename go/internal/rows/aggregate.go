@@ -400,6 +400,10 @@ func fill(a Aggregate, c Calendar, from, to, now time.Time, rows []bucket) []Poi
 
 // An exact average divides its parts' sums by their counts, rather than averaging their averages.
 func combine(a Aggregate, rows []bucket) float64 {
+	if a.Function == FunctionMin || a.Function == FunctionMax {
+		// The least of no value is NULL, which isn't the least of all.
+		rows = slices.DeleteFunc(slices.Clone(rows), func(row bucket) bool { return row.count == 0 })
+	}
 	if len(rows) == 0 {
 		return 0
 	}

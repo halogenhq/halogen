@@ -90,6 +90,25 @@ func TestAnExactAverageOfWeeksDaysDividesTheirSumsTotal(t *testing.T) {
 	}
 }
 
+func TestTheLeastAndTheMostLeaveOutThePartsWithoutAValue(t *testing.T) {
+	least, most := Aggregate{Function: FunctionMin}, Aggregate{Function: FunctionMax}
+	none := bucket{value: numeric.FromInt(0)}
+	if got := combine(least, []bucket{none, {value: numeric.FromInt(3), count: 2}}); got != 3 {
+		t.Errorf("the least is %v, not 3", got)
+	}
+	if got := combine(most, []bucket{none, {value: numeric.FromInt(-4), count: 1}}); got != -4 {
+		t.Errorf("the most is %v, not -4", got)
+	}
+	for _, aggregate := range []Aggregate{least, most} {
+		if got := combine(aggregate, []bucket{none, none}); got != 0 {
+			t.Errorf("no value gives %v, not 0", got)
+		}
+		if other := Other(aggregate, []KeyGroup{{value: numeric.FromInt(0)}}); other != nil {
+			t.Errorf("no value gives an Other of %v", *other)
+		}
+	}
+}
+
 func row(key *string, value int64) groupRow {
 	sum := numeric.FromInt(value)
 
