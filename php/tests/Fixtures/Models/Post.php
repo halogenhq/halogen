@@ -16,7 +16,7 @@ class Post extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['featured' => 'boolean', 'settings' => 'array', 'published_at' => 'datetime'];
+        return ['featured' => 'boolean', 'settings' => 'array', 'fee' => 'decimal:2', 'published_at' => 'datetime'];
     }
 
     /** @return BelongsTo<User, $this> */

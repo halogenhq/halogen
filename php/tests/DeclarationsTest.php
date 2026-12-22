@@ -11,10 +11,12 @@ use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Faults;
+use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\TestCase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 uses(TestCase::class);
 
@@ -103,4 +105,32 @@ it('reports a relation given for a column, and a column of another model', funct
     expect($problems)->toHaveCount(2)
         ->and($problems[0])->toContain('must be of type Halogen\Eloquent\Column, Halogen\Eloquent\Relation given')
         ->and($problems[1])->toEndWith("TextInput [name] names a column of User, but the resource's model is Post.");
+});
+
+it('reports a model without a policy, and a policy that leaves out what the pages ask for', function () {
+    $comments = new /** @extends Halogen\Resource<Comment> */ class extends Resource
+    {
+        protected string $model = Comment::class;
+
+        public function form(Columns $comment): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $comment): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $check = fn (): array => problems(fn (Declarations $declarations) => $declarations->check([$comments]));
+    expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('Comment has no policy, so the panel lets nobody reach it.');
+
+    Gate::policy(Comment::class, (new class
+    {
+        public function viewAny(User $user): bool
+        {
+            return true;
+        }
+    })::class);
+    expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('lacks create(), update(), delete().');
 });

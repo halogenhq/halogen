@@ -9,6 +9,9 @@ use DateTimeInterface;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Schema\Absent;
+use Halogen\Schema\CardRole;
+use Halogen\Schema\TextColumn as Schema;
 use Illuminate\Database\Eloquent\Model;
 
 final class TextColumn extends Column
@@ -28,5 +31,10 @@ final class TextColumn extends Column
     public function accepts(): array
     {
         return [ValueKind::Text, ValueKind::Number, ValueKind::Date];
+    }
+
+    public function toSchema(CardRole|Absent $card): Schema
+    {
+        return new Schema($this->base($card));
     }
 }
