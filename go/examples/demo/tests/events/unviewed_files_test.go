@@ -3,6 +3,8 @@ package events
 import (
 	"context"
 	"encoding/json/v2"
+	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,8 +15,11 @@ import (
 
 	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -65,7 +70,7 @@ func (AnnouncePress) Handle(context.Context, *models.Meetup, *models.User, struc
 
 // The private files of a meetup that its reader lists but may not view. The Forge shows the calendar no such file, so
 // the resource and its policy are these tests'.
-func TestARowAModalAndTheEditPageShowPrivateFilesToWhomThePolicyLetsViewTheRecord(t *testing.T) {
+func TestAPrivateFileShowsToWhomThePolicyLetsViewTheRecord(t *testing.T) {
 	client := feed(t, panels.NewResource[models.Meetup]().Slug("press-kits").
 		Policy(Policy[models.Meetup]{
 			ViewAny: policies.ViewAnyMeetups, View: viewPress, Create: policies.CreateMeetup, Update: updatePress, Delete: policies.DeleteMeetup,
@@ -74,8 +79,14 @@ func TestARowAModalAndTheEditPageShowPrivateFilesToWhomThePolicyLetsViewTheRecor
 			return form.New(form.NewTextInput(&m.Title).Required(), pressArticle(m))
 		}).
 		Table(func(m *models.Meetup) *table.Table {
-			return table.New(table.NewTextColumn(&m.Title)).Expand(pressKit(m))
+			return table.New(
+				table.NewTextColumn(&m.Title),
+				table.NewImageColumn(&m.StreamURL).Alt("Poster").Disk("public"),
+				table.NewImageColumn(&m.CancellationReason).Alt("Contract").Disk("local"),
+			).Expand(pressKit(m))
 		}).
+		API(func(*models.Meetup) *api.Access { return api.NewReadAccess() }).
+		AI(func(*models.Meetup) *ai.Access { return ai.NewReadAccess() }).
 		Infolist(pressKit).
 		RecordActions(action.NewRecordAction(AnnouncePress{})))
 	meetup := &models.Meetup{
@@ -136,6 +147,34 @@ func TestARowAModalAndTheEditPageShowPrivateFilesToWhomThePolicyLetsViewTheRecor
 		edit := browser.Get(page + "/edit").AssertOK().Prop[string]("record.keywords")
 		if strings.Contains(edit, "signature=") != views {
 			t.Errorf("the %s's edit page shows the private image: %s", role, edit)
+		}
+
+		type listed struct {
+			ID       int64   `json:"id"`
+			Poster   string  `json:"stream_url"`
+			Contract *string `json:"cancellation_reason"`
+		}
+		script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role)).
+			Request(http.MethodGet, "/press-kits", nil).AssertOK().
+			JSON[struct {
+			Data []listed `json:"data"`
+		}]().Data
+		var agents []listed
+		for _, record := range agent(t, client, role).Tool("list-records", map[string]any{"resource": "press-kits"}).AssertOK().
+			Structured[struct {
+			Records []struct {
+				Attributes listed `json:"attributes"`
+			} `json:"records"`
+		}]().Records {
+			agents = append(agents, record.Attributes)
+		}
+		for client, rows := range map[string][]listed{"script": script, "AI client": agents} {
+			at := slices.IndexFunc(rows, func(row listed) bool { return row.Poster == "press/poster.png" })
+			if at < 0 {
+				t.Errorf("the %s's %s lists no public poster: %+v", role, client, rows)
+			} else if (rows[at].Contract != nil) != views {
+				t.Errorf("the %s's %s lists the private path: %+v", role, client, rows[at])
+			}
 		}
 	}
 }
