@@ -14,11 +14,10 @@ use serde_json::{Map, Value};
 use crate::PanelId;
 use crate::accounts::timebox::Timebox;
 use crate::accounts::{
-    LOGIN_PATH, Login, LoginFields, REQUEST_PASSWORD_RESET_PATH, confirmation, login_key, multi_factor_authentication,
+    LOGIN_PATH, Login, REQUEST_PASSWORD_RESET_PATH, confirmation, login_form, login_key, multi_factor_authentication,
     validate,
 };
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, LoginFailure, dispatch_reported, dispatch_security};
-use crate::form::{Form, FormSpec};
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
@@ -53,7 +52,7 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
         .filter(|provider| provider.is_configured())
         .map(|provider| provider.to_schema(&panel, social_logins::redirect_url(&panel, provider)))
         .collect();
-    let form = form::<P>(&panel).to_schema();
+    let form = login_form::<P>(&panel).to_schema();
     inertia::render(
         PageComponent::AuthLogin,
         props! {
@@ -143,7 +142,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     let credentials = request.parse::<Credentials>();
     let input: Map<String, Value> = request.parse()?;
     let write = Write::sent(WriteKind::Form, input, Precognition::current());
-    let (data, values) = validate(&form::<P>(&panel), write).await?;
+    let (data, values) = validate(&login_form::<P>(&panel), write).await?;
     let credentials = credentials?;
     let login = values.get(login_field).and_then(Value::as_str).unwrap_or_default();
 
@@ -228,10 +227,6 @@ pub(crate) async fn logout<U: PanelUser, I: PanelId>(
     .await;
     inertia::clear_history()?;
     panel.redirect_to_own_page(panel.login_url(), StatusCode::FOUND)
-}
-
-pub(crate) fn form<P: Login>(panel: &AnyPanel<P::User>) -> FormSpec {
-    P::form(Form::new().columns(1), LoginFields::new(panel)).into()
 }
 
 // Invalid input rather than an error page, so that the login pages keep their forms.

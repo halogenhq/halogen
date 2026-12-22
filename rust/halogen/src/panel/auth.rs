@@ -16,10 +16,10 @@ use crate::accounts::social::{Provider, SocialLogin};
 use crate::accounts::{
     AuthRoutes, EMAIL, HasAccountDeletion, HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login,
     MultiFactorAuthentication, MultiFactorAuthenticationProvider, PanelLogin, PanelRequestPasswordReset,
-    PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, timebox,
+    PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, login_form,
+    request_password_reset_form, reset_password_form, timebox,
 };
 use crate::form::{FormSpec, Operation};
-use crate::http::handlers;
 use crate::http::routes::{self, Verification};
 use crate::panel_id::{Admin, PanelId};
 use crate::resource::{BoxAbility, Resource};
@@ -127,7 +127,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn login<P: Login<User = U>>(mut self) -> Self {
         self.checks.sets("login");
         self.auth.login = Some(routes::login::<P, I>);
-        self.auth.login_form = Some(handlers::auth::form::<P>);
+        self.auth.login_form = Some(login_form::<P>);
         self.bind(LOGIN_PAGE);
         self
     }
@@ -162,10 +162,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     {
         self.checks.sets("password_reset");
         self.auth.password_reset = Some(routes::password_reset::<Q, R, I>);
-        self.auth.password_reset_forms = Some([
-            handlers::password_resets::request_form::<Q>,
-            handlers::password_resets::reset_form::<R>,
-        ]);
+        self.auth.password_reset_forms = Some([request_password_reset_form::<Q>, reset_password_form::<R>]);
         self.bind("its password reset");
         self
     }

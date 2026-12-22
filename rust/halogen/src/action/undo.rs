@@ -16,7 +16,7 @@ use crate::form::format_states;
 use crate::i18n;
 use crate::panel::AnyPanel;
 use crate::resource::{Update, Write, WriteKind};
-use crate::schema::Status;
+use crate::schema::{BuiltinActionName, Status};
 use crate::table::option_text;
 use crate::{Notification, NotificationAction, PanelUser, Resource};
 
@@ -218,6 +218,26 @@ pub(crate) async fn offer_restore<U: PanelUser>(
     cache::put(&cache_key(&id), pending, LIFETIME_MINUTES.minutes()).await?;
     let url = panel.url(&format!("/{slug}/undo/{id}"));
     Ok(Some(NotificationAction::undo(panel.trans("actions.restore", &[]), url)))
+}
+
+pub(crate) async fn offer_bulk<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    action: &str,
+    ran: &[String],
+) -> laravel::Result<Option<(NotificationAction, bool)>> {
+    let slug = resource.identity().slug();
+    Ok(if action == BuiltinActionName::Delete.as_str() {
+        offer_restore(panel, user, resource, slug, ran)
+            .await?
+            .map(|action| (action, true))
+    } else {
+        let ran: BTreeSet<&str> = ran.iter().map(String::as_str).collect();
+        offer(panel, user, resource, slug, |key| ran.contains(key))
+            .await?
+            .map(|action| (action, false))
+    })
 }
 
 pub(crate) async fn take<U: PanelUser>(user: &U, slug: &str, id: &str) -> laravel::Result<PendingUndo> {

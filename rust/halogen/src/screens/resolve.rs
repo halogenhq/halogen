@@ -8,9 +8,9 @@ use crate::PanelUser;
 use crate::Resource;
 use crate::ai::Operation;
 use crate::ai::tools::{Refusal, Toolbox};
-use crate::http::handlers::resources::member_record_view;
 use crate::records::{ListQuery, ResourceError, page_size};
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, Split};
+use crate::resource::member_record_view;
 use crate::schema::{
     self, NumberFormat, Screen, ScreenAggregate, ScreenChart, ScreenChartType, ScreenInterval, ScreenPart,
     ScreenPartData, ScreenRecord, ScreenStat, ScreenStats, ScreenTable, ScreenWidget,

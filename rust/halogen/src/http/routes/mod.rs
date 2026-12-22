@@ -224,13 +224,16 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
     }
 }
 
+#[cfg(feature = "passkeys")]
+pub(crate) const PASSKEY_ENDPOINTS_PATH: &str = "/.well-known/passkey-endpoints";
+
 // A password manager asks for it without the user's cookies, at the root of the panel's host.
 #[cfg(feature = "passkeys")]
 pub(crate) fn passkey_endpoints<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
-    use crate::http::handlers::passkey_logins::{ENDPOINTS_PATH, endpoints};
+    use crate::http::handlers::passkey_logins::endpoints;
     let endpoints = |route: &mut Router| {
         route
-            .get(ENDPOINTS_PATH, endpoints::<U, I>)
+            .get(PASSKEY_ENDPOINTS_PATH, endpoints::<U, I>)
             .middleware(Throttle::per_minute(60).bucket("halogen.passkey-endpoints"));
     };
     match &panel.domain {

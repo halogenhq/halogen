@@ -113,7 +113,7 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
         #[cfg(feature = "passkeys")]
         if panel.auth.passkey_login.is_some() {
             let host = panel.domain.as_deref().unwrap_or_default().to_ascii_lowercase();
-            let path = crate::http::handlers::passkey_logins::ENDPOINTS_PATH;
+            let path = crate::http::routes::PASSKEY_ENDPOINTS_PATH;
             if app.builder::<RoutedFiles>().0.insert(format!("{host}{path}")) {
                 let endpoints = routed.clone();
                 app.routing()

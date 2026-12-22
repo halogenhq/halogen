@@ -1,4 +1,4 @@
-pub(crate) mod handlers;
+mod handlers;
 pub(crate) mod memo;
 pub(crate) mod middleware;
 pub(crate) mod partial;
@@ -8,7 +8,6 @@ pub(crate) mod user_decisions;
 
 use laravel::rate_limit::{self, Limit};
 
-pub(crate) use self::handlers::bulk_action_runs::summary as bulk_summary;
 pub(crate) use self::handlers::dashboard::show as home;
 use crate::page::Page;
 use crate::panel::AnyPanel;

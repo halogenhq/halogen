@@ -48,7 +48,8 @@ pub use self::mfa::provider::{
 };
 pub use self::multi_factor_authentication::MultiFactorAuthentication;
 pub(crate) use self::pages::{
-    AuthRoutes, EMAIL, LOGIN_PATH, REGISTRATION_PATH, REQUEST_PASSWORD_RESET_PATH, RESET_PASSWORD_PATH, validate,
+    AuthRoutes, EMAIL, LOGIN_PATH, REGISTRATION_PATH, REQUEST_PASSWORD_RESET_PATH, RESET_PASSWORD_PATH, login_form,
+    request_password_reset_form, reset_password_form, validate,
 };
 pub use self::pages::{
     Login, LoginFields, PanelLogin, PanelRequestPasswordReset, PanelResetPassword, RequestPasswordReset,
