@@ -45,7 +45,7 @@
                 },
                 {
                     "role": "button",
-                    "name": "Country: Vietnam (+84)"
+                    "name": "Country: Vietnam, VN +84"
                 },
                 {
                     "text": "The box office."
@@ -82,7 +82,7 @@
                 },
                 {
                     "role": "button",
-                    "name": "Country: Vietnam (+84)"
+                    "name": "Country: Vietnam, VN +84"
                 }
             ]
         },
