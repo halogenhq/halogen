@@ -107,21 +107,25 @@ impl<M> TimePicker<M> {
         self
     }
 
-    /// Rejects times before `time`. The input offers none of them either. Each call adds a bound,
-    /// so the latest of them holds.
+    /// Rejects times before `time`. The input offers none of them either.
     pub fn min_time(mut self, time: civil::Time) -> Self {
-        self.spec.min_time = self.spec.min_time.max(Some(time));
+        self.spec.min_time = Some(time);
         let rule = TimeBound(Limit::Min(time));
-        self.spec.field.rules_mut().add(RuleKind::MinTime, Rule::custom(rule));
+        self.spec
+            .field
+            .rules_mut()
+            .replace(RuleKind::MinTime, Rule::custom(rule));
         self
     }
 
-    /// Rejects times after `time`, as [`min_time`](Self::min_time) rejects times before it. Each
-    /// call adds a bound, so the earliest of them holds.
+    /// Rejects times after `time`, as [`min_time`](Self::min_time) rejects times before it.
     pub fn max_time(mut self, time: civil::Time) -> Self {
-        self.spec.max_time = Some(self.spec.max_time.map_or(time, |max| max.min(time)));
+        self.spec.max_time = Some(time);
         let rule = TimeBound(Limit::Max(time));
-        self.spec.field.rules_mut().add(RuleKind::MaxTime, Rule::custom(rule));
+        self.spec
+            .field
+            .rules_mut()
+            .replace(RuleKind::MaxTime, Rule::custom(rule));
         self
     }
 
@@ -300,5 +304,20 @@ mod tests {
     #[should_panic(expected = "the `starts_at` picker's minutes step is 60, which isn't from 1 to 59")]
     fn a_step_is_less_than_its_unit() {
         let _ = TimePicker::<Post>::new(Post::STARTS_AT).minutes_step(60);
+    }
+
+    #[test]
+    fn a_second_bound_replaces_the_first() {
+        let bounded = TimePicker::new(Post::STARTS_AT)
+            .min_time(civil::time(9, 0, 0, 0))
+            .min_time(civil::time(7, 0, 0, 0))
+            .max_time(civil::time(10, 0, 0, 0))
+            .max_time(civil::time(12, 0, 0, 0));
+        assert_eq!(schema(&bounded)["minTime"], json!("07:00:00"));
+        assert_eq!(schema(&bounded)["maxTime"], json!("12:00:00"));
+        let form = Form::<Post>::new().components((bounded,));
+        assert_eq!(errors(&form, json!("08:00")), Vec::<String>::new());
+        assert_eq!(errors(&form, json!("11:00")), Vec::<String>::new());
+        assert_eq!(errors(&form, json!("06:00")).len(), 1);
     }
 }

@@ -851,8 +851,9 @@ impl ManagerHeaderAction for AssociateAction {
 /// The actions of the table header of the relation manager `M`, which its
 /// `fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self>` lists, as
 /// `actions.add::<CreateAction>().add::<AttachAction>()`, in the shape of every action list. Without
-/// it, the header has `CreateAction`, and the export and the import that the manager configures. The rows' actions are an [`Actions<M>`](crate::action::Actions)
-/// and the toolbar's a [`BulkActions<M>`](crate::action::BulkActions), as a resource's are.
+/// it, the header has `CreateAction`, and the export and the import that the manager configures. The rows'
+/// actions are an [`Actions<M>`](crate::action::Actions) and the toolbar's a
+/// [`BulkActions<M>`](crate::action::BulkActions), as a resource's are.
 pub struct HeaderActions<M>(Vec<HeaderAction>, PhantomData<fn() -> M>);
 
 impl<M> HeaderActions<M> {
