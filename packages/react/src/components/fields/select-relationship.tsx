@@ -5,7 +5,7 @@ import { PencilIcon, PlusIcon, TableIcon } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { ListProps, SingleProps } from '@/components/fields/select';
-import { Chips, labelOf, Options, SearchInput } from '@/components/fields/select-parts';
+import { Chips, labelOf, Options, SearchInput, useSelectedLabel } from '@/components/fields/select-parts';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
@@ -53,6 +53,7 @@ export function RelationshipSingle({
     );
     const related = useRelatedSearch(search, known);
     const announcement = useListAnnouncement();
+    const selected = useSelectedLabel();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     const forms = useOptionForms(search.optionForm, (option) => {
         setKnown([option]);
@@ -73,6 +74,11 @@ export function RelationshipSingle({
         <>
             <Combobox
                 {...related.props}
+                onOpenChange={(open, details) => {
+                    related.props.onOpenChange(open);
+                    selected.onOpenChange(open, details);
+                }}
+                onOpenChangeComplete={selected.onOpenChangeComplete}
                 announcement={announcement}
                 autoHighlight={!!forms.create}
                 itemToLabel={(key) => labelOf([...known, ...related.options], key)}
@@ -88,6 +94,7 @@ export function RelationshipSingle({
                 }}
             >
                 <SearchInput
+                    ref={selected.input}
                     choice={choice}
                     placeholder={choice.placeholder}
                     actions={

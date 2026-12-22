@@ -92,13 +92,29 @@ export function isLocked(choice: Pick<Choice, 'disabled' | 'readOnly'>) {
     return choice.disabled || choice.readOnly;
 }
 
+// Selects the chosen label as the list opens and once it closes, so that what the user types replaces it.
+export function useSelectedLabel() {
+    const input = useRef<HTMLInputElement>(null);
+    return {
+        input,
+        onOpenChange: (open: boolean, { reason }: { reason: string }) => {
+            if (open && reason !== 'input-change') input.current?.select();
+        },
+        onOpenChangeComplete: (open: boolean) => {
+            if (!open && document.activeElement === input.current) input.current?.select();
+        },
+    };
+}
+
 // The input of a single combobox, after it its clear button and then its chevron, with `actions` before them. The
 // registry's input fades a disabled control, so the group is composed here to draw the field's own states.
 export function SearchInput({
+    ref,
     choice,
     placeholder = choice.placeholder,
     actions,
 }: {
+    ref: RefObject<HTMLInputElement | null>;
     choice: Choice;
     placeholder?: string;
     actions?: ReactNode;
@@ -107,6 +123,7 @@ export function SearchInput({
     return (
         <InputGroup className={cn('h-control', controlState(choice))}>
             <ComboboxInput
+                ref={ref}
                 id={choice.id}
                 disabled={choice.disabled}
                 onBlur={choice.onBlur}

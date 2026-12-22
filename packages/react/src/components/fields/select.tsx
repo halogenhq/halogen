@@ -16,6 +16,7 @@ import {
     SearchInput,
     SelectOptions,
     Trigger,
+    useSelectedLabel,
 } from '@/components/fields/select-parts';
 import { type Related, RelationshipMultiple, RelationshipSingle } from '@/components/fields/select-relationship';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
@@ -373,9 +374,11 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
 
 function SearchableSingle({ choice, value, onChange }: SingleProps) {
     const announcement = useListAnnouncement();
+    const { input, ...selected } = useSelectedLabel();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     return (
         <Combobox
+            {...selected}
             announcement={announcement}
             items={listData(choice, isDisabled)}
             itemToLabel={choice.label}
@@ -386,7 +389,7 @@ function SearchableSingle({ choice, value, onChange }: SingleProps) {
             value={value}
             onValueChange={onChange}
         >
-            <SearchInput choice={choice} />
+            <SearchInput ref={input} choice={choice} />
             <Options choice={choice} options={choice.options} isDisabled={isDisabled} />
         </Combobox>
     );
