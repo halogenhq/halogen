@@ -1,11 +1,15 @@
 import { isScene, type Scene } from '@halogenhq/conformance/scene';
-import type { ActionModal, IconNodes, IconOptions, SelectOption } from '@halogenhq/core';
+import type { ActionModal, IconNodes, IconOptions, RecordPeek, SelectOption } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { HttpNetworkError, type HttpClient } from '@inertiajs/core';
 
 // A docs page's preview: the scene that its sample emits, and the options that its selects search and the drawings of the
-// icons that its icon pickers offer, by field.
-export type DocsPreview = Scene & { options?: Record<string, SelectOption[] | IconNodes> };
+// icons that its icon pickers offer, by field, and what the cards of its related records show, by the URL that each peek
+// asks.
+export type DocsPreview = Scene & {
+    options?: Record<string, SelectOption[] | IconNodes>;
+    peeks?: Record<string, RecordPeek>;
+};
 
 export function previewClient(scene: DocsPreview): HttpClient {
     return {
@@ -19,6 +23,8 @@ export function previewClient(scene: DocsPreview): HttpClient {
                     return { status: 200, headers: {}, data: JSON.stringify(modal) };
                 }
             }
+            const peek = scene.peeks?.[url];
+            if (peek) return { status: 200, headers: {}, data: JSON.stringify(peek) };
             const field = /\/fields\/([^/]+)\/options$/.exec(url)?.[1];
             const options = field ? scene.options?.[decodeURIComponent(field)] : undefined;
             if (!options) throw new HttpNetworkError('A preview has no server', url);
