@@ -30,7 +30,7 @@ You may keep them in the `.env` file on your computer. After a change, restart y
 | `APP_URL` | Gives your public address. Emails and passkeys use it. |
 | `APP_BASE_PATH` | Gives your application's directory, if your server starts it from another one. |
 | `DATABASE_URL` | Connects to [your database](databases.md). |
-| `INERTIA_SSR` | Set it to `true` to [draw pages on the server](../production/performance.md#server-rendering). |
+| `INERTIA_SSR` | Turns on [drawing pages on the server](../production/performance.md#server-rendering) with `true`. The panel also needs :rust[`ssr`]:go[`SSR`], and the script from `halogen:ssr` has to run. |
 
 `APP_URL` doesn't limit where the panel answers. To give the panel an address of its own, use the :rust[`domain`]:go[`Domain`] method.
 
@@ -59,7 +59,7 @@ Exports to Excel write a temporary file. If the usual directory is full or read-
 | `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Tell the browser where to connect. |
 | `REVERB_APP_MAX_MESSAGE_SIZE` | Limits the size of a message from the browser. The default is 10,000 bytes. |
 
-The disk must be private, since anyone with the address can download a file from a public one. See [keeping private files private](../production/queues-and-files.md#files).
+By default, the panel doesn't start with a public disk, since anyone with the address can download a file from it. If you accept that, call :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`]. See [keeping private files private](../production/queues-and-files.md#files).
 
 ## Logging in with another service
 
@@ -75,7 +75,7 @@ Microsoft also reads `MICROSOFT_TENANT`, which limits the login to one organizat
 
 ## Assistant
 
-The [assistant](../ai-and-api/assistant.md) reads its provider from `AI_PROVIDER`. If you leave it empty, choose the provider [in your code](../ai-and-api/assistant.md#setting-the-provider-in-code) instead:
+The [assistant](../ai-and-api/assistant.md) reads its provider from `AI_PROVIDER`. If you leave it empty, set the provider [in your code](../ai-and-api/assistant.md#setting-the-provider-in-code) instead. Use :rust[`provider`]:go[`Provider`] for everyone, or :rust[`provider_with`]:go[`ProviderFunc`] to choose one for each user:
 
 | `AI_PROVIDER` | You also need | Default model |
 |---|---|---|
@@ -98,10 +98,10 @@ These variables let your company's identity provider [connect AI apps](../ai-and
 
 | Variable | Does |
 |---|---|
-| `HALOGEN_MCP_IDP_ISSUER` | Names the provider, and turns the feature on. |
+| `HALOGEN_MCP_IDP_ISSUER` | Names the provider, and turns the feature on. It has to be the same as the `iss` in the provider's tokens. |
 | `HALOGEN_MCP_IDP_JWKS_URI` | Gives the HTTPS address of its public keys. You always need it with an issuer. |
-| `HALOGEN_MCP_IDP_ALGORITHMS` | Lists the signatures you accept. The default is `RS256,ES256`. |
-| `HALOGEN_MCP_IDP_TENANT` | Accepts one organization, if the provider serves several. |
+| `HALOGEN_MCP_IDP_ALGORITHMS` | Lists the signatures you accept, separated by commas. The default is `RS256,ES256`. |
+| `HALOGEN_MCP_IDP_TENANT` | Accepts one organization, if the provider serves several. It is compared with the `tenant` in the token. |
 
 ## Settings of a plugin
 
@@ -111,7 +111,17 @@ A plugin may read its own settings. This one reads the stock level below which i
 
 ::include[../../go/examples/shop/admin/plugins/stock_alerts.go#reference/configuration/1]{meta='title="admin/plugins/stock_alerts.go"'}
 
-If you leave the variable out, the level is 10. The guide on [building a plugin](../plugins/build-a-plugin.md#adding-settings) shows how the plugin uses it.
+If you leave the variable out, the level is 10.
+
+:::rust
+Set the plugin's `Config` to this type. Halogen then passes the settings to its `register` and `boot` methods.
+:::
+
+:::go
+Your application calls `Install` once, when it starts. The plugin reads the settings later with `laravel.ServicesOf[*Settings](ctx)`.
+:::
+
+The guide on [building a plugin](../plugins/build-a-plugin.md#adding-settings) shows how the plugin uses it.
 
 ## Reading the settings in your code
 
@@ -144,7 +154,7 @@ Each is a Cargo feature of the `halogen` crate:
 | `search` | Off | Searching a table [through your search engine](../tables/searching.md#engine). |
 | `dev-mcp` | Off | The server for [coding agents](../getting-started/ai-coding-agents.md). |
 | `contract-checks` | Off | A check of each response in your tests. |
-| `testing` | Off | Test doubles for passkeys and for an identity provider. |
+| `testing` | Off | `FakeIdentityProvider` for your tests, and `FakeAuthenticator` if `passkeys` is on too. |
 
 To leave out one that is on, set `default-features = false` and list the others. Put `contract-checks` and `testing` under your dev-dependencies, since only tests need them.
 :::
@@ -155,14 +165,14 @@ You turn most of them on by importing a package:
 | Feature | How to turn it on |
 |---|---|
 | Commands | List `console.New[models.User]()` in `Packages`, in your `laravel.Options`. |
-| Excel exports | Add `xlsx.Workbook{}` from `export/xlsx` to the [formats of an export](../resources/exporting.md#choosing-the-format). |
-| Excel imports | Pass `xlsx.Reader{}` from `imports/xlsx` to the panel's [`WorkbookImports`](../resources/importing.md#reading-excel-workbooks). |
+| Excel exports | Pass `xlsx.Workbook{}` from `export/xlsx` to [`Formats`](../resources/exporting.md#choosing-the-format). An export writes CSV by default, and `Formats` replaces that. To offer both, write `Formats(export.CSV{}, xlsx.Workbook{})`. |
+| Excel imports | Pass `xlsx.Reader{}` from `imports/xlsx` to the panel's [`WorkbookImports`](../resources/importing.md#reading-excel-workbooks). An import reads the first sheet. |
 | A search engine | List your model in `Searchable`, in your `laravel.Options`. See [using a search engine](../tables/searching.md#engine). |
 | Coding agents | Build with the `halogen_dev_mcp` tag. See [AI coding agents](../getting-started/ai-coding-agents.md). |
 
 If you import neither `xlsx` package, your binary doesn't contain the Excel library. To see what it contains, run `go list -deps .`.
 
-The `halogentest` package checks each response in your tests without any setup.
+The `halogentest` package checks each response in your tests without any setup. It also has `NewFakeAuthenticator`, which stands in for a passkey, and `NewFakeIdentityProvider`, which stands in for your company's login.
 :::
 
 You choose the [database driver](databases.md) in your application too.

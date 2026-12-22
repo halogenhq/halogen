@@ -72,3 +72,23 @@ pub mod reading {
     }
     //#endregion reference/panel-methods/records
 }
+
+pub mod lookup {
+    //#region reference/panel-methods/lookup
+    use crate::admin::plugins::StockAlerts;
+    use crate::models::User;
+
+    /// The reports that the shop can write: one for each resource, and the stock report.
+    pub async fn reports() -> laravel::Result<Vec<String>> {
+        let panel = halogen::panel::<User>().await?;
+        let mut reports: Vec<String> = panel
+            .resources()
+            .map(|resource| resource.slug().to_owned())
+            .collect();
+        if panel.has_plugin::<StockAlerts>() {
+            reports.push("low-stock".to_owned());
+        }
+        Ok(reports)
+    }
+    //#endregion reference/panel-methods/lookup
+}

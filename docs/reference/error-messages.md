@@ -27,7 +27,7 @@ A mistake of the last kind has no message here. If a field is missing for one us
 
 ## Reading the report
 
-If the panel can't start, you get every problem at once. Each line names the panel, the resource and the field, so you may fix them one by one.
+If the panel can't start, you get every problem at once. Each line describes one problem and says where it is. Fix them, then start the application again.
 
 :::rust
 A report starts with `the panel at` and the panel's path, then `can't boot`. For example, `share the slug` means that two resources have the same address, so rename one of them.
@@ -49,7 +49,7 @@ The installer writes a test that starts the panel. It shows you the same report 
 ::include[../../go/examples/shop/docs/reference/boot-errors/tests/panel_test.go#reference/boot-errors/2]{meta='title="tests/panel_test.go"'}
 
 :::go
-This test checks what you declare. Your disks, public files and plugins are checked only when the whole application starts, so keep a test that opens a page too.
+This test checks everything you declare, with the plugins you added. It doesn't look at your disks, your public files or your environment, and it doesn't run a plugin's `Install`. Those are checked when the whole application starts, so keep a test that opens a page too.
 :::
 
 ## Compile errors [#compile-errors]
@@ -70,7 +70,7 @@ Use `TextInput::new(Product::name)` for the name, or give the switch a column th
 | Message | What to do |
 |---|---|
 | `Draft: laravel::model::Model` … `is not satisfied` | Add `#[model]` to the type, or choose one that has it. |
-| `lacks a method` … `authorizes with` | Add the missing method to the policy. It needs `view_any`, `create`, `update` and `delete`, and also `restore` and `force_delete` with soft deletes. The note under the error shows [their arguments](../users/policies.md). |
+| `lacks a method` … `authorizes with` | Add the missing method to the policy. It needs `view_any`, `create`, `update` and `delete`, and also `restore` and `force_delete` with soft deletes, and `reorder` for a table that your team can reorder. Without `view`, Halogen asks `update`. The note under the error shows [their arguments](../users/policies.md). |
 | `isn't an action of` | Implement `halogen::Action` for this resource. An action of one resource can't run on another. |
 | `isn't a column of` | Use a column of the resource's own model. For a related record, use `TextColumn::relationship(Product::category, Category::name)`. |
 | `a resource's slug is one path segment` | Remove the slash, as in `slug = "blog-posts"`. |
@@ -88,7 +88,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | Message | What to do |
 |---|---|
 | `has no ID field` | Give the model a field named `ID`. |
-| `its policy leaves out Delete` | Add the missing check to the policy. It needs `ViewAny`, `Create`, `Update` and `Delete`. |
+| `its policy leaves out Delete` | Add the missing check to the policy. It needs `ViewAny`, `Create`, `Update` and `Delete`, and also `Reorder` for a table that your team can reorder. Without `View`, Halogen asks `Update`. |
 | `runs on the records of models.Order` | Move the action to the resource of that model. |
 | `isn't a column of Product` | Take the pointer from the value that your function receives, as in `&p.Name`. |
 | `isn't in kebab case` | Use small letters and dashes, as in `Slug("shop-products")`. |
@@ -188,7 +188,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | :rust[`social login has no providers`]:go[`SocialLogin needs at least one provider`] | Name a service, such as Google. |
 | :rust[`social login offers the provider` … `twice`]:go[`social login provider` … `listed twice`] | Name each service once. |
 | `social login and no login page` | Keep the login page, which has the buttons. |
-| `can't poll more often` | Refresh every millisecond at most. |
+| `can't poll more often` | Set an interval of at least one millisecond. |
 | :rust[`Activity page lists`]:go[`ActivityLogPage needs ActivityLog`] | Turn on the activity log before its page. |
 | :rust[`retention prunes the panel's activity log`]:go[`ActivityLogRetention needs ActivityLog`] | Turn on the activity log before you choose how long to keep it. |
 | :rust[`global search can't wait`]:go[`GlobalSearchDebounce must be`] | Choose a delay between 0 and 5 seconds. |
@@ -371,6 +371,8 @@ These messages are about saving related records in the same form:
 | `dashboard` … `QueryFunc narrows the options` | Accept the panel's user type in your function. |
 :::
 
+One mistake has no message. If your panel has no home dashboard, it starts but shows none of the widgets you add with :rust[`widget`]:go[`Widgets`]. Add a [dashboard](../widgets/dashboards.md) with an empty slug to show them.
+
 ## Tenants
 
 | Message | What to do |
@@ -409,7 +411,7 @@ These messages are about saving related records in the same form:
 :::rust
 | Message | What to do |
 |---|---|
-| `a create could leave out` | The database needs this column, but the form may not send it. Make the field `required()`, or give it a `default`. For a value your team doesn't enter, use `Hidden::fill_on_create`. |
+| `a create could leave out` | The database needs this column, but the form may not send it. Show the field on Create without a condition that hides or disables it. Then make it `required()` or `required_on(Operation::Create)`, or give it a `default`. For a value your team doesn't enter, use `Hidden::fill_on_create`. If the column may be empty, make it an `Option` or give it `#[default]` in the model. |
 | `can't show` … `on the list page` | Write the column directly in `table()`, as in `Product::sku`, and not through a variable. |
 | `can't save the form field` | Write the column directly in `form()` too. |
 | `Rule::unique` … `can't look up its column's type` | Check this column yourself, with a rule of your own. |
@@ -425,7 +427,7 @@ These messages are about saving related records in the same form:
 :::go
 | Message | What to do |
 |---|---|
-| `a create could leave out` | The database needs this column, but the form may not send it. Make the field `Required`, or give it a `Default`. For a value your team doesn't enter, use a hidden field with `FillOnCreateFunc`. |
+| `a create could leave out` | The database needs this column, but the form may not send it. Show the field on Create without a condition or a policy that hides or locks it. Then make it `Required` or `RequiredOn(schema.OperationCreate)`, or give it a `Default`. For a value your team doesn't enter, use a hidden field with `FillOnCreateFunc`. If the column may be empty, make it a pointer or tag it `db:",default"` in the model. |
 | `its table` … `isn't a column of Product` | Take the pointer from the value your table function receives, as in `&p.SKU`. |
 | `its form` … `isn't a column of Product` | Do the same in your form function. |
 | `sku column is "SKU" in JSON` | Give the model's field the tag `json:"sku"`. |
@@ -489,7 +491,7 @@ These messages are about saving related records in the same form:
 | `Product.Category isn't a relationship` | Give the field the tag `model:"belongs_to"`. |
 | `search` … `isn't a column of Product` | Take the pointer from the same value, as in `&p.SKU`. |
 | `has no field that a search matches` | Give a field of the model a `search` tag, such as `search:"text"`. |
-| `isn't searchable` | List the model in `Searchable`, in your `laravel.Options`. |
+| `isn't searchable` | List the model in `Searchable`, in your `laravel.Options`. You see this at the first search, not when the application starts. |
 | `isn't among its RecordActions` | Add the action to `RecordActions` as well. |
 | `isn't one of its IndexHeaderActions` | Add the action to `IndexHeaderActions` as well. |
 | `shows no related record that URLToRelated can link to` | Use `NewRelationshipTextColumn`, or write the link with `URLFunc`. |

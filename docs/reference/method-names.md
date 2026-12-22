@@ -14,7 +14,7 @@ related:
 
 Halogen names its methods in the same way everywhere. Once you know the endings, you can often guess a method without looking it up.
 
-For example, `label` always takes a fixed text. A name that ends in :rust[`_with`]:go[`Func`] always takes a function that runs on the server. This is true for a field, a column, a widget or the panel.
+For example, :rust[`label`]:go[`Label`] takes a text or its key in a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog). A name that ends in :rust[`_with`]:go[`Func`] usually takes a function that runs on the server. This holds for a field, a column, a widget or the panel.
 
 ## Endings
 
@@ -37,13 +37,15 @@ Not every method has all of these. A field has only the ones that make sense for
 
 Several endings may answer the same question, such as whether a field is visible. Choose by what the answer depends on:
 
-- **The page.** If the field matters only while someone creates a record, use :rust[`visible_on`]:go[`VisibleOn`].
+- **The page.** If the field matters only while someone creates a record, use :rust[`visible_on`]:go[`VisibleOn`]. To require it only then, use :rust[`required_on(Operation::Create)`]:go[`RequiredOn(schema.OperationCreate)`]. :rust[Call it once for each page.]:go[It takes several pages at once.]
 - **Another field.** If the answer changes as the user types, use :rust[`visible_when`]:go[`VisibleWhen`]. The browser reacts at once, and the server checks the same condition again.
 - **The user.** If only some of your team may see it, use :rust[`visible_for`]:go[`VisibleFor`]. The value then never reaches the browser of the others.
 
 ## Methods that run at a moment
 
-A name that starts with :rust[`before_`, `after_` or `on_`]:go[`Before`, `After` or `On`] takes a function that runs at that moment. For example, :rust[`after_state_updated`]:go[`AfterStateUpdated`] runs after the user changes a field, and :rust[`on_boot`]:go[`OnBoot`] runs when the panel starts.
+When a method takes a function that runs at a certain moment, its name starts with :rust[`before_`, `after_` or `on_`]:go[`Before`, `After` or `On`]. For example, :rust[`after_state_updated`]:go[`AfterStateUpdated`] runs after the user changes a field, and :rust[`on_boot`]:go[`OnBoot`] runs when the panel starts.
+
+The same words may also name a place or a state. For example, :rust[`after_label`]:go[`AfterLabel`] puts something beside the label of a field, and :rust[`on_icon`]:go[`OnIcon`] is the icon of a switch that is on.
 
 ## Methods named after Laravel
 

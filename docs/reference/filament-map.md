@@ -26,7 +26,7 @@ These examples show how a few common lines look:
 | `label('SKU')` | :rust[`label("SKU")`]:go[`Label("SKU")`] |
 | `components`, `schema` | :rust[`components` or `schema`, with the fields in a tuple]:go[`form.New` or `Schema`, with the fields as arguments] |
 | `'customer.name'` | :rust[`TextColumn::relationship(Order::customer, Customer::name)`]:go[`table.NewRelationshipTextColumn(&o.Customer, "name")`] |
-| `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition` and `Handle`] |
+| `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`] |
 | `callAction('ship')` | :rust[`call_action::<OrderResource, MarkAsShipped>`]:go[`CallAction` with `"mark-as-shipped"`] |
 | `$get('featured')` | :rust[`field(Product::featured).is_true()`]:go[`form.Field(&p.Featured).IsTrue()`] |
 | `getCreateAuthorizationResponse` | The :rust[`create`]:go[`Create`] check of your policy |
@@ -50,8 +50,8 @@ These examples show how a few common lines look:
 | `make:filament-importer`, `make:filament-exporter` | `make:halogen-importer`, `make:halogen-exporter` |
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` for the last two |
 | `make:filament-theme` | `make:halogen-theme` |
-| The plugin skeleton | :rust[`make:halogen-plugin StockAlerts --crate`]:go[`make:halogen-plugin StockAlerts --module`] |
-| A package of icons | `make:halogen-icon-set` |
+| The plugin skeleton | :rust[`make:halogen-plugin StockAlerts --crate`]:go[`make:halogen-plugin StockAlerts --module --repository https://github.com/acme/halogen-stock-alerts`] |
+| A package of icons | :rust[`make:halogen-icon-set Phosphor`]:go[`make:halogen-icon-set Phosphor --repository https://github.com/acme/halogen-phosphor-icons`] |
 | Publishing the stubs | `halogen:stubs` |
 | `filament:check-translations` | Nothing to run. Halogen checks your translations when the application starts. |
 | `filament:optimize`, `filament:optimize-clear` | Nothing to run. The panel is part of your binary. |
@@ -206,7 +206,7 @@ These names belong to the pages you add beside your resources:
 | `Select`, `relationship` | :rust[`Select::relationship`]:go[`NewSelect`, `Relationship`] |
 | `searchable`, `preload` | :rust[`searchable`, `preload`]:go[`Searchable`, `Preload`] |
 | `createOptionForm`, `editOptionForm` | :rust[`create_option_form`, `create_option_form_with`, `edit_option_form`]:go[`CreateOptionForm`, `CreateOptionFormWith`, `EditOptionForm`] |
-| `Select`, `options` | :rust[`Select::new`, `enum_options`]:go[`NewSelect`, `EnumOptions`] |
+| `Select`, `options` | :rust[`Select::new`, `options`, `enum_options`]:go[`NewSelect`, `Options`, `EnumOptions`] |
 | A tree of categories | :rust[`Select::tree`]:go[`NewTreeSelect`] |
 | `MorphToSelect`, `types` | :rust[`MorphToSelect`, `MorphToSelectType`]:go[`NewMorphToSelect`, `NewMorphToSelectType`] |
 | `Toggle`, `Checkbox`, `Radio`, `ToggleButtons`, `CheckboxList` | The same names |
@@ -231,7 +231,7 @@ These methods react to what the user types and check it:
 | `Hidden`, `default` | :rust[`Hidden::fill_on_create`]:go[`NewHidden`, `FillOnCreateFunc`] |
 | `visible` | :rust[`visible_when`]:go[`VisibleWhen`] |
 | `hiddenOn`, `disabledOn` | :rust[`hidden_on`, `disabled_on`]:go[`HiddenOn`, `DisabledOn`] |
-| `live`, `afterStateUpdated` | :rust[`after_state_updated`]:go[`AfterStateUpdated`] |
+| `live`, `afterStateUpdated` | :rust[`live`, `after_state_updated`]:go[`Live`, `AfterStateUpdated`] |
 | `live(onBlur: true)`, `live(debounce: 500)` | :rust[`live_on_blur`, `live_debounced`]:go[`LiveOnBlur`, `LiveDebounced`] |
 | `suffixAction` | :rust[`suffix_action`]:go[`SuffixAction`, `action.NewFormAction`] |
 | `unique(ignoreRecord: true)` | :rust[`unique`]:go[`Unique`] |
@@ -262,7 +262,7 @@ These methods decide which records a table shows and in which order:
 
 | In Filament | In Halogen |
 |---|---|
-| `searchable(isIndividual: true)` | :rust[`searchable_individually`]:go[`SearchableIndividually`] |
+| `searchable(isIndividual: true)` | :rust[`searchable_individually`]:go[`SearchableIndividually`], with `search_columns[name]` in the address |
 | `searchUsing`, `Scout` | :rust[`search_mode`, `SearchMode::FullText`, `SearchMode::Trigram`, `search_with`, `search_engine`]:go[`SearchMode`, `SearchModeFullText`, `SearchModeTrigram`, `SearchFunc`] |
 | `defaultSort` | :rust[`default_sort_by`, `Sort::desc`]:go[`DefaultSort`] |
 | `sortable` | :rust[`Sort::named`, `query_with`]:go[`NewNamedSort`, `QueryFunc`, `DefaultSortBy`] |
@@ -308,7 +308,7 @@ A view page shows these entries:
 
 | In Filament | In Halogen |
 |---|---|
-| `Action`, `action` | :rust[`Action<OrderResource>`]:go[`action.NewRecordAction`, `Definition`, `Handle`] |
+| `Action`, `action` | :rust[`Action<OrderResource>`]:go[`action.NewRecordAction`, `Definition`, `Authorize`, `Handle`] |
 | `schema` | :rust[`Input`, `schema`]:go[`action.Definition`, `Schema`] |
 | `recordActions`, `toolbarActions` | :rust[`record_actions`, `toolbar_actions`]:go[`RecordActions`, `ToolbarActions`] |
 | `getHeaderActions` | :rust[`index_header_actions`, `create_header_actions`, `edit_header_actions`, `view_header_actions`]:go[`IndexHeaderActions`, `CreateHeaderActions`, `EditHeaderActions`, `ViewHeaderActions`] |

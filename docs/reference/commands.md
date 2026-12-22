@@ -27,7 +27,9 @@ laravel help make:halogen-resource
 On a production server, run the same commands with your application's binary, as in :rust[`./halogen-shop halogen:doctor`]:go[`./shop halogen:doctor`].
 
 :::rust
-The commands come with `HalogenServiceProvider`, which the installer adds to your application. The ones that write files need the `generators` feature, which is on by default.
+Before you have a panel, the commands come with `HalogenServiceProvider`. [Add it to your providers](../getting-started/installation.md) before you install Halogen. Once your application has a panel, the panel brings the same commands.
+
+The installer, `halogen:stubs` and every `make:halogen-*` command need the `generators` feature, which is on by default.
 :::
 
 :::go
@@ -46,6 +48,12 @@ laravel halogen:install
 ```
 
 It writes the panel, its first dashboard and a test in `src/admin`, `src/policies` and `tests`. It also adds the panel to `src/app.rs`.
+
+Your tests also check each response against the format that the frontend expects. The installer turns this on with the `contract-checks` feature, under your dev-dependencies. If it can't change your `Cargo.toml`, it prints this command to run:
+
+```sh
+cargo add --dev halogen --features contract-checks
+```
 :::
 
 :::go
@@ -56,7 +64,7 @@ laravel halogen:install --renderer halogenhq.dev/halogen/react
 It writes `admin/panel.go` and its test. Add the line it prints to `bootstrap/app.go`, then run `go mod tidy`. You need `--renderer` only the first time.
 :::
 
-The command keeps the files you already have, so you may run it again to add a feature. These flags add the tables of one:
+The command keeps the files you already have. You may run it again with any of these flags to add a feature:
 
 | Flag | Adds |
 |---|---|
@@ -65,20 +73,20 @@ The command keeps the files you already have, so you may run it again to add a f
 | `--activity-log` | The [activity log](../resources/activity-log.md). |
 | `--discussions` | [Comments](../panels/collaboration.md#discussions) on a record or a page. |
 | `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md#collaborative-editing). |
-| `--imports` | The failed rows of an [import](../resources/importing.md):rust[, and the workflow tables if you have none]. |
-| `--ai` | [Access tokens](../ai-and-api/access-tokens.md) and the tables for [connecting AI apps](../ai-and-api/oauth.md). |
+| `--imports` | A table that remembers which rows an [import](../resources/importing.md) has written. An import also needs the workflow tables, which :rust[the command adds if you have none]:go[you add with the line that the command prints]. |
+| `--ai` | [Access tokens](../ai-and-api/access-tokens.md) and the tables for [connecting AI apps](../ai-and-api/oauth.md):go[, with the [MCP server](../ai-and-api/mcp-server.md)]. |
 | `--assistant` | The [assistant's](../ai-and-api/assistant.md) conversations and saved screens. |
-| `--agents` | A skill for your [coding agent](../getting-started/ai-coding-agents.md). |
+| `--agents` | A skill for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
 
 Follow the steps it prints, then run your migrations. The [installation guide](../getting-started/installation.md) goes through them one by one.
 
 :::warning
-The first panel lets every user in while you develop, and nobody in production. [Choose who may open it](../getting-started/installation.md#choosing-who-may-open-the-panel) before you deploy.
+While you develop and test, the first panel lets in every user who is signed in:rust[ and, if your users table has `email_verified_at`, has a verified email address]. In production, it lets nobody in. [Choose who may open it](../getting-started/installation.md#choosing-who-may-open-the-panel) before you deploy.
 :::
 
 ### make:halogen-user
 
-This command creates a user who can log in. It asks for the password, and for anything else you leave out:
+This command creates a user who can log in. It asks for whatever you leave out:
 
 ```sh
 laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
@@ -86,10 +94,10 @@ laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --ver
 
 | Option | Does |
 |---|---|
-| `--name` | Set the name:rust[, if your users table has the column]. |
+| `--name` | Set the name. The command asks for it only if your user model has a `name`. |
 | `--email` | Set the email address. |
 | `--password` | Set the password without a prompt. It then stays in your shell's history. |
-| `--verified` | Mark the email address as verified, in `email_verified_at`. |
+| `--verified` | Mark the email address as verified. :rust[The command has this option only if your user model has]:go[It fails unless your user model has] an `email_verified_at` column. |
 
 :::rust
 The installer writes this command into your application, so you may change it.
@@ -167,7 +175,7 @@ Halogen fills in the owner's key when a record is saved, so the form doesn't nee
 This command adds an [export](../resources/exporting.md) of the table's columns, as a CSV file:
 
 ```sh
-laravel make:halogen-exporter Order --generate --xlsx
+laravel make:halogen-exporter Order --generate
 ```
 
 | Option | Does |
@@ -410,7 +418,9 @@ The first part of a name tells you what the template is for:
 | `plugin.*`, `plugin/`, `theme.*`, `icon_set.*` | The commands for a plugin, a theme and an icon set |
 :::
 
-Six more come from the package that draws your panel. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`. If you change the last one, keep a build directory of its own for [your components](../customization/custom-components.md#building-the-javascript), with a `manifest.json` in it.
+Six more come from the package that draws your panel. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.
+
+If you change `extensions.vite.config`, keep these words in double braces: `entry`, `out_dir`, `file_name`, `build_script`, `watch_script` and `external`. The build of [your components](../customization/custom-components.md#building-the-javascript) also needs a directory of its own, with a `manifest.json` in it. A plugin that you share keeps its frontend, with a build of its own, in `ui`.
 
 ## Checking the panels [#halogendoctor]
 
@@ -454,7 +464,7 @@ Each panel already runs it every hour, so your schedule needs only the commands 
 
 ::include[../../go/examples/shop/bootstrap/schedule.go#reference/commands/19]{meta='title="bootstrap/schedule.go"'}
 
-If one part fails, the command goes on with the others and exits with `1` at the end. See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
+If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run. See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
 
 ## Running the panel in production
 
@@ -485,7 +495,7 @@ laravel halogen:up
 | `--with-secret` | Print an address that lets you in. |
 | `--secret` | Choose the secret in that address, from letters, digits, `-` and `_`. |
 
-The address works for 12 hours after you open it. Your servers need a cache they share, so that all of them see the change. See [releasing a version](../production/deployment.md#pausing-the-panel) for the other steps.
+Opening the address lets that browser through for 12 hours. Your servers need a cache they share, so that all of them see the change. See [releasing a version](../production/deployment.md#pausing-the-panel) for the other steps.
 :::
 
 :::go

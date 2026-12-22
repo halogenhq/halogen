@@ -37,7 +37,7 @@ List the driver of your database in `Drivers`, in your `laravel.Options`, and se
 
 ## Searching
 
-By default, a [search](../tables/searching.md) finds the typed text anywhere in a value. Capital letters and accents don't matter, except where this table says so:
+By default, a [search](../tables/searching.md) of a text column finds the typed text anywhere in a value. Capital letters and accents don't matter, except where this table says so:
 
 | Database | How it compares | With :rust[`without_search_folding`]:go[`WithoutSearchFolding`] |
 |---|---|---|
@@ -47,6 +47,14 @@ By default, a [search](../tables/searching.md) finds the typed text anywhere in 
 | SQLite | `LIKE`, which ignores the case of A to Z only and tells accents apart | `instr` |
 
 The characters `%` and `_` have no special meaning. A search for `10%` finds exactly that text.
+
+:::rust
+A column that isn't text, such as a number, has to equal the word. A search for `10` finds an order with 10 items, but not one with 100.
+:::
+
+:::go
+A search also looks inside the text of a number, so `10` finds 100 as well. With a full-text search, the number has to be equal.
+:::
 
 ### Turning on accents in PostgreSQL
 
@@ -67,16 +75,22 @@ The :rust[`search_mode`]:go[`SearchMode`] method chooses a search that can use a
 | :rust[`FullText`]:go[`SearchModeFullText`] | A GIN index | A `FULLTEXT` index | An FTS5 table |
 | :rust[`Engine`]:go[`SearchModeEngine`] | Your search engine | Your search engine | Your search engine |
 
-[Searching large tables](../tables/searching.md#searching-large-tables) explains when to use each and shows the migrations. These details matter when you write one yourself:
+[Searching large tables](../tables/searching.md#searching-large-tables) explains when to use each and shows the migrations.
+
+A full-text search shows the best matches first, unless the user sorts the list. It therefore can't use [cursor pagination](../tables/sorting-and-pagination.md#keep-a-cursor-stable).
+
+Your search engine gives the first 1,000 matches. :rust[To use it, turn on the `search` feature and call `search_engine(Product::search)` on the table, which also sets the mode.]:go[To use it, list the model in `Searchable`, in your `laravel.Options`.] See [using a search engine](../tables/searching.md#engine).
+
+These details matter when you write a migration yourself:
 
 - **Trigram.** Index `immutable_unaccent(column)` with `gin_trgm_ops`. You define this function in the same migration, because PostgreSQL can't index `unaccent` itself.
 - **Full text on PostgreSQL.** The index must use the language of :rust[`search_language`]:go[`SearchLanguage`], which is `english` by default. For :rust[`search_vector`]:go[`SearchVector`], add a generated `tsvector` column named `search_vector` with a GIN index.
-- **Full text on MySQL and MariaDB.** Use the `utf8mb4` character set, and list the columns in the order that your table searches them. A row can be found only after its transaction is complete, so a test has to save its records first.
+- **Full text on MySQL and MariaDB.** Use the `utf8mb4` character set, and list the columns in the order that your table searches them. A row can be found only after its transaction is complete, so a test has to save its records first. The index holds no short words, so Halogen looks for those anywhere in the text instead. A common word such as `the` is ignored when you search for other words too.
 - **Full text on SQLite.** Name the FTS5 table after yours, with `_fts` at the end. Give it the same column names, and use your primary key as its `rowid`. Update it whenever a record changes. To ignore accents, create it with `unicode61 remove_diacritics 2`.
 
 ## Sorting text
 
-By default, capital and small letters sort together. For a column that holds codes, you may tell them apart with :rust[`sort_collation`]:go[`SortCollation`]. This has no effect on the search. Each database uses these collations:
+By default, text sorts in the order of your database, which depends on its collation. Most of them sort capital and small letters together. SQLite does this for A to Z only. For a column that holds codes, you may tell them apart with :rust[`sort_collation`]:go[`SortCollation`]. This has no effect on the search. Each database uses these collations:
 
 | Database | :rust[`Collation::CaseInsensitive`]:go[`table.CollationCaseInsensitive`], the default | :rust[`Collation::Binary`]:go[`table.CollationBinary`] |
 |---|---|---|
@@ -84,7 +98,7 @@ By default, capital and small letters sort together. For a column that holds cod
 | MySQL and MariaDB | The database's own | `utf8mb4_bin` |
 | SQLite | `NOCASE` | The column's own |
 
-In this example, order numbers sort and match exactly, and orders that haven't shipped come first:
+In this example, order numbers tell capital and small letters apart, both in a search and in a sort. When you sort by the shipping date, orders that haven't shipped come first:
 
 ::include[../../rust/examples/shop/docs/reference/src/databases.rs#reference/databases/2]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -117,8 +131,10 @@ If a query on MariaDB gets slower once it has run a few times, compare it with `
 
 ## Saving at the same time
 
-When two people save the same record, the database makes the second one wait. PostgreSQL, MySQL and MariaDB lock that record with `FOR UPDATE`. SQLite lets one transaction write at a time, so it waits for the other one to finish before it starts.
+By default, Halogen checks whether a record has changed before it saves. When two people save the same record, the database makes the second one wait. PostgreSQL, MySQL and MariaDB lock that record with `FOR UPDATE`. SQLite lets one transaction write at a time, so it waits for the other one to finish before it starts.
 
 If the record changed while the second person was editing, they see a message in place of their save. See [handling conflicting edits](../resources/editing-records.md#stale-saves).
+
+If you [turn off this check](../resources/editing-records.md#allowing-one-save-to-overwrite-another) for a resource, the last save wins.
 
 A lock on one record can't stop two people from creating the same thing. If a value must be [unique](../forms/validation.md#keep-a-value-unique), give its column a unique index too.

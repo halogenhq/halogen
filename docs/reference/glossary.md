@@ -44,7 +44,7 @@ These words name the places that a user visits:
 | Sub-navigation | A second menu, inside a cluster or a record. |
 | Dashboard | A page of widgets. |
 | Widget | A box that shows a number, a chart or a table. |
-| Global search | The search that finds records of every resource. |
+| Global search | The search that finds records of every resource you add to it. |
 | Command palette | The box that opens with `mod+k`, to go to a page or run a command. |
 | Side panel | The space beside the page, for discussions and the assistant. |
 
@@ -84,7 +84,7 @@ These words name the parts of a form and what decides how they behave:
 | Input | The values a modal, a filter or an export asks for. |
 | Form data | The values of a sent form, which your own code may read or change. |
 | Password field | A field that never shows what is saved. If it stays empty, the saved value stays too. |
-| Secret | A text that your logs don't show. You still have to store it safely. |
+| Secret | A text that reads `[redacted]` when your code prints it. Turned into JSON, it keeps its real value, so you still have to store it safely. |
 | Live field | A field that asks the server for changes to the form as the user types. |
 | Infolist | The view page of a record, which you read but can't edit. |
 | Entry | One value in an infolist. |
@@ -119,7 +119,7 @@ These words name what a user does, and what happens next:
 | Stale save | A save that is refused because someone else saved first. |
 | Soft delete | A delete that you can take back. |
 | Undo | The button that takes back what an action did. |
-| Origin | Where a change came from, such as a form, an import or the API. |
+| Origin | Where a change came from: the panel, an AI app, the HTTP API or the assistant. |
 | Write event | The event that tells your code who changed what, and from where. |
 | Activity log | The saved history of these changes. |
 | Discussion | Messages about a record or a page. |

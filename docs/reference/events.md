@@ -21,7 +21,7 @@ These events only cover work done through a panel, its API or an AI app. If your
 
 ## Listening for a write
 
-Suppose you want to take a product off your home page when it sells out. This listener runs each time someone saves a record in the panel, and looks at what changed:
+Suppose you want to take a product off your home page when it sells out. This listener runs when someone changes a record in the panel. It acts only when the change sets a product's stock to zero:
 
 ::include[../../rust/examples/shop/docs/reference/tests/samples/events.rs#reference/events/1]{meta='title="src/listeners/products.rs"'}
 
@@ -56,7 +56,7 @@ Halogen dispatches these events after a change to your data:
 | `ResourceActionRan` | Someone runs a resource's action that has no record. |
 | `PageActionRan` | Someone runs an action of a page or a dashboard. |
 | `PanelActionRan` | Someone runs an action of the panel itself, such as one in the user menu. |
-| `PageSaved` | Someone saves a page with a form of its own, such as your store settings. |
+| `PageSaved` | Someone saves a page with a form of its own, such as your store settings, and at least one field changed. |
 
 An action in a form sends the action event of its page. The form itself isn't saved.
 
@@ -76,7 +76,7 @@ Every write event says where the change was made and who made it. The other fiel
 | :rust[`changes`]:go[`Changes`] | :rust[`Vec<FieldChange>`]:go[`[]FieldChange`] | Each field of the form that changed. |
 | :rust[`action_changes`]:go[`ActionChanges`] | :rust[`Vec<ActionChange>`]:go[`[]ActionChange`] | What a record or bulk action reported itself. |
 
-`PageSaved` and `PageActionRan` have a page in place of a resource and a key. `ResourceActionRan` has no key, and `PanelActionRan` has only the panel and the action.
+`PageSaved` and `PageActionRan` have a page in place of a resource and a key. `ResourceActionRan` has no key, and `PanelActionRan` has only the panel, the user, the origin and the action.
 
 :::go
 `BulkActionRan` also has a `Batch`. It is the same for every record of one run.
@@ -84,7 +84,7 @@ Every write event says where the change was made and who made it. The other fiel
 
 ### Reading a change
 
-Each change holds the field's name, its label and the values before and after. To find one field, use :rust[`change`]:go[`Change`], as in the first example:
+Each change of a form holds the field's name and the values before and after. Its label is empty, because the form already knows it. To find one field, use :rust[`change`]:go[`Change`], as in the first example:
 
 :::rust
 It returns `None` if the field didn't change. You may call it on every event that has `changes`.
@@ -96,7 +96,13 @@ It returns the change and whether there was one. You may call it on `RecordCreat
 
 A password or another secret reads `[redacted]` unless it is `null`.
 
-An action may change something outside the form's fields. It reports this with :rust[`halogen::action::changed`]:go[`action.Changed`], and hides a value with :rust[`secret`]:go[`Secret`]. See [recording what an action changed](../resources/activity-log.md#record-an-actions-own-changes).
+An action may change something outside the form's fields. Create the change with a name, a label and both values, and report it with :rust[`halogen::action::changed`]:go[`action.Changed`]. Call :rust[`secret`]:go[`Secret`] on it to hide the values, as for this key of a carrier:
+
+::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/secret]{meta='title="src/admin/actions/rotate_key.rs"'}
+
+::include[../../go/examples/shop/docs/resources/activity-log/reorder/rotate_key.go#resources/activity-log/secret]{meta='title="admin/rotate_key.go"'}
+
+This works in an action that runs on a record, alone or in a selection. See [recording what an action changed](../resources/activity-log.md#record-an-actions-own-changes).
 
 ### Reading the origin
 

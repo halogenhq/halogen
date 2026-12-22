@@ -24,11 +24,11 @@ You configure a panel by calling methods on it. The smallest one names who may e
 This page lists every method you may add. The first column of each table leads to the page that explains the method, with an example.
 
 :::rust
-Most methods that add something, such as `page` or `widget`, take one item. Call them once for each. Those with a plural name, such as `navigation_groups`, take a tuple.
+Most methods that add something, such as `page` or `widget`, take one item. Call them once for each. Those with a plural name, such as `navigation_groups` or `locales`, take several at once in an array, as in `locales(["en", "vi"])`.
 :::
 
 :::go
-A method that adds something, such as `Pages` or `Widgets`, takes as many items as you like. You may also call it more than once.
+A method with a plural name, such as `Pages` or `Widgets`, takes as many items as you like, and you may call it more than once. A few set a whole list instead, such as `Locales`, so a second call replaces the first. A method with a singular name, such as `Stylesheet`, takes one item. Call it once for each.
 :::
 
 ## Creating the panel
@@ -40,9 +40,9 @@ These methods name the panel and choose where it answers:
 | [Create](../panels/index.md#choosing-who-may-open-the-panel) | `Panel::new` | `NewPanel` | Create a panel with the check that lets a user in. |
 | [Name](../panels/index.md#multiple-panels) | `id` | `NewPanel` | Tell this panel from your others. |
 | [Renderer](../customization/index.md#renderer-integration) | `renderer` | `Renderer` | Choose the package that draws the pages. |
-| [Path](../panels/index.md#changing-the-address) | `path` | `Path` | Change `/admin` to another path. |
+| [Path](../panels/index.md#changing-the-address) | `path` | `Path` | Change the path. :rust[The default is `/admin`, whatever the panel's ID, so give each panel its own.]:go[By default, it is `/` and the panel's ID, such as `/wholesale`.] |
 | [Domain](../production/deployment.md#giving-the-panel-its-own-domain) | `domain` | `Domain` | Answer on one host only. |
-| [No pages](../panels/index.md#serving-a-panel-without-pages) | `without_ui` | `WithoutUI` | Serve only the API and the MCP server. |
+| [No pages](../panels/index.md#serving-a-panel-without-pages) | `without_ui` | `WithoutUI` | Serve only the API, the MCP server and the ready check. |
 | [At the start](../panels/index.md#running-code-when-the-panel-starts) | `on_boot` | `OnBoot` | Run your code when the panel starts. |
 
 ## Adding resources and pages
@@ -67,18 +67,18 @@ These methods decide what your team finds in the panel:
 
 ## Handling requests
 
-These methods change what happens around each request:
+These methods change how the panel handles a request:
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| [Middleware](../panels/index.md#middleware) | `middleware` | `Middleware` | Run your code around every request. |
+| [Middleware](../panels/index.md#middleware) | `middleware` | `Middleware` | Run your code around the panel's requests, except the ready check. |
 | [After login](../panels/index.md#running-after-login) | `auth_middleware` | `AuthMiddleware` | Run your code once the user is known. |
 | [Errors](../panels/index.md#errors) | `error_notification` | `ErrorNotification` | Change the message of a failed request. |
 | [No error message](../panels/index.md#errors) | `without_error_notifications` | `WithoutErrorNotifications` | Show the whole error page instead. |
-| [Session lock](../production/deployment.md#waiting-for-another-request) | `session_lock`, `session_lock_wait` | `SessionLock`, `SessionLockWait` | Choose how long one request holds the session, and how long the next one waits. |
+| [Session lock](../production/deployment.md#waiting-for-another-request) | `session_lock`, `session_lock_wait` | `SessionLock`, `SessionLockWait` | Choose how long one request holds the session, and how long the next one waits. Both are 10 seconds by default. |
 | [No session lock](../production/deployment.md#waiting-for-another-request) | `without_session_lock` | `WithoutSessionLock` | Let requests of one session run at once. |
 | [Server rendering](../production/performance.md#server-rendering) | `ssr` | `SSR` | Draw the first page on the server. |
-| [Ready check](../production/health-checks.md#checking-a-server-before-it-gets-traffic) | `readiness_route` | `ReadinessRoute` | Add an address that says whether the server is ready. |
+| [Ready check](../production/health-checks.md#checking-a-server-before-it-gets-traffic) | `readiness_route` | `ReadinessRoute` | Answer `GET /admin/ready`, which says whether the server is ready. |
 
 ## Saving
 
@@ -106,7 +106,7 @@ These methods choose where uploads and exports go, and how much a user may uploa
 
 ::include[../../go/examples/shop/docs/panels/configuration/files/panel.go#panels/configuration/3]{meta='title="admin/panel.go"'}
 
-This panel deletes an export after two days in place of a week.
+In this panel, nobody can download an export after two days, where the default is a week. The [cleanup](commands.md#halogenprune) then deletes the file.
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
@@ -127,7 +127,7 @@ These methods change the login page and the pages around it:
 | [Login address](../users/login.md#changing-the-address) | `login_route_slug` | `LoginRouteSlug` | Rename `/login`. |
 | [Username](../users/login.md#logging-in-with-a-username) | The user model | `LoginField` | Log in with something else than an email address. |
 | [Failed logins](../users/login.md#limit-failed-logins) | `login_rate_limit` | `LoginRateLimit` | Limit the attempts. |
-| [Same delay](../users/login.md#make-every-attempt-take-as-long) | `timebox` | `Timebox` | Make every attempt take as long. |
+| [Least time](../users/login.md#make-every-attempt-take-as-long) | `timebox` | `Timebox` | Set how long a password login or a request for a reset link takes at least. The default is 500 ms. |
 | [Show password](../users/login.md#hiding-what-is-typed) | `without_revealable_passwords` | `WithoutRevealablePasswords` | Remove the button that shows a password. |
 | [Password reset](../users/password-reset.md) | `password_reset` | `PasswordReset` | Send a link to users who forgot theirs. |
 | [Reset forms](../users/password-reset.md#changing-the-forms) | `password_reset_pages` | `PasswordResetPages` | Use forms of your own. |
@@ -273,7 +273,7 @@ These methods tell your team what happens:
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | [Toasts](../panels/notifications.md#moving-the-toasts) | `notifications_position` | `NotificationsPosition` | Show messages in another corner. |
-| [Bell](../panels/notifications.md#database) | `database_notifications` | `DatabaseNotifications` | Keep notifications until they are read. |
+| [Bell](../panels/notifications.md#database) | `database_notifications` | `DatabaseNotifications` | Keep notifications in an inbox, also after they are read. |
 | [Count](../panels/notifications.md#refreshing-the-count) | `database_notifications_polling_interval`, `without_database_notifications_polling` | `DatabaseNotificationsPollingInterval`, `WithoutDatabaseNotificationsPolling` | Choose how often the count is refreshed. |
 | [Place of the bell](../panels/notifications.md#moving-the-bell) | `database_notifications_position` | `DatabaseNotificationsPosition` | Move the bell. |
 | [Live updates](../panels/realtime.md#set-up) | `broadcasting` | `Broadcasting` | Update open pages when a record changes. |
@@ -301,7 +301,7 @@ These methods open the panel to [AI apps and scripts](../ai-and-api/index.md):
 |---|---|---|---|
 | [Tokens](../ai-and-api/access-tokens.md#setting-up-the-table) | `access_tokens` | `AccessTokens` | Let users create access tokens. |
 | [Connecting apps](../ai-and-api/oauth.md#setting-up-the-tables) | `oauth` | `OAuth` | Let users connect an app by logging in. |
-| [Apps that register](../ai-and-api/oauth.md#accepting-apps-that-register-themselves) | `dynamic_client_registration` | On the OAuth server | Accept an app that registers itself. |
+| [Apps that register](../ai-and-api/oauth.md#accepting-apps-that-register-themselves) | `dynamic_client_registration` | `OAuth(server.DynamicClientRegistration())` | Accept an app that registers itself. |
 | [MCP server](../ai-and-api/mcp-server.md) | `mcp` | `MCP` | Let AI apps read and change records. |
 | [HTTP API](../ai-and-api/http-api.md) | `api` | `API` | Let scripts read and change records. |
 | [Assistant](../ai-and-api/assistant.md#setting-up-the-assistant) | `assistant` | `Assistant` | Add a chat inside the panel. |
@@ -316,7 +316,29 @@ Your own code may ask the panel for what it holds. For example, a command may ne
 
 ::include[../../go/examples/shop/docs/panels/configuration/reading/orders.go#reference/panel-methods/records]{meta='title="reports/orders.go"'}
 
-The result can also read one record, create, update and delete records, and run actions. Every call asks the policy, follows the form's rules and runs your hooks. To see what a call would do without saving, use the variants that start with :rust[`check_`]:go[`Check`].
+This returns the first page of the pending orders. To read the next one, send a query that holds only a :rust[`cursor`, with the page's `next`]:go[`Cursor`, with the page's `Next`].
+
+The result also has these methods. Every call asks the policy, follows the form's rules and runs your hooks:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| List | `list` | `List` | Read a page of records, with a search, a sort and filters. |
+| Read | `read` | `Read` | Read one record by its key. |
+| Save | `create`, `update` | `Create`, `Update` | Create or change a record. |
+| Delete | `delete` | `Delete` | Delete a record. |
+| Run | `run` | `Run` | Run an action. |
+| Try | `check_create`, `check_update`, `check_delete`, `check_run` | `CheckCreate`, `CheckUpdate`, `CheckDelete`, `CheckRun` | Tell whether the call would work, without changing anything. |
+| Describe | `schema` | `Schema` | List the fields, filters and actions that this user has. |
+
+### Looking up what a panel has
+
+Other methods tell you what the panel holds. This example lists its resources, and leaves out the stock report when the plugin isn't there:
+
+::include[../../rust/examples/shop/docs/panels/src/configuration.rs#reference/panel-methods/lookup]{meta='title="src/reports.rs"'}
+
+::include[../../go/examples/shop/docs/panels/configuration/reading/reports.go#reference/panel-methods/lookup]{meta='title="reports/reports.go"'}
+
+To list what the panel checks and ask about one user, use :rust[`abilities` and `allows`]:go[`Abilities` and `Allows`]. [Listing the names](../users/authorization.md#listing-the-names) shows both in use.
 
 :::rust
 The panel comes from `halogen::panel::<User>().await?`, as in [knowing which panel is open](../panels/index.md#knowing-which-panel-is-open). It has these methods:
@@ -327,8 +349,8 @@ The panel comes from `halogen::panel::<User>().await?`, as in [knowing which pan
 | Address | `id`, `path`, `domain` | `Info` | Tell which panel this is and where it answers. |
 | Languages | `locale`, `locales` | `Info` | Read the languages of the panel. |
 | Renderer | `renderer` | `Info` | Read the ID of the package that draws the pages. |
-| Resources | `resources`, `has_resource` | `Info` | List the resources, or look for one by its slug. |
-| Plugins | `plugin_ids`, `has_plugin` | `PluginIDs`, `Info` | List the plugins, or look for one by its ID. |
+| Resources | `resources`, `has_resource` | `Info` | List the resources, or look for one by its type, as in `has_resource::<OrderResource>()`. |
+| Plugins | `plugin_ids`, `has_plugin` | `PluginIDs`, `Info` | List the plugins, or look for one by its type, as in `has_plugin::<StockAlerts>()`. |
 | Tenants | `has_tenancy`, `tenant_model` | `Info` | Tell whether the panel has tenants, and of which model. |
 | [Permissions](../users/authorization.md#listing-the-names) | `abilities`, `allows` | `Abilities`, `Allows` | List what the panel checks, and ask about one user. |
 
@@ -343,12 +365,11 @@ You may call these methods on the panel you created:
 | Records | `records` | `Records` | Read and write as one user. |
 | Name | `id` | `ID` | Read the ID of the panel. |
 | Description | `path`, `domain` and others | `Info` | Read its address, languages, renderer, resources, plugins and tenant model. |
-| Plugins | `plugin_ids` | `PluginIDs` | List the IDs of its plugins. |
+| Plugins | `plugin_ids`, `has_plugin` | `PluginIDs`, `HasPlugin` | List the IDs of its plugins, or look for one by its type, as in `HasPlugin[*plugins.StockAlerts]()`. |
 | [Tenants](../users/tenancy.md#working-outside-a-request) | A filter of your own | `InTenant` | Work in one store outside a request. |
 | [Permissions](../users/authorization.md#listing-the-names) | `abilities`, `allows` | `Abilities`, `Allows` | List what the panel checks, and ask about one user. |
 | [Check](../testing/index.md#starting-the-panel) | `assert_panel_boots` | `Check` | Return the errors that would stop the panel from starting. |
-| [Health](../production/health-checks.md) | `halogen:doctor` | `Checkup` | Compare the panel with the database. |
 | [Cleanup](../production/queues-and-files.md#schedule-halogenprune) | `halogen:prune` | `Prune` | Delete old files and rows of this panel. |
 
-The value that `Info` returns also has `HasResource`, `HasPlugin` and `HasTenancy`. Laravel calls the panel's `Register` method itself when your application starts.
+The value that `Info` returns also has `HasTenancy`, and finds a resource by its slug with `HasResource` and a plugin by its ID with `HasPlugin`. To compare the panel with your database, run [`halogen:doctor`](commands.md#halogendoctor). Laravel calls the panel's `Register` method itself when your application starts.
 :::

@@ -26,11 +26,13 @@ This page lists every option you may add. The first column of each table leads t
 :::rust
 You set an option in one of two places. A name with parentheses, such as `form()`, is a method that you write in the `impl` block. Any other name, such as `slug`, is an argument of `#[halogen::resource]`. If an argument has no value, such as `simple`, write only its name.
 
-The block may only hold the methods in these tables. Put your own functions in another `impl` block.
+A resource with a model implements `halogen::ResourceHooks`. One with a `store` implements `halogen::StoreHooks`. In return, it gets methods that you call yourself, such as `scoped_query` and `url`. The tables say so where you find them.
+
+The block may only hold the methods with parentheses. Put your own functions in another `impl` block.
 :::
 
 :::go
-Each option is a method of the resource that `panels.NewResource` returns. The `panels` variable is `halogen.For[models.User]()`, which gives every resource your user type. If you combine options that don't fit together, your application tells you when it starts.
+Each option is a method of the resource that `panels.NewResource` returns. The `panels` variable is `halogen.For[models.User]()`, which gives every resource your user type. For [data of your own](../resources/custom-data-sources.md), call the function `halogen.NewStoreResource` instead. It returns a `StoreResource`, which has the same methods where they make sense. If you combine options that don't fit together, your application tells you when it starts.
 :::
 
 ## Choosing the records
@@ -44,12 +46,12 @@ These options connect the resource to your data and say who may use it:
 | [Policy](../users/policies.md) | `policy` | `Policy` | Decide who may see and change the records. |
 | [User](../users/authorization.md) | `user` | `For` | Name the user model. :rust[The default is `crate::models::User`.] |
 | [Scope](../users/authorization.md#scoping) | `query()` | `QueryFunc` | Choose the records that each user reaches. |
-| [Same scope elsewhere](../users/authorization.md#reuse-the-scope-in-your-own-code) | `scoped_query` | `ScopedQuery` | Start a query of your own from those records. |
+| [Same scope elsewhere](../users/authorization.md#reuse-the-scope-in-your-own-code) | `scoped_query` | `ScopedQuery` | Call it to start a query of your own from those records. |
 | [Trash](../resources/deleting-records.md) | `soft_deletes` | `SoftDeletes` | Keep deleted records so that they can be restored. |
 | [All columns](../production/security.md#sending-whole-records) | `without_projection` | `WithoutProjection` | Send whole records to the browser. |
 
 :::warning
-By default, the browser receives only the values that a page shows. Without the projection, it receives every column of the record, including the ones you don't display.
+By default, the browser receives only the values that a page shows, with the record's key in the address and its title. Without the projection, it receives every column of the record, including the ones you don't display.
 :::
 
 ## Naming the resource
@@ -71,7 +73,11 @@ These options choose its words, its address and its place in the menu:
 | [Second copy](../resources/labels-and-urls.md#registering-the-same-resource-twice) | `configuration`, `configured_table()` | `Clone` | Register the resource again with other settings. |
 
 :::rust
-You may read the names back from the `resources` method of [the panel](panel-methods.md#reading-a-panel-in-your-code), which gives the slug and labels of each resource.
+A resource with a `configuration` has two constructors. `new()` uses the default configuration, and `with_configuration(..)` takes another one. Pass the second to the panel's `configured_resource`, as in `OrderResource::with_configuration(OrderList::Packing)`.
+:::
+
+:::rust
+You may read the names back from the `resources` method of [the panel](panel-methods.md#reading-a-panel-in-your-code), which gives the slug, labels, model and title column of each resource. If you have one resource, its `identity()` gives the same.
 :::
 
 :::go
@@ -96,7 +102,7 @@ These options decide what each page shows:
 | [Save buttons](../forms/drafts-and-autosave.md#keeping-the-buttons-at-the-end-of-the-form) | `without_sticky_form_actions` | `WithoutStickyFormActions` | Keep the buttons at the end of the form. |
 | [Discussions](../panels/collaboration.md#turning-it-on-for-a-resource) | `discussions` | `Discussions` | Let your team comment on a record. |
 
-A resource with a form needs a table too. :rust[Only a resource with a `store` may leave out its Create, Edit or View page.]
+A resource with a form needs a table too. :rust[Only a resource with a `store` may leave out its Create, Edit or View page.] If you leave out a page, also remove the actions that open it. Your application won't start while an action leads to a missing page.
 
 ## Adding actions
 
@@ -104,7 +110,7 @@ These options place [buttons](../actions/index.md) on the pages. If you list you
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| [On each row](../resources/listing-records.md#choosing-actions-for-a-row-or-selection) | `record_actions()` | `RecordActions` | Replace the menu with Edit and Delete. |
+| [On each row](../resources/listing-records.md#choosing-actions-for-a-row-or-selection) | `record_actions()` | `RecordActions` | Replace the default menu, which has Edit and Delete, with your own actions. |
 | [On a selection](../resources/listing-records.md#choosing-actions-for-a-row-or-selection) | `toolbar_actions()` | `ToolbarActions` | Replace the Delete button for selected records. |
 | [Above the list](../resources/listing-records.md#adding-actions-to-the-header) | `index_header_actions()` | `IndexHeaderActions` | Add buttons to the list page. |
 | [Above the Create form](../resources/creating-records.md#adding-a-link-above-the-form) | `create_header_actions()` | `CreateHeaderActions` | Add buttons to the Create page. |
@@ -194,10 +200,19 @@ Add the action to the resource's row actions as well, since a client can only ru
 |---|---|---|---|
 | [AI apps](../ai-and-api/resource-access.md) | `ai()` | `AI` | Choose what AI apps may read, write and run. |
 | [HTTP API](../ai-and-api/http-api.md#opening-a-resource) | `api()` | `API` | Choose what scripts may read, write and run. |
-| [What they read](../ai-and-api/http-api.md#choosing-the-fields-yourself) | `representation` | `Representation` | Send a type of your own to scripts. |
-| [What they send](../ai-and-api/http-api.md#choosing-the-fields-yourself) | `input` | `Input` | Accept a type of your own from scripts. |
 
-If only scripts use the records, you may [leave out the table and the form](../ai-and-api/http-api.md#serve-a-resource-without-pages).
+To send or accept a type of your own, call :rust[`representation` or `input`]:go[`Representation` or `Input`] on the access that :rust[`api()`]:go[`API`] returns. See [choosing the fields yourself](../ai-and-api/http-api.md#choosing-the-fields-yourself).
+
+### Serving a resource without pages
+
+If only scripts and AI apps use the records, you may [leave out the table and the form](../ai-and-api/http-api.md#serve-a-resource-without-pages). The resource itself then says what its records look like:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| What they read | `representation` | `Representation` | Send this type. A resource without pages always needs it. |
+| What they send | `input` | `Input` | Accept this type. You need it to let them create or change records. |
+
+A resource with a table can't have either of these two.
 
 ## Using the resource in your code
 
@@ -208,11 +223,17 @@ These methods build a link to a page of the resource:
 | [Pages](../resources/labels-and-urls.md#linking) | `url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | Link to a page. |
 | [Another panel](../resources/labels-and-urls.md#choosing-a-panel) | `url_in` | `IndexURLIn`, `CreateURLIn`, `ViewURLIn`, `EditURLIn` | Link to a page of another panel. |
 | [Filled form](../resources/labels-and-urls.md#prefill) | `create_url_with` | `CreateURL` | Open the Create form with values in it. |
-| [Action](../resources/labels-and-urls.md#opening-an-action) | `action_url` | `ActionURL`, `RunURL` | Open an action, or run it from a button. |
+| [Action](../resources/labels-and-urls.md#opening-an-action) | `action_url` | `ActionURL` | Link to the list with the modal of an action open. The link never runs the action. |
+| [Run an action](../panels/notifications.md#running-an-action-from-a-notification) | `NotificationAction::run` | `RunURL` | Run an action that asks for nothing, from a notification. |
+| [Second copy](../resources/labels-and-urls.md#registering-the-same-resource-twice) | `configured_url`, `configured_url_in` | `IndexURL` and the others, on the copy | Link to a page of a resource you registered again. |
 | [Nested resource](../resources/nested-resources.md#linking-from-elsewhere) | `url` | `Under` | Name the parent record first. |
 
 :::rust
-An action receives the resource and may ask it about the current user. Import `halogen::ModelResource` for these methods, which work for a resource with a model:
+An action that works for several resources may ask the resource itself to do the work. This one deletes a record as the panel does, then goes back to the list:
+
+::include[../../rust/examples/shop/docs/resources/src/definition.rs#resources/definition/model-resource]{meta='title="src/admin/actions/discard.rs"'}
+
+Import `halogen::ModelResource` for these methods, which work for a resource with a model:
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
