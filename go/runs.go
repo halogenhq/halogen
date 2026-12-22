@@ -117,24 +117,24 @@ func runsTable[U User]() *halogen.SourceTable[healthRun, U] {
 		func(r *healthRun) *int64 { return &r.ID },
 		func(r *healthRun) *table.Table {
 			return table.New(
-				table.NewTextColumn(&r.FinishedAt).Label(Catalog.Label(textFinished)).DateTime().SinceTooltip(),
-				table.NewTextColumn(&r.Status).Label(Catalog.Label(textStatus)).Badge().
+				table.NewTextColumn(&r.FinishedAt).Label("Finished at").DateTime().SinceTooltip(),
+				table.NewTextColumn(&r.Status).Label("Status").Badge().
 					Labels(
-						table.ValueLabel(runPassed, Catalog.Label(textPassed)),
-						table.ValueLabel(runWarning, Catalog.Label(textWarning)),
-						table.ValueLabel(runFailed, Catalog.Label(textFailed)),
+						table.ValueLabel(runPassed, "Passed"),
+						table.ValueLabel(runWarning, "Warning"),
+						table.ValueLabel(runFailed, "Failed"),
 					).
 					Colors(
 						table.ValueColor(runPassed, schema.ColorSuccess),
 						table.ValueColor(runWarning, schema.ColorWarning),
 						table.ValueColor(runFailed, schema.ColorDanger),
 					),
-				table.NewTextColumn(&r.Problems).Label(Catalog.Label(textProblems)).Placeholder(Catalog.Label(textNoProblems)),
+				table.NewTextColumn(&r.Problems).Label("Needs attention").Placeholder("Nothing"),
 			).
 				DefaultSort(&r.ID, table.SortDirectionDesc).
-				EmptyStateHeading(Catalog.Label(textNoRuns)).
-				EmptyStateDescription(Catalog.Label(textNoRunsDescription)).
-				Heading(Catalog.Label(textRuns)).
+				EmptyStateHeading("No runs kept").
+				EmptyStateDescription("Run the checks, or schedule health:check, to see how they change over time.").
+				Heading("Past runs").
 				Paginated(10, 25, 50)
 		},
 	)

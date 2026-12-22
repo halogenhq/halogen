@@ -20,6 +20,9 @@
 package health
 
 import (
+	"embed"
+	"io/fs"
+
 	spatie "github.com/spatie/laravel-health-go"
 	laravel "go.laravel.com"
 
@@ -30,6 +33,12 @@ import (
 
 	"github.com/halogenhq/halogen-health/go/migrations"
 )
+
+//go:embed lang/*.json
+var langFiles embed.FS
+
+// fs.Sub fails only on a path that isn't valid, which this one is.
+var translations, _ = fs.Sub(langFiles, "lang")
 
 // Plugin shows the application's health checks on a page of the panel, with a
 // summary on its home dashboard. Its setters hold what the application decides
@@ -58,7 +67,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 }
 
 // NavigationGroup files the page under the application's sidebar group labeled
-// label, words or a catalog's label.
+// label.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
 	p.placement.NavigationGroup(label)
 
@@ -71,11 +80,12 @@ func (*Plugin[U]) ID() string { return "health" }
 // Schema returns the version of the schema that the plugin was built for.
 func (*Plugin[U]) Schema() int { return 1 }
 
-// Install installs the package of the checks, once for the application. The
-// port keeps its results in the cache by default, which holds no history, so
-// the plugin puts its database store first, as the crate's default is, unless
-// the application configures other stores.
+// Install installs the package of the checks and the plugin's translations,
+// once for the application. The port keeps its results in the cache by default,
+// which holds no history, so the plugin puts its database store first, as the
+// crate's default is, unless the application configures other stores.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
+	app.Translations(translations)
 	app.Migrations(migrations.All...)
 	inDatabase := func(config *spatie.Config) {
 		config.Stores = []spatie.ResultStore{spatie.DatabaseStore("")}
@@ -89,7 +99,6 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	page := healthPage(p.view).Placement(&p.placement)
 	panel.
-		Catalog(Catalog).
 		Pages(page).
 		Widgets(widgets.New(HealthSummary[U]{page: page}).VisibleFor(p.view))
 }

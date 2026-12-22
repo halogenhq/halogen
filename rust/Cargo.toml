@@ -10,7 +10,7 @@ repository = "https://github.com/halogenhq/halogen-health"
 homepage = "https://halogenhq.dev/plugins/health"
 keywords = ["halogen", "halogen-plugin"]
 categories = ["web-programming"]
-# What the crate publishes: its sources and its catalog. `cargo package --list` shows them.
+# What the crate publishes: its sources and its translations. `cargo package --list` shows them.
 include = ["/src", "/lang", "/README.md", "/LICENSE"]
 
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,

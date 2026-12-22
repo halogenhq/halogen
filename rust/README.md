@@ -89,7 +89,19 @@ The table of runs reads `health_history`, the table of laravel-health's database
 
 `Health::cluster::<C>()` files the page in a cluster instead of a sidebar group. A home dashboard leaves the card out with `widgets.without::<HealthSummary<User>>()`.
 
-The plugin's texts are in its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`. The catalog names the checks that laravel-health builds in, such as **Disk space used** for `UsedDiskSpaceCheck`, and words what they find with the numbers that they measured, such as **The disk is almost full (82% used).**, in the request's locale. A check that you label shows its label. A check that you name, and a check of your own, shows the label that it registers with and what it finds in its own words.
+## Languages
+
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/rust/docs/0.x/localization), which come before the plugin's:
+
+```json
+{
+    "Run checks": "Ejecutar comprobaciones"
+}
+```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
+
+A check that laravel-health builds in shows its name and what it finds in the reader's language, such as **Disk space used** and **The disk is almost full (82% used).** for `UsedDiskSpaceCheck`. A check that you label shows its label. A check that you name, and a check of your own, shows the label that it registers with and what it finds in its own words.
 
 ## Compatibility
 

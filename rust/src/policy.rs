@@ -1,10 +1,8 @@
 use halogen::PanelUser;
-use halogen::i18n::Catalog;
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
+use laravel::lang;
 use serde::{Deserialize, Serialize};
-
-use crate::text::HealthText;
 
 /// What the plugin asks of the application's user, as `impl HealthUser for User`.
 ///
@@ -28,7 +26,7 @@ impl HealthPolicy {
         if user.can_view_health() {
             Access::allow()
         } else {
-            Access::deny(HealthText::CantView.message())
+            Access::deny(lang::get!("You can't see the application's health."))
         }
     }
 
@@ -36,7 +34,7 @@ impl HealthPolicy {
         if user.can_run_health_checks() {
             Access::allow()
         } else {
-            Access::deny(HealthText::CantRun.message())
+            Access::deny(lang::get!("You can't run the health checks."))
         }
     }
 }

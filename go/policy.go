@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 )
 
 // User is what the plugin asks of the application's user. The checks are the
@@ -23,7 +24,7 @@ type User interface {
 // summary, as HealthPolicy::view.
 func viewsHealth[U User](ctx context.Context, user *U) error {
 	if !(*user).CanViewHealth() {
-		return auth.Deny(Catalog.Message(ctx, textCantView))
+		return auth.Deny(lang.Get(ctx, "You can't see the application's health."))
 	}
 
 	return nil
@@ -32,7 +33,7 @@ func viewsHealth[U User](ctx context.Context, user *U) error {
 // The users who run the checks, as RunHealthChecks' Authorize asks.
 func runsChecks[U User](ctx context.Context, user *U) error {
 	if !(*user).CanRunHealthChecks() {
-		return auth.Deny(Catalog.Message(ctx, textCantRun))
+		return auth.Deny(lang.Get(ctx, "You can't run the health checks."))
 	}
 
 	return nil

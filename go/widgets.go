@@ -5,6 +5,8 @@ import (
 
 	spatie "github.com/spatie/laravel-health-go"
 
+	"go.laravel.com/lang"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
@@ -28,8 +30,8 @@ func (HealthChecks[U]) Content(ctx context.Context, _ *widgets.Context[U, struct
 	}
 
 	return widgets.NewStatsOverview(cards...).EmptyState(
-		widgets.NewEmptyState(Catalog.Label(textNoResults)).
-			Description(Catalog.Label(textNoResultsDescription)).
+		widgets.NewEmptyState("No results yet").
+			Description("The checks run when health:check does, or when you run them here.").
 			Icon(schema.IconHeartPulse),
 	), nil
 }
@@ -71,15 +73,15 @@ func (s HealthSummary[U]) Content(ctx context.Context, _ *widgets.Context[U, str
 	if err != nil {
 		return nil, err
 	}
-	health := Catalog.Message(ctx, textHealth)
-	stat := widgets.NewStat(health, Catalog.Message(ctx, textSummaryNoResults))
+	health := lang.Get(ctx, "Health")
+	stat := widgets.NewStat(health, lang.Get(ctx, "No results yet"))
 	if latest != nil {
 		if found := problems(*latest); len(found) > 0 {
-			stat = widgets.NewStat(Catalog.Message(ctx, textSummaryAttention), len(found)).
+			stat = widgets.NewStat(lang.Get(ctx, "Checks that need attention"), len(found)).
 				Description(labelsOf(ctx, found)).
 				Color(schema.ColorDanger)
 		} else {
-			stat = widgets.NewStat(health, Catalog.Message(ctx, textSummaryAllPass)).Color(schema.ColorSuccess)
+			stat = widgets.NewStat(health, lang.Get(ctx, "All checks pass")).Color(schema.ColorSuccess)
 		}
 	}
 

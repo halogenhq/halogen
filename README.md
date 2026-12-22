@@ -9,7 +9,7 @@ The application's health checks on a page of a [Halogen](https://github.com/halo
 
 Neither package has a release yet. Each language's README has its installation from this repository, its settings, its compatibility and its tests.
 
-The plugin draws with Halogen's own pages, widgets and tables, so it has no frontend of its own and runs on every renderer. Its texts are in its catalog, in English and Vietnamese, the same in Rust and Go. Its checks go by the same names in Rust and Go too, `HealthPolicy::view` and `RunHealthChecks::authorize`, which the panel lists among its abilities and a roles plugin grants.
+The plugin draws with Halogen's own pages, widgets and tables, so it has no frontend of its own and runs on every renderer. It speaks English and Vietnamese, the same in Rust and Go. Its checks go by the same names in Rust and Go too, `HealthPolicy::view` and `RunHealthChecks::authorize`, which the panel lists among its abilities and a roles plugin grants.
 
 Rust and Go differ where Spatie's packages do. Each keeps its runs in its own package's table, `health_history` in Rust and `health_check_result_history_items` in Go. The Go port keeps its results in the cache by default, which holds no history, so the Go module makes the port's database store the first one, as the crate's default is.
 

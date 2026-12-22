@@ -226,7 +226,7 @@ func TestABuiltInCheckReadsInThePanelsLocaleAndOneThatTheApplicationLabelsKeepsI
 			database,
 		}
 	}
-	client := newAppOf(t, panel(health.New[member](inVietnamese)).Translations("vi", []byte("{}")).Locale("vi"))
+	client := newAppOf(t, panel(health.New[member](inVietnamese)).Locale("vi"))
 	halogentest.AssertNotified(t, runChecks(client, &admin), schema.StatusWarning, "1 kiểm tra cần chú ý.")
 
 	page := client.ActingAs(&admin).Get("/admin/health").AssertOK()
@@ -264,7 +264,7 @@ func TestWhatTheBuiltInChecksFindReadsInThePanelsLocaleWithItsNumbers(t *testing
 			})),
 		}
 	}
-	client := newAppOf(t, panel(health.New[member](findings)).Translations("vi", []byte("{}")).Locale("vi"))
+	client := newAppOf(t, panel(health.New[member](findings)).Locale("vi"))
 	runChecks(client, &admin).AssertOK()
 	client.AssertReported(errGone)
 

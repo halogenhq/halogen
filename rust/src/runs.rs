@@ -8,7 +8,7 @@ use spatie_health::stores::{HealthHistory, HistoryModel};
 use spatie_health::{CheckResult, Snapshot, Status};
 
 use crate::HealthUser;
-use crate::text::{HealthText, check_label};
+use crate::checks::check_label;
 
 /// How a run ended, which is how its worst check did.
 #[derive(
@@ -27,11 +27,11 @@ use crate::text::{HealthText, check_label};
 )]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum RunStatus {
-    #[label(HealthText::Passed)]
+    #[label("Passed")]
     Passed,
-    #[label(HealthText::Warning)]
+    #[label("Warning")]
     Warning,
-    #[label(HealthText::Failed)]
+    #[label("Failed")]
     Failed,
 }
 
@@ -75,14 +75,14 @@ pub(crate) struct HealthRuns;
 impl HealthRuns {
     pub(crate) fn table<U: HealthUser>() -> PageTable<U> {
         let table = Table::new()
-            .heading(HealthText::Runs)
+            .heading("Past runs")
             .columns((
                 TextColumn::new(HealthRun::finished_at)
-                    .label(HealthText::Finished)
+                    .label("Finished at")
                     .date_time()
                     .since_tooltip(),
                 TextColumn::new(HealthRun::status)
-                    .label(HealthText::Status)
+                    .label("Status")
                     .badge()
                     .labels(RunStatus::options())
                     .colors([
@@ -91,12 +91,12 @@ impl HealthRuns {
                         (RunStatus::Failed, Color::Danger),
                     ]),
                 TextColumn::new(HealthRun::problems)
-                    .label(HealthText::Problems)
-                    .placeholder(HealthText::NoProblems),
+                    .label("Needs attention")
+                    .placeholder("Nothing"),
             ))
             .default_sort(HealthRun::id, SortDirection::Desc)
-            .empty_state_heading(HealthText::NoRuns)
-            .empty_state_description(HealthText::NoRunsDescription)
+            .empty_state_heading("No runs kept")
+            .empty_state_description("Run the checks, or schedule health:check, to see how they change over time.")
             .paginated([10, 25, 50]);
         PageTable::source(Self, table)
     }
