@@ -7,7 +7,7 @@ import { Icon } from '@/components/icon';
 const loaded = vi.hoisted(() => vi.fn());
 vi.mock('lucide-react/dynamic', () => {
     loaded();
-    return { DynamicIcon: ({ name }: { name: string }) => <svg data-dynamic={name} /> };
+    return { DynamicIcon: ({ name }: { name: string }) => <svg data-dynamic={name} />, iconNames: ['anchor'] };
 });
 
 describe('Icon', () => {
@@ -48,5 +48,8 @@ describe('Icon', () => {
         const { container } = render(<Icon name="anchor" />);
         await vi.waitFor(() => expect(container.querySelector('[data-dynamic="anchor"]')).not.toBeNull());
         expect(loaded).toHaveBeenCalledOnce();
+
+        const unknown = render(<Icon name={'no-such-icon' as 'anchor'} missing={<b>None</b>} />);
+        expect(await unknown.findByText('None')).toBeTruthy();
     });
 });

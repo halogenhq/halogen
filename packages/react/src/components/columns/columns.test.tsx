@@ -415,6 +415,11 @@ describe('IconColumnCell', () => {
 
     it('draws false as a gray cross, and true as a success check, unless the column names their colors', () => {
         const color = (column: Partial<IconColumn>, value: boolean) => {
+    it('shows a dash for a value that names no icon', async () => {
+        render(<IconColumnCell column={base} value="no-such-icon" record={{}} />);
+        expect(await screen.findByText('—')).toBeTruthy();
+    });
+
             render(<IconColumnCell column={{ ...base, boolean: true, ...column }} value={value} record={{}} />);
             const classes = [...screen.getByRole('img').classList];
             cleanup();
