@@ -227,7 +227,9 @@ func TestAReaderWhoLeavesTheListWhileTheExportRunsIsLeftOutOfIt(t *testing.T) {
 		t.Fatalf("the seed's readers of The Forge: %v", err)
 	}
 	for i := range readers {
-		if err := model.Update(ctx, &readers[i], db.Values{"email": fmt.Sprintf("sponsor-%d@guild.example", i)}); err != nil {
+		if err := model.Update(ctx, &readers[i], db.Values{
+			"email": fmt.Sprintf("sponsor-%d@guild.example", i), "status": models.SubscriberStatusSubscribed, "confirmed_at": time.Now(),
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}

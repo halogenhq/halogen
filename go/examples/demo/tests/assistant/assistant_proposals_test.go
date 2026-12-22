@@ -86,6 +86,7 @@ func desk(t *testing.T, resources ...halogen.PanelResource[models.User]) *larave
 			Form(func(tag *models.Tag) *form.Form { return form.New(form.NewTextInput(&tag.Name).Required()) }).
 			Table(func(tag *models.Tag) *table.Table { return table.New(table.NewTextColumn(&tag.Name)) }),
 		panels.NewResource[models.Category]().
+			RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
 			Policy(Policy[models.Category]{ViewAny: policies.ViewAnyCategories, View: policies.ViewCategory, Create: policies.CreateCategory, Update: policies.UpdateCategory, Delete: policies.DeleteCategory}).
 			Form(func(c *models.Category) *form.Form { return form.New(form.NewTextInput(&c.Name).Required()) }).
 			Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
