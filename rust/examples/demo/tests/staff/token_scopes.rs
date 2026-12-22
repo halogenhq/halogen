@@ -65,6 +65,8 @@ impl Action<CorrectionResource> for Retract {
 #[halogen::resource(
     model = Post,
     policy = CorrectionPolicy,
+    tenant = Publication,
+    tenant_ownership_relationship = Post::publication_id,
     user = User,
     slug = "corrections",
     without_version_check
