@@ -154,7 +154,7 @@ func (p *panel) factorManagement(challenged *routing.Router) {
 
 func (p *panel) afterPassword(r *web.Request, user auth.Authenticatable, remember bool) *web.Response {
 	if p.factors != nil {
-		accountflows.Forget(r)
+		accountflows.ForgetPassed(r, user)
 		if p.factors.IsEnabled(user) {
 			if err := accountflows.Begin(r, p.path, user, remember); err != nil {
 				return web.Fail(err)

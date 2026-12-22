@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
+	"go.laravel.com/session"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
@@ -59,6 +60,47 @@ func (c Confirmed) IsOf(ctx context.Context, user auth.Authenticatable) bool {
 	return c.User == user.AuthIdentifier() && c.Type == userType(user)
 }
 
+// KeyOf returns the session key at which the users of user's type keep what
+// key names, beside those of a panel of another type.
+func KeyOf(key string, user auth.Authenticatable) string {
+	_, whole := registry.TypeNames(kindOf(user))
+
+	return key + ":" + whole
+}
+
+// PutConfirmed keeps user's confirmation at now at key. Halogen 0.5.0 reads
+// the one at key itself, during a deploy.
+func PutConfirmed(session *session.Session, key string, user auth.Authenticatable, now time.Time) {
+	confirmed := Confirm(user, now)
+	session.Put(KeyOf(key, user), confirmed)
+	session.Put(key, confirmed)
+}
+
+// ConfirmedOf returns the last confirmation at key of a user of user's type.
+func ConfirmedOf(session *session.Session, key string, user auth.Authenticatable) (Confirmed, bool) {
+	if confirmed, ok := session.Value[Confirmed](KeyOf(key, user)); ok {
+		return confirmed, true
+	}
+
+	return session.Value[Confirmed](key)
+}
+
+// PutMark keeps user's Mark at key, which the users of another type have of
+// their own.
+func PutMark(ctx context.Context, session *session.Session, key string, user auth.Authenticatable) {
+	if !isOnlyType(ctx, user) {
+		key = KeyOf(key, user)
+	}
+	session.Put(key, Mark(ctx, user))
+}
+
+// HasMark reports whether the session has user's Mark at key.
+func HasMark(ctx context.Context, session *session.Session, key string, user auth.Authenticatable) bool {
+	mark := Mark(ctx, user)
+
+	return session.Get(KeyOf(key, user)) == mark || session.Get(key) == mark
+}
+
 // Mark returns what the session keeps of user who passed a check: their ID,
 // with their type where the application's panels have users of several.
 func Mark(ctx context.Context, user auth.Authenticatable) string {
@@ -75,9 +117,7 @@ func isOnlyType(ctx context.Context, user auth.Authenticatable) bool {
 
 // The whole name, which no panel that is added later changes.
 func userType(user auth.Authenticatable) string {
-	_, whole := registry.TypeNames(kindOf(user))
-
-	return whole
+	return registry.TypeIdentity(kindOf(user))
 }
 
 func kindOf(user auth.Authenticatable) reflect.Type {

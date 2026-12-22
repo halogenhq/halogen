@@ -47,7 +47,8 @@ func TestAUserOfAnotherTypePassesTheirOwnChecks(t *testing.T) {
 	admin, customer := &member{ID: 7}, &staffer{ID: 7}
 	renderer := halogentest.NewFixtureRenderer()
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{
-		texted("admin", admin).Renderer(renderer),
+		texted("admin", admin).Renderer(renderer).
+			UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(closeDesk{}))),
 		texted("portal", customer).Renderer(renderer).
 			UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(closeAccount{}))),
 	}})
@@ -71,4 +72,24 @@ func TestAUserOfAnotherTypePassesTheirOwnChecks(t *testing.T) {
 	if closed := past.PostJSON("/portal/user-menu/actions/close-account", map[string]any{}); closed.Status == 423 {
 		t.Error("the customer's own confirmation doesn't count")
 	}
+
+	// The customer's checks take the place of none of the staff's.
+	portal.PostJSON("/portal"+challenge, map[string]string{"provider": "sms", "code": code}).AssertRedirect("/portal/profile")
+	staff.Get("/admin/profile").AssertOK()
+	portal.Get("/portal/profile").AssertOK()
+	if closed := staff.PostJSON("/admin/user-menu/actions/close-desk", map[string]any{}); closed.Status != 302 {
+		t.Errorf("the staff's own confirmation answers %d once the customer confirmed", closed.Status)
+	}
+}
+
+type closeDesk struct{}
+
+func (closeDesk) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.RequiresPasswordConfirmation()
+}
+
+func (closeDesk) Authorize(context.Context, *member) error { return nil }
+
+func (closeDesk) Handle(context.Context, *member, struct{}) (*action.Result, error) {
+	return action.Success("Closed."), nil
 }

@@ -40,7 +40,7 @@ func HasPassed(r *web.Request, panel string, user auth.Authenticatable) bool {
 	if user.AuthIdentifier() == "" {
 		return false
 	}
-	if r.Session().Get(passedKey) == accountsession.Mark(r, user) {
+	if accountsession.HasMark(r, r.Session(), passedKey, user) {
 		return true
 	}
 	if acting, ok := r.Context().Value(passedUser{}).(accountsession.Confirmed); ok && acting.IsOf(r, user) {
@@ -54,12 +54,19 @@ func HasPassed(r *web.Request, panel string, user auth.Authenticatable) bool {
 // Pass records the challenge on the session that the login regenerated.
 func Pass(r *web.Request, user auth.Authenticatable) {
 	Forget(r)
-	r.Session().Put(passedKey, accountsession.Mark(r, user))
+	accountsession.PutMark(r, r.Session(), passedKey, user)
 }
 
-// Forget clears the second step's state when a login starts or expires.
+// Forget clears the state of a second step that is under way.
 func Forget(r *web.Request) {
-	r.Session().Forget(pendingKey, preparedKey, setupKey, passedKey)
+	r.Session().Forget(pendingKey, preparedKey, setupKey)
+}
+
+// ForgetPassed clears the second step's state as a user of user's type logs
+// in, which leaves another type's.
+func ForgetPassed(r *web.Request, user auth.Authenticatable) {
+	Forget(r)
+	r.Session().Forget(passedKey, accountsession.KeyOf(passedKey, user))
 }
 
 // The providers that got a challenge of the user whose mark is User ready in

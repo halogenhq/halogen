@@ -4,9 +4,13 @@
 use halogen::action::PanelAction;
 use halogen::auth::MultiFactorAuthentication;
 use halogen::form::Form;
+use halogen::testing::AssertsHalogenBroadcasts;
 use halogen::testing::{ConfirmsPasswords, FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges};
-use halogen::{Action, ActionDefinition, ActionResult, MenuItem, Page, Panel, PanelId, PanelPage, any_user};
+use halogen::{
+    Action, ActionDefinition, ActionResult, MenuItem, Notification, Page, Panel, PanelId, PanelPage, any_user,
+};
 use laravel::auth::{Access, Authenticatable};
+use laravel::broadcast;
 use laravel::hash::PasswordHash;
 use laravel::testing::prelude::*;
 use serde::Serialize;
@@ -89,6 +93,25 @@ impl PanelAction<Customer> for CloseAccount {
     }
 }
 
+#[derive(Action)]
+struct CloseDesk;
+
+impl PanelAction<User> for CloseDesk {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.requires_password_confirmation()
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Closed."))
+    }
+}
+
 fn factor<U: halogen::PanelUser>(user: &U) -> MultiFactorAuthentication<U> {
     let sms = FakeMultiFactorAuthenticationProvider::new("sms");
     sms.enable(user);
@@ -100,7 +123,8 @@ fn create() -> Application {
         Panel::new(any_user::<User>)
             .renderer::<Fixture>()
             .profile::<Profile<User>>()
-            .multi_factor_authentication(factor(&STAFF)),
+            .multi_factor_authentication(factor(&STAFF))
+            .user_menu_items([MenuItem::action::<CloseDesk>()]),
     )
     .with_providers(|providers| {
         providers.add(
@@ -142,6 +166,77 @@ async fn a_second_factor_passed_by_one_user_type_counts_for_no_other(app: Applic
         .acting_as_past_challenge(&CUSTOMER)
         .await
         .assert_ok();
+}
+
+#[laravel::test(app = create)]
+async fn each_user_type_of_a_session_keeps_its_own_checks(app: Application) {
+    let staff = app
+        .post(format!("/admin{CHALLENGE}"))
+        .json(json!({ "provider": "sms", "code": "123456" }))
+        .acting_as(&STAFF)
+        .await;
+    let confirmed = app
+        .post("/admin/confirm-password")
+        .json(json!({ "provider": "sms", "code": "123456" }))
+        .with_cookies_from(&staff)
+        .acting_as(&STAFF)
+        .await;
+    confirmed.assert_redirect();
+    let customer = app
+        .post(format!("/portal{CHALLENGE}"))
+        .json(json!({ "provider": "sms", "code": "123456" }))
+        .with_cookies_from(&confirmed)
+        .acting_as(&CUSTOMER)
+        .await;
+    customer.assert_redirect();
+    let both = app
+        .post("/portal/confirm-password")
+        .json(json!({ "provider": "sms", "code": "123456" }))
+        .with_cookies_from(&customer)
+        .acting_as(&CUSTOMER)
+        .await;
+    both.assert_redirect();
+
+    app.get("/portal/profile")
+        .with_cookies_from(&both)
+        .acting_as(&CUSTOMER)
+        .await
+        .assert_ok();
+    app.get("/admin/profile")
+        .with_cookies_from(&both)
+        .acting_as(&STAFF)
+        .await
+        .assert_ok();
+    let reopened = app
+        .post("/admin/user-menu/actions/close-desk")
+        .header("accept", "application/json")
+        .json(json!({}))
+        .with_cookies_from(&both)
+        .acting_as(&STAFF)
+        .await;
+    assert!(
+        ![403, 404, 423].contains(&reopened.status().as_u16()),
+        "{}",
+        reopened.text()
+    );
+}
+
+#[laravel::test(app = create)]
+async fn a_notification_is_asserted_on_the_channel_of_its_user_type(_app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    Notification::new("Shipped").broadcast(&CUSTOMER).await?;
+    broadcasts.assert_notification_broadcast(&CUSTOMER, "Shipped");
+    for other in ["halogen-user.7", "halogen-user.user.7"] {
+        let broadcasts = broadcast::fake();
+        broadcast::private(other)
+            .send("halogen.notification", json!({ "title": "Shipped" }))
+            .await?;
+        let asserted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            broadcasts.assert_notification_broadcast(&CUSTOMER, "Shipped");
+        }));
+        assert!(asserted.is_err(), "`{other}` isn't the customer's channel");
+    }
+    Ok(())
 }
 
 #[laravel::test(app = create)]

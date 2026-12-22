@@ -202,11 +202,17 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
         self.providers.iter().any(|provider| provider.is_enabled(user))
     }
 
+    // The page's gates and its shared props each ask, so the ability answers once for each request.
     pub(crate) async fn is_required(&self, user: &U) -> laravel::Result<bool> {
-        match &self.required {
-            Some(required) => Ok(required.check(user).await?.allowed()),
-            None => Ok(false),
-        }
+        let Some(required) = &self.required else {
+            return Ok(false);
+        };
+        let id = (
+            "halogen.multi_factor_required",
+            crate::panel::current_id(),
+            serde_json::to_string(&user.auth_id())?,
+        );
+        crate::http::memo::once_borrowed(id, async { Ok(required.check(user).await?.allowed()) }).await
     }
 
     // No user is logged in while the challenge runs, and `Auth` loads none by ID (U18).
@@ -482,7 +488,7 @@ pub(crate) fn begin<U: Authenticatable>(
         },
     );
     session.forget(PREPARED);
-    session.forget(PASSED);
+    marks::forget::<U>(session, PASSED);
     Ok(())
 }
 
@@ -516,17 +522,16 @@ pub(crate) fn forget(session: &Session) {
 
 pub(crate) async fn pass<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<()> {
     forget(session);
-    session.put(PASSED, marks::of(user).await?);
-    Ok(())
+    marks::put(session, PASSED, user).await
 }
 
-pub(crate) fn forget_passed(session: &Session) {
+pub(crate) fn forget_passed<U: Authenticatable>(session: &Session) {
     forget(session);
-    session.forget(PASSED);
+    marks::forget::<U>(session, PASSED);
 }
 
 pub(crate) async fn has_passed<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<bool> {
-    match session.get::<Value>(PASSED) {
+    match marks::get::<U, Value>(session, PASSED) {
         Some(mark) => marks::is_of(mark, user).await,
         None => Ok(false),
     }

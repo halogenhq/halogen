@@ -46,7 +46,7 @@ impl Confirmed {
     pub(crate) fn now<U: Authenticatable>(user: &U) -> laravel::Result<Self> {
         Ok(Self {
             user: serde_json::to_value(user.auth_id())?,
-            user_type: Some(marks::declared::<U>()),
+            user_type: Some(marks::declared::<U>().to_owned()),
             at: laravel::now().timestamp().as_second(),
         })
     }
@@ -103,7 +103,10 @@ pub fn record_login<U: Authenticatable>(session: &Session, user: &U) -> laravel:
 }
 
 fn note<U: Authenticatable>(session: &Session, key: &str, user: &U) -> laravel::Result<()> {
-    session.put(key, Confirmed::now(user)?);
+    let confirmed = Confirmed::now(user)?;
+    session.put(&marks::key::<U>(key), &confirmed);
+    // Halogen 0.5.0 reads this one, during a deploy.
+    session.put(key, confirmed);
     Ok(())
 }
 
@@ -113,7 +116,7 @@ async fn is_within_timeout<U: PanelUser>(
     key: &str,
     user: &U,
 ) -> laravel::Result<bool> {
-    let Some(confirmed) = session.get::<Confirmed>(key) else {
+    let Some(confirmed) = marks::get::<U, Confirmed>(session, key) else {
         return Ok(false);
     };
     let age = laravel::now().timestamp().as_second() - confirmed.at;

@@ -185,7 +185,7 @@ func (a *Accounts) start(r *web.Request) *web.Response {
 
 // carry keeps the second factor that the impersonator passed, and no other.
 func (a *Accounts) carry(r *web.Request, passed bool, user auth.Authenticatable) {
-	Forget(r)
+	ForgetPassed(r, user)
 	if passed {
 		Pass(r, user)
 	}

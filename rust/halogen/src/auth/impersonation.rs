@@ -91,7 +91,7 @@ pub(crate) async fn begin<U: PanelUser>(
         password: password_hash(impersonator)?,
         has_passed: mfa::has_passed(session, impersonator).await?,
     };
-    mfa::forget_passed(session);
+    mfa::forget_passed::<U>(session);
     session.put(IMPERSONATOR, impersonator.auth_id());
     session.put(IMPERSONATION, impersonation);
     Ok(())
@@ -107,7 +107,7 @@ pub(crate) async fn end<U: PanelUser>(
     if impersonation.has_passed {
         return mfa::pass(session, impersonator).await;
     }
-    mfa::forget_passed(session);
+    mfa::forget_passed::<U>(session);
     Ok(())
 }
 
