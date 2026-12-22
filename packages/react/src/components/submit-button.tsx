@@ -5,7 +5,7 @@ import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
-type Props = Omit<ComponentProps<typeof Button>, 'children' | 'type' | 'size'> & {
+type Props = Omit<ComponentProps<typeof Button>, 'children' | 'size'> & {
     children: ReactNode;
     pending?: boolean;
 };
