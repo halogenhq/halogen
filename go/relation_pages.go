@@ -464,12 +464,26 @@ func (mp *managed) offersHeader(r *web.Request, name string) (*bind.Action, erro
 	return action, nil
 }
 
-func (mp *managed) offersRow(name string) error {
-	if _, ok := findAction(mp.placed(placeRecord), name); !ok {
-		return web.Errorf(http.StatusForbidden, "Forbidden")
+func (mp *managed) offersRow(builtin bind.Builtin) (*bind.Action, error) {
+	action, ok := findAction(mp.placed(placeRecord), string(builtin))
+	if !ok {
+		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
-	return nil
+	return action, nil
+}
+
+// findShowing returns the related record at key, on which action, the Edit or View that opens the modal, shows.
+func (mp *managed) findShowing(r *web.Request, action *bind.Action, key string) (any, error) {
+	record, err := mp.resource.find(r, key)
+	if err != nil {
+		return nil, err
+	}
+	if action.Visible != nil && !action.Visible(r, record) {
+		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
+	}
+
+	return record, nil
 }
 
 func (pg *resourcePages) relationStore(r *web.Request) *web.Response {
@@ -516,10 +530,11 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := mp.offersRow(string(name)); err != nil {
+	action, err := mp.offersRow(name)
+	if err != nil {
 		return web.Fail(err)
 	}
-	record, err := mp.resource.find(r, r.PathValue("related"))
+	record, err := mp.findShowing(r, action, r.PathValue("related"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -558,10 +573,11 @@ func (pg *resourcePages) relationUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := mp.offersRow(string(bind.BuiltinEdit)); err != nil {
+	action, err := mp.offersRow(bind.BuiltinEdit)
+	if err != nil {
 		return web.Fail(err)
 	}
-	record, err := mp.resource.find(r, r.PathValue("related"))
+	record, err := mp.findShowing(r, action, r.PathValue("related"))
 	if err != nil {
 		return pg.failed(r, err)
 	}

@@ -68,6 +68,21 @@ pub mod name_delete_button {
     //#endregion actions/built-in-actions/customize
 }
 
+pub mod delete_drafts {
+    //#region actions/built-in-actions/visibility
+    use halogen::action::{Actions, DeleteAction};
+
+    use crate::admin::resources::ProductResource;
+    use crate::models::ProductStatus;
+
+    pub fn record_actions(actions: Actions<ProductResource>) -> Actions<ProductResource> {
+        actions.add_with::<DeleteAction>(|action| {
+            action.visible_with(|product| product.status == ProductStatus::Draft)
+        })
+    }
+    //#endregion actions/built-in-actions/visibility
+}
+
 pub mod copy_record {
     //#region actions/reference/built-in-actions-2
     use halogen::action::{

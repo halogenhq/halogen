@@ -221,7 +221,7 @@ In a one-to-many relationship, the related record holds the owner's key. :rust[`
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/phone-orders/teammates.go#resources/managing-relationships/associate]{meta='title="admin/phone_orders.go"'}
 
-:rust[`DissociateAction`]:go[`NewDissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`] clear the key and keep the order. The column must accept null for that.
+:rust[`DissociateAction`]:go[`NewDissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`] clear the key and keep the order. The column must accept null for that. To keep some records with their owner, [show the action on the others only](../actions/built-in-actions.md#showing-it-on-some-records).
 
 :::rust
 Set `foreign_key` to `Order::user_id`, the column that stores the teammate's key. The record's title is required here too.

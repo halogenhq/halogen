@@ -232,10 +232,11 @@ func (pg *resourcePages) relationFormState(r *web.Request) *web.Response {
 		}
 		return update.answer(r, mp.resource.resolved.inputs, operation)
 	}
-	if err := mp.offersRow(string(bind.BuiltinEdit)); err != nil {
+	action, err := mp.offersRow(bind.BuiltinEdit)
+	if err != nil {
 		return web.Fail(err)
 	}
-	record, err := mp.resource.find(r, update.Key)
+	record, err := mp.findShowing(r, action, update.Key)
 	if err != nil {
 		return web.Fail(err)
 	}

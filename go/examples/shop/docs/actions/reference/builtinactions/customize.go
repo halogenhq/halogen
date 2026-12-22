@@ -1,6 +1,10 @@
 package admin
 
-import "halogenhq.dev/halogen/action"
+import (
+	"halogenhq.dev/halogen/action"
+
+	"shop/models"
+)
 
 //#region actions/built-in-actions/customize
 
@@ -10,3 +14,13 @@ func DeleteOrder() action.Item {
 }
 
 //#endregion actions/built-in-actions/customize
+
+//#region actions/built-in-actions/visibility
+
+// DeleteDraft is Delete on the products that were never on sale.
+func DeleteDraft() action.Item {
+	return action.NewDeleteAction().
+		VisibleFunc(func(p *models.Product) bool { return p.Status == models.ProductStatusDraft })
+}
+
+//#endregion actions/built-in-actions/visibility
