@@ -149,7 +149,7 @@ fn every_error(form: Option<laravel::Error>, password: Option<ValidationError>) 
     errors.into()
 }
 
-fn form<P: Registration>(panel: &AnyPanel<P::User>) -> FormSpec {
+pub(crate) fn form<P: Registration>(panel: &AnyPanel<P::User>) -> FormSpec {
     P::form(Form::new().columns(1), RegistrationFields::new(panel)).into()
 }
 

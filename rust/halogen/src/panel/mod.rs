@@ -646,4 +646,31 @@ mod tests {
             ]
         );
     }
+
+    struct UnconfirmedPassword;
+
+    impl crate::auth::Registration for UnconfirmedPassword {
+        type User = User;
+        type Data = ();
+
+        fn form(form: crate::form::Form<()>, fields: crate::auth::RegistrationFields<()>) -> crate::form::Form<()> {
+            form.components((fields.login, fields.password))
+        }
+
+        async fn register(_: crate::auth::NewAccount<()>, _: &laravel::http::Request) -> laravel::Result<User> {
+            Err(laravel::abort(403))
+        }
+    }
+
+    #[test]
+    fn a_registration_page_needs_the_password_twice_and_no_name() {
+        let problems = auth::problems(&admin().registration::<UnconfirmedPassword>());
+        assert_eq!(
+            problems,
+            [
+                "its registration page's form doesn't submit the panel's `password_confirmation` field, which the page \
+                 can't do without: add it to what `form` returns"
+            ]
+        );
+    }
 }

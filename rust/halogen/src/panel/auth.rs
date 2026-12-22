@@ -35,6 +35,7 @@ pub(crate) struct Auth<U> {
     // Of the pages of the host's own, which can leave out what the panel reads.
     login_form: Option<PageForm<U>>,
     password_reset_forms: Option<[PageForm<U>; 2]>,
+    registration_form: Option<PageForm<U>>,
     pub(crate) email_change: Option<EmailChangeRoutes>,
     pub(crate) social_login: Option<SocialLogin>,
     pub(crate) passkey_login: Option<AuthRoutes>,
@@ -69,6 +70,7 @@ impl<U: PanelUser> Default for Auth<U> {
             registration: None,
             login_form: None,
             password_reset_forms: None,
+            registration_form: None,
             email_change: None,
             social_login: None,
             passkey_login: None,
@@ -96,6 +98,7 @@ impl<U> Clone for Auth<U> {
             registration: self.registration,
             login_form: self.login_form,
             password_reset_forms: self.password_reset_forms,
+            registration_form: self.registration_form,
             email_change: self.email_change,
             social_login: self.social_login.clone(),
             passkey_login: self.passkey_login,
@@ -207,6 +210,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn registration<P: Registration<User = U>>(mut self) -> Self {
         self.checks.sets("registration");
         self.auth.registration = Some(routes::registration::<P, I>);
+        self.auth.registration_form = Some(handlers::registrations::form::<P>);
         self.bind("its registration");
         self
     }
@@ -588,6 +592,10 @@ fn form_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             reset,
             &["password", "password_confirmation"],
         ));
+    }
+    let registration = [U::LOGIN_FIELD, "password", "password_confirmation"];
+    if let Some(form) = panel.auth.registration_form {
+        pages.push(("registration page", form, &registration));
     }
     let mut problems = Vec::new();
     for (page, form, required) in pages {
