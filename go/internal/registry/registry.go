@@ -30,6 +30,7 @@ type Panels struct {
 	plugins     []string
 	stores      map[reflect.Type]store
 	credentials map[string]credentials
+	bells       []bell
 }
 
 type mount struct{ domain, path string }
@@ -37,6 +38,11 @@ type mount struct{ domain, path string }
 type store struct {
 	owner string
 	value laravel.Package
+}
+
+type bell struct {
+	store any
+	users reflect.Type
 }
 
 type credentials struct {
@@ -170,4 +176,32 @@ func (p *Panels) Credentials(owner, table string, users reflect.Type) error {
 	p.credentials[table] = credentials{owner: owner, users: users}
 
 	return nil
+}
+
+// Bell returns the type of the users whose notifications store keeps, which
+// the first panel that shows them sets. A row names its user by the key
+// alone, so a user of another type would read those of the one with the same
+// key.
+func (p *Panels) Bell(store any, users reflect.Type) reflect.Type {
+	for _, bell := range p.bells {
+		if reflect.DeepEqual(bell.store, store) {
+			return bell.users
+		}
+	}
+	p.bells = append(p.bells, bell{store: store, users: users})
+
+	return users
+}
+
+// Notifies reports whether store keeps the notifications of users of type
+// kind: any but another type's than its panels'.
+func (p *Panels) Notifies(store any, kind reflect.Type) bool {
+	for kind != nil && kind.Kind() == reflect.Pointer {
+		kind = kind.Elem()
+	}
+	isPanels := slices.ContainsFunc(p.panels, func(panel Panel) bool { return panel.UserType() == kind })
+
+	return !isPanels || !slices.ContainsFunc(p.bells, func(bell bell) bool {
+		return bell.users != kind && reflect.DeepEqual(bell.store, store)
+	})
 }

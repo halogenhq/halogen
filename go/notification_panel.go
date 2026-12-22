@@ -59,7 +59,9 @@ type DatabaseNotificationStore interface {
 }
 
 type panelNotifications struct {
-	store           DatabaseNotificationStore
+	store DatabaseNotificationStore
+	// others are the users whose notifications the store keeps, where they aren't the panel's.
+	others          reflect.Type
 	pollingInterval time.Duration
 	withoutPolling  bool
 	position        schema.DatabaseNotificationsPosition
@@ -127,9 +129,14 @@ func (n *panelNotifications) problems(id string) []error {
 	return nil
 }
 
+// isOn reports whether the panel shows and stores its users' notifications.
+func (n *panelNotifications) isOn() bool {
+	return n.store != nil && n.others == nil
+}
+
 func (n *panelNotifications) shell(panel *schema.Panel) {
 	panel.NotificationsPosition = n.toasts
-	if n.store != nil {
+	if n.isOn() {
 		bell := &schema.DatabaseNotifications{Position: bellPosition(panel, n.position)}
 		if !n.withoutPolling {
 			bell.PollingInterval = new(cmpInterval(n.pollingInterval).Milliseconds())
@@ -158,7 +165,7 @@ func bellPosition(panel *schema.Panel, position schema.DatabaseNotificationsPosi
 
 // A count that fails is reported and null, since every page carries it and would fail with it.
 func (n *panelNotifications) share(r *web.Request, props inertia.Props, kind reflect.Type, user string, connected bool) {
-	if n.store == nil {
+	if !n.isOn() {
 		return
 	}
 	store := n.store
@@ -211,7 +218,7 @@ func (notificationBroadcast) BroadcastAs() string {
 }
 
 func (p *panel) notificationRoutes(route *routing.Router) {
-	if p.notifications.store != nil {
+	if p.notifications.isOn() {
 		route.Patch("/database-notifications", p.markAllNotificationsRead)
 		route.Delete("/database-notifications", p.clearNotifications)
 		route.Patch("/database-notifications/{id}", p.markNotification)

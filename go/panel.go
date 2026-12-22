@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -409,6 +410,13 @@ func (p *panel) registerWithoutUI(app *laravel.Registrar) error {
 func (p *panel) registerPackages(app *laravel.Registrar) error {
 	if p.renderer != nil {
 		app.Packages(p.renderer)
+	}
+	p.notifications.others = nil
+	if store := p.notifications.store; store != nil {
+		if users := registry.For(app).Bell(store, p.users.Type()); users != p.users.Type() {
+			p.notifications.others = users
+			slog.Warn(p.bellFinding())
+		}
 	}
 	for _, store := range []any{p.notifications.store, p.discussions.given} {
 		pkg, ok := store.(laravel.Package)

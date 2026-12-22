@@ -202,7 +202,7 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	}
 	// An export that may queue whatever its size needs the notifications to boot, so only a list above the row cap gets
 	// here without them.
-	if p.notifications.store == nil {
+	if !p.notifications.isOn() {
 		return r.refuseLongExport(p, req, at, body, listQuery)
 	}
 	lock := cache.Lock(exportStartKey(at, body), exportStartLock)

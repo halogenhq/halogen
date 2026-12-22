@@ -258,8 +258,10 @@ func (p *panel) deliverDiscussion(ctx context.Context, user string, d discussion
 	if err != nil || recipient == nil {
 		return err
 	}
-	if err := p.notifications.store.Store(ctx, user, databasenotifications.Message(toast)); err != nil {
-		return err
+	if p.notifications.isOn() {
+		if err := p.notifications.store.Store(ctx, user, databasenotifications.Message(toast)); err != nil {
+			return err
+		}
 	}
 	if !p.discussions.isMailed(DiscussionReason(d.Reason)) {
 		return nil
