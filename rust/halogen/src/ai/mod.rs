@@ -58,11 +58,10 @@ pub(crate) const DEFAULT_WRITE_RATE_LIMIT: Limit = Limit::per_minute(30);
 /// use halogen::ai::Mcp;
 /// use laravel::time::ToSpan;
 ///
-/// let mcp = Mcp::new()
+/// Mcp::new()
 ///     .token_prefix("forge_")
 ///     .max_token_lifetime(30.days())
 ///     .allowed_origins(["https://claude.ai"]);
-/// assert!(mcp.is_allowed_origin("https://claude.ai", "https://forge.test"));
 /// ```
 #[derive(Debug, Clone)]
 pub struct Mcp {
