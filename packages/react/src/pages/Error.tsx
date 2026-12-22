@@ -26,8 +26,8 @@ type Props = Omit<ErrorProps, keyof SharedProps> & {
 };
 
 // A member sees the page inside the panel's layout, whose header says the message; anyone else on a page of its own.
-// A page opened in a new tab has no way back, so a logged-in user also has a link to the panel's home, and a guest the
-// login.
+// A page opened in a new tab has no way back, so a logged-in user also has a link to the page's list, such as Posts, or to
+// the panel's home, and a guest the login.
 export default function Error(props: Props) {
     return (
         <PanelProvider>
@@ -41,6 +41,7 @@ function ErrorContent({ error, description, loadFailed }: Props) {
     const t = useTranslator();
     const title = loadFailed ? t('errors.load_failed') : describeError(t, error.status).title;
     const member = isMember(props);
+    const list = member ? parentItem(props) : undefined;
     const actions = (
         <div className={cn('flex flex-wrap gap-2', !member && 'justify-center')}>
             {window.history.length > 1 && (
@@ -62,9 +63,9 @@ function ErrorContent({ error, description, loadFailed }: Props) {
             ) : props.auth?.user ? (
                 <Button
                     className={cn('h-control', colorClass('primary', 'solid'))}
-                    render={<PanelLink href={props.panel.homeUrl ?? (props.panel.path || '/')} />}
+                    render={<PanelLink href={list?.url ?? props.panel.homeUrl ?? (props.panel.path || '/')} />}
                 >
-                    {t('errors.actions.go_to', { label: homeLabel(props, t) })}
+                    {t('errors.actions.go_to', { label: list?.label ?? homeLabel(props, t) })}
                 </Button>
             ) : (
                 props.panel?.loginUrl && (
@@ -107,14 +108,18 @@ function homeLabel({ panel }: SharedProps, t: ReturnType<typeof useTranslator>) 
     return item?.label ?? panel.brandName;
 }
 
-// A member's error page sits under the sidebar's item of the URL, such as Posts.
+// The sidebar's item that the page's URL sits under, such as Posts.
+function parentItem({ panel }: Partial<SharedProps>) {
+    const url = window.location.pathname + window.location.search;
+    return navigationItems(panel?.navigation ?? []).find(
+        (candidate) => candidate.url !== url && matches(candidate.activePattern, url),
+    );
+}
+
 Error.layout = (props: Props & SharedProps): LayoutProps => {
     const t = translator(props);
     const title = props.loadFailed ? t('errors.load_failed') : describeError(t, props.error.status).title;
-    const url = window.location.pathname + window.location.search;
-    const item = navigationItems(props.panel?.navigation ?? []).find(
-        (candidate) => candidate.url !== url && matches(candidate.activePattern, url),
-    );
+    const item = parentItem(props);
     return {
         title,
         description: props.description ?? errorDescription(t, props.error),
