@@ -11,12 +11,16 @@ import (
 	"strings"
 
 	laravel "go.laravel.com"
+
+	"halogenhq.dev/halogen/internal/names"
 )
 
 // Panel is a panel, whatever its users.
 type Panel interface {
 	// ID returns the panel's ID, such as admin.
 	ID() string
+	// UserType returns the type of the panel's users.
+	UserType() reflect.Type
 }
 
 // Panels are the panels of one application.
@@ -87,6 +91,36 @@ func (p *Panels) Find(id string) (Panel, bool) {
 	}
 
 	return p.panels[index], true
+}
+
+// UserType returns what tells the users of type kind from another panel's
+// with the same keys: the name of their type, or "" where every panel has
+// users of one type. It goes by the declared types alone, so that each
+// process of the application gives the same.
+func (p *Panels) UserType(kind reflect.Type) string {
+	others := map[reflect.Type]bool{}
+	for _, panel := range p.panels {
+		if other := panel.UserType(); other != kind {
+			others[other] = true
+		}
+	}
+	if len(others) == 0 {
+		return ""
+	}
+	short, whole := TypeNames(kind)
+	for other := range others {
+		if name, _ := TypeNames(other); name == short {
+			return whole
+		}
+	}
+
+	return short
+}
+
+// TypeNames returns what UserType calls kind: its own name, such as
+// customer, or with its package's path where another type has the name.
+func TypeNames(kind reflect.Type) (short, whole string) {
+	return names.Kebab(kind.Name()), strings.NewReplacer("/", ";", ".", ";").Replace(kind.PkgPath() + "." + kind.Name())
 }
 
 // Install reports whether the plugin whose ID is id is still to install, which

@@ -780,7 +780,7 @@ func (p *panel) retryImportRun(req *web.Request, im queuedImport, run importRun,
 	if err != nil {
 		return false, err
 	}
-	err = followRun(req, followedRun{
+	err = p.followRun(req, followedRun{
 		Import:  im.ID,
 		Run:     string(run.id),
 		Label:   p.trans(req, "imports.progress", map[string]string{"label": label}),

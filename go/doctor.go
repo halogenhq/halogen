@@ -35,6 +35,10 @@ func (p *panel) ID() string {
 	return p.id
 }
 
+func (p *panel) UserType() reflect.Type {
+	return p.users.Type()
+}
+
 // ReadinessRoute answers GET {path}/ready with the checks of halogen:doctor:
 // 204 No Content when they find no problem, and 503 Service Unavailable when
 // they find one, which only the command tells. A deploy's readiness probe

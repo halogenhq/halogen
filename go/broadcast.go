@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -643,9 +644,11 @@ func (p *panel) channels() *routing.Channels {
 		member := schema.PresenceMember{ID: shown.ID, Name: shown.Name, AvatarURL: shown.AvatarURL}
 		return &broadcast.Member{ID: user.AuthIdentifier(), Info: member}, nil
 	})
-	p.users.Private(channels, "halogen-user.{user}", func(r *web.Request, user auth.Authenticatable) (bool, error) {
-		return user.AuthIdentifier() == r.PathValue("user"), nil
-	})
+	for _, name := range []string{"halogen-user.{user}", "halogen-user.{type}.{user}"} {
+		p.users.Private(channels, name, func(r *web.Request, user auth.Authenticatable) (bool, error) {
+			return user.AuthIdentifier() == r.PathValue("user") && r.PathValue("type") == registry.From(r).UserType(p.users.Type()), nil
+		})
+	}
 	// The endpoint admits the panel's users alone, under a tenant its members alone.
 	p.users.Private(channels, navigationChannel(p.channelPath(), tenant), func(r *web.Request, _ auth.Authenticatable) (bool, error) {
 		return isCurrentTenant(r), nil

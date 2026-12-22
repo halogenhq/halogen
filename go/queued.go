@@ -27,6 +27,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -226,7 +227,7 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 	if err != nil {
 		return "", "", errors.Join(err, run.release(r))
 	}
-	if err := followRun(r, followedRun{Batch: string(batch), Label: run.Label, Records: int64(len(keys))}); err != nil {
+	if err := pg.panel.followRun(r, followedRun{Batch: string(batch), Label: run.Label, Records: int64(len(keys))}); err != nil {
 		return "", "", err
 	}
 	started := startedRun{Run: run.ID, Owner: run.Origin.Owner, Workplace: run.Origin.workplace(), Action: run.Action}
@@ -639,7 +640,7 @@ func (p *panel) announceRun(ctx context.Context, key, id string) {
 	if !p.broadcasting.isConnected() || key == "" || id == "" {
 		return
 	}
-	if err := broadcast.Send(ctx, userChannel(key), queuedRunEvent, map[string]string{"id": id}); err != nil {
+	if err := broadcast.Send(ctx, userChannel(ctx, p.users.Type(), key), queuedRunEvent, map[string]string{"id": id}); err != nil {
 		laravel.Report(ctx, err)
 	}
 }
@@ -674,13 +675,17 @@ func (f followedRun) id() string {
 	return f.Batch
 }
 
-func queuedRunsKey(user string) string {
+func (p *panel) queuedRunsKey(ctx context.Context, user string) string {
+	if name := registry.From(ctx).UserType(p.users.Type()); name != "" {
+		return names.CacheKey("halogen.queued-runs", name, user)
+	}
+
 	return names.CacheKey("halogen.queued-runs", user)
 }
 
 // An import that its user tries again before a page showed that it stopped is followed already.
-func followRun(ctx context.Context, run followedRun) error {
-	return changeRuns(ctx, queuedRunsKey(auth.ID(ctx)), func(_ context.Context, runs []followedRun) ([]followedRun, error) {
+func (p *panel) followRun(ctx context.Context, run followedRun) error {
+	return changeRuns(ctx, p.queuedRunsKey(ctx, auth.ID(ctx)), func(_ context.Context, runs []followedRun) ([]followedRun, error) {
 		return append(slices.DeleteFunc(runs, func(followed followedRun) bool { return followed.id() == run.id() }), run), nil
 	})
 }
@@ -743,7 +748,7 @@ func (f followedRun) state(ctx context.Context) (runState, bool, error) {
 // A run that ended shows once, after which it is no longer followed. It is read under the lock, so that one which its
 // user tries again meanwhile stays.
 func (p *panel) queuedRuns(ctx context.Context, user, base string) ([]schema.QueuedRun, error) {
-	key := queuedRunsKey(user)
+	key := p.queuedRunsKey(ctx, user)
 	shown := []schema.QueuedRun{}
 	if followed, err := cache.Has(ctx, key); err != nil || !followed {
 		return shown, err
@@ -787,12 +792,12 @@ func retryURL(run followedRun, state runState) *string {
 }
 
 // A panel with tenants cancels a run under a tenant, so a page outside them shows none.
-func (p *panel) shareQueuedRuns(props inertia.Props, user, base string) {
+func (p *panel) shareQueuedRuns(ctx context.Context, props inertia.Props, user, base string) {
 	runs := inertia.Lazy(func(ctx context.Context) ([]schema.QueuedRun, error) {
 		return p.queuedRuns(ctx, user, base)
 	})
 	if p.broadcasting.isConnected() {
-		runs.LiveOn(userChannel(user), queuedRunBroadcast{})
+		runs.LiveOn(userChannel(ctx, p.users.Type(), user), queuedRunBroadcast{})
 	}
 	props["queuedRuns"] = runs
 }
@@ -804,7 +809,7 @@ func (p *panel) queuedRunRoutes(route *routing.Router) {
 
 func (p *panel) cancelQueuedRun(r *web.Request) *web.Response {
 	id := r.PathValue("run")
-	followed, _, err := cache.Get[[]followedRun](r, queuedRunsKey(auth.ID(r)))
+	followed, _, err := cache.Get[[]followedRun](r, p.queuedRunsKey(r, auth.ID(r)))
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -3,6 +3,7 @@ package halogentest
 import (
 	"encoding/json/v2"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/databasenotifications"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -63,13 +65,23 @@ func AssertDatabaseNotificationNotSent[T any](t testing.TB, fake *notificationte
 
 // AssertNotificationBroadcast fails t unless a notification titled title was
 // broadcast to user with Notification.Broadcast, on their private channel
-// halogen-user.{key}, through Laravel's broadcast fake.
+// halogen-user.{key}, or halogen-user.{type}.{key} in an application whose
+// panels have users of several types, through Laravel's broadcast fake.
 func AssertNotificationBroadcast(t testing.TB, fake *broadcasttest.Fake, user auth.Authenticatable, title string) {
 	t.Helper()
+	kind := reflect.TypeOf(user)
+	if kind.Kind() == reflect.Pointer {
+		kind = kind.Elem()
+	}
 	channel := "private-halogen-user." + user.AuthIdentifier()
+	channels := []string{channel}
+	short, whole := registry.TypeNames(kind)
+	for _, name := range []string{short, whole} {
+		channels = append(channels, "private-halogen-user."+name+"."+user.AuthIdentifier())
+	}
 	var heard []string
 	for _, sent := range fake.Named("halogen.notification") {
-		if !slices.ContainsFunc(sent.Channels, func(c broadcast.Channel) bool { return c.String() == channel }) {
+		if !slices.ContainsFunc(sent.Channels, func(c broadcast.Channel) bool { return slices.Contains(channels, c.String()) }) {
 			continue
 		}
 		var toast schema.Notification

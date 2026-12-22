@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"reflect"
 	"time"
 
 	laravel "go.laravel.com"
@@ -156,7 +157,7 @@ func bellPosition(panel *schema.Panel, position schema.DatabaseNotificationsPosi
 }
 
 // A count that fails is reported and null, since every page carries it and would fail with it.
-func (n *panelNotifications) share(r *web.Request, props inertia.Props, user string, connected bool) {
+func (n *panelNotifications) share(r *web.Request, props inertia.Props, kind reflect.Type, user string, connected bool) {
 	if n.store == nil {
 		return
 	}
@@ -170,7 +171,7 @@ func (n *panelNotifications) share(r *web.Request, props inertia.Props, user str
 		return &unread, nil
 	})
 	if connected {
-		count.LiveOn(userChannel(user), notificationBroadcast{})
+		count.LiveOn(userChannel(r, kind, user), notificationBroadcast{})
 	}
 	props["unreadDatabaseNotificationsCount"] = count
 	page := r.PageNamed(notificationsCursor, notificationsPerPage)
