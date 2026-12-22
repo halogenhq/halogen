@@ -34,7 +34,9 @@ type Action struct {
 	// KeyBindings is the keyboard shortcuts that run the action, in one string, each apart by a space,
 	// as UI SDK takes them: `mod+s`, or `p mod+shift+p`.
 	KeyBindings *string `json:"keyBindings,omitzero"`
-	// Label is the trigger's text, and the modal's heading unless `modalHeading` sets another.
+	// Label is the trigger's text, and the modal's heading unless `modalHeading` sets another. The
+	// default of a built-in action, such as `Delete`, or `New post` for a create, shows in the panel's
+	// own words.
 	Label string `json:"label"`
 	// LabeledFrom is the size of its container from which the trigger shows its label: below it, it is
 	// an icon button.

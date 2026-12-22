@@ -654,7 +654,17 @@ impl<R: ModelResource> BulkActions<R> {
     ///
     /// When the toolbar shows the export already.
     pub fn add_export(self) -> Self {
-        self.add_record_less(RecordLessAction::builtin(BuiltinActionName::Export))
+        self.add_export_with(|definition| definition)
+    }
+
+    /// Adds the export as [`add_export`](Self::add_export) does, with its trigger and its dialog's words as `configure`
+    /// changes them: `actions.add_export_with(|definition| definition.label("Download the list"))`.
+    ///
+    /// # Panics
+    ///
+    /// When the toolbar shows the export already.
+    pub fn add_export_with(self, configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>) -> Self {
+        self.add_record_less(RecordLessAction::builtin_with(BuiltinActionName::Export, configure))
     }
 
     /// Adds the import that the resource's `fn import` configures, as
@@ -664,7 +674,17 @@ impl<R: ModelResource> BulkActions<R> {
     ///
     /// When the toolbar shows the import already.
     pub fn add_import(self) -> Self {
-        self.add_record_less(RecordLessAction::builtin(BuiltinActionName::Import))
+        self.add_import_with(|definition| definition)
+    }
+
+    /// Adds the import as [`add_import`](Self::add_import) does, with its trigger and its dialog's words as `configure`
+    /// changes them: `actions.add_import_with(|definition| definition.label("Add from a file"))`.
+    ///
+    /// # Panics
+    ///
+    /// When the toolbar shows the import already.
+    pub fn add_import_with(self, configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>) -> Self {
+        self.add_record_less(RecordLessAction::builtin_with(BuiltinActionName::Import, configure))
     }
 
     fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {

@@ -44,16 +44,16 @@ export function ModalIcon({ action }: { action: Action }) {
     );
 }
 
-// The page's wording wins over the record's, and the record's over the action's.
+// The record's wording wins over the action's, and the action's over the page's.
 export function modalText(action: Action, options: RunOptions, t: Translator, modal?: RecordModal) {
     const label = actionLabel(action, t, options.selection !== undefined);
     return {
         heading:
-            options.heading ??
             modal?.heading ??
             action.modalHeading ??
+            options.heading ??
             (options.record ? t('actions.modal.heading_record', { label, record: options.record }) : label),
-        description: options.description ?? modal?.description ?? action.modalDescription,
+        description: modal?.description ?? action.modalDescription ?? options.description,
         submit: action.modalSubmitActionLabel ?? options.submit ?? actionLabel(action, t),
     };
 }

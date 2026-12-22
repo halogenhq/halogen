@@ -1390,9 +1390,10 @@ describe('the selection bar', () => {
     // User report: the Comments' Pending tab, which holds no deleted comment, offered to restore and delete for good.
     it('offers the built-in restore and delete for good only while a record of the page allows them', async () => {
         const trash = {
-            toolbarActions: ['delete', 'restore', 'force-delete'].map((name) => ({
+            toolbarActions: ['Delete', 'Restore', 'Force delete'].map((label) => ({
                 type: 'action',
-                name,
+                name: label.toLowerCase().replace(' ', '-'),
+                label,
                 isBuiltin: true,
             })),
         } as unknown as Partial<Resource['table']>;

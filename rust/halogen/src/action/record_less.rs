@@ -133,7 +133,15 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     pub(super) fn builtin(name: BuiltinActionName) -> Self {
-        let mut action = Self::defined(name.as_str(), name.as_str(), ActionSpec::default());
+        Self::builtin_with(name, |definition| definition)
+    }
+
+    pub(super) fn builtin_with(
+        name: BuiltinActionName,
+        configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>,
+    ) -> Self {
+        let definition = configure(ActionDefinition::new());
+        let mut action = Self::defined(name.as_str(), name.as_str(), definition.spec);
         action.schema.resource_action = true;
         action
     }

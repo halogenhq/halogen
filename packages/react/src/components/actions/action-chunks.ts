@@ -1,6 +1,5 @@
-import type { Action } from '@halogenhq/core';
+import { builtinName, type Action } from '@halogenhq/core';
 import { hasForm, opensModal } from '@halogenhq/core/action-run';
-import { builtinName } from '@/components/actions/builtin-actions';
 import { preload } from '@/components/form/form-chunks';
 
 // What the actions open, each from a chunk of its own: a list that the user only reads loads none of them.

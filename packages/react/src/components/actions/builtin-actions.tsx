@@ -1,4 +1,13 @@
-import type { Action, BuiltinActionName, IconAlias, MessageKey, Translator } from '@halogenhq/core';
+import {
+    builtinLabel,
+    builtinName,
+    hasOwnIcon,
+    type Action,
+    type BuiltinActionName,
+    type IconAlias,
+    type MessageKey,
+    type Translator,
+} from '@halogenhq/core';
 import {
     DownloadIcon,
     EyeIcon,
@@ -13,21 +22,7 @@ import {
 } from 'lucide-react';
 import { AliasedIcon, Icon } from '@/components/icon';
 
-// On a record, on the selected records and on none.
-const LABELS: Record<BuiltinActionName, MessageKey> = {
-    edit: 'actions.edit',
-    view: 'actions.view',
-    delete: 'actions.delete',
-    create: 'resources.actions.new',
-    attach: 'actions.attach',
-    detach: 'actions.detach',
-    associate: 'actions.associate',
-    dissociate: 'actions.dissociate',
-    export: 'table.export',
-    import: 'table.import',
-    restore: 'actions.restore',
-    'force-delete': 'actions.force_delete',
-};
+// On the selected records.
 const BULK_LABELS: Partial<Record<BuiltinActionName, MessageKey>> = {
     delete: 'table.selection.delete',
     restore: 'table.selection.restore',
@@ -50,21 +45,24 @@ const ICONS: Record<BuiltinActionName, [IconAlias, LucideIcon]> = {
     'force-delete': ['forceDeleteAction', Trash2Icon],
 };
 
-// `undefined` for one of the host's.
-export function builtinName(action: Action): BuiltinActionName | undefined {
-    return Object.hasOwn(LABELS, action.name) ? (action.name as BuiltinActionName) : undefined;
+// A built-in action's label is in the panel's own words, a create's with `modelLabel`, unless the host words it.
+export function actionLabel(action: Action, t: Translator, bulk = false, modelLabel?: string) {
+    const label = builtinLabel(action, t, modelLabel);
+    if (label === undefined) return action.label;
+    const key = bulk && BULK_LABELS[builtinName(action)!];
+    return key ? t(key) : label;
 }
 
-// A built-in action's label is in the panel's own words, a create's with `modelLabel`.
-export function actionLabel(action: Action, t: Translator, bulk = false, modelLabel?: string) {
-    const builtin = builtinName(action);
-    if (!builtin) return action.label;
-    if (builtin === 'create') return modelLabel === undefined ? action.label : t(LABELS.create, { label: modelLabel });
-    return t((bulk && BULK_LABELS[builtin]) || LABELS[builtin]);
+// The heading of what the built-in action opens when the host words the action, or none.
+export function recordHeading(action: Action, t: Translator, record?: string, modelLabel?: string) {
+    if (action.modalHeading) return action.modalHeading;
+    if (builtinLabel(action, t, modelLabel) !== undefined) return undefined;
+    const { label } = action;
+    return record === undefined ? label : t('actions.modal.heading_record', { label, record });
 }
 
 // A built-in's icon stands for its label or marks a menu's item, as Filament's table and grouped icons do: beside a
-// label that the trigger shows, it repeats what the label says.
+// label that the trigger shows, it repeats what the label says. An icon that the host sets shows as its own actions' do.
 export function ActionIcon({
     action,
     labelled,
@@ -75,7 +73,7 @@ export function ActionIcon({
     className?: string;
 }) {
     const builtin = builtinName(action);
-    if (builtin) {
+    if (builtin && !hasOwnIcon(action)) {
         if (labelled) return null;
         const [alias, fallback] = ICONS[builtin];
         return <AliasedIcon alias={alias} fallback={fallback} className={className} />;

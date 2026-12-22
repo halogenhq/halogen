@@ -1,5 +1,7 @@
 import {
+    builtinName,
     colorClass,
+    hasOwnIcon,
     isSafeUrl,
     type Action,
     type ActionGroup,
@@ -14,7 +16,7 @@ import { Link } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, type ReactNode } from 'react';
 import { startsAction } from '@/components/actions/action-chunks';
-import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
+import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
 import { Reason, Tip } from '@/components/patterns/tip';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -173,7 +175,7 @@ export function ActionTrigger({
     const shown = onRecord(schema, state);
     const label = actionLabel(shown, t, bulk, modelLabel);
     const view = shown.view ?? fallback;
-    const builtin = builtinName(shown) !== undefined;
+    const builtin = builtinName(shown) !== undefined && !hasOwnIcon(shown);
     // Only an icon can stand for the label, so an action without one shows its label at every width.
     const action = { ...shown, labeledFrom: builtin || shown.icon ? shown.labeledFrom : undefined };
     const { labeledFrom } = action;

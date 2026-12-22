@@ -343,7 +343,7 @@ var scenes = map[string]func() resource{
 
 	"actions/index/write-an-action-3":                           func() resource { return writeanaction.Orders() },
 	"actions/index/resource-headers":                            orderActions(placingactions.EditHeader()...),
-	"actions/built-in-actions/customize":                        orderActions(builtinactions.DeleteOrder()),
+	"actions/built-in-actions/customize":                        orderActions(builtinactions.DiscardOrder()),
 	"actions/index/trigger-label":                               orderActions(triggers.Ship()),
 	"actions/index/trigger-size":                                orderActions(triggers.CompactShip()),
 	"actions/index/labeled-from":                                func() resource { return triggers.NarrowOrders() },

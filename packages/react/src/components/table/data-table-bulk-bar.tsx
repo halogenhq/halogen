@@ -1,4 +1,6 @@
 import {
+    builtinLabel,
+    builtinName,
     listUrl,
     type Action,
     type BulkActionNames,
@@ -22,7 +24,7 @@ import { Fragment, useEffect } from 'react';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
-import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
+import { actionLabel } from '@/components/actions/builtin-actions';
 import { isDestructive, linkedOnNone, useResourceActions } from '@/components/actions/header-actions';
 import { SelectionBar } from '@/components/patterns/selection-bar';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
@@ -115,17 +117,17 @@ export function DataTableBulkBar({
         }
         // The bulk export opens the export's dialog, whose file holds the selection, or every matching record.
         if (builtinName(action) === 'export') {
-            return resourceActions.exportSelection(allMatching ? { except, count } : { keys: [...keys], count });
+            return resourceActions.exportSelection(
+                allMatching ? { action, except, count } : { action, keys: [...keys], count },
+            );
         }
         const options: RunOptions = {
             selection: bulkSelection(chosen, action.requiresVersion ? selection.versions() : undefined),
             // A modal without a heading of its own names what the action runs on, and the built-in delete what goes.
-            heading: action.modalHeading
-                ? undefined
-                : t('actions.modal.heading_records', {
-                      label: actionLabel(action, t, true),
-                      records: label(count),
-                  }),
+            heading: t('actions.modal.heading_records', {
+                label: actionLabel(action, t, true),
+                records: label(count),
+            }),
             onSuccess: () => {
                 if (!action.deselectRecordsAfterCompletion) return;
                 selection.clear();
@@ -141,13 +143,15 @@ export function DataTableBulkBar({
             );
         }
         if (builtinName(action) === 'delete') {
-            options.heading = t('table.bulk_delete.heading', {
-                records: label(count),
-            });
             options.description = t('table.bulk_delete.description', {
                 label: resource.pluralModelLabel,
             });
-            options.submit = t('table.bulk_delete.submit', { records: label(count) });
+            if (builtinLabel(action, t) !== undefined) {
+                options.heading = t('table.bulk_delete.heading', {
+                    records: label(count),
+                });
+                options.submit = t('table.bulk_delete.submit', { records: label(count) });
+            }
         }
         runner.run(action, url(action), trigger, options);
     };

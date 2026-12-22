@@ -19,12 +19,13 @@ import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { DiscardDialog } from '@/components/actions/discard-dialog';
+import { recordHeading } from '@/components/actions/builtin-actions';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
-import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     DIALOG_BODY,
     ResponsiveDialog,
@@ -33,7 +34,7 @@ import {
 } from '@/components/patterns/responsive-dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { SheetContent } from '@/components/patterns/sheet';
-import { Sheet, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
@@ -83,11 +84,13 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
     const alerts = !usePanel().withoutUnsavedChangesAlerts;
     // Each "Create & create another" starts the form over in the same modal.
     const [round, setRound] = useState(0);
-    const title = !record
-        ? t('resources.pages.create.title', { label: resource.modelLabel })
-        : t(readOnly ? 'resources.pages.view.title' : 'resources.pages.edit.title', {
-              title: recordTitle(resource, record),
-          });
+    const recordName = record && recordTitle(resource, record);
+    const title =
+        (action && recordHeading(action, t, recordName, resource.modelLabel)) ??
+        (recordName === undefined
+            ? t('resources.pages.create.title', { label: resource.modelLabel })
+            : t(readOnly ? 'resources.pages.view.title' : 'resources.pages.edit.title', { title: recordName }));
+    const description = action?.modalDescription;
     const change = (next: boolean) => {
         if (busy) return;
         if (!next && alerts && store.current?.getSnapshot().isDirty) setAsking(true);
@@ -108,6 +111,7 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
             onBusy={setBusy}
             onSaved={(another) => (another ? setRound((round) => round + 1) : setOpen(false))}
             onCancel={() => change(false)}
+            submit={action?.modalSubmitActionLabel}
             storeRef={store}
         />
     );
@@ -130,9 +134,12 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
                 <SheetContent side={side} className={modalWidth(action.modalWidth, 'md')}>
                     <SheetHeader className="pe-12">
                         <SheetTitle>{title}</SheetTitle>
+                        {description && <SheetDescription>{description}</SheetDescription>}
                     </SheetHeader>
                     {form(SHEET_BODY, (buttons) => (
-                        <SheetFooter className="flex-row justify-end">{buttons}</SheetFooter>
+                        <SheetFooter className="flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end">
+                            {buttons}
+                        </SheetFooter>
                     ))}
                     {discard}
                 </SheetContent>
@@ -144,6 +151,7 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
             <ResponsiveDialogContent className={modalWidth(action?.modalWidth, '2xl')}>
                 <DialogHeader className="pe-8">
                     <DialogTitle>{title}</DialogTitle>
+                    {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
                 {form(DIALOG_BODY, (buttons) => (
                     <DialogFooter>{buttons}</DialogFooter>
@@ -196,6 +204,8 @@ type FormProps = Omit<Props, 'action' | 'onClosed'> & {
     // `another` says that the user asked to create another.
     onSaved: (another: boolean) => void;
     onCancel: () => void;
+    // In place of the save's or the create's.
+    submit?: string;
     storeRef: RefObject<FormStore | null>;
 };
 
@@ -214,6 +224,7 @@ function ManagerForm({
     onBusy,
     onSaved,
     onCancel,
+    submit,
     storeRef,
 }: FormProps) {
     const t = useTranslator();
@@ -272,7 +283,7 @@ function ManagerForm({
                 </Button>
             )}
             <SubmitButton pending={processing}>
-                {t(record ? 'resources.form.save' : 'resources.form.create')}
+                {submit ?? t(record ? 'resources.form.save' : 'resources.form.create')}
             </SubmitButton>
         </>
     );

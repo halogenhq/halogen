@@ -371,6 +371,40 @@ fn the_export_and_the_import_are_placed_as_actions_and_run_at_their_own_endpoint
     );
 }
 
+#[test]
+fn an_export_and_an_import_take_words_of_their_own() {
+    let actions = ActionsSpec::from(
+        Actions::<Notes>::new()
+            .add_export_with(|definition| {
+                definition
+                    .label("Take the list home")
+                    .icon(Icon::Archive)
+                    .modal_description("The file holds personal data.")
+            })
+            .add_import_with(|definition| definition.modal_heading("Add notes from a file")),
+    );
+    assert_eq!(
+        serde_json::to_value(actions.to_schema()).unwrap(),
+        json!([
+            {
+                "name": "export",
+                "label": "Take the list home",
+                "icon": "archive",
+                "modalDescription": "The file holds personal data.",
+                "requiresConfirmation": false,
+                "resourceAction": true,
+            },
+            {
+                "name": "import",
+                "label": "Import",
+                "modalHeading": "Add notes from a file",
+                "requiresConfirmation": false,
+                "resourceAction": true,
+            },
+        ])
+    );
+}
+
 struct Tally;
 
 impl ActionName for Tally {
