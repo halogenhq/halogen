@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Component, FusedGroup } from '@halogenhq/core';
+import type { Component, FusedGroup, Operation, ResourceRecord } from '@halogenhq/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
@@ -24,9 +24,9 @@ const group: FusedGroup = {
     ],
 };
 
-function Form() {
+function Form({ operation = 'create', record }: { operation?: Operation; record?: ResourceRecord }) {
     const components = [{ component: 'FusedGroup', ...group }] as Component[];
-    return <FormRenderer store={useFormStore({ components, operation: 'create' })} resourceUrl="/admin/venues" />;
+    return <FormRenderer store={useFormStore({ components, operation, record })} resourceUrl="/admin/venues" />;
 }
 
 describe('FusedGroupLayout', () => {
@@ -44,5 +44,13 @@ describe('FusedGroupLayout', () => {
         const grid = box?.querySelector<HTMLElement>('[data-slot="grid"]');
         expect(grid?.getAttribute('style')).toContain('repeat(3, minmax(0, 1fr))');
         expect(grid?.getAttribute('style')).not.toContain('repeat(1,');
+    });
+
+    it('shows one placeholder for the group read-only, once no field has a value', async () => {
+        const { unmount } = render(<Form operation="view" record={{ postal_code: null, city: '' }} />);
+        expect(screen.getByRole('group', { name: 'Postal code and city' }).textContent).toBe('Postal code and city—');
+        unmount();
+        render(<Form operation="view" record={{ postal_code: null, city: 'Hanoi' }} />);
+        expect(await screen.findByText('Hanoi')).toBeTruthy();
     });
 });

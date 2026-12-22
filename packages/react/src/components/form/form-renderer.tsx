@@ -39,6 +39,7 @@ import { pageCards } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
 import { memo, type CSSProperties, type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { isBlank } from '@/components/columns/placeholder';
 import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
 import { GridLayout } from '@/components/fields/grid';
@@ -581,10 +582,16 @@ function FormFusedGroup({ component, context }: { component: FusedGroupComponent
     const errors = useFormSelector(store, (form) =>
         names.flatMap((name) => (hasError(form.errors, name) ? [form.errors[name]] : [])),
     );
+    const blank = useFormSelector(store, (form) => names.every((name) => isBlank(form.values[name])));
     const columns = useMemo(() => fusedGroup.rowColumns(component), [component]);
     const fused = useMemo(() => ({ ...context, fused: true }), [context]);
     return (
-        <fusedGroup.FusedGroupLayout component={component} errors={errors}>
+        <fusedGroup.FusedGroupLayout
+            component={component}
+            errors={errors}
+            readOnly={operation === 'view'}
+            blank={blank}
+        >
             <OwnColumns components={component.children} columns={columns} context={fused} />
         </fusedGroup.FusedGroupLayout>
     );
