@@ -113,9 +113,9 @@ func TestASortPutsTheMissingValuesWhereItAsksOnEachEngine(t *testing.T) {
 		{db.SQLite, false, true, []orderTerm{{sql: name, nullable: true}}},
 		{db.SQLite, true, true, []orderTerm{{sql: name, nullable: true, descending: true, nulls: "nulls first"}}},
 		{db.MySQL, true, false, []orderTerm{{sql: quoted, nullable: true, descending: true}}},
-		{db.MySQL, false, false, []orderTerm{{sql: quoted + " is null"}, {sql: quoted, nullable: true}}},
+		{db.MySQL, false, false, []orderTerm{{sql: "(" + quoted + " is null)"}, {sql: quoted, nullable: true}}},
 		{db.MariaDB, false, true, []orderTerm{{sql: quoted, nullable: true}}},
-		{db.MariaDB, true, true, []orderTerm{{sql: quoted + " is null", descending: true}, {sql: quoted, nullable: true, descending: true}}},
+		{db.MariaDB, true, true, []orderTerm{{sql: "(" + quoted + " is null)", descending: true}, {sql: quoted, nullable: true, descending: true}}},
 	} {
 		got := columnTerms(c.dialect, "posts.sent_at", ordering{nullable: true, nullsFirst: c.nullsFirst}, c.descending)
 		if !reflect.DeepEqual(got, c.want) {
