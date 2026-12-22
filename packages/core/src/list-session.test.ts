@@ -96,6 +96,25 @@ describe('createListSession', () => {
         expect(visit).toHaveBeenCalledWith('/admin/posts?tab=drafts', expect.objectContaining({ replace: true }));
     });
 
+    it("asks for the board's columns only on its way to the board", () => {
+        const { session, show } = list();
+        session.visit({ search: 'rust' });
+        expect(asked()[2].only).not.toContain('boardColumns');
+        session.showLayout('board');
+        expect(asked()[2].only).toContain('boardColumns');
+
+        show({ query: { ...query, layout: 'board' } });
+        session.visit({ search: 'rust' });
+        expect(asked()[2].only).toContain('boardColumns');
+        session.showLayout(undefined);
+        expect(asked()[2].only).not.toContain('boardColumns');
+
+        session.open('/admin/posts?layout=board&tab=spam');
+        expect(visit.mock.lastCall?.[1]?.only).toContain('boardColumns');
+        session.open('/admin/posts?tab=spam');
+        expect(visit.mock.lastCall?.[1]?.only).not.toContain('boardColumns');
+    });
+
     it('tells while a visit loads', () => {
         const { session } = list();
         const listener = vi.fn();

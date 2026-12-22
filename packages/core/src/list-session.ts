@@ -106,13 +106,14 @@ export function createListSession(initial: ListSessionOptions): ListSession {
 
     // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
     // An embedded table is one prop of its page, which holds all of them.
-    const visitOptions = () => {
+    const visitOptions = (layout: unknown) => {
         const { resource, queryProps, embedded } = options;
+        const props = layout === 'board' ? RECORD_PROPS : RECORD_PROPS.filter((prop) => prop !== 'boardColumns');
         return {
             preserveState: true,
             preserveScroll: true,
             replace: true,
-            only: embedded ? [embedded.prop] : [...RECORD_PROPS, 'query', ...queryProps],
+            only: embedded ? [embedded.prop] : [...props, 'query', ...queryProps],
             // A visit of its own starts the pages of a list that scrolls infinitely again, rather than joining them.
             reset: resource.table.infiniteScroll && !embedded ? RECORD_PROPS : undefined,
             onStart: () => show({ loading: true }),
@@ -137,10 +138,12 @@ export function createListSession(initial: ListSessionOptions): ListSession {
             router.get(
                 withoutNamespace(window.location.href, embedded.namespace),
                 namespaced(embedded.namespace, next),
-                visitOptions(),
+                visitOptions(next.layout),
             );
-        else router.get(base, next, visitOptions());
+        else router.get(base, next, visitOptions(next.layout));
     };
+
+    const open = (url: string) => router.visit(url, visitOptions(new URLSearchParams(url.split('?')[1]).get('layout')));
 
     const inBrowser = () => options.resource.table.clientSide === true && !options.embedded;
 
@@ -178,7 +181,7 @@ export function createListSession(initial: ListSessionOptions): ListSession {
             : arrivalQuery(current, rememberedQuery('list', owner, base), { loaded: isDocumentLoad(), hasDefaultView });
         arrived = true;
         rememberQuery('list', owner, base, hasDefaultView ? '' : (next ?? current));
-        if (next) router.visit(`${base}?${next}`, visitOptions());
+        if (next) open(`${base}?${next}`);
         // The server leaves a partial reload of the bare list as it is.
         else if (next === '') router.visit(base, { replace: true });
     };
@@ -215,7 +218,7 @@ export function createListSession(initial: ListSessionOptions): ListSession {
             };
         },
         visit: (changes) => visit(changes),
-        open: (url) => router.visit(url, visitOptions()),
+        open,
         sort: (sort) =>
             inBrowser() ? showQuery({ sort }, { sort: sortLevels(sort) }) : visit({ sort, page: undefined }),
         group: (group) => visit({ [GROUP]: groupParam(options.resource.table, group), page: undefined }),
