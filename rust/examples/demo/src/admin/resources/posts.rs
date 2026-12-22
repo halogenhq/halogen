@@ -949,7 +949,7 @@ impl halogen::ResourceHooks for PostResource {
 
     /// A moderator reading the post files a comment on it from here.
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        Self::post_header(actions).add_url(add_comment()).add::<EditAction>()
+        Self::post_header(actions).add_url(add_comment())
     }
 
     /// The export sits with the selection's actions, as it exports what the list above it selects.

@@ -356,7 +356,6 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 			openOriginal(),
 			previewPost(),
 			addComment(comments),
-			action.NewEditAction(),
 		).
 		RecordSubNavigation(postPages()).PageHeadingFunc(postHeading("Every post of the title, from pitch to publication.")).
 		// The newsletter's issues that lead with the post, under its form and

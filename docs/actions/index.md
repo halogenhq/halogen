@@ -124,8 +124,8 @@ Each place on a resource has its own method. Calling one replaces the default li
 | Toolbar and selection bar | `toolbar_actions` | `ToolbarActions` | **Delete** for the selection |
 | Above the list | `index_header_actions` | `IndexHeaderActions` | **Import** and **Export**, if you set them up and the toolbar doesn't have them |
 | Create page | `create_header_actions` | `CreateHeaderActions` | Nothing |
-| Edit page | `edit_header_actions` | `EditHeaderActions` | **View** and **Delete** |
-| View page | `view_header_actions` | `ViewHeaderActions` | **Edit** |
+| Edit page | `edit_header_actions` | `EditHeaderActions` | **View** and **Delete**. **View** stays out if the record's [tabs](../resources/record-pages.md) lead there |
+| View page | `view_header_actions` | `ViewHeaderActions` | **Edit**, unless the record's tabs lead there |
 | Dashboard or page | `header_actions` | `HeaderActions` | Nothing |
 
 :::rust

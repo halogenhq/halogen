@@ -252,12 +252,14 @@ impl<R: StoreResource> StoreParts<R> {
                 BulkActions::new()
             }
         });
+        // The record's tabs hold a page that its sub-navigation lists, which its header then doesn't link again.
+        let sub_navigation = record_sub_navigation.map_or_else(Vec::new, crate::SubNavigation::into_vec);
         let edit_actions = declaration.edit_header_actions.take().unwrap_or_else(|| {
             let mut actions = Actions::new();
             if R::SIMPLE {
                 return actions;
             }
-            if pages.view {
+            if pages.view && !sub_navigation.iter().any(SubNavigationPage::is_view) {
                 actions = actions.add::<ViewAction>();
             }
             if can(Capability::Delete) {
@@ -266,7 +268,7 @@ impl<R: StoreResource> StoreParts<R> {
             actions
         });
         let view_actions = declaration.view_header_actions.take().unwrap_or_else(|| {
-            if pages.edit {
+            if pages.edit && !sub_navigation.iter().any(SubNavigationPage::is_edit) {
                 Actions::new().add::<EditAction>()
             } else {
                 Actions::new()
@@ -373,7 +375,7 @@ impl<R: StoreResource> StoreParts<R> {
             relation_managers: Vec::new(),
             header_widgets: header_widgets.map_or_else(Vec::new, Widgets::into_vec),
             footer_widgets: footer_widgets.map_or_else(Vec::new, Widgets::into_vec),
-            sub_navigation: record_sub_navigation.map_or_else(Vec::new, crate::SubNavigation::into_vec),
+            sub_navigation,
             ai,
             api,
             program: Exposure::whole(),

@@ -14,7 +14,7 @@ filament: EditRecord
 
 When someone opens a record for editing, Halogen checks the :rust[`update`]:go[`Update`] ability and fills the [resource's form](index.md) with its values. The same form is used on Create. You may [show different fields](../forms/conditional-fields.md) on each page.
 
-By default, the Edit page offers **View** and **Delete** above the form. You may replace these actions using :rust[`edit_header_actions`]:go[`EditHeaderActions`]. For example, your team may want to cancel an order while it's still open:
+By default, the Edit page offers **View** and **Delete** above the form. **View** stays out when the record's [tabs](record-pages.md) already lead to the View page. You may replace these actions using :rust[`edit_header_actions`]:go[`EditHeaderActions`]. For example, your team may want to cancel an order while it's still open:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-5]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a Cancel order button and a menu above the Number field."'}
 
