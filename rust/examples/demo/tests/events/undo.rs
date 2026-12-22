@@ -246,8 +246,8 @@ async fn a_relation_managers_run_offers_its_own_undo_on_the_owners_record(app: A
     let path = format!("/halls/{}/relations/meetups/{}/actions/lengthen", venue.id, meetup.id);
     assert!(undo.ends_with(&path), "{undo}");
 
-    app.halogen::<User>()
-        .undo(&undo)
+    app.post(&undo)
+        .json(json!({}))
         .acting_as_past_challenge(&moderator)
         .from(&from)
         .follow_redirects()
