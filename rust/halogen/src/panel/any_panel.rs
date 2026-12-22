@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::mounted::current_name;
 use super::{AnyPanel, HomeUrl};
 use crate::action::PageActions;
+use crate::auth::LOGIN_PATH;
 use crate::console::PanelSsr;
 use crate::form::{Field, item_form_fields};
 use crate::hash::content_hash;
@@ -387,7 +388,7 @@ impl<U: PanelUser> AnyPanel<U> {
 
     pub(crate) fn login_url(&self) -> String {
         match self.auth.login {
-            Some(_) => self.root_url(&format!("/{}", self.auth.slugs.login)),
+            Some(_) => self.root_url(LOGIN_PATH),
             None => self.root_url(""),
         }
     }

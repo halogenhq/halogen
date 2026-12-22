@@ -51,7 +51,7 @@ func (a *Accounts) RegistrationURL(ctx context.Context) schema.Nullable[string] 
 }
 
 func (a *Accounts) registrationPath() string {
-	return strings.TrimSuffix(a.services.Path, "/") + "/" + a.services.RegistrationSlug
+	return strings.TrimSuffix(a.services.Path, "/") + "/register"
 }
 
 func (a *Accounts) showRegistration(r *web.Request) *web.Response {

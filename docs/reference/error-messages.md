@@ -103,7 +103,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `two panels` … `have the ID` | Give each panel an ID of its own. |
 | `are both at` | Give one of the panels another path or domain. |
 | `domain` … `isn't a host` | Write only the host, without `https://` or a path. |
-| `login page's slug` … `isn't one path segment` | Remove the slash. Use `sign-in` rather than `sign/in`. |
 | `both claim the panel's own path` | Give the home dashboard a slug, or remove the home URL. |
 
 :::rust

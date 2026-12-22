@@ -137,7 +137,7 @@ func (p *panel) slugProblems(resources [][2]string) []error {
 // The paths that the panel takes as its settings turn them on, beside those that every panel takes: the account pages',
 // the Activity page's, and the home dashboard's actions and options.
 func (p *panel) ownSlugs() []string {
-	own := p.accountSlugs()
+	own := []string{"login", "forgot-password", "reset-password", "register"}
 	if p.activity.page != nil {
 		own = append(own, activitySlug)
 	}

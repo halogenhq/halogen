@@ -1,7 +1,6 @@
 package halogen
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -26,52 +25,12 @@ type accountOptions struct {
 	requestPasswordReset       *accountsession.Page[accounts.RequestPasswordResetFields]
 	resetPassword              *accountsession.Page[accounts.ResetPasswordFields]
 	pages                      accountPages
-	loginSlug                  string
-	requestPasswordResetSlug   string
-	resetPasswordSlug          string
-	registrationSlug           string
 	timebox                    time.Duration
 	withoutRevealablePasswords bool
 	emailVerification          bool
 	withoutLogin               bool
 	passkeyLogin               bool
 	passkeyEndpoints           bool
-}
-
-// LoginRouteSlug sets the login page's path segment, login unless set, as
-// LoginRouteSlug("sign-in") serves it at {panel}/sign-in.
-func (p *Panel[U]) LoginRouteSlug(slug string) *Panel[U] {
-	p.engine.checks.sets("LoginRouteSlug")
-	p.engine.account.loginSlug = p.engine.accountSlug(slug)
-
-	return p
-}
-
-// RequestPasswordResetRouteSlug sets the path segment of the page that asks
-// for a reset link, forgot-password unless set.
-func (p *Panel[U]) RequestPasswordResetRouteSlug(slug string) *Panel[U] {
-	p.engine.checks.sets("RequestPasswordResetRouteSlug")
-	p.engine.account.requestPasswordResetSlug = p.engine.accountSlug(slug)
-
-	return p
-}
-
-// ResetPasswordRouteSlug sets the path segment of the page that sets a new
-// password, reset-password unless set: the link opens {panel}/{slug}/{token}.
-func (p *Panel[U]) ResetPasswordRouteSlug(slug string) *Panel[U] {
-	p.engine.checks.sets("ResetPasswordRouteSlug")
-	p.engine.account.resetPasswordSlug = p.engine.accountSlug(slug)
-
-	return p
-}
-
-// RegistrationRouteSlug sets the path segment of the sign-up page that
-// Registration offers, register unless set.
-func (p *Panel[U]) RegistrationRouteSlug(slug string) *Panel[U] {
-	p.engine.checks.sets("RegistrationRouteSlug")
-	p.engine.account.registrationSlug = p.engine.accountSlug(slug)
-
-	return p
 }
 
 // Timebox sets how long the login and a request for a reset link take at
@@ -115,9 +74,8 @@ func (p *Panel[U]) WithoutLogin() *Panel[U] {
 	return p
 }
 
-// Registration offers sign-up on the login page, at {panel}/register unless
-// RegistrationRouteSlug sets another path, with page's form and the two
-// password fields that the panel adds.
+// Registration offers sign-up on the login page, at {panel}/register, with
+// page's form and the two password fields that the panel adds.
 func (p *Panel[U]) Registration(page *accounts.Registration[U]) *Panel[U] {
 	p.engine.checks.sets("Registration")
 	p.engine.accounts.Registration = nil
@@ -195,7 +153,7 @@ func (p *panel) loginPath() string {
 		return p.path
 	}
 
-	return strings.TrimSuffix(p.path, "/") + "/" + p.loginSlug()
+	return strings.TrimSuffix(p.path, "/") + "/login"
 }
 
 func (p *panel) loginURL(ctx context.Context) string {
@@ -215,47 +173,6 @@ func (p *panel) loginProblems() []error {
 	}
 
 	return problems
-}
-
-func (p *panel) accountSlug(slug string) string {
-	segment := slug != "" && strings.Trim(slug, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") == ""
-	if !segment {
-		p.checks.problem(fmt.Errorf("the login page's slug %q isn't one path segment of letters, digits, - and _", slug))
-	}
-
-	return slug
-}
-
-func (p *panel) loginSlug() string {
-	if p.account.loginSlug == "" {
-		return "login"
-	}
-
-	return p.account.loginSlug
-}
-
-func (p *panel) requestPasswordResetSlug() string {
-	if p.account.requestPasswordResetSlug == "" {
-		return "forgot-password"
-	}
-
-	return p.account.requestPasswordResetSlug
-}
-
-func (p *panel) resetPasswordSlug() string {
-	if p.account.resetPasswordSlug == "" {
-		return "reset-password"
-	}
-
-	return p.account.resetPasswordSlug
-}
-
-func (p *panel) accountSlugs() []string {
-	return []string{p.loginSlug(), p.requestPasswordResetSlug(), p.resetPasswordSlug(), p.registrationSlug()}
-}
-
-func (p *panel) registrationSlug() string {
-	return cmp.Or(p.account.registrationSlug, "register")
 }
 
 func (p *panel) accountProblems() []error {

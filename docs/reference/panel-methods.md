@@ -124,16 +124,13 @@ These methods change the login page and the pages around it:
 |---|---|---|---|
 | [Login form](../users/login.md#changing-the-login-form) | `login` | `Login` | Use a login page of your own. |
 | [No login page](../users/login.md#using-your-applications-login-page) | `without_login` | `WithoutLogin` | Send users to your application's login page. |
-| [Login address](../users/login.md#changing-the-address) | `login_route_slug` | `LoginRouteSlug` | Rename `/login`. |
 | [Username](../users/login.md#logging-in-with-a-username) | The user model | `LoginField` | Log in with something else than an email address. |
 | [Failed logins](../users/login.md#limit-failed-logins) | `login_rate_limit` | `LoginRateLimit` | Limit the attempts. |
 | [Least time](../users/login.md#make-every-attempt-take-as-long) | `timebox` | `Timebox` | Set how long a password login or a request for a reset link takes at least. The default is 500 ms. |
 | [Show password](../users/login.md#hiding-what-is-typed) | `without_revealable_passwords` | `WithoutRevealablePasswords` | Remove the button that shows a password. |
 | [Password reset](../users/password-reset.md) | `password_reset` | `PasswordReset` | Send a link to users who forgot theirs. |
 | [Reset forms](../users/password-reset.md#changing-the-forms) | `password_reset_pages` | `PasswordResetPages` | Use forms of your own. |
-| [Reset addresses](../users/password-reset.md#changing-the-addresses) | `request_password_reset_route_slug`, `reset_password_route_slug` | `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` | Rename both pages. |
 | [Sign-up](../users/registration.md) | `registration` | `Registration` | Let people create an account. |
-| [Sign-up address](../users/registration.md#changing-the-address) | `registration_route_slug` | `RegistrationRouteSlug` | Rename `/register`. |
 | [Email check](../users/registration.md#email-verification) | `email_verification` | `EmailVerification` | Ask users to confirm their address. |
 | [Social login](../users/social-login.md) | `social_login` | `SocialLogin` | Log in with Google, GitHub and others. |
 | [Passkeys](../users/multi-factor-authentication.md#sign-in-with-a-passkey) | `passkey_login` | `PasskeyLogin` | Log in without a password. |

@@ -292,21 +292,16 @@ type byline struct {
 	Email string `json:"email"`
 }
 
-func TestTheSignUpPageAnswersAtItsRouteSlug(t *testing.T) {
+func TestTheLoginPageLinksTheSignUpPage(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	register := func(context.Context, byline, string) (*member, error) { return &member{ID: 9}, nil }
 	panel := halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
-		Registration(accounts.NewRegistration(func(b *byline) *form.Form { return form.New(form.NewTextInput(&b.Email)) }, register)).
-		RegistrationRouteSlug("sign-up")
+		Registration(accounts.NewRegistration(func(b *byline) *form.Form { return form.New(form.NewTextInput(&b.Email)) }, register))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	guest := client.NewBrowser()
-	guest.Get("/write/sign-up").AssertOK().AssertProp("url", "http://example.com/write/sign-up")
-	guest.Get("/write/register").AssertNotFound()
-	guest.Get("/write/login").AssertOK().AssertProp("registrationUrl", "http://example.com/write/sign-up")
-	if message := boot(t, halogen.NewPanel("write", everyone).RegistrationRouteSlug("sign up")); !strings.Contains(message, `the login page's slug "sign up" isn't one path segment`) {
-		t.Errorf("the boot error doesn't refuse the slug:\n%s", message)
-	}
+	guest.Get("/write/register").AssertOK().AssertProp("url", "http://example.com/write/register")
+	guest.Get("/write/login").AssertOK().AssertProp("registrationUrl", "http://example.com/write/register")
 }
 
 // CanImpersonate lets every member act as another, as a panel's

@@ -829,15 +829,11 @@ mod tests {
 
     #[test]
     fn a_slug_of_the_panels_own_paths_or_its_login_pages_is_a_problem() {
-        let checks = slugs(&[
-            ("LoginResource", "login"),
-            ("SignInPage", "sign-in"),
-            ("UploadsPage", "uploads"),
-        ]);
+        let checks = slugs(&[("LoginResource", "login"), ("UploadsPage", "uploads")]);
         assert_eq!(
-            checks.slug_problems(&["sign-in"]),
+            checks.slug_problems(&["login"]),
             [
-                "SignInPage's slug `sign-in` is one of the panel's own paths, whose routes would shadow it: give it \
+                "LoginResource's slug `login` is one of the panel's own paths, whose routes would shadow it: give it \
               another",
                 "UploadsPage's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it \
               another",

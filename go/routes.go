@@ -63,8 +63,8 @@ func (p *panel) routes(route *routing.Router) {
 		guest := open.Middleware(web.MiddlewareFunc(p.guest))
 		guest.Group(func(route *routing.Router) {
 			if !p.account.withoutLogin {
-				route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
-				route.Post("/"+p.loginSlug(), p.login)
+				route.Get("/login", p.showLogin).Name("login")
+				route.Post("/login", p.login)
 				p.passkeyLoginRoutes(route)
 			}
 			p.passwordResetRoutes(route)
@@ -74,7 +74,7 @@ func (p *panel) routes(route *routing.Router) {
 		signedIn.Without(panelsession.Ended{}).Post("/logout", p.logout).Name("logout")
 		challenged, member := p.factorRoutes(open, p.emailVerificationRoutes(signedIn))
 		p.accounts.Mount(open, guest, signedIn, challenged, member, accountflows.Services{
-			Path: p.path, Login: p.loginPath(), RegistrationSlug: p.registrationSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
+			Path: p.path, Login: p.loginPath(), LoginField: p.loginField, Intended: p.intendedKey(),
 			Access: p.access.Check, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, NotifyThrottled: p.throttledToast, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink,

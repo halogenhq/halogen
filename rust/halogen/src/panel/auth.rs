@@ -1,5 +1,4 @@
 use std::any::TypeId;
-use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,7 +14,7 @@ use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::{Provider, SocialLogin};
 use crate::auth::{
-    AuthRoutes, AuthSlugs, HasAccountDeletion, HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login,
+    AuthRoutes, HasAccountDeletion, HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login,
     MultiFactorAuthentication, MultiFactorAuthenticationProvider, PanelLogin, PanelRequestPasswordReset,
     PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, timebox,
 };
@@ -38,7 +37,6 @@ pub(crate) struct Auth<U> {
     pub(crate) guest_access: bool,
     pub(crate) password_confirmation_timeout: i64,
     pub(crate) timebox: Duration,
-    pub(crate) slugs: AuthSlugs,
     pub(crate) revealable_passwords: bool,
     pub(crate) verification: Option<Verification<U>>,
     pub(crate) profile: Option<Profile>,
@@ -68,7 +66,6 @@ impl<U: PanelUser> Default for Auth<U> {
             guest_access: false,
             password_confirmation_timeout: confirmation::DEFAULT_TIMEOUT_SECONDS,
             timebox: timebox::DEFAULT_BUDGET,
-            slugs: AuthSlugs::default(),
             revealable_passwords: true,
             verification: None,
             profile: None,
@@ -93,7 +90,6 @@ impl<U> Clone for Auth<U> {
             guest_access: self.guest_access,
             password_confirmation_timeout: self.password_confirmation_timeout,
             timebox: self.timebox,
-            slugs: self.slugs.clone(),
             revealable_passwords: self.revealable_passwords,
             verification: self.verification,
             profile: self.profile,
@@ -120,14 +116,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self.checks.sets("login");
         self.auth.login = Some(routes::login::<P, I>);
         self.bind(LOGIN_PAGE);
-        self
-    }
-
-    /// The login page's path segment, `login` unless set, as in `login_route_slug("sign-in")` for
-    /// `{panel}/sign-in`.
-    pub fn login_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
-        self.checks.sets("login_route_slug");
-        self.auth.slugs.login = self.auth_slug(slug.into());
         self
     }
 
@@ -165,21 +153,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// The path segment of the page that asks for a reset link, `forgot-password` unless set.
-    pub fn request_password_reset_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
-        self.checks.sets("request_password_reset_route_slug");
-        self.auth.slugs.request_password_reset = self.auth_slug(slug.into());
-        self
-    }
-
-    /// The path segment of the page that sets a new password, `reset-password` unless set: the link
-    /// opens `{panel}/{slug}/{token}`.
-    pub fn reset_password_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
-        self.checks.sets("reset_password_route_slug");
-        self.auth.slugs.reset_password = self.auth_slug(slug.into());
-        self
-    }
-
     /// Lets guests sign up at `{panel}/register` through the page `P` (see [`Registration`]), whose
     /// `register` creates the user, as Filament's `registration()`, with a "Sign up" link on the
     /// login page. The sign-up logs the new user in; with
@@ -191,13 +164,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self.checks.sets("registration");
         self.auth.registration = Some(routes::registration::<P, I>);
         self.bind("its registration");
-        self
-    }
-
-    /// The path segment of the sign-up page, `register` unless set.
-    pub fn registration_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
-        self.checks.sets("registration_route_slug");
-        self.auth.slugs.registration = self.auth_slug(slug.into());
         self
     }
 
@@ -427,16 +393,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn without_revealable_passwords(mut self) -> Self {
         self.auth.revealable_passwords = false;
         self
-    }
-
-    fn auth_slug(&mut self, slug: Cow<'static, str>) -> Cow<'static, str> {
-        let is_segment = !slug.is_empty() && slug.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-        if !is_segment {
-            self.checks.problem(format!(
-                "the login page's slug `{slug}` isn't one path segment of letters, digits, `-` and `_`"
-            ));
-        }
-        slug
     }
 
     /// Keeps users who haven't verified their email address on `{panel}/verify-email`, which offers

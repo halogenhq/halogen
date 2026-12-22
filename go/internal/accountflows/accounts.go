@@ -58,8 +58,8 @@ func New(users users.Users) *Accounts {
 // its access ability, its second factors and login limit, its messages,
 // and the steps of its login that the flows share.
 type Services struct {
-	Path, Login, RegistrationSlug, LoginField, Intended string
-	Access                                              users.Check
+	Path, Login, LoginField, Intended string
+	Access                            users.Check
 	// Factors is the panel's second factors, nil without any.
 	Factors    *MultiFactor
 	LoginLimit rate.Limit
@@ -83,8 +83,8 @@ type Services struct {
 func (a *Accounts) Mount(route, guest, signedIn, challenged, member *routing.Router, services Services) {
 	a.services = services
 	if a.Registration != nil {
-		guest.Get("/"+services.RegistrationSlug, a.showRegistration).Name("register")
-		guest.Post("/"+services.RegistrationSlug, a.register)
+		guest.Get("/register", a.showRegistration).Name("register")
+		guest.Post("/register", a.register)
 	}
 	for _, provider := range a.SocialProviders {
 		settings := provider.BindProvider()
