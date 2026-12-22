@@ -4,6 +4,56 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Upgrading
+
+- Impersonations that run during the upgrade end: in Rust at the next request, in Go when the admin stops them. Impersonation links signed by 0.5.0 answer `403`.
+- **Allow** on the OAuth consent page asks for a recent password confirmation. A test that approves a client needs `with_password_confirmed` (`WithPasswordConfirmed`).
+- In a panel with several user types, each user passes the second factor and confirms the password once more, and reloads the pages that they have open. A queued run that began before the upgrade loses its progress and its cancel button, and still finishes.
+- In a Go panel with several user types, a notification store keeps the messages of the first type alone. The bell is off for a second type that shares it. That type's exports under the row cap download at once, and larger ones are refused.
+- Two panels at one path on two hosts start with no saved views, drafts, discussions or activity. The old rows stay in the tables.
+- The HTTP API answers a write by a token without `read` with an empty `201` or `204`, and `402` for a tenant without its subscription.
+- The `panel.path` prop of a panel at its host's root is `""`.
+- In Go, an `Updating` hook sees a `db.Expr` for the version column, and a proposal's preview with related values runs the model's hooks in a transaction that rolls back.
+
+### Security
+
+- A second factor, a password confirmation and a recent login count for the user type that passed them alone. Two users of different types with one key shared them within a session.
+- With several user types, the private channel names the type, as `halogen-user.{type}.{key}`. Users of two types with one key received each other's notifications.
+- Each request of an impersonation checks the original user again, and the link works only for the admin who asked for it. In Rust, `can_impersonate` is asked on each request too.
+- An OAuth consent needs a recent password confirmation and is refused while impersonating.
+- Password confirmations are limited to 20 in ten minutes for each user, across networks. The limit counted each network alone.
+- In Rust, a user's shared props wait until they pass the second factor.
+- A bulk run asks `view_any` (`ViewAny`) first.
+- Associate and Dissociate need write access to the foreign key.
+- In a relation manager's form, `unique` checks within the tenant.
+- The HTTP API, the MCP server and the assistant ask for a tenant's subscription, as the panel does.
+- A write by a token without `read` answers without the record.
+- The assistant and the MCP server show the owner, the join values and an action's extra inputs before a write, and an approval covers only the records and the versions that it named.
+- What a user shares of a form with the assistant leaves out the secrets in its items.
+- Two panels at one path on different hosts keep their saved views, drafts, discussions and activity apart.
+- In Rust, a draft update nested more than 100 levels deep answers `422`. It stopped the process.
+- In Rust, an infolist leaves out the URL of an entry whose field the user can't see.
+- In Go, a form's entries leave out the values of hidden fields, a list the description of a hidden column, and a computed column's own search the columns that the user can't see.
+- In Go, the options and the uploads of a related item's field answer to that field's ability.
+- In Go, a column group's label stays with its own request.
+- In Go, a dashboard's widget over a nested resource counts only the records of the parents that the user reaches.
+- In Go, a workbook with styled cells in a far column takes no more memory than its content.
+- In Go, a panic in a global search or in an assistant's read ends that request alone.
+
+### Fixed
+
+- A form keeps what the user typed while a save ran, and matches the keys and the files of the items that a save created to the right items.
+- The query builder compares an integer column with the exact number. A fraction dropped the whole filter in Rust and answered `500` in Go.
+- An import finds a record by its exact integer key, and none by an empty key. In Go, text cells stay as the file writes them.
+- A bulk run that stops, fails or passes its timeout reports each record that it wrote.
+- An undo that an error rolled back can run again within its ten minutes, and its toast comes back only then.
+- A panel at its host's root links to its own pages, its manifest and its MCP discovery.
+- The least and the greatest value of a widget leave out an empty part, and in Rust its change does too.
+- A number input steps from a value that arrives as text.
+- The OpenAPI document names the panel's own address, and documents the `402`.
+- In Rust, the two links of an email change opened at once run one after the other.
+- In Go, a save counts the version from the row's, and an export reports the number of rows that its file holds.
+
 ## [0.5.0] - 2026-12-21
 
 Upgrade to 0.5 in [Rust](https://halogenhq.dev/rust/docs/0.x/upgrade/0-5) and, from a development build, in [Go](https://halogenhq.dev/go/docs/0.x/upgrade/0-5).
