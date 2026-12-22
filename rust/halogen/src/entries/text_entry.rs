@@ -827,6 +827,10 @@ async fn with_attachments(html: &str, storage: &FileStorage) -> laravel::Result<
     }))
 }
 
+fn without_attachments(html: &str) -> String {
+    rewrite_images(html, |attributes| attributes.retain(|(name, _)| name != "data-id"))
+}
+
 /// A value that a [`TextEntry`] shows as a list: a list column's or a computed list, or a
 /// relationship's, whose relation may relate many records.
 #[diagnostic::on_unimplemented(
@@ -874,7 +878,7 @@ impl EntrySpec for TextEntrySpec {
 
     /// Puts in each image of the HTML that holds a path on the attachments' disk its URL, and in place of each custom
     /// block its HTML.
-    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
+    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: bool) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             if let Some(load) = &self.loader {
                 *state = load(state.take()).await?;
@@ -883,13 +887,21 @@ impl EntrySpec for TextEntrySpec {
                 return Ok(());
             };
             if let Some(storage) = &self.attachments {
-                *html = with_attachments(html, storage).await?;
+                *html = if private_files || storage.is_public() {
+                    with_attachments(html, storage).await?
+                } else {
+                    without_attachments(html)
+                };
             }
             if !self.rules.blocks.is_empty() {
                 *html = replace_nodes(html, &self.rules, None).await?;
             }
             Ok(())
         })
+    }
+
+    fn has_private_files(&self) -> bool {
+        self.attachments.as_ref().is_some_and(|storage| !storage.is_public())
     }
 
     fn bind(&mut self, relations: &[EntryRelationSpec]) {

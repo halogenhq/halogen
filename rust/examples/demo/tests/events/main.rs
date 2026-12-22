@@ -28,6 +28,7 @@ mod slides;
 mod speakers;
 mod topics;
 mod undo;
+mod unviewed_files;
 mod venue_import;
 mod venues;
 mod write_order;

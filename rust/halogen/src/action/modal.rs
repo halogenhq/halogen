@@ -48,6 +48,10 @@ impl RecordModal {
         self.heading.is_some() || self.description.is_some() || self.content.is_some()
     }
 
+    pub(super) fn has_private_files(&self) -> bool {
+        self.content.as_ref().is_some_and(InfolistSpec::has_private_files)
+    }
+
     pub(super) fn content_schema(&self) -> Option<schema::Infolist> {
         self.content.as_ref().map(InfolistSpec::to_schema)
     }

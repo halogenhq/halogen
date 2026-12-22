@@ -83,10 +83,16 @@ pub trait EntrySpec: Send + Sync + 'static {
     }
 
     /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
-    /// as the URLs of an image entry's files in place of their paths.
-    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
-        let _ = state;
+    /// as the URLs of an image entry's files in place of their paths. A private file has one with
+    /// `private_files`.
+    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: bool) -> BoxFuture<'a, ()> {
+        let _ = (state, private_files);
         Box::pin(async { Ok(()) })
+    }
+
+    /// Whether the entry shows files by signed URLs.
+    fn has_private_files(&self) -> bool {
+        false
     }
 
     /// Whether the entry shows, under `name`, a state that a closure computes from the record rather
@@ -256,10 +262,11 @@ pub(crate) async fn translate_states<'a>(
 pub(crate) async fn resolve_states<'a>(
     entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
     states: &mut schema::EntryStates,
+    private_files: bool,
 ) -> laravel::Result<()> {
     for entry in entries {
         if let Some(state) = states.values.get_mut(entry.base().name()) {
-            entry.resolve(state).await?;
+            entry.resolve(state, private_files).await?;
         }
     }
     Ok(())

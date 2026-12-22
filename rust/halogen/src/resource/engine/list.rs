@@ -16,9 +16,10 @@ use super::query::ModelQuery;
 use super::records::Records;
 use super::search::{filtered, trashed_scope, with_keys};
 use super::source::ModelSource;
+use crate::entries::InfolistSpec;
 use crate::form::translatable;
 use crate::macro_support::validate_filters;
-use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, TableQuery};
+use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, RecordAbility, TableQuery};
 use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup};
 use crate::schema::{self, CELL_STATES, SelectOption};
 use crate::table::columns::image_column::resolve_image_urls;
@@ -675,7 +676,12 @@ pub fn expansion<'a>(engine: Box<dyn ResourceEngine + 'a>, key: &'a str) -> BoxF
         let trace = Trace::new(engine.slug(), "index");
         engine.authorize_view_any(trace).await?;
         let table = engine.viewer().table(engine.table()).await?;
-        let record = trace.query(find(&*engine, key)).await?;
+        let mut record = trace.query(find(&*engine, key)).await?;
+        if table.expansion().is_some_and(InfolistSpec::has_private_files)
+            && !engine.allows(&record, RecordAbility::View).await?.allowed()
+        {
+            record = record.without_private_files();
+        }
         let Value::Object(attributes) = engine.source().record().json(&record)? else {
             return Ok(None);
         };
