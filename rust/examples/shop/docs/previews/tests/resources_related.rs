@@ -30,8 +30,7 @@ use resources_structure::record_pages::{
 };
 use resources_structure::relation_managers::{
     attach_existing_records_2 as suppliers, create_in_a_slide_over,
-    declare_parent_relationship, declare_register_manager, list_through_another_relation,
-    store_details_about_a_link,
+    declare_parent_relationship, declare_register_manager, store_details_about_a_link,
 };
 use serde_json::Value;
 
@@ -297,21 +296,6 @@ impl halogen::ResourceHooks for DeliveriesResource {
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers.add::<store_details_about_a_link::ProductsRelationManager>()
-    }
-}
-
-#[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name)]
-impl halogen::ResourceHooks for BuyerResource {
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::name).required(),))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name),))
-    }
-
-    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-        managers.add::<list_through_another_relation::ItemsRelationManager>()
     }
 }
 

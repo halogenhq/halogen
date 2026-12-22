@@ -98,4 +98,4 @@ If you find a security problem, [report it privately on GitHub](https://github.c
 
 If the problem is in a dependency, report it to that project. If you aren't sure where it belongs, report it to us and we may forward it.
 
-We confirm your report, and publish an advisory together with the fix. The advisory names you, unless you don't want that. The [security policy](https://github.com/halogenhq/halogen/blob/main/.github/SECURITY.md) lists the releases it covers.
+We confirm your report, and publish an advisory together with the fix. The advisory names you, unless you don't want that. The [security policy](https://github.com/halogenhq/halogen/security/policy) lists the releases it covers.

@@ -1081,7 +1081,6 @@ func registered() []string {
 		slices.Collect(maps.Keys(accountActionScenes)),
 		slices.Collect(maps.Keys(relatedScenes)),
 		slices.Collect(maps.Keys(guideScenes)),
-		[]string{calendarWidget},
 	)
 }
 

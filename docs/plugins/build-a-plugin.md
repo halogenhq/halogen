@@ -220,8 +220,6 @@ Other functions tell you about the request:
 - :rust[`halogen::tenancy::key_as::<i64>()`]:go[`tenancy.Key[int64](ctx)`] returns its key alone, for a query. You don't need to know the model of the tenant. :rust[If you do, `tenancy::key::<Store>()` returns the key in the type of the model.]
 
 ::::rust
-### Reading records as the user
-
 If your plugin shows records of a resource that it didn't write, don't query the table yourself. Ask the panel for the records that the user may see:
 
 ::include[../../rust/examples/shop/docs/panels/src/configuration.rs#reference/panel-methods/records]{meta='title="src/admin/pending_orders.rs"'}

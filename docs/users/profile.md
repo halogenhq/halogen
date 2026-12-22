@@ -43,7 +43,7 @@ Pass it to the panel's :rust[`profile`]:go[`Profile`] method:
 
 The page becomes the first link of the user menu, and stays out of the sidebar.
 
-Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password. [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on.
+Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password. [Second factors](multi-factor-authentication.md) add theirs when you turn them on.
 
 If your users connect scripts or AI clients, you may also add :rust[`AiAccess`]:go[`form.NewAIAccess`] to the form. It lists their [access tokens](../ai-and-api/access-tokens.md).
 

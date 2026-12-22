@@ -327,8 +327,11 @@ The result also has these methods. Every call asks the policy, follows the form'
 | `check_create`, `check_update`, `check_delete`, `check_run` | Tell whether the call would work, without changing anything. |
 | `schema` | List the fields, filters and actions that this user has. |
 
+::::
+
 ### Looking up what a panel has
 
+::::rust
 Other methods tell you what the panel holds. This example lists its resources, and leaves out the stock report when the plugin isn't there:
 
 ::include[../../rust/examples/shop/docs/panels/src/configuration.rs#reference/panel-methods/lookup]{meta='title="src/reports.rs"'}
