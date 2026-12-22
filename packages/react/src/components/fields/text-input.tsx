@@ -117,11 +117,11 @@ export function TextInputField(props: FieldProps<TextInput>) {
         'aria-invalid': !!error,
         'aria-describedby': ariaDescribedBy,
     };
-    const copy = copyable && !isPassword && (
+    const copies = !!copyable && !isPassword;
+    const copy = copies && value != null && value !== '' && (
         <InputGroupButton
             size="icon-xs"
             aria-label={t('table.copy', { label: component.label })}
-            disabled={value == null || value === ''}
             onClick={() => copyText(textOf(value), t)}
         >
             <CopyIcon />
@@ -158,7 +158,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            {prefixText || suffixText || prefixIcon || suffixIcon || revealable || copy || hasActions ? (
+            {prefixText || suffixText || prefixIcon || suffixIcon || revealable || copies || hasActions ? (
                 group(
                     <>
                         {(prefixText || prefixIcon) && (

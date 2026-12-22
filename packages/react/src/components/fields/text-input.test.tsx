@@ -290,7 +290,7 @@ describe("TextInputField's details", () => {
         ]);
     });
 
-    it('copies its value with the button after it, which an empty input disables', async () => {
+    it('copies its value with the button after it, which an empty input leaves out', async () => {
         const writeText = vi.fn(async () => {});
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
         const component = { ...base, copyable: true };
@@ -301,8 +301,10 @@ describe("TextInputField's details", () => {
             expect(toast).toHaveBeenCalledWith({ status: 'success', title: 'Copied to the clipboard' }),
         );
         expect(writeText).toHaveBeenCalledWith('hlg_123');
+        const input = screen.getByLabelText('Title');
         set('');
-        expect(copy).toHaveProperty('disabled', true);
+        expect(screen.queryByRole('button', { name: 'Copy Title' })).toBeNull();
+        expect(screen.getByLabelText('Title')).toBe(input);
     });
 
     it('shows a text prefix and suffix on muted add-ons', () => {
