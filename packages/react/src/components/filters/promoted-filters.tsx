@@ -26,17 +26,20 @@ export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }
                 <Button
                     key={filter.name}
                     variant="outline"
-                    className={cn('h-control aria-pressed:bg-muted aria-pressed:selected-segment', controlSurface)}
+                    className={cn(
+                        'h-control min-w-0 shrink aria-pressed:selected-segment aria-pressed:bg-muted dark:aria-pressed:bg-input/50',
+                        controlSurface,
+                    )}
                     aria-pressed={isOn}
                     onClick={() => change(filter.name, isOn ? undefined : '1')}
                 >
-                    {filter.label}
+                    <span className="truncate">{filter.label}</span>
                 </Button>
             );
         }
         const label = value === undefined ? filter.label : indicatorOf(filter, value, labels[filter.name] ?? {}, t);
         return (
-            <ButtonGroup key={filter.name} aria-label={filter.label}>
+            <ButtonGroup key={filter.name} aria-label={filter.label} className="min-w-0">
                 <QuickFilter
                     filter={filter}
                     value={value}
@@ -45,7 +48,7 @@ export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }
                     optionsUrl={optionsUrl}
                     label={label}
                     trigger={
-                        <Button variant="outline" className={cn('h-control max-w-48', controlSurface)}>
+                        <Button variant="outline" className={cn('h-control max-w-48 min-w-0 shrink', controlSurface)}>
                             <span className="truncate">{label}</span>
                             <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
                         </Button>

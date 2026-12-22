@@ -139,10 +139,5 @@
             "shipped_at": null,
             "gift_wrap": false
         }
-    ],
-    "props": {
-        "press": [
-            "Status"
-        ]
-    }
+    ]
 }

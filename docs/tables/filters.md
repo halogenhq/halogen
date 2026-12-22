@@ -297,7 +297,7 @@ Filters before or after the table stay in view while the page scrolls. A collaps
 
 A filter that your team uses all day may have a button of its own next to the search. Use :rust[`promoted`]:go[`Promoted`] on it:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/promoted]{meta='title="src/admin/resources/orders.rs" preview="A Status button beside the Filters button, open on its choices."'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/promoted]{meta='title="src/admin/resources/orders.rs" preview="A Status button between the search and the Filters button."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/promoted]{meta='title="admin/orders.go"'}
 

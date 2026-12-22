@@ -81,7 +81,7 @@ export function FilterIndicators({
         return shown.map(({ place, ...chip }) => ({
             ...chip,
             key: `${filter.name}-${place}`,
-            className: isShownAbove(filter) ? '@4xl/list:hidden' : undefined,
+            className: isShownAbove(filter) ? '@3xl/list:hidden' : undefined,
             editor: isOnOff(filter) ? undefined : (
                 <QuickFilter
                     filter={filter}
@@ -127,7 +127,7 @@ export function FilterIndicators({
     return (
         <FilterChips
             chips={chips}
-            className={chips.every(({ className }) => className) ? '@4xl/list:hidden' : undefined}
+            className={chips.every(({ className }) => className) ? '@3xl/list:hidden' : undefined}
         >
             {addable.length > 0 && (
                 <AddFilterMenu

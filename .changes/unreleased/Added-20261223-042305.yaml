@@ -1,3 +1,3 @@
 kind: Added
-body: `promoted` (`Promoted` in Go) gives up to three of a table's filters a button beside the search, which applies at once.
+body: A filter with `promoted` (`Promoted` in Go) has a button of its own beside the list's search, which applies at once. A table takes up to three.
 time: 2026-12-23T04:23:00.000000+07:00

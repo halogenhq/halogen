@@ -232,7 +232,7 @@ export function ListToolbar({
                                 />
                             )}
                             {!selecting && filters && promoted.length > 0 && (
-                                <div className="hidden shrink-0 items-center gap-2 @4xl/list:flex">
+                                <div className="hidden min-w-0 items-center gap-2 @3xl/list:flex">
                                     <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-24" />}>
                                         <PromotedFilters {...filters} filters={promoted} />
                                     </Suspense>
