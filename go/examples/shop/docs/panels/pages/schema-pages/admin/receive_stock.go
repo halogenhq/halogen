@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/panels/pages.md.
+// Package admin holds the samples for docs/panels/custom-pages.md.
 package admin
 
 //#region panels/pages/2

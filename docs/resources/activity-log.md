@@ -1,124 +1,225 @@
 ---
-title: Activity log
-description: Record panel activity and restrict access to a record's timeline.
+title: Activity Log
+description: Keep a history of who changed each record, show it on the record's page and restore earlier values.
 type: how-to
 related:
   - resources/lifecycle-hooks
-  - resources/soft-deletes
+  - resources/viewing-records
   - reference/events
-  - test-and-deploy/workers
+  - production/queues-and-files
 ---
 
-The activity log shows who changed a record, which values changed and where the write came from.
+## Introduction
 
-## Define log storage
+The activity log records what your team does in the panel. Each entry says who changed a record, when, and which values they changed. The history of an order appears as a timeline on its View page, so your team can answer "who changed this total?" without asking around.
 
-Run `laravel halogen:install --activity-log`.
+The log covers these events:
+
+- creating, updating, deleting and restoring a record
+- saving a [page with a form](../panels/custom-pages.md)
+- running an action, on a record or on a whole page
+- starting and finishing an import, and downloading an export
+- failing to delete the files of a record that's gone
+- signing in, signing out, resetting a password and deleting an account
+- being refused access, if the user is signed in
+
+If a write is inside a database transaction, its entry is too. When the write is undone, no entry remains.
+
+## Setting up the log
+
+The entries need a table. Run the installer:
+
+```sh
+laravel halogen:install --activity-log
+```
 
 :::rust
-The installer writes the `ActivityEntry` model and the migration for `activity_log`. Run `laravel migrate`.
+It writes a migration and the `ActivityEntry` model. Run `laravel migrate` to create the table. The model derives `ActivityLogStore`, which tells Halogen how to store an entry:
 :::
 
 :::go
-Add the migration entry the installer prints to `All` in `database/migrations/migrations.go`. Run `laravel migrate` and point the store at the migrated table.
+It prints a migration. Add it to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then create the log with the table's name:
 :::
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/1]{meta='title="src/models/activity_entry.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/activity-log/admin/activity_log.go#resources/activity-log/1]{meta='title="admin/activity_log.go"'}
 
-## Register storage and access
+Then turn it on for the panel using :rust[`activity_log`]:go[`ActivityLog`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/2]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/activity-log/admin/panel.go#resources/activity-log/2]{meta='title="admin/panel.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Store | `activity_log` | `ActivityLog` | Record panel events and show timelines on View. |
-| Activity page | `activity_log_page` | `ActivityLogPage` | Require a panel ability to open the combined history. |
-| Retention | `activity_log_retention` | `ActivityLogRetention` | Set a positive age for pruning entries. |
-| Opt out | `without_activity_log` | `WithoutActivityLog` | Exclude a resource or schema page from the log. |
-| Timeline | `view_activity` | `ViewActivity` | Restrict history beyond permission to view the record. |
+The other two methods are optional. One adds [a page with every entry](#adding-the-activity-page), and the other [deletes old entries](#deleting-old-entries). Call them after :rust[`activity_log`]:go[`ActivityLog`].
 
-Register the store before configuring the page or retention. Panels may share storage. Each reads its own entries. Run `laravel halogen:doctor` to check for a missing table.
+Several panels may share one table. Each panel only shows its own entries. If the table is missing, `laravel halogen:doctor` tells you.
 
-## Understand recorded events
+### Leaving a resource out
 
-An entry identifies its panel, actor and event. The resource slug and record key locate a record. A batch groups related writes. A tenant key keeps the entry with the tenant that wrote it. An origin can distinguish an API or assistant request from a panel visit.
+If a resource changes often and nobody needs its history, you may leave it out using :rust[`without_activity_log`]:go[`WithoutActivityLog`]:
 
-The panel logs record writes, action runs, import starts and finishes, and export downloads. It also records sign-ins, sign-outs, password resets and access denials with an actor. A write inside a transaction commits or rolls back together with its entry.
+::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/without]{meta='title="src/admin/resources/categories.rs"'}
 
-An action without a record uses the resource or page slug when available. A user menu action has neither. A schema page save uses the page slug. A change to a record through a [record page](record-pages.md) appears in the record's history.
+::include[../../go/examples/shop/docs/resources/activity-log/restorable/orders.go#resources/activity-log/without]{meta='title="admin/categories.go"'}
 
-## Record what an action changed [#record-an-actions-own-changes]
+A [page with a form](../panels/custom-pages.md) has the same option.
 
-Shop stores a product's reorder point separately. Report the old and saved values from the action handler with :rust[`action::changed`]:go[`action.Changed`]. Construct the change with :rust[`ActionChange::new`]:go[`action.NewChange`]. Give the change a label that readers can recognize.
+## Deciding who can read a record's history
 
-::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/reorder-point]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/resources/activity-log/reorder/set_reorder_point.go#resources/activity-log/reorder-point]{meta='title="admin/set_reorder_point.go"'}
-
-A bulk action reports each record's changes separately. These values appear beside the form changes.
-
-## Keep a secret out of the log [#keep-a-secret-out]
-
-The log redacts model columns excluded from serialization. On record and schema pages, bind sensitive fields to :rust[`Secret`]:go[`form.Secret`] or configure a :rust[`password`]:go[`Password`] input. Mark a change you report yourself with :rust[`ActionChange::secret`]:go[`Change.Secret`].
-
-:::warning
-Everyone who can read an entry can read the values an action reports unless you mark them secret.
-:::
-
-## Authorize record history
-
-The timeline follows View access unless you add a separate ability. Halogen checks which fields the reader may see when reading history, including older entries.
+By default, everyone who can view a record can read its timeline. You may ask for another permission by adding :rust[`view_activity`]:go[a `ViewActivity` ability] to the policy:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/3]{meta='title="src/models/order.rs"'}
 
-::include[../../go/examples/shop/docs/resources/activity-log/policies/activity.go#resources/activity-log/3]{meta='title="policies/policies.go"'}
+::include[../../go/examples/shop/docs/resources/activity-log/policies/activity.go#resources/activity-log/3]{meta='title="policies/activity.go"'}
 
-## Expose the Activity page
+:::go
+Then add it to the resource's `Policy` as `ViewActivity: policies.ViewOrderActivity`. The rule has no effect until you do.
+:::
 
-Add a navigation item with :rust[`navigation_item`]:go[`NavigationItems`]. Apply the page ability to the item with :rust[`visible_for`]:go[`VisibleFor`].
+If a field is hidden from the reader, the timeline hides its changes too. Halogen checks this when it shows an entry, so a stricter rule also covers older entries.
 
-::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/4]{meta='title="src/admin/mod.rs"'}
+## Recording more changes
 
-::include[../../go/examples/shop/docs/resources/activity-log/sales/panel.go#resources/activity-log/4]{meta='title="admin/panel.go"'}
+### Recording what an action changed [#record-an-actions-own-changes]
 
-Page access alone doesn't grant access to every entry. Readers must be able to list the resource and reach and view an existing record. A deleted record's history requires list access. A [record store](record-stores.md) must distinguish missing records from inaccessible ones. Schema page entries require access to that page.
+The log records that an action ran, but it can't see what your code wrote outside the record's own columns. In this example, a product's reorder point is in another table. Report the change from the handler using :rust[`action::changed`]:go[`action.Changed`]:
 
-## Link to one member's entries
+::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/reorder-point]{meta='title="src/admin/actions/set_reorder_point.rs"'}
 
-Build an actor filter with :rust[`ActivityUrl::new().actor(user)` and call `url` or `url_in`]:go[`ActivityURL` or `ActivityURLIn`]. The filter leaves the reader's permissions intact.
+::include[../../go/examples/shop/docs/resources/activity-log/reorder/set_reorder_point.go#resources/activity-log/reorder-point]{meta='title="admin/set_reorder_point.go"'}
 
-::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/6]{meta='title="src/admin/mod.rs"'}
+:rust[`ActionChange::new`]:go[`action.NewChange`] takes a name, a label for the reader, and the values before and after. It only works while an action runs on a record. A bulk action reports the changes of each record in turn.
 
-::include[../../go/examples/shop/docs/resources/activity-log/changes/panel.go#resources/activity-log/6]{meta='title="admin/panel.go"'}
+### Keeping a secret out of the log [#keep-a-secret-out]
 
-## Record background work
+The log masks a column that the model leaves out of its JSON, and the value of a password field. If another field on a page holds a secret, bind it to :rust[`Secret`]:go[`form.Secret`].
 
-A job that writes directly must log its own event. Use :rust[`ActivityLogStore::record`]:go[`ActivityLog.Record`] with the actor and panel. Preserve the origin when available. Pass the tenant key too when the work belongs to a tenant.
+Halogen can't tell whether a change you report is private. Mark it using :rust[`secret`]:go[`Secret`]:
+
+::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/secret]{meta='title="src/admin/actions/rotate_api_key.rs"'}
+
+::include[../../go/examples/shop/docs/resources/activity-log/reorder/rotate_key.go#resources/activity-log/secret]{meta='title="admin/rotate_api_key.go"'}
+
+The entry then says that the key changed, without either value.
+
+:::warning
+Everyone who can read the timeline can read a reported value that isn't marked as a secret.
+:::
+
+### Recording work outside the panel
+
+A queued job writes without the panel, so it records its own entry. Call :rust[`ActivityEntry::record`]:go[`ActivityLog.Record`] with the panel, the record and the person who started the work:
 
 ::include[../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/7]{meta='title="src/jobs/request_product_index.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/activity-log/admin/request_product_index.go#resources/activity-log/7]{meta='title="admin/request_product_index.go"'}
 
-## Prune and verify history
+If the panel has [tenants](../users/tenancy.md), pass the tenant's key too. Otherwise, its members won't see the entry.
 
-Without retention the log keeps every entry. Run [`halogen:prune`](../test-and-deploy/workers.md#schedule-halogenprune) to remove expired entries.
+## Restoring an earlier value
+
+Your team may put back a value from the timeline. Turn this on for a resource using :rust[`restorable`]:go[`Restorable`]:
+
+::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/restorable]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/resources/activity-log/restorable/orders.go#resources/activity-log/restorable]{meta='title="admin/orders.go"'}
+
+A user who can update the order then sees **Restore** beside an entry, for one field or for all of them. The entry must hold an earlier value that can be put back. Creating or deleting a record leaves none. A preview compares the earlier values with the current ones, and your team chooses which to put back.
+
+Restoring is a normal save. It needs permission to update the record, and it runs the validation and the [hooks](lifecycle-hooks.md). If someone edits the record after the preview opens, your team has to open it again. The restore becomes an entry of its own, which links to the entry it came from.
+
+Some values can't be restored:
+
+- a field that isn't on the Edit form any more, or that the user can't edit
+- a masked value
+- a file or a link to another record
+- a change that an action reported, since it isn't a form field
+
+For a translated field, only the language that changed is restored.
+
+A resource needs its log for this. If you also call :rust[`without_activity_log`]:go[`WithoutActivityLog`], :rust[the code doesn't compile]:go[the panel doesn't start].
+
+## Adding the Activity page
+
+The Activity page lists the entries of every resource in the panel. Pass an ability to :rust[`activity_log_page`]:go[`ActivityLogPage`] to add it, as the setup above does. Then link to it from the sidebar:
+
+::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/4]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/resources/activity-log/sales/panel.go#resources/activity-log/4]{meta='title="admin/panel.go"'}
 
 :::rust
-Schedule the command hourly.
+`NavigationItem::activity` takes the page's label and icon. It only appears to the people that the page's ability allows.
 :::
 
 :::go
-The panel schedules pruning hourly. Run the application's scheduler.
+The item is a normal link, so pass the page's ability to `VisibleFor`. Otherwise, everyone sees a link that some of them can't open.
+:::
+
+Opening the page doesn't reveal everything on it. A reader only sees an entry if they may list the resource and view its record. For a deleted record, permission to list the resource is enough. For a page with a form, they need access to that page.
+
+A [custom data source](custom-data-sources.md) must be able to tell a deleted record from a private one. If it can't, the page leaves those entries out.
+
+### Linking to one person's entries
+
+You may link to the page with a filter for one person using :rust[`ActivityUrl`]:go[`ActivityURL`]. This example gives each admin a link to their own changes:
+
+::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/6]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/resources/activity-log/changes/panel.go#resources/activity-log/6]{meta='title="admin/panel.go"'}
+
+:rust[Pass a user to `actor` to show their entries, and call it again to include another person. Then `url` returns the address in this panel. If the page is in another panel, call `url_in` with that panel's type, as in `url_in::<Write>()`.]:go[Pass more people to include their entries too. Use `ActivityURLIn` to link to another panel's page.]
+
+## Deleting old entries
+
+By default, the log keeps every entry. You may set how long to keep them using :rust[`activity_log_retention`]:go[`ActivityLogRetention`], as in the setup above. The length of time must be more than zero. The [`halogen:prune`](../production/queues-and-files.md#schedule-halogenprune) command then deletes older ones.
+
+:::rust
+Run the command every hour from your application's schedule:
+:::
+
+:::go
+The panel adds this command to your schedule and runs it every hour. You only need to run the scheduler.
 :::
 
 ::include[../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/8]{meta='title="src/schedule.rs"'}
 
-Check the actor and the changed values after a staff member edits an order.
+## Testing the log
+
+A test may check who made a change and which field it was:
 
 ::include[../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/9]{meta='title="tests/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/activity-log/tests/orders_test.go#resources/activity-log/9]{meta='title="tests/orders_test.go"'}
+
+## What an entry holds
+
+An entry has more than the change itself, which helps if you read the table yourself:
+
+| Part | Holds |
+|---|---|
+| Panel, resource and record key | Where the record is. A page with a form has its own name in place of the resource. An action without a record has only the resource or the page. An action of the whole panel has neither. |
+| Actor | The person who made the change. |
+| Origin | Whether the change came from the panel, the API, the assistant or an MCP client. |
+| Batch | A key shared by the entries of one bulk action. |
+| Tenant | The tenant in which the change was made. |
+| Changes | Each field with its value before and after. |
+
+## Available methods
+
+These methods keep the log and decide who reads it.
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Log | `activity_log`, `ActivityLogStore` | `ActivityLog`, `activitylog.New` | Record events and show timelines. |
+| Page | `activity_log_page` | `ActivityLogPage` | Add a page with every entry. |
+| Age | `activity_log_retention` | `ActivityLogRetention` | Set how long entries are kept. |
+| Off | `without_activity_log` | `WithoutActivityLog` | Leave out a resource or a page. |
+| Permission | `view_activity` | `ViewActivity` | Decide who reads a record's timeline. |
+| Page link | `NavigationItem::activity` | `NewItem`, `VisibleFor` | Link to the page from the sidebar. |
+| Page address | `ActivityUrl`, `actor`, `url`, `url_in` | `ActivityURL`, `ActivityURLIn` | Link to the entries of some people. |
+| Restore | `restorable` | `Restorable` | Let your team put back earlier values. |
+| Action's change | `action::changed`, `ActionChange::new` | `action.Changed`, `action.NewChange` | Report a value that an action wrote. |
+| Secret | `ActionChange::secret` | `Change.Secret` | Hide the values of a reported change. |
+| Own entry | `ActivityLogStore::record` | `Log.Record` | Record work outside the panel. |
+| Link | `ActivityUrl`, `NavigationItem::activity` | `ActivityURL`, `ActivityURLIn` | Link to the Activity page. |

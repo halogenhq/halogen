@@ -1,6 +1,5 @@
 package admin
 
-//#region actions/bulk-actions/1
 import (
 	"context"
 
@@ -16,7 +15,8 @@ import (
 )
 
 // MarkSelectedAsShipped hands every selected order that is still open to the
-// carrier, and skips the others.
+// carrier, and skips the others. The selected rows show the orders shipped at
+// once, while the server writes them.
 type MarkSelectedAsShipped struct{}
 
 // Definition labels the action as the row's, and clears the selection once
@@ -24,7 +24,8 @@ type MarkSelectedAsShipped struct{}
 func (MarkSelectedAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
 	return d.Label("Mark as shipped").
 		Icon(schema.IconTruck).
-		DeselectRecordsAfterCompletion()
+		DeselectRecordsAfterCompletion().
+		Optimistic(shipped)
 }
 
 // Authorize lets the team ship an open order.
@@ -41,15 +42,17 @@ func ship(ctx context.Context, order *models.Order) error {
 	return model.Update(ctx, order, db.Values{"status": models.OrderStatusShipped, "shipped_at": date.Now(ctx).UTC()})
 }
 
-//#endregion actions/bulk-actions/1
+func shipped(order *models.Order) *action.RowPatch {
+	return action.NewRowPatch().Set(&order.Status, models.OrderStatusShipped)
+}
 
-// MarkAsShipped hands a pending or processing order to the carrier, from its
-// row.
+// MarkAsShipped hands a pending or processing order to the carrier. The row
+// shows it shipped at once, while the server writes it.
 type MarkAsShipped struct{}
 
 // Definition shows the action with a truck.
 func (MarkAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Icon(schema.IconTruck)
+	return d.Icon(schema.IconTruck).Optimistic(shipped)
 }
 
 // Authorize lets the team ship an open order.

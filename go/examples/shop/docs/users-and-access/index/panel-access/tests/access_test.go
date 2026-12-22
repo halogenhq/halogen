@@ -1,4 +1,4 @@
-// Package tests holds the tests for docs/users-and-access/index.md.
+// Package tests holds the tests for docs/users/index.md.
 package tests
 
 //#region users-and-access/index/panel-access-7
@@ -18,8 +18,8 @@ func TestTheWholeTeamOpensThePanel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&staff).Get("/admin/products").AssertOK()
-	client.Get("/admin/products").AssertRedirect("/admin/login")
+	client.ActingAs(&staff).Get("/admin/orders").AssertOK()
+	client.Get("/admin/orders").AssertRedirect("/admin/login")
 }
 
 //#endregion users-and-access/index/panel-access-7

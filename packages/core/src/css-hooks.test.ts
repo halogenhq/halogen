@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHART_LABELS_HOOK, CSS_HOOKS, HOOK_STATE, type CssHook } from './css-hooks';
 
-const page = readFileSync(new URL('../../../docs/shared/design-tokens.md', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../../../docs/customization/design-tokens.md', import.meta.url), 'utf8');
 
 // The words in backticks of a table's cell on the reference page.
 const words = (cell = '') => [...cell.matchAll(/`([^`]+)`/g)].map(([, word]) => word);

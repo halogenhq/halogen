@@ -1,64 +1,20 @@
-// Package admin holds the forms/checkbox-list examples for Go Shop.
+// Package admin holds the samples of the page "Radio" (docs/forms/radio.md).
 package admin
 
-//#region forms/checkbox-list/radio-1
 import (
 	"context"
 
 	"go.laravel.com/auth"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
-
-var shippingMethods = []models.ShippingMethod{
-	models.ShippingMethodStandard, models.ShippingMethodExpress, models.ShippingMethodPickup,
-}
-
-func shippingDescriptions() map[string]string {
-	descriptions := make(map[string]string)
-	for _, method := range shippingMethods {
-		descriptions[string(method)] = method.Description()
-	}
-	return descriptions
-}
-
-// Orders returns the shop's order resource.
-func Orders() *halogen.Resource[models.Order, models.User] {
-	return panels.NewResource[models.Order]().
-		Policy(halogen.Policy[models.Order, models.User]{
-			ViewAny: policies.ViewAnyOrders,
-			Create:  policies.CreateOrder,
-			Update:  policies.UpdateOrder,
-			Delete:  policies.DeleteOrder,
-		}).
-		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
-		Form(func(o *models.Order) *form.Form {
-			return form.New(
-				form.NewTextInput(&o.Number).Required().MaxLength(20).Unique(),
-				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Required(),
-				form.NewTextInput(&o.Total).Prefix("$").Required().MinValue(0),
-				form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100),
-				form.NewDateTimePicker(&o.PlacedAt).Required(),
-				form.NewRadio(&o.ShippingMethod).EnumOptions(shippingMethods...).Descriptions(shippingDescriptions()).
-					Default(models.ShippingMethodStandard),
-			)
-		}).
-		Table(func(o *models.Order) *table.Table {
-			return table.New(table.NewTextColumn(&o.Number).Searchable())
-		})
-}
-
-//#endregion forms/checkbox-list/radio-1
 
 //#region forms/checkbox-list/radio-3
 
-// Rates builds the order form.
+// Rates offers two methods, each with its price.
 func Rates(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.ShippingMethod).Options(
@@ -72,7 +28,11 @@ func Rates(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/radio-4
 
-// Shipping builds the order form.
+var shippingMethods = []models.ShippingMethod{
+	models.ShippingMethodStandard, models.ShippingMethodExpress, models.ShippingMethodPickup,
+}
+
+// Shipping offers every shipping method.
 func Shipping(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.ShippingMethod).EnumOptions(shippingMethods...),
@@ -83,7 +43,7 @@ func Shipping(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/radio-5
 
-// Wrapping builds the order form.
+// Wrapping asks whether the order is a gift.
 func Wrapping(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.GiftWrap).Boolean().Label("Gift wrap").Inline(),
@@ -92,9 +52,22 @@ func Wrapping(o *models.Order) *form.Form {
 
 //#endregion forms/checkbox-list/radio-5
 
+//#region forms/checkbox-list/radio-default
+
+// StandardFirst ships an order by the standard method unless told otherwise.
+func StandardFirst(o *models.Order) *form.Form {
+	return form.New(
+		form.NewRadio(&o.ShippingMethod).EnumOptions(shippingMethods...).
+			Default(models.ShippingMethodStandard),
+	)
+}
+
+//#endregion forms/checkbox-list/radio-default
+
 //#region forms/checkbox-list/radio-6
 
-// Counter builds the order form.
+// Counter starts a staff member on pickup, since they take the phone
+// orders at the counter.
 func Counter(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.ShippingMethod).EnumOptions(shippingMethods...).
@@ -111,7 +84,15 @@ func Counter(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/radio-7
 
-// DeliveryTimes builds the order form.
+func shippingDescriptions() map[string]string {
+	descriptions := make(map[string]string)
+	for _, method := range shippingMethods {
+		descriptions[string(method)] = method.Description()
+	}
+	return descriptions
+}
+
+// DeliveryTimes says how long each method takes.
 func DeliveryTimes(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.ShippingMethod).EnumOptions(shippingMethods...).Descriptions(shippingDescriptions()),
@@ -122,7 +103,7 @@ func DeliveryTimes(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/radio-8
 
-// DeliveryOnly builds the order form.
+// DeliveryOnly takes no pickup while the counter is closed.
 func DeliveryOnly(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.ShippingMethod).EnumOptions(shippingMethods...).
@@ -134,7 +115,7 @@ func DeliveryOnly(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/radio-9
 
-// SingleRow builds the order form.
+// SingleRow shows the methods beside each other.
 func SingleRow(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.ShippingMethod).EnumOptions(shippingMethods...).Inline(),
@@ -145,7 +126,7 @@ func SingleRow(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/radio-10
 
-// StatusColumns builds the order form.
+// StatusColumns shows the statuses in two columns.
 func StatusColumns(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.Status).EnumOptions(models.OrderStatuses...).Columns(2),
@@ -156,7 +137,7 @@ func StatusColumns(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/radio-11
 
-// DownColumns builds the order form.
+// DownColumns fills the first column before the second.
 func DownColumns(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.Status).EnumOptions(models.OrderStatuses...).
@@ -165,5 +146,3 @@ func DownColumns(o *models.Order) *form.Form {
 }
 
 //#endregion forms/checkbox-list/radio-11
-
-var panels = halogen.For[models.User]()

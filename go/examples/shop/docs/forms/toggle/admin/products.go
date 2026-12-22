@@ -2,47 +2,24 @@
 // (docs/forms/toggle.md) that a panel's package holds.
 package admin
 
-//#region forms/toggle/1
 import (
 	"context"
 
 	"go.laravel.com/auth"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
 
-// Products is the catalog, whose form says whether the store's home page
-// features a product.
-func Products() *halogen.Resource[models.Product, models.User] {
-	return panels.NewResource[models.Product]().
-		Policy(halogen.Policy[models.Product, models.User]{
-			ViewAny: policies.ViewAnyProducts,
-			Create:  policies.CreateProduct,
-			Update:  policies.UpdateProduct,
-			Delete:  policies.DeleteProduct,
-		}).
-		Form(func(p *models.Product) *form.Form {
-			return form.New(
-				form.NewTextInput(&p.Name).Required().MaxLength(255),
-				form.NewTextInput(&p.Slug).
-					DeriveFrom(&p.Name, schema.DeriveTransformSlug).
-					Required().
-					Unique(),
-				form.NewTextInput(&p.SKU).Label("SKU").Required().MaxLength(32).Unique(),
-				form.NewTextInput(&p.Price).Prefix("$").Required().MinValue(0),
-				form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id").Required(),
-				form.NewToggle(&p.Featured).HelperText("Shown on the store's home page."),
-			)
-		}).
-		Table(func(p *models.Product) *table.Table {
-			return table.New(table.NewTextColumn(&p.Name).Searchable())
-		})
+//#region forms/toggle/1
+
+// FeaturedHelpForm says where the store shows a featured product.
+func FeaturedHelpForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewToggle(&p.Featured).HelperText("Shown on the store's home page."),
+	)
 }
 
 //#endregion forms/toggle/1
@@ -107,4 +84,24 @@ func LabelAboveForm(p *models.Product) *form.Form {
 
 //#endregion forms/toggle/7
 
-var panels = halogen.For[models.User]()
+//#region forms/toggle/accepted
+
+// GiftDeskForm takes gift orders alone, which the desk wraps.
+func GiftDeskForm(o *models.Order) *form.Form {
+	return form.New(
+		form.NewToggle(&o.GiftWrap).Accepted(),
+	)
+}
+
+//#endregion forms/toggle/accepted
+
+//#region forms/toggle/declined
+
+// UnpicturedForm keeps a product off the home page until its photos are in.
+func UnpicturedForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewToggle(&p.Featured).Declined(),
+	)
+}
+
+//#endregion forms/toggle/declined

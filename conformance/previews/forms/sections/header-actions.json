@@ -1,0 +1,47 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Section",
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "name": "number",
+                        "label": "Number",
+                        "required": true,
+                        "prefix": "#"
+                    }
+                ],
+                "heading": "Order",
+                "headerActions": [
+                    {
+                        "name": "copy-number",
+                        "label": "Copy number",
+                        "requiresConfirmation": false,
+                        "transform": {
+                            "type": "copy",
+                            "field": "number"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "number": "10263",
+        "status": "shipped",
+        "total": "378.00",
+        "customer_id": 2,
+        "shipping_country": "United States"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

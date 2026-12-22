@@ -1,115 +1,224 @@
 ---
 title: Navigation
-description: Arrange resources, pages and links in groups, clusters and the user menu.
+description: Arrange the sidebar in groups and clusters, add your own links and counts, and customize the user menu.
 type: how-to
 related:
-  - panels/branding
+  - panels/appearance
   - panels/command-palette
   - resources/labels-and-urls
-  - users-and-access/profile
+  - users/profile
 filament: Navigation
 api:
   rust: halogen::NavigationItem
   go: halogenhq.dev/halogen/navigation.Item
 ---
 
-Group destinations by the work people do, such as taking orders or managing the catalog.
+## Introduction
+
+By default, every resource, page and dashboard you register gets an item in the sidebar. You don't need to write the menu yourself. A [nested resource](../resources/nested-resources.md) is the exception, because users reach it from its parent record. Users only see the items they may open, because Halogen asks each page's policy first.
+
+As the menu grows, you may put related items in groups. Name the groups on the panel using the :rust[`navigation_groups`]:go[`NavigationGroups`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/groups/panel.go#panels/navigation/1]{meta='title="admin/panel.go"'}
 
-## Order groups and items [#declare-navigation-groups]
+A resource joins a group with its own :rust[`navigation_group`]:go[`NavigationGroup`] option. This page starts with the groups, then shows how to add links, counts and nested items.
 
-Ungrouped items lead. Declared groups follow in order, then groups named only by their items. Within each group, numbered items come first, lowest first.
+## Grouping items [#declare-navigation-groups]
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Groups | `navigation_groups`, `navigation_group` | `NavigationGroups` | Sets order and group defaults. |
-| Group controls | `icon`, `collapsible`, `collapsed` | `Icon`, `Collapsible`, `Collapsed` | Adds a symbol, allows folding or starts folded. |
-| Links | `navigation_item` | `NavigationItems` | Adds a link or replaces a destination's item. |
-| Destination | `url`, `url_with` | `URL`, `URLFunc` | Uses a fixed address or builds one per user. |
-| Separate tab | `open_url_in_new_tab` | `OpenURLInNewTab` | Leaves the panel open. |
-| Placement | `group`, `sort`, `parent_item` | `Group`, `Sort`, `ParentItem` | Places a link within a group. |
-| Icons | `icon`, `active_icon` | `Icon`, `ActiveIcon` | Distinguishes the open destination. |
-| Visibility | `visible_for` | `VisibleFor` | Checks an ability before showing the link. |
-| Count | `badge_with` | `BadgeFunc` | Loads a badge after the page appears. |
-| Per-user tree | `navigation_with` | `NavigationFunc` | Replaces automatic navigation. |
-| Top bar | `top_navigation` | `TopNavigation` | Turns groups into menus on wide screens. |
-| Hide navigation | `without_navigation` | `WithoutNavigation` | Leaves routes accessible. |
-| Hide top bar | `without_topbar` | `WithoutTopbar` | Moves account controls to the sidebar. |
+Items without a group come first in the sidebar. The groups follow in the order you name them. A group that you didn't name on the panel, but that an item uses, comes last.
 
-Choose at most one of the last three options. Use [layout settings](branding.md#layout) to control when the sidebar folds.
+:::rust
+The groups in this example are an enum, so a misspelt group doesn't compile. You may also use plain text. To add one group at a time, use `navigation_group`.
+:::
 
-## Add a shortcut and a count
+An :rust[`icon`]:go[`Icon`] represents the group when the sidebar is collapsed. When the sidebar is open, you see the icon of each item instead.
 
-Check the create ability on the order shortcut. Its destination still checks access.
+### Folding a group
 
-::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/2]{meta='title="src/admin/mod.rs"'}
+The :rust[`collapsible`]:go[`Collapsible`] method lets users fold a group away, and their browser remembers it. If a group is rarely used, you may fold it from the start using :rust[`collapsed`]:go[`Collapsed`]:
 
-::include[../../go/examples/shop/docs/panels/navigation/items/panel.go#panels/navigation/2]{meta='title="admin/panel.go"'}
+::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/collapsed-group]{meta='title="src/admin/mod.rs"'}
 
-Count pending orders through the resource's scoped query. Return :rust[`None`]:go[`nil`] for zero.
+::include[../../go/examples/shop/docs/panels/navigation/options/panel.go#panels/navigation/collapsed-group]{meta='title="admin/panel.go"'}
 
-::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/3]{meta='title="src/admin/resources/orders.rs"'}
+## Arranging the items
 
-::include[../../go/examples/shop/docs/panels/navigation/badge/orders.go#panels/navigation/3]{meta='title="admin/orders.go"'}
-
-On a resource, use :rust[`navigation_label`, `navigation_icon`, `navigation_active_icon`, `navigation_group`, `navigation_sort` and `navigation_badge`]:go[`NavigationLabel`, `NavigationIcon`, `NavigationActiveIcon`, `NavigationGroup`, `NavigationSort` and `NavigationBadgeFunc`]. Hide its item with :rust[`navigation = false`]:go[`WithoutNavigation`].
-
-## Nest an item under another
-
-Use :rust[`navigation_parent_item`]:go[`NavigationParentItem`] on a resource or set the parent on a replacement item. The parent must belong to the same group and can't itself be a child. Register each destination once. A visible child moves into the group when its parent is hidden.
+Each resource decides how its own item looks and where it goes. You may set these options on the resource:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/4]{meta='title="src/admin/resources/categories.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/parent/categories.go#panels/navigation/4]{meta='title="admin/categories.go"'}
 
+- :rust[`navigation_label`]:go[`NavigationLabel`] changes the text, which is otherwise the plural name of the resource.
+- :rust[`navigation_icon`]:go[`NavigationIcon`] sets the icon, and :rust[`navigation_active_icon`]:go[`NavigationActiveIcon`] sets another one for when the page is open.
+- :rust[`navigation_group`]:go[`NavigationGroup`] puts the item in a group.
+- :rust[`navigation_sort`]:go[`NavigationSort`] sets its place in the group. Lower numbers come first, and items without a number come last.
+
+:rust[A page has the same options.]:go[A page has the same options, except `NavigationActiveIcon` and `NavigationParentItem`. To set those, [replace the page's item](#changing-an-existing-item).] If you don't want an item at all, use :rust[`navigation = false`]:go[`WithoutNavigation`]. The page stays available to anyone who has its link and may open it.
+
+### Showing a count
+
+You may show a number beside an item, such as how many orders wait for payment. Return a badge from :rust[`navigation_badge`]:go[`NavigationBadgeFunc`], or :rust[`None`]:go[`nil`] to show nothing:
+
+::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/3]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/panels/navigation/badge/orders.go#panels/navigation/3]{meta='title="admin/orders.go"'}
+
+Start the query from the resource's own scope, so that users only count the records they may see. The count loads after the page, so a slow query doesn't delay it. When the sidebar is collapsed, a dot takes the place of the number.
+
+:::rust
+A badge is in the primary color unless you call `color`. The text in `tooltip` appears when the user points at it.
+:::
+
+:::go
+A badge has a `Label`, a `Color` and a `Tooltip`, which appears when the user points at it.
+:::
+
+### Placing an item under another
+
+If a resource belongs to another one, you may show it below that item using :rust[`navigation_parent_item`]:go[`NavigationParentItem`]. The first example in this section does this, so **Categories** appears under **Products**.
+
+Both items must be in the same group, and there is only one level: a child can't have children. If a user may open the child but not its parent, the child takes the parent's place.
+
+## Adding your own links
+
+You may add any link to the sidebar using the :rust[`navigation_item`]:go[`NavigationItems`] method. In this example, one link opens the form that creates an order, and the other opens the store itself:
+
+::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/2]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/navigation/items/panel.go#panels/navigation/2]{meta='title="admin/panel.go"'}
+
+Use :rust[`url`]:go[`URL`] for a fixed address, and :rust[`url_with`]:go[`URLFunc`] for one that depends on the user or on a page of the panel. :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`] keeps the panel open.
+
+If only some users should see the link, pass a rule to :rust[`visible_for`]:go[`VisibleFor`]. This only hides the link. The page behind it needs a rule of its own.
+
+To place the link, use :rust[`group`]:go[`Group`] for its group, :rust[`sort`]:go[`Sort`] for its position in the group and :rust[`parent_item`]:go[`ParentItem`] to show it below another item. A link may also have a count, using :rust[`badge_with`]:go[`BadgeFunc`], and an :rust[`active_icon`]:go[`ActiveIcon`].
+
+### Changing an existing item
+
+Sometimes you want to change the item of a resource for one panel only. You may replace it with an item made from the resource:
+
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/5]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/parentitem/panel.go#panels/navigation/5]{meta='title="admin/panel.go"'}
 
-Replace an automatic item with :rust[`NavigationItem::resource`, `page` or `cluster`]:go[`navigation.NewResourceItem`, `NewPageItem` or `NewClusterItem`]. Use :rust[`items` and `group`]:go[`Items` and `Group`] to place items in a custom tree.
+You may do the same for a page with :rust[`NavigationItem::page`]:go[`navigation.NewPageItem`], or for a cluster with :rust[`NavigationItem::cluster`]:go[`navigation.NewClusterItem`]. The resource or page must be registered on the panel, and may have only one such item.
 
-To change the whole tree by role, build it from registered destinations. Their policies still apply.
+Your item keeps the label, icon and place of the original unless you change them. The original access rule always applies, and :rust[`visible_for`]:go[`VisibleFor`] may only hide the item from more users.
+
+:::rust
+`NavigationItem::activity` does this for the [activity log](../resources/activity-log.md).
+:::
+
+## Building the menu for each user
+
+If admins and staff need different menus, you may build the whole menu yourself using :rust[`navigation_with`]:go[`NavigationFunc`]. Your function receives the user:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/6]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/peruser/panel.go#panels/navigation/6]{meta='title="admin/panel.go"'}
 
-## Clusters
+Add items without a group using :rust[`items`]:go[`Items`], and a group with its items using :rust[`group`]:go[`Group`]. This replaces the automatic menu, so an item that you leave out doesn't appear. Policies still apply to the ones you add.
 
-Use a cluster for pages that share a URL prefix and their own navigation. Give it a title, slug and sidebar placement.
+## Moving the menu [#layout]
+
+### Showing the menu at the top
+
+If your panel has few pages, you may show the menu in the top bar using :rust[`top_navigation`]:go[`TopNavigation`]. Each group becomes a menu that opens:
+
+::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/top-navigation]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/navigation/options/panel.go#panels/navigation/top-navigation]{meta='title="admin/panel.go"'}
+
+On a small screen, the same items open from the side.
+
+### Hiding the top bar
+
+You may remove the top bar using :rust[`without_topbar`]:go[`WithoutTopbar`]. The user menu and the notification bell then move to the bottom of the sidebar, and the breadcrumbs to the top of the page:
+
+::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/without-topbar]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/navigation/options/panel.go#panels/navigation/without-topbar]{meta='title="admin/panel.go"'}
+
+### Hiding the menu
+
+A panel with a single page may not need a menu. You may remove it using :rust[`without_navigation`]:go[`WithoutNavigation`]. All pages keep their addresses:
+
+::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/without-navigation]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/navigation/options/panel.go#panels/navigation/without-navigation]{meta='title="admin/panel.go"'}
+
+You may use only one of these three methods, since each of them needs what another removes. To change the width of the sidebar or how it folds, read the [appearance page](appearance.md#layout).
+
+## Grouping pages in a cluster [#clusters]
+
+A cluster puts several pages behind one item in the sidebar. The pages share a part of their address, and each shows a small menu that leads to the others. For example, products and categories may live together under **Catalog**:
 
 ::include[../../rust/examples/shop/src/admin/clusters/catalog.rs#panels/navigation/clusters-1]{meta='title="src/admin/clusters/catalog.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/clusters/admin/catalog_cluster.go#panels/navigation/clusters-1]{meta='title="admin/catalog_cluster.go"'}
 
-Assign each member with :rust[`cluster`]:go[`Cluster`] and register it on the panel. The first member introduces the cluster. Opening `/admin/catalog` redirects to the first accessible member or returns `403`.
+:::rust
+The cluster's name and address come from the struct's name, so `CatalogCluster` gives **Catalog** at `catalog`. In the `cluster` attribute you may set `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort` and `breadcrumb`.
+:::
+
+:::go
+A cluster has a title, which also gives its slug. You may set `Slug`, `NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort` and `Breadcrumb`.
+:::
+
+Then tell each resource which cluster it belongs to, using :rust[`cluster`]:go[`Cluster`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/clusters-2]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/clusters/admin/products.go#panels/navigation/clusters-2]{meta='title="admin/products.go"'}
 
-A custom page or dashboard can join with a nonempty slug. :rust[Set `CLUSTER` on its `PanelPage`.] Keep the home dashboard outside clusters.
+Products are then at `/admin/catalog/products`. You don't register the cluster itself, because it appears with its first member. The members are in the order of their :rust[`navigation_sort`]:go[`NavigationSort`]. When someone opens `/admin/catalog`, they go to the first page they may see. If there is none, they get a `403` response.
+
+A member can't have a group, a parent item or an active icon, since its item isn't in the sidebar. A resource nested under another one can't join a cluster.
+
+### Adding a page to a cluster
+
+:::rust
+A [settings page](custom-pages.md) joins with `cluster` in its attribute. A page you draw yourself names the cluster in its `CLUSTER` constant:
+:::
+
+:::go
+A [page](custom-pages.md) or a dashboard joins with its `Cluster` method as well:
+:::
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/clusters-3]{meta='title="src/admin/pages/stock_count.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/clusters/admin/stock_count.go#panels/navigation/clusters-3]{meta='title="admin/stock_count.go"'}
 
-Set membership at registration when only one panel groups these pages together.
+The home dashboard can't join, because its address is the panel's own.
 
-::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/clusters-4]{meta='title="src/placement.rs"'}
+### Letting the application choose
+
+If you write a [plugin](../plugins/build-a-plugin.md), you don't know which cluster the application has. You may let it choose. Keep a :rust[`Placement`]:go[`halogen.Placement`] on the plugin, and pass it to what you register using :rust[`placement`]:go[the `Placement` method]:
+
+::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/clusters-4]{meta='title="src/admin/plugins/low_stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/clusters/plugins/low_stock.go#panels/navigation/clusters-4]{meta='title="admin/plugins/low_stock.go"'}
 
-Member links sort by navigation order. They can't have parent items or separate active icons. Set :rust[`sub_navigation_position`]:go[`SubNavigationPosition`] to place links at the start, at the end or above the content as tabs.
+The application then names its cluster when it adds the plugin:
+
+::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/plugin-cluster]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/navigation/clusters/placed/panel.go#panels/navigation/plugin-cluster]{meta='title="admin/panel.go"'}
+
+### Placing the cluster's menu
+
+The menu of a cluster is beside the content, at the start. You may move it to the other side, or show it as tabs above the content, using :rust[`sub_navigation_position`]:go[`SubNavigationPosition`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/clusters-5]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/clusters/subnav/panel.go#panels/navigation/clusters-5]{meta='title="admin/panel.go"'}
 
-Give the cluster its own count. Each member keeps its badge beside its link.
+### Showing a count on a cluster
+
+A cluster has no count of its own. To add one, replace its item in the sidebar. Its members keep their own counts:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/clusters-6]{meta='title="src/admin/mod.rs"'}
 
@@ -117,32 +226,94 @@ Give the cluster its own count. Each member keeps its badge beside its link.
 
 ## Breadcrumbs
 
-Edit shows the resource label, record title and operation. A cluster adds its title first. Override it with :rust[`breadcrumb`]:go[`Breadcrumb`]. Set the final crumb through :rust[`page_heading` or `record_heading`]:go[`PageHeadingFunc` or `RecordHeadingFunc`] in [page headings](../resources/labels-and-urls.md#name-individual-records).
+Above its title, a page shows where the user is. For example, the edit page of an order shows **Orders**, then the order, then **Edit**. In a cluster, the name of the cluster comes first.
 
-Without a top bar the trail moves above the content. To remove all trails, use :rust[`without_breadcrumbs`]:go[`WithoutBreadcrumbs`].
+To change the cluster's part, use :rust[`breadcrumb`]:go[`Breadcrumb`] on the cluster. To change how a record is named, read [naming individual records](../resources/labels-and-urls.md#name-individual-records). You may also change the last part of a resource's page, using :rust[`page_heading` or `record_heading`]:go[`PageHeadingFunc` or `RecordHeadingFunc`]. The [same page](../resources/labels-and-urls.md#changing-page-headings) shows how.
+
+If you don't want breadcrumbs, you may remove them from every page using :rust[`without_breadcrumbs`]:go[`WithoutBreadcrumbs`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/breadcrumbs-1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/breadcrumbs/admin/panel.go#panels/navigation/breadcrumbs-1]{meta='title="admin/panel.go"'}
 
-## User menu
+## The user menu [#user-menu]
 
-Each :rust[`user_menu_items`]:go[`UserMenuItems`] call groups links and panel actions above theme choice and logout. Give actions distinct names and authorize each run. Use :rust[`color`]:go[`Color`] to distinguish a destructive action.
+The user menu opens from the user's picture. It holds a link to the [profile page](../users/profile.md) if there is one, the choice between light and dark, the languages and the logout button.
+
+You may add links and actions to it using :rust[`user_menu_items`]:go[`UserMenuItems`]. The items of each call form a group of their own:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/user-menu-1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/user-menu/admin/panel.go#panels/navigation/user-menu-1]{meta='title="admin/panel.go"'}
 
-Offer [language choices](languages.md) here.
+A link has the same options as one in the sidebar: :rust[`url`]:go[`URL`], :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`], :rust[`icon`]:go[`Icon`] and :rust[`visible_for`]:go[`VisibleFor`]. You may also give it a :rust[`color`]:go[`Color`], such as red for something that can't be undone.
+
+:::go
+If the address depends on the user, use `URLFunc`.
+:::
+
+To add an [action](../actions/index.md) instead of a link, use :rust[`MenuItem::action`]:go[`navigation.NewActionMenuItem`]. It takes its label from the action. An action runs on the server and may ask for confirmation first. Users who may not run it don't see it. Two actions in the menu can't have the same name.
+
+### Offering languages
+
+If your panel speaks more than one language, users may choose theirs from this menu:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/user-menu-2]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/user-menu/admin/languages.go#panels/navigation/user-menu-2]{meta='title="admin/languages.go"'}
 
-Customize the displayed name and portrait with :rust[`user_name_with` and `user_avatar_with`]:go[`UserNameFunc` and `UserAvatarFunc`].
+The [languages page](languages.md) explains how to translate the panel and save the choice.
+
+### Changing the name and picture
+
+By default, Halogen reads the user's `name`, or the field they log in with if there is no name. For the picture it reads `avatar_url`, and shows the user's initials if it is empty. You may change both using :rust[`user_name_with`]:go[`UserNameFunc`] and :rust[`user_avatar_with`]:go[`UserAvatarFunc`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/user-menu-3]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/user-menu/admin/identity.go#panels/navigation/user-menu-3]{meta='title="admin/identity.go"'}
 
-The profile leads the menu when registered. An absent portrait falls back to initials. Move the menu to the sidebar with :rust[`user_menu_position`]:go[`UserMenuPosition`]. Removing it with :rust[`without_user_menu`]:go[`WithoutUserMenu`] also removes its theme, language and logout controls. Provide another way to sign out.
+### Moving or removing the menu
+
+You may move the menu from the top bar to the bottom of the sidebar using :rust[`user_menu_position`]:go[`UserMenuPosition`]:
+
+::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/user-menu-position]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/navigation/options/panel.go#panels/navigation/user-menu-position]{meta='title="admin/panel.go"'}
+
+To remove it, use :rust[`without_user_menu`]:go[`WithoutUserMenu`]:
+
+::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/without-user-menu]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/navigation/options/panel.go#panels/navigation/without-user-menu]{meta='title="admin/panel.go"'}
+
+This also removes the theme, the languages and the logout button, so give your team another way to log out.
+
+## Available methods
+
+These methods belong to the panel:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Groups | `navigation_groups`, `navigation_group` | `NavigationGroups` | Name the groups in their order. |
+| Links | `navigation_item` | `NavigationItems` | Add a link or replace an item. |
+| Whole menu | `navigation_with` | `NavigationFunc` | Build the menu for each user. |
+| Position | `top_navigation`, `without_navigation`, `without_topbar` | `TopNavigation`, `WithoutNavigation`, `WithoutTopbar` | Move the menu to the top, or hide the menu or the top bar. |
+| Cluster menu | `sub_navigation_position` | `SubNavigationPosition` | Place it at the start, at the end or as tabs. |
+| Breadcrumbs | `without_breadcrumbs` | `WithoutBreadcrumbs` | Remove them from every page. |
+| User menu | `user_menu_items`, `user_menu_position`, `without_user_menu` | `UserMenuItems`, `UserMenuPosition`, `WithoutUserMenu` | Add items, move the menu or remove it. |
+| Identity | `user_name_with`, `user_avatar_with` | `UserNameFunc`, `UserAvatarFunc` | Choose the user's name and picture. |
+
+These belong to groups, items and menu links:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Group | `icon`, `collapsible`, `collapsed` | `Icon`, `Collapsible`, `Collapsed` | Set its icon and let it fold. |
+| Item | `NavigationItem::new`, `resource`, `page`, `cluster`, `activity` | `NewItem`, `NewResourceItem`, `NewPageItem`, `NewClusterItem` | Make a link, or start from something you registered. |
+| Address | `url`, `url_with`, `open_url_in_new_tab` | `URL`, `URLFunc`, `OpenURLInNewTab` | Set where the link leads. |
+| Place | `group`, `sort`, `parent_item` | `Group`, `Sort`, `ParentItem` | Place the item in the menu. |
+| Icons | `icon`, `active_icon` | `Icon`, `ActiveIcon` | Set the icon, and the one for the open page. |
+| Access | `visible_for` | `VisibleFor` | Show the link to some users. |
+| Count | `badge_with` | `BadgeFunc` | Show a badge beside the item. |
+| User menu link | `MenuItem::new`, `MenuItem::action`, `color` | `NewMenuItem`, `NewActionMenuItem`, `Color` | Add a link or an action to the user menu. |
+| Plugin's place | `Placement`, `placement` | `Placement` | Let the application choose the cluster or group of a plugin's pages. |
+| Your own menu | `items`, `group` | `Items`, `Group` | Add items and groups when you build the whole menu. |

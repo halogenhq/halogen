@@ -1,4 +1,4 @@
-// Package svelte contains the examples for docs/extending/asset-modules.md.
+// Package svelte contains the examples for docs/customization/custom-components.md.
 // Its bundle boots a panel but lacks the pages required for conformance.
 package svelte
 

@@ -1,142 +1,161 @@
 ---
-title: How a panel works
-description: Follow an order from its URL to the Edit form, then through authorization, validation, storage and events.
+title: How It Works
+description: Follow a page from its address to the browser, and a save from the form to the database.
 type: explanation
 related:
-  - panels
-  - resources/definition
+  - panels/index
+  - resources/index
   - resources/lifecycle-hooks
-  - users-and-access/authorization
+  - users/authorization
   - shared/schema
 ---
 
-A [panel](../panels/index.md) owns a URL prefix, an access rule, a renderer and a set of pages. Registering a [resource](../resources/definition.md) gives the team a way to work with records. The same order can appear in a table, an Edit form, a read-only [infolist](../infolists/index.md) and a dashboard total.
+## Introduction
 
-Shop declares those views on the server. That keeps model queries and access decisions together. The browser can then handle interactions such as switching tabs or showing a conditional field without knowing how to query orders.
+A Halogen panel has two halves. Your :rust[Rust]:go[Go] code describes each page: its fields, its columns and who may see them. A renderer in the browser draws what the code describes. Your application sends the description and the values, and you write no frontend code.
 
-## A request [#request-lifecycle]
+This page follows one order through both halves. First someone opens it, then they save it. You don't need any of this to build a panel, but it helps when you wonder where a rule belongs.
 
-### Routes and the panel stack
+## Opening a page [#request-lifecycle]
 
-Consider `GET /admin/orders/10263/edit`. The panel mounts its own routes through :rust[`routing().routes()`]:go[`app.Bare`]. Its middleware handles cookies, sessions, Inertia and CSRF protection. Running the host's entire web group here could give the same visit two Inertia asset versions.
+Say that Sam opens `/admin/orders/10263/edit`. These steps run in order, and each one can end the request:
 
-Add common middleware with :rust[`Panel::middleware`]:go[`Panel.Middleware`]. Use :rust[`auth_middleware`]:go[`AuthMiddleware`] for work that needs an admitted user.
+1. **Is someone signed in?** A guest goes to the login page, and comes back to this address after signing in.
+2. **May they use the panel?** The rule you gave the [panel](../users/index.md) decides. If it says no, the answer is `403`.
+3. **Is anything still missing?** A panel may ask for a verified email, a [second factor](../users/multi-factor-authentication.md) or the password once more.
+4. **Which tenant is this?** Only a panel with [tenants](../users/tenancy.md) asks. If Sam doesn't belong to the tenant, the answer is `404`.
+5. **Can this order be found?** Halogen looks the order up within the resource's :rust[`query`]:go[`QueryFunc`]. If the query excludes the order, the answer is `404`.
+6. **May they edit it?** The [policy](../users/policies.md) is asked about this one order. If it says no, the answer is `403`, or `404` if the policy uses :rust[`Access::deny_as_not_found`]:go[`auth.DenyAsNotFound`] to hide the order.
 
-1. The panel sends a guest to login and remembers the intended page. It checks [panel access](../users-and-access/index.md#panel-access) for the signed-in user. A denial normally returns `403`.
-2. Configured gates can require verification, a second factor or password confirmation.
-3. A [tenant panel](../users-and-access/tenancy.md) configured with :rust[`tenant`]:go[`Tenant`] resolves the tenant before finding the order. A missing or inaccessible tenant returns `404`.
-4. Shop looks up the order by number within the [resource scope](../users-and-access/authorization.md#reachable-records). Narrow that query with :rust[`query`]:go[`QueryFunc`]. A key outside the scope returns `404`. The policy checks :rust[`update`]:go[`Update`] on the reachable order.
-5. The server supplies the allowed values, schema, actions and breadcrumbs. Shared props carry the navigation, branding and user. Resource navigation follows :rust[`view_any`]:go[`ViewAny`].
+Then Halogen builds the page. It sends the form, the order's values and the actions that Sam may run. The menu lists only the resources whose :rust[`view_any`]:go[`ViewAny`] lets him in.
 
-The first visit returns HTML containing the Inertia page. Later visits can return page JSON. A partial reload asks for named props, so refreshing a widget can skip the list query. Each request still checks access.
+The first page arrives as HTML. After that, [Inertia](https://inertiajs.com) asks for data only, so moving between pages is fast. Some requests ask for even less: when a dashboard widget refreshes, the rest of the page isn't loaded again. Every request goes through the same checks.
 
-## Schema and renderers [#schema-and-renderers]
+### Adding your own middleware
 
-Shop's product editor needs a short SKU and a category chosen by name.
+A panel has its own middleware for sessions, cookies and CSRF protection. It doesn't use the middleware of your website, so a change to one doesn't affect the other.
 
-::include[../../rust/examples/shop/docs/getting-started/src/how_it_works.rs#getting-started/how-it-works/schema-and-renderers-1]{meta='title="src/admin/resources/products.rs"'}
+To run something on every panel request, use :rust[`middleware`]:go[`Middleware`]. To run it once the panel has let the user in, use :rust[`auth_middleware`]:go[`AuthMiddleware`]. This happens before the email and second factor are checked. If your panel lets guests read some pages, it runs for them too. [Panels](../panels/index.md) shows both.
+
+## Drawing the page [#schema-and-renderers]
+
+Here is a small form with a text field and a select:
+
+::include[../../rust/examples/shop/docs/getting-started/src/how_it_works.rs#getting-started/how-it-works/schema-and-renderers-1]{meta='title="src/admin/resources/products.rs" preview="A form with an SKU field and an open Category select, where Headphones is chosen."'}
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/schema-and-renderers/admin/products.go#getting-started/how-it-works/schema-and-renderers-1]{meta='title="admin/products.go"'}
 
-### Schema and request values
+Halogen turns this into a **schema**: a JSON description that says there is a text field with a limit of 32 characters, and a select with a search box. The values travel separately, so the browser can keep the schema and load only the next record.
 
-The [schema](../shared/schema.md) describes the controls, labels and rules. Record props supply the selected key and SKU. The renderer can reuse a declaration through an Inertia `once` prop while displaying another record's values.
+The **renderer** draws the schema. Halogen comes with one built on React, and your binary contains it, so your server needs no Node. The schema is the same for every language that Halogen supports, and the [reference](../shared/schema.md) describes it.
 
-Both languages produce version `1` of the same contract. The panel checks compatibility with its renderer and plugins at boot. The embedded renderer draws `Halogen/Resources/Edit` from the page props. The contract distinguishes an absent prop from an explicit `null`. A partial response can leave a value alone by omitting it.
+When the built-in fields aren't enough, you may add [your own component](../customization/custom-components.md). You may also change the [colors](../customization/themes.md) or the [words](../panels/languages.md). The panel comes in English and Vietnamese.
 
-Register code for a [custom component](../extending/custom-components.md) with :rust[`asset_module`]:go[`AssetModules`] and a stylesheet with :rust[`theme`]:go[`Theme`]. Use [language catalogs](../panels/languages.md) to override labels. The panel ships English and Vietnamese.
+## Finding mistakes early [#type-safety]
 
-## Compiler, boot and request checks [#type-safety]
+A panel has many small connections: a field to its column, a resource to its policy, a link to its page. Halogen checks them as early as it can.
 
-:rust[Each typed column identifies its model and value type.]:go[The form receives a probe, a model value whose field pointers identify columns. The compiler can check the pointer's type.] Use text for the SKU, a numeric constraint for stock and a switch for the featured flag.
+### When you compile
 
-::include[../../rust/examples/shop/docs/getting-started/src/how_it_works.rs#getting-started/how-it-works/type-safety-1]{meta='title="src/admin/resources/products.rs"'}
+A field knows the type of its column. In this form, the SKU is text, the stock is a number and the featured flag is a switch:
+
+::include[../../rust/examples/shop/docs/getting-started/src/how_it_works.rs#getting-started/how-it-works/type-safety-1]{meta='title="src/admin/resources/products.rs" preview="A form with an SKU, a stock number with a units suffix and a Featured switch that is on."'}
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/type-safety/admin/products.go#getting-started/how-it-works/type-safety-1]{meta='title="admin/products.go"'}
 
 :::rust
-A toggle over the product name fails because the column holds a string.
+Suppose you put a switch on the product's name by mistake:
 :::
 
 ::include[../../rust/examples/shop/tests/compile_fail/getting_started/how_it_works/compiler_catches.rs#getting-started/how-it-works/type-safety-2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
 :::rust
+The code doesn't compile, and the message says why:
+
 ```text
 error[E0277]: a boolean component can't show a column of type `String`
 ```
 
-The resource trait also catches a misspelled hook. Use `before_save`.
+The same goes for the name of a hook. This one should be `before_save`:
 :::
 
 ::include[../../rust/examples/shop/tests/compile_fail/getting_started/how_it_works/compiler_catches_2.rs#getting-started/how-it-works/type-safety-5]{lang="rust,compile_fail" meta='title="src/admin/resources/orders.rs"'}
 
 :::rust
+The compiler stops here too, and suggests the right name:
+
 ```text
 error[E0407]: method `before_safe` is not a member of trait `halogen::ResourceHooks`
 ```
 :::
 
 :::go
-`form.NewToggle` requires a `*bool`, so `&p.Name` fails to compile. A text input can accept text or numbers. Applying `MinValue` to a name compiles, but registration rejects the combination. Use `MinLength` for text.
+If you put the switch on the product's name by mistake, as in `form.NewToggle(&p.Name)`, the code doesn't compile. A toggle takes a pointer to a `bool`.
+
+A text input accepts both text and numbers, so the compiler can't check all of its methods. If you set `MinValue` on a name, for example, Halogen finds it when the application starts. It also finds a pointer to a field of another model, or of a value that Halogen didn't pass to your function.
 :::
 
-### What the boot check catches
+### When the application starts
 
-Two resources can compile separately and claim the same slug. The [boot check](../reference/boot-errors.md) sees all registrations together. It checks names, required Create values, relationship targets and tenant ownership.:go[ `Register` resolves pointers against the probe using `db.Fields` and joins the errors. A pointer to a different product's field fails here.]
+Some mistakes only show when the whole panel is put together, such as two resources with the same address. Halogen looks for these at boot. It also checks that a create form can't leave one of its required fields empty, and that every link between resources leads somewhere.
 
-If Create could omit a required SKU, keep the field visible and enabled. Require it with :rust[`required_on(Operation::Create)`]:go[`RequiredOn(schema.OperationCreate)`], supply a default or fill a hidden field with :rust[`Hidden::fill_on_create`]:go[`FillOnCreateFunc`].
+If it finds a problem, the application doesn't start, and the message says what to change. [Error Messages](../reference/error-messages.md) lists them. A test runs the same check, so you find out before you deploy:
 
 ::include[../../rust/examples/shop/tests/panel_boots.rs#getting-started/how-it-works/type-safety-8]{meta='title="tests/panel_boots.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/type-safety/tests/panel_test.go#getting-started/how-it-works/type-safety-8]{meta='title="tests/panel_test.go"'}
 
-After migrations, run [the doctor](../test-and-deploy/doctor.md) to check the database. Only a request supplies the viewer, current record and submitted values. Test access as each role, including a direct visit to a page the menu omits.
+The boot check doesn't look at your database. For that, run the [doctor](../production/health-checks.md), which compares each resource with its table.
 
-### What a list accepts
+### When a request arrives
 
-The table accepts declared filters, tabs, searches and sorts. :rust[`paginated`]:go[`Paginated`] sets the allowed sizes, normally 10, 25, 50 and 100. An unknown `per_page` falls back to the first size or :rust[`default_pagination_page_option`]:go[`DefaultPaginationPageOption`]. :rust[`max_selectable_records`]:go[`MaxSelectableRecords`] limits a selection to 1,000 records by default.
+The rest depends on who is asking and what they send. A list only accepts the filters, tabs, sorts and page sizes that you declared, whatever the address says. If you hide a page from the menu, remember that its address still exists. The policy is what protects it, so [test](../testing/resources.md) each role.
 
-## A write [#writes]
+## Saving a record [#writes]
 
-Saving sends `PATCH /admin/orders/10263`. The server repeats the lookup and authorization. It evaluates field access and expressions, decodes participating values and checks validation rules and related keys. Invalid input returns field errors before persistence.
+Sam changes the order and saves. The form is sent to `PATCH /admin/orders/10263`, and all the checks above run again. Then:
 
-Use :rust[`visible_for`]:go[`VisibleFor`] to omit a protected field and its value. With :rust[`editable_for`]:go[`EditableFor`] a denied user can read the field but can't change it. Add resource validation with :rust[`rules`]:go[`RulesFunc`].:go[ Hooks can read extra inputs through `form.Extra`.]
+1. **The version is checked.** If someone else saved the order in the meantime, Sam sees a [conflict](../resources/editing-records.md) and nothing is overwritten. A resource may turn this check off.
+2. **The fields are checked.** Halogen ignores any field that Sam may not change, and validates the others. If something is wrong, the form shows the error and nothing is saved.
+3. **Your hooks run and the order is saved.** One hook runs before the write and may stop it. Another runs after it.
+4. **An event is sent.** Other parts of your application may react to it.
 
-An expired CSRF token sends an ordinary Inertia submission back to the form. An ended session returns `401` and the form waits for sign-in.
+If Sam's session ended while he was typing, the form asks him to sign in and keeps what he wrote. If only the page's security token expired, he sees a message and saves again.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Prepare | `mutate_before_create`, `mutate_before_save` | `MutateBeforeCreate`, `MutateBeforeSave` | Adjusts submitted values. |
-| Check | `before_create`, `before_save` | `BeforeCreate`, `BeforeSave` | Can stop the write. |
-| Replace persistence | `create_record`, `save_record` | `CreateRecordFunc`, `SaveRecordFunc` | Supplies your own write. |
-| Follow up | `after_create`, `after_save` | `AfterCreate`, `AfterSave` | Receives the saved record. |
-| Delete check | `before_delete` | `BeforeDelete` | Can refuse deletion. |
-| Replace deletion | `delete_record` | `DeleteRecordFunc` | Changes how the record is removed. |
-| Form lock | `form_locked` | `FormLockedFunc` | Prevents editing when the record is locked. |
-| Version counter | `version` | `Version` | Names the column that tracks edits. |
-| Panel transactions | `database_transactions` | `DatabaseTransactions` | Wraps writes and hooks in a transaction. |
-| Resource opt-out | `database_transactions = false` | `WithoutDatabaseTransactions` | Overrides the panel default. |
+### Stopping a write
 
-[Lifecycle hooks](../resources/lifecycle-hooks.md) run around the write. Related data can include links, repeater rows and a [related record](../forms/sections.md#edit-one-related-record) that must exist before the form's record can reference it.
-
-### Transaction boundaries
-
-Some operations require a transaction even with the opt-out. These include version checks, related repeater writes and [file uploads](../forms/file-upload.md#keep-or-remove-stored-files). A rollback removes stored copies and leaves temporary uploads available. If the commit outcome is unknown, Halogen keeps the files.
-
-[Versioned saves](../resources/lifecycle-hooks.md#stale-saves) compare the submitted version with the locked record. A mismatch leaves the record intact and redirects with conflict data. Autosave makes the same check. Without a counter the version uses `updated_at` when available, then a hash of the edit fields. A bulk action can report different outcomes per record. With :rust[`atomic`]:go[`Atomic`], a handler failure rolls back the whole selection. A skip still affects only that record.
-
-### Hooks and write events
-
-This delete hook returns `409` unless the order is pending or processing. Keep the other required fields in your application's Create form.
+A hook runs at one moment of the write. This one refuses to delete an order unless it is pending or processing. The answer is `409`, with the message for the user:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/how_it_works.rs#getting-started/how-it-works/writes-1]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/writes/admin/orders.go#getting-started/how-it-works/writes-1]{meta='title="admin/orders.go"'}
 
-Listen for `RecordCreated`, `RecordUpdated` or `RecordDeleted` to react to [writes](../reference/events.md#write-events). `ActionRan` and `BulkActionRan` report actions. On cancellation, use the event's primary key to find the order's lines and restore stock.
+The sample shows a short form. To use the hook, copy only :rust[`before_delete`]:go[the `BeforeDelete` call] into your own resource.
+
+There are hooks for creating, saving and deleting, and you may replace the write itself. [Lifecycle Hooks](../resources/lifecycle-hooks.md) explains them all.
+
+### Reacting to a write
+
+An [event](../reference/events.md) suits work that belongs to another part of your application. Halogen sends one when a record is created, updated or deleted, and when an action runs. When an order is cancelled, for example, this listener puts its items back on the shelf:
 
 ::include[../../rust/examples/shop/docs/getting-started/tests/samples/how_it_works.rs#getting-started/how-it-works/writes-2]{meta='title="src/listeners.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/writes/listeners/restock_cancelled_order.go#getting-started/how-it-works/writes-2]{meta='title="listeners/restock_cancelled_order.go"'}
 
-:rust[`#[listener(at_dispatch)]` runs]:go[Register the listener with `laravel.ListenAtDispatch` to run] inside the write's transaction. An error there can roll back both changes. Schedule external work such as email after commit. A later listener failure can't undo the saved order.
+:::rust
+If the save runs in a transaction, a listener with `at_dispatch` runs inside it. If the listener fails, the order isn't cancelled either. Without a transaction, the order is already saved, and the failure is only reported.
+
+A listener without `at_dispatch` waits until the save is complete, which is what you want for an email.
+:::
+
+:::go
+Register it with `laravel.ListenAtDispatch`. If the save runs in a transaction, the listener runs inside it, and if it fails, the order isn't cancelled either. Without a transaction, the order is already saved, and the failure is only reported.
+
+Any other listener waits until the save is complete, which is what you want for an email.
+:::
+
+### Using a transaction
+
+A transaction makes several writes succeed or fail together. Halogen opens one when it needs to, such as when it checks a version, saves the rows of a repeater or stores a file.
+
+To wrap every write in your panel, hooks included, use the panel's :rust[`database_transactions`]:go[`DatabaseTransactions`] method. A single resource may opt out with :rust[`database_transactions = false`]:go[`WithoutDatabaseTransactions`]. A write that needs a transaction, such as one that checks a version, still gets one.

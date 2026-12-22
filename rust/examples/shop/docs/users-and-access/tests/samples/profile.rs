@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/profile.md.
+//! The samples of docs/users/profile.md.
 
 mod test_both_links {
     //#region users-and-access/profile/email-change-4

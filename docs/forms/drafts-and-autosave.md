@@ -1,56 +1,95 @@
 ---
-title: Drafts and autosave
-description: Recover edits from browser history, warn before leaving and save an Edit form after a pause.
+title: Drafts & Autosave
+description: Keep unsaved changes, warn before leaving a form and save it automatically.
 type: how-to
 related:
-  - forms/expressions
-  - forms/field-basics
-  - resources/lifecycle-hooks
+  - resources/editing-records
+  - resources/creating-records
+  - forms/validation
+  - panels/index
 ---
 
-Use a draft to recover work when a user goes back in the same tab. Enable autosave when a pause should write changes to the record.
+## Introduction
 
-## Recover a draft
-
-Create and Edit remember unsaved values in the page's history entry. Return with **Back** to restore them. Reloading the page doesn't restore a draft. Edit drops the draft if the record version has changed. **Discard draft** returns to the record's values.
-
-The panel encrypts history by default. The panel option :rust[`without_history_encryption`]:go[`WithoutHistoryEncryption`] turns that protection off.
-
-Passwords and uploads stay out of history. A repeater, builder or related record containing one of those fields is also left out. Re-enter those values before submitting.
-
-## Keep actions in reach
-
-The action bar stays visible on a long form. Use :rust[`without_sticky_form_actions`]:go[`WithoutStickyFormActions`] to leave it at the bottom.
-
-::include[../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/1]{meta='title="src/admin/resources/categories.rs"'}
-
-::include[../../go/examples/shop/docs/forms/drafts-and-autosave/admin/categories.go#forms/drafts-and-autosave/1]{meta='title="admin/categories.go"'}
-
-Enable :rust[`unsaved_changes_alerts`]:go[`UnsavedChangesAlerts`] on the panel to ask before leaving a changed form. This setting is independent of draft recovery.
-
-::include[../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/2]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/forms/drafts-and-autosave/admin/panel.go#forms/drafts-and-autosave/2]{meta='title="admin/panel.go"'}
-
-## Autosave the Edit page
-
-Set the resource's :rust[`autosave`]:go[`Autosave`] delay. After the user stops editing for that interval, Edit submits the form. Create still waits for submission.
+Your team may leave a form before saving it, by accident or to look something up. Halogen keeps what they typed as a draft in the browser. You may also save the form for them after a pause in typing:
 
 ::include[../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/3]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/drafts-and-autosave/admin/products.go#forms/drafts-and-autosave/3]{meta='title="admin/products.go"'}
 
-Autosave runs the update policy, validation, hooks and version check. Correct any field errors to trigger another attempt. Changes made during a save wait for the next one. A collaborative editor keeps its own draft, so typing there alone doesn't start the timer.
+A draft is never written to your database. An automatic save is, in the same way as a click on **Save**.
 
-## Handle a conflict
+## Recovering a draft
 
-When someone else saves first, the form merges changes to different fields. If both users changed the same field, choose which value to keep. Review the other changes before saving again. See [stale saves](../resources/lifecycle-hooks.md).
+You don't need to set up anything for drafts. If someone leaves a create or edit page and returns with the browser's Back button, their changes are still in the form. A message says “Restored unsaved changes” and offers to discard them.
 
-<details>
-<summary>Verify that an autosave persisted a product description</summary>
+A draft lasts as long as the page stays in the history of that tab. It's lost when the page is reloaded or the tab is closed. If someone else changes the record in the meantime, Halogen drops the draft and shows the saved values. This needs the [version check](../resources/editing-records.md#stale-saves), which is on by default. Without it, the draft comes back over the newer values.
+
+### Values that aren't kept
+
+A draft never holds a password or an uploaded file. If a repeater, a builder or a [related record](sections.md#edit-one-related-record) contains one of these fields, all of it is left out. Your team needs to enter those values again.
+
+The rest is encrypted in the browser's history. If you call :rust[`without_history_encryption`]:go[`WithoutHistoryEncryption`] on the panel, drafts and the pages someone visited stay there unencrypted. See [security](../production/security.md) before you do.
+
+## Warning before leaving a form
+
+If you would rather stop people from leaving, use :rust[`unsaved_changes_alerts`]:go[`UnsavedChangesAlerts`] on the panel:
+
+::include[../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/2]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/forms/drafts-and-autosave/admin/panel.go#forms/drafts-and-autosave/2]{meta='title="admin/panel.go"'}
+
+Halogen then asks “Leave this page? Your changes aren't saved.” It also asks when someone reloads the page or closes the tab. By default, the panel doesn't ask. Drafts are kept either way.
+
+## Saving automatically
+
+The :rust[`autosave` argument of the resource]:go[`Autosave` method] in the first example takes the time to wait after the last change. Only the edit page saves by itself. The create page waits for someone to submit it.
+
+An automatic save checks permissions, validates the form and runs your [hooks](../resources/lifecycle-hooks.md), as any other save does. It doesn't show a notification. The bar at the bottom of the form tells your team whether the changes are saved. A form with a [wizard](sections.md#wizard) doesn't have this bar.
+
+Halogen waits before saving in these cases:
+
+- If a value is wrong, it shows the error and tries again after the next change.
+- If a file is still uploading, it waits until the upload is done.
+- If a save is already running, it saves the later changes afterwards.
+- If two people changed the same field, it waits until someone [chooses which value to keep](../resources/editing-records.md#stale-saves).
+- If the connection drops, it tells your team that the save failed and tries again after the next change.
+
+If two people changed different fields, nobody needs to choose. Halogen keeps both changes and saves again.
+
+If two people edit a text together, the editor keeps its own draft. Typing there doesn't start the timer. [Collaborative editing](rich-editor.md) explains how that text is saved.
+
+Avoid autosave on a form that starts something you can't undo, such as an email to a customer. A half-finished change may be saved.
+
+### Saving with the keyboard
+
+Your team may also press Cmd+S or Ctrl+S to save. The shortcut does nothing while the form is saving or uploading a file. A form that has a [wizard](sections.md#wizard) or that is [locked](conditional-fields.md#locking-the-whole-form) doesn't have it.
+
+If the connection drops during a save that someone started, the form shows a **Retry** button. It also saves again by itself once the browser is online.
+
+## Keeping the buttons at the end of the form
+
+The buttons stay at the bottom of the window, so they're always within reach. If a form is short, you may leave them below its fields using :rust[`without_sticky_form_actions`]:go[`WithoutStickyFormActions`]:
+
+::include[../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/1]{meta='title="src/admin/resources/categories.rs"'}
+
+::include[../../go/examples/shop/docs/forms/drafts-and-autosave/admin/categories.go#forms/drafts-and-autosave/1]{meta='title="admin/categories.go"'}
+
+## Testing an automatic save
+
+The test kit can send an automatic save for you. This test checks that the description of a product is stored:
 
 ::include[../../rust/examples/shop/docs/forms/tests/samples/drafts_and_autosave.rs#forms/drafts-and-autosave/4]{meta='title="tests/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/drafts-and-autosave/tests/products_test.go#forms/drafts-and-autosave/4]{meta='title="tests/products_test.go"'}
 
-</details>
+See [testing resources](../testing/resources.md) for the other requests.
+
+## Available methods
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Automatic save | `autosave` on a resource | `Autosave` on a resource | Save the edit page after a pause. |
+| Buttons | `without_sticky_form_actions` on a resource | `WithoutStickyFormActions` on a resource | Keep the buttons below the fields. |
+| Warning | `unsaved_changes_alerts` on a panel | `UnsavedChangesAlerts` on a panel | Ask before leaving a changed form. |
+| Encryption | `without_history_encryption` on a panel | `WithoutHistoryEncryption` on a panel | Keep drafts unencrypted in the history. |

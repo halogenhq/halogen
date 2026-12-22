@@ -1,26 +1,14 @@
-//! The samples of docs/integrations/mcp-server.md.
+//! The samples of docs/ai-and-api/mcp-server.md.
 
 pub mod enable_server {
-    //#region integrations/mcp-server/1
     use halogen::Panel;
     use halogen::ai::Mcp;
-    use halogen_react::React;
 
-    use crate::admin::resources::{
-        CategoryResource, CustomerResource, OrderResource, ProductResource,
-    };
     use crate::models::{AccessToken, User};
-    use crate::policies::AdminPolicy;
 
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .access_tokens::<AccessToken>()
-            .resource::<OrderResource>()
-            .resource::<CustomerResource>()
-            .resource::<ProductResource>()
-            .resource::<CategoryResource>()
-            .mcp(Mcp::new())
+    //#region integrations/mcp-server/1
+    pub fn panel(panel: Panel<User>) -> Panel<User> {
+        panel.access_tokens::<AccessToken>().mcp(Mcp::new())
     }
     //#endregion integrations/mcp-server/1
 }
@@ -31,7 +19,19 @@ pub mod limit_rate {
     use laravel::rate_limit::Limit;
 
     pub fn mcp() -> Mcp {
-        Mcp::new().write_rate_limit(Limit::per_minute(20))
+        Mcp::new()
+            .rate_limit(Limit::per_minute(60))
+            .write_rate_limit(Limit::per_minute(20))
     }
     //#endregion integrations/mcp-server/4
+}
+
+pub mod allow_origins {
+    //#region integrations/mcp-server/origins
+    use halogen::ai::Mcp;
+
+    pub fn mcp() -> Mcp {
+        Mcp::new().allowed_origins(["https://chat.example.com"])
+    }
+    //#endregion integrations/mcp-server/origins
 }

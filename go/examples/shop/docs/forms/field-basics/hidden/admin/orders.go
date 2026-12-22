@@ -1,7 +1,6 @@
 // Package admin holds the forms/field-basics examples for Go Shop.
 package admin
 
-//#region forms/field-basics/hidden-1
 import (
 	"context"
 
@@ -27,9 +26,11 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
 		Form(func(o *models.Order) *form.Form {
 			return form.New(
+				//#region forms/field-basics/hidden-1
 				form.NewHidden(&o.UserID).FillOnCreateFunc(func(ctx context.Context) (*int64, error) {
 					return &auth.User[models.User](ctx).ID, nil
 				}),
+				//#endregion forms/field-basics/hidden-1
 				form.NewTextInput(&o.Number).Required().MaxLength(20).Unique(),
 				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Required(),
 				form.NewTextInput(&o.Total).Prefix("$").Required().MinValue(0),
@@ -41,8 +42,6 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			return table.New(table.NewTextColumn(&o.Number).Searchable())
 		})
 }
-
-//#endregion forms/field-basics/hidden-1
 
 //#region forms/field-basics/hidden-2
 
@@ -68,3 +67,13 @@ func CounterForm(o *models.Order) *form.Form {
 //#endregion forms/field-basics/hidden-3
 
 var panels = halogen.For[models.User]()
+
+func PhoneNotes(o *models.Order) *form.Form {
+	return form.New(
+		//#region forms/hidden/notes
+		form.NewHidden(&o.Notes).DefaultFunc(func(ctx context.Context) (*string, error) {
+			return new("Taken by " + auth.User[models.User](ctx).Name), nil
+		}),
+	//#endregion forms/hidden/notes
+	)
+}

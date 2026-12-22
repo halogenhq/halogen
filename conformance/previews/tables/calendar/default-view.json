@@ -1,0 +1,131 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm",
+            "calendar": {
+                "start": "placed_at",
+                "defaultView": "week"
+            }
+        },
+        "formActionsAreSticky": true,
+        "recordTitleAttribute": "number"
+    },
+    "records": [
+        {
+            "id": 263,
+            "number": "10263",
+            "shipping_country": "United States",
+            "status": "shipped",
+            "total": "378.00",
+            "placed_at": "2026-11-14T09:30:00Z",
+            "shipped_at": "2026-11-15T16:05:00Z"
+        },
+        {
+            "id": 260,
+            "number": "10260",
+            "shipping_country": "Germany",
+            "status": "delivered",
+            "total": "571.00",
+            "placed_at": "2026-11-12T10:40:00Z",
+            "shipped_at": "2026-11-13T09:15:00Z"
+        },
+        {
+            "id": 258,
+            "number": "10258",
+            "shipping_country": "Canada",
+            "status": "delivered",
+            "total": "45.00",
+            "placed_at": "2026-11-10T18:25:00Z",
+            "shipped_at": "2026-11-11T11:30:00Z"
+        },
+        {
+            "id": 261,
+            "number": "10261",
+            "shipping_country": "Mexico",
+            "status": "cancelled",
+            "total": "138.00",
+            "placed_at": "2026-11-13T07:55:00Z",
+            "shipped_at": null
+        }
+    ],
+    "props": {
+        "query": {
+            "layout": "calendar",
+            "calendar": "week",
+            "date": "2026-11-12"
+        }
+    }
+}

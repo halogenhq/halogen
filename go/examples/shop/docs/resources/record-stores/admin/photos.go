@@ -1,5 +1,5 @@
-// Package admin holds the resource of the page "Record stores"
-// (docs/resources/record-stores.md).
+// Package admin holds the resource of the page "Custom Data Sources"
+// (docs/resources/custom-data-sources.md).
 package admin
 
 //#region resources/record-stores/2
@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -24,6 +25,8 @@ func Photos() *halogen.StoreResource[stores.ProductPhoto, models.User] {
 	return halogen.NewStoreResource(stores.ProductPhotos{}, func(p *stores.ProductPhoto) *string { return &p.Name }).
 		Slug("photos").
 		ModelLabel("photo").
+		PluralModelLabel("photos").
+		NavigationLabel("Photos").
 		NavigationIcon(schema.IconImages).
 		NavigationGroup("Catalog").
 		NavigationSort(3).
@@ -42,7 +45,8 @@ func Photos() *halogen.StoreResource[stores.ProductPhoto, models.User] {
 			).
 				DefaultSort(&p.Size, table.SortDirectionDesc).
 				Paginated(25, 50)
-		})
+		}).
+		ToolbarActions(action.NewDeleteBulkAction())
 }
 
 // DeletePhoto lets an admin delete a photo that no product shows.

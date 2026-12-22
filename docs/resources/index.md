@@ -1,86 +1,136 @@
 ---
-title: Resources
-description: Give a model a list, forms and a read-only page, then register the resource on your panel.
+title: Introduction
+description: Give your team a table and a form for managing the records of a model.
 type: explanation
 related:
-  - resources/definition
-  - resources/pages
+  - resources/listing-records
+  - resources/creating-records
   - resources/labels-and-urls
-  - users-and-access/authorization
-  - test-and-deploy/test-resources
+  - users/authorization
+  - reference/resource-methods
 filament: Resource
+api:
+  rust: halogen::ResourceHooks
+  go: halogenhq.dev/halogen.Resource
 ---
 
-A resource gives your team a place to find, read and change records.
+A resource gives your team a set of pages for managing records. Suppose a customer calls to correct their email address. Your team can find them by name and check how many orders they've placed.
 
-Start with a model when Laravel manages the records. Use a [record store](record-stores.md) when another system owns them. In Shop, the team finds a customer by name, checks the order count and corrects the customer's email address.
+The :rust[`table`]:go[`Table`] method defines what appears in the list, and the :rust[`form`]:go[`Form`] method defines what your team may enter:
 
-::include[../../rust/examples/shop/docs/resources/src/index.rs#resources/index/2]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a search field and sortable Name, Country and Orders columns over two customers."'}
+::include[../../rust/examples/shop/docs/resources/src/index.rs#resources/index/2]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a search box and sortable Name, Country and Orders columns."'}
 
 ::include[../../go/examples/shop/docs/resources/index/admin/customers.go#resources/index/2]{meta='title="admin/customers.go"'}
 
-## Create a resource
+The table shows the number of orders beside each customer. The form asks for the customer's name, email address and country. Changing an email address leaves the customer's orders alone.
 
-Start with a migrated model and its [policy](../users-and-access/authorization.md). Run the generator in the application directory.
+:::rust
+The `#[halogen::resource]` attribute declares `CustomerResource` for you. Set `model` to the model's type and `policy` to its [policy](../users/policies.md). The `user` argument defaults to `crate::models::User`. Put the methods Halogen calls in `ResourceHooks` and your own methods in a separate `impl`.
+
+Each field takes a column such as `Customer::email`. The compiler checks that the field accepts the column's type.
+:::
+
+:::go
+Call `halogen.For` once with the type of user who signs in to your panel. Pass the model to `NewResource` and its [policy](../users/policies.md) to `Policy`.
+
+Halogen passes an instance of the model to your form and table functions. Use pointers to its fields, such as `&c.Email`. Halogen matches each pointer to a column when the panel boots.
+:::
+
+If another system keeps the records, you may use a [record store](custom-data-sources.md) instead of a model.
+
+## Generating a resource
+
+If you already have a model, Halogen can write the resource for you. Run your migrations, then run this command in your application directory:
 
 ```sh
 laravel make:halogen-resource Customer --generate
 ```
 
-With `--generate`:rust[ (`-G`)], the command inspects the model and its database table to build :rust[fields, columns and filters]:go[fields and columns]. It also writes relation managers for `has_many` and `belongs_to_many` relationships. Without the flag, you get :rust[an empty form and table]:go[an empty form and a table with a sortable ID column].
+With `--generate` (`-G`), Halogen reads the model and its database table. It chooses fields, columns and filters, and writes [relation managers](managing-relationships.md) for the collections it recognizes. Without this option, you start with an empty form and :rust[an empty table]:go[a table that only shows the ID].
 
 :::rust
-The command follows modules from `src/lib.rs`. Pass `--path` for a model in another file. You can supply the name with `--model` or answer the prompt. Review the generated tests too. Use `--force` (`-F`) only when you can overwrite the generated files.
+Halogen follows the modules in `src/lib.rs`. If your model lives elsewhere, pass its file with `--path`. You may also give the model's name with `--model` or answer the prompt.
+
+Review the generated tests along with the resource. Use `--force` (`-F`) only if you want to overwrite the files.
 :::
 
 :::go
-Name a model from the `models` package. The command writes into `admin` unless you choose another package with `--dir`.
+Give the name of a model in the `models` package. By default, the command writes the resource in `admin`. You may choose another package with `--dir`.
 :::
 
-Use `--all` without a model to generate missing resources. For one model, `--record-title-attribute email` identifies customers by email. Add `--view` for a separate View ability or `--simple` to create and edit in list modals.
+To generate a resource for each model that doesn't have one, leave out the model name:
 
-### Review the fields
+```sh
+laravel make:halogen-resource --all --generate
+```
 
-Decide which columns the team may edit. Remove private values and check the required fields, unique values and length limits against your business rules.
+For a single model, you may choose how to identify each record. For example, if customers often share a name, use their email address:
 
-:::go
-Review the columns the command skips. Shop adds checkbox lists for newsletters and contact channels, a tag input and a column that displays tags as badges.
+```sh
+laravel make:halogen-resource Customer --generate --record-title-attribute email
+```
+
+Add `--view` to give [viewing a record](viewing-records.md) its own policy check. If the form is short, `--simple` opens it [in a modal](listing-records.md#simple-resources).
+
+:::rust
+If the model already has a policy without a `view` method, the command prints one for you to add.
 :::
+
+### Reviewing the policy
+
+If the model has no policy, the command writes one that lets everyone in your panel manage every record. Decide [who may do what](../users/policies.md) before you deploy.
+
+### Reviewing the form and table
+
+Decide which values your team may read and which they may change. Leave private values out of the table and form. Check the required fields, length limits and unique values against the rules of your store.
+
+For example, the customer resource may also let your team change a phone number and review orders:
 
 ::include[../../rust/examples/shop/docs/resources/src/index.rs#resources/index/create-a-resource-3]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/index/create-a-resource/admin/customers.go#resources/index/create-a-resource-3]{meta='title="admin/customers.go"'}
 
-### Register the resource
+## Registering the resource
 
-Add the resource to your [panel](../panels/index.md) with :rust[`Panel::resource`]:go[`Panel.Resources`]. Sign in as a user who can list customers and open `/admin/customers`.
+Use the :rust[`resource`]:go[`Resources`] method to add the resource to your [panel](../panels/index.md):
 
 ::include[../../rust/examples/shop/docs/resources/src/index.rs#resources/index/create-a-resource-4]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/index/create-a-resource/admin/panel.go#resources/index/create-a-resource-4]{meta='title="admin/panel.go"'}
 
-## How the pages fit together
+Sign in as someone who may list customers and open `/admin/customers`. The [resource query](../users/authorization.md) limits the records your team can reach. The policy decides what each user may do with them.
 
-Like Filament, Halogen keeps the form and table on one resource. A change to the form reaches Create, Edit and the read-only View. Give View its own [infolist](../infolists/index.md) when people need different information to read a record.
+## Choosing what each page shows
 
-:::rust
-A field takes the model's typed column. The compiler checks whether the field accepts that type.
-:::
+Halogen sends the [schema and values](../getting-started/how-it-works.md) for each page to the same renderer. You may change the table or form in one place and see the result wherever the resource uses it.
 
-:::go
-Pass a pointer to a field of the model probe. The panel resolves the pointer to a column at boot.
-:::
+- On the [list](listing-records.md), your team can search, sort and act on several records together.
+- [Create](creating-records.md) and [Edit](editing-records.md) share a form. [View](viewing-records.md) shows it read-only unless you supply an infolist.
+- You may check a change with a [lifecycle hook](lifecycle-hooks.md), [restore a deleted record](deleting-records.md) or see who changed it in the [activity log](activity-log.md).
 
-The server sends the [schema](../getting-started/how-it-works.md#schema-and-renderers) and the values each page needs. The same renderer draws every resource. The [scope](../users-and-access/authorization.md) limits which records a request can reach. The policy decides what the user can do with them.
+If your team needs another way to find a record, add [global search](global-search.md) or a [lens](lenses.md). You may also give a task its own [record page](record-pages.md) or [import and export records](exporting.md).
 
-## Guides
+### Leaving out pages
 
-- Arrange [resource pages](pages.md) and set [labels and URLs](labels-and-urls.md).
-- Work with related records in [relation managers](relation-managers.md) or give a task its own [record page](record-pages.md).
-- Find records through [global search](global-search.md) or offer another list through a [lens](lenses.md).
-- Change a save with [lifecycle hooks](lifecycle-hooks.md), recover [soft deletes](soft-deletes.md) and inspect the [activity log](activity-log.md).
-- Move records through [exports and imports](exports.md) or connect a [record store](record-stores.md).
+Suppose your team adds and replaces photos on the product form. A [record store](custom-data-sources.md) can list those files and let an admin delete unused photos.
 
-## Reference
+Use :rust[`without_create_page`]:go[`WithoutCreatePage`] and :rust[`without_edit_page`]:go[`WithoutEditPage`] to leave out the two forms. If the list shows everything your team needs, you may leave out View with :rust[`without_view_page`]:go[`WithoutViewPage`] too:
 
-Look up the [resource definition](definition.md) for the settings that apply across pages.
+::include[../../rust/examples/shop/docs/resources-data/src/record_stores.rs#resources/record-stores/2]{meta='title="src/admin/resources/photos.rs"'}
+
+::include[../../go/examples/shop/docs/resources/record-stores/admin/photos.go#resources/record-stores/2]{meta='title="admin/photos.go"'}
+
+Leave out any actions that open those pages. :rust[These three options belong to record stores. For a model, you may turn off creation for [one registration](labels-and-urls.md#registering-the-same-resource-twice).]:go[You may also use these methods on a model resource. Leaving out View keeps the policy's `View` check for other pages that show the record.]
+
+## Available methods
+
+These methods define your first resource. See [resource methods](../reference/resource-methods.md) for the full list of settings.
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Model | `#[halogen::resource(model = …)]` | `NewResource` | Choose the records to manage. |
+| Access | `policy`, `user` | `Policy`, `For` | Choose the policy and the panel's user type. |
+| List | `table` | `Table` | Define the table. |
+| Fields | `form` | `Form` | Define the form for creating and editing records. |
+| Registration | `resource` | `Resources` | Add the resource to a panel. |
+| Pages | `without_create_page`, `without_edit_page`, `without_view_page` | `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Leave out pages the store doesn't offer. |

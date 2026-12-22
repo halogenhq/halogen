@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-actions.md.
+//! Samples for docs/testing/actions-and-accounts.md.
 
 mod assert_write_event {
     //#region test-and-deploy/test-actions/events-and-notifications-1
@@ -48,7 +48,8 @@ mod assert_write_event {
             .await
             .assert_redirect();
         assert_write_event::<ActionRan>(&events, |event| {
-            event.resource == "orders"
+            event.actor == json!(staff.id)
+                && event.resource == "orders"
                 && event
                     .change("status")
                     .is_some_and(|change| change.new == "shipped")

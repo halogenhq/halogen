@@ -31,10 +31,15 @@ func (ResendConfirmation) Definition(d *action.Definition[models.Order, struct{}
 		Icon(schema.IconMailCheck).
 		RateLimit(rate.PerHour(3)).
 		RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
-			return halogen.NewNotification("Three confirmations an hour").
-				Body(fmt.Sprintf("Resend this one in %d minutes.", int(math.Ceil(wait.Minutes())))).
-				Status(schema.StatusWarning)
+			return TooSoon(int(math.Ceil(wait.Minutes())))
 		})
+}
+
+// TooSoon is the toast of a fourth attempt.
+func TooSoon(minutes int) *halogen.Notification {
+	return halogen.NewNotification("Three confirmations an hour").
+		Body(fmt.Sprintf("Resend this one in %d minutes.", minutes)).
+		Status(schema.StatusWarning)
 }
 
 // Authorize lets the whole team resend a confirmation.

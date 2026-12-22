@@ -1,0 +1,30 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Last stocktake",
+                    "value": "2026-12-01T09:00:00Z",
+                    "valueFormat": {
+                        "type": "moment",
+                        "format": "date"
+                    }
+                },
+                {
+                    "label": "Next pickup",
+                    "value": "2026-12-23T15:30:00Z",
+                    "valueFormat": {
+                        "type": "moment",
+                        "format": "dateTime"
+                    }
+                }
+            ]
+        }
+    }
+}

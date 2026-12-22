@@ -6,24 +6,7 @@
         },
         "components": [
             {
-                "component": "TextInput",
-                "maxLength": 150,
-                "name": "subject",
-                "label": "Subject",
-                "required": true
-            },
-            {
                 "component": "RichEditor",
-                "mergeTags": [
-                    {
-                        "name": "first_name",
-                        "label": "First name"
-                    },
-                    {
-                        "name": "order_number",
-                        "label": "Order number"
-                    }
-                ],
                 "name": "message",
                 "label": "Message",
                 "required": false,
@@ -43,14 +26,27 @@
                     "image/gif",
                     "image/webp"
                 ],
-                "fileAttachmentsMaxSize": 12288
+                "fileAttachmentsMaxSize": 12288,
+                "mergeTags": [
+                    {
+                        "name": "first_name",
+                        "label": "First name"
+                    },
+                    {
+                        "name": "order_number",
+                        "label": "Order number"
+                    }
+                ]
             }
         ]
     },
     "operation": "create",
     "record": {},
     "props": {
-        "optionLabels": {}
+        "optionLabels": {},
+        "press": [
+            "Insert a merge tag"
+        ]
     },
     "options": {}
 }

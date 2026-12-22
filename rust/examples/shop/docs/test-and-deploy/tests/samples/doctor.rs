@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/doctor.md.
+//! Samples for docs/production/health-checks.md.
 
 mod act_event {
     //#region test-and-deploy/doctor/observability-3

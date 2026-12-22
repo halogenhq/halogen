@@ -111,6 +111,7 @@ func ShippedInBerlinTable(o *models.Order) *table.Table {
 // EurosTable writes the totals in euros, the German way.
 func EurosTable(o *models.Order) *table.Table {
 	return table.New(
+		table.NewTextColumn(&o.Number),
 		//#region tables/text-column/text-formatting-16
 		table.NewTextColumn(&o.Total).Money("EUR").Locale("de-DE"),
 		//#endregion tables/text-column/text-formatting-16

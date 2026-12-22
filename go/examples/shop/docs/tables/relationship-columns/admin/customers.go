@@ -8,6 +8,19 @@ import (
 	"shop/models"
 )
 
+//#region tables/relationship-columns/list
+
+// OrderNumbersTable lists the customers with the numbers of their orders,
+// the first two of them and a count of the rest.
+func OrderNumbersTable(c *models.Customer) *table.Table {
+	return table.New(
+		table.NewTextColumn(&c.Name),
+		table.NewRelationshipTextColumn(&c.Orders, "number").Label("Orders").LimitList(2),
+	)
+}
+
+//#endregion tables/relationship-columns/list
+
 //#region tables/relationship-columns/3
 
 // OrdersTable lists the customers with how many orders each has placed.

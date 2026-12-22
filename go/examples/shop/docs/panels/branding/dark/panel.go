@@ -1,4 +1,4 @@
-// Package admin holds the dark, compact panel for docs/panels/branding.md.
+// Package admin holds the dark, compact panel for docs/panels/appearance.md.
 package admin
 
 //#region panels/branding/3
@@ -11,13 +11,11 @@ import (
 	"shop/policies"
 )
 
-// Panel returns the shop's panel, dark until a member chooses otherwise,
-// with compact controls and rows.
+// Panel returns the shop's panel, dark until a member chooses otherwise.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
-		DefaultThemeMode(schema.ThemeModeDark).
-		Density(schema.DensityCompact)
+		DefaultThemeMode(schema.ThemeModeDark)
 }
 
 //#endregion panels/branding/3

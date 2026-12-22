@@ -1,0 +1,24 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Textarea",
+                "name": "notes",
+                "label": "Notes",
+                "required": false,
+                "nullable": true,
+                "default": "Leave at the front desk."
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

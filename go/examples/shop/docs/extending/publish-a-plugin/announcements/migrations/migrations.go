@@ -1,4 +1,4 @@
-// Package migrations contains the examples for docs/extending/publish-a-plugin.md.
+// Package migrations contains the examples for docs/plugins/publish-a-plugin.md.
 package migrations
 
 //#region extending/publish-a-plugin/8

@@ -17,13 +17,22 @@
             "columns": [
                 {
                     "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
                     "name": "total",
                     "label": "Total",
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
                     "alignment": "end",
-                    "card": "title",
+                    "card": "meta",
                     "numeric": {
                         "currency": "EUR",
                         "locale": "de-DE"

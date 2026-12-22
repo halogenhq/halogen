@@ -160,7 +160,7 @@
             "images": [
                 "products/pulse-front.jpg"
             ],
-            "order_items_exists": true
+            "order_items_exists": false
         }
     ]
 }

@@ -179,6 +179,10 @@ This covers `docs/**`, the READMEs, GitHub's community files and templates, this
 - A change that touches one of these pages rewrites the whole page, from a blank file, as one text that describes the current state. That holds for a review's findings, a sync with changed code and a merge conflict too.
 - No appended paragraph, no "Update:" and no "now", "new", "no longer" or "previously". History lives in git and `CHANGELOG.md`.
 
+Write as Laravel's docs do: a short, plain sentence that names the method, then the code, then a demo where the method changes what the user sees. Explain every method that an application calls. `writing-halogen-docs` has the voice and the shape of each page.
+
+Write common prose once. Use a block such as `:::rust` for a language's own procedure, inline spans for names and paired includes for samples from every Shop. Check each rendering with `npm run test:docs`.
+
 ### The Forge
 
 - It is a software magazine and its community, in both implementations on one domain and one seed (P43, D59). A feature lands where the magazine needs it, never as a model, field or resource that exists to show it.

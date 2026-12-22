@@ -21,15 +21,16 @@ A target of the previews crate expands about 20 resources at most, as its `Cargo
 
 A previewed sample has a frozen scene, `conformance/previews/<section>/<page>/<name>.json`, named by the region's ID. Both implementations compare their builders with it, the renderer draws it, and the site embeds it. Neither implementation writes it.
 
-- **Rust:** `rust/examples/shop/docs/previews` has a target for each section, `tests/<section>.rs`, and one each for the infolists' text entry and the tables' text column and text formatting. Its `scenes()` maps each region to the builder that the region shows. Each scene is a test named by its region, and one more test checks that the mapped, the previewed and the frozen regions are the same set.
-- **Go:** `go/examples/shop/tests/scenes/scenes_test.go` maps the same regions in `scenes`, `inputScenes`, `pageScenes`, `widgetScenes` and `toastScenes`. `TestEachRegionWithAPreviewHasAScene` catches a region without a mapping.
+- **Rust:** `rust/examples/shop/docs/previews` has a target for each section, `tests/<section>.rs`. The larger sections split into more: the infolists' text entry, the tables' text column and text formatting, the resources' related pages, and what guards an account (`users_access.rs`). Its `scenes()` maps each region to the builder that the region shows. Each scene is a test named by its region, and one more test checks that the mapped, the previewed and the frozen regions are the same set.
+- **Go:** `go/examples/shop/tests/scenes` maps the same regions, the common kinds in `scenes_test.go` and what one section needs in `<section>_test.go`. `TestEachRegionWithAPreviewHasAScene` catches a region without a mapping.
 
 | Kind | Rust | What is compared |
 |---|---|---|
 | A form or a layout | `form_scene(form)` | `form` |
 | A list | `list_scene::<R>()` | The resource's `table` |
 | An infolist | `infolist_scene::<R>()` | `infolist` |
-| A record's action | `action_scene(actions)` | `actions` |
+| A record's action | `action_scene(actions)`, or `row_scene(actions)` in a list's row | `actions`, or `recordActions` |
+| A bulk action | `bulk_scene(actions)` | `toolbarActions` |
 | A widget | `widget_scene(content)` | `data.preview` |
 | A notification | `notification_scene(notification)` | `toasts` |
 | A resource's page | `resource_page_scene::<R>()`, or `resource_page_scene_beside::<R, C>()` with a related resource | `resource` and `headerActions`, as Shop's application answers an admin |
@@ -43,7 +44,7 @@ A previewed sample has a frozen scene, `conformance/previews/<section>/<page>/<n
 3. Edit the frozen scene by hand: the builders' part, and the records, options and states that the page needs to draw it.
 4. Run Rust's, Go's and the renderer's checks.
 
-A scene is at rest. It can't show a closure over the record, a save in progress, a hover or a timeout, and a list's groups, counts and sorts must be in its props. Leave the `preview` off a sample that needs one of those.
+A scene is at rest, once it has opened the list or pressed the buttons that `open` and `press` name. It can't show a closure over the record, a save in progress, a hover, a timeout or a host's own component, and a list's groups, counts and sorts must be in its props. Leave the `preview` off a sample that needs one of those.
 
 ## The renderer and the frame
 

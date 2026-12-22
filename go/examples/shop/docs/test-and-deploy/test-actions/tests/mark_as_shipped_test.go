@@ -1,4 +1,4 @@
-// Package tests holds the examples for docs/test-and-deploy/test-actions.md.
+// Package tests holds the examples for docs/testing/actions-and-accounts.md.
 package tests
 
 //#region test-and-deploy/test-actions/1

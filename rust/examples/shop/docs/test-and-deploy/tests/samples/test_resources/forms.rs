@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-resources.md.
+//! Samples for docs/testing/resources.md.
 
 mod assert_fields {
     //#region test-and-deploy/test-resources/forms-1

@@ -1,5 +1,5 @@
 // Package admin holds the activity log, its panel and its queued entry, of the
-// page "Activity log" (docs/resources/activity-log.md).
+// page "Activity Log" (docs/resources/activity-log.md).
 package admin
 
 //#region resources/activity-log/1

@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/workers.md.
+//! Samples for docs/production/queues-and-files.md.
 
 mod schedule_halogenprune {
     //#region test-and-deploy/workers/6

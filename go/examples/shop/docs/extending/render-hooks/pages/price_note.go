@@ -1,4 +1,4 @@
-// Package admin contains the examples for docs/extending/render-hooks.md.
+// Package admin contains the examples for docs/customization/render-hooks.md.
 package admin
 
 import (

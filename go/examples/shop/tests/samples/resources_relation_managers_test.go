@@ -14,6 +14,9 @@ import (
 	"shop/database/factories"
 	managers "shop/docs/resources/relation-managers/admin"
 	badge "shop/docs/resources/relation-managers/badge"
+	notes "shop/docs/resources/relation-managers/notes/admin"
+	phoneorders "shop/docs/resources/relation-managers/phone-orders"
+	purchases "shop/docs/resources/relation-managers/purchases"
 	shipping "shop/docs/resources/relation-managers/shipping"
 	"shop/models"
 	"shop/policies"
@@ -34,12 +37,24 @@ func TestACustomersEditPageListsTheirOrders(t *testing.T) {
 }
 
 func TestTheSuppliersManagerBoots(t *testing.T) {
-	serve(t, managers.Suppliers(), shop.Products(), shop.Categories(), shop.Tags())
+	serve(t, managers.Suppliers(managers.ProductsManager()), shop.Products(), shop.Categories(), shop.Tags())
+	serve(t, managers.Suppliers(managers.DeliveriesManager()), shop.Products(), shop.Categories(), shop.Tags())
 }
 
 func TestTheShippingAndCountingManagersBoot(t *testing.T) {
 	serve(t, customers(shipping.OrdersManager()), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 	serve(t, customers(badge.OrdersManager()), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
+}
+
+func TestTheNotesAndPurchasesManagersBoot(t *testing.T) {
+	serve(t, notes.Suppliers(), notes.Notes())
+	for _, items := range []halogen.RelationManagerItem{purchases.ItemsManager(), purchases.AddingItemsManager()} {
+		serve(t, customers(items), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
+	}
+}
+
+func TestThePhoneOrdersManagerBoots(t *testing.T) {
+	serve(t, phoneorders.Teammates(), shop.Customers(), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 }
 
 func customers(manager halogen.RelationManagerItem) *Resource[models.Customer] {

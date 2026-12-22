@@ -1,0 +1,32 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "ColorEntry",
+                "copyable": true,
+                "wrap": true,
+                "name": "colors",
+                "label": "Colors"
+            }
+        ]
+    },
+    "record": {
+        "id": 1,
+        "slug": "aria-wireless-headphones",
+        "name": "Aria Wireless Headphones",
+        "sku": "AUD-1001",
+        "price": "249.00",
+        "stock": 25,
+        "status": "active",
+        "featured": true,
+        "colors": [
+            "#1f2937",
+            "#e5e7eb",
+            "#1d4ed8"
+        ]
+    }
+}

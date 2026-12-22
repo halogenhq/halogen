@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/authorization.md.
+//! The samples of docs/users/authorization.md.
 
 pub mod declare_operation_abilities {
     //#region users-and-access/authorization/1
@@ -126,6 +126,8 @@ pub mod name_an_ability {
 }
 
 pub mod answer_policies {
+    use super::name_an_ability::ProductResource;
+
     //#region users-and-access/authorization/4
     use halogen::{Panel, PolicyAbility};
     use halogen_react::React;
@@ -137,6 +139,7 @@ pub mod answer_policies {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .authorize_with(verified_catalog)
+            .resource::<ProductResource>()
     }
 
     /// Keeps a team member whose email address isn't verified from changing the products.
@@ -276,51 +279,9 @@ pub mod reuse_scope_own_code {
     //#endregion users-and-access/authorization/scoping-2
 }
 
-pub mod let_only_some_users {
+pub mod keep_field_read_only {
     //#region users-and-access/authorization/field-authorization-1
-    use halogen::form::{DateTimePicker, Form, TextInput, ToggleButtons};
-    use halogen::table::{Table, TextColumn};
-    use halogen::{HasColor, HasIcon, HasOptions};
-
-    use crate::models::{Order, OrderPolicy, OrderStatus, User};
-
-    /// Whether the user sets an order's status by hand, rather than with its actions.
-    fn sets_status(user: &User) -> bool {
-        user.is_admin()
-    }
-
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((
-                TextInput::new(Order::number)
-                    .prefix("#")
-                    .required()
-                    .max_length(20),
-                ToggleButtons::new(Order::status)
-                    .options(OrderStatus::options())
-                    .colors(OrderStatus::colors())
-                    .icons(OrderStatus::icons())
-                    .default(OrderStatus::Pending)
-                    .editable_for(sets_status),
-                DateTimePicker::new(Order::shipped_at).visible_for(sets_status),
-            ))
-        }
-
-        fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
-        }
-    }
-    //#endregion users-and-access/authorization/field-authorization-1
-}
-
-pub mod show_field_some_users {
-    //#region users-and-access/authorization/field-authorization-2
-    use halogen::form::{DateTimePicker, Form};
+    use halogen::form::{DateTimePicker, Form, Select, TextInput};
 
     use crate::models::{Order, User};
 
@@ -329,29 +290,30 @@ pub mod show_field_some_users {
     }
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components(
-            (DateTimePicker::new(Order::shipped_at).visible_for(sets_status),),
-        )
+        form.components((
+            TextInput::new(Order::number).required().max_length(20),
+            Select::new(Order::status)
+                .enum_options()
+                .editable_for(sets_status),
+            DateTimePicker::new(Order::shipped_at).visible_for(sets_status),
+        ))
     }
-    //#endregion users-and-access/authorization/field-authorization-2
+    //#endregion users-and-access/authorization/field-authorization-1
 }
 
-pub mod hide_group_fields_some {
+pub mod hide_section {
     //#region users-and-access/authorization/field-authorization-3
-    use halogen::HasOptions;
-    use halogen::form::{DateTimePicker, Form, Section, ToggleButtons};
+    use halogen::form::{DateTimePicker, Form, Section, Select};
 
-    use crate::models::{Order, OrderStatus, User};
+    use crate::models::{Order, User};
 
     fn sets_status(user: &User) -> bool {
         user.is_admin()
     }
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Section::new("Status").visible_for(sets_status).schema((
-            ToggleButtons::new(Order::status)
-                .options(OrderStatus::options())
-                .default(OrderStatus::Pending),
+        form.components((Section::new("Shipment").visible_for(sets_status).schema((
+            Select::new(Order::status).enum_options(),
             DateTimePicker::new(Order::shipped_at),
         )),))
     }
@@ -370,36 +332,6 @@ pub mod set_value_user_never {
         }),))
     }
     //#endregion users-and-access/authorization/field-authorization-4
-}
-
-pub mod lock_form {
-    //#region users-and-access/authorization/field-authorization-5
-    use halogen::form::{Form, TextInput};
-    use halogen::table::{Table, TextColumn};
-
-    use crate::models::{Order, OrderPolicy, OrderStatus, User};
-
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).prefix("#").required(),))
-        }
-
-        /// A delivered order stays as the customer received it.
-        async fn form_locked(order: &Order, _user: &User) -> Option<String> {
-            (order.status == OrderStatus::Delivered)
-                .then(|| "This order has been delivered, so it can't change.".to_owned())
-        }
-
-        fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
-        }
-    }
-    //#endregion users-and-access/authorization/field-authorization-5
 }
 
 pub mod declare_guest_readable_policies {
@@ -479,9 +411,17 @@ pub mod declare_guest_readable_policies {
             ))
         }
     }
+    //#endregion users-and-access/authorization/guest-access-1
+}
+
+pub mod open_panel_to_guests {
+    use super::declare_guest_readable_policies::CatalogResource;
+
+    //#region users-and-access/authorization/guest-access-panel
     use halogen::Panel;
     use halogen_react::React;
 
+    use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
@@ -490,5 +430,5 @@ pub mod declare_guest_readable_policies {
             .guest_access()
             .resource::<CatalogResource>()
     }
-    //#endregion users-and-access/authorization/guest-access-1
+    //#endregion users-and-access/authorization/guest-access-panel
 }

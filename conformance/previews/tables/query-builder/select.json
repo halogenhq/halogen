@@ -1,0 +1,142 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [
+                {
+                    "component": "QueryBuilder",
+                    "name": "builder",
+                    "label": "Builder",
+                    "constraints": [
+                        {
+                            "name": "status",
+                            "label": "Status",
+                            "kind": "select",
+                            "operators": [
+                                "is"
+                            ],
+                            "options": [
+                                {
+                                    "value": "pending",
+                                    "label": "Waiting for payment"
+                                },
+                                {
+                                    "value": "processing",
+                                    "label": "Being packed"
+                                }
+                            ]
+                        }
+                    ],
+                    "maxRules": 100,
+                    "maxDepth": 5
+                }
+            ],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 265,
+            "customer__name": "Hugo Fontaine",
+            "number": "10265",
+            "status": "pending",
+            "total": "64.50",
+            "shipping_country": "France",
+            "notes": null,
+            "placed_at": "2026-11-21T08:47:00Z",
+            "shipped_at": null,
+            "gift_wrap": false
+        }
+    ],
+    "props": {
+        "press": [
+            "Filters 1"
+        ],
+        "query": {
+            "sort": [],
+            "filters": {
+                "builder": {
+                    "0": {
+                        "constraint": "status",
+                        "operator": "is",
+                        "value": [
+                            "pending"
+                        ]
+                    }
+                }
+            }
+        }
+    }
+}

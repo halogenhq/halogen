@@ -31,9 +31,9 @@
             "#1d4ed8"
         ],
         "specifications": {
-            "Weight": "250 g",
             "Battery": "40 hours",
-            "Bluetooth": "5.3"
+            "Bluetooth": "5.3",
+            "Weight": "250 g"
         },
         "structured_data": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Product\",\n  \"brand\": { \"@type\": \"Brand\", \"name\": \"Aria\" },\n  \"gtin13\": \"4006381333931\"\n}",
         "sale_price": "199.00",

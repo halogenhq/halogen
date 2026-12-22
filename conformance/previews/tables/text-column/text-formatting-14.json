@@ -17,13 +17,22 @@
             "columns": [
                 {
                     "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
                     "name": "price",
                     "label": "Price",
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
                     "alignment": "end",
-                    "card": "title",
+                    "card": "meta",
                     "numeric": {
                         "currency": "USD"
                     }

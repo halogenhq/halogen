@@ -3,98 +3,55 @@
 pub mod usage {
     //#region forms/sections/wizard-1
     use halogen::Icon;
-    use halogen::form::{
-        DateTimePicker, Form, Operation, Repeater, Select, Step, TableColumn, TextInput,
-        Textarea, Wizard,
-    };
-    use halogen::table::{Table, TextColumn};
+    use halogen::form::{Form, Select, Step, TextInput, Wizard};
 
-    use crate::models::{Customer, Order, OrderItem, OrderPolicy, Product};
+    use crate::models::{Customer, Order};
 
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            let items = Repeater::has_many(Order::items)
-                .schema(|item: Form<OrderItem>| {
-                    item.components((
-                        Select::relationship(OrderItem::product_id, Product::name)
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((Wizard::new()
+            .submit_label("Place order")
+            .step(
+                Step::new("Customer")
+                    .description("Who the order is for, and where it ships.")
+                    .icon(Icon::User)
+                    .schema((
+                        Select::relationship(Order::customer_id, Customer::name)
+                            .label("Customer")
                             .required(),
-                        TextInput::new(OrderItem::quantity).required().min_value(1),
-                        TextInput::new(OrderItem::unit_price).prefix("$").required(),
-                    ))
-                })
-                .table([
-                    TableColumn::new("Product"),
-                    TableColumn::new("Quantity").width("8rem"),
-                    TableColumn::new("Unit price").width("10rem"),
-                ])
-                .min_items(1);
-
-            form.components((Wizard::new()
-                .skippable_on(Operation::Edit)
-                .submit_label("Place order")
-                .step(
-                    Step::new("Customer")
-                        .description("Who the order is for, and where it ships.")
-                        .icon(Icon::User)
-                        .schema((
-                            Select::relationship(Order::customer_id, Customer::name)
-                                .searchable()
-                                .required(),
-                            TextInput::new(Order::shipping_country)
-                                .required()
-                                .max_length(100),
-                        )),
-                )
-                .step(Step::new("Items").icon(Icon::Package).schema((items,)))
-                .step(
-                    Step::new("Review").icon(Icon::Receipt).columns(2).schema((
-                        TextInput::new(Order::number)
-                            .prefix("#")
-                            .required()
-                            .unique(),
-                        TextInput::new(Order::total)
-                            .prefix("$")
-                            .required()
-                            .min_value(0.0),
-                        DateTimePicker::new(Order::placed_at).required(),
-                        Textarea::new(Order::notes).rows(3).column_span_full(),
+                        TextInput::new(Order::shipping_country).required(),
                     )),
-                ),))
-        }
-
-        fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
-        }
+            )
+            .step(Step::new("Review").icon(Icon::Receipt).columns(2).schema((
+                TextInput::new(Order::number).prefix("#").required(),
+                TextInput::new(Order::total).prefix("$").required(),
+            ))),))
     }
     //#endregion forms/sections/wizard-1
-
-    pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        <OrderResource as halogen::ResourceHooks>::form(form)
-    }
 }
 
 pub mod completed_icon {
     //#region forms/sections/wizard-2
     use halogen::Icon;
-    use halogen::form::*;
+    use halogen::form::{Form, Operation, Select, Step, TextInput, Wizard};
 
-    use crate::models::Order;
+    use crate::models::{Customer, Order};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((Wizard::new()
+            .skippable_on(Operation::Edit)
             .start_on_step(2)
             .completed_icon(Icon::CircleCheck)
             .step(
-                Step::new("Customer")
-                    .schema((TextInput::new(Order::shipping_country).required(),)),
+                Step::new("Customer").schema((Select::relationship(
+                    Order::customer_id,
+                    Customer::name,
+                )
+                .label("Customer")
+                .required(),)),
             )
             .step(
-                Step::new("Review").schema((TextInput::new(Order::total).required(),)),
+                Step::new("Review")
+                    .schema((TextInput::new(Order::total).prefix("$").required(),)),
             ),))
     }
     //#endregion forms/sections/wizard-2
@@ -123,6 +80,7 @@ pub mod stepafter_validation {
             .step(
                 Step::new("Customer")
                     .schema((Select::relationship(Order::customer_id, Customer::name)
+                        .label("Customer")
                         .required(),))
                     .after_validation(ship_to_customer),
             )

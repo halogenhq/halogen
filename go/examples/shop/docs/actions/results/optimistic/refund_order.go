@@ -10,8 +10,7 @@ import (
 	"shop/models"
 )
 
-// RefundOrder gives the customer their money back, on the order as the user
-// reviewed it.
+// RefundOrder refuses an order that changed since the user reviewed it.
 type RefundOrder struct{}
 
 func (RefundOrder) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {

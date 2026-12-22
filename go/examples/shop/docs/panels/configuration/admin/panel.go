@@ -1,4 +1,4 @@
-// Package admin holds the smallest panel for docs/panels/configuration.md.
+// Package admin holds the smallest panel for docs/reference/panel-methods.md.
 package admin
 
 //#region panels/configuration/1

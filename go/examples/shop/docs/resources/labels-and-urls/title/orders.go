@@ -16,8 +16,7 @@ import (
 	"shop/policies"
 )
 
-// Orders reads each order with its customer, whom its title names: "Order
-// #10263 for Olivia Martin".
+// Orders loads the customer so the title can include their name.
 func Orders() *halogen.Resource[models.Order, models.User] {
 	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{

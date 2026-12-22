@@ -1,4 +1,4 @@
-// Package tests holds the examples for docs/test-and-deploy/index.md.
+// Package tests holds the examples for docs/testing/index.md.
 package tests
 
 //#region test-and-deploy/index/2

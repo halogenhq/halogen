@@ -54,7 +54,11 @@ func TestAnInputColumnWritesWhatItsFormWrites(t *testing.T) {
 }
 
 func TestAnArchivedProductKeepsItsStock(t *testing.T) {
-	client := serve(t, productsWith(inputs.StockOnSale))
+	client := serve(t, productsWith(func(p *models.Product) *table.TextInputColumn {
+		return table.NewTextInputColumn(&p.Stock).DisabledFunc(func(product *models.Product) bool {
+			return product.Status == models.ProductStatusArchived
+		})
+	}))
 	owner := client.Create(factories.User)
 	product := client.Create(factories.Product, func(p *models.Product) { p.Status = models.ProductStatusArchived })
 	browser := client.ActingAs(&owner).Client.From("/admin/products")

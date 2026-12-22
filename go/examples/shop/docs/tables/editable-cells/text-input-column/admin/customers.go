@@ -38,3 +38,14 @@ func EmailWithIcon(c *models.Customer) *table.TextInputColumn {
 }
 
 //#endregion tables/editable-cells/text-input-column-8
+
+//#region tables/editable-cells/text-input-column-prefix-icon
+
+// PhoneWithIcon starts each number with a phone in the primary color.
+func PhoneWithIcon(c *models.Customer) *table.TextInputColumn {
+	return table.NewTextInputColumn(&c.Phone).
+		PrefixIcon(schema.IconPhone).
+		PrefixIconColor(schema.ColorPrimary)
+}
+
+//#endregion tables/editable-cells/text-input-column-prefix-icon

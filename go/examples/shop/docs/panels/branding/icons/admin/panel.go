@@ -1,5 +1,5 @@
 // Package admin holds the panel with its groups' icons and its own icons
-// replaced for docs/panels/branding.md.
+// replaced for docs/panels/appearance.md.
 package admin
 
 //#region panels/branding/icons-1

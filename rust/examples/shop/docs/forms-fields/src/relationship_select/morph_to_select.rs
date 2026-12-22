@@ -31,15 +31,14 @@ pub mod banner_model {
 }
 
 pub mod banner_form {
-    use halogen::form::{Form, MorphToSelect, MorphToSelectType, TextInput};
+    use halogen::form::{Form, MorphToSelect, MorphToSelectType};
 
     use super::banner_model::Banner;
     use crate::models::{Category, Product};
 
     pub fn form(form: Form<Banner>) -> Form<Banner> {
-        //#region forms/relationship-select/morph-to-select-banner-form
         form.components((
-            TextInput::new(Banner::heading).required().max_length(80),
+            //#region forms/relationship-select/morph-to-select-banner-form
             MorphToSelect::new(
                 Banner::target_type,
                 Banner::target_id,
@@ -49,8 +48,8 @@ pub mod banner_form {
                 ),
             )
             .label("Opens"),
+            //#endregion forms/relationship-select/morph-to-select-banner-form
         ))
-        //#endregion forms/relationship-select/morph-to-select-banner-form
     }
 }
 

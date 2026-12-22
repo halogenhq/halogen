@@ -1,6 +1,6 @@
 # @halogenhq/conformance
 
-[![npm](https://img.shields.io/npm/v/@halogenhq/conformance)](https://www.npmjs.com/package/@halogenhq/conformance) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/write-a-renderer#frontend-conformance)
+[![npm](https://img.shields.io/npm/v/@halogenhq/conformance)](https://www.npmjs.com/package/@halogenhq/conformance) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared#frontend-conformance)
 
 Conformance suites for the renderers and plugins of Halogen, open-source admin panels for Laravel.
 
@@ -28,7 +28,7 @@ runList({ mount });
 runActions({ mount });
 ```
 
-Use `runCorpus` for the built-in schemas, `runList` for what a list asks the server for and what its selection runs on, `runActions` for how an action runs from its trigger, its modal and a link, and `runPluginElements` from `@halogenhq/conformance/plugin` for a plugin's elements. The [frontend conformance guide](https://halogenhq.dev/docs/0.x/shared/write-a-renderer#frontend-conformance) explains the binding and the suites, and the [element contract](https://halogenhq.dev/docs/0.x/shared/element-contract) defines what they expect.
+Use `runCorpus` for the built-in schemas, `runList` for what a list asks the server for and what its selection runs on, `runActions` for how an action runs from its trigger, its modal and a link, and `runPluginElements` from `@halogenhq/conformance/plugin` for a plugin's elements. The [frontend conformance guide](https://halogenhq.dev/docs/0.x/shared#frontend-conformance) explains the binding and the suites, and the [element contract](https://halogenhq.dev/docs/0.x/shared/element-contract) defines what they expect.
 
 ## License
 

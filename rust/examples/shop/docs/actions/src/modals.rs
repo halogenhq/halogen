@@ -97,9 +97,9 @@ pub mod fill_input_record {
                 .modal_heading_with(|order: &Order| {
                     format!("Move order #{}", order.number)
                 })
-                .modal_description(
-                    "The order, its items and its total go to this customer.",
-                )
+                .modal_description_with(|order: &Order| {
+                    format!("Its total of ${} moves with it.", order.total)
+                })
                 .modal_width(Width::Medium)
         }
 
@@ -650,4 +650,79 @@ pub mod show_denied_user_may {
         }
     }
     //#endregion actions/modals/confirmation-5
+}
+
+pub mod appearance {
+    //#region actions/modals/appearance
+    use halogen::schema::Alignment;
+    use halogen::{ActionDefinition, Color, Icon, Width};
+
+    use crate::models::Order;
+
+    pub fn definition(
+        definition: ActionDefinition<Order, ()>,
+    ) -> ActionDefinition<Order, ()> {
+        definition
+            .requires_confirmation()
+            .modal_heading("Is the parcel packed?")
+            .modal_description("The carrier collects it this afternoon.")
+            .modal_icon(Icon::PackageCheck)
+            .modal_icon_color(Color::Success)
+            .modal_width(Width::Small)
+            .modal_alignment(Alignment::Center)
+    }
+    //#endregion actions/modals/appearance
+}
+
+pub mod long_form {
+    //#region actions/modals/long-form
+    use halogen::action::Actions;
+
+    use crate::admin::actions::TakePhoneOrder;
+    use crate::admin::resources::CustomerResource;
+
+    fn record_actions(actions: Actions<CustomerResource>) -> Actions<CustomerResource> {
+        actions.add_with::<TakePhoneOrder>(|action| {
+            action
+                .sticky_modal_header()
+                .sticky_modal_footer()
+                .without_closing_by_clicking_away()
+        })
+    }
+    //#endregion actions/modals/long-form
+}
+
+pub mod slide_over {
+    //#region actions/modals/slide-over
+    use halogen::action::Actions;
+    use halogen::schema::SlideOverPosition;
+
+    use crate::admin::actions::Restock;
+    use crate::admin::resources::ProductResource;
+
+    pub fn record_actions(actions: Actions<ProductResource>) -> Actions<ProductResource> {
+        actions.add_with::<Restock>(|action| {
+            action
+                .slide_over()
+                .slide_over_position(SlideOverPosition::Start)
+        })
+    }
+    //#endregion actions/modals/slide-over
+}
+
+pub mod destructive {
+    //#region actions/modals/destructive
+    use halogen::{ActionDefinition, Color};
+
+    use crate::models::Order;
+
+    fn definition(
+        definition: ActionDefinition<Order, ()>,
+    ) -> ActionDefinition<Order, ()> {
+        definition
+            .color(Color::Danger)
+            .requires_confirmation()
+            .destructive()
+    }
+    //#endregion actions/modals/destructive
 }

@@ -8,17 +8,24 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
 	"shop/docs/users-and-access/tenant-pages/admin"
+	billing "shop/docs/users-and-access/tenant-pages/billing/admin"
 	menu "shop/docs/users-and-access/tenant-pages/menu"
 	"shop/models"
 	"shop/tests"
 )
 
 func TestAnAdminOpensAStoreAndRenamesIt(t *testing.T) {
-	halogentest.AssertPanelBoots(t, menu.Panel())
+	for _, panel := range []*halogen.Panel[models.User]{
+		menu.Panel(), menu.ActionPanel(), menu.SingleStorePanel(), menu.BarePanel(),
+		billing.BillingPanel(), billing.SubscriptionPanel(),
+	} {
+		halogentest.AssertPanelBoots(t, panel)
+	}
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Packages = append(o.Packages, admin.Panel())
 	}))

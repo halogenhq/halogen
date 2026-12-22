@@ -39,8 +39,15 @@ The site shows a picture of the scene and swaps in the frame when it is ready, a
 - A lazy part under Halogen's `Suspense` counts by itself. An import outside a boundary mounts `Loading` beside it, as the scene's toasts do until `toast()` has added them.
 - React's own `Suspense` would let the frame report too early.
 
+## Open a list or a dialog
+
+A form scene's `open` names the field whose list opens, as the keyboard opens it. `press`, in a scene's `props`, names the buttons to press in order. `Opened` in `scene.tsx` does both and counts as loading until the popup has drawn. It reserves the room that a popup needs under its control, waits up to 400 ms for the parent to give the frame that height, and then fits the popup.
+
+Such a frame takes the focus, and a popup closes when another frame takes it. A page with several loads each when its reader asks for it.
+
 ## What a scene can't do
 
 - The frame cancels every visit. What a list shows sorted, grouped or filtered is in its props.
-- A dialog and a toast are fixed, so the scene reserves the height that they need.
+- A toast is fixed, so the scene reserves the height that it needs.
+- It answers a select's search and an action's modal alone. A table in a dialog, an uploaded file's URL and a host's own component have no server or module behind them.
 - Check a frame at the widths of the docs' column, in both themes, at the height that it posts. A taller viewport moves what is fixed.

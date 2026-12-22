@@ -1,0 +1,38 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Select",
+                "name": "locale",
+                "label": "Locale",
+                "required": false,
+                "nullable": true,
+                "optionsSource": {
+                    "kind": "language",
+                    "codes": [
+                        "en",
+                        "es"
+                    ]
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "name": "Sam Rivera",
+        "email": "staff@example.com",
+        "role": "staff",
+        "locale": "en",
+        "timezone": "Europe/Madrid"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {},
+    "open": "locale"
+}

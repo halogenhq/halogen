@@ -1,0 +1,40 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "sale_price",
+                "label": "Sale price",
+                "required": false,
+                "prefix": "$",
+                "inputMode": "decimal",
+                "nullable": true
+            },
+            {
+                "component": "DateTimePicker",
+                "name": "sale_ends_at",
+                "label": "Sale ends at",
+                "required": false,
+                "inputWidth": "10rem",
+                "requiredWhen": {
+                    "op": "filled",
+                    "field": "sale_price"
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "sale_price": "199.00",
+        "sale_ends_at": null
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

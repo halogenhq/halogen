@@ -1,0 +1,22 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Shipping, Germany",
+                    "value": 1250.5,
+                    "numeric": {
+                        "currency": "EUR",
+                        "locale": "de-DE"
+                    }
+                }
+            ]
+        }
+    }
+}

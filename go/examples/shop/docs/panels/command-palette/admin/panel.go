@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/react"
 
 	"shop/models"
 	"shop/policies"
@@ -16,6 +17,8 @@ import (
 // milliseconds after the last keystroke.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
+		Renderer(react.New()).
+		Resources(Orders()).
 		GlobalSearchKeyBindings("mod+k", "/").
 		GlobalSearchDebounce(300 * time.Millisecond)
 }

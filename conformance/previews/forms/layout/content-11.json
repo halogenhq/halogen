@@ -1,0 +1,25 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Icon",
+                "icon": "lock",
+                "label": "Only an admin deletes an order",
+                "color": "warning"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "number": "10263"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

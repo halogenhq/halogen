@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/registration.md.
+// Package admin holds the samples for docs/users/registration.md.
 package admin
 
 //#region users-and-access/registration/email-verification-1

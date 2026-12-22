@@ -2,41 +2,20 @@
 // (docs/forms/text-input.md) that a panel's package holds.
 package admin
 
-//#region forms/text-input/1
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
 
-// Customers is the people who buy from the shop, whose form writes each
-// one's name, email address, phone number and country.
-func Customers() *halogen.Resource[models.Customer, models.User] {
-	return panels.NewResource[models.Customer]().
-		Policy(halogen.Policy[models.Customer, models.User]{
-			ViewAny: policies.ViewAnyCustomers,
-			Create:  policies.CreateCustomer,
-			Update:  policies.UpdateCustomer,
-			Delete:  policies.DeleteCustomer,
-		}).
-		Form(func(c *models.Customer) *form.Form {
-			return form.New(
-				form.NewTextInput(&c.Name).Required().MaxLength(255),
-				form.NewTextInput(&c.Email).Email().Required().Unique(),
-				form.NewTextInput(&c.Phone).Tel().MaxLength(32).Copyable(),
-				form.NewTextInput(&c.Country).Required().MaxLength(100),
-			)
-		}).
-		Table(func(c *models.Customer) *table.Table {
-			return table.New(table.NewTextColumn(&c.Name).Searchable())
-		})
+func CustomerName(c *models.Customer) *form.Form {
+	return form.New(
+		//#region forms/text-input/1
+		form.NewTextInput(&c.Name),
+		//#endregion forms/text-input/1
+	)
 }
-
-//#endregion forms/text-input/1
 
 //#region forms/text-input/3
 
@@ -139,5 +118,3 @@ func CountryDefaultForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/text-input/34
-
-var panels = halogen.For[models.User]()

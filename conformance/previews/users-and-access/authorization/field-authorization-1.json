@@ -1,0 +1,56 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "number",
+                "label": "Number",
+                "required": true,
+                "maxLength": 20
+            },
+            {
+                "component": "Select",
+                "name": "status",
+                "label": "Status",
+                "required": false,
+                "readOnly": true,
+                "options": [
+                    {
+                        "value": "pending",
+                        "label": "Pending"
+                    },
+                    {
+                        "value": "processing",
+                        "label": "Processing"
+                    },
+                    {
+                        "value": "shipped",
+                        "label": "Shipped"
+                    },
+                    {
+                        "value": "delivered",
+                        "label": "Delivered"
+                    },
+                    {
+                        "value": "cancelled",
+                        "label": "Cancelled"
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "number": "10263",
+        "status": "processing"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

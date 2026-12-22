@@ -1,0 +1,25 @@
+{
+  "form": {
+    "columns": {
+      "default": 1,
+      "md": 2
+    },
+    "components": [
+      {
+        "component": "TextInput",
+        "name": "stock",
+        "label": "Stock",
+        "required": true,
+        "type": "number",
+        "minValue": 0,
+        "suffix": "units",
+        "helperText": "Count the shelf, then save.",
+        "inputMode": "numeric"
+      }
+    ]
+  },
+  "operation": "edit",
+  "record": {
+    "stock": 42
+  }
+}

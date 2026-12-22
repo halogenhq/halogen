@@ -1,6 +1,6 @@
 # @halogenhq/core
 
-[![npm](https://img.shields.io/npm/v/@halogenhq/core)](https://www.npmjs.com/package/@halogenhq/core) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/javascript-core)
+[![npm](https://img.shields.io/npm/v/@halogenhq/core)](https://www.npmjs.com/package/@halogenhq/core) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/javascript-packages)
 
 Framework-free frontend code for Halogen, open-source admin panels for Laravel.
 
@@ -18,7 +18,7 @@ npm install --save-dev @halogenhq/core
 
 Core exports its interface messages as `@halogenhq/core/lang/en.json` and `@halogenhq/core/lang/vi.json`. Both backends embed both catalogs. English is the fallback. Official plugins also supply English and Vietnamese.
 
-In a panel, call `translator(props)` after the renderer loads `panel.catalogUrl`. The result includes the host's [message overrides and additional languages](https://halogenhq.dev/docs/0.x/shared/catalog). Use the JSON exports directly in tests that need the built-in wording.
+In a panel, call `translator(props)` after the renderer loads `panel.catalogUrl`. The result includes the host's [message overrides and additional languages](https://halogenhq.dev/docs/0.x/shared/catalog-and-icons). Use the JSON exports directly in tests that need the built-in wording.
 
 ## Format a price
 
@@ -31,7 +31,7 @@ const price = formatNumber(125050, { locale: 'en-US', currency: 'USD', divideBy:
 // "$1,250.50"
 ```
 
-Find the other exports in the [core reference](https://halogenhq.dev/docs/0.x/shared/javascript-core) or follow the component registration example for [Rust](https://halogenhq.dev/rust/docs/0.x/extending/custom-components#draw) and [Go](https://halogenhq.dev/go/docs/0.x/extending/custom-components#draw).
+Find the other exports in the [core reference](https://halogenhq.dev/docs/0.x/shared/javascript-packages) or follow the component registration example for [Rust](https://halogenhq.dev/rust/docs/0.x/customization/custom-components#draw) and [Go](https://halogenhq.dev/go/docs/0.x/customization/custom-components#draw).
 
 ## License
 

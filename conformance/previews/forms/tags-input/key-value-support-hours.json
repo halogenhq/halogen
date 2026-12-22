@@ -21,13 +21,23 @@
     "operation": "edit",
     "record": {
         "id": 1,
-        "store_name": "Shop",
-        "support_email": "support@example.com",
-        "free_shipping_threshold": "50.00",
         "support_hours": [
-            ["Monday to Friday", "9:00 to 18:00"],
-            ["Saturday", "10:00 to 14:00"],
-            ["Sunday", "Closed"]
+            [
+                "Monday to Friday",
+                "9:00 to 18:00"
+            ],
+            [
+                "Saturday",
+                "10:00 to 14:00"
+            ],
+            [
+                "Sunday",
+                "Closed"
+            ]
         ]
-    }
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
 }

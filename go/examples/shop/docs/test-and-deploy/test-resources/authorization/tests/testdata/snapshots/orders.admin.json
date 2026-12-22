@@ -608,6 +608,9 @@
         "icon": "truck",
         "label": "Mark as shipped",
         "name": "mark-as-shipped",
+        "optimistic": {
+          "status": "shipped"
+        },
         "requiresConfirmation": false
       },
       {
@@ -678,6 +681,9 @@
         "icon": "truck",
         "label": "Mark as shipped",
         "name": "mark-selected-as-shipped",
+        "optimistic": {
+          "status": "shipped"
+        },
         "requiresConfirmation": false
       },
       {

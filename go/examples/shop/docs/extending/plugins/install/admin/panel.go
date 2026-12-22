@@ -1,4 +1,4 @@
-// Package admin contains the examples for docs/extending/plugins.md.
+// Package admin contains the examples for docs/plugins/index.md.
 package admin
 
 //#region extending/plugins/install-2

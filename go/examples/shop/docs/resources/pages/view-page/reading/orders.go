@@ -1,5 +1,5 @@
 // Package admin holds the orders resource of the page "Resource pages"
-// (docs/resources/pages.md) under a policy with its own ability to view.
+// (docs/resources/listing-records.md) under a policy with its own ability to view.
 package admin
 
 import (

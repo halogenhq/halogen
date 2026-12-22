@@ -1,0 +1,49 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "price",
+                "label": "Price",
+                "required": true,
+                "prefix": "$",
+                "inputMode": "decimal"
+            },
+            {
+                "component": "TextInput",
+                "name": "sale_price",
+                "label": "Sale price",
+                "required": false,
+                "prefix": "$",
+                "inputMode": "decimal",
+                "nullable": true
+            },
+            {
+                "component": "Callout",
+                "heading": "The sale price isn't lower than the price",
+                "status": "warning",
+                "visibleWhen": {
+                    "op": "gte",
+                    "field": "sale_price",
+                    "than": {
+                        "field": "price"
+                    }
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "price": "249.00",
+        "sale_price": "259.00"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

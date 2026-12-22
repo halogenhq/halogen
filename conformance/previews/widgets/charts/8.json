@@ -1,0 +1,56 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget",
+            "heading": "Units sold"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "bar",
+            "labels": [
+                "Aluminum Laptop Stand",
+                "Aria Wireless Headphones",
+                "Burr Coffee Grinder",
+                "Canvas Weekender Bag",
+                "Cast Iron Skillet",
+                "Ceramic Travel Mug",
+                "Chef's Knife",
+                "Drift Portable Speaker",
+                "Echo Bookshelf Speakers",
+                "Felt Desk Mat",
+                "Halo Smart Speaker",
+                "Mechanical Keyboard",
+                "Pour-Over Coffee Set",
+                "Pulse Sport Earbuds",
+                "Roll-Top Backpack",
+                "Studio Monitor Headphones"
+            ],
+            "datasets": [
+                {
+                    "label": "Units",
+                    "data": [
+                        35.0,
+                        34.0,
+                        36.0,
+                        35.0,
+                        35.0,
+                        36.0,
+                        36.0,
+                        35.0,
+                        35.0,
+                        36.0,
+                        36.0,
+                        35.0,
+                        36.0,
+                        35.0,
+                        36.0,
+                        36.0
+                    ]
+                }
+            ],
+            "horizontal": true
+        }
+    }
+}

@@ -2,9 +2,14 @@
   "title": "Infolists",
   "pages": [
     "index",
-    "entry-basics",
+    "entries",
+    "---Available entries---",
     "text-entry",
     "icon-entry",
+    "image-entry",
+    "color-and-progress-entries",
+    "sparkline-entry",
+    "code-and-key-value-entries",
     "repeatable-entry"
   ]
 }

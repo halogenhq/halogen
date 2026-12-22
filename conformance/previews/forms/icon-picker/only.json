@@ -1,0 +1,161 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "IconPicker",
+                "name": "icon",
+                "label": "Icon",
+                "required": false,
+                "nullable": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 5,
+        "parent_id": 1,
+        "name": "Headphones",
+        "slug": "headphones",
+        "color": "#1d4ed8",
+        "position": 0,
+        "page": [
+            {
+                "type": "banner",
+                "data": {
+                    "heading": "Hear every detail",
+                    "subheading": "Headphones for the commute, the gym and the studio.",
+                    "image": null
+                }
+            },
+            {
+                "type": "text",
+                "data": {
+                    "content": "Every pair ships with a **two-year warranty** and free returns."
+                }
+            },
+            {
+                "type": "product",
+                "data": {
+                    "product_id": 1,
+                    "note": "Our pick for long flights"
+                }
+            }
+        ],
+        "icon": "headphones"
+    },
+    "props": {
+        "optionLabels": {
+            "page.product.product_id": [
+                {
+                    "value": "1",
+                    "label": "Aria Wireless Headphones"
+                }
+            ],
+            "icon": {
+                "headphones": [
+                    [
+                        "path",
+                        {
+                            "d": "M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"
+                        }
+                    ]
+                ]
+            }
+        },
+        "press": [
+            "Headphones"
+        ]
+    },
+    "options": {
+        "icon": {
+            "headphones": [
+                [
+                    "path",
+                    {
+                        "d": "M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"
+                    }
+                ]
+            ],
+            "speaker": [
+                [
+                    "rect",
+                    {
+                        "width": "16",
+                        "height": "20",
+                        "x": "4",
+                        "y": "2",
+                        "rx": "2"
+                    }
+                ],
+                [
+                    "path",
+                    {
+                        "d": "M12 6h.01"
+                    }
+                ],
+                [
+                    "circle",
+                    {
+                        "cx": "12",
+                        "cy": "14",
+                        "r": "4"
+                    }
+                ],
+                [
+                    "path",
+                    {
+                        "d": "M12 14h.01"
+                    }
+                ]
+            ],
+            "watch": [
+                [
+                    "path",
+                    {
+                        "d": "M12 10v2.2l1.6 1"
+                    }
+                ],
+                [
+                    "path",
+                    {
+                        "d": "m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05"
+                    }
+                ],
+                [
+                    "path",
+                    {
+                        "d": "m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05"
+                    }
+                ],
+                [
+                    "circle",
+                    {
+                        "cx": "12",
+                        "cy": "12",
+                        "r": "6"
+                    }
+                ]
+            ],
+            "camera": [
+                [
+                    "path",
+                    {
+                        "d": "M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"
+                    }
+                ],
+                [
+                    "circle",
+                    {
+                        "cx": "12",
+                        "cy": "13",
+                        "r": "3"
+                    }
+                ]
+            ]
+        }
+    }
+}

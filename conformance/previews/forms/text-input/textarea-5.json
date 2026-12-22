@@ -7,7 +7,7 @@
         "components": [
             {
                 "component": "Textarea",
-                "cols": 60,
+                "cols": 40,
                 "name": "notes",
                 "label": "Notes",
                 "required": false,

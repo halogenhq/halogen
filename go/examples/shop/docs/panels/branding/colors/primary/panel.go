@@ -1,5 +1,5 @@
 // Package admin holds the panel with its primary color alone for
-// docs/panels/branding.md.
+// docs/panels/appearance.md.
 package admin
 
 import (

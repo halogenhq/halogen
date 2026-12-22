@@ -1,0 +1,125 @@
+{
+    "dashboard": {
+        "v": 1,
+        "title": "Reports",
+        "url": "/admin/reports",
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "filters": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "DateRangePicker",
+                    "label": "Days",
+                    "children": [
+                        {
+                            "component": "DateTimePicker",
+                            "name": "from",
+                            "label": "From",
+                            "required": false,
+                            "withoutTime": true,
+                            "inputWidth": "10rem"
+                        },
+                        {
+                            "component": "DateTimePicker",
+                            "name": "to",
+                            "label": "To",
+                            "required": false,
+                            "withoutTime": true,
+                            "inputWidth": "10rem"
+                        }
+                    ]
+                },
+                {
+                    "component": "Select",
+                    "name": "category_id",
+                    "label": "Category",
+                    "required": false,
+                    "nullable": true,
+                    "placeholder": "Every category",
+                    "relationship": {
+                        "titleAttribute": "name"
+                    }
+                }
+            ]
+        },
+        "filtersInModal": true,
+        "persistFilters": true,
+        "widgets": [
+            {
+                "name": "daily-revenue",
+                "component": "ChartWidget",
+                "heading": "Revenue per day",
+                "whenVisible": true
+            },
+            {
+                "name": "stock-levels",
+                "component": "StatsOverviewWidget",
+                "columnSpan": {
+                    "default": "full"
+                }
+            }
+        ]
+    },
+    "data": {
+        "daily-revenue": {
+            "type": "bar",
+            "labels": [
+                "2026-12-01",
+                "2026-12-02",
+                "2026-12-03",
+                "2026-12-04",
+                "2026-12-05",
+                "2026-12-06",
+                "2026-12-07",
+                "2026-12-08",
+                "2026-12-09",
+                "2026-12-10",
+                "2026-12-11",
+                "2026-12-12",
+                "2026-12-13",
+                "2026-12-14"
+            ],
+            "datasets": [
+                {
+                    "label": "Revenue",
+                    "data": [
+                        585.0,
+                        860.0,
+                        665.0,
+                        422.0,
+                        276.0,
+                        849.0,
+                        795.0,
+                        725.0,
+                        490.0,
+                        311.0,
+                        940.0,
+                        905.0,
+                        881.0,
+                        231.0
+                    ]
+                }
+            ],
+            "interval": "day",
+            "partial": true
+        },
+        "stock-levels": {
+            "stats": [
+                {
+                    "label": "Units in stock",
+                    "value": 486
+                },
+                {
+                    "label": "Sold out",
+                    "value": 3
+                }
+            ]
+        }
+    }
+}

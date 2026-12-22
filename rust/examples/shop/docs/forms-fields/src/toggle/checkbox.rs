@@ -1,46 +1,15 @@
-//! The samples of docs/forms/toggle.md.
+//! The samples of docs/forms/checkbox.md.
 
 pub mod usage {
-    //#region forms/toggle/checkbox-1
-    use halogen::form::{Checkbox, DateTimePicker, Form, Select, TextInput};
-    use halogen::table::{Table, TextColumn};
-
-    use crate::models::{Customer, Order, OrderPolicy};
-
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((
-                TextInput::new(Order::number)
-                    .required()
-                    .max_length(20)
-                    .unique(),
-                Select::relationship(Order::customer_id, Customer::name).required(),
-                TextInput::new(Order::total)
-                    .prefix("$")
-                    .required()
-                    .min_value(0.0),
-                TextInput::new(Order::shipping_country)
-                    .required()
-                    .max_length(100),
-                DateTimePicker::new(Order::placed_at).required(),
-                Checkbox::new(Order::gift_wrap)
-                    .helper_text("Ships without its prices on the packing slip."),
-            ))
-        }
-
-        fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
-        }
-    }
-    //#endregion forms/toggle/checkbox-1
-
-    pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        <OrderResource as halogen::ResourceHooks>::form(form)
+    use crate::models::Order;
+    use halogen::form::{Checkbox, Form};
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/toggle/checkbox-1
+            Checkbox::new(Order::gift_wrap)
+                .helper_text("Ships without its prices on the packing slip."),
+            //#endregion forms/toggle/checkbox-1
+        ))
     }
 }
 
@@ -56,8 +25,20 @@ pub mod default {
     }
 }
 
+pub mod default_with {
+    use crate::models::{Order, User};
+    use halogen::form::{Checkbox, Form};
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/toggle/checkbox-default-with
+            // The owner enters the gift orders that come by phone.
+            Checkbox::new(Order::gift_wrap).default_with(|user: &User| user.is_admin()),
+            //#endregion forms/toggle/checkbox-default-with
+        ))
+    }
+}
+
 pub mod accepted {
-    //#region forms/toggle/checkbox-4
     use halogen::form::Checkbox;
     use halogen::{Action, ActionDefinition, ActionResult, Input};
     use laravel::auth::Access;
@@ -73,6 +54,7 @@ pub mod accepted {
     #[derive(Input, Serialize, Deserialize)]
     pub struct CancelOrderInput {
         pub refunded: bool,
+        pub dispatched: bool,
     }
 
     impl Action<OrderResource> for CancelOrder {
@@ -81,9 +63,18 @@ pub mod accepted {
         fn definition(
             definition: ActionDefinition<Order, CancelOrderInput>,
         ) -> ActionDefinition<Order, CancelOrderInput> {
-            definition.schema((Checkbox::new(CancelOrderInput::refunded)
-                .label("The customer's payment is refunded")
-                .accepted(),))
+            definition.schema((
+                //#region forms/toggle/checkbox-4
+                Checkbox::new(CancelOrderInput::refunded)
+                    .label("The customer's payment is refunded")
+                    .accepted(),
+                //#endregion forms/toggle/checkbox-4
+                //#region forms/toggle/checkbox-declined
+                Checkbox::new(CancelOrderInput::dispatched)
+                    .label("The parcel has left the warehouse")
+                    .declined(),
+                //#endregion forms/toggle/checkbox-declined
+            ))
         }
 
         async fn authorize(_user: &User, order: &Order) -> laravel::Result<Access> {
@@ -106,5 +97,4 @@ pub mod accepted {
             )))
         }
     }
-    //#endregion forms/toggle/checkbox-4
 }

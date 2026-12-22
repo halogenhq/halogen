@@ -1,5 +1,5 @@
 // Package admin holds the customers, the orders and the panel of the page
-// "Global search" (docs/resources/global-search.md).
+// "Global Search" (docs/resources/global-search.md).
 package admin
 
 //#region resources/global-search/1

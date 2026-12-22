@@ -1,6 +1,5 @@
 package admin
 
-//#region tables/search/3
 import (
 	"time"
 
@@ -9,14 +8,36 @@ import (
 	"shop/models"
 )
 
-// WordedTable says what the search looks in, and searches sooner.
+//#region tables/search/3
+
+// WordedTable says what the search looks in.
 func WordedTable(o *models.Order) *table.Table {
 	return table.New(
 		table.NewTextColumn(&o.Number).Searchable(),
-		table.NewRelationshipTextColumn(&o.Customer, "name").Label("Customer").Searchable(),
-	).
-		SearchPlaceholder("Search by order number or customer").
-		SearchDebounce(250 * time.Millisecond)
+		table.NewTextColumn(&o.Notes).Searchable(),
+	).SearchPlaceholder("Search by order number or note")
 }
 
 //#endregion tables/search/3
+
+//#region tables/searching/debounce
+
+// QuickTable searches sooner after the last key.
+func QuickTable(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number).Searchable(),
+	).SearchDebounce(250 * time.Millisecond)
+}
+
+//#endregion tables/searching/debounce
+
+//#region tables/searching/on-blur
+
+// PatientTable searches once the user leaves the box or presses Enter.
+func PatientTable(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number).Searchable(),
+	).SearchOnBlur()
+}
+
+//#endregion tables/searching/on-blur

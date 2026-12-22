@@ -1,8 +1,7 @@
 // Package admin holds the products that export from a selection of the page
-// "Exports and imports" (docs/resources/exports.md).
+// "Exporting" (docs/resources/exporting.md).
 package admin
 
-//#region resources/exports/6
 import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/export"
@@ -24,7 +23,9 @@ func Products() *Resource[models.Product] {
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
 		Export(func(*models.Product) *export.Exporter { return export.New() }).
+		//#region resources/exports/6
 		ToolbarActions(action.NewExportBulkAction(), action.NewDeleteBulkAction()).
+		//#endregion resources/exports/6
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
 		}).
@@ -32,5 +33,3 @@ func Products() *Resource[models.Product] {
 			return table.New(table.NewTextColumn(&p.Name).Searchable())
 		})
 }
-
-//#endregion resources/exports/6

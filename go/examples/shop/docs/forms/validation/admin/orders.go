@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -26,6 +27,61 @@ func ShippedAtForm(o *models.Order) *form.Form {
 }
 
 //#endregion forms/validation/2
+
+//#region forms/validation/required-if-accepted
+
+// GiftForm needs the message of a wrapped gift.
+func GiftForm(o *models.Order) *form.Form {
+	return form.New(
+		form.NewToggle(&o.GiftWrap),
+		form.NewTextarea(&o.Notes).Label("Gift message").RequiredIfAccepted(&o.GiftWrap),
+	)
+}
+
+//#endregion forms/validation/required-if-accepted
+
+//#region forms/validation/prohibited-if
+
+// PendingForm refuses the ship date of a pending order.
+func PendingForm(o *models.Order) *form.Form {
+	return form.New(
+		form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...),
+		form.NewDateTimePicker(&o.ShippedAt).ProhibitedIf(&o.Status, models.OrderStatusPending),
+	)
+}
+
+//#endregion forms/validation/prohibited-if
+
+//#region forms/validation/exists-in
+
+// CustomerNumberForm takes the number of a customer that exists.
+func CustomerNumberForm(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextInput(&o.CustomerID).
+			Label("Customer number").
+			Integer().
+			ExistsIn(func(c *models.Customer) *int64 { return &c.ID }),
+	)
+}
+
+//#endregion forms/validation/exists-in
+
+//#region forms/validation/exists-in-where
+
+// DomesticCustomerForm takes the number of a customer in the United States.
+func DomesticCustomerForm(o *models.Order) *form.Form {
+	return form.New(
+		form.NewTextInput(&o.CustomerID).
+			Label("Customer number").
+			Integer().
+			ExistsInWhere(func(c *models.Customer) *int64 { return &c.ID },
+				func(query *model.Builder[models.Customer]) *model.Builder[models.Customer] {
+					return query.WhereEq("country", "United States")
+				}),
+	)
+}
+
+//#endregion forms/validation/exists-in-where
 
 //#region forms/validation/6
 

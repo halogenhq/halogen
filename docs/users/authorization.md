@@ -1,0 +1,266 @@
+---
+title: Authorization
+description: Decide what each user may do, which records they may reach, and which fields they may see or change.
+type: how-to
+related:
+  - users/policies
+  - users/tenancy
+  - forms/conditional-fields
+  - testing/resources
+---
+
+## Introduction
+
+Once a user is in your panel, you decide what they may do there. Each resource has a policy, which answers one question for each operation. In this example, everyone may list the products, and only an admin may change them:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/1]{meta='title="src/models/product.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/policies/products.go#users-and-access/authorization/1]{meta='title="policies/products.go"'}
+
+You pass the policy to the resource, with :rust[`policy = ProductPolicy`]:go[the `Policy` method]. Halogen then hides the buttons that a user may not press. It asks the policy again on the server, so nobody gets around it by sending the request themselves.
+
+The answer may change while a user is working. If they lose the right to edit while a form is open, the save fails.
+
+A policy is one of three tools, and you may use them together:
+
+- A **policy** decides what a user may do with a record.
+- A **scope** decides which records exist for them at all.
+- A **field rule** decides which values they see, and which they may change.
+
+To choose who may open the panel in the first place, read about [panel access](index.md). For every question that a policy may answer, read the [policies page](policies.md).
+
+## Writing a policy
+
+### Checking the record
+
+Some answers depend on the record. For example, an order may only ship while it is still open. The policy receives the order, so you may look at it:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/authorization-1]{meta='title="src/models/order.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/order-policy/admin/orders.go#users-and-access/authorization/authorization-1]{meta='title="admin/orders.go"'}
+
+The last question, :rust[`ship`]:go[`ShipOrder`], is one of your own. Ask it from the :rust[`authorize`]:go[`Authorize`] method of the [action](../actions/index.md) that ships the order.
+
+When a user selects several records, such as ten orders to delete, Halogen checks each one. If your policy queries the database, it does so once for each record.
+
+### Explaining a refusal
+
+You may answer with a plain yes or no. To tell the user why, answer with :rust[`Access::deny`]:go[`auth.Deny`] and a sentence, as in the examples above. The user reads it when they try.
+
+A refusal is a `403`. If the user shouldn't know that the record exists, use :rust[`Access::deny_as_not_found`]:go[`auth.DenyAsNotFound`], which answers with a `404`.
+
+:::rust
+A policy method may be async, and it may return a `bool`, an `Access`, or a `Result` of either.
+:::
+
+:::go
+An ability returns `nil` to allow. For a plain yes or no, use `auth.Allow` with a condition. If a query fails, return its error.
+:::
+
+## Limiting the records a user reaches [#scoping]
+
+### Changing the query [#reachable-records]
+
+Sometimes a user shouldn't see a record at all. You may narrow the resource's query using the :rust[`query`]:go[`QueryFunc`] method. In this example, archived products only exist for the admins:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/scoping-1]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/scoping/admin/products.go#users-and-access/authorization/scoping-1]{meta='title="admin/products.go"'}
+
+The list, the search, every page of a record and every save start from this query. If a user opens the address of a record outside it, they get a `404`.
+
+A filter or a tab isn't a scope. It only helps a user find records, and they may remove it.
+
+The scope also applies to selects. If another form picks a product, it only offers the products that the user may reach. Halogen checks this again on save, so nobody can send the ID of another one. For this, register the product resource in the same panel.
+
+### Using the scope in your own code [#reuse-the-scope-in-your-own-code]
+
+If you count or report on records yourself, start from the resource's :rust[`scoped_query`]:go[`ScopedQuery`] method. A query on the model would count the records that the user can't see:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/scoping-2]{meta='title="src/admin/stock.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/scoping/admin/stock.go#users-and-access/authorization/scoping-2]{meta='title="admin/stock.go"'}
+
+If the resource belongs to a [tenant](tenancy.md), call this method inside the tenant's pages. It then only returns that tenant's records.
+
+This query ignores what the user searched or filtered on the list. In a widget, you may use :rust[`Context::scope`]:go[`Context.Scope`] for the scope and :rust[`table_query`]:go[`TableQuery`] for the list's filters. You may read about both on the [widgets page](../widgets/index.md).
+
+## Limiting the fields [#field-authorization]
+
+### Hiding a field
+
+A user may read a customer without seeing their phone number. You may hide a field from some users using the :rust[`visible_for`]:go[`VisibleFor`] method:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/authorization-2]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/order-policy/admin/customers.go#users-and-access/authorization/authorization-2]{meta='title="admin/customers.go"'}
+
+The value never leaves the server, so the user can't find it in the page's source either. If the phone number is also a column of the table or an entry of the View page, call the same method there.
+
+:::warning
+Other ways of hiding a field only change how the page looks. A column that disappears on a phone, or a field that depends on [another field](../forms/conditional-fields.md), still sends its value.
+:::
+
+### Making a field read-only
+
+If a user may see a value but not change it, use the :rust[`editable_for`]:go[`EditableFor`] method. In this example, the staff see the status, and don't see the shipping date:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/field-authorization-1]{meta='title="src/admin/resources/orders.rs" preview="An order form as the staff see it: a Number field, a locked Status field, and no shipping date."'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/field-authorization/admin/orders.go#users-and-access/authorization/field-authorization-1]{meta='title="admin/orders.go"'}
+
+If the request changes a field that the user may not change, Halogen ignores that value. It isn't validated or saved, and on Create the field's default isn't saved either. The :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`] method doesn't change this.
+
+### Hiding several fields
+
+You may put the fields in a section, and call :rust[`visible_for`]:go[`VisibleFor`] once on the section:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/field-authorization-3]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/field-authorization/admin/shipment.go#users-and-access/authorization/field-authorization-3]{meta='title="admin/orders.go"'}
+
+### Setting a value on the server
+
+Some values shouldn't come from the browser, such as the time an order was placed. The :rust[`Hidden::fill_on_create`]:go[`FillOnCreateFunc`] method :go[of a hidden field] sets the value as the record is created:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/field-authorization-4]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/field-authorization/admin/placement.go#users-and-access/authorization/field-authorization-4]{meta='title="admin/orders.go"'}
+
+### Locking a whole form or table
+
+To stop every change to some records, such as delivered orders, use the resource's :rust[`form_locked`]:go[`FormLockedFunc`] method. It returns the reason, or :rust[`None`]:go[an empty string] to leave the form open. The page on [editing records](../resources/editing-records.md) shows an example. A save on a locked record gets a `409`. Deleting it and running its actions are still up to the policy.
+
+To let some users read a table without its actions, use the table's :rust[`read_only_for`]:go[`ReadOnlyFor`] method. The rows then have no checkboxes or buttons, and running one of the actions gets a `403`. An action that the View or Edit page also offers still runs. The [table layout page](../tables/layout.md) shows an example.
+
+## Validating by user [#add-user-dependent-validation]
+
+A user may be allowed to edit an order, but not to choose every status. You may add rules that depend on the user with the resource's :rust[`rules`]:go[`RulesFunc`] method. In this example, only an admin may cancel an order:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/2]{meta='title="src/admin/resources/orders.rs" preview="A Status select with Cancelled chosen, and an error below it saying that the selected status is invalid."'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/admin/orders.go#users-and-access/authorization/2]{meta='title="admin/orders.go"'}
+
+These rules run after the field's own rules. The method also receives the saved order, or :rust[`None`]:go[`nil`] on the Create page. If a rule names a field that isn't in the form, the panel fails to boot.
+
+## Reading and granting abilities [#list-the-abilities-that-the-panel-checks]
+
+You may let an admin choose what each role may do, instead of writing it in the code. For this, each check has a name, such as `ProductPolicy::update`. You save the names that a role has, and answer from them.
+
+### Naming a check
+
+The checks of a policy already have names. A check of your own needs one too, such as who may see a cost. Name it with :rust[the `ability!` macro]:go[`ability.New`. If it needs the record, use `ability.NewRecord`, and pass it where a record is known, such as the `VisibleFor` method of a [record page](../resources/record-pages.md)]:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/named-ability]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/admin/products.go#users-and-access/authorization/named-ability]{meta='title="admin/products.go"'}
+
+A name has two parts, `Owner::method`. The owner starts with a letter and has only letters, digits and underscores. The method is in snake case. If a name breaks these rules, the panel fails to boot.
+
+:::rust
+The macro takes the last two parts of the path. A function or a closure that you pass without it has no name, so a role can't grant it. The `policy` of a page gets its name from its path too, so write both parts, as in `StorePolicy::create`. On a custom page, its handlers and a dashboard, set the `OWNER` constant. An action already has one, such as `MarkAsShipped::authorize`.
+:::
+
+:::go
+A plain function has no name, so a role can't grant it. A policy's owner is the model's name followed by `Policy`, and you may set another with the `Owner` field. A page with a form takes the name of the ability that you pass to it. If you pass a plain function, or want another name, call `AccessAbility` on the page. An action already has one, such as `MarkAsShipped::authorize`.
+:::
+
+Two different checks can't share a name. The panel fails to boot and tells you which ones do.
+
+### Listing the names
+
+To build the page where an admin edits a role, you need every name. The panel's :rust[`abilities`]:go[`Abilities`] method lists them, and :rust[`allows`]:go[`Allows`] says what a user may do. This example writes one line for each:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/3]{meta='title="src/admin/access.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/admin/access.go#users-and-access/authorization/3]{meta='title="admin/access.go"'}
+
+A check that needs a record has no answer here, so :rust[`allows`]:go[`Allows`] returns :rust[`None`]:go[`nil`]. It does the same for a check that this panel doesn't know.
+
+Each item also says where it belongs: the panel, a resource or a page. Use :rust[`subject()`]:go[`Subject` and `Slug`] to find what it protects, and :rust[`label()`]:go[`Label`] to show its translated label. :rust[The `ability()` method returns the check itself, with its `name()`, `owner()` and `method()`. Its `takes_record()` says]:go[`Name` is the name to save, and `TakesRecord` says] whether the check needs a record.
+
+Save the name, not the label. A label changes with the user's language.
+
+### Answering before the policies
+
+To answer from the roles that you saved, use the panel's :rust[`authorize_with`]:go[`AuthorizeFunc`] method. Your function runs before the policy. In this example, a user with an unverified email address may not change the products:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/4]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/admin/panel.go#users-and-access/authorization/4]{meta='title="admin/panel.go"'}
+
+Return :rust[`Some(true)`]:go[a pointer to `true`] to allow, :rust[`Some(false)`]:go[a pointer to `false`] to refuse, and :rust[`None`]:go[`nil`] to leave the answer to the policy. You may add several functions. They run in order, and the first one that answers wins.
+
+:::rust
+To look for one check, you may also compare it with `PolicyAbility::new("ProductPolicy", "create")`. Use `PolicyAbility::of_record` for a check that takes a record, such as `update`.
+:::
+
+:::warning
+Your function doesn't receive the record. If you allow an operation here, the policy can't refuse it for one record. Leave the answer to the policy when the record matters.
+:::
+
+These functions don't change which records a user reaches. They also don't run for guests, for a table's :rust[`read_only_for`]:go[`ReadOnlyFor`], or for [required second factors](multi-factor-authentication.md). In a panel with tenants, they may run before a tenant is chosen, so check :rust[`tenancy::id()`]:go[`tenancy.ID`] first.
+
+If you write this as a plugin, you may add a button that edits a user's role to the application's users resource, using :rust[`resources_with`]:go[`ResourcesFunc`]. It runs for every resource, so find the right one by :rust[its `slug()`, or by comparing its `model()` with `TypeId::of::<User>()`]:go[the slug in its `Labels()`]. The [plugins page](../plugins/build-a-plugin.md) shows how.
+
+## Opening pages to guests [#guest-access]
+
+By default, a visitor has to log in. You may let anyone read some resources using the panel's :rust[`guest_access`]:go[`GuestAccess`] method:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/guest-access-panel]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/guest-access/admin/panel.go#users-and-access/authorization/guest-access-panel]{meta='title="admin/panel.go"'}
+
+This opens nothing yet. Each resource stays closed until its policy accepts a user who may be missing:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/guest-access-1]{meta='title="src/admin/resources/catalog.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/guest-access/admin/catalog.go#users-and-access/authorization/guest-access-1]{meta='title="admin/catalog.go"'}
+
+:::rust
+Take `Option<&User>` in `view_any` and `view`. A method that takes `&User` refuses a guest. The `query` method also receives `None` for a guest, and `halogen::reaches_nothing(query)` returns a query without records.
+:::
+
+:::go
+Use `GuestViewAny` and `GuestView`, with an `auth.GuestAbility`. A plain `auth.Ability` refuses a guest. The ability and `QueryFunc` both receive a `nil` user for a guest.
+:::
+
+A guest may only open the list and the View page. If the resource has no infolist, the View page shows its form, so check every field in it. Guests don't get actions, saved views, widgets, or filters on a relationship. The dashboard and every change still need a login.
+
+A panel with [tenants](tenancy.md) can't have guests, as a guest belongs to no tenant.
+
+It is a good idea to test what a guest may open, and that the other pages stay closed:
+
+::include[../../rust/examples/shop/docs/users-and-access/tests/samples/authorization.rs#users-and-access/authorization/guest-access-3]{meta='title="tests/catalog.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/authorization/guest-access/tests/catalog_test.go#users-and-access/authorization/guest-access-3]{meta='title="tests/catalog_test.go"'}
+
+## Available methods
+
+These belong to the panel:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Answer first | `authorize_with` | `AuthorizeFunc` | Answer before the policies, such as from roles. |
+| Names | `ability!` | `ability.New`, `ability.NewRecord`, `AccessAbility` | Name a check of your own. |
+| List | `abilities`, `allows` | `Abilities`, `Allows` | List the checks, and ask one for a user. |
+| Guests | `guest_access` | `GuestAccess` | Let resources open to people without an account. |
+
+These belong to a resource:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Policy | `policy` | `Policy` | Decide what each user may do. |
+| Records | `query` | `QueryFunc` | Choose the records that a user reaches. |
+| Your own query | `scoped_query` | `ScopedQuery` | Start a query from the records that a user reaches. |
+| Rules | `rules` | `RulesFunc` | Add validation that depends on the user. |
+| Lock | `form_locked` | `FormLockedFunc` | Stop changes to some records. |
+
+These belong to fields, columns, entries and tables:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Hidden | `visible_for` | `VisibleFor` | Leave the value out for some users. |
+| Read-only | `editable_for` | `EditableFor` | Show a field that some users can't change. |
+| Set on the server | `Hidden::fill_on_create` | `FillOnCreateFunc` | Set a value as the record is created. |
+| Read-only table | `read_only_for` | `ReadOnlyFor` | Remove a table's actions for some users. |

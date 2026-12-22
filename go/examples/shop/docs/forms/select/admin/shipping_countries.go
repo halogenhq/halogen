@@ -57,3 +57,19 @@ func ShippingCountryForm(o *models.Order) *form.Form {
 }
 
 //#endregion forms/select/7
+
+//#region forms/select/messages
+
+// CountryMessagesForm words each step of the search.
+func CountryMessagesForm(o *models.Order) *form.Form {
+	return form.New(
+		form.NewSelect(&o.ShippingCountry).
+			SearchResultsFunc(countriesMatching).
+			OptionLabelsFunc(shippingCountry).
+			SearchPrompt("Type the name of a country.").
+			SearchingMessage("Looking for countries...").
+			NoSearchResultsMessage("We don't ship there yet."),
+	)
+}
+
+//#endregion forms/select/messages

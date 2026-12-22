@@ -1,5 +1,5 @@
 // Package bootstrap holds the application's options of the page "Upgrade to
-// 0.4" (docs/upgrade/0-4.md).
+// 0.4" (docs/prologue/upgrade/0-4.md).
 package bootstrap
 
 import (

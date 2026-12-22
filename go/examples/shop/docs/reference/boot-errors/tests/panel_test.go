@@ -1,5 +1,5 @@
 // Package tests holds the boot test of the page "Boot and compile errors"
-// (docs/reference/boot-errors.md).
+// (docs/reference/error-messages.md).
 package tests
 
 //#region reference/boot-errors/2

@@ -1,0 +1,29 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "bar",
+            "labels": [
+                "Oct",
+                "Nov",
+                "Dec"
+            ],
+            "datasets": [
+                {
+                    "label": "Umsatz",
+                    "data": [
+                        12500.0,
+                        9800.0,
+                        14300.0
+                    ]
+                }
+            ],
+            "locale": "de-DE"
+        }
+    }
+}

@@ -1,5 +1,6 @@
 package tests
 
+//#region testing/actions-and-accounts/passkey
 import (
 	"context"
 	"encoding/json/jsontext"
@@ -11,7 +12,6 @@ import (
 	"shop/tests"
 )
 
-// The page's account of the passkey helpers, on Shop's own panel.
 func TestAPasskeyAddedOnTheProfileAnswersTheNextChallenge(t *testing.T) {
 	client := tests.New(t)
 	staff := client.Create(factories.User.State(factories.Staff))
@@ -33,3 +33,5 @@ func TestAPasskeyAddedOnTheProfileAnswersTheNextChallenge(t *testing.T) {
 		"provider": "passkey", "code": laptop.Get(t, client.Context(), asked, 1),
 	}).AssertRedirect("/admin")
 }
+
+//#endregion testing/actions-and-accounts/passkey

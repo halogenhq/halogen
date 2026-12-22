@@ -1,0 +1,11 @@
+{
+  "title": "Customization",
+  "pages": [
+    "index",
+    "themes",
+    "design-tokens",
+    "render-hooks",
+    "custom-components",
+    "custom-elements"
+  ]
+}

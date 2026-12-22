@@ -13,7 +13,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 
-	passwordreset "shop/docs/users-and-access/registration/password-reset/admin"
+	passwordreset "shop/docs/users-and-access/password-reset/admin"
 	"shop/tests"
 )
 

@@ -1,12 +1,13 @@
 package admin
 
-//#region tables/search/8
 import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
+
+//#region tables/search/8
 
 // EmailsTable finds any part of an email through a trigram index.
 func EmailsTable(c *models.Customer) *table.Table {

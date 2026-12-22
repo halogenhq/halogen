@@ -1,0 +1,35 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "KeyValue",
+                "name": "specifications",
+                "label": "Specifications",
+                "required": false,
+                "default": {},
+                "keyLabel": "Specification",
+                "valueLabel": "Detail",
+                "keyPlaceholder": "Weight",
+                "valuePlaceholder": "250 g"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "specifications": {
+            "Battery": "40 hours"
+        }
+    },
+    "props": {
+        "optionLabels": {},
+        "press": [
+            "Add row"
+        ]
+    },
+    "options": {}
+}

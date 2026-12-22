@@ -1,0 +1,37 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Radio",
+                "options": [
+                    {
+                        "value": "standard",
+                        "label": "Standard"
+                    },
+                    {
+                        "value": "express",
+                        "label": "Express"
+                    },
+                    {
+                        "value": "pickup",
+                        "label": "Pickup"
+                    }
+                ],
+                "name": "shipping_method",
+                "label": "Shipping method",
+                "required": false,
+                "default": "standard"
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

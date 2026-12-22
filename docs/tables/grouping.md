@@ -1,95 +1,95 @@
 ---
-title: Groups and summaries
-description: Group records by value, day or relationship and summarize the records that match.
+title: Grouping
+description: Put records with the same value, day or related record together under a heading.
 type: how-to
 related:
-  - tables/search
-  - tables/text-column
+  - tables/summaries
+  - tables/sorting-and-pagination
   - tables/relationship-columns
 ---
 
-Group orders by status to see each queue together, or by day to compare the work arriving each morning.
+## Introduction [#grouping]
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/1]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped under the days they were placed, newest first: November 21, November 20 and November 14, 2026, each over its order."'}
+Grouping puts records with the same value together under a heading. You may offer your team one or more ways to group a [table](index.md) using the :rust[`groups`]:go[`Groups`] method. Pass the column to :rust[`Group::new`]:go[`table.NewGroup`]:
+
+::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/1]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings France, United Kingdom and United States, one order in each."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/1]{meta='title="admin/orders.go"'}
 
-## Groups [#grouping]
+Your team chooses a group under **View**, in the **Group by** select. The table isn't grouped until they do.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Choices | `groups`, `default_group` | `Groups`, `DefaultGroup` | Offer several groupings or put one first and open it by default. |
-| Value | `Group::new` | `NewGroup` | Put equal values together. |
-| Day | `Group::date` | `NewDateGroup` | Use calendar days in the request’s time zone. |
-| Relationship | `Group::relationship` | `NewRelationshipGroup` | Group by a related record and use its field for the title. |
-| Names | `label`, `labels` | `Label`, `Labels` | Name the control and give each value a title in the order you want. |
-| Order | `descending` | `Descending` | Start with the highest value. Users can reverse the order. |
-| Folding | `collapsible` | `Collapsible` | Let users close a group to hide its rows. |
+The groups come in order, and your [sorting](sorting-and-pagination.md) then applies inside each one. If a group doesn't fit on one page, it continues on the next.
 
-### Keep categories with the same name apart
+## Grouping by default
 
-Use a belongs-to relationship when the record’s identity matters. Products without a category form a separate group.
+To open the table with a group already chosen, use the :rust[`default_group`]:go[`DefaultGroup`] method. Here the **View** panel shows the choice:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/default]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the View panel open and Group by set to Shipping country, ascending."'}
 
-::include[../../go/examples/shop/docs/tables/grouping/admin/products.go#tables/grouping/2]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/default]{meta='title="admin/orders.go"'}
 
-### Open the list by day
+You don't need to list this group again. It comes first in the select, before the others. Your team may still choose **Not grouped**. A link does the same with an empty group, as in `/admin/orders?group=`.
 
-The default group applies when the URL omits the group. An explicit `group=` clears it.
+## Naming a group
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/3]{meta='preview="Orders 10265, 10264 and 10263 under the day headings Saturday, November 21, Friday, November 20 and Saturday, November 14, 2026."'}
+Halogen names a group after its column or its relationship. You may choose another name for the select using the :rust[`label`]:go[`Label`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/label]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the View panel open and Group by set to Destination."'}
+
+::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/label]{meta='title="admin/orders.go"'}
+
+### Naming each group
+
+By default, each heading shows the value from the database. You may write your own headings using the :rust[`labels`]:go[`Labels`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/labels]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings Being packed, Waiting for payment and With the carrier."'}
+
+::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/labels]{meta='title="admin/orders.go"'}
+
+The groups follow the order of your list. Any value that isn't on the list comes last, under its own name.
+
+## Grouping by day
+
+If you group by a date and time, almost every record gets its own group. To put a whole day together, use :rust[`Group::date`]:go[`table.NewDateGroup`]:
+
+::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/3]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings Saturday, November 21, Friday, November 20 and Saturday, November 14, 2026."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/3]{meta='title="admin/orders.go"'}
 
-## Summaries
+Days start and end in the user's time zone. The :rust[`descending`]:go[`Descending`] method puts the latest day first, and your team may reverse the order under **View**.
 
-A summary appears under its column. Compare total units with the average quantity per order line.
+## Grouping by a related record
 
-::include[../../rust/examples/shop/docs/tables/src/grouping/summaries.rs#tables/grouping/summaries-1]{meta='title="src/admin/resources/orders.rs"'}
+You may group products by their category. Pass the belongs-to relationship and the field to use as the heading to :rust[`Group::relationship`]:go[`table.NewRelationshipGroup`]:
 
-::include[../../go/examples/shop/docs/tables/grouping/summaries/admin/orders.go#tables/grouping/summaries-1]{meta='title="admin/order_items.go"'}
+::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/2]{meta='title="src/admin/resources/products.rs" preview="Products under the headings Headphones, Kitchen and Lighting."'}
+
+::include[../../go/examples/shop/docs/tables/grouping/admin/products.go#tables/grouping/2]{meta='title="admin/products.go"'}
+
+Two categories with the same name stay apart, because Halogen groups by the record and not by its name. Products without a category come last.
+
+## Folding a group
+
+To let your team close the groups they don't need, use the :rust[`collapsible`]:go[`Collapsible`] method. Clicking a heading then hides its records:
+
+::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/collapsible]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the United Kingdom group closed."'}
+
+::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/collapsible]{meta='title="admin/orders.go"'}
+
+## Adding totals to a group
+
+If your columns have [summaries](summaries.md), each group shows its own. For example, you may see the units in stock for each category.
+
+## Available methods
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Calculation | `summarize` | `Summarize` | Attach one or more summaries to a text column, or one count to an icon column. |
-| Numbers | `Sum`, `Average` | `NewSum`, `NewAverage` | Add the values or take their mean. |
-| Count | `Count` | `NewCount` | Count records with a value. |
-| Range | `Range` | `NewRange` | Find the lowest and highest number, text value or moment. |
-| Icons | `icons` | `Icons` | Split a count by the values with assigned icons. |
-| Custom calculation | `CustomSummary` | `NewCustomSummary` | Name an aggregate expression and supply its result type. |
-| Presentation | `label`, `locale` | `Label`, `Locale` | Set the heading and the locale for the result. |
-
-### Summaries of the page and of all records
-
-Compare the current page with all records that match the search, filters and tab. When grouping, each group also gets its own results. A withheld column contributes no summary.
-
-::include[../../rust/examples/shop/docs/tables/src/grouping/summaries.rs#tables/grouping/summaries-2]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/tables/grouping/summaries/admin/orders.go#tables/grouping/summaries-2]{meta='title="admin/orders.go"'}
-
-A sum requires a number. :rust[The compiler rejects a sum over an order number stored as text.]:go[Panel registration rejects a sum over an order number stored as text.]
-
-:::rust
-::include[../../rust/examples/shop/tests/compile_fail/tables/grouping/pick_summaries_2.rs#tables/grouping/summaries-3]{lang="rust,compile_fail"}
-
-```text
-error[E0277]: a stat or a trend can't add up a column of type `String`
-```
-:::
-
-### Write a summary of your own
-
-To count distinct customers, give the aggregate a lowercase identifier such as `customers` and choose an integer result. The aggregate runs with the other summaries. It needs a model query, so a table filled by a custom source can’t use it.
-
-### Count each icon
-
-Use a fixed mapping so the database can count each value. A callback that picks an icon per record can’t supply those groups.
-
-::include[../../rust/examples/shop/docs/tables/src/grouping/summaries.rs#tables/grouping/summaries-count-icons]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/tables/grouping/summaries/admin/orders.go#tables/grouping/summaries-count-icons]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/tables/src/grouping/summaries.rs#tables/grouping/summaries-4]
-
-::include[../../go/examples/shop/docs/tables/grouping/summaries/admin/orders.go#tables/grouping/summaries-4]{meta='title="admin/order_items.go"'}
+| Choices | `groups` | `Groups` | Offer one or more groups. |
+| Default | `default_group` | `DefaultGroup` | Open the table with a group chosen. |
+| Value | `Group::new` | `NewGroup` | Group by the value of a column. |
+| Day | `Group::date` | `NewDateGroup` | Group a date and time by its day. |
+| Related record | `Group::relationship` | `NewRelationshipGroup` | Group by a related record. |
+| Name | `label` | `Label` | Change the group's name in the select. |
+| Headings | `labels` | `Labels` | Write the headings and set their order. |
+| Order | `descending` | `Descending` | Start from the highest value. |
+| Folding | `collapsible` | `Collapsible` | Let your team close a group. |

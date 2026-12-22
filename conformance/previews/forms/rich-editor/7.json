@@ -1,0 +1,57 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "RichEditor",
+                "name": "description",
+                "label": "Description",
+                "required": false,
+                "toolbarButtons": [
+                    [
+                        "bold",
+                        "textColor"
+                    ]
+                ],
+                "fileAttachmentsAcceptedFileTypes": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/gif",
+                    "image/webp"
+                ],
+                "fileAttachmentsMaxSize": 12288,
+                "textColors": [
+                    {
+                        "name": "brand",
+                        "label": "Brand",
+                        "color": "#3654d5",
+                        "darkColor": "#9aaef5"
+                    },
+                    {
+                        "name": "sale",
+                        "label": "Sale",
+                        "color": "#dc2626",
+                        "darkColor": "#f87171"
+                    }
+                ],
+                "nullable": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "name": "Aria Wireless Headphones",
+        "description": "<p><span data-color=\"sale\">20% off until Monday.</span> Over-ear headphones from our <span data-color=\"brand\">studio range</span>.</p>"
+    },
+    "props": {
+        "optionLabels": {},
+        "press": [
+            "Text color"
+        ]
+    },
+    "options": {}
+}

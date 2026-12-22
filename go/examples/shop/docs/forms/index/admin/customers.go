@@ -12,8 +12,7 @@ import (
 	"shop/policies"
 )
 
-// Customers is the people who buy from the shop, whose form writes each
-// one's name, email address, phone number and country.
+// Customers lets the team manage the shop's customers.
 func Customers() *halogen.Resource[models.Customer, models.User] {
 	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{

@@ -1,19 +1,29 @@
-//! The samples of docs/infolists/icon-entry.md.
+//! The samples of docs/infolists/code-and-key-value-entries.md.
 
 pub mod usage {
-    //#region infolists/icon-entry/code-entry-1
-    use halogen::entries::{CodeEntry, Infolist};
+    use crate::models::*;
+    use halogen::entries::*;
     use halogen::form::Language;
-
-    use crate::models::Product;
-
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((CodeEntry::new(Product::structured_data)
-            .label("Structured data")
-            .language(Language::Json)
-            .copyable()
-            .placeholder("None")
-            .column_span_full(),))
+        infolist.components((
+            //#region infolists/icon-entry/code-entry-1
+            CodeEntry::new(Product::structured_data).language(Language::Json),
+            //#endregion infolists/icon-entry/code-entry-1
+        ))
     }
-    //#endregion infolists/icon-entry/code-entry-1
+}
+
+pub mod copyable {
+    use crate::models::*;
+    use halogen::entries::*;
+    use halogen::form::Language;
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist.components((
+            //#region infolists/code-and-key-value-entries/copyable
+            CodeEntry::new(Product::structured_data)
+                .language(Language::Json)
+                .copyable(),
+            //#endregion infolists/code-and-key-value-entries/copyable
+        ))
+    }
 }

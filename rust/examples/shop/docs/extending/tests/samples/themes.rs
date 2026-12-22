@@ -1,4 +1,4 @@
-//! The test samples of docs/extending/themes.md.
+//! The test samples of docs/customization/themes.md.
 
 mod check_theme {
     mod acme_halogen_soft_theme {

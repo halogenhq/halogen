@@ -624,7 +624,7 @@ fn tokens_without_panel(count: u64) -> String {
     };
     format!(
         "{tokens}: give each token that should keep working to the path of the panel that issued it, as \
-         https://halogenhq.dev/rust/docs/0.x/upgrade/0-5#token-panel shows, and let the others' users create new ones."
+         https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-5#token-panel shows, and let the others' users create new ones."
     )
 }
 

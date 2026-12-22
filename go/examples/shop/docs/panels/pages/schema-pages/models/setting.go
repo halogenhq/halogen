@@ -1,5 +1,5 @@
 // Package models holds the store's settings with the payment gateway's key for
-// docs/panels/pages.md.
+// docs/panels/custom-pages.md.
 package models
 
 import (

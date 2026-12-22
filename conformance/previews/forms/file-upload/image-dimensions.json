@@ -1,0 +1,32 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "FileUpload",
+                "name": "image",
+                "label": "Image",
+                "required": false,
+                "image": true,
+                "imageDimensions": {
+                    "minWidth": 800,
+                    "maxWidth": 4000,
+                    "minHeight": 800,
+                    "maxHeight": 4000
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 5,
+        "image": null
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

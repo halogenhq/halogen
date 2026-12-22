@@ -1,4 +1,4 @@
-// Package payments holds the payment notification for docs/actions/results.md.
+// Package payments holds the payment notification for docs/actions/results-and-undo.md.
 package payments
 
 //#region actions/results/2

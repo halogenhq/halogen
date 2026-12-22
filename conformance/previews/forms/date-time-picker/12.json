@@ -1,0 +1,30 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "DateTimePicker",
+                "name": "shipped_at",
+                "label": "Shipped at",
+                "required": false,
+                "inputWidth": "10rem",
+                "firstDayOfWeek": 1
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "shipped_at": "2026-11-15T16:05:00Z"
+    },
+    "props": {
+        "optionLabels": {},
+        "press": [
+            "Choose a date for Shipped at"
+        ]
+    },
+    "options": {}
+}

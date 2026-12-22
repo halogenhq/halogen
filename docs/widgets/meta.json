@@ -1,10 +1,8 @@
 {
-  "title": "Widgets",
+  "title": "Dashboards & Widgets",
   "pages": [
     "index",
-    "---Guides---",
     "dashboards",
-    "---Reference---",
     "stats",
     "charts"
   ]

@@ -27,7 +27,6 @@ type Profile struct {
 // lists the tokens and the clients that act as them.
 func ProfilePage() *halogen.Page[Profile, models.User] {
 	return halogen.NewPage[Profile]("Profile", policies.ViewPanel).
-		//#region integrations/access/4
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
@@ -35,7 +34,6 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 				form.NewAIAccess(),
 			)
 		}).
-		//#endregion integrations/access/4
 		MountFunc(func(_ context.Context, user *models.User) (*Profile, error) {
 			return &Profile{Name: user.Name, Email: user.Email}, nil
 		}).

@@ -1,5 +1,5 @@
 // Package migrations holds the search indexes of the page "Search a table"
-// (docs/tables/search.md).
+// (docs/tables/searching.md).
 package migrations
 
 import "go.laravel.com/db"

@@ -1,4 +1,4 @@
-// Package module holds the examples for docs/test-and-deploy/test-extensions.md.
+// Package module holds the examples for docs/testing/plugins-and-apis.md.
 package module
 
 //#region test-and-deploy/test-extensions/3

@@ -1,0 +1,46 @@
+{
+  "form": {
+    "columns": {
+      "default": 1,
+      "md": 2
+    },
+    "components": [
+      {
+        "component": "TextInput",
+        "name": "sku",
+        "label": "SKU",
+        "required": true,
+        "maxLength": 32
+      },
+      {
+        "component": "Select",
+        "name": "category_id",
+        "label": "Category",
+        "required": true,
+        "relationship": {
+          "titleAttribute": "name"
+        }
+      },
+      {
+        "component": "FileUpload",
+        "name": "manual",
+        "label": "Manual",
+        "required": false,
+        "acceptedFileTypes": [
+          "application/pdf"
+        ]
+      }
+    ]
+  },
+  "operation": "edit",
+  "record": {
+    "sku": "AUD-ARIA",
+    "category_id": 1,
+    "manual": null
+  },
+  "props": {
+    "optionLabels": {
+      "category_id": "Audio"
+    }
+  }
+}

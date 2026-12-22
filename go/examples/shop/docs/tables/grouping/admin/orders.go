@@ -1,39 +1,85 @@
-// Package admin holds the samples for "Group rows".
+// Package admin holds the samples of the page "Grouping"
+// (docs/tables/grouping.md).
 package admin
 
-//#region tables/grouping/1
 import (
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
 
-// OrdersTable groups orders by their stage or the day the customer ordered.
+//#region tables/grouping/1
+
+// OrdersTable groups the orders by status or country.
 func OrdersTable(o *models.Order) *table.Table {
-	var labels []i18n.ValueLabel
-	for _, status := range models.OrderStatuses {
-		labels = append(labels, table.ValueLabel(status, status.Label()))
-	}
 	return table.New(
 		table.NewTextColumn(&o.Number),
-		table.NewTextColumn(&o.PlacedAt).DateTime().Sortable(),
-	).Groups(
-		table.NewGroup(&o.Status).Labels(labels...).Collapsible(),
-		table.NewDateGroup(&o.PlacedAt).Label("Day placed").Descending(),
-	)
+		table.NewTextColumn(&o.Total).Money("USD"),
+	).Groups(table.NewGroup(&o.Status), table.NewGroup(&o.ShippingCountry))
 }
 
 //#endregion tables/grouping/1
 
+//#region tables/grouping/label
+
+// ByDestination names the group in the team's words.
+func ByDestination(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		table.NewTextColumn(&o.Total).Money("USD"),
+	).Groups(table.NewGroup(&o.ShippingCountry).Label("Destination"))
+}
+
+//#endregion tables/grouping/label
+
+//#region tables/grouping/labels
+
+// ByStage titles each status and puts the packing first.
+func ByStage(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		table.NewTextColumn(&o.Total).Money("USD"),
+	).Groups(table.NewGroup(&o.Status).Labels(
+		table.ValueLabel(models.OrderStatusProcessing, "Being packed"),
+		table.ValueLabel(models.OrderStatusPending, "Waiting for payment"),
+		table.ValueLabel(models.OrderStatusShipped, "With the carrier"),
+	))
+}
+
+//#endregion tables/grouping/labels
+
 //#region tables/grouping/3
 
-// ByDay opens with the most recent day first.
+// ByDay puts the most recent day first.
 func ByDay(o *models.Order) *table.Table {
 	return table.New(
 		table.NewTextColumn(&o.Number),
-		table.NewTextColumn(&o.PlacedAt).DateTime(),
-	).DefaultGroup(table.NewDateGroup(&o.PlacedAt).Label("Day placed").Descending())
+		table.NewTextColumn(&o.Total).Money("USD"),
+	).Groups(table.NewDateGroup(&o.PlacedAt).Label("Day placed").Descending())
 }
 
 //#endregion tables/grouping/3
+
+//#region tables/grouping/default
+
+// OpenByCountry opens the list in its groups.
+func OpenByCountry(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		table.NewTextColumn(&o.Total).Money("USD"),
+	).DefaultGroup(table.NewGroup(&o.ShippingCountry))
+}
+
+//#endregion tables/grouping/default
+
+//#region tables/grouping/collapsible
+
+// Folding lets the team close a country.
+func Folding(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		table.NewTextColumn(&o.Total).Money("USD"),
+	).Groups(table.NewGroup(&o.ShippingCountry).Collapsible())
+}
+
+//#endregion tables/grouping/collapsible

@@ -31,7 +31,7 @@ func TestTheWarehouseNeverReadsWhoTookAnOrder(t *testing.T) {
 }
 
 func TestTheMarketplaceFeedReadsItsShapeAndWritesThePriceAlone(t *testing.T) {
-	client := tests.New(t, laraveltest.OptionFunc(withAPI))
+	client := tests.New(t, laraveltest.OptionFunc(withFeed))
 	admin := client.Create(factories.User)
 	product := client.Create(factories.Product, func(p *models.Product) { p.Stock = 3 })
 	feed := halogentest.NewAPI(t, client, "integrations", "/integrations/api", &admin).Scopes(ai.ScopeRead, ai.ScopeWrite)

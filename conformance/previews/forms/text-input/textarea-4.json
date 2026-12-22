@@ -1,0 +1,28 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Textarea",
+                "name": "notes",
+                "label": "Notes",
+                "required": false,
+                "rows": 2,
+                "autosize": true,
+                "nullable": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "notes": "Use the side entrance.\nRing the bell for the concierge.\nAsk for the parcel room.\nLeave the receipt at the front desk."
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

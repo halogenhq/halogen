@@ -1,0 +1,59 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "sku",
+                "label": "SKU",
+                "required": true,
+                "maxLength": 32
+            },
+            {
+                "component": "Select",
+                "relationship": {
+                    "titleAttribute": "name"
+                },
+                "name": "category_id",
+                "label": "Category",
+                "required": true,
+                "searchable": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "sku": "ARIA-BLK",
+        "category_id": 2
+    },
+    "props": {
+        "optionLabels": {
+            "category_id": "Headphones"
+        }
+    },
+    "options": {
+        "category_id": [
+            {
+                "value": "1",
+                "label": "Audio"
+            },
+            {
+                "value": "2",
+                "label": "Headphones"
+            },
+            {
+                "value": "3",
+                "label": "Keyboards"
+            },
+            {
+                "value": "7",
+                "label": "Lighting"
+            }
+        ]
+    },
+    "open": "category_id"
+}

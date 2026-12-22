@@ -1,0 +1,9 @@
+{
+    "toasts": [
+        {
+            "status": "warning",
+            "title": "Three confirmations an hour",
+            "body": "Resend this one in 40 minutes."
+        }
+    ]
+}

@@ -17,7 +17,7 @@ Start from who observes the behaviour. What every implementation owes the user i
 | `#[laravel::test]`, factories, fakes, `freeze_time` | `testing-laravel-rust-apps` |
 | `laraveltest`, `webtest`, factories and fakes in Go | `testing-laravel-go-apps` |
 
-Start with `docs/test-and-deploy/set-up-tests.md#check-every-page-against-the-contract` for application tests. It links to the helpers in `halogen::testing` on docs.rs and `halogentest` on pkg.go.dev. For Go conventions, read `writing-halogen-go-packages` and `docs/testing.md` in the resolved `go.laravel.com` module.
+Start with `docs/testing/index.md#check-every-page-against-the-contract` for application tests. It links to the helpers in `halogen::testing` on docs.rs and `halogentest` on pkg.go.dev. For Go conventions, read `writing-halogen-go-packages` and `docs/testing.md` in the resolved `go.laravel.com` module.
 
 ## Choose the layer
 

@@ -40,3 +40,21 @@ pub mod table_resource {
     }
     //#endregion tables/index/2
 }
+
+pub mod stock {
+    use crate::models::Product;
+    use halogen::table::{Table, TextColumn};
+
+    //#region tables/index/stock
+    fn catalog() -> Table<Product> {
+        Table::new().columns((
+            TextColumn::new(Product::name),
+            TextColumn::new(Product::price).money("USD"),
+        ))
+    }
+
+    pub fn stock_table() -> Table<Product> {
+        catalog().columns((TextColumn::new(Product::stock).numeric(0),))
+    }
+    //#endregion tables/index/stock
+}

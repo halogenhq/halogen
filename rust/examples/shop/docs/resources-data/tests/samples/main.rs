@@ -8,7 +8,7 @@
 
 // The samples are the reader's app code, which names the shop's modules from its crate
 // root.
-use app::{admin, models, stores};
+use app::{models, stores};
 
 mod activity_log;
 mod global_search;

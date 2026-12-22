@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-extensions.md.
+//! Samples for docs/testing/plugins-and-apis.md.
 
 mod assistant;
 mod http_api;

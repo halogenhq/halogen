@@ -1,5 +1,5 @@
 // Package admin holds the panel of the page "Resource pages"
-// (docs/resources/pages.md), which adds a filter by tag to the products' list.
+// (docs/resources/listing-records.md), which adds a filter by tag to the products' list.
 package admin
 
 //#region resources/pages/tagged-filter
@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 
@@ -27,7 +28,7 @@ func Panel() *halogen.Panel[models.User] {
 				return additions
 			}
 			return additions.AddFilter(halogen.NewPanelFilter("tagged", tagged).
-				Label("Tagged").
+				Label("Tagged").Placeholder("Choose tags").AlwaysVisible().
 				Multiple().
 				SearchResultsFunc(tagsMatching).
 				OptionLabelsFunc(tagLabels))
@@ -75,3 +76,12 @@ func tagOptions(tags []models.Tag) []schema.SelectOption {
 }
 
 //#endregion resources/pages/tagged-filter
+
+//#region resources/listing-records/fixed-tags
+
+func featuredTags() *halogen.PanelFilter[models.User] {
+	return halogen.NewPanelFilter("tagged", tagged).
+		Options(form.Option("1", "Wireless"), form.Option("4", "Gift idea"))
+}
+
+//#endregion resources/listing-records/fixed-tags

@@ -1,8 +1,7 @@
 // Package admin holds the orders that a customer's page exports of the page
-// "Exports and imports" (docs/resources/exports.md).
+// "Exporting" (docs/resources/exporting.md).
 package admin
 
-//#region resources/exports/8
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/export"
@@ -17,9 +16,11 @@ import (
 func OrdersManager() *halogen.RelationManager[models.Customer, models.Order, models.User] {
 	return panels.NewRelationManager(func(c *models.Customer) *[]models.Order { return &c.Orders }).
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
+		//#region resources/exports/8
 		Export(func(o *models.Order) *export.Exporter {
 			return export.New(export.NewColumn(&o.PlacedAt), export.NewColumn(&o.Total))
 		}).
+		//#endregion resources/exports/8
 		Form(func(o *models.Order) *form.Form {
 			return form.New(
 				form.NewTextInput(&o.Number).Required().MaxLength(20),
@@ -32,5 +33,3 @@ func OrdersManager() *halogen.RelationManager[models.Customer, models.Order, mod
 			return table.New(table.NewTextColumn(&o.Number).Searchable())
 		})
 }
-
-//#endregion resources/exports/8

@@ -152,4 +152,6 @@ type Customer struct {
 	OrdersAvgTotal *float64 `json:"orders_avg_total,omitzero" model:"avg=orders.total"`
 	// OrdersExists is whether the customer has placed an order at all.
 	OrdersExists *bool `json:"orders_exists,omitzero" model:"exists=orders"`
+	// Items are what the customer bought: the items of their orders.
+	Items []OrderItem `json:"items,omitzero" model:"has_many_through,through=orders.items"`
 }

@@ -1,0 +1,33 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "line",
+            "labels": [
+                "Mon",
+                "Tue",
+                "Wed",
+                "Thu",
+                "Fri"
+            ],
+            "datasets": [
+                {
+                    "label": "Visitors",
+                    "data": [
+                        320.0,
+                        410.0,
+                        380.0,
+                        520.0,
+                        470.0
+                    ]
+                }
+            ],
+            "curve": "smooth"
+        }
+    }
+}

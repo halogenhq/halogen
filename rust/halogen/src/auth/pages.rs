@@ -200,7 +200,7 @@ impl<D: 'static> ResetPasswordFields<D> {
         let password =
             |name, key| password_input(panel, name, panel.trans(key, &[])).autocomplete(Autocomplete::NewPassword);
         Self {
-            email: email_input(panel).read_only(),
+            email: email_input(panel).email().read_only(),
             password: password("password", "auth.password_reset.reset.fields.password").autofocus(),
             password_confirmation: password(
                 "password_confirmation",

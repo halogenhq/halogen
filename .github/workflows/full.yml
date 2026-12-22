@@ -248,7 +248,7 @@ jobs:
       - run: cp .env.example .env && cargo run -- key:generate
       - run: cargo run -- halogen:install
       - run: cargo run -- make:halogen-resource User --generate
-      # What `halogen:install --ai` asks of the application, as docs/users-and-access/registration.md#email-verification says.
+      # What `halogen:install --ai` asks of the application, as docs/users/registration.md#email-verification says.
       - run: |
           sed -i -e 's/^use laravel::auth::{Authenticatable, /&MustVerifyEmail, /' -e 's/^#\[derive(Authenticatable)\]$/#[derive(Authenticatable, MustVerifyEmail)]/' src/models/user.rs
           grep 'derive(Authenticatable, MustVerifyEmail)' src/models/user.rs
@@ -441,7 +441,7 @@ jobs:
             --config lychee.toml
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
-            --remap '^https://halogenhq\.dev/(?:rust|go)/docs/0\.x/upgrade/([0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/upgrade/$1.md'
+            --remap '^https://halogenhq\.dev/(?:rust|go)/docs/0\.x/prologue/upgrade/([0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/prologue/upgrade/$1.md'
             --remap '^https://halogenhq\.dev/(?:(?:rust|go)/)?docs/main/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/index.md'
             --remap '^https://halogenhq\.dev/(?:(?:rust|go)/)?docs/main/([a-z0-9-]+)/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/$2.md'
             'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md

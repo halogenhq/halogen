@@ -1,4 +1,4 @@
-// Package admin holds the examples for docs/test-and-deploy/doctor.md.
+// Package admin holds the examples for docs/production/health-checks.md.
 package admin
 
 //#region test-and-deploy/doctor/18

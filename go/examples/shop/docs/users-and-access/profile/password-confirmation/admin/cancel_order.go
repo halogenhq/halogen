@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/profile.md.
+// Package admin holds the samples for docs/users/profile.md.
 package admin
 
 //#region users-and-access/profile/password-confirmation-1
@@ -28,7 +28,7 @@ func (CancelOrder) Definition(d *action.Definition[models.Order, struct{}]) *act
 // Authorize reserves cancellation for admins working on open orders.
 func (CancelOrder) Authorize(_ context.Context, user *models.User, order *models.Order) error {
 	if user.Role != models.RoleAdmin || !order.Status.IsOpen() {
-		return auth.Deny("Only an admin can cancel an open order.")
+		return auth.Deny("Only an admin cancels an open order.")
 	}
 	return nil
 }

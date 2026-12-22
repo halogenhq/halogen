@@ -1,8 +1,7 @@
-// Package admin holds the price filter of the page "QueryFilter"
+// Package admin holds the price filter of the page "Filters"
 // (docs/tables/filters.md), whose form asks for a range of prices.
 package admin
 
-//#region tables/filters/query-filter-5
 import (
 	"context"
 
@@ -15,6 +14,8 @@ import (
 	"shop/models"
 )
 
+//#region tables/filters/price-range
+
 // PriceRange is the cheapest and the dearest price a customer asked about,
 // in dollars.
 type PriceRange struct {
@@ -22,33 +23,21 @@ type PriceRange struct {
 	Max *numeric.Decimal `json:"max"`
 }
 
-// ProductsTable lists the products, which the team narrows to a range of
-// prices.
-func ProductsTable(p *models.Product) *table.Table {
-	return table.New(table.NewTextColumn(&p.Name).Searchable()).
-		Filters(
-			table.NewFormQueryFilter("price", func(r *PriceRange) *form.Form {
-				return form.New(
-					form.NewTextInput(&r.Min).Label("From").Prefix("$").MinValue(0),
-					form.NewTextInput(&r.Max).Label("To").Prefix("$").MinValue(0),
-				).Columns(2)
-			}).
-				Label("Price").
-				QueryFunc(price).
-				IndicatorsFunc(func(_ context.Context, r *PriceRange) []*table.Indicator {
-					var chips []*table.Indicator
-					if r.Min != nil {
-						chips = append(chips, table.NewIndicator("From $"+r.Min.String()).Removing(&r.Min))
-					}
-					if r.Max != nil {
-						chips = append(chips, table.NewIndicator("Up to $"+r.Max.String()).Removing(&r.Max))
-					}
-					return chips
-				}),
-		)
+//#endregion tables/filters/price-range
+
+//#region tables/filters/query-filter-5
+
+// PriceFilter keeps the products within a range of prices, either end of
+// which may be open.
+func PriceFilter() *table.FormQueryFilter[PriceRange] {
+	return table.NewFormQueryFilter("price", func(r *PriceRange) *form.Form {
+		return form.New(
+			form.NewTextInput(&r.Min).Label("From").Prefix("$"),
+			form.NewTextInput(&r.Max).Label("To").Prefix("$"),
+		).Columns(2)
+	}).Label("Price").QueryFunc(price)
 }
 
-// price keeps the products from Min to Max dollars, either bound left open.
 func price(_ context.Context, query *model.Builder[models.Product], _ *models.User, r *PriceRange) *model.Builder[models.Product] {
 	if r.Min != nil {
 		query = query.WhereGe("price", *r.Min)
@@ -61,3 +50,33 @@ func price(_ context.Context, query *model.Builder[models.Product], _ *models.Us
 }
 
 //#endregion tables/filters/query-filter-5
+
+//#region tables/filters/indicators
+
+// PriceChips shows each end of the range as a chip of its own.
+func PriceChips() *table.FormQueryFilter[PriceRange] {
+	return PriceFilter().IndicatorsFunc(func(_ context.Context, r *PriceRange) []*table.Indicator {
+		var chips []*table.Indicator
+		if r.Min != nil {
+			chips = append(chips, table.NewIndicator("From $"+r.Min.String()).Removing(&r.Min))
+		}
+		if r.Max != nil {
+			chips = append(chips, table.NewIndicator("Up to $"+r.Max.String()).Removing(&r.Max))
+		}
+
+		return chips
+	})
+}
+
+//#endregion tables/filters/indicators
+
+//#region tables/filters/indicator-removable
+
+// PriceChip shows one chip, which clears the whole range.
+func PriceChip() *table.FormQueryFilter[PriceRange] {
+	return PriceFilter().IndicatorsFunc(func(context.Context, *PriceRange) []*table.Indicator {
+		return []*table.Indicator{table.NewIndicator("In the price range").Removable()}
+	})
+}
+
+//#endregion tables/filters/indicator-removable

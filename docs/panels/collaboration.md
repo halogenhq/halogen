@@ -1,126 +1,179 @@
 ---
-title: Collaborative editing and discussions
-description: Share rich text drafts and discuss a record or page with colleagues who can open it.
+title: Collaboration
+description: Let your team write a text together and discuss a record or a page.
 type: how-to
 related:
   - panels/realtime
   - panels/notifications
   - forms/rich-editor
-  - resources/lifecycle-hooks
-  - test-and-deploy/test-actions
+  - resources/editing-records
 ---
 
-Use a shared draft for the description that customers will read. Use a discussion for the team's questions about it.
+## Introduction
 
-## Collaborative editing
+Your team may work together in two ways. They may write the same text at the same time, such as the description of a product. And they may discuss a record, such as an order that a customer asked about, without leaving the panel.
 
-Run `laravel halogen:install --collaboration` and migrate the draft table. Enable [broadcasting](realtime.md#set-up) so editors can see each other's changes and carets.
+This page explains how to set up each of them. You may use one without the other.
 
-::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/1]{meta='title="src/models/collaboration_draft.rs"'}
+## Writing together [#collaborative-editing]
 
-::include[../../go/examples/shop/docs/panels/collaboration/collaborative-editing/admin/collaboration_drafts.go#panels/collaboration/1]{meta='title="admin/collaboration_drafts.go"'}
-
-::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/2]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/panels/collaboration/collaborative-editing/admin/panel.go#panels/collaboration/2]{meta='title="admin/panel.go"'}
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Draft store | `collaboration_drafts` | `CollaborationDrafts` | Keeps a separate document for each panel, resource, record and field. |
-| Shared field | `collaborative` | `Collaborative` | Lets editors work together on a rich text field. |
-| Idle lifetime | `collaboration_draft_retention` | `CollaborationDraftRetention` | Sets how long to retain an inactive draft. |
-
-Boot rejects a collaborative field without a store. Without a socket connection configured, users get the regular [rich editor](../forms/rich-editor.md).
-
-### Limit who can join
-
-Shop shares product descriptions until a product is archived.
+Several people may type in the same [rich editor](../forms/rich-editor.md), and each sees where the others are. You turn it on for a field using the :rust[`collaborative`]:go[`Collaborative`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/3]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/collaboration/collaborative-editing/admin/products.go#panels/collaboration/3]{meta='title="admin/products.go"'}
 
-An editor needs update access to the scoped record, an unlocked form and permission to write the field. The server checks the saved product when an editor joins, syncs or attaches an image. Selecting **Archived** locally doesn't close the shared document until someone saves the product.
+Before that, the panel needs a table for the shared text and a connection between the browsers.
 
-### Save the description
+### Setting it up
 
-The first editor starts a missing draft from the stored description. As people type, the server merges their changes into the draft and relays them to the other editors. **Undo** and **Redo** apply to the current editor's own changes.
+This command writes the migration :rust[and a model]:go[of the table]:
 
-Anyone editing the document can save an image that a colleague attached. On save, stored paths replace the draft's upload tokens.
+```bash
+laravel halogen:install --collaboration
+```
 
-**Save** submits the shared value with the other fields. Authorization, validation and the [record version check](../resources/lifecycle-hooks.md) still apply. Closing the editor without saving leaves the shared draft available to colleagues.
+:::rust
+The model looks like this:
+:::
 
-### Prune idle drafts
+:::go
+You name the table once, for the panel to use:
+:::
 
-Run `halogen:prune` to remove drafts idle for 30 days by default. Set a positive retention period to change the cutoff. After pruning, the next editor starts from the last saved description.
+::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/1]{meta='title="src/models/collaboration_draft.rs"'}
+
+::include[../../go/examples/shop/docs/panels/collaboration/collaborative-editing/admin/collaboration_drafts.go#panels/collaboration/1]{meta='title="admin/collaboration_drafts.go"'}
+
+Run `laravel migrate`, then add it to the panel using :rust[`collaboration_drafts`]:go[`CollaborationDrafts`]. The panel also needs [broadcasting](realtime.md#set-up):
+
+::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/2]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/collaboration/collaborative-editing/admin/panel.go#panels/collaboration/2]{meta='title="admin/panel.go"'}
+
+If a field is collaborative and the panel has no table for it, the application doesn't start. If there is no socket server, users get an ordinary editor.
+
+### How the text is saved
+
+What people type together is a draft. The product keeps its old description until someone presses **Save**.
+
+- The first person to open the field starts the draft from the saved text.
+- Everyone's changes go into it as they type. **Undo** only takes back your own.
+- **Save** stores the draft together with the other fields, after the usual checks. Whoever saves also saves the images that colleagues added.
+- If you leave without saving, the draft stays there for the others.
+
+### Choosing who may join
+
+A person may join if they may update the record, its form isn't locked and they may write in this field. Halogen checks this again as they type and when they add an image.
+
+In the example above, nobody can edit the description of an archived product. If someone chooses **Archived** in their form, the text closes for them at once. Their colleagues may go on until the product is saved, because Halogen looks at the saved product.
+
+### Deleting old drafts
+
+The `halogen:prune` command deletes drafts that nobody has touched for 30 days. The next person starts again from the saved text. You may choose another period using :rust[`collaboration_draft_retention`]:go[`CollaborationDraftRetention`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/4]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/collaboration/collaborative-editing/retention/panel.go#panels/collaboration/4]{meta='title="admin/panel.go"'}
 
-## Discussions
+Run the command [on a schedule](../production/queues-and-files.md), such as once a day.
 
-Run `laravel halogen:install --discussions`, migrate the table and register the store alongside [database notifications](notifications.md#database). Use the same store on every panel with discussions.
+## Discussing a record [#discussions]
+
+A discussion is a list of messages beside a record. Your team may ask a question, reply and mention each other. The people concerned get a notification.
+
+### Setting it up [#set-up-discussions]
+
+This command writes the migration :rust[and a model]:go[of the table]:
+
+```bash
+laravel halogen:install --discussions
+```
+
+Run `laravel migrate`, then add the table to the panel. It needs the [notification bell](notifications.md#database) as well:
 
 ::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/discussions-1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/collaboration/discussions/admin/panel.go#panels/collaboration/discussions-1]{meta='title="admin/panel.go"'}
 
-### Choose where the thread belongs
+If you have several panels with discussions, give them all the same :rust[model]:go[value].
 
-Enable :rust[`discussions`]:go[`Discussions`] on the resource for one discussion per record, shared by View and Edit.
+### Turning it on for a resource
+
+Each record has a discussion once you add :rust[`discussions`]:go[`Discussions`] to its resource. It appears on both the view and the edit page:
 
 ::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/discussions-3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/collaboration/discussions/admin/orders.go#panels/collaboration/discussions-3]{meta='title="admin/orders.go"'}
 
-Enable it on a schema page for questions about the whole page. Each tenant gets its own page thread.
+### Turning it on for a page
+
+A [page of your own](custom-pages.md) may have one discussion as a whole. In a panel with tenants, each tenant has its own:
 
 ::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/discussions-4]{meta='title="src/admin/pages/shipping_desk.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/collaboration/discussions/admin/shipping_desk.go#panels/collaboration/discussions-4]{meta='title="admin/shipping_desk.go"'}
 
-### Control posting and moderation
+## Choosing who may write [#control-posting-and-moderation]
 
-Readers need access to the page or to View or Edit for the scoped record. Record readers can post and reply unless the policy restricts them. Authors can edit and delete their own messages.
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Post | `discuss` | `Discuss` | Restricts writing on a record. |
-| Moderate records | `moderate_discussion` | `ModerateDiscussion` | Allows changes to other authors' messages. |
-| Moderate pages | `moderate_discussion` | `ModerateDiscussionFor` | Selects moderators for a schema page. |
-| Email | `discussion_mail` | `DiscussionMail` | Adds mail for mentions, replies or both. |
-
-Shop closes posting once an order leaves the open states.
+Anyone who may open the record may read its discussion and write in it. People may edit and delete their own messages. You may change this in the policy of the record:
 
 ::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/discussions-5]{meta='title="src/models/order.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/collaboration/discussions/policies/orders.go#panels/collaboration/discussions-5]{meta='title="policies/orders.go"'}
 
-### Mention a colleague
+- :rust[`discuss`]:go[`Discuss`] decides who may write. Here, nobody may post or reply once the order is shipped or cancelled. People may still edit and delete the messages they wrote before.
+- :rust[`moderate_discussion`]:go[`ModerateDiscussion`] decides who may edit and delete the messages of others. By default, nobody may.
 
-The sheet loads 50 messages at a time. Write up to 10,000 characters of Markdown. Replies go one level deep. Posting and editing share a limit of 30 requests per minute per user.
+A page isn't tied to a policy, so it names its moderators itself, with :rust[`moderate_discussion`]:go[`ModerateDiscussionFor`] on the page.
 
-The mention picker searches names and offers up to eight readers. Mention up to 20 people. A reply also notifies participants in its thread.
+## Mentioning a colleague [#mentions]
+
+When someone types `@`, a list of colleagues appears. It offers up to eight people who may read the record. By default it searches their name. You may search other columns too, such as the email address, using :rust[`search`]:go[`Search`] where you :rust[declare the model]:go[create the discussions]:
+
+::include[../../rust/examples/shop/src/models/discussion_message.rs#panels/collaboration/mention-search]{meta='title="src/models/discussion_message.rs"'}
+
+::include[../../go/examples/shop/docs/panels/collaboration/discussions/search/discussions.go#panels/collaboration/mention-search]{meta='title="admin/discussions.go"'}
 
 :::rust
-Set `user` on `#[discussion]` for another user model and `search` for other columns, such as `[User::name, User::email]`.
+If your users aren't in a model called `User`, name it in the same attribute with `user`.
 :::
 
-:::go
-Set `Search("name", "email")` on the discussion store to search both columns.
-:::
+A few limits keep discussions readable. A message may have 10,000 characters of Markdown and mention 20 people. A person may post or edit 30 times a minute in the discussions of one resource, or of one page. Replies go one level deep, and the discussion loads 50 messages at a time.
 
-### Deliver notifications
+## Notifying people
 
-Run the queue worker. Delivery checks access again in the original panel and tenant. A colleague who loses access while a job waits gets no message. To email mentions too, select that reason on the panel.
+Halogen tells the people who are mentioned. When someone replies, it also tells everyone who took part in that conversation. The messages go through the queue, so you need a running [queue worker](../production/queues-and-files.md).
+
+Before each message goes out, Halogen checks that the person may still read the record. If not, they don't receive it.
+
+### Sending an email too
+
+You may send an email for mentions, replies or both, using :rust[`discussion_mail`]:go[`DiscussionMail`]. Halogen reads the address from your user model, which needs :rust[a conversion to Laravel's `Address`]:go[a `MailAddress` method]:
 
 ::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/discussions-6]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/collaboration/discussions/mail/panel.go#panels/collaboration/discussions-6]{meta='title="admin/panel.go"'}
 
-Check the recipient and the discussion link with the notification assertions.
+There are two reasons: :rust[`DiscussionReason::Mention`]:go[`halogen.DiscussionReasonMention`] and :rust[`DiscussionReason::Reply`]:go[`halogen.DiscussionReasonReply`].
+
+### Testing
+
+You may check who was notified, and that the link leads to the record:
 
 ::include[../../rust/examples/shop/docs/panels/tests/samples/collaboration.rs#panels/collaboration/discussions-7]{meta='title="tests/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/collaboration/discussions/tests/orders_test.go#panels/collaboration/discussions-7]{meta='title="tests/orders_test.go"'}
+
+## Available methods
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Shared field | `collaborative` | `Collaborative` | Let several people write in a rich editor. |
+| Drafts | `collaboration_drafts`, `collaboration_draft_retention` | `CollaborationDrafts`, `CollaborationDraftRetention` | Store the shared text, and choose how long to keep it. |
+| Discussions | `discussions` on the panel | `Discussions` on the panel | Store the messages. |
+| Resource or page | `discussions` in the attribute | `Discussions` | Give each record, or the page, a discussion. |
+| Writing | `discuss` | `Discuss` | Decide who may write about a record. |
+| Moderating | `moderate_discussion` | `ModerateDiscussion`, `ModerateDiscussionFor` | Decide who may change the messages of others. |
+| Mentions | `#[discussion(search = [..])]` | `Search` | Choose the columns that find a colleague. |
+| Email | `discussion_mail` | `DiscussionMail` | Send an email for mentions, replies or both. |

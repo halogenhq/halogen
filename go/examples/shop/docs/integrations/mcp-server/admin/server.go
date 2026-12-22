@@ -7,9 +7,11 @@ import (
 	"halogenhq.dev/halogen/mcp"
 )
 
-// Server lets a client write a record or run an action 20 times a minute.
+// Server gives each user 60 calls a minute, of which 20 may write.
 func Server() *mcp.MCP {
-	return mcp.New().WriteRateLimit(rate.PerMinute(20))
+	return mcp.New().
+		RateLimit(rate.PerMinute(60)).
+		WriteRateLimit(rate.PerMinute(20))
 }
 
 //#endregion integrations/mcp-server/4

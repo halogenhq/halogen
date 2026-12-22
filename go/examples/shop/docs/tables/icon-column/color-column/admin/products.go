@@ -1,8 +1,7 @@
 // Package admin holds the sample of the page "ColorColumn"
-// (docs/tables/icon-column.md) that a panel's package holds.
+// (docs/tables/color-column.md) that a panel's package holds.
 package admin
 
-//#region tables/icon-column/color-column-1
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -12,7 +11,7 @@ import (
 	"shop/policies"
 )
 
-// Products lists the products with swatches of the colors each comes in.
+// Products shows the available colors as swatches.
 func Products() *halogen.Resource[models.Product, models.User] {
 	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
@@ -27,15 +26,24 @@ func Products() *halogen.Resource[models.Product, models.User] {
 		}).
 		Table(func(p *models.Product) *table.Table {
 			return table.New(
-				table.NewTextColumn(&p.Name).Searchable(),
+				//#region tables/icon-column/color-column-1
 				table.NewColorColumn(&p.Colors).
 					Label("Comes in").
 					Copyable().
 					Wrap(),
+				//#endregion tables/icon-column/color-column-1
 			)
 		})
 }
 
-//#endregion tables/icon-column/color-column-1
-
 var panels = halogen.For[models.User]()
+
+// Swatches shows each color the product comes in.
+func Swatches(p *models.Product) *table.Table {
+	return table.New(
+		table.NewTextColumn(&p.Name),
+		//#region tables/color-column/swatches
+		table.NewColorColumn(&p.Colors),
+	//#endregion tables/color-column/swatches
+	)
+}

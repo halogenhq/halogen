@@ -1,4 +1,4 @@
-// Package plugins contains the examples for docs/extending/asset-modules.md.
+// Package plugins contains the examples for docs/customization/custom-components.md.
 package plugins
 
 //#region extending/asset-modules/2

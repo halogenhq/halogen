@@ -1,8 +1,7 @@
 // Package admin holds the samples of the page "ImageColumn"
-// (docs/tables/icon-column.md).
+// (docs/tables/image-column.md).
 package admin
 
-//#region tables/icon-column/image-column-1
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -27,18 +26,17 @@ func Products() *halogen.Resource[models.Product, models.User] {
 		}).
 		Table(func(p *models.Product) *table.Table {
 			return table.New(
+				//#region tables/icon-column/image-column-1
 				table.NewImageColumn(&p.Images).
 					Label("Photos").
 					Alt("Product photo").
 					Disk("public").
 					Square().
 					Stacked().
-					Limit(3),
-				table.NewTextColumn(&p.Name).Searchable(),
+					Limit(2),
+				//#endregion tables/icon-column/image-column-1
 			)
 		})
 }
-
-//#endregion tables/icon-column/image-column-1
 
 var panels = halogen.For[models.User]()

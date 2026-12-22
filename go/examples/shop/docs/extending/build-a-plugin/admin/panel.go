@@ -1,4 +1,4 @@
-// Package admin contains the examples for docs/extending/build-a-plugin.md.
+// Package admin contains the examples for docs/plugins/build-a-plugin.md.
 package admin
 
 //#region extending/build-a-plugin/4

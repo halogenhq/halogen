@@ -6,11 +6,10 @@ import (
 	"shop/models"
 )
 
-//#region forms/repeater/28
-
 // ItemsForm writes the order's lines, each a record of its own.
 func ItemsForm(o *models.Order) *form.Form {
 	return form.New(
+		//#region forms/repeater/28
 		form.NewHasManyRepeater(&o.Items).
 			Schema(func(i *models.OrderItem) []form.Component {
 				return []form.Component{
@@ -29,7 +28,6 @@ func ItemsForm(o *models.Order) *form.Form {
 			).
 			Label("Items").
 			AddActionLabel("Add item"),
+		//#endregion forms/repeater/28
 	)
 }
-
-//#endregion forms/repeater/28

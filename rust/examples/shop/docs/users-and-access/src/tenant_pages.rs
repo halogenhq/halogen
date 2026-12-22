@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/tenant-pages.md.
+//! The samples of docs/users/tenant-domains-and-billing.md.
 
 pub mod switch_tenants_tenant_menu {
     //#region users-and-access/tenant-pages/1
@@ -18,6 +18,105 @@ pub mod switch_tenants_tenant_menu {
                 .icon(Icon::Store)])
     }
     //#endregion users-and-access/tenant-pages/1
+}
+
+pub mod run_action_from_menu {
+    use halogen::action::PanelAction;
+    use halogen::{Action, ActionDefinition, ActionResult};
+    use laravel::auth::Access;
+
+    #[derive(Action)]
+    pub struct RefreshStorefront;
+
+    impl PanelAction<User> for RefreshStorefront {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+            definition
+        }
+
+        async fn authorize(user: &User) -> laravel::Result<Access> {
+            Ok(user.is_admin().into())
+        }
+
+        async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+            laravel::cache::forget("storefront").await?;
+            Ok(ActionResult::success("The storefront is up to date."))
+        }
+    }
+
+    //#region users-and-access/tenant-pages/menu-action
+    use halogen::{MenuItem, Panel};
+    use halogen_react::React;
+
+    use crate::models::{Store, User};
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .tenant::<Store>()
+            .tenant_menu_items([MenuItem::action::<RefreshStorefront>()])
+    }
+    //#endregion users-and-access/tenant-pages/menu-action
+}
+
+pub mod label_current_tenant {
+    use halogen::Tenant;
+    use laravel::model::model;
+
+    #[model(route_key = "slug")]
+    pub struct Store {
+        pub id: i64,
+        pub name: String,
+        pub slug: String,
+    }
+
+    impl Tenant for Store {
+        fn name(&self) -> String {
+            self.name.clone()
+        }
+
+        //#region users-and-access/tenant-pages/current-tenant-label
+        fn current_tenant_label(&self) -> Option<String> {
+            Some("Current store".to_owned())
+        }
+        //#endregion users-and-access/tenant-pages/current-tenant-label
+    }
+}
+
+pub mod hide_switcher {
+    //#region users-and-access/tenant-pages/without-tenant-switcher
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::{Store, User};
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .tenant::<Store>()
+            .without_tenant_switcher()
+    }
+    //#endregion users-and-access/tenant-pages/without-tenant-switcher
+}
+
+pub mod hide_menu {
+    //#region users-and-access/tenant-pages/without-tenant-menu
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::{Store, User};
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .tenant::<Store>()
+            .without_tenant_menu()
+    }
+    //#endregion users-and-access/tenant-pages/without-tenant-menu
 }
 
 pub mod register_both_lifecycle_pages {
@@ -63,14 +162,28 @@ pub mod share_session_across_intended {
 
     pub fn configure() -> ApplicationBuilder {
         Application::configure().with_middleware(|middleware, _| {
-            middleware.trust_hosts([
-                "store.example.org",
-                "shop.example.com",
-                "*.shop.example.com",
-            ]);
+            middleware.trust_hosts(["shop.example.com", "*.shop.example.com"]);
         })
     }
     //#endregion users-and-access/tenant-pages/domains-3
+}
+
+pub mod add_billing_page {
+    //#region users-and-access/tenant-pages/billing-page
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::billing::Subscriptions;
+    use crate::models::{Store, User};
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .tenant::<Store>()
+            .tenant_billing_provider(Subscriptions)
+    }
+    //#endregion users-and-access/tenant-pages/billing-page
 }
 
 pub mod implement_billing_adapter_2 {
@@ -90,6 +203,25 @@ pub mod implement_billing_adapter_2 {
             .requires_tenant_subscription()
     }
     //#endregion users-and-access/tenant-pages/billing-2
+}
+
+pub mod name_billing_page {
+    //#region users-and-access/tenant-pages/billing-slug
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::billing::Subscriptions;
+    use crate::models::{Store, User};
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .tenant::<Store>()
+            .tenant_billing_provider(Subscriptions)
+            .tenant_billing_route_slug("subscription")
+    }
+    //#endregion users-and-access/tenant-pages/billing-slug
 }
 
 pub mod override_resource_page {

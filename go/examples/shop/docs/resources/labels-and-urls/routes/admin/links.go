@@ -15,4 +15,21 @@ func editOrder(ctx context.Context, order *models.Order) (string, error) {
 	return Orders().EditURL(ctx, order)
 }
 
+func orderLinks(ctx context.Context, order *models.Order) ([]string, error) {
+	orders := Orders()
+	list, err := orders.IndexURL(ctx)
+	if err != nil {
+		return nil, err
+	}
+	create, err := orders.CreateURL(ctx)
+	if err != nil {
+		return nil, err
+	}
+	view, err := orders.ViewURL(ctx, order)
+	if err != nil {
+		return nil, err
+	}
+	return []string{list, create, view}, nil
+}
+
 //#endregion resources/labels-and-urls/routes-2

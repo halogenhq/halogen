@@ -40,6 +40,49 @@ func TestAShopTokenReadsTheOrdersAndTheProductsForAMonthAtMost(t *testing.T) {
 	}
 }
 
+func TestAScriptGetsATokenForAWeek(t *testing.T) {
+	client := client(t, admin.ForProducts(access.Panel()))
+	ctx := client.Context()
+	user := client.Find[models.User](1)
+	plain, err := access.WarehouseToken(ctx, &user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := access.AccessTokens.Authenticate(ctx, "/admin", plain)
+	if err != nil || token == nil || token.ExpiresAt.Sub(token.CreatedAt) != 7*24*time.Hour {
+		t.Errorf("the token is %v: %v", token, err)
+	}
+}
+
+func TestSomeoneWhoLeftKeepsNoToken(t *testing.T) {
+	client := client(t, admin.ForProducts(access.Panel()))
+	ctx := client.Context()
+	user := client.Find[models.User](1)
+	plain := halogentest.CreateAccessToken(t, client, "admin", &user, ai.TokenOptions{Grant: access.WarehouseGrant()})
+	if err := access.RevokeTokens(ctx, &user); err != nil {
+		t.Fatal(err)
+	}
+	if token, err := access.AccessTokens.Authenticate(ctx, "/admin", plain); err != nil || token != nil {
+		t.Errorf("the revoked token still names %v: %v", token, err)
+	}
+}
+
+func TestTheWarehouseWritesTheOrdersAlone(t *testing.T) {
+	if grant := access.WarehouseGrant(); grant.String() != "read write:orders" {
+		t.Errorf("the warehouse may %s", grant)
+	}
+}
+
+func TestAGrantNamesTheOneStoreThatItReads(t *testing.T) {
+	grant, err := access.ReadOrdersOf(&models.Store{ID: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tenants, limited := grant.Tenants(); grant.String() != "read:orders" || !limited || len(tenants) != 1 {
+		t.Errorf("the grant is %s over %v", grant, tenants)
+	}
+}
+
 func TestTheProfileOffersAWeekAndAMonthUnderShopsLimit(t *testing.T) {
 	panel := admin.ForProducts(access.Panel()).Profile(admin.ProfilePage())
 	client := client(t, panel)

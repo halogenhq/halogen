@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/workers.md.
+//! Samples for docs/production/queues-and-files.md.
 
 pub mod choose_disk_each_kind {
     //#region test-and-deploy/workers/files-1

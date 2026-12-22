@@ -1,3 +1,5 @@
+// Package admin holds the samples of the page "Layout" (docs/forms/layout.md)
+// about grids and rows.
 package admin
 
 import (
@@ -6,16 +8,17 @@ import (
 	"shop/models"
 )
 
-//#region forms/layout/grid-and-flex-3
+//#region forms/layout/grid-and-flex-1
 
-// CustomerForm gives the name a row of its own, and the email and the phone
-// a column each below it.
-func CustomerForm(c *models.Customer) *form.Form {
+// ContactForm puts the email and the phone side by side.
+func ContactForm(c *models.Customer) *form.Form {
 	return form.New(
-		form.NewTextInput(&c.Name).Required().MaxLength(255),
-		form.NewTextInput(&c.Email).Email().Required().ColumnSpan(1),
-		form.NewTextInput(&c.Phone).Tel().ColumnSpan(1),
-	).Columns(2)
+		form.NewTextInput(&c.Name).Required(),
+		form.NewGrid().Schema(
+			form.NewTextInput(&c.Email).Email().Required(),
+			form.NewTextInput(&c.Phone).Tel(),
+		),
+	)
 }
 
-//#endregion forms/layout/grid-and-flex-3
+//#endregion forms/layout/grid-and-flex-1

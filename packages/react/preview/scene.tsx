@@ -26,7 +26,7 @@ import {
     type Scene,
 } from '@halogenhq/conformance/scene';
 import { usePage } from '@inertiajs/react';
-import { useEffect, useEffectEvent, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
 import messages from '@halogenhq/core/lang/en.json';
 import { withLazyStates } from '@halogenhq/core/table';
@@ -126,9 +126,16 @@ function shownAction(view?: ActionView) {
 }
 
 export function SceneView({ scene }: { scene: Scene }) {
+    const press = 'props' in scene ? scene.props?.press : undefined;
     return (
         <PanelProvider>
-            <SceneContent scene={scene} />
+            {press ? (
+                <Opened press={press}>
+                    <SceneContent scene={scene} />
+                </Opened>
+            ) : (
+                <SceneContent scene={scene} />
+            )}
         </PanelProvider>
     );
 }
@@ -196,7 +203,7 @@ function FormPage({ scene }: { scene: FormScene }) {
         live: scene.props?.live,
         actions,
     });
-    return (
+    const fields = (
         <FormRenderer
             store={store}
             resourceUrl="/admin/posts"
@@ -207,6 +214,101 @@ function FormPage({ scene }: { scene: FormScene }) {
             files={{ target: { resource: 'posts', record: operation === 'create' ? undefined : '1' } }}
             tableOfContents={form.tableOfContents}
         />
+    );
+    return scene.open ? <Opened field={scene.open}>{fields}</Opened> : fields;
+}
+
+// The room that a popup has under what opens it, past which it scrolls, and the space under a shorter one.
+const POPUP_ROOM = 304;
+const POPUP_MARGIN = 24;
+
+const POPUP = ['listbox', 'menu', 'dialog', 'alertdialog'].map((role) => `[role="${role}"]`).join();
+
+function enabledButton(name: string) {
+    return [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="menuitem"], [role="tab"]')].find(
+        (button) =>
+            button.checkVisibility() &&
+            !button.matches(':disabled, [aria-disabled="true"]') &&
+            (button.getAttribute('aria-label') ?? button.textContent?.trim()) === name,
+    );
+}
+
+// How long the page that embeds the frame has to give it the height that it asks for.
+const FRAME_WAIT = 400;
+
+// Opens the field's list as the keyboard does, or presses the named buttons in order, each once it has drawn. The box
+// reserves room under its content first, as a popup without room under its control opens above it. It then fits the
+// popup, which sits over the page rather than in its flow. The scene counts as loading until then.
+function Opened({ field, press = [], children }: { field?: string; press?: string[]; children: ReactNode }) {
+    const box = useRef<HTMLDivElement>(null);
+    const [height, setHeight] = useState(0);
+    const [opened, setOpened] = useState(false);
+    const start = useEffectEvent(() => {
+        const names = [...press];
+        let control: HTMLElement | undefined;
+        let popup: HTMLElement | undefined;
+        const resizes = new ResizeObserver(() => {
+            if (!control || !popup) return;
+            const top = box.current!.getBoundingClientRect().top;
+            // Its offsets, as its box grows while it enters.
+            const bottom = popup.offsetTop + popup.offsetHeight + POPUP_MARGIN;
+            const room = popup.ariaModal === 'true' ? bottom : control.getBoundingClientRect().bottom + POPUP_ROOM;
+            // A shorter frame shortens a long popup, so the box never shrinks.
+            setHeight((height) => Math.max(height, Math.min(bottom, room) - top));
+            setOpened(true);
+        });
+        const look = () => {
+            if (field && !control) {
+                control = box.current!.querySelector<HTMLElement>(`#${CSS.escape(field)}:not(:disabled)`) ?? undefined;
+                control?.focus({ preventScroll: true });
+                control?.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+                );
+            }
+            const button = names.length ? enabledButton(names[0]) : undefined;
+            if (button) {
+                const name = names.shift()!;
+                control = button;
+                button.click();
+                setTimeout(() => {
+                    // A table draws its rows again once it knows its width, which drops the button that was pressed.
+                    if (!button.isConnected && !popup) names.unshift(name);
+                    // A press that opens nothing, as one that adds an item.
+                    else if (!names.length) setOpened(true);
+                    look();
+                }, 500);
+            }
+            if (popup?.isConnected || names.length || !control) return;
+            const last = [...document.querySelectorAll<HTMLElement>(POPUP)].at(-1);
+            if (!last?.childElementCount) return;
+            popup = last.closest<HTMLElement>('[data-slot$="-content"]') ?? last;
+            resizes.observe(popup);
+        };
+        const changes = new MutationObserver(look);
+        const begin = () => {
+            clearTimeout(waiting);
+            removeEventListener('resize', grown);
+            changes.observe(document.body, { attributeFilter: ['disabled'], childList: true, subtree: true });
+            look();
+        };
+        const grown = () => {
+            if (innerHeight >= document.documentElement.getBoundingClientRect().height) begin();
+        };
+        const waiting = setTimeout(begin, FRAME_WAIT);
+        addEventListener('resize', grown);
+        return () => {
+            clearTimeout(waiting);
+            removeEventListener('resize', grown);
+            changes.disconnect();
+            resizes.disconnect();
+        };
+    });
+    useEffect(() => start(), []);
+    return (
+        <div ref={box} style={{ minHeight: height, paddingBottom: opened ? undefined : POPUP_ROOM }}>
+            {children}
+            {!opened && <Loading />}
+        </div>
     );
 }
 

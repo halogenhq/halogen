@@ -1,6 +1,5 @@
 package admin
 
-//#region tables/search/sort-3
 import (
 	"go.laravel.com/model"
 
@@ -9,12 +8,14 @@ import (
 	"shop/models"
 )
 
+//#region tables/search/sort-3
+
 // WaitingFirst lists the orders still to ship before the shipped ones,
 // newest first when descending.
 func WaitingFirst(o *models.Order) *table.Table {
 	return table.New(
-		table.NewTextColumn(&o.Number).Sortable(),
-		table.NewTextColumn(&o.PlacedAt).DateTime().Sortable(),
+		table.NewTextColumn(&o.Number),
+		table.NewTextColumn(&o.ShippedAt).DateTime(),
 	).DefaultSortBy(
 		table.NewNamedSort("waiting_first", table.SortDirectionDesc).QueryFunc(waitingFirst),
 	)

@@ -1,6 +1,5 @@
 package admin
 
-//#region resources/exports/5
 import (
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
@@ -20,9 +19,11 @@ func Products() *Resource[models.Product] {
 			Delete:  policies.DeleteProduct,
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
+		//#region resources/exports/5
 		Export(func(*models.Product) *export.Exporter {
 			return export.New().Formats(export.CSV{}, JSONLines{})
 		}).
+		//#endregion resources/exports/5
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
 		}).
@@ -30,5 +31,3 @@ func Products() *Resource[models.Product] {
 			return table.New(table.NewTextColumn(&p.Name).Searchable())
 		})
 }
-
-//#endregion resources/exports/5

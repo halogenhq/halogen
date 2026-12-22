@@ -13,8 +13,6 @@ import (
 	"shop/policies"
 )
 
-//#region resources/pages/edit-page-3
-
 // Products is the catalog, whose save says when the store shows the saved
 // version.
 func Products() *Resource[models.Product] {
@@ -26,13 +24,11 @@ func Products() *Resource[models.Product] {
 			Delete:  policies.DeleteProduct,
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
+		//#region resources/pages/edit-page-3
 		SavedNotificationFunc(func(_ context.Context, product *models.Product) (*halogen.Notification, error) {
-			body := product.Name
-			if product.Status == models.ProductStatusActive {
-				body = product.Name + " is live: the store shows this version."
-			}
-			return halogen.NewNotification("Product saved").Status(schema.StatusSuccess).Body(body), nil
+			return Saved(product.Name, product.Status == models.ProductStatusActive), nil
 		}).
+		//#endregion resources/pages/edit-page-3
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
 		}).
@@ -41,7 +37,18 @@ func Products() *Resource[models.Product] {
 		})
 }
 
-//#endregion resources/pages/edit-page-3
+//#region resources/editing-records/message
+
+// Saved tells the team when the product is visible in the store.
+func Saved(name string, active bool) *halogen.Notification {
+	body := name
+	if active {
+		body += " is live in the store."
+	}
+	return halogen.NewNotification("Product saved").Status(schema.StatusSuccess).Body(body)
+}
+
+//#endregion resources/editing-records/message
 
 //#region resources/pages/edit-page-7
 

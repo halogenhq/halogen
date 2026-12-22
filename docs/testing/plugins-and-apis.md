@@ -1,0 +1,291 @@
+---
+title: Testing Plugins & APIs
+description: Test a plugin, the MCP server and the HTTP API, and script what the assistant's model answers.
+type: how-to
+related:
+  - testing/index
+  - plugins/build-a-plugin
+  - ai-and-api/mcp-server
+  - ai-and-api/http-api
+  - ai-and-api/assistant
+---
+
+## Introduction
+
+A plugin, a script or an AI client reaches your panel in its own way. Halogen has a helper for each, so you may test them without a browser or a real AI model.
+
+The first test to write for a plugin is one line long. It checks that the plugin fits the panel:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions.rs#test-and-deploy/test-extensions/1]{meta='title="tests/stock_alerts_plugin.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/stock_alerts_test.go#test-and-deploy/test-extensions/1]{meta='title="tests/stock_alerts_test.go"'}
+
+It starts a panel with the plugin and checks that its files were built for your version of Halogen. It also checks the values of its components. :rust[This last check needs the [`contract-checks` feature](index.md#adding-the-helpers).] A component without a schema file is skipped.
+
+## Testing a plugin
+
+### Using a panel of your own
+
+A plugin may need a certain panel, its settings or its tenants. Build this panel in the test:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions.rs#test-and-deploy/test-extensions/2]{meta='title="tests/maintenance_banner.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/suppliers_test.go#test-and-deploy/test-extensions/2]{meta='title="tests/suppliers_test.go"'}
+
+### Testing a plugin without an application
+
+A plugin in [its own repository](../plugins/build-a-plugin.md) has no application around it, so the test builds a small one:
+
+::include[../../rust/examples/shop/tests/plugin_crate.rs#test-and-deploy/test-extensions/3]{meta='title="tests/common/mod.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/module/maintenance_banner_test.go#test-and-deploy/test-extensions/3]{meta='title="maintenance_banner_test.go"'}
+
+:::rust
+The `plugin_app` helper needs the `database-sqlite` feature. Keep these tests in a file of their own, away from the login pages of an application.
+
+`FixtureUser` is a user who may open the panel. If your plugin needs the bell, add `FixtureNotification` to the panel.
+:::
+
+:::go
+If your plugin needs the bell, give the panel `FixtureNotifications()`, and add `FixtureMigrations` to your migrations.
+:::
+
+:::rust
+If your plugin asks something of the user, such as who may publish, write a user type of your own:
+
+::include[../../rust/examples/shop/tests/plugin_crate.rs#test-and-deploy/test-extensions/tests-own-user]{meta='title="tests/announcements.rs"'}
+:::
+
+### Testing a component
+
+Your [custom component](../customization/custom-components.md) has a schema file, which describes the values it receives. This test compares them:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions.rs#test-and-deploy/test-extensions/4]{meta='title="tests/components.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/components_test.go#test-and-deploy/test-extensions/4]{meta='title="tests/components_test.go"'}
+
+:rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers). ]If a value is computed on each request, open the page that shows the component and check it there.
+
+### Testing records of your own
+
+A resource may read its records from [a store that you write](../resources/custom-data-sources.md). Tell Halogen what your store holds:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions.rs#test-and-deploy/test-extensions/6]{meta='title="tests/rate_cards.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/rate_cards_test.go#test-and-deploy/test-extensions/6]{meta='title="tests/rate_cards_test.go"'}
+
+The `outside` key belongs to a record that this user must never see. If your store also saves records, add the values with :rust[`create` and `update`]:go[`Create` and `Update`].
+
+Then pass this to :rust[`assert_store_conforms`]:go[`AssertStoreConforms`]. It lists, searches, sorts and saves, and checks each answer. If your store refuses stale saves, test that separately.
+
+### Testing a renderer, a theme or icons
+
+If you wrote a renderer, check the files that it ships:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions.rs#test-and-deploy/test-extensions/7]{meta='title="tests/contract.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/renderer_test.go#test-and-deploy/test-extensions/7]{meta='title="tests/renderer_test.go"'}
+
+This doesn't draw anything. The [renderer contract](../shared/renderer-contract.md) says how to test what the renderer shows.
+
+For a [theme](../customization/themes.md), use :rust[`assert_theme_conforms`]:go[`AssertThemeConforms`]. For a set of icons, use :rust[`assert_icon_set_conforms`]:go[`AssertIconSetConforms`].
+
+### Replacing a service
+
+Some plugins bring a service that Halogen calls. Each has a fake, which you add to the panel of your test. :go[For a panel that needs no real screen, use `NewFixtureRenderer`.]
+
+**A search of your own.** Create it with an ID and a label, as in :rust[`FakeGlobalSearchProvider::new("help", "Help")`]:go[`NewFakeGlobalSearchProvider[models.User]("help", "Help")`]. Then:
+
+- Add what every search finds with :rust[`result`]:go[`Result`], which takes a title and an address.
+- Search the panel, and check the titles with :rust[`assert_global_search_provider_results`]:go[`AssertGlobalSearchProviderResults`].
+- Check what was searched with :rust[`assert_searched`]:go[`AssertSearched`] or :rust[`assert_nothing_searched`]:go[`AssertNothingSearched`]. To read every search, use :rust[`searches`]:go[`Searches`].
+
+**The store of translated values.** Create :rust[`FakeTranslations::new()`]:go[`NewFakeTranslations()`] and name the translated columns with :rust[`translates`]:go[`Translates`]. If a value is missing in one language, :rust[`fallback`]:go[`Fallback`] names the language to show instead.
+
+**The company login of an AI client.** :rust[This one needs the `testing` feature. ]Create :rust[`FakeIdentityProvider::new`]:go[`NewFakeIdentityProvider`] with the address of the company login and the ID of its key. Then:
+
+1. Fake Laravel's HTTP client, and answer the address of the company's keys with :rust[`jwk_set`]:go[`JWKSet`].
+2. Sign the user's details with :rust[`id_jag`]:go[`IDJAG`], and send the result to the panel as the client would.
+
+## Testing the MCP server [#mcp]
+
+### Reading with a token
+
+An AI client may do only what its [access token](../ai-and-api/access-tokens.md) allows. This test creates a token that reads orders, then checks which tools the client sees:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mcp.rs#test-and-deploy/test-extensions/mcp-1]{meta='title="tests/mcp.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/mcp/tests/mcp_test.go#test-and-deploy/test-extensions/mcp-1]{meta='title="tests/mcp_test.go"'}
+
+You may leave out the token. The helper then creates one with the :rust[`scopes`, `only` and `only_tenants`]:go[`Scopes`, `Only` and `OnlyTenants`] that you set on it. A token you create yourself is called "Test token", unless you :rust[name it with `name`]:go[set its `Name`].
+
+To read all the tools, use :rust[`names`]:go[`Names`] on the list. The :rust[`definition`]:go[`Definition`] of a tool holds the values it takes and returns. To read a tool's answer, use :rust[`structured`]:go[`Structured`] for its data and :rust[`text`]:go[`Text`] for the text that the model reads.
+
+Text that a customer wrote may try to give the AI model orders, so Halogen marks it as untrusted. Check the mark with :rust[`assert_untrusted`]:go[`AssertUntrusted`].
+
+### Confirming a change
+
+Before it deletes a record, the server asks the user. Say no first, then yes, then send the same yes again:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mcp.rs#test-and-deploy/test-extensions/mcp-2]{meta='title="tests/mcp.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/mcp/tests/confirmation_test.go#test-and-deploy/test-extensions/mcp-2]{meta='title="tests/confirmation_test.go"'}
+
+The second yes must fail, because each confirmation works once.
+
+A client may not be able to ask its user. Set what it can do with :rust[`capabilities`]:go[`Capabilities`], and check that the server answers `confirmation_unavailable`. If the client opens a page instead, check the address with :rust[`assert_input_required_at`]:go[`AssertInputRequiredAt`]. For any other reply, use :rust[`cancel` or `answer`]:go[`Cancel` or `Answer`]. Each question carries a state, which the client sends back with its reply. To test a changed one, read it with :rust[`request_state`]:go[`RequestState`].
+
+### Checking errors and long work
+
+The server reports a failure in one of three places:
+
+- A wrong token fails with an HTTP status.
+- A wrong request fails with a code, which :rust[`assert_error_code`]:go[`AssertErrorCode`] checks.
+- A tool that can't do its work answers with its own error, which :rust[`assert_tool_error`]:go[`AssertToolError`] checks.
+
+A tool that runs in the queue answers with a task. Get its ID with :rust[`assert_task_started` and the fake queue, as in `assert_task_started::<ArchiveSelected>(&queue)`]:go[`AssertTaskStarted`]. Then follow it with :rust[`task`]:go[`Task`] and stop it with :rust[`cancel_task`]:go[`CancelTask`].
+
+To send any other request, use :rust[`call`]:go[`Call`], and read its answer with :rust[`result`]:go[`Result`]. :rust[If you need to change the request before you send it, such as one of its headers, use `request`.]:go[To send another header, add it with `WithHeader`.] To read what the server offers, use :rust[`discover`]:go[`Discover`].
+
+## Testing the HTTP API [#http-api]
+
+### Reading and saving
+
+Your panel must serve [the API](../ai-and-api/http-api.md). Each record comes with a tag, which you send back when you save:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/http_api.rs#test-and-deploy/test-extensions/http-api-1]{meta='title="tests/api.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/http-api/tests/api_test.go#test-and-deploy/test-extensions/http-api-1]{meta='title="tests/api_test.go"'}
+
+### Checking what fails
+
+By default, a save without the tag, with a wrong value or with an old tag must fail. Check that each of them changes nothing:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/http_api.rs#test-and-deploy/test-extensions/http-api-2]{meta='title="tests/api.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/http-api/tests/problems_test.go#test-and-deploy/test-extensions/http-api-2]{meta='title="tests/problems_test.go"'}
+
+These answers have the statuses `428`, `422` and `412`. If the resource uses :rust[`without_version_check`]:go[`WithoutVersionCheck`], the first and the last save go through, because it doesn't compare the tag.
+
+### Running an action
+
+A client needs the scope for actions. Try without it first, then compare the records that ran with the ones you asked for:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/http_api.rs#test-and-deploy/test-extensions/http-api-3]{meta='title="tests/api.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/http-api/tests/problems_test.go#test-and-deploy/test-extensions/http-api-3]{meta='title="tests/problems_test.go"'}
+
+A client may also be kept to some resources or stores with :rust[`only` and `only_tenants`]:go[`Only` and `OnlyTenants`]. Any other record must answer `404`.
+
+An action that runs in the queue answers `202`, which :rust[`assert_accepted`]:go[`AssertRunQueued`] checks. Read its progress with :rust[`run`]:go[`Run`] and the `Location` header.
+
+:::rust
+Fake the queue before the request, then [run the jobs](actions-and-accounts.md#testing-a-queued-action) and read the progress again.
+:::
+
+:::go
+Start the test's client with `laraveltest.Queue("database")`. Then call `client.Command("queue:work --stop-when-empty")`, and read the progress again.
+:::
+
+### Sending other requests
+
+You may create and delete records with :rust[`post` and `delete`]:go[`Post` and `Delete`], and list them with :rust[`index`]:go[`Index`]. Use :rust[`search`]:go[`Search`] to find records and :rust[`openapi`]:go[`OpenAPI`] to fetch the API description.
+
+For anything else, use :rust[`request`]:go[`Request`]. :rust[Add a header with `header` and a body with `json`. To change the request further with Laravel's own helpers, call `build`.]:go[Add a header with `WithHeader`.] To send a token that you created, use :rust[`token`]:go[`Token`].
+
+## Testing the assistant [#assistant]
+
+### Scripting the answers
+
+With a fake model, your tests need no key and no network. Install it with :rust[`fake_assistant`]:go[`FakeAssistant`] before you create the assistant, or the test may call the real one. Then write what the model answers, and check what it was sent:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/assistant.rs#test-and-deploy/test-extensions/assistant-answer]{meta='title="tests/assistant.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/assistant/tests/answer_test.go#test-and-deploy/test-extensions/assistant-answer]{meta='title="tests/answer_test.go"'}
+
+The last line matters most. The AI may not read the notes of an order, so the model must never receive them. To look at everything the model was sent, use :rust[`sent`]:go[`Sent`].
+
+A model may also use several tools at once, or write a text first. Script this with :rust[`Reply::calls` and `Reply::step`]:go[`CallsReply` and `StepReply`].
+
+### Approving a change
+
+The assistant asks before it changes a record. Check that nothing has changed yet, then approve:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/assistant.rs#test-and-deploy/test-extensions/assistant-approval]{meta='title="tests/assistant.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/assistant/tests/approval_test.go#test-and-deploy/test-extensions/assistant-approval]{meta='title="tests/approval_test.go"'}
+
+The second approval must answer `409`, so the order ships once.
+
+### Declining a change
+
+If the user says no, the record stays and the model learns why:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/assistant.rs#test-and-deploy/test-extensions/assistant-decline]{meta='title="tests/assistant.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/assistant/tests/decline_test.go#test-and-deploy/test-extensions/assistant-decline]{meta='title="tests/decline_test.go"'}
+
+### Sharing the open page
+
+A user may share what they look at with the assistant. This test shares an order, and checks that its notes stay private:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/assistant.rs#test-and-deploy/test-extensions/assistant-shared-context]{meta='title="tests/assistant.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/assistant/tests/shared_context_test.go#test-and-deploy/test-extensions/assistant-shared-context]{meta='title="tests/shared_context_test.go"'}
+
+You may also share a list, the selected rows or an open form, with :rust[`share_list`, `share_selection` and `share_form`]:go[`ShareList`, `ShareSelection` and `ShareForm`]. If the record is under a parent, build what you share yourself and pass it to :rust[`share`]:go[`Share`].
+
+### Testing limits and failures
+
+By default, a user may send ten messages a minute. The first of these tests sends one more. The second one lets the model fail:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/assistant.rs#test-and-deploy/test-extensions/assistant-limits]{meta='title="tests/assistant.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/assistant/tests/limits_test.go#test-and-deploy/test-extensions/assistant-limits]{meta='title="tests/limits_test.go"'}
+
+A few other cases have a helper:
+
+- A model that refuses with an HTTP status is :rust[`Reply::refusal`]:go[`RefusalReply`].
+- The tokens that count for the user's budget are set with :rust[`usage`]:go[`Usage`].
+- A slow answer is :rust[`held`]:go[`Held`]. Stop it with :rust[`stop`]:go[`Stop`], or let it go on with :rust[`release`]:go[`Release`].
+- An answer that goes on after a lost connection is read with :rust[`follow`]:go[`Follow`].
+- An answer that failed is checked with :rust[`assert_failed`]:go[`AssertFailed`] and its message.
+- A wait for the provider is checked with :rust[`assert_waited`]:go[`AssertWaited`] and its seconds. :go[Script the wait with `Waited`.]
+- The saved messages are read with :rust[`show`]:go[`Show`], and any other request is sent with :rust[`request_to`]:go[`RequestTo`].
+- An older conversation continues with :rust[`in_conversation`]:go[`InConversation`] and its ID. The ID of the current one is in :rust[`conversation`]:go[`Conversation`].
+
+You may also read an answer yourself. The :rust[`text`]:go[`Text`] method returns its text, and :rust[`waiting`]:go[`Waiting`] the changes that wait for the user. :rust[The pieces of the message are in `parts`, the stream that brought them in `chunks` and the status of the request in `http_status`.]:go[The whole message is in `Message`.]
+
+### Testing a screen
+
+The assistant may answer with [a screen](../ai-and-api/assistant-screens.md) instead of text. To test one without a model, pass it to :rust[`resolve_screen`]:go[`ResolveScreen`] with a user. Check that this user may see it with :rust[`assert_resolved`]:go[`AssertResolved`]. If it names a value that they may not read, check the refusal with :rust[`assert_fault`]:go[`AssertFault`], which takes the place and the message. :go[To check what the screen shows, use `AssertScreen`.]
+
+## Available methods
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Plugin | `assert_plugin_conforms`, `assert_plugin_conforms_in` | `AssertPluginConforms` | Check a plugin. |
+| Small application | `plugin_app`, `FixtureUser`, `FixtureNotification` | `FixtureNotifications`, `FixtureMigrations` | Test a plugin on its own. |
+| Component | `assert_custom_props` | `AssertCustomProps` | Check the values of a component. |
+| Record store | `StoreFixtures`, `assert_store_conforms` | `NewStoreFixtures`, `AssertStoreConforms` | Check a store of records. |
+| Look | `assert_renderer_conforms`, `assert_theme_conforms`, `assert_icon_set_conforms` | `AssertRendererConforms`, `AssertThemeConforms`, `AssertIconSetConforms`, `NewFixtureRenderer` | Check a renderer, a theme or icons. |
+| Fake search | `FakeGlobalSearchProvider`, `result`, `searches`, `assert_searched`, `assert_nothing_searched`, `assert_global_search_provider_results` | `NewFakeGlobalSearchProvider`, `Result`, `Searches`, `AssertSearched`, `AssertNothingSearched`, `AssertGlobalSearchProviderResults` | Stand in for a search of your own. |
+| Fake translations | `FakeTranslations`, `translates`, `fallback` | `NewFakeTranslations`, `Translates`, `Fallback` | Stand in for the store of translated values. |
+| Fake company login | `FakeIdentityProvider`, `jwk_set`, `id_jag` | `NewFakeIdentityProvider`, `JWKSet`, `IDJAG` | Stand in for a company login. |
+| Access token | `access_token`, `name`, `expires_in`, `create` | `CreateAccessToken` | Create a token. |
+| Rights | `scopes`, `only`, `only_tenants`, `token` | `Scopes`, `Only`, `OnlyTenants`, `Token` | Limit what a client may do. |
+| MCP client | `mcp`, `tools`, `tool`, `call`, `discover`, `capabilities`, `request` | `NewMCP`, `Tools`, `Tool`, `Call`, `Discover`, `Capabilities`, `WithHeader` | Send a request to the MCP server. |
+| MCP confirmation | `accept`, `decline`, `cancel`, `answer` | `Accept`, `Decline`, `Cancel`, `Answer` | Answer the question of a tool. |
+| MCP answer | `names`, `definition`, `result`, `structured`, `text`, `request_state` | `Names`, `Definition`, `Result`, `Structured`, `Text`, `RequestState` | Read an answer yourself. |
+| MCP task | `task`, `cancel_task`, `assert_task_started` | `Task`, `CancelTask`, `AssertTaskStarted` | Follow work in the queue. |
+| MCP checks | `assert_listed`, `assert_not_listed`, `assert_ok`, `assert_structured`, `assert_untrusted`, `assert_input_required`, `assert_input_required_at`, `assert_error_code`, `assert_tool_error` | `AssertListed`, `AssertNotListed`, `AssertOK`, `AssertStructured`, `AssertUntrusted`, `AssertInputRequired`, `AssertInputRequiredAt`, `AssertErrorCode`, `AssertToolError` | Check an answer of the MCP server. |
+| API client | `api`, `index`, `get`, `post`, `patch`, `delete`, `action`, `search`, `openapi`, `run`, `request`, `header`, `json`, `build` | `NewAPI`, `Index`, `Get`, `Post`, `Patch`, `Delete`, `Action`, `Search`, `OpenAPI`, `Run`, `Request`, `WithHeader` | Send a request to the API. |
+| API checks | `assert_problem`, `assert_problem_status`, `assert_precondition_required`, `assert_precondition_failed`, `assert_accepted` | `AssertProblem`, `AssertProblemStatus`, `AssertPreconditionRequired`, `AssertPreconditionFailed`, `AssertRunQueued` | Check an answer of the API. |
+| Model | `fake_assistant`, `script`, `release`, `sent`, `assert_sent`, `assert_not_prompted` | `FakeAssistant`, `Script`, `Release`, `Sent`, `AssertSent`, `AssertNotPrompted` | Stand in for the AI model. |
+| Reply | `Reply::text`, `Reply::call`, `Reply::calls`, `Reply::step`, `Reply::failure`, `Reply::refusal` | `TextReply`, `CallReply`, `CallsReply`, `StepReply`, `FailureReply`, `RefusalReply` | Write what the model answers. |
+| Slow or counted reply | `held`, `usage` | `Held`, `Waited`, `Usage` | Hold a reply, or count its tokens. |
+| Conversation | `assistant`, `send`, `approve`, `decline`, `stop`, `follow`, `show`, `conversation`, `in_conversation`, `request_to` | `NewAssistant`, `Send`, `Approve`, `Decline`, `Stop`, `Follow`, `Show`, `Conversation`, `InConversation`, `RequestTo` | Talk to the assistant. |
+| Shared page | `share_record`, `share_list`, `share_selection`, `share_form`, `share` | `ShareRecord`, `ShareList`, `ShareSelection`, `ShareForm`, `Share` | Share what the user looks at. |
+| Answer | `assert_status`, `assert_text`, `assert_tool_called`, `assert_tool_error`, `assert_proposed`, `assert_nothing_proposed`, `assert_failed`, `assert_waited`, `assert_http_status` | `AssertStatus`, `AssertText`, `AssertToolCalled`, `AssertToolError`, `AssertProposed`, `AssertNothingProposed`, `AssertFailed`, `AssertWaited`, `AssertHTTPStatus` | Check an answer of the assistant. |
+| Read an answer | `text`, `waiting`, `parts`, `chunks`, `http_status` | `Text`, `Waiting` | Read an answer of the assistant yourself. |
+| Screen | `resolve_screen`, `assert_resolved`, `assert_fault` | `ResolveScreen`, `AssertResolved`, `AssertFault`, `AssertScreen` | Check a screen that the assistant draws. |

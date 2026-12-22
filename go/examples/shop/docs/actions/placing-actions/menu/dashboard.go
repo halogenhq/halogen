@@ -1,4 +1,4 @@
-// Package admin holds the action samples for docs/actions/placing-actions.md.
+// Package admin holds the action samples for docs/actions/index.md.
 package admin
 
 import (

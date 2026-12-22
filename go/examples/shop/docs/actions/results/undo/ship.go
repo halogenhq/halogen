@@ -1,4 +1,4 @@
-// Package admin holds the action samples for docs/actions/results.md.
+// Package admin holds the action samples for docs/actions/results-and-undo.md.
 package admin
 
 //#region actions/results/undo-1

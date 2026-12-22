@@ -1,0 +1,53 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "RichEditor",
+                "name": "description",
+                "label": "Description",
+                "required": false,
+                "toolbarButtons": [
+                    [
+                        "bold",
+                        "italic"
+                    ],
+                    [
+                        "table"
+                    ]
+                ],
+                "fileAttachmentsAcceptedFileTypes": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/gif",
+                    "image/webp"
+                ],
+                "fileAttachmentsMaxSize": 12288,
+                "nullable": true,
+                "floatingToolbars": {
+                    "table": [
+                        "tableAddRowAfter",
+                        "tableDeleteRow",
+                        "tableToggleHeaderRow"
+                    ]
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "name": "Aria Wireless Headphones",
+        "description": "<table><tbody><tr><th><p>Feature</p></th><th><p>Value</p></th></tr><tr><td><p>Battery</p></td><td><p>40 hours</p></td></tr><tr><td><p>Weight</p></td><td><p>250 g</p></td></tr></tbody></table><p>Over-ear headphones with active noise cancelling.</p>"
+    },
+    "props": {
+        "optionLabels": {},
+        "press": [
+            "Bold"
+        ]
+    },
+    "options": {}
+}

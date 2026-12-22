@@ -1,0 +1,42 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "sku",
+                "label": "Sku",
+                "required": true,
+                "maxLength": 32
+            },
+            {
+                "component": "TextInput",
+                "name": "stock",
+                "label": "Stock",
+                "required": true,
+                "suffix": "units",
+                "type": "number",
+                "inputMode": "numeric",
+                "minValue": 0
+            },
+            {
+                "component": "Toggle",
+                "default": false,
+                "name": "featured",
+                "label": "Featured",
+                "required": false
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "sku": "ARIA-BLK",
+        "stock": 42,
+        "featured": true
+    },
+    "props": {}
+}

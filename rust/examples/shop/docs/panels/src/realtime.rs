@@ -16,22 +16,6 @@ pub mod connected_pages {
     //#endregion panels/realtime/1
 }
 
-pub mod turn_broadcasting {
-    //#region panels/realtime/set-up-1
-    use halogen::Panel;
-    use halogen_react::React;
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .broadcasting()
-    }
-    //#endregion panels/realtime/set-up-1
-}
-
 pub mod send_notification_open_tabs {
     //#region panels/realtime/set-up-5
     use halogen::{Notification, Status};
@@ -46,22 +30,6 @@ pub mod send_notification_open_tabs {
             .await
     }
     //#endregion panels/realtime/set-up-5
-}
-
-pub mod enable_broadcasting_panel {
-    //#region panels/realtime/realtime-1
-    use halogen::Panel;
-    use halogen_react::React;
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .broadcasting()
-    }
-    //#endregion panels/realtime/realtime-1
 }
 
 pub mod refresh_list_once {
@@ -103,7 +71,7 @@ pub mod poll_data_changes_outside {
 
     use crate::models::Product;
 
-    fn table(table: Table<Product>) -> Table<Product> {
+    pub fn table(table: Table<Product>) -> Table<Product> {
         table
             .columns((
                 TextColumn::new(Product::name),
@@ -191,6 +159,7 @@ pub mod see_who_has_record {
             .user_name_with(|user: &User| {
                 format!("{} ({})", user.name, user.role.label())
             })
+            .user_avatar_with(|user: &User| Some(format!("/avatars/{}.png", user.id)))
     }
     //#endregion panels/realtime/presence-1
 }

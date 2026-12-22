@@ -6,21 +6,12 @@
         "pluralModelLabel": "orders",
         "navigationLabel": "Orders",
         "recordRouteKeyName": "number",
-        "recordTitleAttribute": "number",
         "form": {
             "columns": {
                 "default": 1,
                 "md": 2
             },
-            "components": [
-                {
-                    "component": "TextInput",
-                    "maxLength": 20,
-                    "name": "number",
-                    "label": "Number",
-                    "required": true
-                }
-            ]
+            "components": []
         },
         "table": {
             "columns": [
@@ -29,7 +20,7 @@
                     "name": "number",
                     "label": "Number",
                     "sortable": false,
-                    "searchable": true,
+                    "searchable": false,
                     "toggleable": false,
                     "card": "title"
                 }
@@ -45,18 +36,7 @@
                         "shipped": "Shipped",
                         "delivered": "Delivered",
                         "cancelled": "Cancelled"
-                    },
-                    "multiple": true,
-                    "default": [
-                        "pending",
-                        "processing"
-                    ],
-                    "alwaysOn": true
-                },
-                {
-                    "component": "TernaryFilter",
-                    "name": "shipped",
-                    "label": "Shipped"
+                    }
                 },
                 {
                     "component": "DateFilter",
@@ -97,7 +77,6 @@
             ],
             "headerActions": [],
             "createAnother": true,
-            "searchable": true,
             "paginationPageOptions": [
                 10,
                 25,
@@ -119,8 +98,19 @@
     },
     "records": [
         {
+            "id": 263,
+            "customer__name": "Ethan Carter",
+            "number": "10263",
+            "status": "shipped",
+            "total": "378.00",
+            "shipping_country": "United States",
+            "notes": "Ring the concierge after 6 pm.",
+            "placed_at": "2026-11-14T09:30:00Z",
+            "shipped_at": "2026-11-15T16:05:00Z",
+            "gift_wrap": true
+        },
+        {
             "id": 264,
-            "customer_id": 3,
             "customer__name": "Poppy Turner",
             "number": "10264",
             "status": "processing",
@@ -129,22 +119,10 @@
             "notes": null,
             "placed_at": "2026-11-20T14:12:00Z",
             "shipped_at": null,
-            "shipping_method": "standard",
-            "gift_wrap": false,
-            "deliver_after": null,
-            "items": [
-                {
-                    "product_id": 2,
-                    "quantity": 1,
-                    "unit_price": "129.00"
-                }
-            ],
-            "items_count": 1,
-            "items_sum_quantity": 1
+            "gift_wrap": false
         },
         {
             "id": 265,
-            "customer_id": 9,
             "customer__name": "Hugo Fontaine",
             "number": "10265",
             "status": "pending",
@@ -153,29 +131,12 @@
             "notes": null,
             "placed_at": "2026-11-21T08:47:00Z",
             "shipped_at": null,
-            "shipping_method": "pickup",
-            "gift_wrap": false,
-            "deliver_after": null,
-            "items": [
-                {
-                    "product_id": 3,
-                    "quantity": 3,
-                    "unit_price": "21.50"
-                }
-            ],
-            "items_count": 1,
-            "items_sum_quantity": 3
+            "gift_wrap": false
         }
     ],
     "props": {
-        "query": {
-            "sort": [],
-            "filters": {
-                "status": [
-                    "pending",
-                    "processing"
-                ]
-            }
-        }
+        "press": [
+            "Filters"
+        ]
     }
 }

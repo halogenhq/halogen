@@ -23,7 +23,7 @@ func SupplierFields(in *SupplierInput) []form.Component {
 
 //#region forms/text-input/6
 
-// TeamMember is a new member of the shop's team.
+// TeamMember holds the password for a staff account.
 type TeamMember struct {
 	Password string `json:"password"`
 }
@@ -61,7 +61,7 @@ type Account struct {
 
 // AccountFields check the password that the user types against their own.
 func AccountFields(in *Account) []form.Component {
-	return []form.Component{form.NewTextInput(&in.CurrentPassword).Password().CurrentPassword()}
+	return []form.Component{form.NewTextInput(&in.CurrentPassword).Password().CurrentPassword().Required()}
 }
 
 //#endregion forms/text-input/8
@@ -123,7 +123,10 @@ type SaleInput struct {
 
 // RegularPriceFields take a regular price above the sale price.
 func RegularPriceFields(in *SaleInput) []form.Component {
-	return []form.Component{form.NewTextInput(&in.RegularPrice).GT(&in.SalePrice)}
+	return []form.Component{
+		form.NewTextInput(&in.SalePrice),
+		form.NewTextInput(&in.RegularPrice).GT(&in.SalePrice),
+	}
 }
 
 //#endregion forms/text-input/15
@@ -132,7 +135,10 @@ func RegularPriceFields(in *SaleInput) []form.Component {
 
 // SalePriceFields take a sale price below the regular price.
 func SalePriceFields(in *SaleInput) []form.Component {
-	return []form.Component{form.NewTextInput(&in.SalePrice).LT(&in.RegularPrice)}
+	return []form.Component{
+		form.NewTextInput(&in.RegularPrice),
+		form.NewTextInput(&in.SalePrice).LT(&in.RegularPrice),
+	}
 }
 
 //#endregion forms/text-input/16
@@ -162,7 +168,31 @@ type ListingInput struct {
 
 // ListingFields fill the listing's title from its brand and its name.
 func ListingFields(in *ListingInput) []form.Component {
-	return []form.Component{form.NewTextInput(&in.Title).DeriveFromTemplate("{} {}", &in.Brand, &in.Name)}
+	return []form.Component{
+		form.NewTextInput(&in.Brand),
+		form.NewTextInput(&in.Name),
+		form.NewTextInput(&in.Title).DeriveFromTemplate("{} {}", &in.Brand, &in.Name),
+	}
 }
 
 //#endregion forms/text-input/33
+
+func PriceRange(in *SaleInput) []form.Component {
+	return []form.Component{
+		//#region forms/text-input/inclusive
+		form.NewTextInput(&in.RegularPrice).GTE(&in.SalePrice),
+		form.NewTextInput(&in.SalePrice).LTE(&in.RegularPrice),
+		//#endregion forms/text-input/inclusive
+	}
+}
+
+//#region forms/text-input/secret
+
+func configureGateway(value string, configure func(string)) {
+	key := form.NewSecret(value)
+	if !key.IsZero() {
+		configure(key.Expose())
+	}
+}
+
+//#endregion forms/text-input/secret

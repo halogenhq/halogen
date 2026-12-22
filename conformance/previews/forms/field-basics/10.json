@@ -1,0 +1,27 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "number",
+                "label": "Number",
+                "required": false,
+                "hintIcon": "lock",
+                "hintIconTooltip": "The store numbers orders as customers place them."
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "number": "10263"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

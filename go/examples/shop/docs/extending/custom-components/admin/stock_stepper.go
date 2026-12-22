@@ -1,4 +1,4 @@
-// Package admin contains the examples for docs/extending/custom-components.md.
+// Package admin contains the examples for docs/customization/custom-components.md.
 package admin
 
 //#region extending/custom-components/2

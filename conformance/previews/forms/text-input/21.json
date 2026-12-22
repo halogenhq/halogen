@@ -1,0 +1,28 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "phone",
+                "label": "Phone",
+                "required": false,
+                "inputMode": "tel",
+                "nullable": true,
+                "copyable": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "phone": "+1 415 555 0142"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

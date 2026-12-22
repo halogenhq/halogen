@@ -1,5 +1,5 @@
 // Package admin holds the single creation of the page "Resource pages"
-// (docs/resources/pages.md).
+// (docs/resources/listing-records.md).
 package admin
 
 //#region resources/pages/simple-resources-3

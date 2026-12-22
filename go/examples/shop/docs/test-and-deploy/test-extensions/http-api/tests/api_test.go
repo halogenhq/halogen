@@ -1,4 +1,4 @@
-// Package tests holds the examples for docs/test-and-deploy/test-extensions.md.
+// Package tests holds the examples for docs/testing/plugins-and-apis.md.
 package tests
 
 //#region test-and-deploy/test-extensions/http-api-1

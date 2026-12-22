@@ -17,7 +17,6 @@ import (
 // BannerForm picks what a banner opens.
 func BannerForm(b *models.Banner) *form.Form {
 	return form.New(
-		form.NewTextInput(&b.Heading).Required().MaxLength(80),
 		form.NewMorphToSelect(&b.Target,
 			form.NewMorphToSelectType[models.Product]("name"),
 			form.NewMorphToSelectType[models.Category]("name"),

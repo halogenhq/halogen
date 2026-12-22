@@ -1,0 +1,168 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "products",
+        "modelLabel": "product",
+        "pluralModelLabel": "products",
+        "navigationLabel": "Products",
+        "recordRouteKeyName": "id",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "name": "name",
+                    "label": "Name",
+                    "required": true,
+                    "maxLength": 255
+                },
+                {
+                    "component": "TextInput",
+                    "name": "sku",
+                    "label": "SKU",
+                    "required": true,
+                    "maxLength": 32
+                },
+                {
+                    "component": "TextInput",
+                    "name": "price",
+                    "label": "Price",
+                    "required": true,
+                    "prefix": "$",
+                    "inputMode": "decimal",
+                    "minValue": 0
+                },
+                {
+                    "component": "TextInput",
+                    "name": "stock",
+                    "label": "Stock",
+                    "required": true,
+                    "suffix": "units",
+                    "type": "number",
+                    "inputMode": "numeric",
+                    "minValue": 0
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": true,
+                    "searchable": true,
+                    "toggleable": false,
+                    "card": "title",
+                    "description": "sku"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "price",
+                    "label": "Price",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta",
+                    "numeric": {
+                        "currency": "USD"
+                    },
+                    "alignment": "end"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "stock",
+                    "label": "Stock",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "numeric": {
+                        "decimalPlaces": 0
+                    },
+                    "alignment": "end",
+                    "card": "meta"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 1,
+            "name": "Aria Wireless Headphones",
+            "sku": "ARIA-BLK",
+            "price": "249.00",
+            "stock": 42
+        },
+        {
+            "id": 2,
+            "name": "Pulse Sport Earbuds",
+            "sku": "PULSE-GRN",
+            "price": "129.00",
+            "stock": 8
+        },
+        {
+            "id": 3,
+            "name": "Desk Lamp",
+            "sku": "LAMP-01",
+            "price": "25.00",
+            "stock": 5
+        }
+    ],
+    "props": {}
+}

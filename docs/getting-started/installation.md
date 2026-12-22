@@ -1,73 +1,85 @@
 ---
 title: Installation
-description: Check framework and database requirements, register a panel, create a user and sign in locally.
+description: Add Halogen to your application, create a user and sign in to your panel.
 type: how-to
 related:
-  - getting-started/tutorial
-  - getting-started/coding-agents
+  - getting-started/quickstart
+  - getting-started/ai-coding-agents
   - reference/commands
   - reference/databases
-  - shared/support-policy
+  - prologue/support-policy
 ---
 
+## Introduction
+
 :::rust
-Install Halogen and its React renderer in an authenticated Laravel Rust application. Run commands from the application root.
+You install Halogen in an existing Laravel Rust application that has a `User` model and a database. An application from `laravel new` has both.
 :::
 
 :::go
-Install Halogen in a Laravel Go application with a `models.User` that implements `auth.Authenticatable`. Run commands from the module root.
+You install Halogen in an existing Laravel Go application that has a `models.User` and a database. An application from `laravel new --go` has both.
 :::
+
+The installer writes the panel for you, and the panel's frontend is already built. Run every command on this page from the root of your application.
 
 ## Requirements
 
+Halogen 0.5 needs:
+
 :::rust
-For Halogen 0.5 use Rust 1.99 or later, a C compiler for the TLS dependencies and `laravel-rust = "0.4.0"`. Stay on Laravel Rust 0.4 patches. Check the [support policy](../shared/support-policy.md#laravel-versions) before changing minors.
+- Rust 1.99 or later
+- A C compiler, for the TLS dependencies
+- `laravel-rust` 0.4, with the feature of your [database](../reference/databases.md)
+- PostgreSQL, MySQL, MariaDB or SQLite
 
-Enable your [database feature](../reference/databases.md) on `laravel-rust`. Choose `database-postgres`, `database-mysql` for MySQL or MariaDB, or `database-sqlite`. Set `DB_CONNECTION` and `DATABASE_URL`.
-
-Build for the production operating system and architecture.
+The database features are `database-postgres`, `database-mysql` for MySQL and MariaDB, and `database-sqlite`. Set `DB_CONNECTION` and `DATABASE_URL` to match.
 :::
 
 :::go
-For Halogen 0.5 use Go 1.27 or later and `go.laravel.com` v0.4.0 or a later 0.4 patch. Another dependency can select a higher minor. Check the [support policy](../shared/support-policy.md#laravel-versions) before changing minors.
+- Go 1.27 or later
+- `go.laravel.com` v0.4.0 or a later 0.4 patch
+- PostgreSQL, MySQL, MariaDB or SQLite
 
-List your [database driver](../reference/databases.md) in `laravel.Options.Drivers`. From `go.laravel.com/db` use `postgres.Driver`, `mysql.Driver` for MySQL or MariaDB, or `sqlite.Driver`. Match `DATABASE_URL` to the driver. Use `mariadb://` for MariaDB.
-
-Set `GOOS` and `GOARCH` for the deployment target.
+List the driver of your [database](../reference/databases.md) in `laravel.Options.Drivers`. The drivers are `postgres.Driver`, `mysql.Driver` for MySQL and MariaDB, and `sqlite.Driver`. Set `DATABASE_URL` to match, and start it with `mariadb://` for MariaDB.
 :::
 
-Use a current JavaScript browser and HTTPS or localhost for encrypted history. The binary embeds the panel. Node 26 or later builds Halogen frontend packages and runs [server rendering](../test-and-deploy/performance.md).
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.4 while you use Halogen 0.5. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 
-Check [optional capabilities](../reference/configuration.md) and test search on your target database. PostgreSQL uses `unaccent` for accent folding. SQLite folds ASCII case.
+You don't need Node to run a panel. Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).
 
-## Register the commands and generate the panel [#add-the-dependencies-and-command-provider]
+In production, serve the panel over HTTPS. Browsers only allow the encryption that protects the panel's history on HTTPS and on `localhost`.
+
+## Installing Halogen [#add-the-dependencies-and-command-provider]
 
 :::rust
-Install matching releases and commit `Cargo.lock`.
+Add Halogen and its React renderer, which draws the panel in the browser:
 
 ```sh
 cargo add halogen@0.5 halogen-react@0.5
 ```
 
-Add the temporary provider alongside your existing providers. Its type argument selects the renderer for the installer.
+Next, register the provider that adds Halogen's commands. Its type, `React`, is the renderer that the installer gives your panel. Keep your other providers beside it:
 :::
 
 :::go
-The module includes the commands and renderer. Its repository tag is `go/v0.5.0`.
+Add the module, which also holds the React renderer that draws the panel in the browser:
 
 ```sh
 go get halogenhq.dev/halogen@v0.5.0
-go list -m halogenhq.dev/halogen go.laravel.com
 ```
 
-In `bootstrap/app.go` import `halogenhq.dev/halogen/console`. Alias it if you already import Laravel's console. Add `console.New[models.User]()` to `Packages` in `laravel.Options`. The model type selects the account for `make:halogen-user`.
+Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer:
 
 ```sh
 go mod tidy
 laravel halogen:install --renderer halogenhq.dev/halogen/react
 ```
 
-The installer preserves existing files and writes `admin/panel.go` and `admin/panel_test.go`. Use `--dir` to change the package directory and panel path. Add `admin.Panel()` alongside the commands. Shop shows the registration with its own drivers and services.
+The installer writes `admin/panel.go` and a test, `admin/panel_test.go`. It doesn't overwrite files that already exist.
+
+The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it with `--dir`, as in `--dir office`. The name becomes the package, the panel's ID and its address, so it has to be a valid package name. Pass the same `--dir` each time you run the installer.
+
+Add `admin.Panel()` to `Packages` to make the panel available. This is how it looks in our example store:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/2]{meta='title="src/app.rs"'}
@@ -75,121 +87,126 @@ The installer preserves existing files and writes `admin/panel.go` and `admin/pa
 ::include[../../go/examples/shop/bootstrap/app.go#getting-started/installation/2]{meta='title="bootstrap/app.go"'}
 
 :::rust
+Then run the installer:
+
 ```sh
 laravel halogen:install
 ```
-:::
 
-## Check the registration
+The installer writes the panel, an empty dashboard, a policy, a test and a command that creates users. It also registers the panel in `src/app.rs` and declares the new modules. It doesn't overwrite a panel, policy or test that you already have.
 
-:::rust
-Check the report for any module declarations the installer couldn't add. It generates the panel, dashboard, policy, boot test and user command. Keep `providers.add(admin::panel());` and remove the temporary provider. The panel supplies the commands and selects its renderer with `.renderer::<halogen_react::React>()`.
-:::
-
-:::go
-Run `go mod tidy` again for the generated test. Commit `go.mod` and `go.sum`. Keep `Renderer(react.New())` on the panel. The generated `panels`, `Resource` and `Policy` declarations share one user type. Use a separate package for another user type.
-:::
-
-If prompted to star the repository through `gh`, Enter accepts. A decline is remembered in `~/.halogen/declined-stars`. Piped input and `-n` skip the prompt.
-
-Follow the [installer report](../reference/commands.md) to connect optional storage.
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Notifications | `--notifications` | `--notifications` | Stores messages for the bell. |
-| Saved views | `--saved-views` | `--saved-views` | Saves list settings. |
-| Activity log | `--activity-log` | `--activity-log` | Records activity. |
-| Discussions | `--discussions` | `--discussions` | Stores discussion messages. |
-| Collaboration | `--collaboration` | `--collaboration` | Stores shared drafts. |
-| Imports | `--imports` | `--imports` | Adds workflow and imported row tables. |
-| AI clients | `--ai` | `--ai` | Adds token and OAuth storage. |
-| Assistant | `--assistant` | `--assistant` | Stores conversations and screens. |
-| Coding agents | `--agents` | `--agents` | Installs the [skill](coding-agents.md). |
-
-## Define panel entry
-
-:::rust
-The generated `AdminPolicy::view_panel` admits users only in local development and tests. If the user has `email_verified_at` it also requires verification.
+Read what the command prints. If it couldn't add a line to one of your files, it shows the line for you to add. After that, you may remove the provider you added above, because the panel brings the same commands.
 :::
 
 :::go
-The generated `viewPanel` admits signed-in users only when `APP_ENV` is `local` or `testing`.
+Run `go mod tidy` once more, so that `go.mod` includes what the test needs.
 :::
+
+If the `gh` tool is signed in, the installer may ask you to star the repository. Press Enter to accept, or decline and it won't ask again.
+
+### Installing optional features
+
+Some features keep their data in your database. Pass their flags to the installer, and it writes the migrations they need:
+
+```sh
+laravel halogen:install --notifications --saved-views
+```
+
+:::rust
+Then run `laravel migrate`, and add the lines that the installer prints to your panel.
+:::
+
+:::go
+Add each migration to `All` in `database/migrations/migrations.go`, as the installer tells you, and run `laravel migrate`. If your panel existed already, also add the calls that the installer prints.
+:::
+
+You may run the installer again at any time to add another feature.
+
+| Flag | Adds |
+|---|---|
+| `--notifications` | A [bell](../panels/notifications.md) that keeps each user's messages. |
+| `--saved-views` | [Views](../tables/tabs-and-saved-views.md) that keep a list's filters and columns. |
+| `--activity-log` | A [history](../resources/activity-log.md) of who changed a record. |
+| `--discussions` | Messages that your team writes on a record. |
+| `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md). |
+| `--imports` | [Imports](../resources/importing.md) that run in the background. |
+| `--ai` | Access for [AI clients](../ai-and-api/index.md) and API tokens. |
+| `--assistant` | An [assistant](../ai-and-api/assistant.md) inside the panel. |
+| `--agents` | A skill for your [coding agent](ai-coding-agents.md). It needs no migration. |
+
+## Creating a user
+
+:::rust
+The installer writes the `make:halogen-user` command to match your `User`. If the model has other required columns, such as a role, it prints the code for you to finish instead. You may also create the user in a seeder.
+:::
+
+:::go
+The `make:halogen-user` command creates a user. Any other field of your `User`, such as a role, keeps its zero value. If your panel depends on one, create the user in a seeder instead.
+:::
+
+Run your migrations and create the user you will sign in with. The command asks for a password:
+
+```sh
+laravel migrate
+laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
+```
+
+Leave out :rust[`--name` or `--verified` if your `User` has no `name` or `email_verified_at` column]:go[`--verified` if your users table has no `email_verified_at` column].
+
+Start your application:
+
+```sh
+laravel dev
+```
+
+Open `/admin` on your application's address and sign in. You will see an empty panel, ready for its first [resource](quickstart.md).
+
+## Choosing who may open the panel
+
+The installer writes a rule that lets users in only while you develop and test:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/4]{meta='title="src/policies/admin.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/installation/admin/panel.go#getting-started/installation/4]{meta='title="admin/panel.go"'}
 
 :::rust
-Before deployment replace the policy with your [panel access rule](../users-and-access/index.md#panel-access). With Shop's roles this version admits only admins.
+The rule also asks for a verified email if your `User` has an `email_verified_at` column.
 :::
 
-:::go
-Before deployment define your [panel access rule](../users-and-access/index.md#panel-access) and pass it to `halogen.NewPanel("admin", policies.ViewPanel)`. This example uses Shop's roles.
-:::
+Before you deploy, replace it with a rule of your own. For example, you may admit only the users with an admin role:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/5]{meta='title="src/policies/admin.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/installation/policies/admin.go#getting-started/installation/5]{meta='title="policies/admin.go"'}
 
-## Create a user and sign in
-
-:::rust
-Omit `--verified` without `email_verified_at`. The command prompts for a password. Use a seeder for additional required fields such as a role.
-
-```sh
-laravel migrate
-laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
-laravel dev
-```
-
-Open `/admin` and sign in at `/admin/login`. If the credentials fail, check `APP_ENV`, verification and `AdminPolicy::view_panel`.
-:::
-
 :::go
-Omit `--verified` without `email_verified_at`. The command prompts for a password. Other fields keep their zero values. Use a seeder to assign a role.
-
-```sh
-laravel migrate
-laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
-laravel dev
-```
-
-Open `/admin` and sign in at `/admin/login`. If the credentials fail, check `APP_ENV` and the ability passed to `halogen.NewPanel`.
+Then pass it to the panel, as in `halogen.NewPanel("admin", policies.ViewPanel)`.
 :::
 
-## Develop locally [#development]
+You may read more about this rule in [Users](../users/index.md).
 
-:::rust
-[Add a product resource](tutorial.md#quickstart). Merge this field into its `form` method, keeping every required column.
-:::
+## Fixing a problem [#development]
 
-:::go
-[Add a product resource](tutorial.md#quickstart). Merge this field into its `Form` callback, keeping every required column.
-:::
-
-::include[../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/development-2]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/getting-started/installation/development/admin/products.go#getting-started/installation/development-2]{meta='title="admin/products.go"'}
-
-:::rust
-Wait for the rebuild. Check the required mark and counter on **Name**. Rebuild custom themes and asset modules when their sources change. For generator failures trace the module exports from the library root or pass `--path` where supported.
-:::
-
-:::go
-Rebuild and check the required mark and counter on **Name**. Rebuild custom themes and asset modules when their sources change. If generation fails, export the model from `models` and migrate before `--generate`. Without the CLI, run commands through `go run .`, as in `go run . migrate`.
-:::
-
-If the renderer is missing, check the panel’s renderer declaration and package versions. Read the [boot report](../reference/boot-errors.md) and application logs. Check route keys, tenant and scope for a `404`, submitted keys for validation errors and PostgreSQL's `unaccent` extension for search failures. Use `APP_DEBUG=true` only locally.
+Halogen comes with a command that checks your panel, your database and your settings:
 
 ```sh
 laravel halogen:doctor
 ```
 
-:::warning
-Check `DATABASE_URL` before resetting local data. This drops every table.
+It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
+
+- **The application doesn't start.** Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.md).
+- **You can't sign in.** Check that `APP_ENV` is `local`:rust[, that the user's email is verified] and that the panel's rule admits the user.
+- **A record answers `404`.** Check the key in the address. If your panel has [tenants](../users/tenancy.md), check that the record belongs to the current one.
+- **Search fails on PostgreSQL.** Install the `unaccent` extension, as [Databases](../reference/databases.md) shows.
+- **Your own theme or script looks out of date.** Build it again after you change its source.
+
+:::rust
+If a generator can't find your files, check that each module is exported from the root of your library.
 :::
 
-```sh
-laravel migrate:fresh --seed
-```
+:::go
+If `--generate` fails, check that the model is exported from `models` and that its table is migrated. Without the Laravel CLI, run a command through Go, as in `go run . migrate`.
+:::
+
+While you develop, you may set `APP_DEBUG=true` to see an error in full. Leave it off in production.

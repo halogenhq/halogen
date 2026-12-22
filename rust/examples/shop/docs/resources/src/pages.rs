@@ -1,4 +1,4 @@
-//! The samples of docs/resources/pages.md.
+//! The samples of docs/resources/listing-records.md.
 
 pub mod offer_header_actions {
     //#region resources/pages/1
@@ -52,9 +52,9 @@ pub mod offer_header_actions {
             })
         }
 
-        async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
             let cutoff = laravel::now().minus(14.days());
-            let unpaid = Order::query()
+            let unpaid = OrderResource::scoped_query(user)?
                 .filter(
                     Order::status.eq(OrderStatus::Pending) & Order::placed_at.lt(cutoff),
                 )
@@ -71,6 +71,12 @@ pub mod offer_header_actions {
     }
     //#endregion resources/pages/1
 
+    //#region resources/listing-records/transfers
+    fn transfers(actions: Actions<OrderResource>) -> Actions<OrderResource> {
+        actions.add_import().add_export()
+    }
+    //#endregion resources/listing-records/transfers
+
     pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
         <OrderResource as halogen::ResourceHooks>::form(form)
     }
@@ -82,7 +88,7 @@ pub mod put_widgets_above_list {
     use halogen::table::{Table, TextColumn};
     use halogen::widgets::{WidgetPage, Widgets};
 
-    use crate::admin::widgets::OrdersByStatus;
+    use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek};
     use crate::models::{Order, OrderPolicy, User};
 
     #[halogen::resource(
@@ -101,6 +107,10 @@ pub mod put_widgets_above_list {
 
         fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
             widgets.add_with::<OrdersByStatus>(|widget| widget.on(WidgetPage::Index))
+        }
+
+        fn footer_widgets(widgets: Widgets<User>) -> Widgets<User> {
+            widgets.add_with::<RevenuePerWeek>(|widget| widget.on(WidgetPage::Index))
         }
     }
     //#endregion resources/pages/2
@@ -148,12 +158,12 @@ pub mod split_list_tabs {
 pub mod explain_empty_list {
     use crate::models::{Order, OrderPolicy};
     use halogen::Icon;
-    use halogen::form::Form;
+    use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
-    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    #[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form
+            form.components((TextInput::new(Order::number).required(),))
         }
         fn table(table: Table<Order>) -> Table<Order> {
             let table = table.columns((TextColumn::new(Order::number),));
@@ -170,7 +180,7 @@ pub mod explain_empty_list {
 pub mod set_heading_width {
     use crate::models::{Order, OrderPolicy};
     use halogen::Width;
-    use halogen::form::Form;
+    use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
     //#region resources/pages/5
     #[halogen::resource(
@@ -182,7 +192,7 @@ pub mod set_heading_width {
     //#endregion resources/pages/5
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form
+            form.components((TextInput::new(Order::number).required(),))
         }
         fn table(table: Table<Order>) -> Table<Order> {
             table.columns((TextColumn::new(Order::number),))
@@ -213,13 +223,22 @@ pub mod add_actions_columns_every {
                 if resource.parent_model().is_some() {
                     return additions;
                 }
-                additions
-                    .add_record_action::<FlagForAdmin>()
-                    .add_column(PanelColumn::new("changes", changes).toggleable())
+                let additions = additions.add_record_action::<FlagForAdmin>();
+                // The log keys its entries by ID, as a customer's URL does.
+                if resource.slug() != "customers" {
+                    return additions;
+                }
+                additions.add_column(
+                    PanelColumn::new("changes", changes)
+                        .label("Changes")
+                        .placeholder("0")
+                        .toggleable()
+                        .toggled_hidden_by_default(),
+                )
             })
     }
 
-    /// How many changes the activity log holds for each listed record.
+    /// How many changes the activity log holds for each listed customer.
     async fn changes(
         slug: &str,
         keys: &[String],
@@ -277,6 +296,74 @@ pub mod add_actions_columns_every {
         }
     }
     //#endregion resources/pages/6
+
+    use halogen::action::{PanelBulkAction, PanelResourceAction};
+
+    //#region resources/listing-records/placements
+    fn review(panel: Panel<User>) -> Panel<User> {
+        panel.resources_with(|_, additions| {
+            additions
+                .add_header_action::<RequestReview>()
+                .add_record_header_action::<FlagForAdmin>()
+                .add_bulk_action::<FlagSelection>()
+        })
+    }
+
+    #[derive(Action)]
+    struct RequestReview;
+
+    impl PanelResourceAction<User> for RequestReview {
+        type Input = ();
+
+        fn definition(action: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+            action.label("Request review")
+        }
+
+        async fn handle(
+            user: &User,
+            resource: &dyn ResourceIdentity<User>,
+            _: (),
+        ) -> laravel::Result<ActionResult> {
+            let message =
+                format!("{} asked you to review {}", user.name, resource.slug());
+            for admin in User::query()
+                .filter(User::role.eq(Role::Admin))
+                .get()
+                .await?
+            {
+                Notification::new(message.clone())
+                    .send_to_database(&admin)
+                    .await?;
+            }
+            Ok(ActionResult::success("Review requested."))
+        }
+    }
+
+    #[derive(Action)]
+    struct FlagSelection;
+
+    impl PanelBulkAction<User> for FlagSelection {
+        type Input = ();
+        const ABILITY: RecordAbility = RecordAbility::View;
+
+        fn definition(action: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+            action
+                .atomic()
+                .success_notification_title("Records flagged")
+                .failure_notification_title("Could not flag the selection")
+        }
+
+        async fn handle(
+            user: &User,
+            resource: &dyn ResourceIdentity<User>,
+            key: &str,
+            _: &(),
+        ) -> laravel::Result<bool> {
+            FlagForAdmin::handle(user, resource, key, ()).await?;
+            Ok(true)
+        }
+    }
+    //#endregion resources/listing-records/placements
 }
 
 pub mod filter_every_list {
@@ -295,6 +382,8 @@ pub mod filter_every_list {
                 "products" => additions.add_filter(
                     PanelFilter::new("tagged", tagged)
                         .label("Tagged")
+                        .placeholder("Choose tags")
+                        .always_visible()
                         .multiple()
                         .search_results_with(tags_matching)
                         .option_labels_with(tag_labels),
@@ -331,45 +420,59 @@ pub mod filter_every_list {
         keys.iter().filter_map(|key| key.parse().ok()).collect()
     }
     //#endregion resources/pages/tagged-filter
+
+    //#region resources/listing-records/fixed-tags
+    fn featured_tags() -> PanelFilter<User> {
+        PanelFilter::new("tagged", tagged).options([(1, "Wireless"), (4, "Gift idea")])
+    }
+    //#endregion resources/listing-records/fixed-tags
 }
 
 pub mod choose_destination {
-    //#region resources/pages/create-page-1
-    use halogen::ResourcePage;
+    //#region resources/creating-records/form
+    use halogen::action::{Actions, ResourceUrlAction};
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
+    use halogen::{ResourcePage, Width};
 
     use crate::models::{Customer, CustomerPolicy};
 
     #[halogen::resource(
         model = Customer,
         policy = CustomerPolicy,
-        record_title_attribute = Customer::name
+        record_title_attribute = Customer::name,
+        without_sticky_form_actions
     )]
     impl halogen::ResourceHooks for CustomerResource {
-        fn create_page_redirect(_customer: &Customer) -> ResourcePage<'_, i64> {
-            ResourcePage::Index
+        fn create_header_actions(actions: Actions<Self>) -> Actions<Self> {
+            actions.add_resource_url(
+                ResourceUrlAction::new("All customers")
+                    .url_with(|_| Self::url(ResourcePage::Index)),
+            )
         }
 
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((
+            form.max_width(Width::Large).components((
                 TextInput::new(Customer::name).required().max_length(255),
                 TextInput::new(Customer::email).email().required().unique(),
+                TextInput::new(Customer::country).required().max_length(100),
             ))
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
+            table
+                .columns((TextColumn::new(Customer::name).searchable(),))
+                .without_create_another()
         }
     }
-    //#endregion resources/pages/create-page-1
+    //#endregion resources/creating-records/form
 }
 
 pub mod choose_save_destinations {
-    //#region resources/pages/edit-page-1
     use halogen::ResourcePage;
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
+    use halogen::{Notification, Status};
 
     use crate::models::{Customer, CustomerPolicy};
 
@@ -379,10 +482,23 @@ pub mod choose_save_destinations {
         record_title_attribute = Customer::name
     )]
     impl halogen::ResourceHooks for CustomerResource {
+        //#region resources/pages/create-page-1
+        fn create_page_redirect(_customer: &Customer) -> ResourcePage<'_, i64> {
+            ResourcePage::Index
+        }
+        //#endregion resources/pages/create-page-1
+
+        //#region resources/creating-records/notification
+        fn created_notification(customer: &Customer) -> Option<Notification> {
+            Some(Self::welcome(&customer.name))
+        }
+        //#endregion resources/creating-records/notification
+        //#region resources/pages/edit-page-1
         fn edit_page_redirect(_customer: &Customer) -> ResourcePage<'_, i64> {
             ResourcePage::Index
         }
 
+        //#endregion resources/pages/edit-page-1
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((
                 TextInput::new(Customer::name).required().max_length(255),
@@ -394,7 +510,15 @@ pub mod choose_save_destinations {
             table.columns((TextColumn::new(Customer::name).searchable(),))
         }
     }
-    //#endregion resources/pages/edit-page-1
+    impl CustomerResource {
+        //#region resources/creating-records/welcome
+        pub fn welcome(name: &str) -> Notification {
+            Notification::new("Customer created")
+                .status(Status::Success)
+                .body(name.to_owned())
+        }
+        //#endregion resources/creating-records/welcome
+    }
 }
 
 pub mod choose_save_destinations_2 {
@@ -414,7 +538,6 @@ pub mod choose_save_destinations_2 {
 }
 
 pub mod word_save_confirmation {
-    //#region resources/pages/edit-page-3
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
     use halogen::{Notification, Status};
@@ -427,19 +550,14 @@ pub mod word_save_confirmation {
         record_title_attribute = Product::name
     )]
     impl halogen::ResourceHooks for ProductResource {
+        //#region resources/pages/edit-page-3
         fn saved_notification(product: &Product) -> Option<Notification> {
-            let body = match product.status {
-                ProductStatus::Active => {
-                    format!("{} is live: the store shows this version.", product.name)
-                }
-                _ => product.name.clone(),
-            };
-            Some(
-                Notification::new("Product saved")
-                    .status(Status::Success)
-                    .body(body),
-            )
+            Some(saved(
+                &product.name,
+                product.status == ProductStatus::Active,
+            ))
         }
+        //#endregion resources/pages/edit-page-3
 
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((TextInput::new(Product::name).required().max_length(255),))
@@ -449,31 +567,44 @@ pub mod word_save_confirmation {
             table.columns((TextColumn::new(Product::name).searchable(),))
         }
     }
-    //#endregion resources/pages/edit-page-3
+    //#region resources/editing-records/message
+    pub fn saved(name: &str, active: bool) -> Notification {
+        let body = if active {
+            format!("{name} is live in the store.")
+        } else {
+            name.to_owned()
+        };
+        Notification::new("Product saved")
+            .status(Status::Success)
+            .body(body)
+    }
+    //#endregion resources/editing-records/message
 }
 
 pub mod narrow_short_form {
-    //#region resources/pages/edit-page-4
     use halogen::Width;
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
 
     use crate::models::{Customer, CustomerPolicy};
 
-    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    //#region resources/editing-records/unchecked
+    #[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name, without_version_check)]
+    //#endregion resources/editing-records/unchecked
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
+            //#region resources/pages/edit-page-4
             form.max_width(Width::FourExtraLarge).components((
                 TextInput::new(Customer::name).required().max_length(255),
                 TextInput::new(Customer::email).email().required().unique(),
                 TextInput::new(Customer::country).required().max_length(100),
             ))
+            //#endregion resources/pages/edit-page-4
         }
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name),))
+            table.columns((TextColumn::new(Customer::name).searchable(),))
         }
     }
-    //#endregion resources/pages/edit-page-4
 }
 
 pub mod add_header_actions {
@@ -848,4 +979,29 @@ pub mod read_without_leaving_list {
         }
     }
     //#endregion resources/pages/view-page-5
+}
+
+pub mod customers_without_neighbours {
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Customer, CustomerPolicy};
+
+    //#region resources/pages/view-page-without-record-navigation
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        without_record_navigation,
+        record_title_attribute = Customer::name
+    )]
+    //#endregion resources/pages/view-page-without-record-navigation
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components((TextInput::new(Customer::name).required().max_length(255),))
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((TextColumn::new(Customer::name).searchable(),))
+        }
+    }
 }

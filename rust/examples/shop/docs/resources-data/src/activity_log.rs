@@ -23,6 +23,7 @@ pub mod define_log_storage {
         pub tenant: Option<String>,
         pub origin: Option<Json<Origin>>,
         pub changes: Json<Vec<FieldChange>>,
+        pub restored_from: Option<String>,
         pub created_at: Timestamp,
     }
     //#endregion resources/activity-log/1
@@ -73,6 +74,35 @@ pub mod authorize_record_history {
         }
     }
     //#endregion resources/activity-log/3
+}
+
+pub mod restore_earlier_values {
+    use halogen::form::{Form, TextInput, Textarea};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderPolicy};
+
+    //#region resources/activity-log/restorable
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number,
+        version = Order::lock_version,
+        restorable
+    )]
+    //#endregion resources/activity-log/restorable
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((
+                TextInput::new(Order::number).required().max_length(20),
+                Textarea::new(Order::notes).rows(3),
+            ))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number).searchable(),))
+        }
+    }
 }
 
 pub mod expose_activity_page {
@@ -199,4 +229,42 @@ pub mod record_an_actions_own_changes {
         }
     }
     //#endregion resources/activity-log/reorder-point
+}
+
+pub mod leave_resource_out {
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Category, CategoryPolicy};
+
+    //#region resources/activity-log/without
+    #[halogen::resource(
+        model = Category,
+        policy = CategoryPolicy,
+        without_activity_log
+    )]
+    //#endregion resources/activity-log/without
+    impl halogen::ResourceHooks for CategoryResource {
+        fn form(form: Form<Category>) -> Form<Category> {
+            form.components((TextInput::new(Category::name).required().max_length(255),))
+        }
+
+        fn table(table: Table<Category>) -> Table<Category> {
+            table.columns((TextColumn::new(Category::name).searchable(),))
+        }
+    }
+}
+
+pub mod mask_a_secret {
+    use halogen::action;
+    use halogen::events::ActionChange;
+
+    pub fn rotated(old: String, key: String) -> laravel::Result<()> {
+        //#region resources/activity-log/secret
+        action::changed(
+            ActionChange::new("api_key", "Carrier API key", old, key).secret(),
+        )?;
+        //#endregion resources/activity-log/secret
+        Ok(())
+    }
 }

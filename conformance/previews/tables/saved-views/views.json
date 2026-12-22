@@ -1,0 +1,157 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": true,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "shipping_country",
+                    "label": "Ships to",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "total",
+                    "label": "Total",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta",
+                    "numeric": {
+                        "currency": "USD"
+                    },
+                    "alignment": "end"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "searchable": true,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 263,
+            "number": "10263",
+            "shipping_country": "United States",
+            "total": "378.00"
+        },
+        {
+            "id": 264,
+            "number": "10264",
+            "shipping_country": "United Kingdom",
+            "total": "129.00"
+        },
+        {
+            "id": 265,
+            "number": "10265",
+            "shipping_country": "France",
+            "total": "64.50"
+        }
+    ],
+    "props": {
+        "press": [
+            "View",
+            "Views"
+        ],
+        "savedViews": {
+            "views": [
+                {
+                    "id": "01KB0F6Y4M8Q2N7T5V9W3X1Z6A",
+                    "name": "Highest totals",
+                    "state": {
+                        "query": "sort=-total",
+                        "layout": null
+                    },
+                    "shared": false,
+                    "isDefault": true,
+                    "isOwn": true
+                },
+                {
+                    "id": "01KB0F7A9C3E5G7J9M1P3R5T7V",
+                    "name": "By country",
+                    "state": {
+                        "query": "sort=shipping_country",
+                        "layout": null
+                    },
+                    "shared": true,
+                    "isDefault": false,
+                    "isOwn": false
+                }
+            ],
+            "canShare": true
+        }
+    }
+}

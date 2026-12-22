@@ -27,4 +27,16 @@ func PackingQueueURL(ctx context.Context) (string, error) {
 	return PackingQueue(Orders()).IndexURL(ctx)
 }
 
+func queueIn(ctx context.Context, panel *halogen.Panel[models.User]) (string, error) {
+	return PackingQueue(Orders()).IndexURLIn(ctx, panel)
+}
+
 //#endregion resources/labels-and-urls/8
+
+//#region resources/labels-and-urls/hidden
+
+func hiddenOrders() *halogen.Resource[models.Order, models.User] {
+	return Orders().WithoutNavigation()
+}
+
+//#endregion resources/labels-and-urls/hidden

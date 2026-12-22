@@ -1,4 +1,5 @@
-// Package admin adapts the generated customer resource for Shop in docs/resources/index.md.
+// Package admin holds what make:halogen-resource Customer --generate writes
+// over Shop's customers, of the page "Resources" (docs/resources/index.md).
 package admin
 
 //#region resources/index/create-a-resource-4

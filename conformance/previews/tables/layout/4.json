@@ -89,7 +89,6 @@
             ],
             "defaultPaginationPageOption": 10,
             "maxSelectableRecords": 1000,
-            "density": "comfortable",
             "columnManagerLayout": "modal",
             "columnManagerColumns": 2,
             "filtersLayout": "dropdown",
@@ -181,5 +180,11 @@
             "items_count": 1,
             "items_sum_quantity": 3
         }
-    ]
+    ],
+    "props": {
+        "press": [
+            "View",
+            "Columns"
+        ]
+    }
 }

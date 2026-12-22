@@ -227,8 +227,8 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// Read [Resources](https://halogenhq.dev/rust/docs/0.x/resources/definition) for the arguments and the
-/// hooks, and [Record stores](https://halogenhq.dev/rust/docs/0.x/resources/record-stores) for a
+/// Read [Resources](https://halogenhq.dev/rust/docs/0.x/reference/resource-methods) for the arguments and the
+/// hooks, and [Record stores](https://halogenhq.dev/rust/docs/0.x/resources/custom-data-sources) for a
 /// resource over a store.
 #[proc_macro_attribute]
 pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
@@ -259,7 +259,7 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// Read [Schema pages](https://halogenhq.dev/rust/docs/0.x/panels/pages#schema-pages) for the arguments and
+/// Read [Schema pages](https://halogenhq.dev/rust/docs/0.x/panels/custom-pages#schema-pages) for the arguments and
 /// the hooks.
 #[proc_macro_attribute]
 pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
@@ -316,7 +316,7 @@ pub fn cluster(item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// Read [Relation managers](https://halogenhq.dev/rust/docs/0.x/resources/relation-managers) for the
+/// Read [Relation managers](https://halogenhq.dev/rust/docs/0.x/resources/managing-relationships) for the
 /// arguments and the hooks.
 #[proc_macro_attribute]
 pub fn relation_manager(args: TokenStream, item: TokenStream) -> TokenStream {
@@ -433,7 +433,7 @@ pub fn collaboration_draft_store(item: TokenStream) -> TokenStream {
 ///
 /// `user` is the panel's user model, `crate::models::User` by default, and `messages` the messages'
 /// model, `crate::models::ConversationMessage` by default. Read
-/// [The assistant](https://halogenhq.dev/rust/docs/0.x/integrations/assistant).
+/// [The assistant](https://halogenhq.dev/rust/docs/0.x/ai-and-api/assistant).
 #[proc_macro_derive(ConversationStore, attributes(conversation))]
 pub fn conversation_store(item: TokenStream) -> TokenStream {
     conversation::expand(item.into())
@@ -448,7 +448,7 @@ pub fn conversation_store(item: TokenStream) -> TokenStream {
 /// `#[model(table = "saved_views")]`.
 ///
 /// `user` is the panel's user model, `crate::models::User` by default. Read
-/// [Saved views](https://halogenhq.dev/rust/docs/0.x/tables/saved-views).
+/// [Saved views](https://halogenhq.dev/rust/docs/0.x/tables/tabs-and-saved-views).
 #[proc_macro_derive(SavedViewStore, attributes(saved_view))]
 pub fn saved_view_store(item: TokenStream) -> TokenStream {
     saved_view::expand(item.into())
@@ -477,7 +477,7 @@ pub fn screen_store(item: TokenStream) -> TokenStream {
 /// `#[model(table = "halogen_access_tokens")]`.
 ///
 /// `user` is the panel's user model, `crate::models::User` by default. Read
-/// [Access](https://halogenhq.dev/rust/docs/0.x/integrations/access).
+/// [Access](https://halogenhq.dev/rust/docs/0.x/ai-and-api/access-tokens).
 #[proc_macro_derive(AccessTokenStore, attributes(access_token))]
 pub fn access_token_store(item: TokenStream) -> TokenStream {
     access_token::expand(item.into())
@@ -496,7 +496,7 @@ pub fn access_token_store(item: TokenStream) -> TokenStream {
 /// `user` is the panel's user model, `crate::models::User` by default, and `consents`, `codes`,
 /// `tokens` and `identities` the models of the other tables, `crate::models::OauthConsent`,
 /// `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity` by default. Read
-/// [OAuth](https://halogenhq.dev/rust/docs/0.x/integrations/oauth).
+/// [OAuth](https://halogenhq.dev/rust/docs/0.x/ai-and-api/oauth).
 #[proc_macro_derive(OauthStore, attributes(oauth))]
 pub fn oauth_store(item: TokenStream) -> TokenStream {
     oauth_store::expand(item.into())

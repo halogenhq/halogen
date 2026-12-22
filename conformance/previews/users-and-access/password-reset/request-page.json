@@ -1,0 +1,30 @@
+{
+    "form": {
+        "columns": {
+            "default": 1
+        },
+        "components": [
+            {
+                "component": "Callout",
+                "heading": "Use your work address",
+                "description": "The link goes to the address you log in with.",
+                "status": "info"
+            },
+            {
+                "component": "TextInput",
+                "type": "email",
+                "autocomplete": "username",
+                "required": true,
+                "autofocus": true,
+                "name": "email",
+                "label": "Email address"
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -84,7 +84,10 @@
                     "label": "Travel"
                 }
             ]
-        }
+        },
+        "press": [
+            "Headphones"
+        ]
     },
     "options": {
         "category_id": [

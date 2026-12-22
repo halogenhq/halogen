@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use app::models::{Customer, CustomerPolicy, Order, OrderPolicy, Product, ProductPolicy};
 use common::{Scene, run};
 use preview::preview;
+use resources_structure::labels_and_urls::set_record_labels::TeamPolicy;
 
 fn main() -> ExitCode {
     run(
@@ -18,6 +19,26 @@ fn main() -> ExitCode {
 
 fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
+        (
+            "tables/text-column/text-formatting-13",
+            preview!(table: Product, ProductPolicy, tables_columns::text_column::text_formatting::numeric::table),
+        ),
+        (
+            "tables/text-column/text-formatting-17",
+            preview!(table: Product, ProductPolicy, tables_columns::text_column::text_formatting::compact::table),
+        ),
+        (
+            "tables/text-column/text-formatting-23",
+            preview!(table: Order, OrderPolicy, tables_columns::text_column::text_formatting::markdown::table),
+        ),
+        (
+            "tables/text-column/text-formatting-currency",
+            preview!(table: Order, OrderPolicy, tables_columns::text_column::text_formatting::currency::table),
+        ),
+        (
+            "tables/text-column/text-formatting-team",
+            preview!(table: User, TeamPolicy, tables_columns::text_column::text_formatting::team::table),
+        ),
         (
             "tables/text-column/text-formatting-1",
             preview!(table: Product, ProductPolicy, tables_columns::text_column::text_formatting::usage::table),
@@ -61,6 +82,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "tables/text-column/text-formatting-16",
             preview!(table: Order, OrderPolicy, tables_columns::text_column::text_formatting::locale::table),
+        ),
+        (
+            "tables/text-column/text-formatting-country-name",
+            preview!(table: Customer, CustomerPolicy, tables_columns::text_column::text_formatting::country_name::table),
         ),
         (
             "tables/text-column/text-formatting-18",

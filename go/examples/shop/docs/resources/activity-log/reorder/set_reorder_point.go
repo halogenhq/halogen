@@ -1,4 +1,4 @@
-// Package admin holds the record action of the page "Activity log"
+// Package admin holds the record action of the page "Activity Log"
 // (docs/resources/activity-log.md) that reports what it changed beyond the
 // product's columns.
 package admin

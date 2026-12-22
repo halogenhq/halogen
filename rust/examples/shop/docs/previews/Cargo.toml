@@ -1,6 +1,6 @@
 [package]
 name = "halogen-shop-docs-previews"
-version = "0.5.0"
+version = "0.5.0-dev.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -11,8 +11,9 @@ workspace = true
 
 # Each target compares the samples of its pages' previews with their frozen scenes,
 # `conformance/previews/<region>.json`, a scene a test of its own. The infolists' text entry
-# and the tables' text column and text formatting have targets of their own, so that no
-# target expands more than about 20 resources.
+# and the tables' text column and text formatting have targets of their own, as have the
+# resources' managers, record pages, lenses, stores and dialogs, so that no target expands
+# more than about 20 resources.
 [dev-dependencies]
 app = { package = "halogen-shop", path = "../.." }
 # The features that the docs crates' tests build halogen and laravel-rust with, so that their
@@ -21,10 +22,13 @@ halogen = { path = "../../../../halogen", features = ["contract-checks"] }
 # The renderer of the panel that a resource page's scene requests.
 halogen-react = { path = "../../../../halogen-react" }
 halogen-shop-docs-actions = { path = "../actions" }
+halogen-shop-docs-extending = { path = "../extending" }
 halogen-shop-docs-forms = { path = "../forms" }
 halogen-shop-docs-forms-fields = { path = "../forms-fields" }
 halogen-shop-docs-forms-rich-fields = { path = "../forms-rich-fields" }
+halogen-shop-docs-getting-started = { path = "../getting-started" }
 halogen-shop-docs-infolists = { path = "../infolists" }
+halogen-shop-docs-integrations = { path = "../integrations" }
 halogen-shop-docs-layouts = { path = "../layouts" }
 halogen-shop-docs-panels = { path = "../panels" }
 halogen-shop-docs-resources = { path = "../resources" }
@@ -33,6 +37,7 @@ halogen-shop-docs-resources-structure = { path = "../resources-structure" }
 halogen-shop-docs-tables = { path = "../tables" }
 halogen-shop-docs-tables-columns = { path = "../tables-columns" }
 halogen-shop-docs-tables-filters = { path = "../tables-filters" }
+halogen-shop-docs-users-and-access = { path = "../users-and-access" }
 halogen-shop-docs-widgets = { path = "../widgets" }
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
 # The harness that runs each scene as a test of its own.
@@ -49,6 +54,11 @@ harness = false
 [[test]]
 name = "forms"
 path = "tests/forms.rs"
+harness = false
+
+[[test]]
+name = "getting_started"
+path = "tests/getting_started.rs"
 harness = false
 
 [[test]]
@@ -72,6 +82,11 @@ path = "tests/resources.rs"
 harness = false
 
 [[test]]
+name = "resources_related"
+path = "tests/resources_related.rs"
+harness = false
+
+[[test]]
 name = "tables"
 path = "tests/tables.rs"
 harness = false
@@ -84,6 +99,16 @@ harness = false
 [[test]]
 name = "tables_text_formatting"
 path = "tests/tables_text_formatting.rs"
+harness = false
+
+[[test]]
+name = "users"
+path = "tests/users.rs"
+harness = false
+
+[[test]]
+name = "users_access"
+path = "tests/users_access.rs"
 harness = false
 
 [[test]]

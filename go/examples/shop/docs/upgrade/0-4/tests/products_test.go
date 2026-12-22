@@ -1,4 +1,4 @@
-// Package tests holds the test of "Upgrade to 0.4" (docs/upgrade/0-4.md).
+// Package tests holds the test of "Upgrade to 0.4" (docs/prologue/upgrade/0-4.md).
 package tests
 
 //#region upgrade/0-4/list-test

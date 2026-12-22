@@ -1,4 +1,4 @@
-// Package warehouse holds the warehouse panel for docs/actions/placing-actions.md.
+// Package warehouse holds the warehouse panel for docs/actions/index.md.
 package warehouse
 
 //#region actions/placing-actions/6
@@ -12,12 +12,12 @@ import (
 	"shop/policies"
 )
 
-// Panel is the warehouse's, whose packers ship the orders and add packing
-// notes to them, but don't delete them.
+// Panel is the warehouse's, whose packers ship and edit the orders, but don't
+// delete them.
 func Panel() *halogen.Panel[models.User] {
 	orders := admin.Orders().RecordActions(
 		action.NewRecordAction(admin.MarkAsShipped{}),
-		action.NewEditAction().Label("Add a packing note"),
+		action.NewEditAction(),
 	)
 
 	return halogen.NewPanel("warehouse", policies.ViewPanel).

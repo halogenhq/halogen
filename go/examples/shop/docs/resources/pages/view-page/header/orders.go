@@ -1,5 +1,5 @@
 // Package admin holds the orders resource of the page "Resource pages"
-// (docs/resources/pages.md) with the View page's own header actions.
+// (docs/resources/listing-records.md) with the View page's own header actions.
 package admin
 
 //#region resources/pages/view-page-4

@@ -1,4 +1,4 @@
-// Package admin holds the action samples for docs/actions/results.md.
+// Package admin holds the action samples for docs/actions/results-and-undo.md.
 package admin
 
 //#region actions/results/1
@@ -43,11 +43,16 @@ func (c CancelOrder) Handle(ctx context.Context, order *models.Order, _ *models.
 		return nil, err
 	}
 
-	return action.Notify(halogen.NewNotification("Order #" + order.Number + " cancelled.").
+	return action.Notify(Cancelled(order.Number, url)), nil
+}
+
+// Cancelled is the toast, which stays until the user closes it.
+func Cancelled(number, customerURL string) *halogen.Notification {
+	return halogen.NewNotification("Order #" + number + " cancelled.").
 		Status(schema.StatusSuccess).
 		Body("Let the customer know why.").
 		Persistent().
-		Actions(halogen.NewNotificationAction("Open customer").URL(url))), nil
+		Actions(halogen.NewNotificationAction("Open customer").URL(customerURL))
 }
 
 //#endregion actions/results/1

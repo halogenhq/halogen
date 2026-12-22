@@ -1,5 +1,5 @@
 // Package admin holds the header action of the page "Resource pages"
-// (docs/resources/pages.md).
+// (docs/resources/listing-records.md).
 package admin
 
 //#region resources/pages/1
@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
@@ -24,7 +23,8 @@ import (
 // Orders lists the orders, and lets an admin cancel the unpaid ones from
 // the list's header.
 func Orders() *Resource[models.Order] {
-	return panels.NewResource[models.Order]().
+	orders := panels.NewResource[models.Order]()
+	return orders.
 		Policy(Policy[models.Order]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -38,12 +38,12 @@ func Orders() *Resource[models.Order] {
 		Table(func(o *models.Order) *table.Table {
 			return table.New(table.NewTextColumn(&o.Number).Searchable())
 		}).
-		IndexHeaderActions(action.NewResourceAction(CancelUnpaidOrders{}))
+		IndexHeaderActions(action.NewResourceAction(CancelUnpaidOrders{orders}))
 }
 
 // CancelUnpaidOrders cancels the orders whose payment hasn't cleared in two
 // weeks.
-type CancelUnpaidOrders struct{}
+type CancelUnpaidOrders struct{ orders *Resource[models.Order] }
 
 // Definition asks for a confirmation before it cancels anything.
 func (CancelUnpaidOrders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
@@ -62,9 +62,13 @@ func (CancelUnpaidOrders) Authorize(_ context.Context, user *models.User) error 
 }
 
 // Handle cancels the pending orders placed more than 14 days ago.
-func (CancelUnpaidOrders) Handle(ctx context.Context, _ *models.User, _ struct{}) (*action.Result, error) {
+func (a CancelUnpaidOrders) Handle(ctx context.Context, _ *models.User, _ struct{}) (*action.Result, error) {
 	cutoff := date.Now(ctx).AddDate(0, 0, -14)
-	cancelled, err := model.Query[models.Order]().
+	orders, err := a.orders.ScopedQuery(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cancelled, err := orders.
 		WhereEq("status", models.OrderStatusPending).
 		WhereLt("placed_at", cutoff).
 		Update(ctx, db.Values{"status": models.OrderStatusCancelled})
@@ -76,3 +80,11 @@ func (CancelUnpaidOrders) Handle(ctx context.Context, _ *models.User, _ struct{}
 }
 
 //#endregion resources/pages/1
+
+//#region resources/listing-records/transfers
+
+func transfers(orders *Resource[models.Order]) {
+	orders.IndexHeaderActions(action.NewImportAction(), action.NewExportAction())
+}
+
+//#endregion resources/listing-records/transfers

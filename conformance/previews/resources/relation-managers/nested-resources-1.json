@@ -1,0 +1,163 @@
+{
+  "resourcePage": "index",
+  "resource": {
+    "v": 1,
+    "slug": "orders/10263/order-items",
+    "modelLabel": "order item",
+    "pluralModelLabel": "order items",
+    "navigationLabel": "Items",
+    "recordRouteKeyName": "id",
+    "form": {
+      "columns": {
+        "default": 1,
+        "md": 2
+      },
+      "components": [
+        {
+          "component": "Select",
+          "name": "product_id",
+          "label": "Product",
+          "required": true,
+          "relationship": {
+            "titleAttribute": "name"
+          },
+          "searchable": true
+        },
+        {
+          "component": "TextInput",
+          "name": "quantity",
+          "label": "Quantity",
+          "required": true,
+          "type": "number",
+          "minValue": 1,
+          "inputMode": "numeric"
+        },
+        {
+          "component": "TextInput",
+          "name": "unit_price",
+          "label": "Unit price",
+          "required": true,
+          "prefix": "$",
+          "minValue": 0.0,
+          "inputMode": "decimal"
+        }
+      ]
+    },
+    "table": {
+      "columns": [
+        {
+          "component": "TextColumn",
+          "name": "product__name",
+          "label": "Product",
+          "sortable": false,
+          "searchable": false,
+          "toggleable": false,
+          "card": "title"
+        },
+        {
+          "component": "TextColumn",
+          "name": "quantity",
+          "label": "Quantity",
+          "sortable": false,
+          "searchable": false,
+          "toggleable": false,
+          "numeric": {
+            "decimalPlaces": 0
+          },
+          "alignment": "end",
+          "card": "meta"
+        },
+        {
+          "component": "TextColumn",
+          "name": "unit_price",
+          "label": "Each",
+          "sortable": false,
+          "searchable": false,
+          "toggleable": false,
+          "numeric": {
+            "currency": "USD"
+          },
+          "alignment": "end",
+          "card": "meta"
+        }
+      ],
+      "filters": [],
+      "recordActions": [
+        {
+          "group": [
+            {
+              "name": "edit",
+              "label": "Edit",
+              "icon": "pencil",
+              "requiresConfirmation": false
+            },
+            {
+              "name": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "color": "danger",
+              "requiresConfirmation": true,
+              "modalWidth": "md"
+            }
+          ]
+        }
+      ],
+      "toolbarActions": [
+        {
+          "name": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "color": "danger",
+          "requiresConfirmation": true,
+          "modalWidth": "md",
+          "deselectRecordsAfterCompletion": true
+        }
+      ],
+      "headerActions": [],
+      "createAnother": true,
+      "paginationPageOptions": [
+        10,
+        25,
+        50,
+        100
+      ],
+      "defaultPaginationPageOption": 10,
+      "maxSelectableRecords": 1000,
+      "filtersLayout": "dropdown",
+      "filtersFormColumns": {
+        "default": 1,
+        "md": 2,
+        "2xl": 3,
+        "4xl": 4
+      },
+      "filtersFormWidth": "sm"
+    },
+    "formActionsAreSticky": true,
+    "breadcrumbs": [
+      {
+        "title": "Orders",
+        "url": "/admin/orders"
+      },
+      {
+        "title": "10263",
+        "url": "/admin/orders/10263"
+      }
+    ]
+  },
+  "headerActions": [],
+  "records": [
+    {
+      "id": 1,
+      "product__name": "Aria Wireless Headphones",
+      "quantity": 1,
+      "unit_price": "249.00"
+    },
+    {
+      "id": 2,
+      "product__name": "Pulse Sport Earbuds",
+      "quantity": 1,
+      "unit_price": "129.00"
+    }
+  ],
+  "simple": false
+}
