@@ -1,6 +1,6 @@
 [package]
 name = "halogen-translatable"
-version = "0.1.0"
+version = "0.2.0"
 description = "Translatable fields of a Halogen panel over spatie-laravel-translatable: each locale's value goes through the model's own mutator, accessor, fallback and events."
 readme = "README.md"
 edition = "2024"
@@ -19,14 +19,14 @@ include = ["/src", "/README.md", "/LICENSE"]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.6.0-dev.0", default-features = false }
+halogen = { version = "0.6.0", default-features = false }
 laravel-rust = { version = "0.5.0", default-features = false }
 serde_json = "1"
 spatie-laravel-translatable = "0.1.5"
 
 [dev-dependencies]
-halogen = { version = "0.6.0-dev.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.6.0-dev.0"
+halogen = { version = "0.6.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.6.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 serde = { version = "1", features = ["derive"] }
@@ -37,9 +37,3 @@ features = ["database-sqlite"]
 [package.metadata.cargo-machete.renamed]
 laravel-rust = "laravel"
 spatie-laravel-translatable = "spatie_translatable"
-
-# Halogen 0.6.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
-# its repository until it requires a release.
-[patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
