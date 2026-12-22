@@ -234,16 +234,23 @@ export function PageBreadcrumbs({
                 </Breadcrumb>
             )}
             {back?.href && (
-                // It gives way to the bar's buttons, which the button's own `shrink-0` wouldn't.
+                // It gives way to the bar's buttons, which the button's own `shrink-0` wouldn't. A title without room for
+                // a word of it wraps out of the button's one line, which leaves the arrow.
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="min-w-7 shrink justify-start sm:hidden"
+                    className="min-w-7 shrink flex-wrap content-start justify-start gap-y-0 overflow-hidden sm:hidden"
                     aria-label={t('layout.back', { title: back.title })}
                     render={<PanelLink href={back.href} />}
                 >
-                    <ArrowLeftIcon className="rtl:rotate-180" />
-                    {!withTitle && <span className="truncate">{back.title}</span>}
+                    <span className="flex h-full items-center">
+                        <ArrowLeftIcon className="rtl:rotate-180" />
+                    </span>
+                    {!withTitle && (
+                        <span className="flex h-full max-w-max min-w-0 grow basis-12 items-center">
+                            <span className="truncate">{back.title}</span>
+                        </span>
+                    )}
                 </Button>
             )}
             {withTitle && (
