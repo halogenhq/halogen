@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
+	"go.laravel.com/task"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -471,7 +472,12 @@ func searchAll[T any](ctx context.Context, searches []search[T]) ([]T, error) {
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			result, err := search.find(ctx)
+			var result T
+			// A panic of the application's code on this goroutine would end the process.
+			err := task.Run(ctx, func(ctx context.Context) (err error) {
+				result, err = search.find(ctx)
+				return err
+			})
 			if ctx.Err() == context.DeadlineExceeded {
 				slog.WarnContext(ctx, "Global search timed out", search.kind, search.name)
 				return

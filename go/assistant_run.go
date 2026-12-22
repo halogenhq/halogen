@@ -22,6 +22,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
+	"go.laravel.com/task"
 	"go.laravel.com/tracing"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -882,7 +883,11 @@ func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assi
 			defer func() { <-reading }()
 			r, span := x.callSpan(call)
 			defer span.End()
-			reads[i].reply, reads[i].err = x.toolbox().call(r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
+			// A panic of the application's code on this goroutine would end the process.
+			reads[i].err = task.Run(r, func(ctx context.Context) (err error) {
+				reads[i].reply, err = x.toolbox().call(r.WithContext(ctx), tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
+				return err
+			})
 		}()
 	}
 	wg.Wait()
