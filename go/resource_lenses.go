@@ -185,7 +185,7 @@ func (r *resource) bootLenses(declared resource) []error {
 		if named != nil {
 			refuse(named)
 		}
-		if lens.labelKey == nil && strings.TrimSpace(lens.label) == "" {
+		if strings.TrimSpace(lens.label) == "" {
 			refuse(errors.New("it has an empty label: give it one with Label, or drop Label to keep its name's"))
 		}
 		list := declared

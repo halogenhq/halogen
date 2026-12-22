@@ -12,13 +12,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type actionText string
-
-const (
-	actionGenerate actionText = "generate"
-	actionCopy     actionText = "copy"
-)
-
 var actionTexts = langtest.Words{"Generate from status": "Tạo từ trạng thái", "Copy slug": "Sao chép slug"}
 
 func TestAFormsActionsFromACatalogReadInEachRequest(t *testing.T) {

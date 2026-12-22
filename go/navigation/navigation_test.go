@@ -76,8 +76,6 @@ func TestAGroupAddedTwiceKeepsItsPlaceAndTakesTheItemsOfBoth(t *testing.T) {
 	}
 }
 
-type desk string
-
 func TestAGroupOfACatalogsLabelIsOneGroupByItsKey(t *testing.T) {
 	desks := langtest.Words{"Newsroom": "Tòa soạn"}
 	newsroom := i18n.LabelOf("Newsroom")

@@ -262,7 +262,7 @@ func TestTheTextsOfACatalogAndThePanelsDefaultsReadInEachRequest(t *testing.T) {
 	catalog := langtest.Words{"Headline": "Tiêu đề"}
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
-			form.NewTextInput(&s.Title).Label("headline").Placeholder("headline"),
+			form.NewTextInput(&s.Title).Label("Headline").Placeholder("Headline"),
 			form.NewDateTimePicker(&s.PublishedAt),
 			form.NewDateTimePicker(&s.PublishedAt).Seconds().HiddenOn(schema.OperationCreate, schema.OperationEdit),
 			form.NewTextInput(&s.Status).WithoutLiveValidation(),

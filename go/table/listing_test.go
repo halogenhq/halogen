@@ -486,8 +486,8 @@ func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 	if got := []string{columnLabel(at, 0), columnLabel(at, 2), at.Filters[0].Label, at.Filters[1].Label, formLabel(at), at.Tabs[1].Label}; !slices.Equal(got, []string{"Headline", "Featured", "Featured", "Words", "At least", "Long reads"}) {
 		t.Errorf("the labels at boot are %q", got)
 	}
-	// The column of words and the tab of all have none.
-	if len(bound.Adjustments) != 5 {
+	// The tab of all has none.
+	if len(bound.Adjustments) != 6 {
 		t.Errorf("the table adjusts %d of its parts for each request", len(bound.Adjustments))
 	}
 

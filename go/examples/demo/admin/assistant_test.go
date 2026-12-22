@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"strings"
 	"testing"
@@ -12,6 +13,13 @@ import (
 
 	"demo/models"
 )
+
+// The admin package can't import bootstrap, which has the drivers.
+func wordsContext(t *testing.T) context.Context {
+	t.Helper()
+
+	return laraveltest.New(t, laravel.Options{}, laraveltest.Env(map[string]string{"DATABASE_URL": ""})).Context()
+}
 
 func TestACallTakesTheKeysAndTheVersionsOfAnEarlierList(t *testing.T) {
 	outputs := []jsontext.Value{jsontext.Value(`{"records":[{"key":"4","version":7},{"key":"12","version":3}]}`)}
@@ -37,7 +45,7 @@ func TestTheWordsTakeAValueFromACallsOutput(t *testing.T) {
 }
 
 func TestAnotherQuestionListsTheQuestionsThatTheRoleMayAsk(t *testing.T) {
-	scripted, ctx := NewScripted(), laraveltest.New(t, laravel.Options{}).Context()
+	scripted, ctx := NewScripted(), wordsContext(t)
 	moderator := scripted.For(&models.User{Role: models.RoleModerator}).otherwise(ctx)
 	if !strings.HasSuffix(moderator, ":\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments\n- Clear the comment queue") {
 		t.Errorf("a moderator reads %q", moderator)
@@ -51,7 +59,7 @@ func TestAnotherQuestionListsTheQuestionsThatTheRoleMayAsk(t *testing.T) {
 }
 
 func TestTheWordsTakeThePluralFormOfACount(t *testing.T) {
-	ctx := laraveltest.New(t, laravel.Options{}).Context()
+	ctx := wordsContext(t)
 	published := step{Say: "Published the :count posts that were ready.", One: "Published the post that was ready.", Count: "{0/count}"}
 	for count, want := range map[string]string{"1": "Published the post that was ready.", "3": "Published the 3 posts that were ready."} {
 		outputs := []jsontext.Value{jsontext.Value(`{"count":` + count + `}`)}
@@ -76,7 +84,7 @@ func TestAFailedCallIsAnsweredByItsCodeAndNotItsMessage(t *testing.T) {
 
 func TestAQuestionThatTheRoleMayNotAskRunsNothing(t *testing.T) {
 	asked := []assistant.Message{{Role: assistant.RoleUser, Content: []assistant.ContentPart{assistant.TextPart{Text: "Publish the ready ones"}}}}
-	ctx := laraveltest.New(t, laravel.Options{}).Context()
+	ctx := wordsContext(t)
 	if read := NewScripted().For(&models.User{Role: models.RoleModerator}).read(ctx, asked); read.asked != -1 {
 		t.Errorf("a moderator runs the question %d", read.asked)
 	}

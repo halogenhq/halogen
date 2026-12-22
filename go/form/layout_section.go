@@ -257,8 +257,9 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		words = actionWords{}
 	}
 	maps.Copy(words, footerWords)
-	words.mark(&component, outer, map[string]func(ctx context.Context) any{
-		"headerActions": func(ctx context.Context) any {
+	props := map[string]func(ctx context.Context) any{}
+	if len(headerActions) > 0 {
+		props["headerActions"] = func(ctx context.Context) any {
 			worded := slices.Clone(headerActions)
 			for i, action := range worded {
 				if action.Form != nil {
@@ -266,8 +267,10 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 				}
 			}
 			return worded
-		},
-		"footerActions": func(ctx context.Context) any {
+		}
+	}
+	if len(footerActions) > 0 {
+		props["footerActions"] = func(ctx context.Context) any {
 			worded := slices.Clone(footerActions)
 			for i, action := range worded {
 				if action.Form != nil {
@@ -275,8 +278,9 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 				}
 			}
 			return worded
-		},
-	})
+		}
+	}
+	words.mark(&component, outer, props)
 
 	return component, inputs, err
 }

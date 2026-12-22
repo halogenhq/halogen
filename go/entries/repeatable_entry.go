@@ -369,13 +369,11 @@ type TableColumn struct {
 	labelKey *i18n.Label
 }
 
-// NewTableColumn returns a column headed by label,.
+// NewTableColumn returns a column headed by label.
 func NewTableColumn[T i18n.Words](label T) *TableColumn {
-	if key, ok := any(label).(i18n.Label); ok {
-		return &TableColumn{column: schema.RepeatableEntryColumn{Label: key.Message(context.Background())}, labelKey: &key}
-	}
+	words, key := messages.WordsOf(label)
 
-	return &TableColumn{column: schema.RepeatableEntryColumn{Label: any(label).(string)}}
+	return &TableColumn{column: schema.RepeatableEntryColumn{Label: words}, labelKey: key}
 }
 
 func (c *TableColumn) schema(ctx context.Context) schema.RepeatableEntryColumn {

@@ -164,10 +164,6 @@ func TestAListsItemsHoldOneWithoutTheModalsOfItsTypes(t *testing.T) {
 	}
 }
 
-type leadKind string
-
-const leadStream leadKind = "stream"
-
 var leadKinds = langtest.Words{"Stream": "Phát trực tiếp"}
 
 func TestAMorphToSelectTypesLabelFromACatalogReadsInEachRequest(t *testing.T) {

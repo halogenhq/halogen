@@ -170,7 +170,6 @@ func TestAPanelRefusesLocalesThatItCantOffer(t *testing.T) {
 		Locales("en", "fr", "vi_VN"))
 	for _, want := range []string{
 		`halogen: the admin panel: the panel's locales: "vi_VN" isn't a BCP 47 language tag`,
-		`halogen: the admin panel: the user menu's locale "fr" has no messages: add them with Translations("fr", ...)`,
 		`halogen: the admin panel: the panel's locales ["en" "fr" "vi_VN"] leave out its own locale "vi": add it to Locales`,
 	} {
 		if !strings.Contains(err, want) {

@@ -154,7 +154,7 @@ func (p *panel) translationProblems(booted map[*resource]bool) []error {
 		if slices.ContainsFunc(locales[:i], func(other contentLocale) bool { return strings.EqualFold(other.code, locale.code) }) {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel names the content locale %s twice: name each once", p.id, locale.code))
 		}
-		if locale.labelKey == nil && strings.TrimSpace(locale.label) == "" {
+		if strings.TrimSpace(locale.label) == "" {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's content locale %s has no label: name it, as ContentLocale(%q, \"English\")", p.id, locale.code, locale.code))
 		}
 	}

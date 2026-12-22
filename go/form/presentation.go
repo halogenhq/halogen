@@ -44,12 +44,12 @@ func labelledTextOf[T interface{ TextOrMarkdown | i18n.Label }](text T) (words, 
 	case MarkdownText:
 		return "", text.html, nil, text.source
 	case i18n.Label:
-		return text.Message(context.Background()), "", &text, nil
+		words, label = messages.WordsOf(text)
 	case string:
-		return text, "", nil, nil
+		words, label = messages.WordsOf(text)
 	}
 
-	return "", "", nil, nil
+	return words, "", label, nil
 }
 
 // Slot is a short text or an icon beside a field's label or below its

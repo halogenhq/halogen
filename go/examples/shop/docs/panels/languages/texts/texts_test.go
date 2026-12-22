@@ -13,12 +13,13 @@ import (
 	"halogenhq.dev/halogen/react"
 
 	"shop/admin"
+	"shop/bootstrap"
 	"shop/models"
 	"shop/policies"
 )
 
 func TestTheTextsReadInTheRequestsLanguage(t *testing.T) {
-	english := laraveltest.New(t, laravel.Options{Translations: fstest.MapFS{"es.json": {Data: []byte(`{
+	english := laraveltest.New(t, laravel.Options{Drivers: bootstrap.Options().Drivers, Translations: fstest.MapFS{"es.json": {Data: []byte(`{
 		"SKU :code": "Referencia :code",
 		":count units left": {"one": "Queda :count unidad", "other": "Quedan :count unidades"}
 	}`)}}}).Context()

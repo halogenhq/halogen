@@ -60,18 +60,14 @@ func RendersHTML[S any](f *Formatter[S]) bool {
 	return f.rendering == renderHTML
 }
 
-func (f *Formatter[S]) setText(prop string, words *string, label any) {
-	switch label := label.(type) {
-	case i18n.Label:
-		*words = label.Message(context.Background())
-		if f.texts == nil {
-			f.texts = map[string]*i18n.Label{}
-		}
-		f.texts[prop] = &label
-	case string:
-		*words = label
-		delete(f.texts, prop)
+func (f *Formatter[S]) setText(prop string, label i18n.Label) *string {
+	words, key := messages.WordsOf(label)
+	if f.texts == nil {
+		f.texts = map[string]*i18n.Label{}
 	}
+	f.texts[prop] = key
+
+	return optional.Of(words)
 }
 
 // Init makes self the value that f's setters return.
@@ -335,18 +331,14 @@ func (f *Formatter[S]) Locale(locale string) S {
 
 // Prefix shows prefix before the value, such as a currency sign.
 func (f *Formatter[S]) Prefix[T i18n.Words](prefix T) S {
-	var words string
-	f.setText("prefix", &words, any(prefix))
-	f.format.Prefix = optional.Of(words)
+	f.format.Prefix = f.setText("prefix", i18n.LabelOf(prefix))
 
 	return f.self
 }
 
 // Suffix shows suffix after the value, such as a unit.
 func (f *Formatter[S]) Suffix[T i18n.Words](suffix T) S {
-	var words string
-	f.setText("suffix", &words, any(suffix))
-	f.format.Suffix = optional.Of(words)
+	f.format.Suffix = f.setText("suffix", i18n.LabelOf(suffix))
 
 	return f.self
 }
