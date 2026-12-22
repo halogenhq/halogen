@@ -187,7 +187,7 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                     }
                     let mut record = ::halogen::ErasedRecord::owned(resource.slug(), model);
                     if let ::core::option::Option::Some(infolist) = infolist {
-                        record = infolist.with_trends_of(record, ::core::option::Option::None, user, related).await?;
+                        record = infolist.with_related_states(record, ::core::option::Option::None, user, related).await?;
                     }
                     let read = ::halogen::macro_support::ReadRecord::with_decisions(record, decisions);
                     match user {
@@ -275,7 +275,7 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                         return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                     };
                     let record = ::halogen::ErasedRecord::new(resource.slug(), &model);
-                    let record = infolist.with_trends_of(record, ::core::option::Option::Some(section), user, related).await?;
+                    let record = infolist.with_related_states(record, ::core::option::Option::Some(section), user, related).await?;
                     let access = infolist.access_to(user, &record).await?;
                     infolist.lazy_entry_states(section, &record, &attributes, &access).await
                 })

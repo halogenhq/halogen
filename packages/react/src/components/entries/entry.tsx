@@ -1,6 +1,7 @@
 import {
     isCustomEntry,
     isSafeUrl,
+    peekUrl,
     unreachable,
     type Alignment,
     type CustomEntry,
@@ -22,6 +23,7 @@ import { RepeatableEntryContent, type RenderSchema } from '@/components/entries/
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { CopyButton, TextEntryContent } from '@/components/entries/text-entry';
 import { HostComponent } from '@/components/host-component';
+import { Peek } from '@/components/peek';
 import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -97,6 +99,12 @@ export function EntryView({
             </Tooltip>
         );
     }
+    const holdsControl = !!href || !!tooltip || ('html' in component && !!component.html);
+    content = (
+        <Peek url={values && peekUrl(values, name)} label={label} beside={holdsControl}>
+            {content}
+        </Peek>
+    );
     const copyable = !isCustomEntry(component) && 'copyable' in component && !!component.copyable;
     const suffix =
         !isCustomEntry(component) && component.suffixAction?.state && renderSuffixAction?.(component.suffixAction);

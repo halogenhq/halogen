@@ -46,6 +46,8 @@ type Entry struct {
 	// Trend, when set, is what a sparkline draws of related records, which
 	// the page computes with the record in place of State.
 	Trend *Trend
+	// Peek, when set, is the related record that its value opens a card of.
+	Peek *RelatedPeek
 	// Maximum, when set, is what fills a progress entry's bar on record.
 	Maximum *Maximum
 	// Items are the entries of each item of the list that it repeats, which

@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -168,6 +169,31 @@ func TestAPanelRefusesALinkToARecordThatNoPageOfItsShows(t *testing.T) {
 	}
 	message = boot(t, halogen.NewPanel("admin", everyone).Resources(several, books()))
 	if want := "the books__title column can't link to its related record: the books relationship relates several records"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+func TestAPanelRefusesAPeekAtARecordThatNoInfolistShows(t *testing.T) {
+	peeking := func(build func(column *table.TextColumn) *table.TextColumn) *halogen.Resource[plaque, user] {
+		return panels.NewResource[plaque]().Policy(open[plaque]()).Table(func(p *plaque) *table.Table {
+			return table.New(build(table.NewRelationshipTextColumn(&p.Shelf, "name")))
+		})
+	}
+	whole := peeking((*table.TextColumn).Peek)
+	named := peeking(func(column *table.TextColumn) *table.TextColumn {
+		return column.PeekFunc(func(s *shelf) *infolist.Peek { return infolist.NewPeek(&s.Name).Named("dust") })
+	})
+	shown := shelves().Infolist(func(s *shelf) *infolist.Infolist { return infolist.New(infolist.NewTextEntry(&s.Name)) })
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(whole, shelves()))
+	if want := "the admin panel's plaques resource can't peek at the related record of shelf__name: the panel has no resource of halogen_test.shelf with an infolist"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+	if message := boot(t, halogen.NewPanel("admin", everyone).Resources(whole, shown)); strings.Contains(message, "can't peek") {
+		t.Errorf("a peek at a record that an infolist shows fails:\n%s", message)
+	}
+	message = boot(t, halogen.NewPanel("admin", everyone).Resources(named, shown))
+	if want := "can't peek at the related record of shelf__name: the infolist of the shelves resource has no entry of dust"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

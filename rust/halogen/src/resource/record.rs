@@ -1,5 +1,6 @@
 use std::any::{Any, type_name};
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
@@ -18,6 +19,8 @@ pub struct ErasedRecord<'a> {
     resource: Cow<'a, str>,
     // The values of the View page's sparkline entries, which queries of their own read beside the record.
     trends: Option<Arc<Map<String, Value>>>,
+    // The URLs of the peeks of the View page's relationship entries, by name.
+    peeks: Option<Arc<BTreeMap<&'static str, String>>>,
 }
 
 enum Held<'a> {
@@ -33,6 +36,7 @@ impl<'a> ErasedRecord<'a> {
             type_name: type_name::<M>(),
             resource: Cow::Borrowed(resource),
             trends: None,
+            peeks: None,
         }
     }
 
@@ -43,6 +47,7 @@ impl<'a> ErasedRecord<'a> {
             type_name: type_name::<M>(),
             resource: Cow::Owned(resource.into()),
             trends: None,
+            peeks: None,
         }
     }
 
@@ -68,6 +73,7 @@ impl<'a> ErasedRecord<'a> {
             type_name: self.type_name,
             resource: Cow::Borrowed(&self.resource),
             trends: self.trends.clone(),
+            peeks: self.peeks.clone(),
         }
     }
 
@@ -155,6 +161,16 @@ impl<'a> ErasedRecord<'a> {
         value.cloned().unwrap_or(Value::Null)
     }
 
+    pub(crate) fn with_peeks(mut self, peeks: BTreeMap<&'static str, String>) -> Self {
+        self.peeks = (!peeks.is_empty()).then(|| Arc::new(peeks));
+        self
+    }
+
+    // The URL of the peek of the entry `name`.
+    pub(crate) fn peek(&self, name: &str) -> Option<&str> {
+        self.peeks.as_ref()?.get(name).map(String::as_str)
+    }
+
     // The same record, as a record of the resource whose slug is `resource`.
     pub(crate) fn of_resource<'b>(&'b self, resource: &'b str) -> ErasedRecord<'b> {
         ErasedRecord {
@@ -162,6 +178,7 @@ impl<'a> ErasedRecord<'a> {
             type_name: self.type_name,
             resource: Cow::Borrowed(resource),
             trends: self.trends.clone(),
+            peeks: self.peeks.clone(),
         }
     }
 

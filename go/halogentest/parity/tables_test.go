@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest/conformance"
@@ -24,6 +25,7 @@ func init() {
 		"v1/progress-column.json":    progressColumn,
 		"v1/sparkline-column.json":   sparklineColumn,
 		"v1/cell-links.json":         cellLinks,
+		"v1/record-peek.json":        recordPeek,
 		"v1/column-details.json":     columnDetails,
 		"v1/filters.json":            filters,
 		"v1/table-pagination.json":   tablePagination,
@@ -221,6 +223,20 @@ func cellLinks(t testing.TB) []conformance.Parts {
 				table.NewTextColumn(&p.Title),
 				table.NewTextColumn(&p.Status).URLFunc(func(*post) string { return "" }).OpenURLInNewTab(),
 			)
+		}))},
+	}
+}
+
+func recordPeek(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewRelationshipTextColumn(&p.Author, "name").Label("Author").Peek(),
+			)
+		}))},
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(entries.NewRelationshipTextEntry(&s.Author, "name").Label("Author").Peek())
 		}))},
 	}
 }

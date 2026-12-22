@@ -237,7 +237,10 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewTextEntry(&m.Level).Labels(labelsOf(models.Levels, models.Level.Label)...),
 		entries.NewTextEntry(&m.StartsAt).Label(newsroom.Words.Label("meetups.starts")).DateTime().DateStyle(schema.DateStyleLong).Timezone(meetupZone),
 		entries.NewTextEntry(&m.EndsAt).Label(newsroom.Words.Label("meetups.ends")).Time().Timezone(meetupZone).Placeholder(newsroom.Words.Label("meetups.open_end")),
-		entries.NewRelationshipTextEntry(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Placeholder(newsroom.Words.Label("meetups.online_only")),
+		entries.NewRelationshipTextEntry(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Placeholder(newsroom.Words.Label("meetups.online_only")).
+			PeekFunc(func(v *models.Venue) *entries.Peek {
+				return entries.NewPeek(&v.Address, &v.City, &v.Capacity, &v.Phone)
+			}),
 		entries.NewIconEntry(&m.Online).Boolean().
 			Labels(table.ValueLabel(true, newsroom.Words.Label("meetups.streamed")), table.ValueLabel(false, newsroom.Words.Label("meetups.in_the_room_only"))),
 		entries.NewTextEntry(&m.Capacity).Numeric(0).Placeholder(newsroom.Words.Label("meetups.unlimited")),

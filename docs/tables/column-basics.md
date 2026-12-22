@@ -32,6 +32,7 @@ Give each column a heading and choose who can read its values.
 | Card roles | `card_title`, `card_description`, `card_badge`, `card_meta` | `CardTitle`, `CardDescription`, `CardBadge`, `CardMeta` | Choose the heading, second line, badge and facts at the foot. |
 | Cell link | `url_with`, `open_url_in_new_tab` | `URLFunc`, `OpenURLInNewTab` | Link a text or icon cell per record and optionally open another tab. |
 | Related record | `url_to_related` | `URLToRelated` | Link a relationship’s text to the related resource. |
+| Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | Show more of a related record in a card beside its text. |
 
 ### Headings and queries
 
@@ -126,3 +127,15 @@ Use a relationship to one record with a registered resource. For a belongs-to re
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/19]
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/19]{meta='title="admin/orders.go"'}
+
+### Peek at a related record [#peek]
+
+A card shows what the reader would otherwise open the related page for. Resting the pointer or the keyboard’s focus on the value opens it, and so does pressing the value or, beside a link, its button.
+
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/peek]
+
+::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/peek]{meta='title="admin/orders.go"'}
+
+The card draws entries of the [infolist](../infolists/index.md) on the related resource, with their labels and access. :rust[`peek`]:go[`Peek`] takes those outside [lazy sections](../infolists/index.md), and :rust[`peek_with`]:go[`PeekFunc`] names them in order: a field, a :rust[`relationship`]:go[`Relationship`] or a :rust[`named`]:go[`Named`] computed entry.
+
+It loads as it first opens and stays until the page’s data changes. The related policy’s :rust[`view`]:go[`View`] and query scope decide each card, so a reader without access sees the text alone.

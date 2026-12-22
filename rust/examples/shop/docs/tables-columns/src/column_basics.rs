@@ -322,3 +322,22 @@ pub mod url_to_related {
         ))
     }
 }
+
+pub mod peek {
+    use crate::models::*;
+    use halogen::table::*;
+    fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            //#region tables/column-basics/peek
+            TextColumn::relationship(Order::customer, Customer::name).peek_with(
+                |customer| {
+                    customer
+                        .entry(Customer::email)
+                        .entry(Customer::phone)
+                        .entry(Customer::country)
+                },
+            ),
+            //#endregion tables/column-basics/peek
+        ))
+    }
+}

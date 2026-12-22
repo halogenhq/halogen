@@ -64,8 +64,9 @@ pub struct EntryAction {
 /// name. A lazy section of an infolist loads its entries' states as one prop.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct EntryStates {
-    /// The entries' values, by entry name, with their content locales and maximums under
-    /// [`RECORD_LOCALES`](crate::RECORD_LOCALES) and [`MAX_VALUES`](crate::MAX_VALUES).
+    /// The entries' values, by entry name, with their content locales and maximums,
+    /// and their peeks, under [`RECORD_LOCALES`](crate::RECORD_LOCALES),
+    /// [`MAX_VALUES`](crate::MAX_VALUES) and [`PEEKS`](crate::PEEKS).
     pub values: Map<String, Value>,
     /// The URLs that the entries link to, by entry name.
     pub urls: BTreeMap<String, String>,

@@ -33,6 +33,16 @@ pub(super) fn entry_relation(entry: &EntryRelation) -> TokenStream {
                     ::halogen::json::to_value(model.#relation.try_loaded()).map_or(Value::Null, ::halogen::macro_support::to_wire)
                 },
             )
+            .relates_one({
+                #[allow(unused_imports)]
+                use ::halogen::macro_support::{RelatedTitle, RelatesOne as _, RelatesSeveral as _};
+                (&&RelatedTitle::new(
+                    ResourceModel::#relation,
+                    |record: &ResourceModel| &record.#relation,
+                    #model::#column,
+                ))
+                    .relates_one()
+            })
         ),
         _ => quote_spanned!(span=>
             ::halogen::entries::EntryRelation::records(

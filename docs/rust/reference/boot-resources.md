@@ -237,7 +237,7 @@ Remove `create_option_form`, `create_option_form_with` and `edit_option_form` fr
 ProductResource's record page `actions` takes the path of one of the record's own routes: give it another slug
 ```
 
-A record's own routes take `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients` under its key. Give the page another slug, such as `stock`.
+A record's own routes take `create`, `edit`, `action-modal`, `expansion`, `record-view`, `peek`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients` under its key. Give the page another slug, such as `stock`.
 
 ### A record page's form that sends no state
 
@@ -483,7 +483,7 @@ Choose a billing slug that no resource or page takes.
 OrderItemResource's slug `create` is one of its parent record's own routes: give it another
 ```
 
-Choose a slug outside the parent record's own routes, such as `items`: `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients`.
+Choose a slug outside the parent record's own routes, such as `items`: `create`, `edit`, `action-modal`, `expansion`, `record-view`, `peek`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients`.
 
 ### A nested resource under a nested resource
 

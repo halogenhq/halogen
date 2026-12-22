@@ -98,6 +98,20 @@ halogen: the admin panel's orders resource: its customer__name column can't link
 
 Register `Customers()` in the panel, or link the cell with [`URLFunc`](../../tables/column-basics.md#url_with). On a column that shows no relationship, `URLToRelated` fails with `the number column shows no related record that URLToRelated can link to: show one with NewRelationshipTextColumn, or link with URLFunc`.
 
+### A cell that can't peek at its related record
+
+```text
+halogen: the admin panel's orders resource can't peek at the related record of customer__name: the panel has no resource of models.Customer with an infolist, or only one nested under a parent record. Add an Infolist to the model's resource, whose entries the peek shows, or drop Peek
+```
+
+A [peek](../../tables/column-basics.md#peek) draws the related resource's infolist, so `Customers()` needs one and a place in the panel outside any parent. The same check covers an infolist's entries. An entry that `PeekFunc` chooses must be in that infolist:
+
+```text
+halogen: the admin panel's orders resource can't peek at the related record of customer__name: the infolist of the customers resource has no entry of notes: add it there, or choose another
+```
+
+A relationship to several records fails with `the items__quantity column can't peek at its related record: the items relationship relates several records. Peek from a relationship to one record, or drop Peek`.
+
 ### An empty-state action absent from the header
 
 ```text

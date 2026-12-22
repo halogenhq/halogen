@@ -9,7 +9,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use super::relation::{aggregate_key, column_of, related_column};
-use super::{EntryBase, EntryRelationSpec, EntrySpec, entry, entry_component, form_entry};
+use super::spec::EntryPeek;
+use super::{EntryBase, EntryRelationSpec, EntrySpec, Peek, PeekSpec, entry, entry_component, form_entry};
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::{self, CatalogLabels, Label};
@@ -62,6 +63,7 @@ struct TextEntrySpec {
     rendering: Option<Rendering>,
     attachments: Option<FileStorage>,
     loader: Option<Loader>,
+    peek: Option<EntryPeek>,
 }
 
 /// Reads the value of the record whose key the entry's state holds.
@@ -188,6 +190,27 @@ impl<M, V> TextEntry<M, V, Related> {
     {
         Self::of(EntryBase::new(column.name()), Some((TypeId::of::<R>(), column.name())))
     }
+
+    /// Shows more of the related record in a card, which hovering or focusing the value opens, and
+    /// pressing it: the entries of the infolist of its model's resource, outside its lazy sections. The
+    /// card loads as it first opens, as that resource's View page would: under its `query` and its
+    /// policy's `view`, without which the entry has no card, and with the entries that the infolist
+    /// shows the user. The panel checks at boot that the relation relates one record and that the
+    /// related model has a resource with an infolist.
+    pub fn peek(self) -> Self {
+        self.peeking(PeekSpec::default())
+    }
+
+    /// [`peek`](Self::peek), with the entries of the infolist that `choose` names, in its order, as in
+    /// `peek_with(|peek| peek.entry(Post::title).relationship(Post::user, User::name))`.
+    pub fn peek_with<N: 'static>(self, choose: impl FnOnce(Peek<N>) -> Peek<N>) -> Self {
+        self.peeking(PeekSpec::choosing(choose))
+    }
+
+    fn peeking(mut self, spec: PeekSpec) -> Self {
+        self.spec.peek = Some(EntryPeek::new(spec));
+        self
+    }
 }
 
 impl<M> TextEntry<M, i64, Counted> {
@@ -261,6 +284,7 @@ impl<M, V, S> TextEntry<M, V, S> {
                 rendering: None,
                 attachments: None,
                 loader: None,
+                peek: None,
             },
             model: PhantomData,
         }
@@ -861,14 +885,22 @@ impl EntrySpec for TextEntrySpec {
         let Some((relation, column)) = self.relation else {
             return;
         };
-        let Some((key, related)) = related_column(relations, relation, column) else {
+        let Some(shown) = related_column(relations, relation, column) else {
             panic!(
                 "an infolist can't name the relationship entry of `{column}`: write its relation as a path, as in \
                  `TextEntry::relationship(Post::user, User::name)`, in the `infolist()` of a `#[halogen::resource]`"
             );
         };
-        self.entry.set_name(key);
-        self.entry.set_state(related.map(move |value| column_of(value, column)));
+        self.entry.set_name(shown.key);
+        if let Some(peek) = &mut self.peek {
+            peek.bind(&shown);
+        }
+        self.entry
+            .set_state(shown.related.map(move |value| column_of(value, column)));
+    }
+
+    fn peek(&self) -> Option<&EntryPeek> {
+        self.peek.as_ref()
     }
 
     fn relation(&self) -> Option<TypeId> {

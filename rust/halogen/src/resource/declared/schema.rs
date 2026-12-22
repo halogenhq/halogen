@@ -19,6 +19,7 @@ use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
 use crate::relation_manager::RelationManager;
 use crate::resource::engine::model::ModelFacts;
 use crate::resource::engine::options::offer_related;
+use crate::resource::engine::relations::{RelatedPeek, related_links, related_peeks};
 use crate::resource::{
     BoxFuture, ErasedRecord, Exposure, LensSpec, PageHeader, PageHeaders, RecordLessPage, ResourceAbility,
     ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, index_attributes,
@@ -143,9 +144,32 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
 
     fn related_links(&self) -> Vec<(&'static str, TypeId)> {
         match self.parts.model {
-            Some(model) => crate::resource::engine::relations::related_links(self.table(), model),
+            Some(model) => related_links(self.table(), model),
             None => Vec::new(),
         }
+    }
+
+    fn peeks(&self) -> Vec<RelatedPeek<'_>> {
+        let Some(model) = self.parts.model else {
+            return Vec::new();
+        };
+        let relations = &self.parts.facts.entry_relations;
+        // A lens shows its own table, and the resource's infolist.
+        let infolist = self.parts.infolist.iter().filter(|_| self.shown_lens().is_none());
+        let entries = infolist
+            .flat_map(InfolistSpec::peeks)
+            .filter_map(|(shown, relation, peek)| {
+                let (_, model) = relations.iter().find(|(name, _)| *name == relation)?;
+                Some(RelatedPeek {
+                    name: shown.entry.base().name(),
+                    relates_one: peek.relates_one,
+                    model: *model,
+                    peek: &peek.spec,
+                })
+            });
+        let mut peeks = related_peeks(self.table(), model);
+        peeks.extend(entries);
+        peeks
     }
 
     fn declared(&self) -> schema::Resource {

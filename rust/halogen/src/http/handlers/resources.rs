@@ -859,6 +859,44 @@ pub(crate) async fn record_view<U: PanelUser, I: PanelId>(
     Ok(super::uncached(view))
 }
 
+// The View page's infolist as the user sees it on the record, narrowed to what the card shows.
+pub(crate) async fn peek<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let resource = panel.resource_at(&user, &slug).await?;
+    let infolist = resource.schema().infolist();
+    let infolist = infolist.filter(|_| resource.authorization().has_view_page());
+    let infolist = infolist.ok_or_else(|| laravel::abort(404))?;
+    let related = panel.entry_resources(&*resource);
+    let mut seen = resource.reads().view_record(Some(&user), &key, &related).await?;
+    let query = form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes());
+    let chosen: Vec<String> = query
+        .filter(|(name, _)| name == "entries[]")
+        .map(|(_, entry)| entry.into_owned())
+        .collect();
+    let access = seen.infolist().cloned().unwrap_or_default();
+    let peeked = infolist.peeked(&access, (!chosen.is_empty()).then_some(&chosen));
+    let mut states = schema::EntryStates::default();
+    if let Value::Object(values) = seen.take_values() {
+        peeked.add_states(&mut states, values, seen.take_entry_urls());
+    }
+    for section in &peeked.sections {
+        let loaded = resource
+            .reads()
+            .lazy_entries(Some(&user), &key, section, &related)
+            .await?;
+        peeked.add_states(&mut states, loaded.values, loaded.urls);
+    }
+    Ok(super::uncached(schema::props::RecordPeek {
+        icon_nodes: icon_nodes::of(&peeked.schema),
+        infolist: peeked.schema,
+        states,
+    }))
+}
+
 pub(crate) async fn member_record_view<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,

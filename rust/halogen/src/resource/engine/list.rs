@@ -183,7 +183,7 @@ pub(super) async fn model_page(
 }
 
 // Each cell of a `url_to_related` column that shows its related record links to the page of it that the viewer may open,
-// through the related model's resource.
+// and each of a `peek` column to what answers its peek, through the related model's resource.
 async fn link_related_cells(
     engine: &dyn ResourceEngine,
     model: &ModelFacts,
@@ -191,7 +191,10 @@ async fn link_related_cells(
     records: &Records,
     rows: &mut [Value],
 ) -> laravel::Result<()> {
-    for column in table.iter_columns().filter(|column| column.links_related()) {
+    for column in table
+        .iter_columns()
+        .filter(|column| column.links_related() || column.peek().is_some())
+    {
         let name = column.name();
         let Some((_, relation, _)) = model.related_column(name) else {
             continue;
@@ -200,19 +203,29 @@ async fn link_related_cells(
             .iter(engine.slug())
             .map(|record| model.related_key(&record, name))
             .collect::<laravel::Result<Vec<Value>>>()?;
-        let links = engine.viewer().record_links(relation.related, &keys).await?;
-        for (row, link) in rows.iter_mut().zip(links) {
-            let (Some(link), Some(row)) = (link, row.as_object_mut()) else {
-                continue;
-            };
-            if row.get(name).is_none_or(Value::is_null) {
-                continue;
-            }
-            let cells = row.entry(CELL_STATES).or_insert_with(|| Value::Object(Map::new()));
-            cells[name]["url"] = Value::String(link);
+        if column.links_related() {
+            let links = engine.viewer().record_links(relation.related, &keys).await?;
+            set_in_cells(rows, name, "url", links);
+        }
+        if let Some(peek) = column.peek() {
+            let peeks = engine.viewer().peek_links(relation.related, peek, &keys).await?;
+            set_in_cells(rows, name, "peek", peeks);
         }
     }
     Ok(())
+}
+
+fn set_in_cells(rows: &mut [Value], column: &str, prop: &str, urls: Vec<Option<String>>) {
+    for (row, url) in rows.iter_mut().zip(urls) {
+        let (Some(url), Some(row)) = (url, row.as_object_mut()) else {
+            continue;
+        };
+        if row.get(column).is_none_or(Value::is_null) {
+            continue;
+        }
+        let cells = row.entry(CELL_STATES).or_insert_with(|| Value::Object(Map::new()));
+        cells[column][prop] = Value::String(url);
+    }
 }
 
 // `query` as the server reads it for `table`: without its search when the browser searches the records of a client-side

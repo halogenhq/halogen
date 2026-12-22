@@ -604,6 +604,9 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.link != nil {
 			table.RelatedLinks = append(table.RelatedLinks, *column.link)
 		}
+		if column.peek != nil {
+			table.RelatedPeeks = append(table.RelatedPeeks, *column.peek)
+		}
 		if column.action != nil {
 			table.ClickActions = append(table.ClickActions, bind.ClickAction{Column: column.base.Name, Type: column.action})
 		}

@@ -2366,6 +2366,10 @@
                     "description": "The words of the cell's value where the column's own options don't hold them, as the title\nof the related record that a relationship select column's value keys.",
                     "type": "string"
                 },
+                "peek": {
+                    "description": "The URL that answers the `RecordPeek` of the cell's related record, which a card beside the value\nshows. Absent where the user may not view the record.",
+                    "type": "string"
+                },
                 "tooltip": {
                     "description": "The text shown on hover or focus of the cell.",
                     "type": "string"
@@ -4116,7 +4120,7 @@
                 },
                 "values": {
                     "additionalProperties": true,
-                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, and under `$maxValues` the maximum of each progress\nentry that has the record's own, as a record's `$locales` and `$maxValues`.",
+                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, under `$maxValues` the maximum of each progress\nentry that has the record's own, and under `$peeks` the peek of each entry that has one, as a record's\n`$locales`, `$maxValues` and `$peeks`.",
                     "type": "object"
                 }
             },

@@ -6095,6 +6095,26 @@ export interface OauthServer {
     url: string;
 }
 /**
+ * What a cell or an entry of a relationship shows of its related record in a card, `GET {resource}/{key}/peek`, under the policy's `view`: the infolist of the record's View page with the entries that `entries[]` names, in their order, or else with every entry outside a lazy section.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "RecordPeek".
+ */
+export interface RecordPeek {
+    /**
+     * The drawings of the icons that the infolist names. Absent without one.
+     */
+    iconNodes?: IconNodes;
+    /**
+     * The entries, as the user may see them on the record, without an action.
+     */
+    infolist: Infolist;
+    /**
+     * What the entries show.
+     */
+    states: EntryStates;
+}
+/**
  * What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -6941,6 +6961,12 @@ export interface ResourceRecord {
      */
     $maxValues?: {
         [k: string]: number | string;
+    };
+    /**
+     * The URL that answers the `RecordPeek` of the related record of each entry that peeks at it, by name. A record that the user may not view isn't among them.
+     */
+    $peeks?: {
+        [k: string]: string;
     };
     /**
      * What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.
@@ -12735,8 +12761,9 @@ export interface EntryStates {
     };
     /**
      * The entries' values, by entry name, under `$locales` the content locale that gave each translatable
-     * entry's value where the shown locale had none, and under `$maxValues` the maximum of each progress
-     * entry that has the record's own, as a record's `$locales` and `$maxValues`.
+     * entry's value where the shown locale had none, under `$maxValues` the maximum of each progress
+     * entry that has the record's own, and under `$peeks` the peek of each entry that has one, as a record's
+     * `$locales`, `$maxValues` and `$peeks`.
      */
     values: {
         [k: string]: unknown;
@@ -13036,6 +13063,11 @@ export interface CellState {
      * of the related record that a relationship select column's value keys.
      */
     label?: string;
+    /**
+     * The URL that answers the `RecordPeek` of the cell's related record, which a card beside the value
+     * shows. Absent where the user may not view the record.
+     */
+    peek?: string;
     /**
      * The text shown on hover or focus of the cell.
      */

@@ -13,6 +13,7 @@ mod icon_entry;
 mod image_entry;
 pub(crate) mod infolist;
 mod key_value_entry;
+mod peek;
 mod progress_entry;
 pub(crate) mod relation;
 mod repeatable_entry;
@@ -27,13 +28,15 @@ pub use image_entry::ImageEntry;
 pub use infolist::{Infolist, InfolistAccess, InfolistComponent};
 pub(crate) use infolist::{InfolistComponentSpec, InfolistEntry, InfolistLayout, InfolistSpec};
 pub use key_value_entry::KeyValueEntry;
+pub use peek::Peek;
+pub use peek::PeekSpec;
 pub use progress_entry::ProgressEntry;
 pub use relation::EntryRelation;
 pub(crate) use relation::EntryRelationSpec;
 pub use repeatable_entry::{EntryItems, MAX_ITEMS_FOR_PROCESSING, RepeatableEntry, TableColumn};
 pub use sparkline_entry::SparklineEntry;
 pub(crate) use spec::{
-    EntryBase, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states, translate_states,
+    EntryBase, EntryPeek, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states, translate_states,
 };
 pub use text_entry::{EntryList, TextEntry};
 

@@ -506,6 +506,18 @@ func (c *column[C]) relatedLink(probe *bind.Probe, name string) (*bind.RelatedLi
 	return &bind.RelatedLink{Name: name, Model: relation.Related, Index: relation.Index}, nil
 }
 
+func (c *column[C]) relatedPeek(probe *bind.Probe, peek *bind.Peek, name string) (*bind.RelatedPeek, error) {
+	if c.kind != kindRelated {
+		return nil, fmt.Errorf("the %s column shows no related record that Peek can open: show one with NewRelationshipTextColumn, or drop Peek", name)
+	}
+	relation, err := probe.Relation(c.ptr)
+	if err != nil {
+		return nil, err
+	}
+
+	return peek.Bind(probe, relation, "the "+name+" column", name)
+}
+
 func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
 	if c.model != probe.Type() {
 		return source{}, fmt.Errorf("the %s column computes its value from a *%s, but the table lists %s: write its function over *%s", c.name, c.model.Name(), probe.Model(), probe.Model())
@@ -598,6 +610,8 @@ type bound struct {
 	maximum *bind.Maximum
 	// What links each record's cell to its related record.
 	link *bind.RelatedLink
+	// What its cells show of the related record in a card.
+	peek *bind.RelatedPeek
 	// The type of the record action that a click on the cell runs, which the resource checks it offers.
 	action reflect.Type
 	// What a write of the column's cell checks.

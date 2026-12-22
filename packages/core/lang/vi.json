@@ -566,6 +566,9 @@
     "imports.columns.example": "ví dụ :example",
     "imports.progress": "Nhập :label",
 
+    "peek.open": "Xem thêm về :label",
+    "peek.loading": "Đang tải…",
+    "peek.failed": "Không tải được nội dung này.",
     "relation_managers.label": "Bản ghi liên quan",
     "relation_managers.failed": "Không tải được bản ghi.",
     "relation_managers.close": "Đóng",

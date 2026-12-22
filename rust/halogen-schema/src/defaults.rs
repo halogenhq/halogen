@@ -401,6 +401,7 @@ fn checked() -> Vec<Checked> {
         props::RecordNavigation,
         props::RecordUrls,
         props::RecordVersions,
+        props::RecordPeek,
         props::RecordView,
         props::RegisteredPasskey,
         props::RelationManagerTab,

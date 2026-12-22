@@ -15,6 +15,7 @@ use super::tab::TabSpec;
 use super::{ColumnSpec, FilterSpec, MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TableSpec};
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ComponentAbility;
+use crate::entries::PeekSpec;
 use crate::form::{OPTIONS_LIMIT, json_schema};
 use crate::icon_nodes;
 use crate::panel::AbilityList;
@@ -75,6 +76,13 @@ impl TableSpec {
             .map(|column| column.column())
             .filter(|column| column.links_related())
             .map(Column::name)
+    }
+
+    // Those whose cells peek at their related record, whether a user sees them or not.
+    pub(crate) fn peek_columns(&self) -> impl Iterator<Item = (&'static str, &PeekSpec)> {
+        self.columns
+            .iter()
+            .filter_map(|column| Some((column.column().name(), column.column().peek()?)))
     }
 
     /// The columns the table shows.

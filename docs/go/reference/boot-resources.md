@@ -286,7 +286,7 @@ Drop the setters from the select, which still searches its options as the user t
 halogen: the admin panel's products resource: its record page "Actions" has the slug actions, which a record's own path takes: give it another with Slug
 ```
 
-A record's own paths take `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients` under its key. Give the page another slug, such as `stock`. A relation page of the sub-navigation at one of them fails with `its relation page uses a reserved slug`.
+A record's own paths take `create`, `edit`, `action-modal`, `expansion`, `record-view`, `peek`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients` under its key. Give the page another slug, such as `stock`. A relation page of the sub-navigation at one of them fails with `its relation page uses a reserved slug`.
 
 ### A record page's form that sends no state
 
@@ -532,7 +532,7 @@ Choose a billing slug that no resource or page takes.
 halogen: the admin panel's create resource has the slug create, which a record's own path takes under its parent: give it another with Slug
 ```
 
-Choose a slug outside the parent record's own paths, `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients`, such as `items`. Two resources nested under one parent can't share a slug either.
+Choose a slug outside the parent record's own paths, `create`, `edit`, `action-modal`, `expansion`, `record-view`, `peek`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients`, such as `items`. Two resources nested under one parent can't share a slug either.
 
 ### A nested resource under a nested resource
 

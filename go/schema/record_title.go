@@ -15,3 +15,8 @@ const RecordLocales = "$locales"
 // entry states carry what fills the bar of each progress column or entry whose
 // maximum is the record's own, by name.
 const MaxValues = "$maxValues"
+
+// Peeks is the key under which a record or an infolist's entry states carry
+// the URL that answers the [RecordPeek] of the related record of each entry
+// that peeks at it, by name.
+const Peeks = "$peeks"

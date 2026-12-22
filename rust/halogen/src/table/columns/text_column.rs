@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::{CellStates, Loader, keyed_loader, related_loader};
 use crate::action::ActionName;
+use crate::entries::{Peek, PeekSpec};
 use crate::form::fields::rich_editor::sanitize_html;
 use crate::form::{self, List, RelatedValue};
 use crate::i18n::{self, CatalogLabels, Label};
@@ -397,6 +398,24 @@ impl<M, V> TextColumn<M, V, Related> {
     pub fn url_to_related(mut self) -> Self {
         self.spec.cells.url = None;
         self.spec.column.set_links_related(true);
+        self
+    }
+
+    /// Shows more of the related record in a card, which hovering or focusing the cell's value opens,
+    /// and pressing it: the entries of the infolist of its model's resource, outside its lazy sections.
+    /// The card loads as it first opens, as that resource's View page would: under its `query` and its
+    /// policy's `view`, without which the cell has no card, and with the entries that the infolist shows
+    /// the user. The relation must relate one record, and the related model must have a resource with an
+    /// infolist, which the panel checks at boot. One `in (..)` query reads a page's related records.
+    pub fn peek(mut self) -> Self {
+        self.spec.column.set_peek(PeekSpec::default());
+        self
+    }
+
+    /// [`peek`](Self::peek), with the entries of the infolist that `choose` names, in its order, as in
+    /// `peek_with(|peek| peek.entry(Post::title).relationship(Post::user, User::name))`.
+    pub fn peek_with<N: 'static>(mut self, choose: impl FnOnce(Peek<N>) -> Peek<N>) -> Self {
+        self.spec.column.set_peek(PeekSpec::choosing(choose));
         self
     }
 

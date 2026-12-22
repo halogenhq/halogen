@@ -92,6 +92,18 @@ type InfolistBinding func(probe *Probe) (Infolist, error)
 // BindInfolist binds the infolist over probe.
 func (b InfolistBinding) BindInfolist(probe *Probe) (Infolist, error) { return b(probe) }
 
+// PeekBinder is the choice of a peek's entries, which binds over the probe of
+// the related model.
+type PeekBinder interface {
+	BindPeek(probe *Probe) ([]string, error)
+}
+
+// PeekBinding is a builder's PeekBinder, which returns the entries' names.
+type PeekBinding func(probe *Probe) ([]string, error)
+
+// BindPeek binds the choice over probe.
+func (b PeekBinding) BindPeek(probe *Probe) ([]string, error) { return b(probe) }
+
 // InfolistLayoutBinding binds a form's components as an infolist's, laid
 // out in columns, which what names in a problem.
 type InfolistLayoutBinding func(probe *Probe, what string, columns schema.Responsive[int]) (Infolist, error)

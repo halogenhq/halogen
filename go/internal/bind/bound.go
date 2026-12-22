@@ -535,6 +535,9 @@ type Table struct {
 	// RelatedLinks are the columns whose cells link to the record that their
 	// relationship relates to each record.
 	RelatedLinks []RelatedLink
+	// RelatedPeeks are the columns whose cells peek at the record that their
+	// relationship relates to each record.
+	RelatedPeeks []RelatedPeek
 	// ClickActions are the record actions that a click on a column's cell
 	// runs, which the resource checks it offers.
 	ClickActions []ClickAction
@@ -769,6 +772,7 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
 	narrowed.HideMaximums(out)
 	narrowed.RelatedLinks = slices.DeleteFunc(slices.Clone(t.RelatedLinks), func(link RelatedLink) bool { return out(link.Name) })
+	narrowed.RelatedPeeks = slices.DeleteFunc(slices.Clone(t.RelatedPeeks), func(peek RelatedPeek) bool { return out(peek.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
 	narrowed.Editable = maps.Clone(t.Editable)
 	narrowed.Summaries = maps.Clone(t.Summaries)

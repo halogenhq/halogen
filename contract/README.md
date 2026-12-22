@@ -125,6 +125,14 @@ A link from a list to a record’s Edit or View page carries the list’s query 
 
 The backend reads `list` as it reads the list’s own address, with the same limits and for the same user. Such a page has the optional prop `recordNavigation`, which a renderer asks for once the page shows. A renderer leaves the key out for a resource `withoutRecordNavigation`, keeps it on the links to the record’s other pages, and sends it with a save, whose redirect back to the record keeps it. An address with a query of its own, such as a signed one, stays as it is.
 
+## Peek at a related record
+
+| Key | What it holds |
+|---|---|
+| `entries[]` | On `GET {resource}/{key}/peek`, the names of the infolist’s entries that the card shows, in order. Without the key, it shows every entry outside a lazy section. A name that the infolist lacks or hides from the user is left out. |
+
+The backend writes the address that a cell or an entry carries as its peek, and a renderer sends it as it is.
+
 ## Open an action from a link
 
 A page’s address opens the modal of an action that the page shows, as the link of a notification or of an AI client does. Its keys sit beside the table’s.

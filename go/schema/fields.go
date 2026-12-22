@@ -27,6 +27,9 @@ type CellState struct {
 	Disabled *bool `json:"disabled,omitzero"`
 	// Icon is the icon of the cell's value.
 	Icon Icon `json:"icon,omitzero"`
+	// Peek is the URL that answers the [RecordPeek] of the cell's related record, which a card beside
+	// the value shows. Absent where the user may not view the record.
+	Peek *string `json:"peek,omitzero"`
 	// Tooltip is the text shown on hover or focus of the cell.
 	Tooltip *string `json:"tooltip,omitzero"`
 	// URL is the URL that the cell's value links to, in place of the row's link.

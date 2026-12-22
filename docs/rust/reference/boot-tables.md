@@ -84,6 +84,20 @@ the `orders` resource can't link `customer__name` to its related record: the pan
 
 Register `CustomerResource` in the panel, or link the cell with [`url_with`](../../tables/column-basics.md#url_with).
 
+### A cell that can't peek at its related record
+
+```text
+the `orders` resource can't peek at the related record of `customer__name`: the panel has no resource of its model with an infolist, or only one nested under a parent record. Add an `infolist()` to the model's resource, whose entries the peek shows, or drop the peek
+```
+
+A [peek](../../tables/column-basics.md#peek) draws the related resource's infolist, so `CustomerResource` needs one and a place in the panel outside any parent. The same check covers an infolist's entries. An entry that `peek_with` chooses must be in that infolist:
+
+```text
+the `orders` resource can't peek at the related record of `customer__name`: the infolist of the `customers` resource has no entry of `notes`: add it there, or choose another
+```
+
+A relation to several records fails with `its relation relates several records. Peek from a relation to one record, or drop the peek`.
+
 ### An empty-state action absent from the header
 
 ```text

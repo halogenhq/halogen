@@ -203,7 +203,12 @@ func (r *resource) statesOf(ctx context.Context, record any, all []bind.Entry, h
 		}
 	}
 
-	return entryStates(ctx, record, bind.WithoutMaximums(shown, func(column string) bool { return hidden[column] }))
+	states, err := entryStates(ctx, record, bind.WithoutMaximums(shown, func(column string) bool { return hidden[column] }))
+	if err != nil {
+		return states, err
+	}
+
+	return states, writePeeks(ctx, states.Values, shown, record)
 }
 
 // Whether a VisibleFunc of entries reads the record, so that what they show of its relationships loads first.

@@ -2717,6 +2717,22 @@ fn cell_links() -> Vec<Built> {
     vec![Built::table(table)]
 }
 
+fn record_peek() -> Vec<Built> {
+    let table =
+        Table::<Post>::with_relation_keys([RelationKey::new(author, RelationValue::Column("name"), "author__name")])
+            .columns((
+                TextColumn::new(Post::title),
+                TextColumn::relationship(author, Staff::name).label("Author").peek(),
+            ))
+            .to_schema();
+    let infolist = Infolist::with_relations([EntryRelation::column(author, Staff::name, "author__name", no_author)])
+        .components((TextEntry::relationship(author, Staff::name)
+            .label("Author")
+            .peek_with(|peek| peek.entry(Staff::name)),))
+        .to_schema();
+    vec![Built::table(table), Built::infolist(infolist)]
+}
+
 fn saved_views() -> Vec<Built> {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::title), TextColumn::new(Post::status).sortable()))
@@ -3481,5 +3497,6 @@ pub fn declarations() -> Vec<Declaration> {
         ("custom-colors", custom_colors),
         ("select-column-relationship", select_column_relationship),
         ("cell-links", cell_links),
+        ("record-peek", record_peek),
     ]
 }
