@@ -80,6 +80,10 @@ pub trait HasPasskeys: Authenticatable + Sized {
     /// The user who holds the passkey whose credential ID is `id`, in WebAuthn's unpadded base64url,
     /// which a passkey sign-in finds its user by.
     fn find_for_passkey_login(id: String) -> impl Future<Output = laravel::Result<Option<Self>>> + Send;
+
+    /// The user's type in the authenticator, their table's name, which tells them from a user of another
+    /// type with the same ID. A passkey signs its user in only while it stays the same.
+    fn passkey_user_type() -> &'static str;
 }
 
 /// A panel's passkey authentication: the user answers the challenge with one of their passkeys.
@@ -113,7 +117,7 @@ impl<U: HasPasskeys> PasskeyAuthentication<U> {
     /// Fails when the application's URL has no host, or the ceremony's state can't be cached.
     pub async fn start_registration(&self, challenge: Challenge<'_, U>) -> laravel::Result<Value> {
         let user = challenge.user;
-        let handle = user_handle(user)?;
+        let [handle, _] = user_handles(user)?;
         let existing = user
             .passkeys()
             .iter()
@@ -284,7 +288,7 @@ impl<U: HasPasskeys> PasskeyAuthentication<U> {
             return Ok(None);
         };
         // The handle that the authenticator keeps names the user it made the passkey for.
-        if user_handle(&user)? != handle {
+        if !user_handles(&user)?.contains(&handle) {
             return Ok(None);
         }
         let Some(passkey) = user
@@ -362,12 +366,17 @@ fn relying_party() -> laravel::Result<Webauthn> {
         .map_err(|error| laravel::Error::msg(error.to_string()))
 }
 
-// The same for each of the user's passkeys, since an authenticator keeps one passkey for each handle.
-fn user_handle<U: Authenticatable>(user: &U) -> laravel::Result<Uuid> {
-    Ok(Uuid::new_v5(
-        &USER_HANDLES,
-        serde_json::to_string(&user.auth_id())?.as_bytes(),
+// The handle of a user's passkeys, then the one that Halogen 0.5 gave them. An authenticator keeps one passkey for each
+// handle, so users of two types with the same ID need two.
+fn user_handles<U: HasPasskeys>(user: &U) -> laravel::Result<[Uuid; 2]> {
+    Ok(handles_of(
+        U::passkey_user_type(),
+        &serde_json::to_string(&user.auth_id())?,
     ))
+}
+
+fn handles_of(user_type: &str, id: &str) -> [Uuid; 2] {
+    [format!("{user_type}\0{id}").as_str(), id].map(|name| Uuid::new_v5(&USER_HANDLES, name.as_bytes()))
 }
 
 // A hash, so that the cache never holds the session's ID.
@@ -395,4 +404,26 @@ async fn take_state<T: DeserializeOwned, U: Authenticatable>(
     ceremony: &str,
 ) -> laravel::Result<Option<T>> {
     take(&challenge.cache_key(&format!("passkey.{ceremony}"))?).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn users_of_two_types_with_one_id_have_two_handles() {
+        assert_ne!(handles_of("users", "1")[0], handles_of("customers", "1")[0]);
+    }
+
+    #[test]
+    fn a_users_handles_never_change() {
+        let handles = handles_of("users", "1").map(|handle| handle.to_string());
+        assert_eq!(
+            handles,
+            [
+                "0d775fcd-5adc-5126-8b33-5b0a4624e274",
+                "dd79289b-13f6-54d7-bed4-e7fbb4494844"
+            ]
+        );
+    }
 }

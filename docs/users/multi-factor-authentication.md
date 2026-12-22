@@ -132,7 +132,7 @@ Users may add several, such as one for their laptop and one for their phone, and
 Browsers only allow passkeys over HTTPS or on `localhost`. Set `APP_URL` to the address where your team opens the panel. :rust[Passkeys also need Halogen's `passkeys` feature, which is on by default.]
 
 :::warning
-A passkey belongs to the host in `APP_URL`. If you move your panel to another host, the old passkeys stop working. Give your users another factor before you move.
+A passkey belongs to the host in `APP_URL`. If you move your panel to another host, the old passkeys stop working. The same happens if you rename the table of your users. Give your users another factor before you do either.
 :::
 
 ### Signing in without a password [#sign-in-with-a-passkey]

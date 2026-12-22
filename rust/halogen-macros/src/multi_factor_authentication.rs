@@ -363,6 +363,10 @@ pub(crate) fn expand_passkeys(input: DeriveInput) -> syn::Result<TokenStream> {
                 }
             }
 
+            fn passkey_user_type() -> &'static str {
+                <Self as ::laravel::model::Model>::META.table
+            }
+
             #find
         }
     })
