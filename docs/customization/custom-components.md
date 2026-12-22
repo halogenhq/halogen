@@ -453,7 +453,7 @@ When the user [replicates a record](../actions/built-in-actions.md), the copy st
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/tag_slugs.go#extending/custom-components/related-replicate]{meta='title="admin/tag_slugs.go"'}
 
-The person who writes the action can still leave the value out, with :rust[`excluded_attributes`]:go[`ExcludedAttributes`]. Your method isn't called then.
+The person who writes the action can still leave the value out, with :rust[`excluded_attributes`]:go[`ExcludedAttributes`]. Your method isn't called then, or when the user may not see or change the field.
 
 An [import](../resources/importing.md) reads the value from one cell of a file. :rust[Set `IMPORTS` to `true` and implement `import`]:go[Implement `form.RelatedImporter`] to turn that text into a value:
 

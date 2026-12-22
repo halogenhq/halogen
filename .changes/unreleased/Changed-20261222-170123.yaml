@@ -1,3 +1,0 @@
-kind: Changed
-body: The panel asks before an unsaved form is left, and before a modal with a changed form closes. `without_unsaved_changes_alerts()` (`WithoutUnsavedChangesAlerts()` in Go) turns it off and replaces `unsaved_changes_alerts()` (`UnsavedChangesAlerts()`). The contract's `Panel` takes `withoutUnsavedChangesAlerts` in place of `unsavedChangesAlerts`. [Warning before leaving a form](https://halogenhq.dev/rust/docs/0.x/forms/drafts-and-autosave#warning-before-leaving-a-form).
-time: 2026-12-22T17:01:23.145501+07:00

@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Go: the `halogen.*` spans cover an export, a reorder, the global search and an imported row''s check, query and write, as in Rust.'
-time: 2026-12-22T00:00:19Z

@@ -1,3 +1,0 @@
-kind: Added
-body: 'Go: `make:halogen-resource --generate` writes the fields, columns and filters that Rust''s writes, and `make:halogen-relation-manager` takes `--generate`, short `-G`.'
-time: 2026-12-22T00:00:08Z

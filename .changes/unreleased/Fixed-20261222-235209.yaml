@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Rust: a `SelectFilter` of a column that has no options refuses to boot, as in Go. It showed an empty menu.'
-time: 2026-12-22T23:52:09.314763+07:00

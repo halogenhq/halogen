@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator plans next month's meetup from this one: the copy is a record of its own with the same title and capacity, and a toast names it. Its slides stay with the first meetup, and so does its agenda. A viewer, who creates no meetup, is refused a copy.",
+    "description": "A moderator plans next month's meetup from this one: the copy is a record of its own with the same title and capacity, and a toast names it. Its slides stay with the first meetup, and so does its agenda. A viewer, who creates no meetup, is refused a copy, and so is the moderator of a meetup that they called off.",
     "persona": "moderator",
     "steps": [
         {
@@ -50,6 +50,26 @@
                 "method": "POST",
                 "path": "/admin/forge/meetups/1/actions/replicate",
                 "persona": "viewer",
+                "inertia": true,
+                "from": "/admin/forge/meetups",
+                "json": {}
+            },
+            "response": { "status": 403, "component": "Halogen/Error", "props": { "error": { "status": 403, "$etc": true }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/venues/1/relations/meetups/6/actions/cancel-meetup",
+                "inertia": true,
+                "from": "/admin/forge/venues/1",
+                "json": { "reason": "The hall floods." }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/venues/1" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/actions/replicate",
                 "inertia": true,
                 "from": "/admin/forge/meetups",
                 "json": {}

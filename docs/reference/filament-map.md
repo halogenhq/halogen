@@ -162,6 +162,7 @@ A panel for several stores or teams uses these names. [Tenancy](../users/tenancy
 | `$parentResource` | :rust[`parent`, `parent_relationship`]:go[`ParentResource`] |
 | `SoftDeletes` | :rust[`soft_deletes`]:go[`SoftDeletes`] |
 | `restore`, `forceDelete` | :rust[`restore`, `force_delete`]:go[`Restore`, `ForceDelete`] |
+| `replicate` | :rust[`replicate`]:go[`Replicate`], after :rust[`view` and `create`]:go[`View` and `Create`] |
 
 ### Saving and links
 

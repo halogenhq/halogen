@@ -58,11 +58,12 @@ func (r *Resource[M, U]) Representation[T any](represent func(record *M) T) *Res
 //		delivery.IssueID, delivery.Delivered = report.IssueID, report.Delivered
 //	})
 //
-// A write decodes the body into I, refusing a member that I doesn't declare,
-// and validates it with the rules of its Rules method and the resource's
-// RulesFunc of the column of each of its members, before the policy, the
-// hooks, the event and the log run as for any write. An update takes the
-// whole of I. Without Input, the resource fails to boot when an access opens
+// A write asks the policy first. It then decodes the body into I, refusing a
+// member that I doesn't declare, and validates it with the rules of its Rules
+// method and the resource's RulesFunc of the column of each of its members,
+// before the hooks, the event and the log run as for any write. No form field
+// checks the key of a related record, so give its column an exists rule in
+// RulesFunc, within the panel's tenant. An update takes the whole of I. Without Input, the resource fails to boot when an access opens
 // a create or an update.
 func (r *Resource[M, U]) Input[I any](fill func(input I, record *M)) *Resource[M, U] {
 	r.engine.withoutPages.input = &wholeInput{
@@ -185,7 +186,7 @@ func (r *resource) checkInput(ctx context.Context, record any, w write) (written
 	}
 	input := reflect.New(declared.typ)
 	if err := json.Unmarshal(body, input.Interface(), json.RejectUnknownMembers(true)); err != nil {
-		return written{}, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{"The body isn't the input that this write takes: " + err.Error()}}}}
+		return written{}, refusedBody(err)
 	}
 	// The rules read what the body sent, so that a zero it holds is no missing value.
 	var sent map[string]any

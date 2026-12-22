@@ -212,6 +212,10 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
+/// A resource without pages takes `representation = ..` and `input = ..` in place of a form and a table. No form field
+/// checks the key of a related record in its input, so give that column an `exists` rule in `rules`, within the panel's
+/// tenant.
+///
 /// Read [Resources](https://halogenhq.dev/rust/docs/0.x/reference/resource-methods) for the arguments and the
 /// hooks, and [Record stores](https://halogenhq.dev/rust/docs/0.x/resources/custom-data-sources) for a
 /// resource over a store.

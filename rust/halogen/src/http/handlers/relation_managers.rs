@@ -279,6 +279,18 @@ fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
         .any(|offered| offered.name == name)
 }
 
+// Edit and View run nothing of their own, so their modals' requests check here what the record's row offers.
+async fn check_row_action<U: PanelUser>(
+    manager: &dyn Resource<U>,
+    user: &U,
+    key: &str,
+    action: BuiltinActionName,
+) -> laravel::Result<()> {
+    let offered = manager.schema().table_actions_for(user).await?.record_actions;
+    laravel::abort_unless(offers(&offered, action.as_str()), 403)?;
+    manager.actions().check_row_action(user, key, action.as_str()).await
+}
+
 // The View modal opens from the View page too, so it binds the manager as that page does.
 pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
@@ -294,12 +306,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     } else {
         BuiltinActionName::Edit
     };
-    if !offers(
-        &manager.schema().table_actions_for(&user).await?.record_actions,
-        action.as_str(),
-    ) {
-        return Err(laravel::abort(403));
-    }
+    check_row_action(&*manager, &user, &related_key, action).await?;
     let mut seen = match page {
         Operation::View => manager.reads().view_record(Some(&user), &related_key, &[]).await?,
         _ => manager.reads().edit_record(&user, &related_key).await?,
@@ -320,12 +327,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let manager = bind(&panel, &user, &slug, &key, &relation).await?;
-    if !offers(
-        &manager.schema().table_actions_for(&user).await?.record_actions,
-        BuiltinActionName::Edit.as_str(),
-    ) {
-        return Err(laravel::abort(403));
-    }
+    check_row_action(&*manager, &user, &related_key, BuiltinActionName::Edit).await?;
     let related = panel.related_resources(&*manager);
     let check = Precognition::current();
     let updated = manager
@@ -608,12 +610,7 @@ pub(crate) mod form_states {
                 Operation::Create
             }
             (Save::Update, Some(related_key)) => {
-                if !offers(
-                    &manager.schema().table_actions_for(&user).await?.record_actions,
-                    BuiltinActionName::Edit.as_str(),
-                ) {
-                    return Err(laravel::abort(403));
-                }
+                check_row_action(&*manager, &user, related_key, BuiltinActionName::Edit).await?;
                 if manager
                     .reads()
                     .edit_record(&user, related_key)

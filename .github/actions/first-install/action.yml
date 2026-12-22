@@ -1,0 +1,55 @@
+name: First install
+description: Follows the docs' "Installation" and "Quickstart" pages in a new application in `first-install`, up to a record created in the panel.
+inputs:
+  language:
+    description: The application's language, rust or go.
+    required: true
+  halogen:
+    description: commit, this commit's Halogen and pages, or released, the latest release with the pages of its branch.
+    required: true
+runs:
+  using: composite
+  steps:
+    # A release's pages change on its branch, release/X.Y, after its tag.
+    - id: released
+      if: inputs.halogen == 'released'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        ref=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+        branch="refs/heads/release/$(cut -d. -f1,2 <<<"${ref#v}")"
+        if [ -n "$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$branch")" ]; then
+          ref=$branch
+        fi
+        echo "ref=$ref" | tee -a "$GITHUB_OUTPUT"
+    - if: inputs.halogen == 'released'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ steps.released.outputs.ref }}
+        path: released
+        persist-credentials: false
+    - uses: ./.github/actions/setup-node
+    # The pages with their samples, as `halogen:mcp` reads them. This run's copies hold the commit's.
+    - if: inputs.halogen == 'released'
+      shell: bash
+      working-directory: released
+      run: |
+        npm ci --ignore-scripts
+        node scripts/docs.mjs
+    # The Rust release that the crates are built with, in place of the runner's.
+    - if: inputs.language == 'rust'
+      shell: bash
+      run: rustup default "$(cd rust && rustup show active-toolchain | cut -d' ' -f1)"
+    # It puts itself on the next steps' PATH.
+    - shell: bash
+      run: curl -fsSL https://laravel.com/install.sh | sh
+    - shell: bash
+      env:
+        APP_LANGUAGE: ${{ inputs.language }}
+        PAGES: ${{ github.workspace }}/${{ inputs.halogen == 'released' && 'released/' || '' }}${{ inputs.language == 'rust' && 'rust/halogen/resources/dev-mcp/docs.json' || 'go/internal/devmcp/resources/docs.json' }}
+        HALOGEN: ${{ inputs.halogen == 'commit' && github.workspace || '' }}
+      run: |
+        mkdir first-install
+        cd first-install
+        "$GITHUB_WORKSPACE/.github/actions/first-install/follow.sh"

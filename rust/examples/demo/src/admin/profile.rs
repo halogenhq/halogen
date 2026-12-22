@@ -1,4 +1,5 @@
 use halogen::form::{AiAccess, FileUpload, FileVisibility, Form, Radio, Section, TextInput, Textarea};
+use halogen::i18n::Label;
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
 use laravel::lang;
@@ -61,7 +62,7 @@ impl halogen::Page for ProfilePage {
                     .helper_text("Printed under your articles."),
                 Radio::new(Profile::locale)
                     .label("Language")
-                    .options([("en", "English"), ("vi", "Tiếng Việt")])
+                    .options([("en", "English"), ("vi", "Tiếng Việt")].map(|(code, name)| (code, own_name(&name))))
                     .required()
                     .inline(),
             )),
@@ -109,4 +110,9 @@ impl halogen::Page for ProfilePage {
             .await?;
         Ok(ActionResult::success(lang::get!("Profile saved.")))
     }
+}
+
+// As a value of the label, which no translation replaces: a reader finds their language by its own name.
+fn own_name(language: &dyn std::fmt::Display) -> Label {
+    Label::with(":language", &[("language", language)])
 }

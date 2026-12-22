@@ -228,7 +228,7 @@ func (p *panel) collaborationRoutes(route *routing.Router, pages *resourcePages)
 }
 
 func (p *panel) showDraft(r *web.Request, document collaboration.Document) *web.Response {
-	draft, err := p.collaboration.drafts.Find(r, document)
+	draft, err := drafts.Find(r, p.collaboration.drafts, document)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -262,7 +262,7 @@ func (p *panel) syncDraft(r *web.Request, document collaboration.Document) *web.
 	if err != nil {
 		return web.Fail(drafts.InvalidUpdate())
 	}
-	if _, err := crdt.EncodeStateVectorFromUpdate(update); err != nil {
+	if _, err := crdt.EncodeStateVectorFromUpdate(update); err != nil || !drafts.IsBounded(update) {
 		return web.Fail(drafts.InvalidUpdate())
 	}
 	var accepted bool

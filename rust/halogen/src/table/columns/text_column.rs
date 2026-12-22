@@ -853,7 +853,8 @@ impl<M, V, S> TextColumn<M, V, S> {
         self
     }
 
-    /// Links each record's cell to the URL that `url` gives it, or to its row's page for `None`, as
+    /// Links each record's cell to the URL that `url` gives it, or to its row's page for `None` or a
+    /// URL that isn't safe to follow, as
     /// in `url_with(|post: &Post| StaffResource::url(ResourcePage::View(&post.user_id)).ok())`. The
     /// list runs it on the server, for each row. A URL into the panel opens as a visit of the panel,
     /// and any other in place of it, unless [`open_url_in_new_tab`](Self::open_url_in_new_tab).

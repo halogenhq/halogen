@@ -13,7 +13,9 @@ import (
 
 // KeyValue is a field that edits pairs of text, one row per key, in a
 // column of a map of strings, or of a list of pairs that keeps the order that
-// the user gives them, whose rows move by their handles.
+// the user gives them, whose rows move by their handles. WithoutAdding,
+// WithoutDeleting, WithoutEditingKeys and WithoutEditingValues shape the form
+// alone: a save takes the pairs that the request sends.
 type KeyValue struct {
 	field[*KeyValue]
 	textKeys

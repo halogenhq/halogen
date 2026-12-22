@@ -291,6 +291,27 @@ pub mod coupons {
     //#endregion integrations/http-api/10
 }
 
+pub mod redemptions {
+    use users_and_access::tenancy::own_records_through_parent::Redemption;
+
+    //#region integrations/http-api/related-keys
+    use halogen::form::{Rule, Rules};
+    use laravel::validation::{self, DatabaseRules};
+
+    use crate::models::{Coupon, Store, User};
+
+    pub fn rules(_user: &User, _redemption: Option<&Redemption>) -> Rules<Redemption> {
+        let store = halogen::tenancy::key::<Store>().unwrap_or(0);
+        let coupon =
+            validation::Rule::exists(Coupon::id).filter(Coupon::store_id.eq(store));
+        Rules::new().field(
+            Redemption::coupon_id,
+            [Rule::from(validation::Rule::from(coupon))],
+        )
+    }
+    //#endregion integrations/http-api/related-keys
+}
+
 pub mod settings {
     //#region integrations/http-api/settings
     use halogen::api::Api;

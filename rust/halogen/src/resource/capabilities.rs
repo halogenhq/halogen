@@ -1317,6 +1317,11 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
+    /// Checks that the row of the record whose route key is `key` shows the action named `action`
+    /// enabled: a `403` where its `visible_with` or `disabled_with` says otherwise. It doesn't ask the
+    /// policy, which the read or the write that follows asks.
+    fn check_row_action<'a>(&'a self, user: &'a U, key: &'a str, action: &'a str) -> BoxFuture<'a, ()>;
+
     /// What the modal of the record action named `action` shows of the record whose route key is
     /// `key`, which the modal reads as it opens (see `ActionsSpec::modal`): a footer action's reads
     /// `input`, its parent's input. The record and the action are found and authorized as for

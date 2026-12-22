@@ -1,3 +1,0 @@
-kind: Added
-body: '`halogen:lang <locale>` adds Halogen''s messages to the application''s `lang/<locale>.json`, to translate.'
-time: 2026-12-22T17:15:33.774316+07:00

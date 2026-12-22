@@ -1,3 +1,0 @@
-kind: Added
-body: '`make:halogen-user` takes the columns that a panel''s access rule may read: an enum such as `--role`, which it asks for, and a boolean such as `--is-admin`. It keeps no user whom every panel turns away, unless `--force` is given. In Rust, run `halogen:install` again after deleting `src/console/make_halogen_user.rs` to get it, and call `halogen::can_open_a_panel` from a command of your own.'
-time: 2026-12-22T17:12:11.930692+07:00

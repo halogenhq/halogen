@@ -119,7 +119,7 @@ A name that generated code alone calls is exported from `macro_support`, never f
 
 ## Authorization
 
-The policy answers `view_any`, `view` (or `update` when it has no `view`), `create`, `update`, `delete`, and for a resource with soft deletes `restore` and `force_delete`. `export` falls back to `view_any`, `import` to `create`, and `share_views` to nobody.
+The policy answers `view_any`, `view` (or `update` when it has no `view`), `create`, `update`, `delete`, and for a resource with soft deletes `restore` and `force_delete`. `export` falls back to `view_any`, `import` to `create`, and `share_views` to nobody. `replicate` only narrows a copy, which always asks `view` and `create`.
 
 - A nested operation asks the parent's `view` first.
 - A relation manager, an option form and a has-many repeater ask the related resource's policy and use its write path.

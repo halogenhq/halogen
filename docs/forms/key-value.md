@@ -73,7 +73,7 @@ To lock the values instead, use :rust[`without_editing_values`]:go[`WithoutEditi
 
 ::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/products.go#forms/tags-input/key-value-fixed-values]{meta='title="admin/products.go"'}
 
-These methods change what the form offers. To require particular keys, add a [validation rule](validation.md).
+These four methods only change what the form offers. The server saves the pairs that a request sends, so someone who writes their own request may still change the keys and values. To check the pairs on the server, add a [validation rule](validation.md). To keep a user from changing the field at all, use :rust[`editable_for`]:go[`EditableFor`] as on [any field](fields.md#deciding-who-may-see-or-change-a-field).
 
 ## Keeping the rows in order [#pairs-in-order]
 
@@ -97,5 +97,5 @@ A key-value field also has the [methods fields share](fields.md).
 | Headings | `key_label`, `value_label` | `KeyLabel`, `ValueLabel` | Name the two columns. |
 | Examples | `key_placeholder`, `value_placeholder` | `KeyPlaceholder`, `ValuePlaceholder` | Fill empty inputs with an example. |
 | Rows | `without_adding`, `without_deleting` | `WithoutAdding`, `WithoutDeleting` | Remove the buttons that add or delete rows. |
-| Inputs | `without_editing_keys`, `without_editing_values` | `WithoutEditingKeys`, `WithoutEditingValues` | Lock the keys or the values. |
+| Inputs | `without_editing_keys`, `without_editing_values` | `WithoutEditingKeys`, `WithoutEditingValues` | Lock the keys or the values in the form. |
 | Order | `reorderable_with_buttons` | `ReorderableWithButtons` | Add buttons that move a row. |

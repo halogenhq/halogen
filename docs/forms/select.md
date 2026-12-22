@@ -263,6 +263,8 @@ If your column is nullable and the field isn't required, users may clear their s
 
 ::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/placeholder]{meta='title="admin/customers.go"'}
 
+This only changes what the form offers. If the server must refuse an empty value, use :rust[`required`]:go[`Required`].
+
 ### Changing the empty message
 
 When a list has no options, or a search finds none, it says "No options found." You may change this text using the :rust[`empty_message`]:go[`EmptyMessage`] method:

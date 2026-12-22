@@ -1,3 +1,0 @@
-kind: Changed
-body: In Go, creating or revoking an access token in your own code dispatches its event, and `AccessTokens.Revoke` takes who revokes it before the token's user, as in Rust.
-time: 2026-12-22T17:10:52.290697+07:00

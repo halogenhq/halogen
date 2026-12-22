@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
@@ -56,7 +57,7 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 					form.NewTextarea(&p.Bio).Rows(3).MaxLength(500).HelperText("Printed under your articles."),
 					form.NewRadio(&p.Locale).
 						Label("Language").
-						Options(form.Option("en", "English"), form.Option("vi", "Tiếng Việt")).
+						Options(form.Option("en", ownName("English")), form.Option("vi", ownName("Tiếng Việt"))).
 						Required().
 						Inline(),
 				),
@@ -80,4 +81,10 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 
 			return halogen.NewNotification("Profile saved.").Status(schema.StatusSuccess), nil
 		})
+}
+
+// ownName names a language as a value of its label, which no translation
+// replaces: a reader finds their language by its own name.
+func ownName(language string) i18n.Label {
+	return i18n.LabelWith(":language", "language", language)
 }

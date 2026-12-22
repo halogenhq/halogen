@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'The View page shows a rich editor''s custom blocks, which it left out: name each on the entry with `TextEntry::custom_block` (`CustomBlock` in Go). Without an infolist, the page shows each block as the editor previews it.'
-time: 2026-12-22T23:47:42.822372+07:00

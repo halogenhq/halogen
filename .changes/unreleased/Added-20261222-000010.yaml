@@ -1,3 +1,0 @@
-kind: Added
-body: 'A select of time zones, countries, currencies or languages, in Rust and Go: `Select::time_zone(User::timezone)`, `country`, `currency` and `language` in Rust, and `form.NewTimeZoneSelect(&u.Timezone)`, `NewCountrySelect`, `NewCurrencySelect` and `NewLanguageSelect` in Go. Each writes the standard''s code, checks it on the server and shows its name in the viewer''s language, a time zone with its offset. `only` offers some codes and `preferred` puts some first. `country_name` (`CountryName` in Go) and its like show a code''s name in a `TextColumn` or a `TextEntry`.'
-time: 2026-12-22T00:00:10Z

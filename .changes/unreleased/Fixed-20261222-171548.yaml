@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In Rust, a login, registration or password reset page of your own whose form leaves out a field that the panel reads, such as the password, fails at boot. Nobody could use the page.'
-time: 2026-12-22T17:15:48.374297+07:00

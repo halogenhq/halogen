@@ -1,5 +1,0 @@
-kind: Feature
-body: 'A bar fills toward a maximum in a table''s `ProgressColumn`, in a View page''s or a form''s `ProgressEntry` and on a stat with `target` (`table.NewProgressColumn`, `entries.NewProgressEntry` and `Target` in Go). Its value is a number column or the count or sum of related records, its maximum another column, a fixed number or a function of the record, and `thresholds` or `lower_is_better` color it by its share. A user from whom the panel keeps the maximum''s column sees the value alone. [Progress column](https://halogenhq.dev/rust/docs/0.x/tables/icon-column#progress-column).'
-time: 2026-12-22T00:00:25Z
-custom:
-  Title: 'Progress bars'

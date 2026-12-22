@@ -24,7 +24,7 @@ func offerStar(ctx context.Context, c *console.Console) {
 	if !shouldAskStar(ctx, declined) {
 		return
 	}
-	yes, err := c.Confirm(ctx, "Would you like to star "+starRepository+" on GitHub?", true)
+	yes, err := c.Confirm(ctx, "Would you like to star "+starRepository+" on GitHub?", false)
 	switch {
 	case err != nil:
 	case !yes:

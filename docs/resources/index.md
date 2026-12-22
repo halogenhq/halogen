@@ -78,7 +78,7 @@ If the model already has a policy without a `view` method, the command prints on
 
 ### Reviewing the policy
 
-If the model has no policy, the command writes one that lets everyone in your panel manage every record. Decide [who may do what](../users/policies.md) before you deploy.
+If the model has no policy, the command writes one that lets everyone in your panel manage every record. It only has the abilities that a resource always needs, and `view` with `--view`. Decide [who may do what](../users/policies.md), and add an optional ability such as :rust[`replicate`]:go[`Replicate`], before you deploy.
 
 ### Reviewing the form and table
 

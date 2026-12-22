@@ -513,9 +513,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     /// endpoint: a request for one is a `404`.
     pub async fn authorize(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<()> {
         let run = self.running()?;
-        if !self.is_visible(record) || self.is_disabled(record) {
-            return Err(laravel::abort(403));
-        }
+        laravel::abort_unless(self.is_open_on(record), 403)?;
         run.runner.authorize(user, record).await?.authorize()
     }
 
@@ -681,6 +679,16 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
 
     pub(super) fn impersonates(&self) -> bool {
         self.impersonates
+    }
+
+    /// Whether the record decides if the action shows, through `visible_with` or `disabled_with`.
+    pub(crate) fn varies_by_record(&self) -> bool {
+        self.visible.is_some() || self.disabled.is_some()
+    }
+
+    /// Whether `record` shows the action enabled, whatever the policy says.
+    pub(crate) fn is_open_on(&self, record: &ErasedRecord<'_>) -> bool {
+        self.is_visible(record) && !self.is_disabled(record)
     }
 
     fn is_visible(&self, record: &ErasedRecord<'_>) -> bool {

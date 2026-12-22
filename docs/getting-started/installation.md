@@ -102,7 +102,7 @@ Read what the command prints. If it couldn't add a line to one of your files, it
 Run `go mod tidy` once more, so that `go.mod` includes what the test needs.
 :::
 
-If the `gh` tool is signed in, the installer may ask you to star the repository. Press Enter to accept, or decline and it won't ask again.
+If the `gh` tool is signed in, the installer may ask you to star the repository. Press Enter to decline, and it won't ask again.
 
 ### Installing optional features
 

@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In Go, `PasswordConfirmation` refuses less than a second at boot, as in Rust. Zero sent the user to confirm again after every confirmation.'
-time: 2026-12-22T17:15:49.395886+07:00

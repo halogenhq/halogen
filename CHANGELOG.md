@@ -2,6 +2,176 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-23
+
+Upgrade to 0.6 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-6). It runs on Laravel 0.5.
+
+### Progress bars
+
+A bar fills toward a maximum in a table's `ProgressColumn`, in a View page's or a form's `ProgressEntry` and on a stat with `target` (`table.NewProgressColumn`, `entries.NewProgressEntry` and `Target` in Go). Its value is a number column or the count or sum of related records, its maximum another column, a fixed number or a function of the record, and `thresholds` or `lower_is_better` color it by its share. A user from whom the panel keeps the maximum's column sees the value alone. [Progress column](https://halogenhq.dev/rust/docs/0.x/tables/progress-column).
+
+### Relation managers over every relation that lists records
+
+A relation manager works over a has-many-through, a morph-many, a morph-to-many or a morphed-by-many relation, in Rust and Go. A morph-many manager associates through its `morph_to`, a morph-to-many one attaches with its join row's form, and a has-many-through one lists, views and runs actions. `make:halogen-relation-manager` and `make:halogen-resource --generate` write them. [Relation managers](https://halogenhq.dev/rust/docs/0.x/resources/managing-relationships).
+
+### Files leave with their record
+
+A delete for good deletes the record's uploaded files once it commits: those of its file fields, of their repeaters' and builders' items and of its rich text and Markdown attachments. A soft delete, its undo and a rolled back delete keep them, and so does a file that another row of the panel's resources holds. Set `without_deleting_files_with_record()` (`WithoutDeletingFilesWithRecord()`) on a field whose files something else uses, and take out an `after_delete` that deleted them. [Files of a deleted record](https://halogenhq.dev/rust/docs/0.x/forms/file-upload#keep-or-remove-stored-files).
+
+### Security
+
+- `ReplicateAction` asks the policy for `view` on the record as well as `create`, and a copy leaves out the related values whose fields the user may not see or change
+- Rust: the modals of a relation manager's Edit and View follow the action's `visible_with` and `disabled_with` on each record, as its other actions do.
+- Rust: a cell links to the URL of `url_with` only when the URL is relative or an `http`, `https`, `mailto` or `tel` one, as in Go and as an entry does. The row's own link takes any other.
+- Go: a collaborative draft nests at most 100 levels, as in Rust. A deeper update answers a `422`.
+- Associate, Dissociate and their bulk runs in a relation manager refuse a record whose form is locked, with the lock's reason.
+
+### Added
+
+- A user deletes their own account from the profile, in Rust and Go: `account_deletion()` and `account_deletion_for(ability)` (`AccountDeletion` and `AccountDeletionFor` in Go) ask for a recent confirmation, hand the user's records over in the deletion's transaction through `HasAccountDeletion` (`OnAccountDeletion` in Go), dispatch `AccountDeleted`, log the user out and lead to the login page. A policy's denial shows its reason in the section.
+- A passkey signs its user in from the login page, in Rust and Go: `passkey_login()` (`PasskeyLogin` in Go) adds **Sign in with a passkey** and the browser's passkey autofill in the login field, under the login's timebox and its network's limit of failed logins. The sign-in passes the second factor, since the passkey proves the device and its fingerprint, face or PIN. The profile asks the device to keep each passkey it adds, and `/.well-known/passkey-endpoints` points password managers at the profile. The contract's `AuthLoginProps` takes `passkeyLoginUrl`. The Forge's staff sign in with their passkeys. [Sign in with a passkey](https://halogenhq.dev/rust/docs/0.x/users/multi-factor-authentication#sign-in-with-a-passkey).
+- `environment_indicator()` (`EnvironmentIndicator()`) shows the environment's name, such as "Staging", in the top bar and on the guest pages, and nothing in production, and `environment_indicator_with` (`EnvironmentIndicatorFunc`) picks each environment's label and color.
+- A compared stat's `ranges` (`Ranges`) lets the user pick the last days, the month so far or the year so far, and its comparison follows the pick.
+- A file that the disk keeps when its record is deleted dispatches `FilesNotDeleted` and shows in the activity log.
+- The panel's translations word the events that the application writes in the activity log, under `activity.event.<event>`.
+- Go: `Panel.Records` opens a resource's reads, writes and actions to the application's own code and to plugins, and `panels.Panel(ctx, id)` finds a panel outside its requests.
+- Go: `make:halogen-resource --generate` writes the fields, columns and filters that Rust's writes, and `make:halogen-relation-manager` takes `--generate`, short `-G`.
+- Restore an earlier value from a record's timeline, in Rust and Go: `restorable` on `#[halogen::resource]` (`Restorable()` in Go) offers **Restore** on an entry that kept old values, for the whole change or one field. The preview reads the record as it stands in the stale save's merge dialog, and the restore runs through the resource's update, with its policy, field access, validation, hooks and version check. A secret, a file, a relationship, a value that the entry didn't keep and a field that the reader can't write are refused, each under its field. The restore's own entry, `values_restored`, names the entry it restored from. The contract's `ActivityEntry` takes `restoreUrl` and `restoredFrom`, `ActivityChange` takes `restorable`, and `ActivityRestorePreview` and `ActivityRestoreWrite` describe the restore's routes. The activity log's table takes a `restored_from` column and its store a `find` ([upgrade](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#adding-a-column-to-the-activity-log)). The Forge's editors restore a post's headline and teaser, and its admins a colleague's details. [Restore an earlier value](https://halogenhq.dev/rust/docs/0.x/resources/activity-log#restoring-an-earlier-value).
+- A select of time zones, countries, currencies or languages, in Rust and Go: `Select::time_zone(User::timezone)`, `country`, `currency` and `language` in Rust, and `form.NewTimeZoneSelect(&u.Timezone)`, `NewCountrySelect`, `NewCurrencySelect` and `NewLanguageSelect` in Go. Each writes the standard's code, checks it on the server and shows its name in the viewer's language, a time zone with its offset. `only` offers some codes and `preferred` puts some first. `country_name` (`CountryName` in Go) and its like show a code's name in a `TextColumn` or a `TextEntry`.
+- **Previous record** and **Next record** on the Edit and View pages, on `K` and `J`, lead through the list that the page was opened from, in Rust and Go: its tab, search, filters, sort and group, or its lens, under the same scope and policy, with the record's place in it. The record's link carries the list in `list`, and a save keeps it. `without_record_navigation` (`WithoutRecordNavigation`) turns it off for a resource. The Forge's moderators work the pending comments with it. [Move through the list](https://halogenhq.dev/rust/docs/0.x/resources/viewing-records).
+- A list shows its records on a board, in Rust and Go: `Table::board(Board::new(Post::stage))` (`table.NewBoard(&p.Stage)` in Go) adds a column for each value of an enum or for each related record, and a card dragged to another column, by the pointer or the keyboard, writes the value. `can_move_with` (`CanMoveFunc`) refuses a move with a reason. [Board](https://halogenhq.dev/rust/docs/0.x/tables/board).
+- A list shows its records on a calendar, by month, week, day or as an agenda, in Rust and Go: `Table::calendar(Calendar::new(Meetup::starts_at).end(Meetup::ends_at))` (`table.NewCalendar(&m.StartsAt).End(&m.EndsAt)` in Go). A record dragged or resized, by the pointer or the keyboard, saves its times, and a selected slot opens Create with them. `CalendarWidget` puts one on a dashboard. [Calendar](https://halogenhq.dev/rust/docs/0.x/tables/calendar).
+- A sparkline of related records over time in a list and on a View page, in Rust and Go: `SparklineColumn::trend(Customer::orders, Order::placed_at).per(Interval::Month).last(12)` and `SparklineEntry` (`table.NewSparklineColumn(&c.Orders, "placed_at")` and `entries.NewSparklineEntry`) read every record's values in one query, and `loaded` (`NewLoadedSparklineColumn`) takes them from elsewhere.
+- A peek at a related record, a card that hovering, focusing or pressing a relationship's value opens, in Rust and Go: `TextColumn::relationship(Comment::post, Post::title).peek()` and `TextEntry`'s `peek` (`Peek`) draw the infolist of the related resource under its policy, and `peek_with` (`PeekFunc`) chooses its entries.
+- An icon picker, in Rust and Go: `IconPicker::new(Category::icon)` (`form.NewIconPicker(&c.Icon)`) finds an icon by name among the panel's icon sets and Lucide, or those of `only` (`Only`), and stores its name, which `IconColumn` and `IconEntry` draw without a mapping. A name that nothing draws is a `422`.
+- In Go, the development server's `describe-resource` gives `jsonSchemas`, the JSON Schemas of what a resource takes to create and update a record, filter the list and run each action, as in Rust.
+- Go: a `numeric.Decimal` column takes a sum, an average and a range, and a number constraint of a query builder.
+- A component or a page that throws, or whose code doesn't load, shows a notice with **Try again** in its place, and the rest of the panel goes on.
+- Rust: `add_export_with` and `add_import_with` give the Export and Import buttons and their dialogs words and an icon of their own.
+- `LoginFailed` and its line in the log say why a login was refused: wrong credentials, a user whom the panel denies, or the login page's own check. A refused login with a passkey dispatches it too, and one over its limit dispatches `Lockout`. The login page still says the same to everyone.
+- `SecondFactorChanged` follows a user who turns a second factor on or off, or adds or removes a passkey, and `SecondFactorFailed` a wrong answer to the login's second step. Both name the user, the factor and the address, and are written to the log.
+- In Go, `EnumLabels`, `EnumColors` and `EnumIcons` give each constant of an enum type its label, color and icon from its own methods: text and icon columns and entries, toggle buttons, a select's icons, a board and a group. `make:halogen-resource` writes them.
+- A table's group may start folded: `Group::collapsed` in Rust and `Collapsed` in Go open the list on the groups' titles alone.
+- In Go, `ValidationMessage` replaces the message of every text rule: `form.RuleKindAlphaDash`, `form.RuleKindStartsWith`, `form.RuleKindUUID` and the rest.
+- `make:halogen-user` takes the columns that a panel's access rule may read: an enum such as `--role`, which it asks for, and a boolean such as `--is-admin`. It keeps no user whom every panel turns away, unless `--force` is given. In Rust, run `halogen:install` again after deleting `src/console/make_halogen_user.rs` to get it, and call `halogen::can_open_a_panel` from a command of your own.
+- In Go, `halogen:down` puts every panel in maintenance mode, with `--retry`, `--refresh`, `--secret` and `--with-secret`, and `halogen:up` brings them back. The readiness route, the HTTP API and the MCP server answer `503` meanwhile.
+- A label, heading or button that the application words in English shows its translation from Laravel's `lang` files, and a panel's language may take Halogen's own messages from the same file.
+- `halogen:lang <locale>` adds Halogen's messages to the application's `lang/<locale>.json`, to translate.
+- `halogen:doctor` lists the texts that a language of the panel leaves in English.
+- Rust: `TagsInput::default` and `default_with` start the create page with tags
+- Rust: `icons`, `colors` and `labels` of an icon entry, a text entry and a text column map the items of a list column
+- Rust: a model's resource takes `without_create_page`, `without_edit_page` and `without_view_page`, as a store's does
+- Go: a relationship select loads more records as the list scrolls to its end
+- Rust: a record page's `submit_label` changes the text of its save button
+- Go: `RecordPage.URL` returns the address of a record's page
+- Rust: `Panel::without_split_global_search_terms` searches every resource for the whole phrase
+- In Go, a built-in action shows on some records alone, as in Rust: `VisibleFunc` on `NewEditAction`, `NewViewAction`, `NewDeleteAction`, `NewReplicateAction`, `NewRestoreAction`, `NewForceDeleteAction`, `NewDetachAction`, `NewDissociateAction`, their bulk actions and `accounts.NewImpersonateAction`. A run on a hidden record is refused.
+- A typed URL for a record's relation page: `CustomerResource::relation_url::<OrdersRelationManager>(&customer.id)` and `relation_url_in` in Rust, `RelationURL` and `RelationURLIn` in Go.
+- A policy may declare `replicate` (Go: `Replicate`) to limit which records are copied, beside `view` and `create`
+
+### Changed
+
+- **Breaking:** Rust: a resource without pages refuses `ApiAccess::input` at boot, as in Go, and names its input with `input = ..` on `#[halogen::resource]`.
+- Rust: a resource may declare its `table` without a `form`, as in Go, and its Create and Edit pages have no fields.
+- A select, a radio, toggle buttons or a checkbox list that starts with a value that none of its fixed options holds, or that it disables, fails the boot, in Rust and Go, since no create could save it: add the option, or start with another.
+- **Breaking:** `J` and `K` open the next and the previous record on the Edit and View pages, so an action of their header that binds either alone fails the boot, in Rust and Go. Give the action another key, or set `without_record_navigation` (`WithoutRecordNavigation`) on the resource.
+- The docs explain every method that an application calls, in plain sentences, with a sample in Rust and Go and a live demo of what it changes on screen. They have a menu of their own subjects, with a page for each field and column. Old addresses have moved.
+- In Rust, the rows of a relation manager without `record_actions` have a menu of Edit and Delete, as the rows of a resource do.
+- In Go, the rows of a record store have a menu of the actions that the store supports, and Delete runs on selected rows, without `ToolbarActions`.
+- The panel asks before an unsaved form is left, and before a modal with a changed form closes. `without_unsaved_changes_alerts()` (`WithoutUnsavedChangesAlerts()` in Go) turns it off and replaces `unsaved_changes_alerts()` (`UnsavedChangesAlerts()`). The contract's `Panel` takes `withoutUnsavedChangesAlerts` in place of `unsavedChangesAlerts`. [Warning before leaving a form](https://halogenhq.dev/rust/docs/0.x/forms/drafts-and-autosave#warning-before-leaving-a-form).
+- In Rust, the toast of an `undoable` action offers the run's own `undo`, as in Go.
+- An AI client gets the error `refused` with its reason for a record whose form is locked, or that a hook or an action refuses with a `409`. `stale` is left for a record that changed. The HTTP API answers such a delete or action with that `409` in Rust, where it was a `412`.
+- In Go, a relation page's address has the relation's name with dashes, such as `/admin/meetups/6/agenda-items`, as in Rust.
+- In Go, `form.Labeled` moves to `i18n.Labeled`, beside `schema.Colored` and `schema.Iconed`.
+- In Go, creating or revoking an access token in your own code dispatches its event, and `AccessTokens.Revoke` takes who revokes it before the token's user, as in Rust.
+- The panel fails to start for a slider whose ends leave it no room, a table with two columns of one name, a list that polls more often than once a second, two sparklines of one relationship and date, an entry's action that the resource doesn't run, a check for missing files without a disk, and a shorter create form without a required column. Rust and Go check all of them.
+- In Go, a form refuses an entry that shows related records, as it does for their summaries. Put it in the infolist.
+- A panel's request sets the framework's locale, so `lang::get!` (`lang.Get` in Go), a mail and a job that an action dispatches follow the panel's language rather than `APP_LOCALE`.
+- A form setter called again follows one rule in both languages: a single value such as `max_length` or `MinDate` replaces the first, on the page and on the server, and a list such as `swatches` or `suggestions` adds to it
+- A select has one message of its own, `empty_message` (`EmptyMessage` in Go), shown when there is no option to choose or a search finds none. It replaces `no_options_message` and `no_search_results_message`. `loading_message`, `searching_message` and `search_prompt` are gone: `placeholder` invites the user to type, and the panel's translations hold the rest.
+- Rust: a relation manager's own `header_actions` shows only what it lists: add `add_export()` and `add_import()`
+- A long form in a modal scrolls between its heading and its buttons, which stay in view.
+- The script that renders pages on the server, some 2.4 MB, is in the binary only when the application asks for it: with the `ssr` feature of `halogen-react`, or by passing `ssr.Module()` of `halogenhq.dev/halogen/react/ssr` to `SSR` in Go.
+- A record that a bulk action fails on with a client error, such as a `409`, shows the error's message as its reason, as the whole run already did in Rust.
+- A notification that no `preferred_locale_with` words is in the language that the user's own `Receives::preferred_locale` gives.
+- The installer's question about starring the repository defaults to No, in Rust and Go.
+- Halogen's own emails are in the language of whoever reads them, which `preferred_locale_with` or `PreferredLocaleFunc` picks. Their texts are messages of Halogen's, so you may change or translate them.
+- A user who can't create records is offered the `write`, `delete` and `actions` scopes, for an access token and on the OAuth consent page, when the policy lets them update, delete or run an opened action on one of the 100 latest records they reach. They were offered `read` alone.
+- Rust: a panel whose relation manager shows `ReplicateAction` in its rows fails to boot, as in Go
+- **Breaking:** Go: `accounts.EmailChangeLink`, the mail that confirms a changed address, is `accounts.EmailChangeVerification`, as in Rust.
+- **Breaking:** Rust: `halogen::auth` is `halogen::accounts`, as in Go, and `ProviderActions` is `MultiFactorAuthenticationProviderActions`.
+- Halogen runs on Laravel 0.5 in both languages, and needs `laravel-rust` 0.5.0 or `go.laravel.com` v0.5.0.
+- **Breaking:** Rust: `HasPasskeys` written by hand takes `find_for_passkey_login`, which finds the user of a passkey, and `passkey_user_type`, the name of the user's table. The derive writes both. A device keeps a passkey for each type of user of an application, and the passkeys that 0.5 registered keep working.
+
+### Removed
+
+- The typed catalogs: `#[derive(Catalog)]`, `Panel::catalog` and `Panel::catalog_translations` (`i18n.NewCatalog`, `Catalog` and `CatalogTranslations` in Go). An application and a plugin translate their own texts in Laravel's `lang/<locale>.json` files, by the English text.
+- `without_dark_mode`, `force_dark_mode` and `without_max_items_for_processing` (`WithoutDarkMode`, `ForceDarkMode` and `WithoutMaxItemsForProcessing` in Go). Set `default_theme_mode` with `without_theme_switcher`, and a higher `max_items_for_processing`.
+- `hours_step`, `seconds_step`, `default_focused_date` and `without_closing_on_date_selection` of the date pickers (`HoursStep`, `SecondsStep`, `DefaultFocusedDate` and `WithoutClosingOnDateSelection`), and `without_option_label_wrapping` of a select (`WithoutOptionLabelWrapping`).
+- `without_item_label_truncation`, `without_block_label_truncation`, `without_block_numbers`, `block_picker_columns`, `block_picker_width` and `add_action_alignment` of the repeater and the builder, and the same setters in Go.
+- `sticky_modal_header`, `sticky_modal_footer`, `modal_alignment`, `slide_over_position` and `dropdown_width` of actions and groups, `open_record_url_in_new_tab` of a table, and the same setters in Go.
+- `login_route_slug`, `registration_route_slug`, `request_password_reset_route_slug` and `reset_password_route_slug` (`LoginRouteSlug`, `RegistrationRouteSlug`, `RequestPasswordResetRouteSlug` and `ResetPasswordRouteSlug`). The account pages are at `/login`, `/register`, `/forgot-password` and `/reset-password` under the panel.
+- **Breaking:** Go: the methods and constants of `ai`, `i18n`, `navigation` and `richcontent` that only the panel called are private. The upgrade guide lists each.
+- **Breaking:** Rust: the readers of fields, columns, actions and relation managers, and the constants, that only the panel used are private. The upgrade guide lists each.
+
+### Fixed
+
+- A page's widgets that draw nothing, such as a stats overview without figures, leave no gap.
+- Go: the HTTP API sends no `ETag` for a resource `WithoutVersionCheck`, as in Rust.
+- Go: the panel boots with what `--generate` writes over a bool, a column with a database default, or an `OrderItem` beside an `Order` with `Items`.
+- Go: the `halogen.*` spans cover an export, a reorder, the global search and an imported row's check, query and write, as in Rust.
+- Rust: `--generate` writes a text input and a column for a `Decimal`, as in Go.
+- In Go, a create checks the value of a `Default` or a `DefaultFunc` against its field's rules, as in Rust. It wrote the value unchecked where the request left the field out.
+- In Go, a `Select` on a list column chooses several with or without `Multiple`, as toggle buttons do and as in Rust. Without it, the select sent one value, which every save refused.
+- In Go, the JSON Schema of a list or a map in a column that isn't a pointer takes no `null`, in `describe-resources` and the API's document, as in Rust.
+- A select, a radio or toggle buttons save no blank text, in Rust and Go. A text of spaces, which Laravel's rules skip, is a `422`, and an empty text chooses nothing, which is `null`. In Go, such a field of a column that isn't a pointer refuses a save with nothing chosen, as Rust does, where it wrote the column's empty value: give "" an option of its own where the column takes it.
+- A list's active filters keep their row while they load, so the records under them don't move
+- In Rust, a third emailed login code in a minute is a `429` with `Retry-After` and the "Too many attempts" toast, as in Go. It redirected back with a warning. In Go, the password confirmation shows that toast too.
+- A select without a search shows its message when it has no options, where it opened an empty list.
+- In Rust, the email field of the page that sets a new password has the `email` type, as in Go.
+- Go: a list opened without `page` or `per_page` in its address no longer adds `page=1&per_page=10` to its links.
+- Go: a choice over a column of numbers starts on its default option, since the default is sent as the option's text.
+- A built-in action shows the label, the icon, the heading and the description that the resource gives it, and a view in a modal takes the action's width and slide-over.
+- A delete that a foreign key refuses says that other records still use the record, in place of a server error: from a row, a selection, a relation manager, a store and a queued action. The HTTP API answers `409` with the reason, and an AI client gets the error `refused`.
+- In Rust, a queued action that handles its selection in one call notifies with its own message when it left records out. It replaced the message with a count.
+- In Rust, a relation manager with `is_visible` can have a page of its own, which its owners without the manager don't have.
+- In Go, a limit of zero is a limit: `MaxItems(0)` takes no item, and `MaxItemsForProcessing(0)` refuses any. Zero removed the limit.
+- In Go, a form action's `AuthorizationMessage` explains a denial that has no message.
+- In Rust, the patterns of `alpha`, `alpha_num`, `alpha_dash`, `uuid` and `hex_color` are anchored at both ends, as in Go.
+- The assistant drops the spaces at a message's ends before it counts its characters, in Go as in Rust, and in Rust the model reads 40 earlier messages rather than 39.
+- In Rust, a login, registration or password reset page of your own whose form leaves out a field that the panel reads, such as the password, fails at boot. Nobody could use the page.
+- In Go, `PasswordConfirmation` refuses less than a second at boot, as in Rust. Zero sent the user to confirm again after every confirmation.
+- Go: a resource without a View page has no View button on its edit page, and refuses `ViewAction` at boot
+- Rust: a store resource without a View or an edit page keeps its editable columns and private thumbnails
+- Rust: a relation manager's form finds a select's search results and an icon picker's icons
+- Go: a join row's fields are laid out in the columns that `JoinRowForm` sets
+- A field with a `derive_from` template follows its sources from a blank create form, whatever text the template has of its own
+- A user who loses the right to share assistant screens can stop sharing the ones they shared
+- The icon picker fits a narrow screen, and a stored icon that no longer exists shows the placeholder
+- Fields and cells: a textarea keeps its `cols`, a toggle its `off_color` in dark mode, a text input cell fills the width of its column, a shortened list its space before "and 2 more", an image with only a height its proportions, a table repeater its `alignment`, a notification button its `color` and the items of an icon entry their placeholder. The rich editor's table toolbar leaves the main one uncovered
+- On a phone: pagination with extreme links keeps Next, AI access keeps its buttons, a slide-over keeps Cancel, ordered files and key-value rows keep room for their names, cells and images stay in their card, and long chart labels are shortened instead of cut
+- A board shows the whole title of its cards
+- `check_current_password` answers a wrong password in the language of the request.
+- In Rust, a run in a relation manager offers its own `undo`, and so does one that the assistant makes, as in Go
+- In Rust, a bulk action takes the records in the order they were selected, as in Go
+- `assert_resource_smoke` and `AssertResourceSmoke` work for a resource that leaves out its create, edit or View page
+- Go: `RecordPage.URL` finds the resource that lists the page when two resources of a model have a record page with the same slug
+- The View page shows a rich editor's custom blocks, which it left out: name each on the entry with `TextEntry::custom_block` (`CustomBlock` in Go). Without an infolist, the page shows each block as the editor previews it.
+- Rust: a finished import, or one that stopped, leaves the user's running tasks by itself when the panel broadcasts. It stayed there at 100% until the next visit.
+- **Replicate** has its word in the panel's catalog, so a Vietnamese panel shows it as **Nhân bản**. It read in English in every language.
+- Rust: a page's table over a `TableSource` refuses to boot with tabs, groups, reordering or cursor pagination, which its source can't serve. The table dropped them without a word.
+- Rust: a `SelectFilter` of a column that has no options refuses to boot, as in Go. It showed an empty menu.
+- Go: an action's `Content` refuses to boot with a count, a sum or a sparkline of related records, as in Rust. The modal showed an empty value.
+- An action that offers its own undo succeeds when its run takes the record out of reach, rather than answering `404`
+- Every skeleton stands still for a user who asked for less motion.
+- The notification of a mention or a reply is in the language of the person who reads it, and not of the one who wrote the message.
+- `Ctrl+B` opens and closes the sidebar on a tablet, where it opens over the page.
+- Go: the HTTP API names the member of a write's body that the input doesn't take, with its pointer, as in Rust.
+- The docs show how to check the key of a related record in the input of a [resource without pages](https://halogenhq.dev/rust/docs/0.x/ai-and-api/http-api#serve-a-resource-without-pages).
+- Go: `make:halogen-user` checks the email and the password with the rules of your application, as in Rust, and says when the email is taken.
+
+[0.6.0]: https://github.com/halogenhq/halogen/compare/v0.5.1...v0.6.0
+
 ## [0.5.1] - 2026-12-22
 
 ### Upgrading

@@ -1,3 +1,0 @@
-kind: Changed
-body: The panel fails to start for a slider whose ends leave it no room, a table with two columns of one name, a list that polls more often than once a second, two sparklines of one relationship and date, an entry's action that the resource doesn't run, a check for missing files without a disk, and a shorter create form without a required column. Rust and Go check all of them.
-time: 2026-12-22T17:14:49.698265+07:00

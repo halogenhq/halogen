@@ -1,13 +1,16 @@
 package console
 
 import (
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/console"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/process"
 	"go.laravel.com/processtest"
@@ -55,6 +58,23 @@ func TestStarSkipsWhenGhIsMissingSignedOutOrSlow(t *testing.T) {
 			}
 			processes.AssertNotRan(starredCheck)
 		})
+	}
+}
+
+func TestStarDefaultAnswerDeclines(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{})
+	processes := processtest.New(client).
+		Respond("gh auth status", processtest.Result{}).
+		Respond(starredCheck, processtest.Result{ExitCode: 1}).
+		PreventStrayProcesses()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	offerStar(client.Context(), console.New(strings.NewReader("\n"), io.Discard, io.Discard))
+
+	processes.AssertRanInOrder("gh auth status", starredCheck)
+	if data, err := os.ReadFile(filepath.Join(home, ".halogen", "declined-stars")); err != nil || string(data) != "halogenhq/halogen\n" {
+		t.Fatalf("declined-stars holds %q, %v", data, err)
 	}
 }
 

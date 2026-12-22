@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "Minh, an editor, syncs the collaborative article of his post 7, in review, over the HTTP sync route: the document has no draft until his browser starts it, a second start finds it started, an edit merges into it, and a browser that holds the start fetches the rest by its state vector. Bytes that aren't an update are a 422. Bao, a contributor, doesn't reach the post, and the board, which reads it, edits none of it. The updates are those that yjs writes for a paragraph, Begin small., and then Measure first. appended to it.",
+    "description": "Minh, an editor, syncs the collaborative article of his post 7, in review, over the HTTP sync route: the document has no draft until his browser starts it, a second start finds it started, an edit merges into it, and a browser that holds the start fetches the rest by its state vector. Bytes that aren't an update are a 422, as is an update that nests 101 elements, one deeper than an editor's document. Bao, a contributor, doesn't reach the post, and the board, which reads it, edits none of it. The updates are those that yjs writes for a paragraph, Begin small., and then Measure first. appended to it.",
     "persona": "editor",
     "steps": [
         {
@@ -45,6 +45,14 @@
                 "method": "POST",
                 "path": "/admin/forge/posts/7/fields/content/collaboration",
                 "json": { "update": "not base64!" }
+            },
+            "response": { "status": 422 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/7/fields/content/collaboration",
+                "json": { "update": "AWUHAAcBB2RlZmF1bHQDAXAHAAcAAwFwBwAHAQMBcAcABwIDAXAHAAcDAwFwBwAHBAMBcAcABwUDAXAHAAcGAwFwBwAHBwMBcAcABwgDAXAHAAcJAwFwBwAHCgMBcAcABwsDAXAHAAcMAwFwBwAHDQMBcAcABw4DAXAHAAcPAwFwBwAHEAMBcAcABxEDAXAHAAcSAwFwBwAHEwMBcAcABxQDAXAHAAcVAwFwBwAHFgMBcAcABxcDAXAHAAcYAwFwBwAHGQMBcAcABxoDAXAHAAcbAwFwBwAHHAMBcAcABx0DAXAHAAceAwFwBwAHHwMBcAcAByADAXAHAAchAwFwBwAHIgMBcAcAByMDAXAHAAckAwFwBwAHJQMBcAcAByYDAXAHAAcnAwFwBwAHKAMBcAcABykDAXAHAAcqAwFwBwAHKwMBcAcABywDAXAHAActAwFwBwAHLgMBcAcABy8DAXAHAAcwAwFwBwAHMQMBcAcABzIDAXAHAAczAwFwBwAHNAMBcAcABzUDAXAHAAc2AwFwBwAHNwMBcAcABzgDAXAHAAc5AwFwBwAHOgMBcAcABzsDAXAHAAc8AwFwBwAHPQMBcAcABz4DAXAHAAc/AwFwBwAHQAMBcAcAB0EDAXAHAAdCAwFwBwAHQwMBcAcAB0QDAXAHAAdFAwFwBwAHRgMBcAcAB0cDAXAHAAdIAwFwBwAHSQMBcAcAB0oDAXAHAAdLAwFwBwAHTAMBcAcAB00DAXAHAAdOAwFwBwAHTwMBcAcAB1ADAXAHAAdRAwFwBwAHUgMBcAcAB1MDAXAHAAdUAwFwBwAHVQMBcAcAB1YDAXAHAAdXAwFwBwAHWAMBcAcAB1kDAXAHAAdaAwFwBwAHWwMBcAcAB1wDAXAHAAddAwFwBwAHXgMBcAcAB18DAXAHAAdgAwFwBwAHYQMBcAcAB2IDAXAHAAdjAwFwAA==" }
             },
             "response": { "status": 422 }
         },

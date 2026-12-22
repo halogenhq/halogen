@@ -262,6 +262,18 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         })
     }
 
+    fn check_row_action<'a>(&'a self, user: &'a U, key: &'a str, action: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let found = self.parts.record_actions.find(action)?;
+            if !found.varies_by_record() {
+                return Ok(());
+            }
+            let engine = self.engine(Some(user));
+            let record = Trace::new(self.slug(), action).query(find(&*engine, key)).await?;
+            laravel::abort_unless(found.is_open_on(&record), 403)
+        })
+    }
+
     fn action_modal<'a>(
         &'a self,
         user: &'a U,

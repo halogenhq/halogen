@@ -182,14 +182,15 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     ]
     .map(|(method, takes_record)| required(method, takes_record));
     let [export, import, share_views] = ["export", "import", "share_views"].map(|method| optional(method, false));
-    let [view, view_activity, revoke_ai_access] =
-        ["view", "view_activity", "revoke_ai_access"].map(|method| optional(method, true));
+    let [view, replicate, view_activity, revoke_ai_access] =
+        ["view", "replicate", "view_activity", "revoke_ai_access"].map(|method| optional(method, true));
     let declares_view = declared_method("view", true);
     let declares = [
         ("view", true),
         ("export", false),
         ("import", false),
         ("share_views", false),
+        ("replicate", true),
         ("view_activity", true),
         ("revoke_ai_access", true),
     ]
@@ -301,6 +302,14 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
 
             async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
                 policy().create(user).await
+            }
+
+            async fn check_replicate(
+                user: &#user,
+                record: &ResourceModel,
+            ) -> ::laravel::Result<::laravel::auth::Access> {
+                let record = ::halogen::ErasedRecord::new(::core::stringify!(#resource), record);
+                policy().replicate(user, &record).await
             }
 
             fn page_url(page: ::halogen::ResourcePage<'_, ResourceModel>) -> ::laravel::Result<::std::string::String> {
@@ -430,6 +439,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                 ::halogen::macro_support::RecordMethod::View => #view,
                 ::halogen::macro_support::RecordMethod::Update => #update,
                 ::halogen::macro_support::RecordMethod::Delete => #delete,
+                ::halogen::macro_support::RecordMethod::Replicate => #replicate,
                 ::halogen::macro_support::RecordMethod::ViewActivity => #view_activity,
                 ::halogen::macro_support::RecordMethod::RevokeAiAccess => #revoke_ai_access,
                 ::halogen::macro_support::RecordMethod::Restore

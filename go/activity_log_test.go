@@ -439,3 +439,32 @@ func TestARestorableResourceKeepsItsActivityLog(t *testing.T) {
 		t.Errorf("the boot fails with %s", message)
 	}
 }
+
+func TestARecordPagesURLIsUnderTheResourceThatListsIt(t *testing.T) {
+	panels := halogen.For[staffer]()
+	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png"}}}, versions: map[string]string{"hanoi.png": "7"}}
+	review := func() *halogen.RecordPage[captionData, clipping, staffer] {
+		page := panels.NewRecordPage[captionData, clipping]("Review").
+			Form(func(c *captionData) *form.Form { return form.New(form.NewTextInput(&c.Note)) }).
+			MountFunc(func(context.Context, *staffer, *clipping) (*captionData, error) { return &captionData{}, nil })
+		return page.HeadingFunc(func(ctx context.Context, _ *staffer, c *clipping, _ *captionData) string {
+			address, err := page.URL(ctx, c)
+			if err != nil {
+				return err.Error()
+			}
+			return address
+		})
+	}
+	listing := func(slug string) *halogen.StoreResource[clipping, staffer] {
+		policy := clippingPolicy()
+		policy.Owner = slug
+		return clippingResource(store).Slug(slug).Policy(policy).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
+			RecordSubNavigation(panels.NewSubNavigation[clipping]().View().Edit().Page(review()))
+	}
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).Resources(listing("clippings"), listing("archive"))
+	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
+
+	for _, page := range []string{"/admin/clippings/hanoi.png/review", "/admin/archive/hanoi.png/review"} {
+		member.Get(page).AssertOK().AssertProp("page.title", "http://example.com"+page)
+	}
+}

@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Breaking:** Rust: `HasPasskeys` written by hand takes `find_for_passkey_login`, which finds the user of a passkey, and `passkey_user_type`, the name of the user''s table. The derive writes both. A device keeps a passkey for each type of user of an application, and the passkeys that 0.5 registered keep working.'
-time: 2026-12-23T00:01:00Z

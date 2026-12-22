@@ -65,4 +65,17 @@ func TestTheFirstAdministratorIsMadeWithTheRoleThatOpensThePanel(t *testing.T) {
 	if !made("minh@theforge.example") {
 		t.Error("--force made no user")
 	}
+
+	for _, refused := range []struct{ email, password, says string }{
+		{"an@theforge.example", "short", "password field must be at least"},
+		{"An <an@theforge.example>", "a long secret", "must be a valid email address"},
+		{"linh@theforge.example", "a long secret", "has already been taken"},
+	} {
+		client.Command("make:halogen-user --name=An --email='" + refused.email + "' --password='" + refused.password + "' --role=admin").
+			AssertExitCode(1).
+			AssertErrorOutputContains(refused.says)
+	}
+	if made("an@theforge.example") || made("An <an@theforge.example>") {
+		t.Error("a user whom the rules refuse was made")
+	}
 }

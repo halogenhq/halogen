@@ -287,7 +287,8 @@ func (a *ForceDeleteBulkAction) bindAction(target bind.ActionTarget) (bind.Actio
 
 // ReplicateAction is the built-in action that copies a record through the
 // resource's create, once the user confirms, for the users whom the
-// policy's Create allows, then goes to the copy's edit page. The copy
+// policy's View and Create allow and whom its Replicate, if set, doesn't
+// refuse, then goes to the copy's edit page. The copy
 // starts from the record's values of the create's fields, without
 // passwords, leaves out ExcludedAttributes and takes what
 // MutateRecordDataFunc changes. The create's validation, hooks and
@@ -295,7 +296,8 @@ func (a *ForceDeleteBulkAction) bindAction(target bind.ActionTarget) (bind.Actio
 // such as one whose unique slug the record holds, is a 422 that writes
 // nothing. A has-many repeater's records stay the record's own, and a
 // related value that copies itself, such as a media collection's files,
-// goes to the copy unless ExcludedAttributes names it:
+// goes to the copy unless ExcludedAttributes names it or the user may not
+// see or change its field:
 //
 //	action.NewReplicateAction().Label("Duplicate as next month's meetup").
 //		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.Photos} }).

@@ -354,9 +354,19 @@ pub fn option_form_problems(manager: &str, form: &FormSpec) -> Vec<String> {
         .collect()
 }
 
+/// What keeps `manager`'s rows from offering a copy, which the related resource makes through its own create.
+fn copy_problem<U: Send + Sync + 'static>(manager: &str, record_actions: &ActionsSpec<U>) -> Option<String> {
+    record_actions.copies_records().then(|| {
+        format!(
+            "{manager}'s `record_actions` shows `ReplicateAction`, which copies a record through its resource's \
+             create: show it on the related resource's own pages"
+        )
+    })
+}
+
 /// What keeps `manager`'s actions from linking and unlinking records: `#[halogen::relation_manager]`
 /// compiles the writes of `compiled`, the actions that the manager's own functions name, and an
-/// action that another function adds to their lists shows without its write.
+/// action that another function adds to their lists shows without its write. A manager copies no record either.
 pub fn link_problems<M: ModelResource>(
     manager: &str,
     header_actions: &HeaderActions<M>,
@@ -388,6 +398,7 @@ pub fn link_problems<M: ModelResource>(
              compile its write: name `{action}` in `{place}` itself"
         )
     })
+    .chain(copy_problem(manager, record_actions))
     .collect()
 }
 

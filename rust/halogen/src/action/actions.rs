@@ -523,6 +523,11 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         self.record_less().map(RecordLessAction::name).collect()
     }
 
+    /// Whether the place shows a [`ReplicateAction`](super::ReplicateAction).
+    pub(crate) fn copies_records(&self) -> bool {
+        self.actions().any(|action| action.replica().is_some())
+    }
+
     pub(crate) fn offers_impersonation(&self) -> bool {
         self.actions().any(RecordAction::impersonates)
     }

@@ -29,7 +29,7 @@
     "devDependencies": {
         "changie": "1.27.0",
         "eslint-plugin-i18next": "^6.1.5",
-        "fumadocs-core": "16.20.5",
+        "fumadocs-core": "16.20.6",
         "json-schema-to-typescript": "^16.0.0",
         "knip": "^6.55.0",
         "lucide-static": "1.89.0",

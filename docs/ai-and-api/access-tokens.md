@@ -186,7 +186,7 @@ Both are methods of the store that `ai.NewAccessTokens` returns.
 
 ## Revoking a token
 
-When a user chooses **Revoke** on their profile, the token stops working at the next request.
+When a user chooses **Revoke** on their profile, the token stops working at the next request. A [queued action](../actions/queued-actions.md) that the token already started still runs, as long as the user has access.
 
 ### Letting an admin revoke tokens
 

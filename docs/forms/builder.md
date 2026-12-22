@@ -147,6 +147,8 @@ To keep the list as it is, remove the add button using :rust[`without_adding`]:g
 
 ::include[../../go/examples/shop/docs/forms/repeater/builder/admin/categories.go#forms/repeater/builder-fixed]{meta='title="admin/categories.go"'}
 
+These methods only change what the form offers. The server accepts a list with other blocks, or in another order.
+
 ## Folding the blocks
 
 You may let your team fold the blocks using :rust[`collapsible`]:go[`Collapsible`]. To start with all of them folded, use :rust[`collapsed`]:go[`Collapsed`] alone:

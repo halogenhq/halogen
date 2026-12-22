@@ -4,7 +4,7 @@
 //! a relation manager's join row and a plugin's value. The write path asks each through [`RelatedValue`] alone.
 
 use std::any::Any;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use laravel::db::{self, TransactionObserver};
 use serde_json::{Map, Value};
@@ -293,20 +293,22 @@ impl<'a> TakenValues<'a> {
     }
 }
 
-/// Gives `write.record`, the copy of `source` that a replicate created, the related values that `source` holds and
-/// that copy themselves, apart from those that `replica` leaves out.
-pub(crate) async fn replicate(
-    write: RelatedWrite<'_>,
-    source: &ErasedRecord<'_>,
-    replica: &Replica,
-) -> laravel::Result<()> {
-    let excluded = replica.excluded_related_values();
-    for value in write
-        .edit
-        .related_values()
-        .filter(|value| !excluded.contains(&value.name()))
-    {
-        value.replicate(write, source).await?;
+/// What a replicate copies: `record`, without what `replica` leaves out, for a user who has `access` to the form's
+/// fields.
+pub(crate) struct Copied<'a> {
+    pub record: &'a ErasedRecord<'a>,
+    pub replica: &'a Replica,
+    pub access: Arc<FieldAccess>,
+}
+
+/// Gives `write.record`, the copy that a replicate created, the related values of `source` that copy themselves and
+/// whose fields the user may write.
+pub(crate) async fn replicate(write: RelatedWrite<'_>, source: &Copied<'_>) -> laravel::Result<()> {
+    let excluded = source.replica.excluded_related_values();
+    for value in write.edit.related_values() {
+        if !excluded.contains(&value.name()) && !source.access.is_locked(value.name()) {
+            value.replicate(write, source.record).await?;
+        }
     }
     Ok(())
 }

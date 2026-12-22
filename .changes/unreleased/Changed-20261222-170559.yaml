@@ -1,3 +1,0 @@
-kind: Changed
-body: 'In Go, `form.Labeled` moves to `i18n.Labeled`, beside `schema.Colored` and `schema.Iconed`.'
-time: 2026-12-22T17:05:59.395706+07:00

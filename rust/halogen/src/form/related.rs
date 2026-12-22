@@ -119,7 +119,7 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
     ) -> impl Future<Output = laravel::Result<Option<Change>>> + Send;
 
     /// Gives `copy`, which a [`ReplicateAction`](crate::action::ReplicateAction) made of `source`, the value that
-    /// `source` holds, in the copy's save. By default the copy goes without it, as a value whose rows can't be
+    /// `source` holds, in the copy's save, unless the user may not see or change the field. By default the copy goes without it, as a value whose rows can't be
     /// shared, such as files, would.
     fn replicate(&self, source: &M, copy: &M, save: &Save<'_>) -> impl Future<Output = laravel::Result<()>> + Send {
         let _ = (source, copy, save);

@@ -200,6 +200,11 @@ impl MeetupPolicy {
         organises(user)
     }
 
+    /// Next month's meetup follows one that went ahead, so one that was called off has no copy.
+    pub fn replicate(_user: &User, meetup: &Meetup) -> bool {
+        meetup.cancelled_at.is_none()
+    }
+
     /// Deleting a meetup deletes its agenda with it, so it asks what removing each slot asks: the
     /// editors set the programme, and a confirmed slot is never removed.
     pub async fn delete(user: &User, meetup: &Meetup) -> laravel::Result<Access> {

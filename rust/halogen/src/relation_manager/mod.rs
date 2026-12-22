@@ -1287,4 +1287,27 @@ mod tests {
         );
         assert_eq!(problems(&[]).len(), 3);
     }
+
+    #[test]
+    fn a_copy_in_a_managers_rows_keeps_the_panel_from_booting() {
+        use crate::action::{ActionGroup, Actions, BulkActions, ReplicateAction};
+        use crate::resource::engine::managers::link_problems;
+
+        let rows = Actions::<Tags>::new()
+            .group(ActionGroup::new().add::<ReplicateAction>())
+            .into();
+        assert_eq!(
+            link_problems(
+                "TagsManager",
+                &HeaderActions::<Tags>::new(),
+                &rows,
+                &BulkActions::<Tags>::new().into(),
+                &[]
+            ),
+            [
+                "TagsManager's `record_actions` shows `ReplicateAction`, which copies a record through its resource's \
+                 create: show it on the related resource's own pages"
+            ]
+        );
+    }
 }

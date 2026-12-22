@@ -1,3 +1,0 @@
-kind: Added
-body: '`LoginFailed` and its line in the log say why a login was refused: wrong credentials, a user whom the panel denies, or the login page''s own check. A refused login with a passkey dispatches it too, and one over its limit dispatches `Lockout`. The login page still says the same to everyone.'
-time: 2026-12-22T17:02:51.098740+07:00

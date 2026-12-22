@@ -1,16 +1,28 @@
 package events
 
 import (
+	"context"
 	"strconv"
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
+	tags "github.com/halogenhq/halogen-tags/go"
+	spatie "github.com/spatie/laravel-tags-go"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/table"
 
 	"demo/models"
+	"demo/policies"
 	"demo/tests"
 )
 
@@ -47,4 +59,116 @@ func TestAMeetupIsDuplicatedAsNextMonthsThroughItsForm(t *testing.T) {
 	viewer := tests.As(t, client, models.RoleViewer)
 	halogentest.ReadList(t, viewer.Get("/admin/forge/meetups?per_page=100").AssertOK()).AssertRecordActionHidden(key, "replicate")
 	halogentest.CallAction(viewer, "/admin/forge/meetups/"+key, "replicate", nil).AssertForbidden()
+}
+
+// A panel of these tests' own at /reruns, whose authors create a meetup and
+// read none, and which shows the topics to the editors alone. The policy of
+// repeats declares no Replicate.
+func reruns(t *testing.T) *laraveltest.Client {
+	t.Helper()
+	allow := func() auth.Ability[models.User] { return func(context.Context, *models.User) error { return nil } }
+	resource := func(slug, owner string, replicate func(*models.Meetup) auth.Ability[models.User]) *halogen.Resource[models.Meetup, models.User] {
+		return halogen.For[models.User]().NewResource[models.Meetup]().Slug(slug).
+			Policy(halogen.Policy[models.Meetup, models.User]{
+				Owner:   owner,
+				ViewAny: allow,
+				View: func(*models.Meetup) auth.Ability[models.User] {
+					return func(_ context.Context, user *models.User) error { return auth.Allow(user.Role != models.RoleAuthor) }
+				},
+				Create:    allow,
+				Update:    func(*models.Meetup) auth.Ability[models.User] { return allow() },
+				Delete:    func(*models.Meetup) auth.Ability[models.User] { return allow() },
+				Replicate: replicate,
+			}).
+			Form(func(m *models.Meetup) *form.Form {
+				return form.New(
+					form.NewTextInput(&m.Title).Required(),
+					form.NewDateTimePicker(&m.StartsAt).Required(),
+					tags.OfType[models.Meetup]("topic").Input(&m.Topics).VisibleFor(policies.CreateTopics),
+				)
+			}).
+			Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) }).
+			RecordActions(action.NewReplicateAction())
+	}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("reruns", policies.ViewPanel).Renderer(renderer).Resources(
+		resource("reruns", "RerunPolicy", policies.ReplicateMeetup),
+		resource("repeats", "RepeatPolicy", nil),
+	).Plugins(tags.New[models.User]())
+	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, renderer, panel)
+	}))
+}
+
+func TestACopyNeedsThePolicysViewCreateAndReplicate(t *testing.T) {
+	client := reruns(t)
+	ctx := client.Context()
+	now := time.Now()
+	held := models.Meetup{Title: "Rust Hanoi", StartsAt: now.AddDate(0, 0, 7)}
+	calledOff := models.Meetup{Title: "Go Hanoi", StartsAt: now.AddDate(0, 0, 7), CancelledAt: &now}
+	for _, meetup := range []*models.Meetup{&held, &calledOff} {
+		if err := model.Create(ctx, meetup); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, copies := range []struct {
+		role    models.Role
+		slug    string
+		meetup  models.Meetup
+		allowed bool
+	}{
+		{models.RoleEditor, "reruns", held, true},
+		{models.RoleEditor, "reruns", calledOff, false},
+		{models.RoleEditor, "repeats", calledOff, true},
+		// The policy's Create and Replicate allow the author, who doesn't
+		// read the meetup.
+		{models.RoleAuthor, "reruns", held, false},
+		{models.RoleAuthor, "repeats", held, false},
+	} {
+		user := tests.As(t, client, copies.role).WithoutRedirects()
+		list := halogentest.ReadList(t, user.Get("/reruns/"+copies.slug+"?per_page=100").AssertOK())
+		answer := halogentest.CallAction(user, "/reruns/"+copies.slug+"/"+itoa(copies.meetup.ID), "replicate", nil)
+		if copies.allowed {
+			list.AssertRecordActionVisible(copies.meetup.ID, "replicate")
+			answer.AssertFound()
+		} else {
+			list.AssertRecordActionHidden(copies.meetup.ID, "replicate")
+			answer.AssertForbidden()
+		}
+	}
+}
+
+func TestACopyLeavesOutARelatedValueThatItsUserDoesntSee(t *testing.T) {
+	client := reruns(t)
+	ctx := client.Context()
+	topic := spatie.Selection{Type: new("topic")}
+	rust, err := spatie.From(ctx).Find(ctx, "Rust", topic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := models.Meetup{Title: "Rust Hanoi", StartsAt: time.Now().AddDate(0, 0, 7)}
+	if err := model.Create(ctx, &source); err != nil {
+		t.Fatal(err)
+	}
+	if err := spatie.Attach(ctx, &source, []spatie.Ref{{ID: rust.ID}}, topic); err != nil {
+		t.Fatal(err)
+	}
+	for _, copies := range []struct {
+		role   models.Role
+		topics int
+	}{{models.RoleModerator, 0}, {models.RoleEditor, 1}} {
+		user := tests.As(t, client, copies.role).WithoutRedirects()
+		halogentest.CallAction(user, "/reruns/reruns/"+itoa(source.ID), "replicate", nil).AssertFound()
+		replica, err := model.Query[models.Meetup]().OrderByDesc("id").First(ctx)
+		if err != nil || replica.ID == source.ID {
+			t.Fatalf("the copy is %+v: %v", replica, err)
+		}
+		tagged, err := spatie.For(ctx, &replica)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if held, err := tagged.Query(topic).Get(ctx); err != nil || len(held) != copies.topics {
+			t.Errorf("the %s's copy carries %+v: %v", copies.role, held, err)
+		}
+	}
 }

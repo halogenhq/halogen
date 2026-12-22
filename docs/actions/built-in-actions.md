@@ -32,7 +32,7 @@ For example, this row menu lets your team read an order in a side sheet, edit it
 |---|---|---|---|
 | View | `ViewAction` | `NewViewAction` | `view`, or `update` if there is no view check |
 | Edit | `EditAction` | `NewEditAction` | `update` |
-| Copy | `ReplicateAction` | `NewReplicateAction` | `create` |
+| Copy | `ReplicateAction` | `NewReplicateAction` | `view` and `create`, then `replicate` if there is one |
 | Delete | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | `delete`, for each record |
 | Restore | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | `restore`, for each record |
 | Delete for good | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | `force_delete`, for each record |
@@ -68,7 +68,7 @@ If your resource [edits in a modal](../resources/listing-records.md#simple-resou
 
 ## Copying a record
 
-Suppose your team often adds a product that is almost the same as another. Use :rust[`ReplicateAction`]:go[`action.NewReplicateAction`] to start from a copy.
+Suppose your team often adds a product that is almost the same as another. Use :rust[`ReplicateAction`]:go[`action.NewReplicateAction`] to start from a copy. It goes on the product's own list and pages, not in a [relation manager](../resources/managing-relationships.md).
 
 A slug and a product code must be unique, so the copy needs values of its own. Set them with :rust[`mutate_record_data_with`]:go[`MutateRecordDataFunc`]. Use :rust[`excluded_attributes`]:go[`ExcludedAttributes`] for the columns that shouldn't be copied:
 
@@ -78,9 +78,12 @@ A slug and a product code must be unique, so the copy needs values of its own. S
 
 Halogen creates the copy as if someone had filled in the create form. It validates the values, runs your [create hooks](../resources/lifecycle-hooks.md) and sends the `RecordCreated` event. If a unique value is already taken, the answer is `422` and nothing is saved.
 
+To copy a record, a user must be allowed to read it and to create one. If some records shouldn't be copied, add a :rust[`replicate`]:go[`Replicate`] check to the [policy](../users/policies.md#reading-a-record-its-history-and-the-trash).
+
 Some values don't come along:
 
 - Passwords start empty.
+- Fields that the user may not see or change aren't copied.
 - Records in a related [repeater](../forms/repeater.md) stay with the original.
 
 A plugin may add a value that copies itself, such as a set of files. To leave it out, pass :rust[`Attribute::related_value` with the field's name]:go[the field's pointer] to :rust[`excluded_attributes`]:go[`ExcludedAttributes`].

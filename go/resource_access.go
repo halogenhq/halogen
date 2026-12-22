@@ -24,7 +24,7 @@ type resourcePolicy struct {
 
 	viewAny, create, export, imports, shareViews, reorder                                 policyAbility
 	view, update, delete, restore, forceDelete, viewActivity, discuss, moderateDiscussion policyAbility
-	revokeAIAccess                                                                        policyAbility
+	replicate, revokeAIAccess                                                             policyAbility
 
 	// The host's functions by their abilities' names, which halogen:doctor lists when they are set.
 	functions map[string]any
@@ -49,6 +49,7 @@ func policyOf[M any, U auth.Authenticatable](policy Policy[M, U]) resourcePolicy
 		delete:             recordAbilityOver(policy.Delete),
 		restore:            recordAbilityOver(policy.Restore),
 		forceDelete:        recordAbilityOver(policy.ForceDelete),
+		replicate:          recordAbilityOver(policy.Replicate),
 		viewActivity:       recordAbilityOver(policy.ViewActivity),
 		discuss:            recordAbilityOver(policy.Discuss),
 		moderateDiscussion: recordAbilityOver(policy.ModerateDiscussion),
@@ -161,6 +162,7 @@ func (r *resource) listPolicy(list *abilityList) {
 		asked("reorder", r.policy.reorder)
 	}
 	asked("share_views", r.policy.shareViews)
+	record("replicate", r.policy.replicate)
 	record("view_activity", r.policy.viewActivity)
 	record("discuss", r.policy.discuss)
 	record("moderate_discussion", r.policy.moderateDiscussion)

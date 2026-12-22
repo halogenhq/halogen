@@ -16,16 +16,24 @@ import (
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
 
 	"demo/models"
+	"demo/policies"
 	"demo/tests"
 )
 
@@ -543,5 +551,95 @@ func TestAReviewerWalksTheQueueByAuthorThroughItsCursorAndBack(t *testing.T) {
 		if back, _ := read(reviews.Query("sort", sort).Query("cursor", *end.PrevCursor)); !slices.Equal(back, pages[len(pages)-2]) {
 			t.Errorf("back from the last page by %s is %v, not %v", sort, back, pages[len(pages)-2])
 		}
+	}
+}
+
+const alreadyOut = "This post is already out, so its review is over."
+
+func lockedReviews() *halogen.Panel[models.User] {
+	everyone := func(context.Context, *models.User) error { return nil }
+	all := func() auth.Ability[models.User] { return everyone }
+	panels := halogen.For[models.User]()
+
+	return halogen.NewPanel("desk", policies.ViewPanel).
+		Renderer(react.New()).
+		Tenant[models.Publication]().
+		Resources(
+			panels.NewResource[models.Post]().
+				TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
+				Policy(halogen.Policy[models.Post, models.User]{
+					ViewAny: all, Create: all,
+					Update: func(*models.Post) auth.Ability[models.User] { return everyone },
+					Delete: func(*models.Post) auth.Ability[models.User] { return everyone },
+				}).
+				Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
+				Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }),
+			panels.NewResource[models.User]().
+				Slug("reviewers").
+				WithoutTenantScope().
+				Policy(halogen.Policy[models.User, models.User]{
+					ViewAny: all, Create: all,
+					Update: func(*models.User) auth.Ability[models.User] { return everyone },
+					Delete: func(*models.User) auth.Ability[models.User] { return everyone },
+				}).
+				Form(func(u *models.User) *form.Form { return form.New(form.NewTextInput(&u.Name).Required()) }).
+				Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) }).
+				RelationManagers(panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.ReviewedPosts }).
+					RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
+					FormLockedFunc(func(_ context.Context, post *models.Post) (string, error) {
+						if post.Published {
+							return alreadyOut, nil
+						}
+						return "", nil
+					}).
+					Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
+					Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
+					HeaderActions(action.NewAssociateAction()).
+					RecordActions(action.NewEditAction(), action.NewDissociateAction()).
+					ToolbarActions(action.NewDissociateBulkAction())),
+		)
+}
+
+func TestALockedRecordIsNeitherAssociatedNorDissociated(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, lockedReviews())
+	}))
+	ctx := client.Context()
+	author := tests.Staff(t, ctx, models.RoleAuthor)
+	locked := draft(t, ctx, author, author, "Out already")
+	open := draft(t, ctx, author, author, "Still a draft")
+	free := draft(t, ctx, author, nil, "Out without a review")
+	for _, post := range []*models.Post{&locked, &free} {
+		if err := model.Update(ctx, post, db.Values{"published": true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+	reviews := halogentest.NewRelationManager(fmt.Sprintf("/desk/forge/reviewers/%d", author.ID), "reviewed_posts")
+
+	refused := func() {
+		t.Helper()
+		halogentest.AssertNotified(t, reviews.Page(editor), schema.StatusDanger, alreadyOut)
+	}
+	reviews.Update(editor, locked.ID, map[string]any{"title": "Changed"}).AssertFound()
+	refused()
+	reviews.CallAction(editor, locked.ID, "dissociate", nil).AssertFound()
+	refused()
+	reviews.Link(editor, "associate", free.ID).AssertFound()
+	refused()
+	if reviewer := client.Find[models.Post](locked.ID).ReviewerID; reviewer == nil || *reviewer != author.ID {
+		t.Errorf("the dissociate left the locked post's reviewer %v", reviewer)
+	}
+	if reviewer := client.Find[models.Post](free.ID).ReviewerID; reviewer != nil {
+		t.Errorf("the associate gave the locked post the reviewer %d", *reviewer)
+	}
+
+	// A selection releases the open record and rejects the locked one.
+	reviews.CallBulkAction(editor, "dissociate", []any{locked.ID, open.ID}, nil).AssertFound()
+	if client.Find[models.Post](locked.ID).ReviewerID == nil {
+		t.Error("the bulk dissociate released the locked post")
+	}
+	if client.Find[models.Post](open.ID).ReviewerID != nil {
+		t.Error("the bulk dissociate kept the open post")
 	}
 }

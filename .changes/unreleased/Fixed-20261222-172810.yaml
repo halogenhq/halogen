@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Fields and cells: a textarea keeps its `cols`, a toggle its `off_color` in dark mode, a text input cell fills the width of its column, a shortened list its space before "and 2 more", an image with only a height its proportions, a table repeater its `alignment`, a notification button its `color` and the items of an icon entry their placeholder. The rich editor''s table toolbar leaves the main one uncovered'
-time: 2026-12-22T17:28:10.000000+07:00

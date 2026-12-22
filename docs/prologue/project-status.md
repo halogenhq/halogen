@@ -49,7 +49,7 @@ There are eight [published advisories](https://github.com/halogenhq/halogen/secu
 
 Not every security fix has an advisory. The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists them all, under **Security** for each release.
 
-If you find a hole, [report it privately](support-policy.md#security-policy). The [support policy](support-policy.md) says which versions receive fixes.
+If you find a hole, [report it privately](support-policy.md#security-policy). You get an answer within 7 days. There is no promised date for a fix. The [support policy](support-policy.md) says which versions receive fixes.
 
 ## If the maintainer stops
 

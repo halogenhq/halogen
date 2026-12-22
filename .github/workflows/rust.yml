@@ -326,15 +326,22 @@ jobs:
           cargo nextest run --workspace --cargo-profile ci --build-jobs 2 --no-fail-fast ${CONFIG:+--config "$CONFIG"}
           -E 'not (test(=ui_compile_fail) | binary(=compile_fail))'
 
-  # Follow docs/getting-started/installation.md in the Laravel Rust skeleton at Halogen's minimum version.
-  # Generate a User resource first, then compile the other generators' output alongside it.
-  skeleton:
+  # The docs' own first hour in a new application: the commands of docs/getting-started/installation.md and
+  # quickstart.md, for this commit and for the latest release with its branch's pages. The commit's application then
+  # generates a User resource and compiles the other generators' output alongside it.
+  first-install:
+    name: first install (${{ matrix.halogen }})
     if: inputs.round == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
       packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # A release branch may hold the fix of what stops the released version.
+        halogen: ${{ fromJSON(startsWith(github.ref, 'refs/heads/release/') && '["commit"]' || '["commit", "released"]') }}
     services:
       postgres:
         image: ghcr.io/halogenhq/ci/postgres:19
@@ -343,16 +350,13 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_PASSWORD: password
-          POSTGRES_DB: skeleton
+          POSTGRES_DB: first_install
         ports:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/skeleton
-    defaults:
-      run:
-        working-directory: skeleton
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/first_install
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -360,24 +364,16 @@ jobs:
       - uses: ./.github/actions/use-copies
         with:
           name: ${{ inputs.copies }}
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: laravel/rust
-          ref: v0.5.0
-          path: skeleton
-          persist-credentials: false
-      - run: cp ../rust/rust-toolchain.toml .
-      # The command provider, in the builder that `configure()` returns.
-      - run: |
-          sed -i 's/^    Application::configure()$/&\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());\n        })/' src/app.rs
-          grep HalogenServiceProvider src/app.rs
       - uses: ./.github/actions/setup-rust
-      - run: cargo add halogen --path ../rust/halogen && cargo add halogen-react --path ../rust/halogen-react
-      - run: cp .env.example .env && cargo run -- key:generate
-      - run: cargo run -- halogen:install
-      - run: cargo run -- make:halogen-resource User --generate
+      - uses: ./.github/actions/first-install
+        with:
+          language: rust
+          halogen: ${{ matrix.halogen }}
       # Set up email verification for `halogen:install --ai` as in docs/users/registration.md#email-verification.
-      - run: |
+      - if: matrix.halogen == 'commit'
+        working-directory: first-install/my-app
+        run: |
+          laravel make:halogen-resource User --generate
           sed -i -e 's/^use laravel::auth::{Authenticatable, /&MustVerifyEmail, /' -e 's/^#\[derive(Authenticatable)\]$/#[derive(Authenticatable, MustVerifyEmail)]/' src/models/user.rs
           grep 'derive(Authenticatable, MustVerifyEmail)' src/models/user.rs
           sed -i 's|^    route\.get("/", welcome::show);$|&\n    route.get("/verify-email/{id}/{hash}", verify);|' src/routes/web.rs
@@ -393,12 +389,14 @@ jobs:
               Ok(Redirect::to("/"))
           }
           RUST
-      # One build runs the rest. An import tells its user how it went in a database notification, so the panel gets them.
-      - run: |
+      # One build runs the rest.
+      - if: matrix.halogen == 'commit'
+        working-directory: first-install/my-app
+        run: |
           cargo build
           while read -r command; do
             # shellcheck disable=SC2086
-            target/debug/laravel-rust-skeleton $command </dev/null
+            target/debug/my-app $command </dev/null
           done <<'COMMANDS'
           halogen:install --notifications --saved-views --activity-log --discussions --collaboration --imports --ai
           make:halogen-exporter User --generate
@@ -415,12 +413,13 @@ jobs:
           make:halogen-plugin Notices --element
           make:halogen-panel Write
           COMMANDS
-          sed -i 's/^        \.dashboard::<dashboard::AdminDashboard>()$/&\n        .database_notifications::<crate::models::DatabaseNotification>()/' src/admin/mod.rs
-          grep database_notifications src/admin/mod.rs
-      - run: cargo clippy --all-targets -- -D warnings
       # The first run writes the snapshot for review. The second checks it, as in docs/getting-started/quickstart.md.
-      - run: cargo test || test -s tests/snapshots/users.user.json
-      - run: cargo test
+      - if: matrix.halogen == 'commit'
+        working-directory: first-install/my-app
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo test || test -s tests/snapshots/users.user.json
+          cargo test
 
   # The published crates on the oldest toolchain that their `rust-version` promises, then packaged together, so that each
   # verifies against the others of this commit.

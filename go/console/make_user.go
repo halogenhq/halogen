@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"net/mail"
 	"reflect"
 	"strings"
 	"time"
@@ -15,6 +14,11 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
 )
 
 // makeUserCommand is make:halogen-user, which creates a user of type U who logs in
@@ -177,8 +181,8 @@ func (u *newUser) values(ctx context.Context, c *console.Console, record reflect
 		}
 		granting.value = answer
 	}
-	if _, err := mail.ParseAddress(u.email); err != nil {
-		return nil, console.Usagef("%q isn't an email address", u.email)
+	if err := u.validate(ctx, record.Type()); err != nil {
+		return nil, err
 	}
 	hashed, err := hash.Make(ctx, u.password)
 	if err != nil {
@@ -210,6 +214,30 @@ func (u *newUser) values(ctx context.Context, c *console.Console, record reflect
 	}
 
 	return values, nil
+}
+
+// The email rule of the panel's forms, and the application's password rule, which the panel's password reset enforces.
+func (u *newUser) validate(ctx context.Context, user reflect.Type) error {
+	input := struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}{u.email, u.password}
+	invalid, err := validation.Validate(ctx, &input, validate.Worded(
+		rule.Field(&input.Email, rule.Required, rule.Email, rule.Unique(bind.TableOf(user), "email")),
+		rule.Field(&input.Password, rule.Required, rule.Password),
+	)...)
+	if err != nil {
+		return err
+	}
+	var messages []string
+	for _, said := range invalid.All() {
+		messages = append(messages, said...)
+	}
+	if len(messages) > 0 {
+		return errors.New(strings.Join(messages, "\n"))
+	}
+
+	return nil
 }
 
 func set(field reflect.Value, value any) error {

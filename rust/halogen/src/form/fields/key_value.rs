@@ -13,7 +13,8 @@ use crate::schema;
 /// `Json<Vec<(String, String)>>` that keeps the pairs' order, or an `Option` of one. The browser sends
 /// the pairs as a JSON object, or as a list of `[key, value]` pairs in the order of their rows, and
 /// leaves out a row without a key. The rows of a list move by their handles, dragged or from the
-/// keyboard. It starts without any pair.
+/// keyboard. It starts without any pair. `without_adding`, `without_deleting`, `without_editing_keys`
+/// and `without_editing_values` shape the form alone: a save takes the pairs that the request sends.
 ///
 /// ```ignore
 /// KeyValue::new(Venue::details).key_label("Detail").value_label("Value")

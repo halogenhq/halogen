@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"net/http"
+	"strings"
 	"testing"
 
 	"go.laravel.com/model"
@@ -63,6 +64,24 @@ func TestTheProviderReportsAnIssueAndThenItsOpens(t *testing.T) {
 	}
 	if saved := client.Find[models.Delivery](delivery.ID); saved.Opened != 212 {
 		t.Errorf("the delivery holds %d opens", saved.Opened)
+	}
+}
+
+func TestAReportOfTheWrongShapeIsRefusedByItsMember(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	issue := unreported(t, ctx)
+	provider := halogentest.NewAPI(t, client, "admin", "/admin/forge/api", tests.Staff(t, ctx, models.RoleEditor)).Scopes(ai.ScopeWrite)
+	for member, value := range map[string]any{"bounced": "five", "desk": "news"} {
+		report := map[string]any{"issue_id": issue.ID, "delivered": 480, "opened": 0, "bounced": 5}
+		report[member] = value
+		refused := provider.Post("deliveries", report)
+		halogentest.AssertProblem(t, refused, http.StatusUnprocessableEntity, "/"+member)
+		for _, name := range []string{"int32", "ReportedDelivery", "Go "} {
+			if strings.Contains(string(refused.Body), name) {
+				t.Errorf("the answer names %q: %s", name, refused.Body)
+			}
+		}
 	}
 }
 

@@ -1,3 +1,0 @@
-kind: Changed
-body: A user who can't create records is offered the `write`, `delete` and `actions` scopes, for an access token and on the OAuth consent page, when the policy lets them update, delete or run an opened action on one of the 100 latest records they reach. They were offered `read` alone.
-time: 2026-12-23T00:03:46.640374+07:00
