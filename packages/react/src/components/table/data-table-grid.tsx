@@ -88,6 +88,11 @@ const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     end: 'align-bottom',
 };
 
+// The rows' lines, drawn by their cells. A collapsed border belongs to the table, and a pinned cell's background covers it
+// where a row ends between two pixels.
+const ROW_LINES =
+    'border-separate border-spacing-0 [&>tbody>tr:not(:last-child)>*]:border-b [&>tfoot>tr>*]:border-t [&>thead>tr>*]:border-b';
+
 const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
 
 // Above the rows' pinned cells (z-1), and its own pinned cells above the cells that scroll under them.
@@ -369,7 +374,7 @@ export function DataTableGrid({
         >
             {!startEdge && <ScrollShadow side="start" />}
             {!endEdge && <ScrollShadow side="end" />}
-            <Table ref={tableRef} aria-busy={loading} className={cn(resource.table.columnBorders && COLUMN_BORDERS)}>
+            <Table ref={tableRef} aria-busy={loading} className={cn(ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}>
                 {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
                 <caption tabIndex={-1} className="sr-only">
                     {heading ?? resource.navigationLabel}
@@ -393,7 +398,7 @@ export function DataTableGrid({
                                         colSpan={span.columns}
                                         scope="colgroup"
                                         className={cn(
-                                            'border-b text-muted-foreground',
+                                            'text-muted-foreground',
                                             ALIGNMENTS[span.group.alignment ?? 'center'],
                                             span.group.wrapHeader && 'whitespace-normal',
                                         )}

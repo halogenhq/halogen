@@ -9,6 +9,11 @@
     /* Its own line height rather than `leading-relaxed`, whose variable a text size beside it would take. */
     line-height: var(--leading-relaxed);
 
+    /* The type scale's lines in a table's cell, whose row stays whole pixels high. */
+    :where([data-halogen-table-cell]) & {
+        line-height: var(--text-sm--line-height);
+    }
+
     & :is(p, ul, ol, blockquote, pre, hr, img, details, table) {
         @apply my-2;
     }
