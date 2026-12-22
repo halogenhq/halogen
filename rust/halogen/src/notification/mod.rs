@@ -190,7 +190,8 @@ impl Notification {
 
     /// Stores the notification in the user's notifications at once, through the panel's
     /// [`Database`] channel, in the user's locale: the one that the current panel's
-    /// [`preferred_locale_with`](crate::Panel::preferred_locale_with) gives them, or else the current request's.
+    /// [`preferred_locale_with`](crate::Panel::preferred_locale_with) gives them, or else the one that their
+    /// [`Receives::preferred_locale`] does, or else the current request's.
     /// [`queue_to_database`](Self::queue_to_database) stores it from the queue instead.
     ///
     /// # Errors
@@ -198,7 +199,7 @@ impl Notification {
     /// Fails, and stores nothing, when an action's URL has a scheme other than `http`, `https`,
     /// `mailto` or `tel`, or when the store fails.
     pub async fn send_to_database<N: Receives<Database> + PanelUser + Sync>(self, user: &N) -> laravel::Result<()> {
-        let locale = recipient_locale(user).await;
+        let locale = recipient_locale(user, user.preferred_locale()).await;
         notification::to::<N>(user).send(self.worded_in(&locale)).await
     }
 
@@ -212,7 +213,7 @@ impl Notification {
     pub async fn queue_to_database<N: Receives<Database> + PanelUser + Sync>(self, users: &[N]) -> laravel::Result<()> {
         check(&self.in_locale(&i18n::locale()))?;
         for user in users {
-            let locale = recipient_locale(user).await;
+            let locale = recipient_locale(user, user.preferred_locale()).await;
             notification::to::<N>(user)
                 .queue(self.clone().worded_in(&locale))
                 .await?;
@@ -222,8 +223,8 @@ impl Notification {
 
     /// Shows the notification as a toast in each page of a panel that `user` has open, in every
     /// panel that [broadcasts](crate::Panel::broadcasting), and refreshes the count of their unread
-    /// notifications, as Filament's `broadcast`, in the user's locale, as
-    /// [`send_to_database`](Self::send_to_database) picks it. It goes on the user's private channel,
+    /// notifications, as Filament's `broadcast`, in the locale that the current panel's
+    /// [`preferred_locale_with`](crate::Panel::preferred_locale_with) gives them, or else the current request's. It goes on the user's private channel,
     /// `halogen-user.{key}`, through the application's default broadcast connection and its queue,
     /// so a page that is closed misses it: [`send_to_database`](Self::send_to_database) keeps it for
     /// them too.
@@ -239,7 +240,7 @@ impl Notification {
     /// Fails, and broadcasts nothing, when an action's URL has a scheme other than `http`, `https`,
     /// `mailto` or `tel`, or when the broadcast connection isn't configured or the queue fails.
     pub async fn broadcast<N: PanelUser>(self, user: &N) -> laravel::Result<()> {
-        let mut toast = self.in_locale(&recipient_locale(user).await);
+        let mut toast = self.in_locale(&recipient_locale(user, None).await);
         check(&toast)?;
         toast.icon_nodes = icon_nodes::of(&toast);
         let channel = crate::broadcast::user_channel(&serde_json::to_value(user.auth_id())?);
@@ -249,19 +250,21 @@ impl Notification {
     }
 }
 
-// What the panel that the request or the job is in gives `user`, as PHP's `HasLocalePreference` does, or else the
-// current locale.
-async fn recipient_locale<N: PanelUser>(user: &N) -> String {
-    let preferred = match crate::panel::current::<N>().await {
-        Ok(panel) => panel
-            .localization
-            .preferred_locale_resolver
-            .as_ref()
-            .and_then(|resolve| resolve(user))
-            .and_then(|locale| panel.localization.translator.negotiate(&locale).map(str::to_owned)),
-        Err(_) => None,
+// What the panel that the request or the job is in gives `user`, as PHP's `HasLocalePreference` does, or else
+// `preferred`, the user's own, or else the current locale.
+async fn recipient_locale<N: PanelUser>(user: &N, preferred: Option<String>) -> String {
+    let Ok(panel) = crate::panel::current::<N>().await else {
+        return preferred.unwrap_or_else(i18n::locale);
     };
-    preferred.unwrap_or_else(i18n::locale)
+    let localization = &panel.localization;
+    let offered = |locale: String| localization.translator.negotiate(&locale).map(str::to_owned);
+    localization
+        .preferred_locale_resolver
+        .as_ref()
+        .and_then(|resolve| resolve(user))
+        .and_then(offered)
+        .or_else(|| preferred.and_then(offered))
+        .unwrap_or_else(i18n::locale)
 }
 
 fn worded((action, label, tooltip): &WordedAction, locale: &str) -> schema::Action {
@@ -419,6 +422,13 @@ mod tests {
         assert_eq!(worded.in_locale("en"), worded.in_locale("vi"));
         assert_eq!(worded.in_locale("en"), notification.in_locale("vi"));
         assert_ne!(notification.in_locale("vi").title, "Calendar");
+    }
+
+    #[laravel::test(app = localized)]
+    async fn a_user_reads_a_notification_in_the_locale_that_they_prefer(_app: laravel::Application) {
+        let user = crate::testing::FixtureUser::new(1, "Lan");
+        assert_eq!(recipient_locale(&user, Some("vi".to_owned())).await, "vi");
+        assert_eq!(recipient_locale(&user, None).await, "en");
     }
 
     #[test]

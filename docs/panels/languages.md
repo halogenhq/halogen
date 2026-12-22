@@ -115,6 +115,10 @@ A notification often goes to someone other than the person who caused it. You ma
 
 If a user has no language, the message is in the language of the person who caused it.
 
+:::rust
+If you implement `Receives<Database>` for your user model yourself, you may give it a `preferred_locale` method instead.
+:::
+
 :::go
 If your user model has a `PreferredLocale` method, as Laravel reads it for a mail, you may leave the option out.
 :::
