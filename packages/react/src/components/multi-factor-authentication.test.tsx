@@ -125,7 +125,7 @@ describe('MultiFactorAuthentication', () => {
         expect(screen.queryByRole('alert')).toBeNull();
     });
 
-    it('turns a factor off and replaces the recovery codes without a code, which the confirm page asks for', () => {
+    it('turns a factor off and replaces the recovery codes without a code, which the confirm page asks for', async () => {
         const remove = vi.spyOn(router, 'delete').mockImplementation(() => {});
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(
@@ -141,20 +141,26 @@ describe('MultiFactorAuthentication', () => {
         let dialog = screen.getByRole('alertdialog', { name: 'Turn off the authenticator app?' });
         expect(within(dialog).queryByLabelText('Code')).toBeNull();
         fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
-        expect(remove).toHaveBeenLastCalledWith('/admin/multi-factor-authentication/app', expect.any(Object));
+        await waitFor(() =>
+            expect(remove).toHaveBeenLastCalledWith('/admin/multi-factor-authentication/app', expect.any(Object)),
+        );
 
         fireEvent.click(email);
         dialog = screen.getByRole('alertdialog', { name: 'Turn off email codes?' });
         fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
-        expect(remove).toHaveBeenLastCalledWith('/admin/multi-factor-authentication/email', expect.any(Object));
+        await waitFor(() =>
+            expect(remove).toHaveBeenLastCalledWith('/admin/multi-factor-authentication/email', expect.any(Object)),
+        );
 
         fireEvent.click(screen.getByRole('button', { name: 'New recovery codes' }));
         dialog = screen.getByRole('alertdialog', { name: 'New recovery codes' });
         fireEvent.click(within(dialog).getByRole('button', { name: 'New recovery codes' }));
-        expect(post).toHaveBeenCalledExactlyOnceWith(
-            '/admin/multi-factor-authentication/app/recovery-codes',
-            {},
-            expect.any(Object),
+        await waitFor(() =>
+            expect(post).toHaveBeenCalledExactlyOnceWith(
+                '/admin/multi-factor-authentication/app/recovery-codes',
+                {},
+                expect.any(Object),
+            ),
         );
     });
 

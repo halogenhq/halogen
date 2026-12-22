@@ -37,7 +37,9 @@ describe('AccountDeletion', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
         const dialog = screen.getByRole('alertdialog', { name: 'Delete your account?' });
         expect(router.delete).not.toHaveBeenCalled();
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Delete account' }));
+        const confirm = within(dialog).getByRole('button', { name: 'Delete account' });
+        expect(confirm.classList, 'solid, over the tint of the button that opens').toContain('bg-(--tone)');
+        fireEvent.click(confirm);
         await waitFor(() => expect(router.delete).toHaveBeenCalledExactlyOnceWith(url, { preserveScroll: true }));
     });
 

@@ -8,7 +8,7 @@ import {
 import { getPasskey, isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor-authentication';
+import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor/code-fields';
 import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
