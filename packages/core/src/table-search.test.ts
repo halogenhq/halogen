@@ -12,8 +12,8 @@ const table = { columns: [], filters: [], recordActions: [] } as unknown as Tabl
 
 describe('table search', () => {
     it("names the searched columns as one list of the locale's", () => {
-        expect(searchPlaceholder({ ...table, searchLabels: ['Title', 'Author', 'Slug'] }, t, 'en')).toBe(
-            'table.search_in columns=Title, Author, or Slug',
+        expect(searchPlaceholder({ ...table, searchLabels: ['Title', 'Author'] }, t, 'en')).toBe(
+            'table.search_in columns=Title or Author',
         );
         expect(searchPlaceholder({ ...table, searchLabels: ['Email'] }, t, 'en')).toBe('table.search_in columns=Email');
     });
@@ -39,6 +39,12 @@ describe('table search', () => {
         ];
         expect(searchPlaceholder({ ...table, columns }, t, 'en')).toBe('table.search_in columns=Title');
         expect(searchPlaceholder({ ...table, columns, searchLabels: [] }, t, 'en')).toBe('table.search');
+    });
+
+    it('says Search alone over three columns, whose names the field would cut', () => {
+        expect(searchPlaceholder({ ...table, searchLabels: ['Title', 'Author', 'Slug'] }, t, 'en')).toBe(
+            'table.search',
+        );
     });
 
     it("prefers the table's own placeholder, and says Search with no column to name", () => {
