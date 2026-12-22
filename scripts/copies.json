@@ -1,7 +1,7 @@
 [
     {
         "source": "packages/react/dist/panel",
-        "targets": { "rust": "rust/halogen-react/dist", "go": "go/react/dist" },
+        "targets": { "rust": "rust/halogen-react/dist", "go": "go/react/dist", "php": "php/react/dist" },
         "writer": "ci"
     },
     {
@@ -11,12 +11,20 @@
     },
     {
         "source": "packages/core/lang/en.json",
-        "targets": { "rust": "rust/halogen/resources/lang/en.json", "go": "go/internal/lang/en.json" },
+        "targets": {
+            "rust": "rust/halogen/resources/lang/en.json",
+            "go": "go/internal/lang/en.json",
+            "php": "php/resources/lang/en.json"
+        },
         "writer": "ci"
     },
     {
         "source": "packages/core/lang/vi.json",
-        "targets": { "rust": "rust/halogen/resources/lang/vi.json", "go": "go/internal/lang/vi.json" },
+        "targets": {
+            "rust": "rust/halogen/resources/lang/vi.json",
+            "go": "go/internal/lang/vi.json",
+            "php": "php/resources/lang/vi.json"
+        },
         "writer": "ci"
     },
     {

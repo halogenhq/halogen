@@ -48,11 +48,13 @@ jobs:
       copies: full-copies
 
   php:
+    needs: copies
     permissions:
       contents: read
     uses: ./.github/workflows/php.yml
     with:
       round: full
+      copies: full-copies
 
   e2e:
     needs: copies

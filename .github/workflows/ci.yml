@@ -96,14 +96,17 @@ jobs:
               - 'rust/halogen-react/stubs/**'
             composer:
               - 'php/**'
-            # The contract, the cases and the messages that PHP's tests read in place.
+            # What PHP's tests read in place, and the sources of its copies.
             php:
               - 'php/**'
               - 'contract/**'
               - 'conformance/contract/**'
               - 'conformance/corpus/**'
               - 'conformance/vectors/**'
-              - 'packages/core/lang/en.json'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'scripts/**'
             docs:
               - 'docs/**'
               - '**/README.md'
@@ -275,10 +278,9 @@ jobs:
     with:
       round: lint
 
-  # Its tests read no copy, so they wait for no other job.
   php-test:
-    needs: changes
-    if: needs.changes.outputs.php == 'true'
+    needs: [changes, frontend]
+    if: ${{ !cancelled() && needs.changes.outputs.php == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/php.yml
