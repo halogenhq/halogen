@@ -354,8 +354,7 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 | `npx oxfmt --check`, `npx oxlint --deny-warnings` | Format and lints, from the package's directory |
 | `eslint-plugin-better-tailwindcss` | `data-[selected]:` rather than `data-selected:`, which never matches UI SDK's empty state attributes |
 | `eslint-plugin-jsx-a11y`, the hooks' rules | The renderer's markup and effects, and no ref that a render reads |
-| `no-restricted-imports` in `packages/react/.oxlintrc.json` | `cn` from `@/lib/cn`, and no `usePage` in a list's table and columns |
-| `registry-buttons.test.ts` | Every registry button that the renderer composes: an outline one on the control surface, a default one in the primary's solid colour, each at its size's token, written in the button's own `className` |
+| `no-restricted-imports` in `packages/react/.oxlintrc.json` | `cn` from `@/lib/cn`, a button, a select's trigger and an alert dialog's answers from `components/patterns`, and no `usePage` in a list's table and columns |
 | Knip (`knip.jsonc`) | Unused files, exports and dependencies of every workspace |
 | `cn:tables` | The merge tables are what `cn` writes from the preset |
 | `bundle:check` | The bundle has its Brotli copies, and no `data-agent-` |

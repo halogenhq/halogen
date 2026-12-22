@@ -39,7 +39,10 @@ The layers are raised, sticky, shell, overlay and toast. What opens in the brows
 
 ### Controls and states
 
-- **A button** is `components/patterns/button.tsx`, which owns its height, fill, text size and pending state. `ActionButton` draws an action with it, and `SubmitButton` a form's.
+- **A button** is `components/patterns/button.tsx`, which owns its height, fill, text size and pending state. `ActionButton` draws an action with it, and `SubmitButton` a form's. A host gets the registry's own `Button`, in shadcn's variants.
+- **A select's trigger** and its popup are `components/patterns/select.tsx`, as is `SelectButton`, for a button that opens a tree or a grid and shows the value.
+- **A choice of one view** is `Segmented` with its `Segment`s, of `components/patterns/segmented.tsx`.
+- **An icon alone** has a `NameTip` of `components/patterns/tip.tsx`, with its name and its shortcut, and no native `title`. `Tip` is for a text that adds to a name.
 - **An edge** says what a control does. `--input` is for one that holds a value, and `--border` for one that acts and for a field that the user can't change (`fields/control-state.ts`). A dashed edge is a drop target.
 - **The focus** has two signs: the registry's ring on a control, and an outline of 2 px on a link in the text, from `app.css`.
 - **A skeleton** holds its room, shows after 200 ms and has no minimum time. `--skeleton-delay` is for one that has waited already.

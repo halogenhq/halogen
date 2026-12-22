@@ -1140,6 +1140,25 @@ On 2026-12-12 the maintainer found parts of the panel old-fashioned and had a fu
 - **The details get fixed** where the audit (research, section 2.2) found them dated, each within D45's look: the primary used as paint where it carries no meaning, mixed control heights, cards inside cards, the table's heavy header band, coloured row actions, pill badges, the sidebar's repeated brand and uneven hierarchy, the edit page's three navigations, scattered header actions, controls that read as rows of buttons, full-width fields whatever they hold, two tab styles, icons on every button, the plain auth page, uneven dashboard tiles, generic overlays, and a dark mode that is the light theme inverted.
 - **Accessibility holds.** Text fields keep their 3:1 boundary, as `contrast.json` requires; dark mode drops the translucent fill that muddies them. A selected tab or segment shows its state by more than a fill. A row's action is always visible, never revealed on hover alone.
 
+### D94: The panel's look stays and its parts are reworked by an audit
+
+On 2026-12-23 the maintainer had the whole panel audited against its own rules and the sources behind them, and asked for all of it to be fixed inside the present look (D64, D78). The audit found 91 separate faults, most of them silence at the wrong moment, parts drawn by hand and space spent badly. Five of its answers change what a host or a user sees, and the maintainer took the recommended option of each:
+
+- **A View page:** a short fact, such as a text, an image or a progress bar, takes one column of its infolist by default. Long text, code, lists and sections take the row. View keeps its stack of cards.
+- **A form's width:** a form without an aside is at most 48rem wide and a plain select at most 20rem, through `--form-width` and `--field-width-select`. `max_width` still wins, and sections of repeaters or editors fill the page.
+- **A list's toolbar:** a chip opens its filter, the saved views have a menu that names the view in use, and a table may promote up to three filters to buttons of their own. The board and the calendar switch in the toolbar, and what is left of View is called Display.
+- **How loud a control is:** in dark mode a button keeps the hairline that it has in light mode, so that a field's edge stands out. A locked field has that hairline and no fill, and a dashed edge means a drop target alone.
+- **Switch or checkbox:** the generators write a checkbox for a boolean column. A switch is for what applies at once, and a form may still use one.
+
+One component draws each repeated part: `patterns/button.tsx` for every button, `patterns/select.tsx` for a select's trigger and popup, `EmptyState`, one segmented control and one card. The lint refuses the registry's own button and select trigger elsewhere.
+
+Why: a rule that callers repeat by hand drifts, and the audit counted 200 buttons that each wrote theirs.
+
+Amends:
+- **D45:** motion is `--duration-fast` and what the registry's overlays set. The filters' one trigger may have promoted ones beside it. The infolist's default span changes.
+- **D57 and D66:** the theme contract is at version 3, without `--duration-base`, `--duration-slow`, `--inverse` and `--inverse-foreground`, which nothing read. `--overlay` drives every backdrop at black 10%.
+- **P77 T77.2:** the dashed look of a locked field goes.
+
 ### D78: The brand is a lit corner, in ink and chlorine
 
 On 2026-12-16 the maintainer found the logo and the colours dated and asked for a rebrand: the logo, the colours and the website, with the panel's look changed only where the result is better. Of three directions drawn over the live panel and site, the maintainer chose this one.

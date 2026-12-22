@@ -31,7 +31,7 @@ Beside them:
 | `hooks/use-record-write.ts` | A drop's write through the column updates' route, with the record's version |
 | `hooks/use-selection.ts`, `hooks/use-snapshot.ts` | The list's `createSelection`, and how a component follows one of core's sessions |
 | `hooks/use-table-scrolling.ts` | The pinned columns' offsets, the header that stays in view, the shadows over the scrolled edges and the rows' actions that fold |
-| `components/patterns/tip.tsx` | The tooltip and the popover of reasons that the rows share |
+| `components/patterns/tip.tsx` | `NameTip`, the name and shortcut of an icon alone, `Tip`, and the popover of reasons that the rows share |
 | `components/actions/action-group-menu.tsx` | The menus of grouped actions, and those that the rows share |
 | `hooks/use-key-bindings.ts` | The shortcuts, the rows' among them |
 | `components/screens/screen-table.tsx` | A screen's table |
