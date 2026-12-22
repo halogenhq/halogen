@@ -1233,7 +1233,7 @@ describe('the toolbar', () => {
         const panel = await screen.findByRole('dialog', { name: t('table.view') });
         expect(await within(panel).findByRole('combobox', { name: t('table.sort.label') })).not.toBeNull();
         expect(within(panel).getByRole('combobox', { name: t('table.group.label') })).not.toBeNull();
-        expect(within(panel).getByRole('button', { name: t('table.columns') })).not.toBeNull();
+        expect(within(panel).getByRole('list', { name: t('table.columns') })).not.toBeNull();
     });
 
     // B5: the sort select always shows the list's sort, its default included, and the default order sorts by default.
@@ -1252,7 +1252,7 @@ describe('the toolbar', () => {
             { name: 'title', descending: true },
         ];
         renderTable(undefined, defaults, { query: { ...query, sort: levels } });
-        expect((await sortBy()).textContent).toBe(t('table.sort.default'));
+        expect((await sortBy()).textContent).toBe('Default (Status, then Title)');
         cleanup();
 
         renderTable(undefined, defaults, { query: { ...query, sort: [levels[1]] } });
@@ -1265,7 +1265,7 @@ describe('the toolbar', () => {
         const select = await sortBy();
         expect(select.textContent).toBe('Title, descending, then Status, descending');
         fireEvent.click(select);
-        fireEvent.click(screen.getByRole('option', { name: t('table.sort.default') }));
+        fireEvent.click(screen.getByRole('option', { name: 'Default (Status, then Title)' }));
         expect(visited().sort).toBeUndefined();
     });
 

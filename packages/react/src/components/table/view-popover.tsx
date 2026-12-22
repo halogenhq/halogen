@@ -32,7 +32,7 @@ export function ViewPopover({ sheet, ...view }: Props) {
                 <Settings2Icon aria-hidden="true" />
                 <span className="@max-md/list:sr-only">{t('table.view')}</span>
             </PopoverTrigger>
-            <PopoverContent align="end" className="responsive-dialog w-80 max-w-(--available-width) p-4">
+            <PopoverContent align="end" className="responsive-dialog w-96 max-w-(--available-width) p-4">
                 <Suspense fallback={<Skeleton aria-hidden="true" className="h-32 w-full" />}>
                     <DataTableView {...view} />
                 </Suspense>

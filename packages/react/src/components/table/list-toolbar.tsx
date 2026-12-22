@@ -178,7 +178,7 @@ export function ListToolbar({
                   onLayout: hasLayouts ? onListLayout : undefined,
                   group: query.group,
                   onGroup,
-                  columnManager: managesColumns ? { layout, measure, title, onApply: onLayout } : undefined,
+                  columnManager: managesColumns ? { layout, measure, title, onChange: onLayout } : undefined,
                   savedViews: savedViews
                       ? { views: savedViews, url, base, layout, onApply: onApplyView, onLayout }
                       : undefined,

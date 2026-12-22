@@ -1,4 +1,11 @@
-import { defaultLayout, type Column, type ListLayout, type SortLevel, type Table } from '@halogenhq/core';
+import {
+    defaultLayout,
+    type Column,
+    type ListLayout,
+    type SortLevel,
+    type Table,
+    type TableDensity,
+} from '@halogenhq/core';
 import { defaultLevels, levelParam, sortChoices } from '@halogenhq/core/table';
 import { CalendarDaysIcon, KanbanIcon, Rows3Icon } from 'lucide-react';
 import { useId, type ComponentProps } from 'react';
@@ -28,7 +35,7 @@ type Props = {
     group: SortLevel | null;
     onGroup: (group: SortLevel | null) => void;
     // When the table has a column to show or hide.
-    columnManager?: Pick<ComponentProps<typeof ColumnManager>, 'layout' | 'measure' | 'title' | 'onApply'>;
+    columnManager?: Pick<ComponentProps<typeof ColumnManager>, 'layout' | 'measure' | 'title' | 'onChange'>;
     // When the panel keeps saved views.
     savedViews?: ComponentProps<typeof SavedViewsMenu>;
 };
@@ -44,20 +51,45 @@ export function DataTableView(props: Props) {
             {props.onLayout && <LayoutChoice {...props} />}
             {sortable && <SortSelect {...props} />}
             {!!table.groups?.length && !props.layout && <GroupSelect {...props} />}
-            {(props.columnManager || props.savedViews) && (
-                <div className="flex flex-wrap gap-2 [&>:not([popover])]:flex-1">
-                    {props.columnManager && (
-                        <ColumnManager
-                            {...props.columnManager}
-                            columns={table.columns}
-                            defaultLayout={defaultLayout(table.columns, table.density ?? undefined)}
-                            managerLayout={table.columnManagerLayout ?? undefined}
-                            managerColumns={table.columnManagerColumns ?? undefined}
-                        />
-                    )}
-                    {props.savedViews && <SavedViewsMenu {...props.savedViews} />}
-                </div>
+            {props.savedViews && <SavedViewsMenu {...props.savedViews} />}
+            {props.columnManager && (
+                <>
+                    <DensityChoice {...props.columnManager} />
+                    <ColumnManager
+                        {...props.columnManager}
+                        columns={table.columns}
+                        defaultLayout={defaultLayout(table.columns, table.density ?? undefined)}
+                    />
+                </>
             )}
+        </div>
+    );
+}
+
+function DensityChoice({ layout, onChange }: NonNullable<Props['columnManager']>) {
+    const t = useTranslator();
+    const label = useId();
+    return (
+        <div className="flex flex-col gap-2">
+            <span id={label} className="text-sm font-medium">
+                {t('table.layout.density')}
+            </span>
+            <ToggleGroup
+                aria-labelledby={label}
+                variant="outline"
+                spacing={0}
+                deselectable={false}
+                className="w-full"
+                value={[layout.density]}
+                onValueChange={([next]) => onChange({ ...layout, density: next as TableDensity })}
+            >
+                <ToggleGroupItem value="compact" className="flex-1">
+                    {t('table.layout.compact')}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="comfortable" className="flex-1">
+                    {t('table.layout.comfortable')}
+                </ToggleGroupItem>
+            </ToggleGroup>
         </div>
     );
 }
@@ -138,7 +170,7 @@ function LabelledSelect({
 // A sort of several levels that the headers made shows as a choice of its own.
 function SortSelect({ table, columns, sort, onSort }: Props) {
     const t = useTranslator();
-    const { choices, value } = sortChoices(columns, sort, defaultLevels(table), t);
+    const { choices, value } = sortChoices(columns, sort, defaultLevels(table), t, table.columns);
     return (
         <LabelledSelect
             label={t('table.sort.label')}
