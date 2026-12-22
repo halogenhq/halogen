@@ -55,9 +55,11 @@ func connects(t testing.TB, app *laraveltest.Client, role models.Role) *connecti
 	registered := app.NewBrowser().PostJSON("/admin/oauth/register", map[string]any{"client_name": "Claude", "redirect_uris": []string{callback}}).
 		AssertStatus(http.StatusCreated).AssertHeader("Cache-Control", "no-store")
 
+	user := tests.Staff(t, app.Context(), role)
+
 	return &connecting{
-		t: t, app: app, user: tests.Staff(t, app.Context(), role),
-		browser: tests.As(t, app, role).WithoutRedirects(), id: registered.JSON[map[string]any]()["client_id"].(string),
+		t: t, app: app, user: user,
+		browser: tests.AsUser(halogentest.WithPasswordConfirmed(app.NewBrowser().ActingAs(user), user), user).WithoutRedirects(), id: registered.JSON[map[string]any]()["client_id"].(string),
 	}
 }
 
@@ -443,8 +445,8 @@ func TestAConsentPageIsAnsweredInTheSessionThatOpenedItWithinTenMinutes(t *testi
 	answer := map[string]any{"request": page.Prop[string]("request"), "allow": true, "scopes": []string{"read"}}
 
 	// The pending request waits outside the session, yet only the browser that opened the page answers it.
-	tests.As(t, client, models.RoleAdmin).PostJSON(authorize, answer).AssertStatus(http.StatusBadRequest)
-	tests.As(t, client, models.RoleEditor).PostJSON(authorize, answer).AssertStatus(http.StatusBadRequest)
+	connects(t, client, models.RoleAdmin).browser.PostJSON(authorize, answer).AssertStatus(http.StatusBadRequest)
+	connects(t, client, models.RoleEditor).browser.PostJSON(authorize, answer).AssertStatus(http.StatusBadRequest)
 	claude.answer(claude.browser.PostJSON(authorize, answer))
 
 	late := claude.ask("read write")

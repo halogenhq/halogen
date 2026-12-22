@@ -158,7 +158,7 @@ impl<'a, U: PanelUser> Call<'a, U> {
         crate::resource::bind_registration(&*resource);
         let access = resource.schema().api_access();
         let operation = operation(access);
-        let decision = ai::can(&caller.user, &caller.grant, &*resource, access, operation, None).await?;
+        let decision = ai::can(panel, &caller.user, &caller.grant, &*resource, access, operation, None).await?;
         auth::authorize(panel, request, decision)?;
         Ok(Self {
             panel,
@@ -169,6 +169,12 @@ impl<'a, U: PanelUser> Call<'a, U> {
 
     pub(crate) fn records(&self) -> UserRecords<'_, U> {
         UserRecords::through(self.panel, &self.caller.user, &*self.resource, Interface::Api)
+    }
+
+    // Whether the credential reads the resource's records, which an answer to a write otherwise leaves out.
+    pub(crate) fn reads(&self) -> bool {
+        let slug = self.resource.identity().slug();
+        ai::reads(&self.caller.grant, slug, self.resource.schema().api_access())
     }
 
     pub(crate) fn record_url(&self, place: &Place, params: &RouteParams, key: &str) -> String {
@@ -196,7 +202,8 @@ impl<'a, U: PanelUser> Call<'a, U> {
     pub(crate) async fn stale(&self, key: &str) -> laravel::Result<Response> {
         let record = self.records().read(key).await?;
         let tag = record.version.as_ref().map(|version| etag(&record.key, version));
-        problem::precondition_failed(Value::Object(record.attributes), tag.as_deref())
+        let shown = self.reads().then_some(Value::Object(record.attributes));
+        problem::precondition_failed(shown, tag.as_deref())
     }
 }
 

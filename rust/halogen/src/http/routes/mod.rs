@@ -122,7 +122,7 @@ pub(crate) use crate::http::handlers::email_changes::{
     links as email_change_links, revert_routes as email_change_revert, verify_routes as email_change_verify,
 };
 pub(crate) use crate::http::handlers::impersonations::{
-    link as impersonation_link, start_routes as impersonation_start, stop_routes as impersonation_stop,
+    impersonator, link as impersonation_link, start_routes as impersonation_start, stop_routes as impersonation_stop,
 };
 #[cfg(feature = "passkeys")]
 pub(crate) use crate::http::handlers::passkey_logins::routes as passkey_login;
@@ -270,7 +270,10 @@ fn admitted<U: PanelUser, I: PanelId>(
 
 fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // Outside every middleware that answers on its own, so that the maintenance page, a 419 and a 423 carry it too.
-    let csp = csp::SendContentSecurityPolicy(Arc::clone(&panel.http.content_security_policy), panel.path.clone());
+    let csp = csp::SendContentSecurityPolicy(
+        Arc::clone(&panel.http.content_security_policy),
+        panel.url_prefix().to_owned().into(),
+    );
     let web = MiddlewareGroup::new()
         .with(compression())
         .with(csp)
@@ -406,18 +409,21 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));
 
     if panel.ai.mcp.is_some() {
-        mcp_routes::<U, I>(route, &panel.path);
+        mcp_routes::<U, I>(route, panel.url_prefix());
         tenant_mcp_route::<U, I>(route, panel);
     }
     if ai.has_oauth {
-        oauth_routes::<U, I>(route, &panel.path, ai);
+        oauth_routes::<U, I>(route, panel.url_prefix(), ai);
     }
     crate::api::routes::routes::<U, I>(route, panel);
 
     // A probe has no session, and only learns whether the checks pass and the panel isn't down.
     if panel.http.has_readiness_route {
         route
-            .get(&format!("{}/ready", panel.path), crate::console::doctor::ready::<U, I>)
+            .get(
+                &format!("{}/ready", panel.url_prefix()),
+                crate::console::doctor::ready::<U, I>,
+            )
             .middleware(
                 MiddlewareGroup::new()
                     .with(Throttle::per_minute(6).bucket("halogen.ready"))
@@ -434,7 +440,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // for them on the host that it answers on.
     let catalog = |route: &mut Router| {
         route
-            .get(&format!("{}/lang/{{file}}", panel.path), assets::catalog::<U, I>)
+            .get(
+                &format!("{}/lang/{{file}}", panel.url_prefix()),
+                assets::catalog::<U, I>,
+            )
             .middleware(compression());
     };
     catalog(route);
@@ -445,7 +454,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // Browsers send the reports without the page's cookies or CSRF token, so the route has no session.
     if panel.http.content_security_policy.reports_to_panel() {
         route
-            .post(&format!("{}{}", panel.path, csp::REPORTS_PATH), csp::store_report)
+            .post(
+                &format!("{}{}", panel.url_prefix(), csp::REPORTS_PATH),
+                csp::store_report,
+            )
             .middleware(
                 MiddlewareGroup::new()
                     .with(Throttle::per_minute(60).bucket("halogen.csp-reports"))
@@ -750,14 +762,14 @@ fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<
     };
     match tenancy.domain.as_deref() {
         Some(domain) => {
-            let path = format!("{}/mcp", panel.path);
+            let path = format!("{}/mcp", panel.url_prefix());
             route.domain(domain).group(|route| {
                 metadata(route, &path);
                 post_alone(route, &path, protected_resource::store::<U, I>, middleware());
             });
         }
         None => {
-            let path = format!("{}{}/mcp", panel.path, tenancy.route_path());
+            let path = format!("{}{}/mcp", panel.url_prefix(), tenancy.route_path());
             metadata(route, &path);
             post_alone(route, &path, protected_resource::store::<U, I>, middleware());
         }

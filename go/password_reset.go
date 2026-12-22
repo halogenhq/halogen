@@ -115,7 +115,7 @@ func (p *panel) showRequestPasswordReset(r *web.Request) *web.Response {
 	return pages.RenderInBrowser(r, pages.AuthRequestPasswordReset{
 		Form:      form,
 		IconNodes: icons.Prop(form),
-		URL:       urls.To(r, p.path+"/forgot-password"),
+		URL:       urls.To(r, p.basePath()+"/forgot-password"),
 		LoginURL:  p.loginURL(r),
 	})
 }
@@ -200,11 +200,11 @@ func (p *panel) showResetPassword(r *web.Request) *web.Response {
 	return pages.RenderInBrowser(r, pages.AuthResetPassword{
 		Form:                    form,
 		IconNodes:               icons.Prop(form),
-		URL:                     urls.To(r, p.path+"/reset-password"),
+		URL:                     urls.To(r, p.basePath()+"/reset-password"),
 		Token:                   token,
 		Email:                   email,
 		IsExpired:               !valid,
-		RequestPasswordResetURL: urls.To(r, p.path+"/forgot-password"),
+		RequestPasswordResetURL: urls.To(r, p.basePath()+"/forgot-password"),
 	})
 }
 

@@ -338,3 +338,35 @@ func TestAPolymorphicRecordSelectOpensNoModalOfAnyTypeOutsideAResourcesForm(t *t
 		t.Errorf("a select of no modal has the problems %v", problems)
 	}
 }
+
+func TestAFieldInsideAListIsLockedByItselfAndByEachListAroundIt(t *testing.T) {
+	ability := func(allowed bool) *bind.Ability {
+		return &bind.Ability{Allows: func(context.Context) (bool, error) { return allowed, nil }}
+	}
+	list := func(column string, editable bool, kinds ...bind.ItemKind) bind.Input {
+		return bind.Input{Field: bind.Field{Column: column}, EditableFor: ability(editable), Items: &bind.Items{Blocks: kinds[0].Block != "", Kinds: kinds}}
+	}
+	fields := []bind.Input{
+		{Field: bind.Field{Column: "name"}},
+		{Field: bind.Field{Column: "email"}, VisibleFor: ability(false)},
+		{Field: bind.Field{Column: "logo"}, EditableFor: ability(false)},
+	}
+	access, err := bind.ResolveAccess(t.Context(), []bind.Input{
+		list("speakers", true, bind.ItemKind{Inputs: append(fields, list("links", true, bind.ItemKind{Inputs: fields}))}),
+		list("sections", true, bind.ItemKind{Block: "sponsor", Inputs: fields}, bind.ItemKind{Block: "talk", Inputs: fields[:1]}),
+		list("slides", false, bind.ItemKind{Inputs: fields[:1]}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string][2]bool{
+		"speakers": {false, false}, "speakers.name": {false, false}, "speakers.email": {true, true}, "speakers.logo": {false, true},
+		"speakers.links.name": {false, false}, "speakers.links.email": {true, true},
+		"sections.sponsor.name": {false, false}, "sections.sponsor.email": {true, true}, "sections.talk.name": {false, false},
+		"slides.name": {false, true},
+	} {
+		if hidden, locked := access.At(path); hidden != want[0] || locked != want[1] {
+			t.Errorf("%s is hidden: %v, and locked: %v", path, hidden, locked)
+		}
+	}
+}

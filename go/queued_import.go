@@ -196,7 +196,7 @@ func startImport(req *web.Request, p *panel, run queuedImport, label string) err
 		return err
 	}
 
-	return followRun(req, followedRun{
+	return p.followRun(req, followedRun{
 		Import:  run.ID,
 		Run:     string(started.ID),
 		Label:   p.trans(req, "imports.progress", map[string]string{"label": label}),

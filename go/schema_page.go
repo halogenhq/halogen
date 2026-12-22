@@ -638,7 +638,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		if len(labels) > 0 {
 			props.OptionLabels = schema.NewNullable(labels)
 		}
-		if err := pg.showEntries(r, data, record, props.EntryURLs, access, pg.operation(true, denial == nil)); err != nil {
+		if err := pg.showEntries(r, data, access, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
 			return web.Fail(err)
 		}
 		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {
@@ -720,7 +720,7 @@ func (pg *schemaPage) recordOf(data any, access bind.Access) (schema.ResourceRec
 	return record, nil
 }
 
-func (pg *schemaPage) showEntries(ctx context.Context, data any, record schema.ResourceRecord, urls map[string]string, access bind.Access, operation schema.Operation) error {
+func (pg *schemaPage) showEntries(ctx context.Context, data any, access bind.Access, record schema.ResourceRecord, urls map[string]string, operation schema.Operation) error {
 	hidden, err := hiddenEntries(ctx, pg.entries, data)
 	if err != nil {
 		return err
@@ -743,6 +743,7 @@ func (pg *schemaPage) showEntries(ctx context.Context, data any, record schema.R
 	for _, name := range secretNames(reflect.TypeOf(data)) {
 		delete(states.Values, name)
 	}
+	access.HideEntries(states)
 	maps.Copy(record, states.Values)
 	maps.Copy(urls, states.URLs)
 

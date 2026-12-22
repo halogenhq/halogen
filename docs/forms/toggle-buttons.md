@@ -77,7 +77,7 @@ A default is only used when creating a record. It never changes a record that al
 
 ## Disabling options
 
-Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`] method. In this example, only the carrier marks an order as delivered:
+Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`] method, and the server refuses the option too. In this example, only the carrier marks an order as delivered:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-9]{meta='title="src/admin/resources/orders.rs" preview="Five Status buttons with Shipped chosen and Delivered faded, since it is disabled."'}
 

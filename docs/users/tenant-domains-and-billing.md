@@ -167,7 +167,7 @@ By default, a store may use the panel without a subscription. To change that, us
 
 ::include[../../go/examples/shop/docs/users-and-access/tenant-pages/billing/admin/panel.go#users-and-access/tenant-pages/billing-2]{meta='title="admin/panel.go"'}
 
-A user of a store that hasn't paid goes to the billing page, through a `303` redirect and with a message that says why. A JSON request gets a `402`. The same is true when they save or run an action. The billing page, logout, both profiles and the actions of the tenant menu stay open.
+A user of a store that hasn't paid goes to the billing page, through a `303` redirect and with a message that says why. A JSON request gets a `402`. The same is true when they save or run an action. The [HTTP API](../ai-and-api/http-api.md) answers with a `402`, and a tool of the [MCP server](../ai-and-api/mcp-server.md) or the assistant gives the error `subscription_required`. The billing page, logout, both profiles and the actions of the tenant menu stay open.
 
 ### Choosing which pages need it
 

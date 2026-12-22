@@ -82,7 +82,17 @@ func (r *resource) placedWidgets() (header, footer []bind.Widget) {
 }
 
 func (r *resource) narrowQuery(ctx context.Context, query rows.Rows) rows.Rows {
-	return r.untrashed(r.narrow(ctx, query))
+	return r.withinParents(ctx, r.untrashed(r.narrow(ctx, query)))
+}
+
+// withinParents narrows a nested resource's records, where no URL names their parent, to those of the parents that the
+// user's scope reaches. A parent in the trash keeps its records, as its own pages do.
+func (r *resource) withinParents(ctx context.Context, query rows.Rows) rows.Rows {
+	if r.nested == nil || r.relation != nil {
+		return query
+	}
+
+	return query.WhereIn(r.nested.foreignKey, r.nested.parent.scope(ctx).Select(r.nested.ownerKey))
 }
 
 // Two widgets of one name would share the prop that holds their data.

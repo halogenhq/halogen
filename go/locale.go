@@ -434,7 +434,7 @@ func (p *panel) catalogURLOf(ctx context.Context, locale string) string {
 }
 
 func (p *panel) catalogPath(locale string) string {
-	return p.path + "/lang/" + locale + ".js"
+	return p.basePath() + "/lang/" + locale + ".js"
 }
 
 func (p *panel) trans(ctx context.Context, key string, replace map[string]string) string {

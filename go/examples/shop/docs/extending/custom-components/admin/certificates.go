@@ -67,7 +67,7 @@ func storeCertificate(ctx context.Context, product *models.Product, token string
 	if err != nil {
 		return "", err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	disk := storage.Use("local")
 	path := fmt.Sprintf("certificates/%d/%s.pdf", product.ID, str.Random(40))

@@ -140,7 +140,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions.words)})...)
 	own := []validation.Rule{in(r.allowed()...)}
 	if r.boolean {
-		own = []validation.Rule{sentBoolean}
+		own = r.booleanRules()
 	}
 	resolved, err := r.resolve(probe, own...)
 	if err != nil {

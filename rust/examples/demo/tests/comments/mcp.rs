@@ -287,3 +287,44 @@ async fn a_moderator_approves_every_pending_comment_but_two_in_one_call(app: App
     .assert_tool_error("invalid");
     Ok(())
 }
+
+#[laravel::test]
+async fn a_confirmation_covers_the_comments_that_it_named(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().recycle(&forge).create().await?;
+    let first = pending_comment(&post).await?;
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&moderator)
+        .scopes([Scope::Read, Scope::Actions, Scope::Delete]);
+    let asked = mcp
+        .tool(
+            Tool::RunAction,
+            json!({ "resource": "comments", "action": "delete", "selection": { "all": true, "read": "pending" } }),
+        )
+        .await;
+    asked.assert_input_required();
+
+    let later = pending_comment(&post).await?;
+    mcp.accept(&asked).await.assert_ok();
+    assert!(Comment::find_or_fail(first.id).await?.deleted_at.is_some());
+    assert!(Comment::find_or_fail(later.id).await?.deleted_at.is_none());
+
+    // A comment that changed since the question stays, though the call named no version.
+    let asked = mcp
+        .tool(Tool::DeleteRecord, json!({ "resource": "comments", "key": later.id }))
+        .await;
+    asked.assert_input_required();
+    let mut changed = Comment::find_or_fail(later.id).await?;
+    let next = changed.lock_version + 1;
+    changed
+        .update()
+        .status(CommentStatus::Approved)
+        .lock_version(next)
+        .await?;
+    mcp.accept(&asked).await.assert_tool_error("stale");
+    assert!(Comment::find_or_fail(later.id).await?.deleted_at.is_none());
+    Ok(())
+}

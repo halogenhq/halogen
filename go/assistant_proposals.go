@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"strings"
@@ -132,8 +133,34 @@ func (b *toolbox) proposal(r *web.Request, e exposed, label string, record any, 
 			proposed.Changes[i].New = written
 		}
 	}
+	if proposed.Input, err = e.extraInput(e.within(r), values); err != nil {
+		return schema.Proposal{}, err
+	}
 
 	return proposed, nil
+}
+
+// extraInput is what a card shows of values among the form's extra inputs, which no column of the record takes.
+func (e exposed) extraInput(ctx context.Context, values map[string]jsontext.Value) ([]schema.ProposalInput, error) {
+	sent := map[string]jsontext.Value{}
+	for _, input := range e.resource.resolved.inputs {
+		if value, ok := values[input.Field.Column]; ok && input.Field.Extra {
+			sent[input.Field.Column] = value
+		}
+	}
+	if len(sent) == 0 {
+		return nil, nil
+	}
+	shown, err := e.resource.declaredFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	access, err := e.resource.fieldAccess(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return sentInput(shown.Form.Components, access, sent), nil
 }
 
 // writtenValue is the value that a call writes into field, which a related record's field names after its

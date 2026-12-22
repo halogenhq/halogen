@@ -195,11 +195,11 @@ func advisoryLine(plugin doctor.Plugin, advisory doctor.Advisory) string {
 	return fmt.Sprintf("The `%s` plugin %s has a %s severity advisory, %s: %s. %s: %s", plugin.ID, *plugin.Version, advisory.Severity, advisory.ID, strings.TrimSuffix(advisory.Summary, "."), fix, advisory.URL)
 }
 
-func findings(c *console.Console, found []string) {
+func findings(c *console.Console, found []doctor.Finding) {
 	if len(found) == 0 {
 		c.Line("No problems found.")
 	}
 	for _, finding := range found {
-		c.Warn(finding)
+		c.Warn(finding.Text)
 	}
 }

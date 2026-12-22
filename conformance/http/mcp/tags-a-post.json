@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The editor-in-chief's AI client, with a token over the posts alone, takes the Rust tag off the first post once he confirms it, then tags the post again. describe-resources lists the posts' tags with what their manager links and unlinks, and names no resource that the token doesn't reach: neither the tags' nor the sections'. It gives the publication's moment and the expiry's date their formats. The detach first changes nothing and asks him about the tag by its name, and the tag's count of posts follows each change, while the tag itself stays.",
+    "description": "The editor-in-chief's AI client, with a token over the posts alone, takes the Rust tag off the first post once he confirms it, then tags the post again. describe-resources lists the posts' tags with what their manager links and unlinks, and names no resource that the token doesn't reach: neither the tags' nor the sections'. It gives the publication's moment and the expiry's date their formats. A detach of a tag that the post doesn't have is an error and asks nothing. The detach first changes nothing and asks him about the tag by its name, on the post by its title, and the tag's count of posts follows each change, while the tag itself stays.",
     "steps": [
         {
             "request": {
@@ -36,13 +36,8 @@
                 "persona": "admin",
                 "json": {
                     "name": "Tagging assistant",
-                    "scopes": [
-                        "read",
-                        "write"
-                    ],
-                    "resources": [
-                        "posts"
-                    ],
+                    "scopes": ["read", "write"],
+                    "resources": ["posts"],
                     "expiresInDays": 30
                 }
             },
@@ -127,17 +122,12 @@
                                             "name": "tags",
                                             "label": "Tags",
                                             "relatedResource": null,
-                                            "actions": [
-                                                "attach",
-                                                "detach"
-                                            ],
+                                            "actions": ["attach", "detach"],
                                             "input": null
                                         }
                                     ],
                                     "tools": {
-                                        "$contains": [
-                                            "run-action"
-                                        ]
+                                        "$contains": ["run-action"]
                                     },
                                     "$etc": true
                                 }
@@ -171,9 +161,58 @@
                             "relationship": "tags",
                             "record": "1",
                             "action": "detach",
-                            "keys": [
-                                "1"
-                            ]
+                            "keys": ["2"]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "not_found",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "run-action"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "run-action",
+                        "arguments": {
+                            "resource": "posts",
+                            "relationship": "tags",
+                            "record": "1",
+                            "action": "detach",
+                            "keys": ["1"]
                         },
                         "_meta": {
                             "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -201,7 +240,7 @@
                                 "method": "elicitation/create",
                                 "params": {
                                     "mode": "form",
-                                    "message": "Detach “Rust”?",
+                                    "message": "Detach “Rust” (Post “Rust 1.92 in practice”, Tags)?",
                                     "$etc": true
                                 },
                                 "$etc": true
@@ -263,9 +302,7 @@
                             "relationship": "tags",
                             "record": "1",
                             "action": "detach",
-                            "keys": [
-                                "1"
-                            ]
+                            "keys": ["1"]
                         },
                         "inputResponses": {
                             "confirm": {
@@ -361,9 +398,7 @@
                             "relationship": "tags",
                             "record": "1",
                             "action": "attach",
-                            "keys": [
-                                "1"
-                            ]
+                            "keys": ["1"]
                         },
                         "_meta": {
                             "io.modelcontextprotocol/protocolVersion": "2026-07-28",

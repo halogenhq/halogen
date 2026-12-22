@@ -77,7 +77,7 @@ func (p *panel) requestPasswordResetURL(ctx context.Context) schema.Nullable[str
 		return schema.Null[string]()
 	}
 
-	return schema.NewNullable(urls.To(ctx, p.path+"/forgot-password"))
+	return schema.NewNullable(urls.To(ctx, p.basePath()+"/forgot-password"))
 }
 
 // An attempt answers once the timebox has passed, whether or not the account exists, so that its time tells nothing.

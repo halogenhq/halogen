@@ -211,7 +211,10 @@ async fn an_editor_s_agent_tags_a_post_and_takes_a_tag_off_once_she_confirms_it(
         "keys": [rust.id],
     });
     let asked = mcp.tool(Tool::RunAction, untag).await;
-    assert_eq!(asked.assert_input_required(), "Detach “Rust”?");
+    assert_eq!(
+        asked.assert_input_required(),
+        "Detach “Rust” (Post “Async traits, a year on”, Tags)?"
+    );
     assert_eq!(tagged(&post).await?, [rust.id], "nothing runs before she answers");
     let untagged = mcp.accept(&asked).await;
     untagged.assert_ok();
@@ -223,6 +226,87 @@ async fn an_editor_s_agent_tags_a_post_and_takes_a_tag_off_once_she_confirms_it(
         1,
         "the tag itself stays"
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_detach_names_nothing_that_the_client_can_t_read(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Async traits, a year on").await?;
+    let tag = async |name: &'static str, handle: &'static str| {
+        create!(Tag {
+            publication: &forge,
+            name: name,
+            handle: handle
+        })
+        .await
+    };
+    let (linked, other) = (tag("Rust", "rust").await?, tag("Embargoed", "embargoed").await?);
+    post.tags().attach(&linked).await?;
+    let detach = |key: i64| {
+        json!({
+            "resource": "posts",
+            "relationship": "tags",
+            "record": post.id,
+            "action": "detach",
+            "keys": [key],
+        })
+    };
+
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&editor)
+        .scopes([Scope::Read, Scope::Write]);
+    let refused = mcp.tool(Tool::RunAction, detach(other.id)).await;
+    refused.assert_tool_error("not_found");
+    assert!(!refused.text().contains("Embargoed"), "{}", refused.text());
+
+    let writer = app.halogen().tenant(&forge).mcp(&editor).scopes([Scope::Write]);
+    let asked = writer.tool(Tool::RunAction, detach(linked.id)).await;
+    assert_eq!(
+        asked.assert_input_required(),
+        format!("Detach “{}” (Post “{}”, Tags)?", linked.id, post.id)
+    );
+    Ok(())
+}
+
+// The client sends the state back, and a request has a limit.
+#[laravel::test]
+async fn a_question_s_state_is_small_whatever_it_is_about(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Async traits, a year on").await?;
+    let mut keys = Vec::new();
+    for number in 0..200 {
+        let tag = create!(Tag {
+            publication: &forge,
+            name: format!("Topic {number}"),
+            handle: format!("topic-{number}")
+        })
+        .await?;
+        post.tags().attach(&tag).await?;
+        keys.push(tag.id.to_string());
+    }
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&editor)
+        .scopes([Scope::Read, Scope::Write]);
+    let detach = json!({
+        "resource": "posts",
+        "relationship": "tags",
+        "record": post.id,
+        "action": "detach",
+        "keys": keys,
+    });
+
+    let asked = mcp.tool(Tool::RunAction, detach).await;
+    asked.assert_input_required();
+    assert!(asked.request_state().len() < 1024, "{}", asked.request_state());
+    mcp.accept(&asked).await.assert_ok();
+    assert!(tagged(&post).await?.is_empty());
     Ok(())
 }
 

@@ -227,7 +227,7 @@ In a one-to-many relationship, the related record holds the owner's key. :rust[`
 Set `foreign_key` to `Order::user_id`, the column that stores the teammate's key. The record's title is required here too.
 :::
 
-The dialog has the same options as the attach dialog, except :rust[`allow_duplicates`]:go[`AllowDuplicates`]. Your team needs permission to update each record they associate or dissociate.
+The dialog has the same options as the attach dialog, except :rust[`allow_duplicates`]:go[`AllowDuplicates`]. Your team needs permission to update each record they associate or dissociate. If the form of the related resource has a field for the owner's key, they must be allowed to change that field too.
 
 ### Associating through a polymorphic relationship [#associate-through-a-morph]
 

@@ -15,7 +15,7 @@
 //! |---|---|
 //! | `halogen.{panel}.{resource}` | A user whom the resource's policy lets `view_any` |
 //! | `halogen.{panel}.{resource}.{key}` | A user who may open the record's View page or edit it |
-//! | `halogen-user.{key}` | The user whose key it is, for their notifications |
+//! | `halogen-user.{key}`, or `halogen-user.{type}.{key}` when the application's panels have two user types | The user whose key it is, for their notifications |
 //! | `halogen-navigation.{panel}` | Anyone whom the panel admits, whose browser reloads its badges on `halogen.navigation-badges` |
 //! | A channel of the host's that a list follows ([`LiveEvent`]) | A user whom the policy of a resource whose list follows it lets `view_any` |
 //!
@@ -261,8 +261,17 @@ pub(crate) fn record_channel(path: &str, tenant: Option<&str>, slug: &str, key: 
     (!key.contains('.') && Channel::private(name.clone()).is_ok()).then_some(name)
 }
 
-pub(crate) fn user_channel(key: &Value) -> String {
-    format!("halogen-user.{}", key_text(key))
+pub(crate) async fn user_channel<U: 'static>(key: &Value) -> String {
+    user_channel_of(crate::panel::user_type::<U>().await.as_deref(), key)
+}
+
+// Two user types may each have a user of one key.
+pub(crate) fn user_channel_of(user_type: Option<&str>, key: &Value) -> String {
+    let key = key_text(key);
+    match user_type {
+        Some(user_type) => format!("halogen-user.{user_type}.{key}"),
+        None => format!("halogen-user.{key}"),
+    }
 }
 
 pub(crate) fn navigation_channel(path: &str, tenant: Option<&str>) -> String {
@@ -403,8 +412,11 @@ pub(crate) fn live(prop: Prop, listeners: &[LiveListener]) -> Prop {
     prop.live(listeners.iter().cloned()).throttle(RECORDS_THROTTLE)
 }
 
-pub(crate) fn notifications_listener(user: &Value) -> LiveListener {
-    LiveListener::new(LiveChannel::private(user_channel(user)), [NOTIFICATION_EVENT])
+pub(crate) async fn notifications_listener<U: 'static>(user: &Value) -> LiveListener {
+    LiveListener::new(
+        LiveChannel::private(user_channel::<U>(user).await),
+        [NOTIFICATION_EVENT],
+    )
 }
 
 // By the primary key that the write events carry: a save may change the route key in the page's URL.
@@ -494,7 +506,9 @@ pub(crate) fn channels<U: PanelUser, I: PanelId>(panel: &Panel<U, I>) -> Channel
     channels.private(&format!("{prefix}.{{resource}}"), resource_channel_access::<U, I>);
     channels.private(&format!("{prefix}.{{resource}}.{{key}}"), record_channel_access::<U, I>);
     channels.presence(&format!("{prefix}.{{resource}}.{{key}}"), record_presence::<U, I>);
+    // Which of the two the application's user types take is known once every panel booted.
     channels.private("halogen-user.{user}", user_channel_access::<U>);
+    channels.private("halogen-user.{type}.{user}", typed_user_channel_access::<U>);
     channels.private(
         &navigation_channel(&panel.channel_path(), tenant),
         navigation_channel_access::<U>,
@@ -640,7 +654,19 @@ async fn user_channel_access<U: PanelUser>(
     Authenticated(user): Authenticated<U>,
     Params(key): Params<String>,
 ) -> laravel::Result<bool> {
-    Ok(key_text(&serde_json::to_value(user.auth_id())?) == key)
+    may_hear(&user, None, &key).await
+}
+
+async fn typed_user_channel_access<U: PanelUser>(
+    Authenticated(user): Authenticated<U>,
+    Params((user_type, key)): Params<(String, String)>,
+) -> laravel::Result<bool> {
+    may_hear(&user, Some(&user_type), &key).await
+}
+
+async fn may_hear<U: PanelUser>(user: &U, user_type: Option<&str>, key: &str) -> laravel::Result<bool> {
+    let is_theirs = key_text(&serde_json::to_value(user.auth_id())?) == key;
+    Ok(is_theirs && crate::panel::user_type::<U>().await.as_deref() == user_type)
 }
 
 // None for another connection, or for one without a key, as `log` in local development.
@@ -730,7 +756,11 @@ mod tests {
             None,
             "a channel holds no space"
         );
-        assert_eq!(user_channel(&json!(42)), "halogen-user.42");
+        assert_eq!(user_channel_of(None, &json!(42)), "halogen-user.42");
+        assert_eq!(
+            user_channel_of(Some("customer"), &json!(42)),
+            "halogen-user.customer.42"
+        );
         assert_eq!(navigation_channel("/admin", None), "halogen-navigation.admin");
         assert_eq!(
             navigation_channel("/admin", Some("forge")),

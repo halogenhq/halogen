@@ -39,7 +39,7 @@ pub(super) async fn call<U: PanelUser>(
     let records = toolbox.records(&*resource);
     if approval.asks_every_write() && !approval.is_given().await? {
         let changes = match records.preview_update(&key, Some(version), values.clone()).await {
-            Err(ResourceError::Stale(record)) => return Err(stale(*record)),
+            Err(ResourceError::Stale(record)) => return Err(stale(*record, toolbox.reads(&*resource))),
             changes => changes?,
         };
         let label = toolbox.panel.trans("actions.save", &[]);
@@ -47,7 +47,8 @@ pub(super) async fn call<U: PanelUser>(
         let writes = toolbox
             .writes(&*resource, label, vec![key], &changes)
             .await?
-            .revealing(&values);
+            .revealing(&values)
+            .with_extra_inputs(records.extra_inputs(&values).await?);
         return Ok(Reply::Proposal(Proposal {
             message,
             deep_link: None,
@@ -60,16 +61,24 @@ pub(super) async fn call<U: PanelUser>(
             value: super::payload(super::Saved {
                 resource: slug,
                 key: saved.key,
-                title: saved.title,
+                title: saved.title.filter(|_| toolbox.reads(&*resource)),
             }),
         }
         .into()),
-        Err(ResourceError::Stale(record)) => Err(stale(*record)),
+        Err(ResourceError::Stale(record)) => Err(stale(*record, toolbox.reads(&*resource))),
         Err(error) => Err(error.into()),
     }
 }
 
-fn stale(record: StaleRecord) -> Refusal {
+fn stale(record: StaleRecord, reads: bool) -> Refusal {
+    if !reads {
+        return ToolError::new(
+            "stale",
+            "Someone saved the record after the version that you sent, so nothing was written.",
+        )
+        .with("version", record.version.unwrap_or_default())
+        .into();
+    }
     let current: Map<String, Value> = record
         .values
         .unwrap_or_default()

@@ -65,8 +65,8 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	if member {
 		admitted = logged
 	}
-	base := p.openBase(r, member)
-	shared := p.sharePanel(r, base, member)
+	base, opens := p.openBase(r, member)
+	shared := p.sharePanel(r, base, member, opens)
 	if logged == nil {
 		shared["loginUrl"] = p.loginURL(r)
 	}
@@ -84,13 +84,13 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	if len(hooks) > 0 {
 		shared["renderHooks"] = hooks
 	}
-	if base != "" {
+	if opens {
 		p.shareNavigation(r, shared, logged, base)
 	}
 	if admitted != nil {
-		p.shareUserMenu(r, shared, admitted, base)
+		p.shareUserMenu(r, shared, admitted, base, opens)
 	}
-	hasBadges := member && base != "" && !optional.Value(p.shell.brand.WithoutNavigation) &&
+	hasBadges := member && opens && !optional.Value(p.shell.brand.WithoutNavigation) &&
 		p.shell.hasBadges(logged, p.shell.targets(base, p.resources, p.inSidebar))
 	if hasBadges {
 		shared["hasNavigationBadges"] = true
@@ -101,7 +101,7 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	}
 	p.shareTenant(r, shared, props, admitted)
 	if member && p.hasLazyHookProps() {
-		page := p.hookPage(r.URL.Path, cmp.Or(base, p.path))
+		page := p.hookPage(r.URL.Path, base)
 		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
 			ctx, open, err := p.openPage(ctx, r, logged)
 			if err != nil || !open {
@@ -111,8 +111,10 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 		})
 	}
 	if member {
-		p.notifications.share(r, props, logged.AuthIdentifier(), p.broadcasting.isConnected())
-		p.shareQueuedRuns(props, logged.AuthIdentifier(), base)
+		p.notifications.share(r, props, p.users.Type(), logged.AuthIdentifier(), p.broadcasting.isConnected())
+		if opens {
+			p.shareQueuedRuns(r, props, logged.AuthIdentifier(), base)
+		}
 	}
 	if hasBadges {
 		badges := inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
@@ -418,13 +420,12 @@ func (p *panel) fixedPanel() (inertia.Props, error) {
 }
 
 // base is openBase's.
-func (p *panel) sharePanel(r *web.Request, base string, member bool) inertia.Props {
-	path := cmp.Or(base, p.path)
+func (p *panel) sharePanel(r *web.Request, base string, member, opens bool) inertia.Props {
 	panel := maps.Clone(p.fixed)
 	panel["catalogUrl"] = p.catalogURL(r)
 	panel["formattingLocale"] = i18n.FormattingLocale(r)
 	panel["locale"] = i18n.Locale(r)
-	panel["path"] = path
+	panel["path"] = base
 	panel["sidebar"] = p.look.sidebarSchema(r)
 	panel["timezone"] = i18n.Timezone(r).String()
 	if p.look.environment != nil {
@@ -439,28 +440,29 @@ func (p *panel) sharePanel(r *web.Request, base string, member bool) inertia.Pro
 		panel["assetModules"] = p.assets.moduleSchemas(r)
 	}
 	if member && p.broadcasting.isConnected() {
-		panel["broadcasting"] = p.broadcasting.connectionAt(path)
+		panel["broadcasting"] = p.broadcasting.connectionAt(base)
 	}
-	if palette := p.paletteOptions(); member && base != "" && palette != nil {
+	if palette := p.paletteOptions(); member && opens && palette != nil {
 		panel["globalSearch"] = palette
 	}
-	if shown := p.assistantProp(r, path); member && base != "" && shown != nil {
+	if shown := p.assistantProp(r, base); member && opens && shown != nil {
 		panel["assistant"] = shown
 	}
 
 	return panel
 }
 
-// "" for a denied user and for a member outside a tenant, who have no resources to open yet.
-func (p *panel) openBase(r *web.Request, member bool) string {
+// The path that the renderer builds the URLs of the tenant's pages on, "" at the root of a host, and whether the user has
+// resources to open there, unlike a denied user and a member outside a tenant.
+func (p *panel) openBase(r *web.Request, member bool) (string, bool) {
 	switch {
 	case p.accounts.IsGuestRead(r):
-		return p.path
+		return p.basePath(), true
 	case !member || p.isOutsideTenant(r):
-		return ""
+		return p.basePath(), false
 	}
-	// The renderer builds the URLs of the tenant's pages on the path.
-	return p.base(r)
+
+	return p.base(r), true
 }
 
 func (p *panel) shareNavigation(r *web.Request, panel inertia.Props, user auth.Authenticatable, base string) {
@@ -481,13 +483,13 @@ func (p *panel) shareNavigation(r *web.Request, panel inertia.Props, user auth.A
 
 // A member outside a tenant, as on the page that registers one, has the menu
 // too, without the profile, which lives under a tenant.
-func (p *panel) shareUserMenu(r *web.Request, panel inertia.Props, user auth.Authenticatable, base string) {
+func (p *panel) shareUserMenu(r *web.Request, panel inertia.Props, user auth.Authenticatable, base string, opens bool) {
 	if p.look.withoutUserMenu {
 		return
 	}
 	page := func(ctx context.Context) (*web.Request, error) { return p.pageOf(ctx, r, user) }
 	panel["userMenu"] = keptProp("userMenu", page, func(r *web.Request) (schema.UserMenu, error) {
-		if base == "" {
+		if !opens {
 			return p.shell.userMenu(r, nil)
 		}
 		profile, ok, err := p.profileItem(r, base)

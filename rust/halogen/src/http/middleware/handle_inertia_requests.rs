@@ -6,6 +6,7 @@ use laravel::inertia::{self, Config, IntoProp, LiveListener, Props, RootPage, pr
 use laravel::view::Html;
 use serde_json::Value;
 
+use crate::auth::impersonation::Impersonation;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::middleware::share_navigation::Viewer;
 use crate::http::middleware::{appearance, is_dark, is_held, request_user};
@@ -63,7 +64,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             .with_html("class", Html::raw(class))
             .with_html("fonts", url("fonts.css"))
             .with_html("stylesheet", self.stylesheets(&renderer, &shown))
-            .with_html("branding", self.0.branding.head(&self.0.path, is_dark()))
+            .with_html("branding", self.0.branding.head(self.0.url_prefix(), is_dark()))
             .with_html("appearance", Html::raw(appearance()))
             .with_html(
                 "asset_modules",
@@ -130,7 +131,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         let channels_path = match (tenant_segment, &self.0.tenancy.domain) {
             (Some(segment), None) => format!(
                 "{}{}",
-                self.0.path,
+                self.0.url_prefix(),
                 crate::tenancy::tenant_path(self.0.tenancy.route_prefix.as_deref(), segment)
             ),
             _ => self.0.path.to_string(),
@@ -260,30 +261,33 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         // A notification broadcast to the user reloads their unread count, and shows as a toast.
         let live_count = match (&member, &panel_user) {
             (Some(_), Some(user)) if crate::broadcast::is_connected(&self.0) => {
-                Some(crate::broadcast::notifications_listener(&user.id))
+                Some(crate::broadcast::notifications_listener::<U>(&user.id).await)
             }
             _ => None,
         };
         // The user's queued runs, which each of their jobs reloads in a panel that broadcasts.
+        let runs_listener = match (&member, &panel_user) {
+            (Some(_), Some(user)) if crate::broadcast::is_connected(&self.0) => {
+                Some(crate::action::queued::runs_listener::<U>(&user.id).await)
+            }
+            _ => None,
+        };
         let queued_runs = member.clone().map(|user| {
             let panel = self.0.clone();
-            let listener = panel_user
-                .as_ref()
-                .filter(|_| crate::broadcast::is_connected(&self.0))
-                .map(|user| crate::action::queued::runs_listener(&user.id));
             let prop = inertia::lazy(async move || crate::action::queued::runs(&panel, &user).await);
-            match listener {
+            match runs_listener {
                 Some(listener) => crate::broadcast::live(prop, &[listener]),
                 None => prop,
             }
         });
         // The banner that stops another user's acting as this one.
-        let impersonation = (self.0.auth.impersonation.is_some()
-            && member.is_some()
-            && crate::auth::impersonation::is_impersonating(request.session()?))
-        .then(|| schema::props::Impersonation {
-            stop_url: self.0.root_url("/impersonation"),
-        });
+        let stop_url = match (member.as_ref(), Impersonation::of(request.session()?)) {
+            (Some(user), Some(impersonation)) if self.0.auth.impersonation.is_some() => {
+                impersonation.stop_url(&self.0, user).await?
+            }
+            _ => None,
+        };
+        let impersonation = stop_url.map(|stop_url| schema::props::Impersonation { stop_url });
         let notifications = self.0.notifications.database.clone().zip(member);
         let mut props = props! {
             panel => panel,
@@ -380,7 +384,7 @@ fn fixed_members<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(String, Arc<Value>)>
     let icons = branding.icons();
     let locales = panel.localization.translator.offered();
     let fixed = schema::Panel {
-        path: panel.path.to_string(),
+        path: panel.url_prefix().to_owned(),
         brand_name: panel.brand().into(),
         brand_logo: branding.logo.as_deref().map(Into::into),
         dark_mode_brand_logo: branding.dark_mode_logo.as_deref().map(Into::into),

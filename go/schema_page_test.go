@@ -521,3 +521,28 @@ func TestAReadOnlyPagesEntriesShowWhatItsMountReads(t *testing.T) {
 	client.ActingAs(&staffer{ID: 1}).Get("/admin/website/overview").AssertOK().
 		AssertProp("record.visits", float64(3))
 }
+
+// The entry shows a column beside the field that writes it, and has no ability of its own in a form.
+func TestAPagesEntryGoesByTheAbilityOfTheFieldBesideIt(t *testing.T) {
+	page := halogen.NewPage[greeting]("Greetings", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Form(func(p *greeting) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Name),
+				form.NewTextInput(&p.Message).VisibleFor(firstStaffer),
+				infolist.NewTextEntry(&p.Message).URLFunc(func(*greeting) string { return "/messages" }),
+			)
+		}).
+		MountFunc(func(context.Context, *staffer) (*greeting, error) {
+			return &greeting{Name: "Lan", Message: "Hello"}, nil
+		})
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).Pages(page)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+
+	client.ActingAs(&staffer{ID: 1}).Get("/admin/greetings").AssertOK().
+		AssertProp("record.message", "Hello").
+		AssertProp("entryUrls.message", "/messages")
+	client.ActingAs(&staffer{ID: 2}).Get("/admin/greetings").AssertOK().
+		AssertProp("record", map[string]any{"name": "Lan"}).
+		AssertProp("entryUrls", map[string]any{})
+}

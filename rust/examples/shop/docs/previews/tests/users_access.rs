@@ -11,7 +11,6 @@ use common::{Parts, Scene, form_scene, list_scene, run};
 use halogen::form::Form;
 use halogen::macro_support::FormSpec;
 use halogen::{Page, ResourceHooks};
-use laravel::testing::prelude::*;
 use users_and_access::{authorization, impersonation};
 
 const PAGES: [&str; 3] = [

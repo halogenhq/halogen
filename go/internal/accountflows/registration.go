@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
@@ -51,7 +50,7 @@ func (a *Accounts) RegistrationURL(ctx context.Context) schema.Nullable[string] 
 }
 
 func (a *Accounts) registrationPath() string {
-	return strings.TrimSuffix(a.services.Path, "/") + "/register"
+	return a.services.url("/register")
 }
 
 func (a *Accounts) showRegistration(r *web.Request) *web.Response {
@@ -104,9 +103,9 @@ func (a *Accounts) register(r *web.Request) *web.Response {
 	home := urls.To(r, path)
 	if a.services.Verification {
 		a.services.Verify(r)
-		r.Session().Put(accountsession.VerificationPromptKey, path+"/verify-email")
+		r.Session().Put(accountsession.VerificationPromptKey, a.services.url("/verify-email"))
 		r.Session().Put(a.services.Intended, home)
-		return web.Redirect(urls.To(r, path+"/verify-email"))
+		return web.Redirect(urls.To(r, a.services.url("/verify-email")))
 	}
 
 	return web.Redirect(home)

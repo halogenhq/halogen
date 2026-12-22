@@ -1217,6 +1217,29 @@ func (r *resource) linkable(ctx context.Context, action *bind.Action, search str
 }
 
 func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key string) (any, error) {
+	return r.findLinkable(ctx, action, key, func(query rows.Rows) rows.Rows { return query.LockForUpdate() })
+}
+
+// linkableRouteKeys are the keys with the route keys of the records that a question or a card names in their place.
+func (r *resource) linkableRouteKeys(ctx context.Context, action *bind.Action, keys []string) ([]string, error) {
+	routeKeys := slices.Clone(keys)
+	for i, key := range routeKeys[:min(len(keys), proposedRecords)] {
+		record, err := r.findLinkable(ctx, action, key, func(query rows.Rows) rows.Rows { return query })
+		if err != nil {
+			return nil, err
+		}
+		if record == nil {
+			return nil, under("keys", invalidRecord(ctx))
+		}
+		if routeKeys[i], err = r.routeKeyOf(record); err != nil {
+			return nil, err
+		}
+	}
+
+	return routeKeys, nil
+}
+
+func (r *resource) findLinkable(ctx context.Context, action *bind.Action, key string, read func(rows.Rows) rows.Rows) (any, error) {
 	records := r.relation.pickers[action.Schema.Name]
 	keys, err := records.Parse([]string{key})
 	if err != nil {
@@ -1229,7 +1252,7 @@ func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key st
 			return nil, err
 		}
 	}
-	record, err := r.linkBase(ctx, action).Where(r.resolved.keyColumn, "=", keys[0]).LockForUpdate().First(ctx)
+	record, err := read(r.linkBase(ctx, action).Where(r.resolved.keyColumn, "=", keys[0])).First(ctx)
 	if _, missing := errors.AsType[*db.NotFoundError](err); missing {
 		return nil, nil
 	}

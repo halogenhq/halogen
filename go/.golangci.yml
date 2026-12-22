@@ -15,12 +15,10 @@ linters:
           arguments: [disable-stuttering-check]
   exclusions:
     rules:
-      # The docs print their samples as a reader writes them, without a comment on each method of an action or a widget.
+      # The docs print their samples as a reader writes them: a method without a comment, and a function that the
+      # reader's own code calls. The docs' test finds a sample that no page prints.
       - path: examples/shop/docs/
-        linters: [revive]
-      # The panel that halogen:install writes has no resource yet, which its first generated one declares with panels.
-      - path: examples/shop/docs/getting-started/installation/
-        linters: [unused]
+        linters: [revive, unused]
 formatters:
   enable:
     - gofmt

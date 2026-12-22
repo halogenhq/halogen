@@ -64,7 +64,7 @@ func (t timelinePage) ScrollMetadata() pagination.ScrollMetadata { return t.scro
 // The twenty most recent entries load once the View page asks for them, with a cursor of their own.
 func (pg *resourcePages) activityTimeline(r *web.Request, key string, record any) *inertia.Prop {
 	p, res := pg.panel, pg.resource
-	subject := ActivityRecord{Panel: p.path, Resource: names.RegisteredSlug(res.Labels().Slug), Key: key}
+	subject := ActivityRecord{Panel: p.rowsPath(), Resource: names.RegisteredSlug(res.Labels().Slug), Key: key}
 	page := r.PageNamed("activity", 20)
 
 	return inertia.Optional(func(ctx context.Context) (*inertia.Prop, error) {

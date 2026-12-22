@@ -256,8 +256,10 @@ async fn create_supplies() -> laravel::Result<()> {
         })
         .await?;
     let now = Timestamp::now();
+    // PostgreSQL's sequence keeps counting after a test rolls back, and the scenes' addresses name supplier 1.
     db::table("suppliers")
         .insert(db::values! {
+            id: 1_i64,
             name: "Northwind Audio",
             email: "orders@northwind.example.com",
             created_at: now,

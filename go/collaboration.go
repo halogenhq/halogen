@@ -116,7 +116,7 @@ func (p *panel) pruneDrafts(ctx context.Context) error {
 	if retention <= 0 {
 		retention = defaultDraftRetention
 	}
-	_, err := p.collaboration.drafts.Prune(ctx, p.path, date.Now(ctx).UTC().Add(-retention))
+	_, err := p.collaboration.drafts.Prune(ctx, p.rowsPath(), date.Now(ctx).UTC().Add(-retention))
 
 	return err
 }
@@ -202,7 +202,7 @@ func (p *panel) joinDocument(ctx context.Context, resource *resource, routeKey, 
 	}
 	key, err := resource.joinDocument(ctx, routeKey, field)
 
-	return collaboration.Document{Panel: p.path, Resource: resource.Labels().Slug, Key: key, Field: field}, err
+	return collaboration.Document{Panel: p.rowsPath(), Resource: resource.Labels().Slug, Key: key, Field: field}, err
 }
 
 func (p *panel) collaborationRoutes(route *routing.Router, pages *resourcePages) {
@@ -344,7 +344,7 @@ func (p *panel) uploadDocument(r *web.Request, sent uploadRequest, field bind.In
 
 // Swaps spent upload tokens for stored paths in each open editor; on failure the uploads stay for the next save.
 func (p *panel) settleAttachments(ctx context.Context, slug string, attached *upload.Attached) {
-	for document, update := range drafts.Settle(ctx, p.collaboration.drafts, p.path, slug, attached) {
+	for document, update := range drafts.Settle(ctx, p.collaboration.drafts, p.rowsPath(), slug, attached) {
 		if p.broadcasting.isConnected() {
 			p.relay(ctx, document, update)
 		}

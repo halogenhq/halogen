@@ -6,11 +6,39 @@
 // abilities.
 package doctor
 
+import "slices"
+
+// Finding is one thing that halogen:doctor found. The report's JSON holds
+// its text alone.
+type Finding struct {
+	Text string
+	// IsBlocker is whether the panel can't serve while it lasts, which the
+	// readiness route answers 503 for.
+	IsBlocker bool
+}
+
+// Blocker returns a finding that keeps the panel from serving, such as a
+// missing table.
+func Blocker(text string) Finding {
+	return Finding{Text: text, IsBlocker: true}
+}
+
+// Advice returns a finding that the panel serves with, such as a missing
+// index.
+func Advice(text string) Finding {
+	return Finding{Text: text}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (f Finding) MarshalText() ([]byte, error) {
+	return []byte(f.Text), nil
+}
+
 // Report is what halogen:doctor found of a panel: its own problems, its
 // plugins, themes and icon sets, each resource's problems, and the words that
 // its languages read in English.
 type Report struct {
-	Findings  []string   `json:"findings"`
+	Findings  []Finding  `json:"findings"`
 	Plugins   []Plugin   `json:"plugins"`
 	Themes    []Theme    `json:"themes"`
 	IconSets  []IconSet  `json:"iconSets"`
@@ -124,11 +152,20 @@ func (r Report) Count() int {
 	return count
 }
 
+// IsReady reports whether the panel can serve: no finding of its own or of
+// its resources is a blocker.
+func (r Report) IsReady() bool {
+	blocks := func(finding Finding) bool { return finding.IsBlocker }
+
+	return !slices.ContainsFunc(r.Findings, blocks) &&
+		!slices.ContainsFunc(r.Resources, func(resource Resource) bool { return slices.ContainsFunc(resource.Findings, blocks) })
+}
+
 // Resource is what halogen:doctor found of a resource.
 type Resource struct {
-	Slug     string   `json:"slug"`
-	Policy   []Policy `json:"policy"`
-	Findings []string `json:"findings"`
+	Slug     string    `json:"slug"`
+	Policy   []Policy  `json:"policy"`
+	Findings []Finding `json:"findings"`
 }
 
 // Policy is one of a resource's abilities and the name of the policy's

@@ -1,6 +1,7 @@
 package upload
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -10,7 +11,9 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/laraveltest"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/schema"
 )
 
 // The Forge's tests hold the files of a write in a transaction, which takes a database.
@@ -99,5 +102,20 @@ func TestASaveFindsOnlyAnUploadOfItsFieldAndSessionThatWaitsStill(t *testing.T) 
 		if problem != test.problem || (problem == "") != (found.Name == "scan.png") {
 			t.Errorf("%s: the save finds %+v with %q, not %q", name, found, problem, test.problem)
 		}
+	}
+}
+
+func TestAnItemsFileFieldAnswersToItsOwnAbility(t *testing.T) {
+	deny := &bind.Ability{Allows: func(context.Context) (bool, error) { return false, nil }}
+	inputs := []bind.Input{{Field: bind.Field{Column: "speakers"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: []bind.Input{
+		{Field: bind.Field{Column: "headshot"}, Upload: &files.Upload{}, EditableFor: deny},
+		{Field: bind.Field{Column: "slides"}, Upload: &files.Upload{}},
+	}}}}}}
+
+	if _, err := FieldAt(t.Context(), inputs, "speakers.slides", schema.OperationCreate); err != nil {
+		t.Errorf("a file that the user may change is refused: %v", err)
+	}
+	if _, err := FieldAt(t.Context(), inputs, "speakers.headshot", schema.OperationCreate); err == nil {
+		t.Error("a file that the user may not change is taken")
 	}
 }

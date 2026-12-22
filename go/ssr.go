@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/lang"
 
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/ssr"
 )
 
@@ -62,7 +63,7 @@ func (p *panel) ServerRendering(ctx context.Context) (ssr.Rendering, bool) {
 	return ssr.Rendering{Bundle: p.ssr, Messages: messages, Version: p.version}, true
 }
 
-func (p *panel) ssrFindings(ctx context.Context) []string {
+func (p *panel) ssrFindings(ctx context.Context) []doctor.Finding {
 	cfg := config.From(ctx)
 	rendering, ok := p.ServerRendering(ctx)
 	if !ok || !cfg.Inertia.SSR {
@@ -74,5 +75,5 @@ func (p *panel) ssrFindings(ctx context.Context) []string {
 		return nil
 	}
 
-	return []string{"`bootstrap/ssr` lacks this build's pages, which SSR renders on the server, so the browser draws them: run `halogen:ssr`, then start its server again."}
+	return []doctor.Finding{doctor.Advice("`bootstrap/ssr` lacks this build's pages, which SSR renders on the server, so the browser draws them: run `halogen:ssr`, then start its server again.")}
 }

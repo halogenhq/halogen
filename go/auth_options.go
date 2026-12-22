@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -153,7 +152,7 @@ func (p *panel) loginPath() string {
 		return p.path
 	}
 
-	return strings.TrimSuffix(p.path, "/") + "/login"
+	return p.basePath() + "/login"
 }
 
 func (p *panel) loginURL(ctx context.Context) string {

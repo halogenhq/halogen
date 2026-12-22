@@ -76,6 +76,11 @@ type Services struct {
 	Verify          func(r *web.Request)
 }
 
+// The URL path of path under the panel, whose own ends in a slash at the root of a host.
+func (s Services) url(path string) string {
+	return strings.TrimSuffix(s.Path, "/") + path
+}
+
 // Mount registers the account routes on the panel's stack: guest's for
 // sign-up and social login, signedIn's for stopping an impersonation,
 // challenged's for the confirm page, which a user passes to set up the

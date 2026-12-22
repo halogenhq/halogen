@@ -125,6 +125,7 @@ func (p *panel) stack() web.Stack {
 	stack := append(web.Stack{web.WrapMiddleware(compression.Handler), web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
 	stack = append(stack,
 		p.users.Session(p.loginField, p.web.Web),
+		web.MiddlewareFunc(p.checkImpersonator),
 		web.MiddlewareFunc(panelsession.Loaded),
 		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),
@@ -144,6 +145,15 @@ func (p *panel) stack() web.Stack {
 	stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
 
 	return append(stack, p.serving.middleware...)
+}
+
+// The panel's access rule may read the panel, which rootView puts on the context further in.
+func (p *panel) checkImpersonator(r *web.Request, next web.Next) *web.Response {
+	if err := p.accounts.CheckImpersonator(r.WithContext(context.WithValue(r.Context(), panelKey{}, p))); err != nil {
+		return web.Fail(err)
+	}
+
+	return next(r)
 }
 
 // Laravel's guard logs the user of a remember cookie in on one request, which Inertia's middleware or the CSRF check,

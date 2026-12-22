@@ -83,7 +83,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/icon-column/progress-column-5", preview!(table: Product, ProductPolicy, tables_columns::icon_column::progress_column::thresholds::table)),
         ("tables/icon-column/progress-column-7", preview!(table: Product, ProductPolicy, tables_columns::icon_column::progress_column::description_with::table)),
         ("tables/icon-column/progress-column-8", list_scene::<tables_columns::icon_column::progress_column::count::CustomerResource>()),
-        ("tables/index/stock", preview!(table: Product, ProductPolicy, (|_| tables::index::stock::stock_table()))),
+        ("tables/index/stock", preview!(table: Product, ProductPolicy, |_| tables::index::stock::stock_table())),
         ("tables/sparkline-column/1", list_scene::<tables_columns::icon_column::sparkline_column::trend::CustomerResource>()),
         ("tables/sparkline-column/weeks", list_scene::<tables_columns::icon_column::sparkline_column::weeks::CustomerResource>()),
         ("tables/sparkline-column/sum", list_scene::<tables_columns::icon_column::sparkline_column::sum::CustomerResource>()),

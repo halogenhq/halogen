@@ -11,6 +11,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/internal/doctor"
 )
 
 func withAssistant(settings *assistant.Assistant) *halogen.Panel[user] {
@@ -39,7 +40,7 @@ func TestAProviderThatTheEnvironmentCantServeLeavesTheAssistantOffForTheDoctorTo
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "AI_PROVIDER is anthropic, and ANTHROPIC_API_KEY isn't set."; !slices.Contains(report.Findings, want) {
-		t.Errorf("the doctor doesn't say %q: %q", want, report.Findings)
+	if want := "AI_PROVIDER is anthropic, and ANTHROPIC_API_KEY isn't set."; !slices.Contains(report.Findings, doctor.Advice(want)) {
+		t.Errorf("the doctor doesn't say %q: %+v", want, report.Findings)
 	}
 }

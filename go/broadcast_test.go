@@ -225,3 +225,14 @@ func TestAPanelThatBroadcastsMakesItsListsLiveWithNoPollWhileConnected(t *testin
 		t.Errorf("a connected panel sends %+v", connected)
 	}
 }
+
+func TestAPanelWithoutADomainLeavesTheRowsOfThePathThatItShares(t *testing.T) {
+	staff, writers := &panel{path: "/admin"}, &panel{path: "/admin", serving: panelServing{domain: "write.example.com"}}
+	if staff.rowsPath() != "/admin" || writers.rowsPath() != "/admin" {
+		t.Errorf("a panel alone at its path keeps its rows at %q and %q", staff.rowsPath(), writers.rowsPath())
+	}
+	staff.sharesPath, writers.sharesPath = true, true
+	if staff.rowsPath() != "*/admin" || writers.rowsPath() != "write.example.com/admin" {
+		t.Errorf("two panels at one path keep their rows at %q and %q", staff.rowsPath(), writers.rowsPath())
+	}
+}

@@ -139,6 +139,7 @@ impl<U: PanelUser> McpServer<U> {
             round,
             tool,
         };
+        let arguments = confirmation.arguments(arguments).await?;
         Ok(match self.toolbox().call(tool, arguments, &confirmation).await? {
             Reply::Queued { batch, label, .. } if round.has_tasks() => {
                 tasks::started(&self.panel, &self.caller, batch, &label)?.into()
@@ -146,7 +147,7 @@ impl<U: PanelUser> McpServer<U> {
             Reply::Answer(answer) | Reply::Queued { answer, .. } | Reply::Ran { answer, .. } => {
                 answered(&answer).into()
             }
-            Reply::Proposal(proposal) => confirmation.ask(proposal)?.into(),
+            Reply::Proposal(proposal) => confirmation.ask(proposal).await?.into(),
         })
     }
 

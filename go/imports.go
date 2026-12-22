@@ -451,10 +451,11 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 		return r.writeImported(ctx, p, importer, input, nil, row)
 	}
 	value, err := r.writtenValue(ctx, resolve, input[resolve])
-	if err != nil {
-		// A value that the field can't take matches no record, and the
-		// create's validation says why.
-		value = nil
+	// A value that the field can't take matches no record, and the create's
+	// validation says why. Neither does one that the cleaning leaves nothing
+	// of: a query for it would find the first record without a value.
+	if err != nil || holdsNothing(value) {
+		return r.writeImported(ctx, p, importer, input, nil, row)
 	}
 	// Rows of chunks that run at once, and of imports that overlap, find
 	// and create their record one at a time, so that two rows of one record
@@ -551,12 +552,15 @@ func (r *resource) writtenValue(ctx context.Context, column string, value jsonte
 	if err := json.Unmarshal(value, &state); err != nil || !ok {
 		return state, err
 	}
+	// The decoded value rounds an integer past 2^53, so only one that the field cleans is encoded again.
+	cleaned := value
 	if field.Clean != nil {
-		state = field.Clean(ctx, state)
-	}
-	cleaned, err := json.Marshal(state)
-	if err != nil {
-		return nil, err
+		if kept := field.Clean(ctx, state); !reflect.DeepEqual(kept, state) {
+			var err error
+			if cleaned, err = json.Marshal(kept); err != nil {
+				return nil, err
+			}
+		}
 	}
 	wire := reflect.New(field.WireType()).Elem()
 	if err := json.Unmarshal(cleaned, wire.Addr().Interface()); err != nil {
@@ -573,6 +577,12 @@ func (r *resource) writtenValue(ctx context.Context, column string, value jsonte
 	}
 
 	return written.Interface(), nil
+}
+
+func holdsNothing(value any) bool {
+	held := reflect.ValueOf(value)
+
+	return !held.IsValid() || held.Kind() == reflect.Pointer && held.IsNil() || held.Kind() == reflect.String && held.Len() == 0
 }
 
 func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, bool, error) {
@@ -779,7 +789,7 @@ func (p *panel) retryImportRun(req *web.Request, im queuedImport, run importRun,
 	if err != nil {
 		return false, err
 	}
-	err = followRun(req, followedRun{
+	err = p.followRun(req, followedRun{
 		Import:  im.ID,
 		Run:     string(run.id),
 		Label:   p.trans(req, "imports.progress", map[string]string{"label": label}),

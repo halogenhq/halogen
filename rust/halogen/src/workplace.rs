@@ -176,6 +176,7 @@ mod tests {
                 current: Current {
                     model: "app::models::Publication".into(),
                     segment: "forge".into(),
+                    route_key: Some("1".into()),
                     name: "The Forge".into(),
                     avatar_url: None,
                     label: None,

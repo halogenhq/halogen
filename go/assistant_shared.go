@@ -295,13 +295,91 @@ func (x *run) readForm(form *schema.SharedForm) jsontext.Value {
 		for name, value := range form.Values {
 			property, ok := takes.properties[name].(map[string]any)
 			if ok && property["writeOnly"] != true && property["contentMediaType"] == nil {
-				kept[name] = value
+				if shared, err := withoutSecrets(value, property); err == nil {
+					kept[name] = shared
+				}
 			}
 		}
 	}
 	value, _ := json.Marshal(map[string]any{"values": kept})
 
 	return value
+}
+
+// withoutSecrets takes the secret inputs of a list's items, of a block and of a related record out of value, which
+// described describes, whatever the page sent.
+func withoutSecrets(value jsontext.Value, described map[string]any) (jsontext.Value, error) {
+	var err error
+	for _, name := range []string{"anyOf", "oneOf"} {
+		branches, _ := described[name].([]any)
+		for _, branch := range branches {
+			if branch, ok := branch.(map[string]any); ok && mayDescribe(branch, value) {
+				if value, err = withoutSecrets(value, branch); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	switch value.Kind() {
+	case '[':
+		each, ok := described["items"].(map[string]any)
+		if !ok {
+			return value, nil
+		}
+		var items []jsontext.Value
+		if err := json.Unmarshal(value, &items); err != nil {
+			return nil, err
+		}
+		for i, item := range items {
+			if items[i], err = withoutSecrets(item, each); err != nil {
+				return nil, err
+			}
+		}
+		return json.Marshal(items)
+	case '{':
+		properties, _ := described["properties"].(map[string]any)
+		others, _ := described["additionalProperties"].(map[string]any)
+		if properties == nil && others == nil {
+			return value, nil
+		}
+		var members map[string]jsontext.Value
+		if err := json.Unmarshal(value, &members); err != nil {
+			return nil, err
+		}
+		for name, member := range members {
+			property, ok := properties[name].(map[string]any)
+			if !ok {
+				property = others
+			}
+			if property["writeOnly"] == true {
+				delete(members, name)
+			} else if members[name], err = withoutSecrets(member, property); err != nil {
+				return nil, err
+			}
+		}
+		return json.Marshal(members, json.Deterministic(true))
+	}
+
+	return value, nil
+}
+
+// mayDescribe tells a builder's blocks apart by the type that each names.
+func mayDescribe(branch map[string]any, value jsontext.Value) bool {
+	properties, ok := branch["properties"].(map[string]any)
+	if !ok || value.Kind() != '{' {
+		return true
+	}
+	var members map[string]any
+	if json.Unmarshal(value, &members) != nil {
+		return false
+	}
+	for name, property := range properties {
+		if property, ok := property.(map[string]any); ok && property["const"] != nil && property["const"] != members[name] {
+			return false
+		}
+	}
+
+	return true
 }
 
 // formTarget is the resource of a shared form as its write reaches it: an update's for a record's form, a create's
