@@ -7,7 +7,7 @@ namespace Halogen\Schema;
 final readonly class SummaryIcon extends WireObject
 {
     public function __construct(
-        public mixed $value,
         public int $count,
+        public mixed $value,
     ) {}
 }

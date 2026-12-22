@@ -9,7 +9,7 @@ final readonly class RecordOutcome extends WireObject
     public function __construct(
         public string $key,
         public Outcome $outcome,
-        public string|Absent $title = Absent::Property,
         public string|Absent $reason = Absent::Property,
+        public string|Absent $title = Absent::Property,
     ) {}
 }

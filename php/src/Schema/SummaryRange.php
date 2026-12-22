@@ -7,7 +7,7 @@ namespace Halogen\Schema;
 final readonly class SummaryRange extends WireObject
 {
     public function __construct(
-        public int|float|string|null $min,
-        public int|float|string|null $max,
+        public float|int|string|null $max,
+        public float|int|string|null $min,
     ) {}
 }

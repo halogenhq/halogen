@@ -6,9 +6,9 @@ namespace Halogen\Schema;
 
 final readonly class SavedViews extends WireObject
 {
-    /** @param list<SavedView> $views */
+    /** @param  list<SavedView>  $views */
     public function __construct(
-        public array $views,
         public bool $canShare,
+        public array $views,
     ) {}
 }

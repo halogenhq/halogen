@@ -6,7 +6,7 @@ namespace Halogen\Schema;
 
 final readonly class Problem extends WireObject
 {
-    /** @param non-empty-list<ProblemError>|Absent $errors */
+    /** @param  list<ProblemError>|Absent  $errors */
     public function __construct(
         public string $title,
         public int $status,

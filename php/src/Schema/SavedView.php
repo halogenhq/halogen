@@ -8,10 +8,10 @@ final readonly class SavedView extends WireObject
 {
     public function __construct(
         public string $id,
-        public string $name,
-        public TableState $state,
-        public bool $shared,
         public bool $isDefault,
         public bool $isOwn,
+        public string $name,
+        public bool $shared,
+        public TableState $state,
     ) {}
 }

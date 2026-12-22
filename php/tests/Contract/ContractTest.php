@@ -2,16 +2,10 @@
 
 declare(strict_types=1);
 
-use CuyZ\Valinor\Mapper\MappingError;
-use Halogen\Schema\Absent;
-use Halogen\Schema\CellState;
-use Halogen\Schema\ColumnSummary;
-use Halogen\Schema\SummaryIcon;
-use Halogen\Schema\SummaryRange;
-use Halogen\Schema\WireObject;
 use Halogen\Tests\Contract\Contract;
-use Halogen\Tests\Contract\Occurrences;
-use Halogen\Tests\Contract\Wire;
+use Halogen\Tests\Contract\Definitions;
+use Halogen\Tests\Contract\Reader;
+use Halogen\Tests\Contract\Samples;
 use Halogen\Tests\TestCase;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -41,55 +35,6 @@ function documents(): iterable
     }
 }
 
-// Values of the definitions that no case holds, each as JSON.
-const EXAMPLES = [
-    'catalog.schema.json#/$defs/Catalog' => ['{}', '{"layout.back": "Back", "records.one": ":count record"}'],
-    'errors.schema.json#/$defs/Problem' => [
-        '{"title": "Not Found", "status": 404}',
-        '{"title": "Unprocessable Content", "status": 422, "errors": [{"detail": "The title field is required.", "pointer": "/title"}, {"detail": "The record changed."}]}',
-        '{"title": "Precondition Failed", "status": 412, "detail": "The record changed.", "record": {"id": 1, "title": "Rust", "$title": "Rust"}}',
-    ],
-    'errors.schema.json#/$defs/ProblemError' => ['{"detail": "The title field is required.", "pointer": "/title"}'],
-    'icons.schema.json#/$defs/Icon' => ['"eye"', '"custom:forge-anvil"'],
-    'icons.schema.json#/$defs/IconAlias' => ['"dashboardNavigationItem"'],
-    'icons.schema.json#/$defs/IconElement' => ['["path", {"d": "M5 12h14", "stroke-width": "2"}]', '["path", {}]'],
-    'icons.schema.json#/$defs/IconNode' => ['[["path", {"d": "M5 12h14"}]]'],
-    'icons.schema.json#/$defs/IconNodes' => ['{}', '{"minus": [["path", {"d": "M5 12h14"}]], "custom:forge-anvil": [["rect", {"x": "1"}]]}'],
-    'query.schema.json#/$defs/FilterValue' => ['"draft"', '["draft", "ready"]', '{"from": "2026-12-01", "tags": ["rust"], "range": {"min": "1"}}'],
-    'query.schema.json#/$defs/SavedView' => [
-        '{"id": "1", "name": "Mine", "state": {"query": "tab=draft", "layout": null}, "shared": false, "isDefault": true, "isOwn": true}',
-    ],
-    'query.schema.json#/$defs/TableState' => [
-        '{"query": "", "layout": null}',
-        '{"query": "sort=-title", "layout": {"columnVisibility": {}, "columnOrder": [], "pinned": ["title"], "columnSizing": {"title": 240}, "density": "compact"}}',
-    ],
-    'records.schema.json#/$defs/BulkActionRun' => [
-        '{"keys": ["1", "2"], "versions": {"1": 3, "2": "2026-12-01"}, "input": {}}',
-        '{"all": true, "except": ["3"], "input": {"note": "Seen", "count": 2}}',
-    ],
-    'records.schema.json#/$defs/ColumnSummaries' => [
-        '{"fee": {"sum": "120.50", "average": null, "count": 2, "range": {"min": 1, "max": 2.5}, "custom": {"late": null, "median": 1.5}}, "stage": {"icons": [{"value": true, "count": 2}, {"value": null, "count": 0}]}}',
-    ],
-    'records.schema.json#/$defs/Outcome' => ['"notAttempted"'],
-    'records.schema.json#/$defs/RecordAbility' => ['"update"'],
-    'records.schema.json#/$defs/RecordGroup' => [
-        '{"key": null, "title": null, "start": 0, "count": 2}',
-        '{"key": "draft", "title": "Draft", "start": 0, "count": 2, "summaries": {"fee": "2.50"}}',
-    ],
-    'records.schema.json#/$defs/RecordOutcome' => [
-        '{"key": "1", "outcome": "succeeded"}',
-        '{"key": "2", "outcome": "rejected", "title": "Rust", "reason": "It is published."}',
-    ],
-    'records.schema.json#/$defs/RecordVersion' => ['3', '"2026-12-01T00:00:00Z"'],
-    'records.schema.json#/$defs/ResourceRecord' => [
-        '{}',
-        '{"id": 1, "settings": {}, "$cells": {"title": {"color": "custom:brand", "icon": "eye", "disabled": true}}, "$locales": {"title": "en"}, "$maxValues": {"progress": 10}, "$peeks": {"author": "/admin/users/1/peek"}}',
-    ],
-    'records.schema.json#/$defs/TableSummaries' => ['{"all": null}', '{"all": {}, "page": {"fee": {"sum": 3}}}'],
-    'uploads.schema.json#/$defs/FileFieldValue' => ['null', '"covers/1.png"', '["a.png", "b.png"]'],
-    'uploads.schema.json#/$defs/UploadToken' => ['{"token": "abc"}'],
-];
-
 it('describes every case of the corpus and every presence case', function () {
     $problems = [];
     foreach (documents() as $name => [$schema, $document]) {
@@ -113,101 +58,56 @@ it('refuses what it does not describe', function (string $component, bool $isRef
     "a plugin's component" => ['{"component": "MapPicker", "zoom": 13}', false],
 ]);
 
-it('reads each value into its type and writes it back', function () {
-    $values = [];
+it('reads a value of each definition into its type and writes it back', function (string $definition) {
+    foreach (Samples::of($definition) as $sample) {
+        expect(Contract::problems(Definitions::ref($definition), $sample))->toBe([], (string) json_encode($sample));
+        expectSame($definition, $sample);
+    }
+})->with(fn () => array_diff(array_keys(Definitions::all()), array_keys(Definitions::UNTYPED)));
+
+it('reads every case into its types and writes it back', function () {
     foreach (documents() as $name => [$schema, $document]) {
-        foreach (Occurrences::in($schema, $document) as [$ref, $value]) {
-            $values[$ref.' '.json_encode($value)] ??= [$name, $ref, $value];
+        foreach (definitionsIn($schema, $document) as [$definition, $value]) {
+            expectSame($definition, $value, "{$name}: ");
         }
-    }
-    foreach (EXAMPLES as $ref => $examples) {
-        foreach ($examples as $example) {
-            $value = json_decode($example, flags: JSON_THROW_ON_ERROR);
-            expect(Contract::problems("contract/v1/{$ref}", $value))->toBe([], "{$ref} {$example}");
-            $values[$ref.' '.$example] = [$example, $ref, $value];
-        }
-    }
-
-    $problems = [];
-    foreach ($values as [$name, $ref, $value]) {
-        try {
-            $written = Wire::roundTrip($ref, $value);
-            if (! Wire::same($value, $written)) {
-                $problems[] = "{$name}: {$ref} wrote ".json_encode($written).' for '.json_encode($value);
-            }
-        } catch (MappingError $error) {
-            $problems[] = "{$name}: {$ref} {$error->getMessage()}";
-        }
-    }
-
-    $typed = [];
-    foreach (Wire::TYPES as $file => $types) {
-        foreach (array_keys($types) as $definition) {
-            $typed[] = "{$file}.schema.json#/\$defs/{$definition}";
-        }
-    }
-
-    expect($problems)->toBe([])
-        ->and(array_values(array_diff($typed, array_column($values, 1))))->toBe([]);
-});
-
-it('has a type, or a reason for none, for every definition of the areas that it covers', function () {
-    foreach (Wire::TYPES as $file => $types) {
-        $definitions = array_keys(definitions($file));
-        $known = [...array_keys($types), ...array_keys(Wire::UNTYPED[$file] ?? [])];
-        sort($definitions);
-        sort($known);
-
-        expect($known)->toBe($definitions, $file);
     }
 });
 
-it('gives each type the properties of its definition, absent or null where it allows', function (string $class, array $schema) {
-    /** @var class-string $class */
-    /** @var array{properties: array<string, array<string, mixed>>, required?: list<string>} $schema */
-    $properties = [];
-    foreach ((new ReflectionClass($class))->getConstructor()?->getParameters() ?? [] as $parameter) {
-        $types = $parameter->getType() instanceof ReflectionUnionType ? $parameter->getType()->getTypes() : [$parameter->getType()];
-        $isOptional = array_any($types, fn (?ReflectionType $type) => $type instanceof ReflectionNamedType && $type->getName() === Absent::class);
-        $properties[$parameter->getName()] = [$isOptional, $parameter->allowsNull()];
+it('gives each class the properties of its definition', function (string $class) {
+    $shape = Definitions::shape($class);
+    $expected = array_map(fn (array $spread) => $spread['type'], $shape['spreads']);
+    foreach ($shape['properties'] as $name => ['type' => $type, 'optional' => $isOptional]) {
+        $expected[$name] = Definitions::union($isOptional ? [$type, 'Absent'] : [$type]);
     }
 
-    $expected = [];
-    foreach ($schema['properties'] as $name => $property) {
-        $expected[$name] = [! in_array($name, $schema['required'] ?? [], true), allowsNull($property)];
-    }
+    /** @var class-string $name */
+    $name = "Halogen\\Schema\\{$class}";
+    $reflection = new ReflectionClass($name);
 
-    expect($properties)->toEqual($expected);
-})->with(function () {
-    foreach (Wire::TYPES as $file => $types) {
-        foreach ($types as $name => $type) {
-            $definition = definitions($file)[$name];
-            if (is_subclass_of($type, WireObject::class) && isset($definition['properties'])) {
-                yield $type => [$type, $definition];
-            }
-        }
-    }
-    /** @var array{properties: array{icons: array{items: mixed}, range: mixed}} $summary */
-    $summary = definitions('records')['ColumnSummaries']['additionalProperties'];
-    yield ColumnSummary::class => [ColumnSummary::class, $summary];
-    yield SummaryIcon::class => [SummaryIcon::class, $summary['properties']['icons']['items']];
-    yield SummaryRange::class => [SummaryRange::class, $summary['properties']['range']];
-    yield CellState::class => [CellState::class, definitions('schema')['CellState']];
-});
+    expect(declared($reflection))->toEqual($expected)
+        ->and($reflection->getConstant('TAGS'))->toBe($shape['tags'])
+        ->and($reflection->getConstant('SPREADS'))->toBe(array_keys($shape['spreads']));
+})->with(fn () => array_diff(array_keys(Definitions::classes()), Definitions::CUSTOM));
 
-it('gives each enum the values of its definition', function (string $enum, array $values) {
+it('gives each union an interface that its members have', function (string $union, array $members) {
+    /** @var list<string> $members */
+    foreach ($members as $member) {
+        expect(is_subclass_of("Halogen\\Schema\\{$member}", "Halogen\\Schema\\{$union}"))->toBeTrue($member);
+    }
+})->with(fn () => array_map(null, array_keys(Definitions::interfaces()), Definitions::interfaces()));
+
+it('gives each enum the values of its definition', function (string $name, array $values) {
     /** @var class-string<BackedEnum> $enum */
+    $enum = "Halogen\\Schema\\{$name}";
+
     expect(array_column($enum::cases(), 'value'))->toBe($values);
-})->with(function () {
-    foreach (Wire::TYPES as $file => $types) {
-        foreach ($types as $name => $type) {
-            if (enum_exists($type)) {
-                /** @var array{enum?: list<string>, oneOf: list<array{const: string}>} $definition */
-                $definition = definitions($file)[$name];
-                yield $type => [$type, $definition['enum'] ?? array_column($definition['oneOf'], 'const')];
-            }
-        }
-    }
+})->with(fn () => array_map(null, array_keys(Definitions::enums()), Definitions::enums()));
+
+it('has nothing in its namespace that the contract lacks', function () {
+    $files = array_map(fn (string $path): string => basename($path, '.php'), glob(__DIR__.'/../../src/Schema/*.php') ?: []);
+    $known = [...array_keys(Definitions::classes()), ...array_keys(Definitions::enums()), ...array_keys(Definitions::interfaces())];
+
+    expect(array_values(array_diff($files, $known)))->toBe(['Absent', 'CustomColor', 'CustomIcon', 'FilterValue', 'IconElement', 'Map', 'WireObject']);
 });
 
 it("describes the pages of Laravel's own paginators", function (string $definition, Closure $page) {
@@ -222,25 +122,102 @@ it("describes the pages of Laravel's own paginators", function (string $definiti
     'a cursor page' => ['CursorPaginator', fn () => new CursorPaginator([['id' => 1], ['id' => 2]], 1, null, ['parameters' => ['id']])],
 ]);
 
-/** @return array<string, array<string, mixed>> */
-function definitions(string $file): array
+/** Expects the type of a definition to write the value that it reads. */
+function expectSame(string $definition, mixed $value, string $name = ''): void
 {
-    /** @var array{'$defs': array<string, array<string, mixed>>} $schema */
-    $schema = json_decode((string) file_get_contents(Contract::root()."/contract/v1/{$file}.schema.json"), true, flags: JSON_THROW_ON_ERROR);
+    $written = json_decode(json_encode(Reader::read($definition, $value), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
 
-    return $schema['$defs'];
+    expect(isSame($value, $written))->toBeTrue("{$name}{$definition} wrote ".json_encode($written).' for '.json_encode($value));
 }
 
-/** @param array<string, mixed> $schema */
-function allowsNull(array $schema): bool
+function isSame(mixed $a, mixed $b): bool
 {
-    if (isset($schema['anyOf'])) {
-        /** @var list<array<string, mixed>> $branches */
-        $branches = $schema['anyOf'];
+    if (is_object($a) && is_object($b) || is_array($a) && is_array($b)) {
+        [$a, $b] = [(array) $a, (array) $b];
 
-        return array_any($branches, fn (array $branch): bool => allowsNull($branch));
+        return count($a) === count($b)
+            && array_all($a, fn (mixed $value, int|string $key): bool => array_key_exists($key, $b) && isSame($value, $b[$key]));
     }
 
-    // A property with no type takes any value.
-    return in_array('null', (array) ($schema['type'] ?? (isset($schema['$ref']) || isset($schema['const']) ? [] : 'null')), true);
+    // PHP decodes 1 and 1.0 as two types, and JSON has one number.
+    return $a === $b || (is_int($a) || is_float($a)) && (is_int($b) || is_float($b)) && $a == $b;
+}
+
+/**
+ * The values of the contract's definitions that a document holds, found through its schema.
+ *
+ * @return Generator<int, array{string, mixed}>
+ */
+function definitionsIn(string $schema, mixed $value): Generator
+{
+    [$file, $pointer] = explode('#/$defs/', $schema);
+    if (str_starts_with($file, 'contract/')) {
+        yield [$pointer, $value];
+
+        return;
+    }
+    /** @var array{'$defs': array<string, array<string, mixed>>} $cases */
+    $cases = json_decode((string) file_get_contents(Contract::root().'/'.$file), true, flags: JSON_THROW_ON_ERROR);
+    yield from within($cases['$defs'], $cases['$defs'][$pointer], $value);
+}
+
+/**
+ * @param  array<string, array<string, mixed>>  $definitions
+ * @param  array<string, mixed>  $schema
+ * @return Generator<int, array{string, mixed}>
+ */
+function within(array $definitions, array $schema, mixed $value): Generator
+{
+    $ref = $schema['$ref'] ?? null;
+    if (is_string($ref)) {
+        [$file, $target] = explode('#/$defs/', $ref);
+        if ($file !== '') {
+            if (Contract::problems(Definitions::ref($target), $value) === []) {
+                yield [$target, $value];
+            }
+
+            return;
+        }
+        yield from within($definitions, $definitions[$target], $value);
+    }
+    /** @var list<array<string, mixed>> $branches */
+    $branches = [...(array) ($schema['allOf'] ?? []), ...(array) ($schema['anyOf'] ?? []), ...(array) ($schema['oneOf'] ?? [])];
+    foreach ($branches as $branch) {
+        yield from within($definitions, $branch, $value);
+    }
+    if (is_array($value) && is_array($schema['items'] ?? null)) {
+        foreach ($value as $item) {
+            /** @var array<string, mixed> $items */
+            $items = $schema['items'];
+            yield from within($definitions, $items, $item);
+        }
+    }
+    foreach (is_object($value) ? get_object_vars($value) : [] as $name => $property) {
+        $child = ((array) ($schema['properties'] ?? []))[$name] ?? $schema['additionalProperties'] ?? null;
+        if (is_array($child)) {
+            /** @var array<string, mixed> $child */
+            yield from within($definitions, $child, $property);
+        }
+    }
+}
+
+/**
+ * The type of each of a constructor's parameters, from its doc block where that says more than PHP can.
+ *
+ * @param  ReflectionClass<object>  $class
+ * @return array<string, string>
+ */
+function declared(ReflectionClass $class): array
+{
+    $constructor = $class->getConstructor();
+    preg_match_all('/@param +(.+?) +\$(\w+)/', (string) $constructor?->getDocComment(), $matches);
+    $documented = array_combine($matches[2], $matches[1]);
+
+    $types = [];
+    foreach ($constructor?->getParameters() ?? [] as $parameter) {
+        $native = preg_replace(['/^\?(.+)$/', '/[\w\\\\]+\\\\/'], ['$1|null', ''], (string) $parameter->getType());
+        $types[$parameter->getName()] = Definitions::union([$documented[$parameter->getName()] ?? (string) $native]);
+    }
+
+    return $types;
 }
