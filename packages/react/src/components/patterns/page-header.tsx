@@ -6,7 +6,8 @@ const InPageHeader = createContext(false);
 
 // On a phone the header's actions sit on the title's line, where only the main one has the room for its label.
 export function useFoldsActions(): boolean {
-    return useIsBelow('sm') && use(InPageHeader);
+    const isInHeader = use(InPageHeader);
+    return useIsBelow('sm') && isInHeader;
 }
 
 // No landmark: the bar above the page is the page's banner.

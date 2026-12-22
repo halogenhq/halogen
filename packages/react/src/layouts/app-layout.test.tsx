@@ -393,6 +393,36 @@ describe('the top navigation', () => {
     });
 });
 
+describe('the sidebar beside a docked side panel', () => {
+    const state = () => screen.getByRole('complementary', { name: 'Sidebar' }).getAttribute('data-halogen-state');
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const toggle = () =>
+        fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' }));
+    const panel = { assistant: { conversationsUrl: '/admin/assistant/conversations' } } as Partial<Panel>;
+
+    it('collapses to its rail on a narrow window, and comes back as the user left it', () => {
+        renderLayout('/admin/posts', panel, member);
+        press('Open the assistant');
+        expect(state()).toBe('collapsed');
+        press('Close');
+        expect(state()).toBe('expanded');
+        press('Open the assistant');
+        toggle();
+        expect(state(), 'the user opens it all the same').toBe('expanded');
+        toggle();
+        press('Close');
+        expect(state(), 'and what they chose stays').toBe('collapsed');
+        document.cookie = 'sidebar_state=; max-age=0; path=/';
+    });
+
+    it('stays open on a window with room for both', () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440);
+        renderLayout('/admin/posts', panel, member);
+        press('Open the assistant');
+        expect(state()).toBe('expanded');
+    });
+});
+
 describe('a panel without navigation or without the topbar', () => {
     it('draws no navigation, and the brand in the topbar', () => {
         renderLayout('/admin/posts', { withoutNavigation: true });

@@ -23,6 +23,7 @@ import { PageFailed } from '@/components/page-failed';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/shell/app-sidebar-header';
+import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
@@ -30,7 +31,7 @@ import { AssistantOwner } from '@/components/assistant/assistant-button';
 import { PageHeader } from '@/components/patterns/page-header';
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
 import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/components/render-hook';
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarInset } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { useIsHydrated } from '@/hooks/use-hydrated';
@@ -149,19 +150,18 @@ function Shell({
         />
     );
     return (
-        <SidebarProvider
-            data-halogen-layout=""
-            data-halogen-density={panel.density}
-            data-without-topbar={panel.withoutTopbar ? '' : undefined}
-            defaultOpen={!panel.sidebar?.isCollapsed}
-            style={
-                {
-                    ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
-                    ...(panel.sidebar?.collapsedWidth && { '--sidebar-width-icon': panel.sidebar.collapsedWidth }),
-                } as CSSProperties
-            }
-        >
-            <SidePanelProvider>
+        <SidePanelProvider>
+            <ShellSidebarProvider
+                data-halogen-layout=""
+                data-halogen-density={panel.density}
+                data-without-topbar={panel.withoutTopbar ? '' : undefined}
+                style={
+                    {
+                        ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
+                        ...(panel.sidebar?.collapsedWidth && { '--sidebar-width-icon': panel.sidebar.collapsedWidth }),
+                    } as CSSProperties
+                }
+            >
                 <Head title={pageTitle} />
                 <RenderHook hook="headEnd" />
                 <a
@@ -249,8 +249,8 @@ function Shell({
                     </Suspense>
                 )}
                 <RenderHook hook="bodyEnd" />
-            </SidePanelProvider>
-        </SidebarProvider>
+            </ShellSidebarProvider>
+        </SidePanelProvider>
     );
 }
 

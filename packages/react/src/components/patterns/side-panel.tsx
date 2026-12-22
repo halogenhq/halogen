@@ -252,7 +252,9 @@ export function useSidePanel(id: string, heading: Heading) {
     };
 }
 
-// Whether the panel of the owner `id` has the place, for a control that opens it, such as a button in another bar.
-export function useIsSidePanelOpen(id: string): boolean {
-    return (use(SidePanelContext) ?? NO_PLACE).opened?.id === id;
+// Whether the panel of the owner `id` has the place, for a control that opens it, such as a button in another bar, or
+// any owner's without one.
+export function useIsSidePanelOpen(id?: string): boolean {
+    const { opened } = use(SidePanelContext) ?? NO_PLACE;
+    return opened !== null && (id === undefined || opened.id === id);
 }
