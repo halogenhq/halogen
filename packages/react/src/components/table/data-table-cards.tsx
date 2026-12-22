@@ -71,7 +71,7 @@ type Props = Omit<CardProps, 'state' | 'as' | 'footer'> & {
 };
 
 function cell(column: Column, record: ResourceRecord, truncate?: boolean) {
-    return <DataCell column={column} value={record[column.name]} truncate={truncate} />;
+    return <DataCell column={column} value={record[column.name]} truncate={truncate} card />;
 }
 
 export function DataTableCards({ label, cards, grid, loading, ...card }: Props) {
